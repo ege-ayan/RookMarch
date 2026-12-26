@@ -1,7 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 
-import { RoomAvailability, RoomVisibility } from "@rookmarch/shared/lobby";
-import { MAX_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { RoomAvailability, type RoomStatistics, RoomVisibility } from "@rookmarch/shared/lobby";
+import { buildVillage } from "@rookmarch/shared/maps/village";
+import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { z } from "zod";
 
 import { MatchRoom } from "../match/match-room.ts";
@@ -18,11 +20,11 @@ type RoomRecord = z.infer<typeof roomRecord>;
 
 /** Runs one room's match and closes the room once nobody is connected to it. */
 export class RoomObject extends DurableObject<Env> {
-  readonly #match = new MatchRoom();
+  readonly #match = new MatchRoom(village());
   // One stub for every report, as calls on the same stub arrive in order.
   readonly #lobby = lobbyStub(this.env);
   readonly #connections = new Set<WebSocketConnection>();
-  #loop: ReturnType<typeof setInterval> | null = null;
+  #loop: { timer: ReturnType<typeof setTimeout>; schedule: TickSchedule } | null = null;
 
   /** False when this code already belongs to an open room. */
   async open(record: RoomRecord): Promise<boolean> {
@@ -39,6 +41,15 @@ export class RoomObject extends DurableObject<Env> {
       return RoomAvailability.missing;
     }
     return this.#match.playerCount < MAX_PLAYERS ? RoomAvailability.open : RoomAvailability.full;
+  }
+
+  statistics(): RoomStatistics {
+    const lateness = this.#loop?.schedule.lateness;
+    return {
+      players: this.#match.playerCount,
+      ticks: lateness?.count ?? 0,
+      lateness: lateness?.report() ?? { median: 0, p99: 0, worst: 0 },
+    };
   }
 
   /** Answers a WebSocket upgrade. */
@@ -110,20 +121,29 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   #startLoop(): void {
-    if (this.#loop !== null) {
-      return;
+    if (this.#loop === null) {
+      this.#awaitTick(new TickSchedule(Date.now()));
     }
-    const schedule = new TickSchedule(Date.now());
-    this.#loop = setInterval(() => {
-      for (let owed = schedule.take(Date.now()); owed > 0; owed -= 1) {
-        this.#match.step();
-      }
-    }, 1000 / TICKS_PER_SECOND);
+  }
+
+  /** Each tick gets a timer of its own: an interval cannot last a 60th of a second exactly. */
+  #awaitTick(schedule: TickSchedule): void {
+    const timer = setTimeout(
+      () => {
+        const owed = schedule.take(Date.now());
+        this.#awaitTick(schedule);
+        for (let step = 0; step < owed; step += 1) {
+          this.#match.step();
+        }
+      },
+      Math.ceil(schedule.untilNext(Date.now())),
+    );
+    this.#loop = { timer, schedule };
   }
 
   #stopLoop(): void {
     if (this.#loop !== null) {
-      clearInterval(this.#loop);
+      clearTimeout(this.#loop.timer);
       this.#loop = null;
     }
   }
@@ -142,4 +162,10 @@ export class RoomObject extends DurableObject<Env> {
   async #record(): Promise<RoomRecord | null> {
     return roomRecord.nullable().parse((await this.ctx.storage.get(RECORD_KEY)) ?? null);
   }
+}
+
+function village(): VoxelWorld {
+  const world = new VoxelWorld();
+  buildVillage(world);
+  return world;
 }

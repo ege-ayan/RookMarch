@@ -50,6 +50,21 @@ ul {
   border: 4px solid var(--line);
 }
 
+.name-tags {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.name-tags span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.7);
+  white-space: nowrap;
+}
+
 .crosshair {
   position: fixed;
   top: 50%;

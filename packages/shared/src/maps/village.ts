@@ -34,11 +34,22 @@ export function buildVillage(world: VoxelWorld): void {
   growTrees(world);
 }
 
-/** Where players start: on the road west of the village, facing it along +x. */
-export const VILLAGE_SPAWN: { feet: Position; yaw: number } = {
-  feet: [(CENTRE - 90) * BLOCK_METRES, (VILLAGE_LEVEL + 12) * BLOCK_METRES, CENTRE * BLOCK_METRES],
-  yaw: -Math.PI / 2,
-};
+/** Which way players look when they start: along the road into the village. */
+export const VILLAGE_SPAWN_YAW = -Math.PI / 2;
+
+const SPAWN_ROW = 4;
+const SPAWN_SPACING_METRES = 1;
+
+/** Where a player starts: in rows of four on the road west of the village. */
+export function villageSpawn(playerId: number): Position {
+  const row = Math.floor(playerId / SPAWN_ROW);
+  const place = (playerId % SPAWN_ROW) - (SPAWN_ROW - 1) / 2;
+  return [
+    (CENTRE - 88) * BLOCK_METRES - row * SPAWN_SPACING_METRES,
+    VILLAGE_LEVEL * BLOCK_METRES,
+    CENTRE * BLOCK_METRES + place * SPAWN_SPACING_METRES,
+  ];
+}
 
 /** How many blocks of ground lie at a place: the level village, or the hills around it. */
 export function villageGround(x: number, z: number): number {

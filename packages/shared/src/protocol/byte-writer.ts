@@ -22,6 +22,11 @@ export class ByteWriter {
     return this;
   }
 
+  float32(value: number): this {
+    this.#view.setFloat32(this.#advance(4), value, true);
+    return this;
+  }
+
   /** At most 255 UTF-16 code units. */
   text(value: string): this {
     this.uint8(value.length);

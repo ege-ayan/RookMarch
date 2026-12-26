@@ -70,15 +70,33 @@ test("the browser remembers the name", async ({ page }) => {
   await expect(page.getByLabel("Your name")).toHaveValue("Ege");
 });
 
-test("a player walks through the map", async ({ page }) => {
-  await page.goto("/");
-  await page.getByLabel("Your name").fill("Ege");
-  await page.getByRole("button", { name: "Quick play" }).click();
+/** Lets the mouse and keyboard steer. Keys pressed before that do nothing. */
+async function takeControl(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByRole("heading", { name: /^Room/ })).toBeHidden();
+}
+
+test("a player walks through the map, over a slow network too", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
+  await page.getByRole("button", { name: "Quick play" }).click();
+  await takeControl(page);
   await page.keyboard.press("F3");
   const position = page.getByText(/^at \d/);
-  await expect(position).toHaveText("at 83.0 14.0 128.0");
+  await expect(position).toHaveText(/^at 8\d\.\d 14\.0 12\d\.\d$/);
   await page.keyboard.down("KeyW");
-  await expect(position).toHaveText(/^at (8[5-9]|9\d)\.\d 14\.0 128\.0$/);
+  await expect(position).toHaveText(/^at (8[6-9]|9\d)\.\d 14\.0/);
+});
+
+test("players see each other on the map", async ({ browser }) => {
+  const host = await visitor(browser, "/", "Ege");
+  await host.getByRole("button", { name: "Create room" }).click();
+  const code = await roomCode(host);
+  const friend = await visitor(browser, `/r/${code}`, "Ada");
+  await friend.getByRole("button", { name: `Join room ${code}` }).click();
+  await expect(friend.getByRole("listitem")).toHaveText(["Ege", "Ada"]);
+
+  // The host starts beside the friend and comes into their view by walking on.
+  await takeControl(host);
+  await host.keyboard.down("KeyW");
+  await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible();
 });

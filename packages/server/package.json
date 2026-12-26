@@ -5,6 +5,9 @@
   "imports": {
     "#/*": "./src/*"
   },
+  "exports": {
+    "./match/*": "./src/match/*.ts"
+  },
   "scripts": {
     "dev": "mkdir -p ../client/dist && wrangler dev --port 8787",
     "deploy": "pnpm --filter @rookmarch/client build && wrangler deploy",

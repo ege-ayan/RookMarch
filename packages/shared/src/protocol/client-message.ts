@@ -1,5 +1,7 @@
+import type { PlayerCommand, PlayerInput } from "../movement/player.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
+import { readAngle, writeAngle } from "./quantities.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
 
 export const ClientMessageType = {
@@ -7,6 +9,7 @@ export const ClientMessageType = {
   /** A hello of another protocol version. Only its version is read, as the rest may have changed. */
   outdatedHello: 2,
   ping: 3,
+  commands: 4,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -14,7 +17,13 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.hello; name: string }
   | { type: typeof ClientMessageType.outdatedHello; version: number }
   /** `sentAt` is the client's own clock in milliseconds. The server only sends it back. */
-  | { type: typeof ClientMessageType.ping; sentAt: number };
+  | { type: typeof ClientMessageType.ping; sentAt: number }
+  /** The ticks the player has played since the last message, oldest first. */
+  | { type: typeof ClientMessageType.commands; commands: PlayerCommand[] };
+
+const Button = { forward: 1, back: 2, right: 4, left: 8, jump: 16, sprint: 32, crouch: 64 } as const;
+
+const COMMAND_BYTES = 5;
 
 export function encodeHello(name: string): Uint8Array<ArrayBuffer> {
   return new ByteWriter(4 + name.length * 2)
@@ -26,6 +35,20 @@ export function encodeHello(name: string): Uint8Array<ArrayBuffer> {
 
 export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5).uint8(ClientMessageType.ping).uint32(sentAt).finish();
+}
+
+/** Takes at least one command. Their numbers must follow one another. */
+export function encodeCommands(commands: readonly PlayerCommand[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(6 + commands.length * COMMAND_BYTES)
+    .uint8(ClientMessageType.commands)
+    .uint32(commands[0]?.sequence ?? 0)
+    .uint8(commands.length);
+  for (const { input } of commands) {
+    writer.uint8(buttonsOf(input));
+    writeAngle(writer, input.yaw);
+    writeAngle(writer, input.pitch);
+  }
+  return writer.finish();
 }
 
 /** Throws a MalformedPacketError for anything a client of this protocol would not send. */
@@ -40,6 +63,8 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       reader.end();
       return { type, sentAt };
     }
+    case ClientMessageType.commands:
+      return { type, commands: readCommands(reader) };
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
   }
@@ -53,4 +78,45 @@ function decodeHello(reader: ByteReader): ClientMessage {
   const name = reader.text();
   reader.end();
   return { type: ClientMessageType.hello, name };
+}
+
+function readCommands(reader: ByteReader): PlayerCommand[] {
+  const first = reader.uint32();
+  const commands = Array.from({ length: reader.uint8() }, (_, index) => ({
+    sequence: first + index,
+    input: readInput(reader),
+  }));
+  reader.end();
+  return commands;
+}
+
+function buttonsOf(input: PlayerInput): number {
+  return (
+    axisButtons(input.forward, Button.forward, Button.back) |
+    axisButtons(input.right, Button.right, Button.left) |
+    (input.jump ? Button.jump : 0) |
+    (input.sprint ? Button.sprint : 0) |
+    (input.crouch ? Button.crouch : 0)
+  );
+}
+
+function axisButtons(value: number, positive: number, negative: number): number {
+  if (value === 0) {
+    return 0;
+  }
+  return value > 0 ? positive : negative;
+}
+
+function readInput(reader: ByteReader): PlayerInput {
+  const buttons = reader.uint8();
+  const isDown = (button: number): boolean => (buttons & button) !== 0;
+  return {
+    forward: Number(isDown(Button.forward)) - Number(isDown(Button.back)),
+    right: Number(isDown(Button.right)) - Number(isDown(Button.left)),
+    jump: isDown(Button.jump),
+    sprint: isDown(Button.sprint),
+    crouch: isDown(Button.crouch),
+    yaw: readAngle(reader),
+    pitch: readAngle(reader),
+  };
 }

@@ -24,6 +24,15 @@ export class ByteReader {
     return this.#view.getUint32(this.#advance(4), true);
   }
 
+  /** Always a finite number. */
+  float32(): number {
+    const value = this.#view.getFloat32(this.#advance(4), true);
+    if (!Number.isFinite(value)) {
+      throw new MalformedPacketError(`${value} is not a finite number.`);
+    }
+    return value;
+  }
+
   text(): string {
     const units = Array.from({ length: this.uint8() }, () => this.uint16());
     return String.fromCharCode(...units);

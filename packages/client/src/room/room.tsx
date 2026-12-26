@@ -1,39 +1,22 @@
-import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 import { invitePath } from "../invite.ts";
-import { RoomConnection } from "./room-connection.ts";
+import type { RoomState } from "../play/match.ts";
 
 type RoomProps = {
   code: string;
-  name: string;
+  /** Null until the room has let the player in. */
+  room: RoomState | null;
   onLeave: () => void;
-  onClosed: (closeCode: number) => void;
 };
 
-/** Connected to the room for as long as it is on the page. */
-export function Room({ code, name, onLeave, onClosed }: RoomProps): JSX.Element {
-  const [playerId, setPlayerId] = useState<number | null>(null);
-  const [players, setPlayers] = useState<RosterEntry[]>([]);
-  const [latency, setLatency] = useState<number | null>(null);
-
-  useEffect(() => {
-    const connection = new RoomConnection(code, name, {
-      welcomed: setPlayerId,
-      rosterChanged: setPlayers,
-      latencyMeasured: setLatency,
-      closed: onClosed,
-    });
-    return () => {
-      connection.leave();
-    };
-  }, [code, name, onClosed]);
-
-  if (playerId === null) {
+export function Room({ code, room, onLeave }: RoomProps): JSX.Element {
+  if (room === null) {
     return <p class="panel joining">Joining {code}…</p>;
   }
+  const { playerId, players, latency } = room;
   return (
     <aside class="panel room">
       <h1>Room {code}</h1>

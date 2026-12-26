@@ -1,0 +1,45 @@
+import { ShaderMaterial } from "three";
+
+import { FINISH_GLSL, type Haze, hazeUniforms } from "../finish.ts";
+
+const VERTEX_SHADER = /* glsl */ `
+  out vec3 vColor;
+  out float vLight;
+  out float vDistance;
+
+  // The sunlight that blocks get, for a surface facing any way.
+  float sunlight(vec3 facing) {
+    vec3 sun = mix(vec3(0.62, 0.42, 0.54), vec3(0.86, 1.0, 0.76), step(0.0, facing));
+    return dot(facing * facing, sun);
+  }
+
+  void main() {
+    vColor = color;
+    vLight = sunlight(normalize(mat3(instanceMatrix) * normal));
+    vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    vDistance = length(seen.xyz);
+    gl_Position = projectionMatrix * seen;
+  }
+`;
+
+const FRAGMENT_SHADER = /* glsl */ `
+  in vec3 vColor;
+  in float vLight;
+  in float vDistance;
+
+  ${FINISH_GLSL}
+
+  void main() {
+    gl_FragColor = finished(vColor * vLight, vDistance);
+  }
+`;
+
+/** Draws instances of meshes with coloured vertices in the light and haze that blocks have. */
+export function soldierMaterial(haze: Haze): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: VERTEX_SHADER,
+    fragmentShader: FRAGMENT_SHADER,
+    uniforms: hazeUniforms(haze),
+    vertexColors: true,
+  });
+}

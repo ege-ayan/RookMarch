@@ -1,20 +1,26 @@
-import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import type { PlayerCommand } from "@rookmarch/shared/movement/player";
+import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import {
   decodeServerMessage,
   type RosterEntry,
   type ServerMessage,
   ServerMessageType,
+  type Snapshot,
+  type Welcome,
 } from "@rookmarch/shared/protocol/server-message";
+
+import { deliveredOver, type NetworkConditions } from "../network/simulated-network.ts";
 
 const PING_INTERVAL_MS = 1000;
 
 export type RoomEvents = {
-  welcomed(playerId: number): void;
-  rosterChanged(players: RosterEntry[]): void;
+  welcomed: (welcome: Welcome) => void;
+  rosterChanged: (players: RosterEntry[]) => void;
+  snapshotArrived: (snapshot: Snapshot) => void;
   /** The time a packet takes to the server and back, in milliseconds. */
-  latencyMeasured(roundTrip: number): void;
+  latencyMeasured: (roundTrip: number) => void;
   /** The other side ended the connection, or it broke. Not called after `leave`. */
-  closed(code: number): void;
+  closed: (code: number) => void;
 };
 
 /** The line to one room, open from construction until `leave`. */
@@ -22,17 +28,26 @@ export class RoomConnection {
   readonly #socket: WebSocket;
   readonly #events: RoomEvents;
   readonly #ended = new AbortController();
+  readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
   #pinging: number | null = null;
 
-  constructor(code: string, name: string, events: RoomEvents) {
+  constructor(code: string, name: string, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
     this.#socket = new WebSocket(`/api/rooms/${code}/socket`);
     this.#socket.binaryType = "arraybuffer";
+    this.#send = deliveredOver(conditions, (packet) => {
+      this.#socket.send(packet);
+    });
+    const receive = deliveredOver(conditions, (packet: Uint8Array) => {
+      if (!this.#ended.signal.aborted) {
+        this.#receive(decodeServerMessage(packet));
+      }
+    });
     const { signal } = this.#ended;
     this.#socket.addEventListener(
       "open",
       () => {
-        this.#socket.send(encodeHello(name));
+        this.#send(encodeHello(name));
         this.#ping();
         this.#pinging = window.setInterval(() => {
           this.#ping();
@@ -44,7 +59,7 @@ export class RoomConnection {
       "message",
       ({ data }) => {
         if (data instanceof ArrayBuffer) {
-          this.#receive(decodeServerMessage(new Uint8Array(data)));
+          receive(new Uint8Array(data));
         }
       },
       { signal },
@@ -57,6 +72,11 @@ export class RoomConnection {
       },
       { signal },
     );
+  }
+
+  /** Sends what the player did. Needs at least one command. */
+  command(commands: readonly PlayerCommand[]): void {
+    this.#send(encodeCommands(commands));
   }
 
   leave(): void {
@@ -72,16 +92,19 @@ export class RoomConnection {
   }
 
   #ping(): void {
-    this.#socket.send(encodePing(Math.round(performance.now())));
+    this.#send(encodePing(Math.round(performance.now())));
   }
 
   #receive(message: ServerMessage): void {
     switch (message.type) {
       case ServerMessageType.welcome:
-        this.#events.welcomed(message.playerId);
+        this.#events.welcomed(message);
         break;
       case ServerMessageType.roster:
         this.#events.rosterChanged(message.players);
+        break;
+      case ServerMessageType.snapshot:
+        this.#events.snapshotArrived(message);
         break;
       case ServerMessageType.pong:
         this.#events.latencyMeasured(Math.max(0, Math.round(performance.now() - message.sentAt)));

@@ -33,6 +33,9 @@ export const app = new Hono<{ Bindings: Env }>()
     const availability = await roomStub(context.env, context.req.valid("param").code).availability();
     return context.json({ availability });
   })
+  .get("/rooms/:code/statistics", zValidator("param", roomPath), async (context) => {
+    return context.json(await roomStub(context.env, context.req.valid("param").code).statistics());
+  })
   .get("/rooms/:code/socket", zValidator("param", roomPath), (context) => {
     if (context.req.header("Upgrade")?.toLowerCase() !== WEBSOCKET_UPGRADE) {
       return context.body(null, 426);

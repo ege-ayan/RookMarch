@@ -204,16 +204,21 @@ The server is the only authority. The client sends nothing but input.
 | Parameter | Value |
 |---|---|
 | Simulation | 60 Hz, fixed step |
-| Snapshots | 30 Hz, delta against the last acknowledged one |
-| Interpolation delay | 100 ms |
+| Snapshots | 30 Hz, complete each time |
+| Interpolation delay | 100 ms, up to 250 ms when packets are held up |
 | Lag compensation limit | 250 ms |
 | Download target | At most 25 KB/s per player |
 
 1. **Prediction:** the client moves its own character and the vehicle it drives immediately. If the server's result differs, it corrects and replays the pending inputs.
-2. **Interpolation:** other players are drawn smoothly, 100 ms in the past.
+2. **Interpolation:** other players are drawn smoothly, a little in the past. The delay follows the network: a lost packet holds up everything behind it for about 200 ms.
 3. **Lag compensation:** the server starts a shot in the world the player saw at that moment and advances the bullet from the past to the present.
 4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit.
-5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m.
+5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
+6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. After 250 ms of silence the body stops.
+
+**Why complete snapshots:** with 24 players they take about 9 KB/s per player, well under the target. Deltas would add acknowledgements and history for nothing. We look at this again when bullets and vehicles add to them.
+
+**Trying a bad network:** `?lag=150&loss=2` in the address adds 150 ms to the round trip and loses 2% of the packets. `pnpm --filter @rookmarch/tools load-test` fills a room with 24 fake players and checks the limits below and in 4.9.
 
 ### 4.6 Bots
 
@@ -250,7 +255,7 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 - **Known drawback:** deploying a new version disconnects running matches, so we deploy when nobody is playing.
 - **Database:** none. Without accounts or progression there is nothing to store.
 
-**Measured in M2.** If any of these fails, we move to a Hetzner VPS with Cloudflare in front:
+**Measured in M2, on Cloudflare itself.** If any of these fails, we move to a Hetzner VPS with Cloudflare in front:
 
 | Measure | Limit |
 |---|---|

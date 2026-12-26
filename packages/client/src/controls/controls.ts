@@ -95,6 +95,7 @@ export class Controls {
       forward: this.#axis(Key.forward, Key.back),
       right: this.#axis(Key.right, Key.left),
       yaw: this.yaw,
+      pitch: this.pitch,
       jump: this.#held.has(Key.jump),
       sprint: this.#held.has(Key.sprint),
       crouch: this.#held.has(Key.crouch),

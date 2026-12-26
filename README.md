@@ -17,6 +17,7 @@ To play with yourself, open an invite link in a second browser window.
 |---|---|
 | `pnpm check` | Everything CI runs |
 | `pnpm lint:fix` | Formats and applies safe fixes |
+| `pnpm --filter @rookmarch/tools load-test` | Fills a room with 24 fake players and measures the server. Takes an address, by default the server of `pnpm dev` |
 | `pnpm test` | Unit and server tests |
 | `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install --no-shell chromium` once |
 
@@ -27,3 +28,5 @@ To play with yourself, open an invite link in a second browser window.
 - `packages/client`: the page, rendering and input.
 
 After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.
+
+To feel the game on a bad network, open it with `?lag=150&loss=2`: 150 ms more to the server and back, and 2% of packets lost.

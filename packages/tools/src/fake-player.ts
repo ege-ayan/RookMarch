@@ -1,0 +1,127 @@
+import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+
+const PING_INTERVAL_MS = 500;
+
+/** Joins a room over a real connection and runs around in it, sending what a browser would. */
+export class FakePlayer {
+  /** Milliseconds to the server and back, for every ping. */
+  roundTrips: number[] = [];
+  /** Milliseconds between one snapshot and the next. */
+  snapshotGaps: number[] = [];
+  bytesReceived = 0;
+  readonly #socket: WebSocket;
+  readonly #seed: number;
+  readonly #timers: NodeJS.Timeout[] = [];
+  #isLeaving = false;
+  #commandsSent = 0;
+  #startedAt = 0;
+  #lastSnapshotAt: number | null = null;
+
+  private constructor(socket: WebSocket, seed: number) {
+    this.#socket = socket;
+    this.#seed = seed;
+  }
+
+  /** Settles once the player is in the room. Rejects when they are refused or lose the connection. */
+  static join(origin: string, code: string, seed: number): Promise<FakePlayer> {
+    const socket = new WebSocket(`${origin.replace(/^http/, "ws")}/api/rooms/${code}/socket`);
+    socket.binaryType = "arraybuffer";
+    const player = new FakePlayer(socket, seed);
+    return new Promise((resolve, reject) => {
+      socket.addEventListener("open", () => {
+        socket.send(encodeHello(`Fake ${seed}`));
+      });
+      socket.addEventListener("message", ({ data }) => {
+        if (data instanceof ArrayBuffer && player.#receive(new Uint8Array(data))) {
+          resolve(player);
+        }
+      });
+      socket.addEventListener("close", ({ code: closeCode }) => {
+        player.#stop();
+        if (!player.#isLeaving) {
+          reject(new Error(`Player ${seed} lost the connection with code ${closeCode}.`));
+        }
+      });
+    });
+  }
+
+  /** Starts the measurements over. */
+  forget(): void {
+    this.roundTrips = [];
+    this.snapshotGaps = [];
+    this.bytesReceived = 0;
+  }
+
+  leave(): void {
+    this.#isLeaving = true;
+    this.#stop();
+    this.#socket.close();
+  }
+
+  /** True when the packet lets the player in. */
+  #receive(packet: Uint8Array): boolean {
+    const now = performance.now();
+    this.bytesReceived += packet.byteLength;
+    const message = decodeServerMessage(packet);
+    switch (message.type) {
+      case ServerMessageType.welcome:
+        this.#start(now);
+        return true;
+      case ServerMessageType.pong:
+        this.roundTrips.push(now - message.sentAt);
+        return false;
+      case ServerMessageType.snapshot:
+        if (this.#lastSnapshotAt !== null) {
+          this.snapshotGaps.push(now - this.#lastSnapshotAt);
+        }
+        this.#lastSnapshotAt = now;
+        return false;
+      case ServerMessageType.roster:
+        return false;
+    }
+  }
+
+  #start(now: number): void {
+    this.#startedAt = now;
+    const command = setInterval(() => {
+      this.#sendCommands();
+    }, 1000 / TICKS_PER_SECOND);
+    const ping = setInterval(() => {
+      this.#socket.send(encodePing(Math.floor(performance.now())));
+    }, PING_INTERVAL_MS);
+    this.#timers.push(command, ping);
+  }
+
+  #sendCommands(): void {
+    const due = Math.floor(((performance.now() - this.#startedAt) * TICKS_PER_SECOND) / 1000);
+    const commands = Array.from({ length: Math.min(255, due - this.#commandsSent) }, (_, index) => {
+      const sequence = this.#commandsSent + index + 1;
+      return { sequence, input: this.#inputAt(sequence / TICKS_PER_SECOND) };
+    });
+    if (commands.length > 0) {
+      this.#commandsSent += commands.length;
+      this.#socket.send(encodeCommands(commands));
+    }
+  }
+
+  #inputAt(seconds: number): PlayerInput {
+    return {
+      forward: 1,
+      right: Math.round(Math.sin(seconds + this.#seed)),
+      yaw: Math.sin(seconds * 0.7 + this.#seed) * 3,
+      pitch: Math.sin(seconds) * 0.5,
+      jump: (seconds + this.#seed) % 4 < 0.2,
+      sprint: seconds % 5 < 3,
+      crouch: (seconds + this.#seed) % 9 > 8,
+    };
+  }
+
+  #stop(): void {
+    for (const timer of this.#timers) {
+      clearInterval(timer);
+    }
+  }
+}

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVillage, VILLAGE_SPAWN } from "#/maps/village.ts";
+import { buildVillage, VILLAGE_SPAWN_YAW, villageSpawn } from "#/maps/village.ts";
 import { type PlayerInput, standingAt } from "#/movement/player.ts";
 import { stepPlayer } from "#/movement/step-player.ts";
+import { MAX_PLAYERS } from "#/rules.ts";
 import { WORLD_CHUNKS } from "#/world/dimensions.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
 
@@ -12,7 +13,8 @@ buildVillage(world);
 const forward: PlayerInput = {
   forward: 1,
   right: 0,
-  yaw: VILLAGE_SPAWN.yaw,
+  yaw: VILLAGE_SPAWN_YAW,
+  pitch: 0,
   jump: false,
   sprint: false,
   crouch: false,
@@ -34,12 +36,24 @@ function walkThrough(from: readonly [number, number, number], ...places: (readon
 }
 
 describe("the village", () => {
+  it("has a free place on the ground for every player to start", () => {
+    const places = Array.from({ length: MAX_PLAYERS }, (_, id) => {
+      let state = standingAt(villageSpawn(id));
+      for (let tick = 0; tick < 120; tick += 1) {
+        state = stepPlayer(world, state, { ...forward, forward: 0 });
+      }
+      expect(state).toMatchObject({ isGrounded: true, feet: [villageSpawn(id)[0], 14, villageSpawn(id)[2]] });
+      return state.feet.join(" ");
+    });
+    expect(new Set(places).size).toBe(MAX_PLAYERS);
+  });
+
   it("lets players walk from the spawn to its middle along the road", () => {
-    let state = standingAt(VILLAGE_SPAWN.feet);
+    let state = standingAt(villageSpawn(23));
     for (let tick = 0; tick < 60 * 12; tick += 1) {
       state = stepPlayer(world, state, forward);
     }
-    expect(state.feet[0]).toBeGreaterThan(VILLAGE_SPAWN.feet[0] + 45);
+    expect(state.feet[0]).toBeGreaterThan(villageSpawn(23)[0] + 45);
     expect(state.isGrounded).toBe(true);
   });
 

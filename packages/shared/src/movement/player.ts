@@ -17,10 +17,15 @@ export type PlayerInput = {
   right: number;
   /** Radians, turning left from facing -z. */
   yaw: number;
+  /** Radians up from level. */
+  pitch: number;
   jump: boolean;
   sprint: boolean;
   crouch: boolean;
 };
+
+/** One tick's input. A player's commands are numbered from 1 without gaps. */
+export type PlayerCommand = { sequence: number; input: PlayerInput };
 
 export const PLAYER_HALF_WIDTH = 0.3;
 export const STANDING = { height: 1.8, eyes: 1.62 } as const;

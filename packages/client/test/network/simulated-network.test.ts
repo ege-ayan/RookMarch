@@ -1,0 +1,182 @@
+import { MatchRoom } from "@rookmarch/server/match/match-room";
+import { buildVillage } from "@rookmarch/shared/maps/village";
+import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { encodeCommands, encodeHello } from "@rookmarch/shared/protocol/client-message";
+import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { describe, expect, it } from "vitest";
+
+import { ArrivalTimes, type NetworkConditions, networkConditions } from "#/network/simulated-network.ts";
+import { LocalPlayer } from "#/play/local-player.ts";
+import { OtherPlayers } from "#/play/other-players.ts";
+
+const TICK_MS = 1000 / 60;
+const FRAME_MS = 1000 / 144;
+
+const world = new VoxelWorld();
+buildVillage(world);
+
+/** The same numbers from 0 to 1 every time. */
+function repeatable(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+/** Packets on their way in one direction, by a clock that the test moves. */
+class Wire {
+  readonly #arrivals: ArrivalTimes;
+  #underway: { packet: Uint8Array; at: number }[] = [];
+
+  constructor(conditions: NetworkConditions, seed: number) {
+    this.#arrivals = new ArrivalTimes(conditions, repeatable(seed));
+  }
+
+  send(packet: Uint8Array, now: number): void {
+    this.#underway.push({ packet, at: this.#arrivals.next(now) });
+  }
+
+  arrived(now: number): Uint8Array[] {
+    const due = this.#underway.filter(({ at }) => at <= now);
+    this.#underway = this.#underway.filter(({ at }) => at > now);
+    return due.map(({ packet }) => packet);
+  }
+}
+
+/** Someone with a computer and a line of their own. */
+class RemotePlayer {
+  local: LocalPlayer | null = null;
+  readonly others = new OtherPlayers();
+  readonly #up: Wire;
+  readonly #down: Wire;
+  readonly #connection = {
+    send: (packet: Uint8Array): void => {
+      this.#down.send(packet, this.#now);
+    },
+    close: (code: number): void => {
+      throw new Error(`The server closed the connection with ${code}.`);
+    },
+  };
+  #now = 0;
+
+  constructor(conditions: NetworkConditions, seed: number) {
+    this.#up = new Wire(conditions, seed);
+    this.#down = new Wire(conditions, seed + 1);
+    this.#up.send(encodeHello("Ege"), 0);
+  }
+
+  deliverTo(room: MatchRoom, now: number): void {
+    this.#now = now;
+    for (const packet of this.#up.arrived(now)) {
+      room.receive(this.#connection, packet);
+    }
+  }
+
+  frame(now: number, input: PlayerInput): void {
+    for (const packet of this.#down.arrived(now)) {
+      const message = decodeServerMessage(packet);
+      if (message.type === ServerMessageType.welcome) {
+        this.local = new LocalPlayer(world, message.feet);
+      } else if (message.type === ServerMessageType.snapshot) {
+        this.local?.reconcile(message.lastCommand, message.self);
+        this.others.heard(message.tick, message.others, now);
+      }
+    }
+    const commands = this.local?.advance(FRAME_MS / 1000, input) ?? [];
+    if (commands.length > 0) {
+      this.#up.send(encodeCommands(commands), now);
+    }
+  }
+}
+
+/** Runs about like someone in a fight: turning, jumping, crouching and changing direction. */
+function restless(now: number): PlayerInput {
+  const seconds = now / 1000;
+  return {
+    forward: seconds % 7 < 6 ? 1 : -1,
+    right: Math.round(Math.sin(seconds * 1.7)),
+    yaw: -Math.PI / 2 + Math.sin(seconds * 0.9) * 1.5,
+    pitch: Math.sin(seconds) * 0.4,
+    jump: seconds % 3 < 0.2,
+    sprint: seconds % 5 < 3,
+    crouch: seconds % 11 > 10,
+  };
+}
+
+const still: PlayerInput = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false };
+
+/** How something moved from one frame to the next. */
+class Motion {
+  frames = 0;
+  frozenFrames = 0;
+  /** Metres per second. */
+  fastest = 0;
+  #last: readonly number[] | null = null;
+
+  add(place: readonly number[] | null): void {
+    if (place !== null && this.#last !== null) {
+      const moved = distance(place, this.#last);
+      this.frames += 1;
+      this.frozenFrames += moved === 0 ? 1 : 0;
+      this.fastest = Math.max(this.fastest, moved / (FRAME_MS / 1000));
+    }
+    this.#last = place;
+  }
+}
+
+/** Calls `frame` 144 times a second for a minute, with the ticks of the match in between. */
+function playMinute(players: readonly RemotePlayer[], frame: (now: number) => void): void {
+  const room = new MatchRoom(world);
+  let ticks = 0;
+  for (let now = 0; now < 60_000; now += FRAME_MS) {
+    for (; (ticks + 1) * TICK_MS <= now; ticks += 1) {
+      for (const player of players) {
+        player.deliverTo(room, now);
+      }
+      room.step();
+    }
+    frame(now);
+  }
+}
+
+describe("a match over a bad network", () => {
+  it.each([11, 501, 9001])("stays smooth at 150 ms and 2%% loss (losses %d)", (seed) => {
+    const conditions = { lag: 150, loss: 0.02 };
+    const runner = new RemotePlayer(conditions, seed);
+    const watcher = new RemotePlayer(conditions, seed + 66);
+    const eyes = new Motion();
+    const seen = new Motion();
+    playMinute([runner, watcher], (now) => {
+      runner.frame(now, restless(now));
+      watcher.frame(now, still);
+      eyes.add(runner.local?.eyes() ?? null);
+      seen.add(watcher.others.posesAt(now)[0]?.feet ?? null);
+    });
+    expect(runner.local?.corrections).toBe(0);
+    // Sprinting downwards while standing up is quick, but nowhere near a jump of the view.
+    expect(eyes.fastest).toBeLessThan(20);
+    expect(eyes.frozenFrames / eyes.frames).toBeLessThan(0.1);
+    // Another player may skip a little when packets are held up, but less than a metre.
+    expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1);
+    expect(seen.frames).toBeGreaterThan(8000);
+    expect(seen.frozenFrames / seen.frames).toBeLessThan(0.3);
+  });
+
+  it("keeps packets in order and holds up what follows a lost one", () => {
+    const lost = [false, true, false, false];
+    const arrivals = new ArrivalTimes({ lag: 100, loss: 0.5 }, () => (lost.shift() === true ? 0 : 1));
+    expect([0, 10, 20, 300].map((sentAt) => arrivals.next(sentAt))).toEqual([50, 260, 260, 350]);
+  });
+
+  it("reads the conditions from the address", () => {
+    expect(networkConditions("?lag=150&loss=2")).toEqual({ lag: 150, loss: 0.02 });
+    expect(networkConditions("?lag=-5&loss=many")).toBeNull();
+    expect(networkConditions("")).toBeNull();
+  });
+});
+
+function distance(one: readonly number[], other: readonly number[]): number {
+  return Math.hypot(...one.map((value, axis) => value - (other[axis] ?? 0)));
+}

@@ -9,7 +9,7 @@ import { type BlockBox, VoxelWorld } from "#/world/voxel-world.ts";
 const FLOOR = 5;
 const EAST = -Math.PI / 2;
 
-const idle: PlayerInput = { forward: 0, right: 0, yaw: EAST, jump: false, sprint: false, crouch: false };
+const idle: PlayerInput = { forward: 0, right: 0, yaw: EAST, pitch: 0, jump: false, sprint: false, crouch: false };
 const walk: PlayerInput = { ...idle, forward: 1 };
 const sprint: PlayerInput = { ...walk, sprint: true };
 

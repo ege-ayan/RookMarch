@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { type Body, isFree, moved, sweep } from "./collision.ts";
+import { type Body, isFree, moved, type Position, sweep } from "./collision.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerInput, type PlayerState, STANDING } from "./player.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
@@ -23,7 +23,10 @@ const STEP_METRES = 0.5;
 
 type Horizontal = readonly [x: number, z: number];
 
-/** Moves a player by one tick. The same world, state and input always give the same result. */
+/**
+ * Moves a player by one tick. The same world, state and input always give the same result, rounded to
+ * 32 bits so that it stays the same when it is sent.
+ */
 export function stepPlayer(world: VoxelWorld, state: PlayerState, input: PlayerInput): PlayerState {
   const isCrouched = input.crouch || !hasRoomToStand(world, state);
   const body: Body = {
@@ -55,7 +58,11 @@ function stateOf(
   rise: number,
   stance: Pick<PlayerState, "isGrounded" | "isCrouched">,
 ): PlayerState {
-  return { feet: body.feet, velocity: [x, rise, z], ...stance };
+  return { feet: rounded(body.feet), velocity: rounded([x, rise, z]), ...stance };
+}
+
+function rounded([x, y, z]: Position): Position {
+  return [Math.fround(x), Math.fround(y), Math.fround(z)];
 }
 
 function hasRoomToStand(world: VoxelWorld, { feet, isCrouched }: PlayerState): boolean {

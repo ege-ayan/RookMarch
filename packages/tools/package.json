@@ -1,0 +1,15 @@
+{
+  "name": "@rookmarch/tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "load-test": "node src/load-test.ts",
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@rookmarch/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5"
+  }
+}

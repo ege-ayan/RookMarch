@@ -8,8 +8,8 @@ export type Axis = 0 | 1 | 2;
 /** An upright box around a player. `feet` is the middle of its underside. */
 export type Body = { feet: Position; halfWidth: number; height: number };
 
-/** Keeps a body that touches a block from counting as inside it after rounding. */
-const TOLERANCE_BLOCKS = 1e-6;
+/** Keeps a body that touches a block from counting as inside it once its place is rounded to 32 bits. */
+const TOLERANCE_BLOCKS = 1e-3;
 
 const OTHER_AXES = [
   [1, 2],

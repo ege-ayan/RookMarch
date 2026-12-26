@@ -5,7 +5,15 @@ import { describe, expect, it } from "vitest";
 
 import { LocalPlayer } from "#/play/local-player.ts";
 
-const walk: PlayerInput = { forward: 1, right: 0, yaw: -Math.PI / 2, jump: false, sprint: false, crouch: false };
+const walk: PlayerInput = {
+  forward: 1,
+  right: 0,
+  yaw: -Math.PI / 2,
+  pitch: 0,
+  jump: false,
+  sprint: false,
+  crouch: false,
+};
 
 /** A floor 5 m up with stairs that rise along +x from 22 m on. */
 function stairs(): VoxelWorld {
@@ -42,5 +50,39 @@ describe("the player at this computer", () => {
       return player.eyes()[0] - 10;
     });
     expect(Math.max(...distances) - Math.min(...distances)).toBeLessThan(0.1);
+  });
+
+  it("goes where the server says and repeats what it has not answered yet", () => {
+    const player = new LocalPlayer(stairs(), [10, 5, 80]);
+    const commands = player.advance(0.1, walk);
+    const twin = new LocalPlayer(stairs(), [11, 5, 80]);
+    const states = commands.map(() => {
+      twin.advance(1 / 60, walk);
+      return twin.state;
+    });
+    const [seenX] = player.eyes();
+    const third = states[2];
+    if (third === undefined) {
+      throw new Error("There were fewer than three commands.");
+    }
+    player.reconcile(3, third);
+    expect(player.corrections).toBe(1);
+    expect(player.state).toEqual(states.at(-1));
+    // The view does not jump, but it arrives.
+    expect(player.eyes()[0]).toBeCloseTo(seenX, 5);
+    player.advance(1, { ...walk, forward: 0 });
+    expect(Math.abs(player.eyes()[0] - player.state.feet[0])).toBeLessThan(0.05);
+  });
+
+  it("changes nothing when the server agrees", () => {
+    const player = new LocalPlayer(stairs(), [10, 5, 80]);
+    player.advance(1 / 60 + 1e-6, walk);
+    const first = player.state;
+    player.advance(1 / 60, walk);
+    const second = player.state;
+    player.reconcile(1, first);
+    player.reconcile(1, first);
+    expect(player.state).toEqual(second);
+    expect(player.corrections).toBe(0);
   });
 });

@@ -1,9 +1,20 @@
+import { VILLAGE_SPAWN_YAW, villageSpawn } from "@rookmarch/shared/maps/village";
+import type { PlayerCommand } from "@rookmarch/shared/movement/player";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import { type ClientMessage, ClientMessageType, decodeClientMessage } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
-import { encodePong, encodeRoster, encodeWelcome, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import {
+  encodePong,
+  encodeRoster,
+  encodeSnapshot,
+  encodeWelcome,
+  type PlayerPose,
+} from "@rookmarch/shared/protocol/server-message";
+import { MAX_PLAYERS, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+
+import { Pawn } from "./pawn.ts";
 
 /** One player's line to the match, whatever carries it. */
 export type Connection = {
@@ -11,17 +22,31 @@ export type Connection = {
   close(code: CloseCode): void;
 };
 
+type Player = { id: number; name: string; pawn: Pawn };
+
 /** One match and the players in it. Knows nothing of the platform it runs on. */
 export class MatchRoom {
-  readonly #players = new Map<Connection, RosterEntry>();
+  readonly #world: VoxelWorld;
+  readonly #players = new Map<Connection, Player>();
   #tick = 0;
+
+  constructor(world: VoxelWorld) {
+    this.#world = world;
+  }
 
   get playerCount(): number {
     return this.#players.size;
   }
 
+  /** Runs one tick. Call it `TICKS_PER_SECOND` times a second. */
   step(): void {
     this.#tick += 1;
+    for (const { pawn } of this.#players.values()) {
+      pawn.step(this.#world);
+    }
+    if (this.#tick % TICKS_PER_SNAPSHOT === 0) {
+      this.#sendSnapshots();
+    }
   }
 
   /** A packet that breaks the protocol ends its sender's connection and touches nobody else. */
@@ -54,6 +79,9 @@ export class MatchRoom {
       case ClientMessageType.ping:
         connection.send(encodePong(message.sentAt, this.#tick));
         break;
+      case ClientMessageType.commands:
+        this.#queue(connection, message.commands);
+        break;
     }
   }
 
@@ -68,9 +96,17 @@ export class MatchRoom {
       return;
     }
     const id = this.#freeId();
-    this.#players.set(connection, { id, name });
-    connection.send(encodeWelcome(id, this.#tick));
+    const feet = villageSpawn(id);
+    this.#players.set(connection, { id, name, pawn: new Pawn(feet, VILLAGE_SPAWN_YAW) });
+    connection.send(encodeWelcome({ playerId: id, tick: this.#tick, feet, yaw: VILLAGE_SPAWN_YAW }));
     this.#sendRoster();
+  }
+
+  #queue(connection: Connection, commands: readonly PlayerCommand[]): void {
+    const player = this.#players.get(connection);
+    if (player === undefined || !player.pawn.queue(commands)) {
+      this.#dismiss(connection, CloseCode.malformedPacket);
+    }
   }
 
   #dismiss(connection: Connection, code: CloseCode): void {
@@ -87,10 +123,22 @@ export class MatchRoom {
     return id;
   }
 
+  #sendSnapshots(): void {
+    const poses = Array.from(this.#players.values(), poseOf);
+    for (const [connection, { id, pawn }] of this.#players) {
+      const others = poses.filter((pose) => pose.id !== id);
+      connection.send(encodeSnapshot({ tick: this.#tick, lastCommand: pawn.lastCommand, self: pawn.state, others }));
+    }
+  }
+
   #sendRoster(): void {
     const packet = encodeRoster([...this.#players.values()]);
     for (const connection of this.#players.keys()) {
       connection.send(packet);
     }
   }
+}
+
+function poseOf({ id, pawn }: Player): PlayerPose {
+  return { id, feet: pawn.state.feet, isCrouched: pawn.state.isCrouched, ...pawn.look };
 }

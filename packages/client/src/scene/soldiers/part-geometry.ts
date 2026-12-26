@@ -1,0 +1,19 @@
+import { BoxGeometry, type BufferGeometry, Color, Float32BufferAttribute } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+import type { ModelBox } from "./soldier-model.ts";
+
+/** One mesh of all boxes, coloured by its vertices. A voxel is one unit. */
+export function partGeometry(boxes: readonly ModelBox[]): BufferGeometry {
+  return mergeGeometries(boxes.map(boxGeometry));
+}
+
+function boxGeometry({ from, to, color }: ModelBox): BufferGeometry {
+  const geometry = new BoxGeometry(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  geometry.translate((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
+  const corners = geometry.getAttribute("position").count;
+  const channels = new Color(color).toArray();
+  geometry.setAttribute("color", new Float32BufferAttribute(Array.from({ length: corners }, () => channels).flat(), 3));
+  geometry.deleteAttribute("uv");
+  return geometry;
+}

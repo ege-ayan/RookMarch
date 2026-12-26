@@ -7,9 +7,8 @@ import { invitedRoom, invitePath } from "./invite.ts";
 import { openRoom, quickPlay, roomAvailability } from "./lobby-api.ts";
 import { type Destination, DestinationKind, Menu } from "./menu/menu.tsx";
 import { GameScreen } from "./play/game-screen.tsx";
+import type { RoomState, Visit } from "./play/match.ts";
 import { Room } from "./room/room.tsx";
-
-type Visit = { code: string; name: string };
 
 const CLOSE_NOTICES: Readonly<Record<number, string>> = {
   [CloseCode.outdatedClient]: "The game was updated. Refresh the page to play.",
@@ -24,6 +23,7 @@ const AVAILABILITY_NOTICES = {
 
 export function App(): JSX.Element {
   const [visit, setVisit] = useState<Visit | null>(null);
+  const [room, setRoom] = useState<RoomState | null>(null);
   const [invitedTo, setInvitedTo] = useState(() => invitedRoom(location.pathname));
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function App(): JSX.Element {
       const code = await roomFor(destination);
       const refusal = AVAILABILITY_NOTICES[await roomAvailability(code)];
       if (refusal === null) {
-        history.replaceState(null, "", invitePath(code));
+        showAddress(invitePath(code));
         setVisit({ code, name });
       } else {
         setNotice(refusal);
@@ -49,9 +49,10 @@ export function App(): JSX.Element {
   };
 
   const backToMenu = useCallback((reason: string | null) => {
-    history.replaceState(null, "", "/");
+    showAddress("/");
     setInvitedTo(null);
     setVisit(null);
+    setRoom(null);
     setNotice(reason);
   }, []);
 
@@ -63,7 +64,7 @@ export function App(): JSX.Element {
   );
 
   return (
-    <GameScreen isPlaying={visit !== null}>
+    <GameScreen visit={visit} onRoomChange={setRoom} onClosed={closed}>
       {visit === null ? (
         <Menu
           invitedTo={invitedTo}
@@ -76,8 +77,7 @@ export function App(): JSX.Element {
       ) : (
         <Room
           code={visit.code}
-          name={visit.name}
-          onClosed={closed}
+          room={room}
           onLeave={() => {
             backToMenu(null);
           }}
@@ -85,6 +85,11 @@ export function App(): JSX.Element {
       )}
     </GameScreen>
   );
+}
+
+/** Keeps the query, which may ask for a simulated network. */
+function showAddress(path: string): void {
+  history.replaceState(null, "", path + location.search);
 }
 
 function roomFor(destination: Destination): Promise<string> | string {

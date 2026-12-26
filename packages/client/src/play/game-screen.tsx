@@ -3,20 +3,25 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
 import { loadSettings, type Settings, saveSettings } from "../settings.ts";
 import { Game, type GameReport } from "./game.ts";
+import type { RoomState, Visit } from "./match.ts";
 import { SettingsForm } from "./settings-form.tsx";
 
 const STATISTICS_KEY = "F3";
 
 type GameScreenProps = {
-  /** Whether there is a player on the map, or only a view of it. */
-  isPlaying: boolean;
+  /** The room to play in, or null for only a view of the map. */
+  visit: Visit | null;
+  onRoomChange: (room: RoomState) => void;
+  /** The connection to the room was lost or refused. */
+  onClosed: (closeCode: number) => void;
   /** Shown over the map whenever the mouse is free. */
   children: ComponentChildren;
 };
 
 /** The map with everything drawn over it. */
-export function GameScreen({ isPlaying, children }: GameScreenProps): JSX.Element {
+export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScreenProps): JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const nameTags = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -25,10 +30,15 @@ export function GameScreen({ isPlaying, children }: GameScreenProps): JSX.Elemen
   const showsStatistics = useToggle(STATISTICS_KEY);
 
   useEffect(() => {
-    if (canvas.current === null) {
+    if (canvas.current === null || nameTags.current === null) {
       return;
     }
-    const running = new Game(canvas.current, loadSettings(), { lockChanged: setIsLocked, reported: setReport });
+    const running = new Game({ canvas: canvas.current, nameTags: nameTags.current }, loadSettings(), {
+      lockChanged: setIsLocked,
+      reported: setReport,
+      roomChanged: onRoomChange,
+      closed: onClosed,
+    });
     game.current = running;
     void running.loaded().then(() => {
       setIsLoaded(true);
@@ -37,17 +47,17 @@ export function GameScreen({ isPlaying, children }: GameScreenProps): JSX.Elemen
       running.dispose();
       game.current = null;
     };
-  }, []);
+  }, [onRoomChange, onClosed]);
 
   useEffect(() => {
-    if (!isPlaying) {
+    if (visit === null) {
       return;
     }
-    game.current?.enter();
+    game.current?.enter(visit);
     return () => {
       game.current?.leave();
     };
-  }, [isPlaying]);
+  }, [visit]);
 
   const change = useCallback((changed: Settings) => {
     setSettings(changed);
@@ -58,10 +68,11 @@ export function GameScreen({ isPlaying, children }: GameScreenProps): JSX.Elemen
   return (
     <>
       <canvas ref={canvas} class="arena" />
+      <div ref={nameTags} class="name-tags" />
       {isLocked && <div class="crosshair" />}
       {showsStatistics && report !== null && <Statistics report={report} />}
       {!isLocked && children}
-      {isPlaying && !isLocked && (
+      {visit !== null && !isLocked && (
         <section class="panel pause">
           <PlayButton
             isLoaded={isLoaded}
@@ -130,14 +141,19 @@ function Keys(): JSX.Element {
 }
 
 function Statistics({ report }: { report: GameReport }): JSX.Element {
-  const { framesPerSecond, slowestFrame, drawCalls, triangles, feet } = report;
+  const { framesPerSecond, slowestFrame, drawCalls, triangles, player } = report;
   return (
     <output class="statistics">
       <span>{framesPerSecond.toFixed(0)} fps</span>
       <span>slowest frame {slowestFrame.toFixed(1)} ms</span>
       <span>{drawCalls} draw calls</span>
       <span>{(triangles / 1000).toFixed(0)}k triangles</span>
-      {feet !== null && <span>at {feet.map((metres) => metres.toFixed(1)).join(" ")}</span>}
+      {player !== null && (
+        <>
+          <span>at {player.feet.map((metres) => metres.toFixed(1)).join(" ")}</span>
+          <span>{player.corrections} corrections</span>
+        </>
+      )}
     </output>
   );
 }

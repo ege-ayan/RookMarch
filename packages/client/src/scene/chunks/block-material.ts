@@ -1,5 +1,6 @@
-import { type Color, ShaderMaterial } from "three";
+import { ShaderMaterial } from "three";
 
+import { FINISH_GLSL, type Haze, hazeUniforms } from "../finish.ts";
 import { blockTextures } from "./block-textures.ts";
 
 const VERTEX_SHADER = /* glsl */ `
@@ -40,40 +41,27 @@ const VERTEX_SHADER = /* glsl */ `
 
 const FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2DArray blocks;
-  uniform vec3 haze;
-  uniform vec2 hazeRange;
-
   in vec2 vTile;
   in float vLight;
   in float vDistance;
   flat in float vLayer;
 
-  // Shades per colour channel. Few enough to see, which is the look we want.
-  const float SHADES = 28.0;
-
-  // An ordered 4x4 pattern from -0.5 to 0.5 that hides the steps between shades.
-  float dither(ivec2 pixel) {
-    const int PATTERN[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-    return (float(PATTERN[(pixel.x & 3) + (pixel.y & 3) * 4]) + 0.5) / 16.0 - 0.5;
-  }
+  ${FINISH_GLSL}
 
   void main() {
     vec3 color = texture(blocks, vec3(vTile, vLayer)).rgb * vLight;
-    color = mix(color, haze, smoothstep(hazeRange.x, hazeRange.y, vDistance));
-    vec4 shown = linearToOutputTexel(vec4(color, 1.0));
-    gl_FragColor = vec4(floor(shown.rgb * SHADES + dither(ivec2(gl_FragCoord.xy)) + 0.5) / SHADES, 1.0);
+    gl_FragColor = finished(color, vDistance);
   }
 `;
 
-/** Draws chunk meshes. Beyond `hazeRange` metres they fade into the haze. */
-export function blockMaterial(haze: Color, hazeRange: readonly [from: number, to: number]): ShaderMaterial {
+/** Draws chunk meshes. */
+export function blockMaterial(haze: Haze): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
     uniforms: {
       blocks: { value: blockTextures() },
-      haze: { value: haze },
-      hazeRange: { value: hazeRange },
+      ...hazeUniforms(haze),
     },
   });
 }

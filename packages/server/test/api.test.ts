@@ -1,7 +1,13 @@
 import { reset, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
-import { RoomAvailability, RoomVisibility, roomAvailabilityAnswer, roomTicket } from "@rookmarch/shared/lobby";
+import {
+  RoomAvailability,
+  RoomVisibility,
+  roomAvailabilityAnswer,
+  roomStatistics,
+  roomTicket,
+} from "@rookmarch/shared/lobby";
 import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -112,8 +118,19 @@ describe("inside a room", () => {
     const player = await TestPlayer.join(await quickPlay(), "Ege");
     await vi.waitFor(() => {
       player.ping();
-      const last = player.received.at(-1);
-      expect(last?.type === ServerMessageType.pong && last.tick).toBeGreaterThan(5);
+      const pongs = player.received.filter((message) => message.type === ServerMessageType.pong);
+      expect(pongs.at(-1)?.tick).toBeGreaterThan(5);
+    });
+  });
+
+  it("tells how well it keeps time", async () => {
+    const code = await quickPlay();
+    await TestPlayer.join(code, "Ege");
+    await vi.waitFor(async () => {
+      const response = await exports.default.fetch(`${ORIGIN}/api/rooms/${code}/statistics`);
+      const statistics = roomStatistics.parse(await response.json());
+      expect(statistics.players).toBe(1);
+      expect(statistics.ticks).toBeGreaterThan(10);
     });
   });
 
@@ -123,7 +140,8 @@ describe("inside a room", () => {
     const second = await TestPlayer.join(code, "Ada");
     second.leave();
     await vi.waitFor(() => {
-      expect(first.received.at(-1)).toEqual({ type: ServerMessageType.roster, players: [{ id: 0, name: "Ege" }] });
+      const rosters = first.received.filter(({ type }) => type === ServerMessageType.roster);
+      expect(rosters.at(-1)).toMatchObject({ players: [{ id: 0, name: "Ege" }] });
     });
   });
 });

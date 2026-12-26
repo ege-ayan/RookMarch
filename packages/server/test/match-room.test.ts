@@ -1,7 +1,10 @@
-import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { Material } from "@rookmarch/shared/world/material";
+import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
 import { type Connection, MatchRoom } from "../src/match/match-room.ts";
@@ -19,6 +22,23 @@ class RecordedConnection implements Connection {
   }
 }
 
+const world = new VoxelWorld();
+world.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
+
+function openRoom(): MatchRoom {
+  return new MatchRoom(world);
+}
+
+const walk: PlayerInput = {
+  forward: 1,
+  right: 0,
+  yaw: -Math.PI / 2,
+  pitch: 0,
+  jump: false,
+  sprint: false,
+  crouch: false,
+};
+
 function join(room: MatchRoom, name: string): RecordedConnection {
   const connection = new RecordedConnection();
   room.receive(connection, encodeHello(name));
@@ -27,10 +47,10 @@ function join(room: MatchRoom, name: string): RecordedConnection {
 
 describe("a match room", () => {
   it("welcomes a player and tells everyone who is there", () => {
-    const room = new MatchRoom();
+    const room = openRoom();
     const first = join(room, "Ege");
     const second = join(room, "Ada");
-    expect(second.received[0]).toEqual({ type: ServerMessageType.welcome, playerId: 1, tick: 0 });
+    expect(second.received[0]).toMatchObject({ type: ServerMessageType.welcome, playerId: 1, tick: 0 });
     const everyone = {
       type: ServerMessageType.roster,
       players: [
@@ -43,7 +63,7 @@ describe("a match room", () => {
   });
 
   it("gives a freed id to the next player", () => {
-    const room = new MatchRoom();
+    const room = openRoom();
     const first = join(room, "Ege");
     join(room, "Ada");
     room.leave(first);
@@ -52,7 +72,7 @@ describe("a match room", () => {
   });
 
   it("answers a ping with the current tick", () => {
-    const room = new MatchRoom();
+    const room = openRoom();
     const player = join(room, "Ege");
     room.step();
     room.step();
@@ -60,8 +80,38 @@ describe("a match room", () => {
     expect(player.received.at(-1)).toEqual({ type: ServerMessageType.pong, sentAt: 99, tick: 2 });
   });
 
+  it("moves a player by their commands and shows it to them and to the others", () => {
+    const room = openRoom();
+    const walker = join(room, "Ege");
+    const watcher = join(room, "Ada");
+    for (let sequence = 1; sequence <= 60; sequence += 1) {
+      room.receive(walker, encodeCommands([{ sequence, input: walk }]));
+      room.step();
+    }
+    const [own, seen] = [walker.received.at(-1), watcher.received.at(-1)];
+    if (own?.type !== ServerMessageType.snapshot || seen?.type !== ServerMessageType.snapshot) {
+      throw new Error("The last packet is no snapshot.");
+    }
+    expect(own).toMatchObject({ tick: 60, lastCommand: 60, self: { isGrounded: true } });
+    expect(own.self.feet[0]).toBeCloseTo(84 + 4.3, 0);
+    expect(own.others.map(({ id }) => id)).toEqual([1]);
+    expect(seen.others[0]?.id).toBe(0);
+    expect(seen.others[0]?.feet[0]).toBeCloseTo(own.self.feet[0], 1);
+    expect(seen.lastCommand).toBe(0);
+  });
+
+  it("turns away whoever sends commands before saying hello or out of order", () => {
+    const room = openRoom();
+    const stranger = new RecordedConnection();
+    room.receive(stranger, encodeCommands([{ sequence: 1, input: walk }]));
+    expect(stranger.closedWith).toBe(CloseCode.malformedPacket);
+    const player = join(room, "Ege");
+    room.receive(player, encodeCommands([{ sequence: 2, input: walk }]));
+    expect(player.closedWith).toBe(CloseCode.malformedPacket);
+  });
+
   it("turns away a player when it is full", () => {
-    const room = new MatchRoom();
+    const room = openRoom();
     for (let count = 0; count < MAX_PLAYERS; count += 1) {
       join(room, `Player ${count}`);
     }
@@ -71,12 +121,12 @@ describe("a match room", () => {
 
   it("turns away an outdated client", () => {
     const connection = new RecordedConnection();
-    new MatchRoom().receive(connection, Uint8Array.of(1, 255, 255));
+    openRoom().receive(connection, Uint8Array.of(1, 255, 255));
     expect(connection.closedWith).toBe(CloseCode.outdatedClient);
   });
 
   it("removes a player who breaks the protocol and keeps the others", () => {
-    const room = new MatchRoom();
+    const room = openRoom();
     const honest = join(room, "Ege");
     const broken = join(room, "Ada");
     room.receive(broken, Uint8Array.of(77));
@@ -86,6 +136,6 @@ describe("a match room", () => {
   });
 
   it.each(["", "   ", "a name far too long to show"])("refuses the name %j", (name) => {
-    expect(join(new MatchRoom(), name).closedWith).toBe(CloseCode.malformedPacket);
+    expect(join(openRoom(), name).closedWith).toBe(CloseCode.malformedPacket);
   });
 });

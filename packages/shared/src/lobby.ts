@@ -26,3 +26,12 @@ export const roomTicket = z.object({
 export type RoomTicket = z.infer<typeof roomTicket>;
 
 export const roomAvailabilityAnswer = z.object({ availability: z.enum(RoomAvailability) });
+
+/** How well a room keeps time, over up to its last ten seconds. Times are in milliseconds. */
+export const roomStatistics = z.object({
+  players: z.number().int(),
+  ticks: z.number().int(),
+  /** How long after its scheduled time a tick ran. */
+  lateness: z.object({ median: z.number(), p99: z.number(), worst: z.number() }),
+});
+export type RoomStatistics = z.infer<typeof roomStatistics>;

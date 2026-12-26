@@ -16,6 +16,26 @@ describe("the tick schedule", () => {
     expect(ticks).toBe(TICKS_PER_SECOND);
   });
 
+  it("tells how long to wait for the next tick", () => {
+    const schedule = new TickSchedule(1000);
+    expect(schedule.untilNext(1000)).toBeCloseTo(1000 / 60, 5);
+    expect(schedule.untilNext(1010)).toBeCloseTo(1000 / 60 - 10, 5);
+    expect(schedule.untilNext(1050)).toBe(0);
+    schedule.take(1050);
+    expect(schedule.untilNext(1050)).toBeCloseTo(1000 / 60, 5);
+  });
+
+  it("tells how late ticks ran", () => {
+    const schedule = new TickSchedule(0);
+    for (let tick = 1; tick <= 100; tick += 1) {
+      schedule.take(tick * 50 + (tick === 100 ? 20 : 2));
+    }
+    const { median, worst } = schedule.lateness.report();
+    // Each call catches up three ticks, the first of which is 33 ms older than the last.
+    expect(median).toBeCloseTo(2 + 1000 / 60, 0);
+    expect(worst).toBeCloseTo(20 + 2000 / 60, 0);
+  });
+
   it("drops the ticks missed in a long stall and goes on at the normal rate", () => {
     const schedule = new TickSchedule(0);
     expect(schedule.take(10_000)).toBe(5);
