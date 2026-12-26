@@ -3,7 +3,7 @@ import { type Hull, keptOut } from "../movement/hulls.ts";
 import { CROUCHED, type PlayerInput, type PlayerState, Slot, STANDING, standingAt } from "../movement/player.ts";
 import { stepPlayer } from "../movement/step-player.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { ARSENAL, GRENADE, LAUNCHER, RIFLE, Weapon } from "./arsenal.ts";
+import { ARSENAL, GRENADE, LAUNCHER, Weapon } from "./arsenal.ts";
 import { type FirearmState, loaded, stepFirearm } from "./firearm.ts";
 
 export const FULL_HEALTH = 100;
@@ -14,14 +14,21 @@ export const DRAW_TICKS = 24;
 /** How long a throw takes. The grenade leaves the hand once there are only `released` ticks left. */
 export const THROW_TICKS = { all: 40, released: 22 } as const;
 
-/** What a soldier carries. */
-export type HandWeapon = typeof Weapon.rifle | typeof Weapon.launcher;
+/** Everyone chooses one of these. */
+export const PRIMARY_WEAPONS = [Weapon.rifle, Weapon.submachineGun, Weapon.lightMachineGun] as const;
+export type PrimaryWeapon = (typeof PRIMARY_WEAPONS)[number];
+
+/** What a soldier can have in their hands. */
+export type HandWeapon = PrimaryWeapon | typeof Weapon.launcher;
 
 export type Arms = {
-  held: HandWeapon;
+  primary: PrimaryWeapon;
+  /** Whether the launcher is in their hands, and not the primary weapon. */
+  holdsLauncher: boolean;
   /** Ticks until the held weapon is ready. */
   drawTicks: number;
-  rifle: FirearmState;
+  /** The state of the primary weapon. */
+  main: FirearmState;
   launcher: FirearmState;
   grenades: number;
   /** Ticks until a throw is over, 0 when there is none. Stands still while a grenade is held ready. */
@@ -31,15 +38,24 @@ export type Arms = {
 /** Everything about a soldier that their player predicts. */
 export type Soldier = { body: PlayerState; arms: Arms; isAlive: boolean };
 
-export function freshSoldier(feet: Position): Soldier {
-  const firearms = { held: Weapon.rifle, drawTicks: 0, rifle: loaded(RIFLE), launcher: loaded(LAUNCHER) };
-  const arms = { ...firearms, grenades: GRENADE.magazine, throwTicks: 0 };
+export function freshSoldier(feet: Position, primary: PrimaryWeapon): Soldier {
+  const firearms = { primary, holdsLauncher: false, main: loaded(ARSENAL[primary]), launcher: loaded(LAUNCHER) };
+  const arms = { ...firearms, drawTicks: 0, grenades: GRENADE.magazine, throwTicks: 0 };
   return { body: standingAt(feet), arms, isAlive: true };
 }
 
+/** Changes the primary weapon for a loaded one of another kind. */
+export function rearmed(soldier: Soldier, primary: PrimaryWeapon): Soldier {
+  return { ...soldier, arms: { ...soldier.arms, primary, main: loaded(ARSENAL[primary]) } };
+}
+
 /** The weapon in a soldier's hands. */
+export function heldWeapon({ primary, holdsLauncher }: Pick<Arms, "primary" | "holdsLauncher">): HandWeapon {
+  return holdsLauncher ? Weapon.launcher : primary;
+}
+
 export function heldFirearm(arms: Arms): FirearmState {
-  return arms.held === Weapon.rifle ? arms.rifle : arms.launcher;
+  return arms.holdsLauncher ? arms.launcher : arms.main;
 }
 
 /**
@@ -64,11 +80,11 @@ export function stepSoldier(
 type ArmsStep = { arms: Arms; fired: Weapon | null };
 
 function stepArms(arms: Arms, input: PlayerInput): ArmsStep {
-  const wanted = wantedWeapon(arms.held, input.slot);
-  if (wanted !== arms.held) {
+  const holdsLauncher = input.slot === Slot.none ? arms.holdsLauncher : input.slot === Slot.second;
+  if (holdsLauncher !== arms.holdsLauncher) {
     // Whoever puts a weapon away while reloading starts that over.
     const put = withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
-    const changed = { ...put, held: wanted, drawTicks: DRAW_TICKS };
+    const changed = { ...put, holdsLauncher, drawTicks: DRAW_TICKS };
     return changed.throwTicks > 0 ? stepThrow(changed, input) : { arms: changed, fired: null };
   }
   if (arms.throwTicks > 0) {
@@ -81,8 +97,9 @@ function stepArms(arms: Arms, input: PlayerInput): ArmsStep {
     const put = withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
     return { arms: { ...put, throwTicks: THROW_TICKS.all }, fired: null };
   }
-  const { state, hasFired } = stepFirearm(ARSENAL[arms.held], heldFirearm(arms), input);
-  return { arms: withHeld(arms, state), fired: hasFired ? arms.held : null };
+  const held = heldWeapon(arms);
+  const { state, hasFired } = stepFirearm(ARSENAL[held], heldFirearm(arms), input);
+  return { arms: withHeld(arms, state), fired: hasFired ? held : null };
 }
 
 function stepThrow(arms: Arms, { grenade }: PlayerInput): ArmsStep {
@@ -96,19 +113,8 @@ function stepThrow(arms: Arms, { grenade }: PlayerInput): ArmsStep {
   return { arms: thrown, fired: Weapon.grenade };
 }
 
-function wantedWeapon(held: HandWeapon, slot: Slot): HandWeapon {
-  switch (slot) {
-    case Slot.none:
-      return held;
-    case Slot.first:
-      return Weapon.rifle;
-    case Slot.second:
-      return Weapon.launcher;
-  }
-}
-
 function withHeld(arms: Arms, state: FirearmState): Arms {
-  return arms.held === Weapon.rifle ? { ...arms, rifle: state } : { ...arms, launcher: state };
+  return arms.holdsLauncher ? { ...arms, launcher: state } : { ...arms, main: state };
 }
 
 /** Looks the same way and keeps the stance, but does nothing. */

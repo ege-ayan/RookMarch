@@ -1,6 +1,6 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
-import { heldFirearm } from "@rookmarch/shared/combat/soldier";
+import { heldFirearm, heldWeapon } from "@rookmarch/shared/combat/soldier";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
@@ -42,6 +42,10 @@ export type HudState = {
   seatInReach: Seat | null;
   /** Seconds until the player is back in the match, null while they live. */
   respawnSeconds: number | null;
+  /** Seconds until the match ends, or the next one begins. */
+  secondsLeft: number | null;
+  /** The player asks for the scoreboard. */
+  wantsScores: boolean;
 };
 
 /** Numbers that change all the time are shown in such steps, or nobody could read them. */
@@ -53,7 +57,7 @@ const GROUND_METRES = 14;
 /** The weapon that an actor's trigger fires, and its state. */
 export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: FirearmState } {
   if (ride === null) {
-    return { weapon: soldier.arms.held, state: heldFirearm(soldier.arms) };
+    return { weapon: heldWeapon(soldier.arms), state: heldFirearm(soldier.arms) };
   }
   switch (ride.seat) {
     case Seat.driver:

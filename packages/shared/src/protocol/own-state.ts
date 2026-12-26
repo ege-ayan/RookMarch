@@ -1,16 +1,15 @@
-import { Weapon } from "../combat/arsenal.ts";
 import type { FirearmState } from "../combat/firearm.ts";
-import type { Soldier } from "../combat/soldier.ts";
+import { PRIMARY_WEAPONS, type Soldier } from "../combat/soldier.ts";
 import type { Actor, Ride } from "../vehicles/actor.ts";
 import type { PlaneState } from "../vehicles/plane.ts";
 import { type Berth, Seat } from "../vehicles/seats.ts";
 import type { TankState } from "../vehicles/tank.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
-import { readExact, writeExact } from "./quantities.ts";
+import { readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 92;
+export const MOST_ACTOR_BYTES = 93;
 
 const Flag = { grounded: 1, crouched: 2, alive: 4, launcher: 8, parachuting: 16 } as const;
 const ON_FOOT = 0xff;
@@ -82,13 +81,14 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): voi
       (body.isGrounded ? Flag.grounded : 0) |
         (body.isCrouched ? Flag.crouched : 0) |
         (isAlive ? Flag.alive : 0) |
-        (arms.held === Weapon.launcher ? Flag.launcher : 0) |
+        (arms.holdsLauncher ? Flag.launcher : 0) |
         (body.isParachuting ? Flag.parachuting : 0),
     )
+    .uint8(PRIMARY_WEAPONS.indexOf(arms.primary))
     .uint8(arms.drawTicks)
     .uint8(arms.grenades)
     .uint8(arms.throwTicks);
-  writeFirearm(writer, arms.rifle);
+  writeFirearm(writer, arms.main);
   writeFirearm(writer, arms.launcher);
 }
 
@@ -105,11 +105,12 @@ function readSoldier(reader: ByteReader): Soldier {
       isParachuting: isSet(Flag.parachuting),
     },
     arms: {
-      held: isSet(Flag.launcher) ? Weapon.launcher : Weapon.rifle,
+      holdsLauncher: isSet(Flag.launcher),
+      primary: readMember(reader, PRIMARY_WEAPONS),
       drawTicks: reader.uint8(),
       grenades: reader.uint8(),
       throwTicks: reader.uint8(),
-      rifle: readFirearm(reader),
+      main: readFirearm(reader),
       launcher: readFirearm(reader),
     },
     isAlive: isSet(Flag.alive),

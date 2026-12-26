@@ -1,3 +1,4 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { describe, expect, it } from "vitest";
@@ -15,7 +16,7 @@ function pose(x: number, yaw = 0): PlayerPose {
     isCrouched: false,
     isAiming: false,
     isAlive: true,
-    hasLauncher: false,
+    weapon: Weapon.rifle,
     isParachuting: false,
   };
 }

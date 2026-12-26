@@ -1,0 +1,39 @@
+import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+
+import type { Random } from "./aim.ts";
+
+/** From here on, in metres, automatic weapons fire short bursts. */
+const BURST_METRES = 18;
+
+/** A bot's finger, which does not fire as fast as a weapon can. */
+export class Trigger {
+  readonly #random: Random;
+  /** The burst goes on until the first tick, and the next one starts at the second. */
+  #until = 0;
+  #next = 0;
+
+  constructor(random: Random) {
+    this.#random = random;
+  }
+
+  /** Whether to hold the trigger in this tick, for someone who has a target in their sights. */
+  pull(weapon: Weapon, metres: number, tick: number): boolean {
+    if (tick < this.#until) {
+      return true;
+    }
+    if (tick < this.#next) {
+      return false;
+    }
+    const { isAutomatic, ticksPerShot } = ARSENAL[weapon];
+    if (!isAutomatic) {
+      // A tick to pull it, and time to come back to the target.
+      this.#until = tick + 1;
+      this.#next = tick + ticksPerShot + 14 + this.#random() * 30;
+      return true;
+    }
+    const shots = metres < BURST_METRES ? 4 + this.#random() * 6 : 3 + this.#random() * 3;
+    this.#until = tick + shots * ticksPerShot;
+    this.#next = this.#until + 20 + this.#random() * 34;
+    return true;
+  }
+}

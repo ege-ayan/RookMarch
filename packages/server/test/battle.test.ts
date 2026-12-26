@@ -1,5 +1,6 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { BOMB, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { idle } from "@rookmarch/shared/combat/soldier";
+import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { villageFlaks, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -12,6 +13,7 @@ import {
   type KillNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
+import { INTERMISSION_TICKS, MATCH_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
@@ -45,6 +47,7 @@ class Stage {
   readonly wrecks: WreckNews[] = [];
   readonly bursts: BurstNews[] = [];
   readonly hits: HitPart[] = [];
+  restarts = 0;
   readonly battle = new Battle(repaired(), {
     fired: () => undefined,
     hit: (_, { part }) => this.hits.push(part),
@@ -53,12 +56,15 @@ class Stage {
     wrecked: (news) => this.wrecks.push(news),
     burst: (news) => this.bursts.push(news),
     respawned: () => undefined,
+    restarted: () => {
+      this.restarts += 1;
+    },
   });
   #count = 0;
 
   /** The first joins the Allies, the second the Axis, and so on. */
   join(feet?: Position): Fighter {
-    const { fighter } = this.battle.enlist(this.#count);
+    const { fighter } = this.battle.enlist(this.#count, this.#count % 2 === 0 ? Team.allies : Team.axis, Weapon.rifle);
     this.#count += 1;
     if (feet !== undefined) {
       fighter.place(standingAt(feet));
@@ -332,7 +338,72 @@ describe("grenades in a battle", () => {
   });
 });
 
+/** An axis tank with someone in it, and an ally who has destroyed it. */
+function withWreck(): Stage {
+  const stage = new Stage();
+  const hunter = stage.join([axisTank[0], axisTank[1], axisTank[2] - 20]);
+  const driver = stage.join(beside(axisTank));
+  stage.play(10, [driver, use]);
+  const look = { yaw: Math.PI, pitch: -0.01, aim: true, slot: Slot.second };
+  stage.play(500, [hunter, (tick) => ({ ...look, fire: tick % 20 === 0 })]);
+  expect(stage.wrecks).toHaveLength(1);
+  return stage;
+}
+
+describe("the score of a battle", () => {
+  it("counts a tank with its crew, and starts from nothing in the next match", () => {
+    const stage = withWreck();
+    expect(stage.battle.standings).toMatchObject({
+      isOver: false,
+      points: { [Team.allies]: 1 + WRECK_POINTS.tank, [Team.axis]: 0 },
+      scores: [
+        { playerId: 0, points: 1 + WRECK_POINTS.tank, kills: 1, deaths: 0 },
+        { playerId: 1, points: 0, kills: 0, deaths: 1 },
+      ],
+    });
+    shatter(world, [128, 14, 128], BOMB.blast.power);
+    expect(world.damagedChunks.length).toBeGreaterThan(0);
+    stage.battle.restart();
+    expect(stage.battle.standings).toMatchObject({ points: { [Team.allies]: 0 }, endsAt: 510 + MATCH_TICKS });
+    expect(world.damagedChunks).toEqual([]);
+    expect(stage.tank(2)).toMatchObject({ health: FULL_TANK_HEALTH, driverId: null, place: axisTank });
+    expect(stage.battle.fighters.every(({ isAlive, berth }) => isAlive && berth === null)).toBe(true);
+  });
+
+  it("harms nobody between two matches", () => {
+    const stage = new Stage();
+    const shooter = stage.join([20, 14, 20]);
+    const victim = stage.join([30, 14, 20]);
+    const shoot = (tick: number) => ({ pitch: -0.03, aim: true, fire: tick % 60 === 30 });
+    stage.play(MATCH_TICKS - 1);
+    expect(stage.battle.standings.isOver).toBe(false);
+    stage.play(240, [shooter, shoot]);
+    expect(stage.battle.standings).toMatchObject({ isOver: true, endsAt: MATCH_TICKS + INTERMISSION_TICKS });
+    expect(victim.health).toBe(100);
+    expect(stage.hits).toEqual([]);
+    stage.play(INTERMISSION_TICKS - 240);
+    expect(stage.restarts).toBe(0);
+    stage.play(1);
+    expect(stage.restarts).toBe(1);
+    expect(stage.battle.standings.isOver).toBe(false);
+  });
+});
+
 describe("a soldier in a battle", () => {
+  it("changes their weapon at once at their base, and elsewhere when they come back", () => {
+    const stage = new Stage();
+    const fighter = stage.join();
+    fighter.choose(Weapon.submachineGun);
+    expect(fighter.pose.weapon).toBe(Weapon.submachineGun);
+    fighter.place(standingAt([20, 14, 20]));
+    fighter.choose(Weapon.lightMachineGun);
+    expect(fighter.pose.weapon).toBe(Weapon.submachineGun);
+    fighter.suffer(100);
+    stage.play(60 * 6);
+    expect(fighter.isAlive).toBe(true);
+    expect(fighter.pose.weapon).toBe(Weapon.lightMachineGun);
+  });
+
   it("falls to the ground when nothing is heard from their player", () => {
     const stage = new Stage();
     const fighter = stage.join([20, 18, 20]);

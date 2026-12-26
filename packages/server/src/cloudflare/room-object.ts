@@ -6,6 +6,7 @@ import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { z } from "zod";
 
+import { WalkGrid } from "../bots/walk-grid.ts";
 import { MatchRoom } from "../match/match-room.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
 import { lobbyStub } from "./stubs.ts";
@@ -15,12 +16,16 @@ import { WebSocketConnection } from "./web-socket-connection.ts";
 const EMPTY_ROOM_LIFETIME_MS = 2 * 60 * 1000;
 
 const RECORD_KEY = "room";
-const roomRecord = z.object({ code: z.string(), visibility: z.enum(RoomVisibility) });
+const roomRecord = z.object({
+  code: z.string(),
+  visibility: z.enum(RoomVisibility),
+  hasBots: z.boolean().default(true),
+});
 type RoomRecord = z.infer<typeof roomRecord>;
 
 /** Runs one room's match and closes the room once nobody is connected to it. */
 export class RoomObject extends DurableObject<Env> {
-  readonly #match = new MatchRoom(newVillage());
+  readonly #match = new MatchRoom(village().world.copy());
   // One stub for every report, as calls on the same stub arrive in order.
   readonly #lobby = lobbyStub(this.env);
   readonly #connections = new Set<WebSocketConnection>();
@@ -81,6 +86,9 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   #serve(socket: WebSocket, record: RoomRecord): void {
+    if (record.hasBots) {
+      this.#match.fillWithBots(village().grid, Math.random);
+    }
     const connection = new WebSocketConnection(socket);
     socket.binaryType = "arraybuffer";
     socket.accept();
@@ -164,13 +172,16 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-/** Building the map holds up every other room on this machine, so it is done once for all of them. */
-let village: VoxelWorld | null = null;
+type Village = { world: VoxelWorld; grid: WalkGrid };
 
-function newVillage(): VoxelWorld {
-  if (village === null) {
-    village = new VoxelWorld();
-    buildVillage(village);
+/** Building the map holds up every other room on this machine, so it is done once for all of them. */
+let built: Village | null = null;
+
+function village(): Village {
+  if (built === null) {
+    const world = new VoxelWorld();
+    buildVillage(world);
+    built = { world, grid: WalkGrid.over(world) };
   }
-  return village.copy();
+  return built;
 }

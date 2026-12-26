@@ -1,9 +1,11 @@
+import type { PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { ChunkDamage } from "@rookmarch/shared/protocol/chunk-damage";
 import {
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
+  encodeLoadout,
   encodePing,
   type PlayedCommands,
 } from "@rookmarch/shared/protocol/client-message";
@@ -21,6 +23,7 @@ import {
   type Welcome,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
+import type { Standings } from "@rookmarch/shared/standings";
 
 import { deliveredOver, type NetworkConditions } from "../network/simulated-network.ts";
 
@@ -42,11 +45,17 @@ export type RoomEvents = {
   chunkChecked: (checksum: ChunkChecksum) => void;
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
+  standingsChanged: (standings: Standings) => void;
+  /** The next match begins in a world that is whole again. */
+  restarted: () => void;
   /** The time a packet takes to the server and back, in milliseconds. */
   latencyMeasured: (roundTrip: number) => void;
   /** The other side ended the connection, or it broke. Not called after `leave`. */
   closed: (code: number) => void;
 };
+
+/** Who enters a room, and with what in their hands. */
+export type Entrant = { name: string; primary: PrimaryWeapon };
 
 /** The line to one room, open from construction until `leave`. */
 export class RoomConnection {
@@ -56,7 +65,7 @@ export class RoomConnection {
   readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
   #pinging: number | null = null;
 
-  constructor(code: string, name: string, conditions: NetworkConditions | null, events: RoomEvents) {
+  constructor(code: string, { name, primary }: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
     this.#socket = new WebSocket(`/api/rooms/${code}/socket`);
     this.#socket.binaryType = "arraybuffer";
@@ -72,7 +81,7 @@ export class RoomConnection {
     this.#socket.addEventListener(
       "open",
       () => {
-        this.#send(encodeHello(name));
+        this.#send(encodeHello(name, primary));
         this.#ping();
         this.#pinging = window.setInterval(() => {
           this.#ping();
@@ -107,6 +116,11 @@ export class RoomConnection {
   /** Asks what a chunk has lost. The answer comes as `chunkDamaged`. */
   requestChunk(chunk: number): void {
     this.#send(encodeChunkRequest(chunk));
+  }
+
+  /** Asks for another primary weapon. */
+  choose(primary: PrimaryWeapon): void {
+    this.#send(encodeLoadout(primary));
   }
 
   leave(): void {
@@ -162,6 +176,12 @@ export class RoomConnection {
         break;
       case ServerMessageType.spawn:
         this.#events.spawned(message.yaw);
+        break;
+      case ServerMessageType.standings:
+        this.#events.standingsChanged(message);
+        break;
+      case ServerMessageType.restart:
+        this.#events.restarted();
         break;
       case ServerMessageType.pong:
         this.#events.latencyMeasured(Math.max(0, Math.round(performance.now() - message.sentAt)));

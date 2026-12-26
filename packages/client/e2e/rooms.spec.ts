@@ -1,11 +1,22 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
+// Whoever stays goes on playing, and takes the time that the next test needs.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((context) => context.close()));
+});
+
 /** Someone with a browser of their own, on the page at `path`. */
 async function visitor(browser: Browser, path: string, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto(path);
   await page.getByLabel("Your name").fill(name);
   return page;
+}
+
+/** Opens a room for people only, where nothing happens that the test does not do. */
+async function createRoom(page: Page): Promise<void> {
+  await page.getByLabel("Fill the teams with bots").uncheck();
+  await page.getByRole("button", { name: "Create room" }).click();
 }
 
 async function roomCode(page: Page): Promise<string> {
@@ -15,7 +26,7 @@ async function roomCode(page: Page): Promise<string> {
 
 test("a friend joins by invite link and both see each other", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
-  await host.getByRole("button", { name: "Create room" }).click();
+  await createRoom(host);
   const code = await roomCode(host);
   await expect(host).toHaveURL(`/r/${code}`);
 
@@ -33,7 +44,7 @@ test("a friend joins by invite link and both see each other", async ({ browser }
 
 test("a friend joins by typing the code", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
-  await host.getByRole("button", { name: "Create room" }).click();
+  await createRoom(host);
   const code = await roomCode(host);
 
   const friend = await visitor(browser, "/", "Ada");
@@ -77,14 +88,15 @@ async function tap(page: Page, key: string): Promise<void> {
 
 /** Lets the mouse and keyboard steer. Keys pressed before that do nothing. */
 async function takeControl(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /^Room/ })).toBeHidden();
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  await expect(play).toBeHidden();
 }
 
 test("a player walks through the map, over a slow network too", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
   // A room of their own: with enemies about, the start would be somewhere else.
-  await page.getByRole("button", { name: "Create room" }).click();
+  await createRoom(page);
   await takeControl(page);
   await page.keyboard.press("F3");
   const position = page.getByText(/^at \d/);
@@ -95,7 +107,7 @@ test("a player walks through the map, over a slow network too", async ({ browser
 
 test("a player fires and reloads", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
-  await page.getByRole("button", { name: "Quick play" }).click();
+  await createRoom(page);
   await takeControl(page);
   const rounds = page.getByLabel("Rounds");
   await expect(rounds).toHaveText("8/8");
@@ -107,9 +119,37 @@ test("a player fires and reloads", async ({ browser }) => {
   await expect(rounds).toHaveText("8/8");
 });
 
+test("a player chooses a weapon, which the browser remembers", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await createRoom(page);
+  await page.getByLabel("Submachine gun").check();
+  await takeControl(page);
+  await expect(page.getByLabel("Rounds")).toHaveText("30/30");
+  await page.goto("/");
+  await createRoom(page);
+  await expect(page.getByLabel("Submachine gun")).toBeChecked();
+});
+
+test("a player alone in a room fights among bots", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page.getByText(/^1[12] bots$/)).toHaveCount(2);
+  await takeControl(page);
+  await expect(page.getByRole("timer")).toHaveText(/^1[45]:\d\d$/);
+  await page.keyboard.down("Tab");
+  await expect(page.getByRole("table")).toHaveCount(2);
+  await expect(page.getByRole("row", { name: /^Ege/ })).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(24 + 2);
+  await page.keyboard.up("Tab");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  // Sooner or later they find each other.
+  const points = page.getByLabel(/^Points of/);
+  await expect(points.filter({ hasNotText: /^0$/ })).not.toHaveCount(0, { timeout: 40_000 });
+});
+
 test("a player throws a grenade and breaks things that a friend finds broken", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
-  await page.getByRole("button", { name: "Create room" }).click();
+  await createRoom(page);
   const code = await roomCode(page);
   await takeControl(page);
   await page.keyboard.press("F3");
@@ -137,7 +177,7 @@ test("a player throws a grenade and breaks things that a friend finds broken", a
 
 test("a player takes up the launcher, then drives a tank and mans its machine gun", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
-  await page.getByRole("button", { name: "Create room" }).click();
+  await createRoom(page);
   await takeControl(page);
   await page.keyboard.press("F3");
   const rounds = page.getByLabel("Rounds");
@@ -167,7 +207,7 @@ test("a player takes up the launcher, then drives a tank and mans its machine gu
 
 test("a player takes off in a plane, drops a bomb and bails out", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
-  await page.getByRole("button", { name: "Create room" }).click();
+  await createRoom(page);
   await takeControl(page);
 
   // The plane stands beside the start, to the right.
@@ -187,7 +227,7 @@ test("a player takes off in a plane, drops a bomb and bails out", async ({ brows
 
 test("friends see each other's names on the map", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
-  await host.getByRole("button", { name: "Create room" }).click();
+  await createRoom(host);
   const code = await roomCode(host);
   // The second player becomes an enemy and the third a friend.
   const [enemy, friend] = [await visitor(browser, `/r/${code}`, "Ada"), await visitor(browser, `/r/${code}`, "Can")];

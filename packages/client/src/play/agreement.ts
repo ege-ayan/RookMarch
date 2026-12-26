@@ -15,9 +15,13 @@ export function agree(one: Actor, other: Actor): boolean {
   return isSameSoldier(one.soldier, other.soldier) && isSameRide(one.ride, other.ride);
 }
 
-/** Whether both are alive or dead, and in the same seat. What changes that is never predicted. */
+/** Whether both are alive or dead, in the same seat, and armed alike. What changes that is never predicted. */
 export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
-  return soldier.isAlive === other.soldier.isAlive && berthOf(ride) === berthOf(other.ride);
+  return (
+    soldier.isAlive === other.soldier.isAlive &&
+    soldier.arms.primary === other.soldier.arms.primary &&
+    berthOf(ride) === berthOf(other.ride)
+  );
 }
 
 /** Tells every seat of every vehicle from any other. */
@@ -42,11 +46,12 @@ function isSameSoldier({ body, arms, isAlive }: Soldier, other: Soldier): boolea
     body.isGrounded === other.body.isGrounded &&
     body.isCrouched === other.body.isCrouched &&
     body.isParachuting === other.body.isParachuting &&
-    arms.held === other.arms.held &&
+    arms.primary === other.arms.primary &&
+    arms.holdsLauncher === other.arms.holdsLauncher &&
     arms.drawTicks === other.arms.drawTicks &&
     arms.grenades === other.arms.grenades &&
     arms.throwTicks === other.arms.throwTicks &&
-    isSameFirearm(arms.rifle, other.arms.rifle) &&
+    isSameFirearm(arms.main, other.arms.main) &&
     isSameFirearm(arms.launcher, other.arms.launcher) &&
     isNear(body.feet, other.body.feet) &&
     isNear(body.velocity, other.body.velocity)

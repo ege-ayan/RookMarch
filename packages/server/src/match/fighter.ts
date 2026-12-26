@@ -1,5 +1,12 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { FULL_HEALTH, freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
+import {
+  FULL_HEALTH,
+  freshSoldier,
+  heldWeapon,
+  type PrimaryWeapon,
+  rearmed,
+  type Soldier,
+} from "@rookmarch/shared/combat/soldier";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -14,6 +21,9 @@ const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
 /** Health comes back after this long without a hit. */
 const RECOVERY_DELAY_TICKS = TICKS_PER_SECOND * 5;
 const TICKS_PER_RECOVERED_HEALTH = 3;
+
+/** A soldier this close to where they started may still change their weapon, in metres. */
+const BASE_METRES = 6;
 
 type Look = Pick<PlayerInput, "yaw" | "pitch" | "aim">;
 
@@ -30,11 +40,15 @@ export class Fighter {
   #health = FULL_HEALTH;
   #respawnTicks = 0;
   #ticksSinceHit = 0;
+  #primary: PrimaryWeapon;
+  #base: Position;
 
-  constructor(id: number, team: Team, { feet, yaw }: Spawn) {
+  constructor(id: number, team: Team, primary: PrimaryWeapon, { feet, yaw }: Spawn) {
     this.id = id;
     this.team = team;
-    this.#soldier = freshSoldier(feet);
+    this.#primary = primary;
+    this.#base = feet;
+    this.#soldier = freshSoldier(feet, primary);
     this.#look = { yaw, pitch: 0, aim: false };
   }
 
@@ -71,7 +85,7 @@ export class Fighter {
       isCrouched: body.isCrouched,
       isAiming: aim,
       isAlive: this.isAlive,
-      hasLauncher: arms.held === Weapon.launcher,
+      weapon: heldWeapon(arms),
       isParachuting: body.isParachuting,
     };
   }
@@ -89,6 +103,16 @@ export class Fighter {
     const isNew = use && !this.#isUsing;
     this.#isUsing = use;
     return isNew && this.isAlive;
+  }
+
+  /** Hands over another primary weapon, at once at the soldier's base and else when they come back. */
+  choose(primary: PrimaryWeapon): void {
+    this.#primary = primary;
+    const { body, arms } = this.#soldier;
+    const metres = Math.hypot(body.feet[0] - this.#base[0], body.feet[2] - this.#base[2]);
+    if (this.isAlive && this.berth === null && metres < BASE_METRES && arms.primary !== primary) {
+      this.#soldier = rearmed(this.#soldier, primary);
+    }
   }
 
   /** Puts the soldier somewhere else, as when they get out of a vehicle. */
@@ -126,7 +150,9 @@ export class Fighter {
   respawn({ feet, yaw }: Spawn): void {
     this.#health = FULL_HEALTH;
     this.#respawnTicks = 0;
-    this.#soldier = freshSoldier(feet);
+    this.#ticksSinceHit = 0;
+    this.#base = feet;
+    this.#soldier = freshSoldier(feet, this.#primary);
     this.#look = { yaw, pitch: 0, aim: false };
   }
 }

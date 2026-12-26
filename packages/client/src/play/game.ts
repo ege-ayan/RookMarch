@@ -1,5 +1,6 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
+import { heldWeapon, type PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
 import { buildVillage } from "@rookmarch/shared/maps/village";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -7,6 +8,7 @@ import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { HitPart, type KillNews, type WreckNews } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
@@ -53,6 +55,8 @@ export type GameEvents = {
   /** Null while nobody plays. */
   hudChanged: (state: HudState | null) => void;
   newsArrived: (news: HudNews) => void;
+  /** Null once the player has left. */
+  standingsChanged: (standings: Standings | null) => void;
   /** The connection to the room ended without `leave`. */
   closed: (closeCode: number) => void;
 };
@@ -74,6 +78,8 @@ const SPRINT_METRES_PER_SECOND = 5;
 /** Radians that a shot throws the view up, and at most aside. */
 const KICKS: Readonly<Record<Weapon, { hip: number; aimed: number; aside: number }>> = {
   [Weapon.rifle]: { hip: 0.026, aimed: 0.019, aside: 0.006 },
+  [Weapon.submachineGun]: { hip: 0.009, aimed: 0.006, aside: 0.005 },
+  [Weapon.lightMachineGun]: { hip: 0.016, aimed: 0.009, aside: 0.006 },
   [Weapon.launcher]: { hip: 0.02, aimed: 0.015, aside: 0.008 },
   [Weapon.machineGun]: { hip: 0.006, aimed: 0.004, aside: 0.005 },
   [Weapon.cannon]: { hip: 0, aimed: 0, aside: 0 },
@@ -109,6 +115,7 @@ export class Game {
   /** The aircraft that the player flew a frame ago. */
   #planeId: number | null = null;
   #hud = "";
+  #primary: PrimaryWeapon;
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
@@ -116,6 +123,7 @@ export class Game {
     const { canvas } = surface;
     buildVillage(this.#world);
     this.#events = events;
+    this.#primary = settings.primary;
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#world, settings.renderHeight);
     this.#spectacle = new Spectacle(this.#world, this.#view);
@@ -131,15 +139,20 @@ export class Game {
     return this.#view.complete();
   }
 
-  apply({ renderHeight, sensitivity }: Settings): void {
+  apply({ renderHeight, sensitivity, primary }: Settings): void {
     this.#view.setRenderHeight(renderHeight);
     this.#controls.sensitivity = sensitivity;
+    if (primary !== this.#primary) {
+      this.#primary = primary;
+      this.#match?.choose(primary);
+    }
   }
 
   /** Joins the match in a room. */
   enter(visit: Visit): void {
-    this.#match = new Match(this.#world, visit, this.#conditions, {
+    this.#match = new Match(this.#world, { ...visit, primary: this.#primary }, this.#conditions, {
       roomChanged: this.#events.roomChanged,
+      standingsChanged: this.#events.standingsChanged,
       closed: this.#events.closed,
       spawned: (yaw) => {
         this.#controls.face(yaw, 0);
@@ -179,6 +192,7 @@ export class Game {
     this.#match = null;
     this.#shown = NOTHING_SHOWN;
     this.#events.newsArrived({ kind: HudNewsKind.left });
+    this.#events.standingsChanged(null);
   }
 
   /** Lets the mouse and keyboard steer. Must follow a click or a key press. */
@@ -227,7 +241,7 @@ export class Game {
       }),
     );
     this.#showMarks();
-    this.#showHud();
+    this.#showHud(now);
     const report = this.#meter.count(now, cost);
     if (report !== null) {
       this.#events.reported({ ...report, player: this.#playerReport() });
@@ -332,7 +346,7 @@ export class Game {
     const speed = Math.hypot(body.velocity[0], body.velocity[2]);
     const isAiming = this.#controls.read().aim;
     return {
-      weapon: arms.held,
+      weapon: heldWeapon(arms),
       isAiming,
       reloadTicks: weaponOf(player.actor).state.reloadTicks,
       drawTicks: arms.drawTicks,
@@ -404,8 +418,8 @@ export class Game {
     this.#bombMark.show(inPicture(bomb), false);
   }
 
-  #showHud(): void {
-    const hud = this.#hudState();
+  #showHud(now: number): void {
+    const hud = this.#hudState(now);
     const text = JSON.stringify(hud);
     if (text !== this.#hud) {
       this.#hud = text;
@@ -413,7 +427,7 @@ export class Game {
     }
   }
 
-  #hudState(): HudState | null {
+  #hudState(now: number): HudState | null {
     const match = this.#match;
     const actor = match?.player?.actor;
     if (match === null || actor === undefined) {
@@ -432,6 +446,8 @@ export class Game {
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane) : null,
       seatInReach: match.seatInReach?.seat ?? null,
       respawnSeconds: secondsLeft(respawnTicks),
+      secondsLeft: match.secondsLeft(now),
+      wantsScores: this.#controls.wantsScores,
     };
   }
 

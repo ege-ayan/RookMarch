@@ -1,0 +1,127 @@
+import { lookAlong, shortestTurn } from "@rookmarch/shared/movement/angles";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import type { Team } from "@rookmarch/shared/team";
+import { teamOfTank } from "@rookmarch/shared/vehicles/tank";
+
+import type { Look } from "./aim.ts";
+import { chestOf, isInSight, metresBetween, type Person, type Scene } from "./scene.ts";
+
+/** Metres. */
+const SIGHT = 85;
+const TANK_SIGHT = 70;
+/** Nobody comes this near unnoticed. */
+const PRESENCE = 5;
+/** Radians to either side of where a bot looks. */
+const FIELD_OF_VIEW = 1.05;
+const ALERT_TICKS = TICKS_PER_SECOND * 1.5;
+/** How long a bot remembers where it lost sight of someone. */
+const MEMORY_TICKS = TICKS_PER_SECOND * 2.5;
+
+/** The middle of a tank that a rocket is aimed at, over its tracks. */
+const TANK_MIDDLE = 1.1;
+
+/** An enemy that a bot has seen. */
+export type Target = {
+  id: number;
+  /** Where they were seen last, by their feet. */
+  person: Person;
+  isVisible: boolean;
+  /** The tick since when, and until when, they were in sight. */
+  since: number;
+  seenAt: number;
+};
+
+/** A bot's eyes and ears. */
+export class Attention {
+  readonly #team: Team;
+  #target: Target | null = null;
+  #tank: TankPose | null = null;
+  #alert: { place: Position; until: number } | null = null;
+
+  constructor(team: Team) {
+    this.#team = team;
+  }
+
+  get target(): Target | null {
+    return this.#target;
+  }
+
+  /** A manned tank of the enemy in sight. */
+  get tank(): TankPose | null {
+    return this.#tank;
+  }
+
+  /** Something over there needs a look. */
+  alert(place: Position, tick: number): void {
+    this.#alert = { place, until: tick + ALERT_TICKS };
+  }
+
+  /** Where a noise came from, null once it is old. */
+  noiseAt(tick: number): Position | null {
+    return this.#alert !== null && this.#alert.until > tick ? this.#alert.place : null;
+  }
+
+  forget(): void {
+    this.#target = null;
+    this.#tank = null;
+    this.#alert = null;
+  }
+
+  /** Looks for enemies. Not needed in every tick. */
+  look(scene: Scene, eyes: Position, look: Look): void {
+    this.#tank = this.#nearestTank(scene, eyes);
+    const seen = this.#nearestEnemy(scene, eyes, look);
+    if (seen !== null) {
+      const isKnown = this.#target?.id === seen.id;
+      const since = isKnown && this.#target !== null ? this.#target.since : scene.tick;
+      this.#target = { id: seen.id, person: seen, isVisible: true, since, seenAt: scene.tick };
+      return;
+    }
+    if (this.#target !== null) {
+      const isOver =
+        scene.tick - this.#target.seenAt > MEMORY_TICKS || !scene.people.some(({ id }) => id === this.#target?.id);
+      this.#target = isOver ? null : { ...this.#target, isVisible: false };
+    }
+  }
+
+  /** Follows whoever is in sight between two looks. */
+  follow({ people }: Scene): void {
+    if (this.#target?.isVisible === true) {
+      const person = people.find(({ id }) => id === this.#target?.id);
+      this.#target = person === undefined ? null : { ...this.#target, person };
+    }
+  }
+
+  #nearestEnemy(scene: Scene, eyes: Position, look: Look): Person | null {
+    const known = this.#target?.id;
+    const isNoticed = (person: Person, metres: number): boolean => {
+      const { yaw } = lookAlong([person.feet[0] - eyes[0], 0, person.feet[2] - eyes[2]]);
+      return metres < PRESENCE || person.id === known || Math.abs(shortestTurn(look.yaw, yaw)) < FIELD_OF_VIEW;
+    };
+    return (
+      scene.people
+        .filter(({ team }) => team !== this.#team)
+        .map((person) => ({ person, metres: metresBetween(eyes, person.feet) }))
+        .filter(({ person, metres }) => metres < SIGHT && isNoticed(person, metres))
+        .toSorted((one, other) => one.metres - other.metres)
+        // The walls are looked at last, as that costs the most.
+        .find(({ person }) => isInSight(scene.world, eyes, chestOf(person)))?.person ?? null
+    );
+  }
+
+  #nearestTank({ world, vehicles }: Scene, eyes: Position): TankPose | null {
+    return (
+      vehicles.tanks
+        .filter(({ id, health }) => teamOfTank(id) !== this.#team && health > 0)
+        .filter(({ driverId, gunnerId }) => driverId !== null || gunnerId !== null)
+        .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT)
+        .find((tank) => isInSight(world, eyes, middleOf(tank))) ?? null
+    );
+  }
+}
+
+export function middleOf({ place: [x, y, z] }: TankPose): Position {
+  return [x, y + TANK_MIDDLE, z];
+}

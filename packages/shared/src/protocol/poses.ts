@@ -1,19 +1,26 @@
+import { Weapon } from "../combat/arsenal.ts";
+import { type HandWeapon, PRIMARY_WEAPONS } from "../combat/soldier.ts";
 import type { Position } from "../movement/collision.ts";
 import { FUSELAGE, HULL, type Hull } from "../movement/hulls.ts";
 import { PARKED_HEIGHT } from "../vehicles/plane.ts";
 import type { Aimed } from "../vehicles/turret.ts";
 import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
-import { asSentAngle, asSentPlace, readAngle, readPlace, writeAngle, writePlace } from "./quantities.ts";
+import { asSentAngle, asSentPlace, memberAt, readAngle, readPlace, writeAngle, writePlace } from "./quantities.ts";
 
 /** How another player is to be drawn. */
-export type PlayerPose = { id: number; feet: Position; yaw: number; pitch: number } & PoseFlags;
+export type PlayerPose = {
+  id: number;
+  feet: Position;
+  yaw: number;
+  pitch: number;
+  weapon: HandWeapon;
+} & PoseFlags;
 
 type PoseFlags = {
   isCrouched: boolean;
   isAiming: boolean;
   isAlive: boolean;
-  hasLauncher: boolean;
   isParachuting: boolean;
 };
 
@@ -49,7 +56,10 @@ const TANK_POSE_BYTES = 21;
 const PLANE_POSE_BYTES = 17;
 const FLAK_POSE_BYTES = 8;
 
-const Flag = { crouched: 1, aiming: 2, alive: 4, launcher: 8, parachuting: 16 } as const;
+const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8 } as const;
+/** The weapon is told above the flags. */
+const WEAPON_SHIFT = 4;
+const HAND_WEAPONS: readonly HandWeapon[] = [...PRIMARY_WEAPONS, Weapon.launcher];
 const NOBODY = 0xff;
 
 export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
@@ -61,8 +71,8 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
     (pose.isCrouched ? Flag.crouched : 0) |
       (pose.isAiming ? Flag.aiming : 0) |
       (pose.isAlive ? Flag.alive : 0) |
-      (pose.hasLauncher ? Flag.launcher : 0) |
-      (pose.isParachuting ? Flag.parachuting : 0),
+      (pose.isParachuting ? Flag.parachuting : 0) |
+      (HAND_WEAPONS.indexOf(pose.weapon) << WEAPON_SHIFT),
   );
 }
 
@@ -71,10 +81,10 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
   const flags = reader.uint8();
   return {
     ...pose,
+    weapon: memberAt(flags >> WEAPON_SHIFT, HAND_WEAPONS),
     isCrouched: (flags & Flag.crouched) !== 0,
     isAiming: (flags & Flag.aiming) !== 0,
     isAlive: (flags & Flag.alive) !== 0,
-    hasLauncher: (flags & Flag.launcher) !== 0,
     isParachuting: (flags & Flag.parachuting) !== 0,
   };
 }

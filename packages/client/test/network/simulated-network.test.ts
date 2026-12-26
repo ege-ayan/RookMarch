@@ -1,5 +1,5 @@
 import { MatchRoom } from "@rookmarch/server/match/match-room";
-import { BOMB } from "@rookmarch/shared/combat/arsenal";
+import { BOMB, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { buildVillage, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
@@ -86,7 +86,7 @@ class RemotePlayer {
   constructor(conditions: NetworkConditions, seed: number) {
     this.#up = new Wire(conditions, seed);
     this.#down = new Wire(conditions, seed + 1);
-    this.#up.send(encodeHello("Ege"), 0);
+    this.#up.send(encodeHello("Ege", Weapon.rifle), 0);
   }
 
   deliverTo(room: MatchRoom, now: number): void {
@@ -108,7 +108,7 @@ class RemotePlayer {
     for (const packet of this.#down.arrived(now)) {
       const message = decodeServerMessage(packet);
       if (message.type === ServerMessageType.welcome) {
-        this.local = new LocalPlayer(this.world, message.playerId, message.feet);
+        this.local = new LocalPlayer(this.world, message.playerId, { feet: message.feet, primary: Weapon.rifle });
       } else if (message.type === ServerMessageType.snapshot) {
         if (this.local !== null) {
           this.local.hulls = hullsAsSent(message.vehicles);
@@ -135,7 +135,7 @@ class Rocketeer {
 
   constructor(room: MatchRoom, seed: number) {
     this.#seed = seed;
-    room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`));
+    room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`, Weapon.rifle));
   }
 
   play(room: MatchRoom, tick: number): void {

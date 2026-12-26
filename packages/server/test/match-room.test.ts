@@ -1,3 +1,4 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeChunkRequest, encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
@@ -43,7 +44,7 @@ const walk: PlayerInput = { ...still, forward: 1 };
 
 function join(room: MatchRoom, name: string): RecordedConnection {
   const connection = new RecordedConnection();
-  room.receive(connection, encodeHello(name));
+  room.receive(connection, encodeHello(name, Weapon.rifle));
   return connection;
 }
 
@@ -53,6 +54,10 @@ function lastSnapshot({ received }: RecordedConnection): Snapshot {
     throw new Error("There was no snapshot.");
   }
   return snapshot;
+}
+
+function lastRoster({ received }: RecordedConnection): ServerMessage | undefined {
+  return received.findLast(({ type }) => type === ServerMessageType.roster);
 }
 
 /** Looks at the chest of the only other player and fires every half a second, for this many ticks. */
@@ -77,12 +82,13 @@ describe("a match room", () => {
     const everyone = {
       type: ServerMessageType.roster,
       players: [
-        { id: 0, name: "Ege", team: Team.allies },
-        { id: 1, name: "Ada", team: Team.axis },
+        { id: 0, name: "Ege", team: Team.allies, isBot: false },
+        { id: 1, name: "Ada", team: Team.axis, isBot: false },
       ],
     };
-    expect(first.received.at(-1)).toEqual(everyone);
-    expect(second.received.at(-1)).toEqual(everyone);
+    expect(lastRoster(first)).toEqual(everyone);
+    expect(lastRoster(second)).toEqual(everyone);
+    expect(first.received.at(-1)).toMatchObject({ type: ServerMessageType.standings, scores: [{}, {}] });
   });
 
   it("tells who joins later what is broken, and everyone what it adds up to", () => {
@@ -203,9 +209,9 @@ describe("a match room", () => {
     room.receive(broken, Uint8Array.of(77));
     expect(broken.closedWith).toBe(CloseCode.malformedPacket);
     expect(honest.closedWith).toBeNull();
-    expect(honest.received.at(-1)).toEqual({
+    expect(lastRoster(honest)).toEqual({
       type: ServerMessageType.roster,
-      players: [{ id: 0, name: "Ege", team: Team.allies }],
+      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false }],
     });
   });
 

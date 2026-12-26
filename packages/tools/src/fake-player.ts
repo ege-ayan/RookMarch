@@ -1,3 +1,4 @@
+import { PRIMARY_WEAPONS } from "@rookmarch/shared/combat/soldier";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
@@ -38,7 +39,7 @@ export class FakePlayer {
     const player = new FakePlayer(socket, seed);
     return new Promise((resolve, reject) => {
       socket.addEventListener("open", () => {
-        socket.send(encodeHello(`Fake ${seed}`));
+        socket.send(encodeHello(`Fake ${seed}`, PRIMARY_WEAPONS[seed % PRIMARY_WEAPONS.length] ?? PRIMARY_WEAPONS[0]));
       });
       socket.addEventListener("message", ({ data }) => {
         if (data instanceof ArrayBuffer && player.#receive(new Uint8Array(data))) {
@@ -97,6 +98,8 @@ export class FakePlayer {
       case ServerMessageType.chunkChecksum:
       case ServerMessageType.spawn:
       case ServerMessageType.roster:
+      case ServerMessageType.standings:
+      case ServerMessageType.restart:
         return false;
     }
   }

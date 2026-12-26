@@ -1,4 +1,3 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
 import type { FlakPose, TankPose } from "@rookmarch/shared/protocol/poses";
@@ -35,7 +34,7 @@ export function shownSoldiers({ poses, tanks, planes, flaks }: Scenery, roster: 
     if (flaks.some(({ gunnerId }) => gunnerId === id)) {
       return [{ pose: { ...pose, isCrouched: false, isAiming: true }, team, weapon: null }];
     }
-    return [{ pose, team, weapon: pose.hasLauncher ? Weapon.launcher : Weapon.rifle }];
+    return [{ pose, team, weapon: pose.weapon }];
   });
 }
 

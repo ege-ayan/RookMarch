@@ -1,6 +1,7 @@
 import { Weapon } from "../combat/arsenal.ts";
 import type { Position } from "../movement/collision.ts";
-import { Team } from "../team.ts";
+import type { Standings } from "../standings.ts";
+import { TEAMS, Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
 import { VehicleKind } from "../vehicles/seats.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
@@ -23,7 +24,7 @@ import {
   writePlayerPose,
   writeVehicles,
 } from "./poses.ts";
-import { readAngle, readExact, readPlace, writeAngle, writeExact, writePlace } from "./quantities.ts";
+import { readAngle, readExact, readMember, readPlace, writeAngle, writeExact, writePlace } from "./quantities.ts";
 
 export const ServerMessageType = {
   welcome: 1,
@@ -39,10 +40,12 @@ export const ServerMessageType = {
   burst: 11,
   chunkDamage: 12,
   chunkChecksum: 13,
+  standings: 14,
+  restart: 15,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
-export type RosterEntry = { id: number; name: string; team: Team };
+export type RosterEntry = { id: number; name: string; team: Team; isBot: boolean };
 
 /** What a player is told when they join: who they are and where they start. */
 export type Welcome = { playerId: number; tick: number; feet: Position; yaw: number };
@@ -114,6 +117,10 @@ export type ServerMessage =
   /** Sent to whoever joins later, or whose blocks differ. */
   | ({ type: typeof ServerMessageType.chunkDamage } & ChunkDamage)
   | ({ type: typeof ServerMessageType.chunkChecksum } & ChunkChecksum)
+  /** Sent whenever it changes, but not for every kill. */
+  | ({ type: typeof ServerMessageType.standings } & Standings)
+  /** The next match has begun, in a world that is whole again. */
+  | { type: typeof ServerMessageType.restart }
   /** The receiver is back in the match and looks towards `yaw`. */
   | { type: typeof ServerMessageType.spawn; yaw: number };
 
@@ -125,6 +132,7 @@ const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 /** Speeds are told to a fiftieth of a metre per second. */
 const SPEED_STEPS = 50;
 
+const SCORE_BYTES = 7;
 const SNAPSHOT_BYTES = 14 + MOST_ACTOR_BYTES;
 
 export function encodeWelcome({ playerId, tick, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
@@ -135,10 +143,14 @@ export function encodeWelcome({ playerId, tick, feet, yaw }: Welcome): Uint8Arra
 }
 
 export function encodeRoster(players: readonly RosterEntry[]): Uint8Array<ArrayBuffer> {
-  const size = players.reduce((total, { name }) => total + 3 + name.length * 2, 2);
+  const size = players.reduce((total, { name }) => total + 4 + name.length * 2, 2);
   const writer = new ByteWriter(size).uint8(ServerMessageType.roster).uint8(players.length);
-  for (const { id, name, team } of players) {
-    writer.uint8(id).uint8(team).text(name);
+  for (const { id, name, team, isBot } of players) {
+    writer
+      .uint8(id)
+      .uint8(team)
+      .uint8(isBot ? 1 : 0)
+      .text(name);
   }
   return writer.finish();
 }
@@ -206,6 +218,25 @@ export function encodeChunkChecksum({ chunk, checksum }: ChunkChecksum): Uint8Ar
   return new ByteWriter(7).uint8(ServerMessageType.chunkChecksum).uint16(chunk).uint32(checksum).finish();
 }
 
+export function encodeStandings({ isOver, endsAt, points, scores }: Standings): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(7 + TEAMS.length * 2 + scores.length * SCORE_BYTES)
+    .uint8(ServerMessageType.standings)
+    .uint8(isOver ? 1 : 0)
+    .uint32(endsAt);
+  for (const team of TEAMS) {
+    writer.uint16(points[team]);
+  }
+  writer.uint8(scores.length);
+  for (const { playerId, points: own, kills, deaths } of scores) {
+    writer.uint8(playerId).uint16(own).uint16(kills).uint16(deaths);
+  }
+  return writer.finish();
+}
+
+export function encodeRestart(): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(1).uint8(ServerMessageType.restart).finish();
+}
+
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(3).uint8(ServerMessageType.spawn);
   writeAngle(writer, yaw);
@@ -237,6 +268,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         players: Array.from({ length: reader.uint8() }, () => ({
           id: reader.uint8(),
           team: readTeam(reader),
+          isBot: reader.uint8() === 1,
           name: reader.text(),
         })),
       };
@@ -294,6 +326,10 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, ...readChunkDamage(reader) };
     case ServerMessageType.chunkChecksum:
       return { type, chunk: readChunkNumber(reader), checksum: reader.uint32() };
+    case ServerMessageType.standings:
+      return { type, ...readStandings(reader) };
+    case ServerMessageType.restart:
+      return { type };
     case ServerMessageType.spawn:
       return { type, yaw: readAngle(reader) };
     default:
@@ -301,16 +337,20 @@ function readServerMessage(reader: ByteReader): ServerMessage {
   }
 }
 
-function readTeam(reader: ByteReader): Team {
-  return reader.uint8() === Team.allies ? Team.allies : Team.axis;
+function readStandings(reader: ByteReader): Standings {
+  return {
+    isOver: reader.uint8() === 1,
+    endsAt: reader.uint32(),
+    points: { [Team.allies]: reader.uint16(), [Team.axis]: reader.uint16() },
+    scores: Array.from({ length: reader.uint8() }, () => ({
+      playerId: reader.uint8(),
+      points: reader.uint16(),
+      kills: reader.uint16(),
+      deaths: reader.uint16(),
+    })),
+  };
 }
 
-/** Reads one of a fixed set of values, which are numbered from 0. */
-function readMember<Member>(reader: ByteReader, members: readonly Member[]): Member {
-  const index = reader.uint8();
-  const member = members[index];
-  if (member === undefined) {
-    throw new MalformedPacketError(`${index} stands for nothing here.`);
-  }
-  return member;
+function readTeam(reader: ByteReader): Team {
+  return reader.uint8() === Team.allies ? Team.allies : Team.axis;
 }

@@ -9,6 +9,8 @@ export const Weapon = {
   bomb: 5,
   flak: 6,
   grenade: 7,
+  submachineGun: 8,
+  lightMachineGun: 9,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -50,7 +52,7 @@ export type Firearm = {
   fuseMetres: number;
 };
 
-/** The semi-automatic rifle that everyone carries for now, modelled on the M1 Garand. */
+/** A semi-automatic rifle for medium range, modelled on the M1 Garand. */
 export const RIFLE = {
   magazine: 8,
   /** 240 rounds a minute. */
@@ -63,6 +65,42 @@ export const RIFLE = {
   bounces: false,
   spread: { aimed: 0.0005, hip: 0.022 },
   force: { damage: 50, from: 80, to: 200, leastShare: 0.7 },
+  blast: null,
+  planeDamage: 12,
+  fuseMetres: 0,
+} as const satisfies Firearm;
+
+/** For close range and from the hip, modelled on the Thompson. */
+export const SUBMACHINE_GUN = {
+  magazine: 30,
+  /** 720 rounds a minute. */
+  ticksPerShot: 5,
+  reloadTicks: TICKS_PER_SECOND * 2.3,
+  isAutomatic: true,
+  loadsItself: false,
+  muzzleSpeed: 330,
+  lifetimeTicks: TICKS_PER_SECOND * 1.5,
+  bounces: false,
+  spread: { aimed: 0.007, hip: 0.016 },
+  force: { damage: 26, from: 15, to: 70, leastShare: 0.5 },
+  blast: null,
+  planeDamage: 5,
+  fuseMetres: 0,
+} as const satisfies Firearm;
+
+/** Holds a street, but only through its sights. Modelled on the BAR. */
+export const LIGHT_MACHINE_GUN = {
+  magazine: 20,
+  /** 514 rounds a minute. */
+  ticksPerShot: 7,
+  reloadTicks: TICKS_PER_SECOND * 2.8,
+  isAutomatic: true,
+  loadsItself: false,
+  muzzleSpeed: 820,
+  lifetimeTicks: TICKS_PER_SECOND,
+  bounces: false,
+  spread: { aimed: 0.0025, hip: 0.04 },
+  force: { damage: 34, from: 60, to: 180, leastShare: 0.6 },
   blast: null,
   planeDamage: 12,
   fuseMetres: 0,
@@ -199,4 +237,6 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.bomb]: BOMB,
   [Weapon.flak]: FLAK,
   [Weapon.grenade]: GRENADE,
+  [Weapon.submachineGun]: SUBMACHINE_GUN,
+  [Weapon.lightMachineGun]: LIGHT_MACHINE_GUN,
 };

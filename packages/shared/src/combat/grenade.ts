@@ -10,7 +10,7 @@ import { type Bullet, bulletAlong, flown } from "./bullet.ts";
 import { eyesOf, type Soldier } from "./soldier.ts";
 
 /** Thrown this much higher than where one looks, in radians. */
-const LIFT = 0.16;
+export const LIFT = 0.16;
 const STEEPEST = Math.PI / 2 - 0.01;
 
 /** The shares of its speed that a grenade keeps, away from what it hits and along it. */

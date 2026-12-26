@@ -1,0 +1,92 @@
+import {
+  INTERMISSION_TICKS,
+  leaderOf,
+  MATCH_TICKS,
+  POINTS_TO_WIN,
+  type Score,
+  type Standings,
+} from "@rookmarch/shared/standings";
+import { Team } from "@rookmarch/shared/team";
+
+import type { Fighter } from "./fighter.ts";
+
+type Side = Pick<Fighter, "id" | "team">;
+
+const POINTLESS: Readonly<Record<Team, number>> = { [Team.allies]: 0, [Team.axis]: 0 };
+
+/** Keeps the score and the time of one match after the other. */
+export class Scoreboard {
+  #isOver = false;
+  #endsAt = MATCH_TICKS;
+  #points = { ...POINTLESS };
+  readonly #scores = new Map<number, Score>();
+  #standings: Standings | null = null;
+
+  /** The very same object until something changes. */
+  get standings(): Standings {
+    this.#standings ??= {
+      isOver: this.#isOver,
+      endsAt: this.#endsAt,
+      points: this.#points,
+      scores: Array.from(this.#scores.values()),
+    };
+    return this.#standings;
+  }
+
+  add(playerId: number): void {
+    this.#scores.set(playerId, { playerId, points: 0, kills: 0, deaths: 0 });
+    this.#standings = null;
+  }
+
+  /** What a player has done for their team stays with it. */
+  remove(playerId: number): void {
+    this.#scores.delete(playerId);
+    this.#standings = null;
+  }
+
+  /** A death counts as a kill for whoever caused it, but not for the one who died or their friends. */
+  kill(killer: Side | undefined, victim: Side): void {
+    this.#change(victim.id, ({ deaths }) => ({ deaths: deaths + 1 }));
+    if (killer !== undefined && killer.team !== victim.team) {
+      this.#change(killer.id, ({ kills }) => ({ kills: kills + 1 }));
+      this.award(killer, 1);
+    }
+  }
+
+  award({ id, team }: Side, points: number): void {
+    if (this.#isOver) {
+      return;
+    }
+    this.#points = { ...this.#points, [team]: this.#points[team] + points };
+    this.#change(id, (score) => ({ points: score.points + points }));
+  }
+
+  /** Ends the match when it is decided. True when the result has been shown for long enough. */
+  advance(tick: number): boolean {
+    const isDecided = Math.max(...Object.values(this.#points)) >= POINTS_TO_WIN && leaderOf(this.standings) !== null;
+    if (!this.#isOver && (isDecided || tick >= this.#endsAt)) {
+      this.#isOver = true;
+      this.#endsAt = tick + INTERMISSION_TICKS;
+      this.#standings = null;
+      return false;
+    }
+    return this.#isOver && tick >= this.#endsAt;
+  }
+
+  restart(tick: number): void {
+    this.#isOver = false;
+    this.#endsAt = tick + MATCH_TICKS;
+    this.#points = { ...POINTLESS };
+    for (const playerId of this.#scores.keys()) {
+      this.add(playerId);
+    }
+  }
+
+  #change(playerId: number, changed: (score: Score) => Partial<Score>): void {
+    const score = this.#scores.get(playerId);
+    if (score !== undefined && !this.#isOver) {
+      this.#scores.set(playerId, { ...score, ...changed(score) });
+      this.#standings = null;
+    }
+  }
+}

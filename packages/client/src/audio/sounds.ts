@@ -17,6 +17,14 @@ const SHOTS: Readonly<Record<Weapon, { hiss: Voice; tone: Voice }>> = {
     hiss: { from: 5200, to: 260, seconds: 0.32, volume: 0.9 },
     tone: { from: 150, to: 38, seconds: 0.16, volume: 0.8 },
   },
+  [Weapon.submachineGun]: {
+    hiss: { from: 2900, to: 420, seconds: 0.12, volume: 0.55 },
+    tone: { from: 175, to: 70, seconds: 0.08, volume: 0.6 },
+  },
+  [Weapon.lightMachineGun]: {
+    hiss: { from: 4400, to: 240, seconds: 0.22, volume: 0.75 },
+    tone: { from: 128, to: 40, seconds: 0.13, volume: 0.8 },
+  },
   [Weapon.launcher]: {
     hiss: { from: 1800, to: 420, seconds: 0.7, volume: 0.9 },
     tone: { from: 95, to: 45, seconds: 0.3, volume: 0.6 },

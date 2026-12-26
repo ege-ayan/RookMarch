@@ -1,6 +1,7 @@
 import { reset, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import {
   RoomAvailability,
   RoomVisibility,
@@ -10,6 +11,7 @@ import {
 } from "@rookmarch/shared/lobby";
 import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { roomStub } from "../src/cloudflare/stubs.ts";
@@ -33,7 +35,7 @@ class TestPlayer {
 
   static async join(code: string, name: string): Promise<TestPlayer> {
     const player = await TestPlayer.connect(code);
-    player.#socket.send(encodeHello(name));
+    player.#socket.send(encodeHello(name, Weapon.rifle));
     await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.roster));
     return player;
   }
@@ -66,7 +68,7 @@ async function openRoom(visibility: RoomVisibility): Promise<string> {
   const response = await exports.default.fetch(`${ORIGIN}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility }),
+    body: JSON.stringify({ visibility, hasBots: false }),
   });
   return roomTicket.parse(await response.json()).code;
 }
@@ -135,7 +137,7 @@ describe("inside a room", () => {
   });
 
   it("tells the others when a player leaves", async () => {
-    const code = await quickPlay();
+    const code = await openRoom(RoomVisibility.private);
     const first = await TestPlayer.join(code, "Ege");
     const second = await TestPlayer.join(code, "Ada");
     second.leave();
@@ -143,6 +145,13 @@ describe("inside a room", () => {
       const rosters = first.received.filter(({ type }) => type === ServerMessageType.roster);
       expect(rosters.at(-1)).toMatchObject({ players: [{ id: 0, name: "Ege" }] });
     });
+  });
+
+  it("has bots after quick play", async () => {
+    const player = await TestPlayer.join(await quickPlay(), "Ege");
+    const roster = player.received.find((message) => message.type === ServerMessageType.roster);
+    expect(roster?.players).toHaveLength(MAX_PLAYERS);
+    expect(roster?.players.filter(({ isBot }) => !isBot)).toMatchObject([{ name: "Ege" }]);
   });
 });
 

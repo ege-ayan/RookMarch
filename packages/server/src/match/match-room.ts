@@ -1,3 +1,4 @@
+import type { PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import {
@@ -15,16 +16,24 @@ import {
   encodeHurt,
   encodeKill,
   encodePong,
+  encodeRestart,
   encodeRoster,
   encodeShot,
   encodeSnapshot,
   encodeSpawn,
+  encodeStandings,
   encodeWelcome,
   encodeWreck,
+  type RosterEntry,
 } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
+import type { Standings } from "@rookmarch/shared/standings";
+import { TEAMS, Team } from "@rookmarch/shared/team";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
+import type { Random } from "../bots/aim.ts";
+import { Squad } from "../bots/squad.ts";
+import type { WalkGrid } from "../bots/walk-grid.ts";
 import { Battle } from "./battle.ts";
 import type { Fighter } from "./fighter.ts";
 
@@ -40,24 +49,33 @@ type Player = { name: string; fighter: Fighter };
 
 /** Every so often everyone is told what one of the damaged chunks adds up to, each in its turn. */
 const TICKS_PER_CHECKSUM = 15;
+/** The score is told at most this often. */
+const TICKS_PER_STANDINGS = 12;
+
+const TEAM_SIZE = MAX_PLAYERS / TEAMS.length;
 
 /** One match and the players in it. Knows nothing of the platform it runs on. */
 export class MatchRoom {
   readonly #world: VoxelWorld;
   readonly #battle: Battle;
   readonly #players = new Map<Connection, Player>();
+  /** Null in a room for people only. */
+  #squad: Squad | null = null;
+  #toldStandings: Standings | null = null;
 
   constructor(world: VoxelWorld) {
     this.#world = world;
     this.#battle = new Battle(world, {
       fired: (shot) => {
         this.#sendTo((id) => id !== shot.shooterId, encodeShot(shot));
+        this.#squad?.heard(shot);
       },
       hit: (shooterId, news) => {
         this.#sendTo((id) => id === shooterId, encodeHit(news));
       },
       hurt: (victimId, from) => {
         this.#sendTo((id) => id === victimId, encodeHurt(from));
+        this.#squad?.hurt(victimId, from);
       },
       killed: (news) => {
         this.#sendTo(() => true, encodeKill(news));
@@ -65,27 +83,43 @@ export class MatchRoom {
       wrecked: (news) => {
         this.#sendTo(() => true, encodeWreck(news));
       },
-      burst: (news) => {
+      burst: (news, breach) => {
         this.#sendTo(() => true, encodeBurst(news));
+        this.#squad?.broken(breach);
       },
       respawned: (playerId, { yaw }) => {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
       },
+      restarted: () => {
+        this.#squad?.restart();
+        this.#sendTo(() => true, encodeRestart());
+        this.#sendStandings();
+      },
     });
   }
 
+  /** How many people are here. Bots make room for them. */
   get playerCount(): number {
     return this.#players.size;
   }
 
+  /** From now on bots take every place that no player has. `grid` is that of the world as it was built. */
+  fillWithBots(grid: WalkGrid, random: Random): void {
+    this.#squad ??= new Squad(this.#battle, this.#world, grid, random);
+  }
+
   /** Runs one tick. Call it `TICKS_PER_SECOND` times a second. */
   step(): void {
+    this.#squad?.think();
     this.#battle.step();
     if (this.#battle.tick % TICKS_PER_SNAPSHOT === 0) {
       this.#sendSnapshots();
     }
     if (this.#battle.tick % TICKS_PER_CHECKSUM === 0) {
       this.#sendChecksum();
+    }
+    if (this.#battle.tick % TICKS_PER_STANDINGS === 0 && this.#toldStandings !== this.#battle.standings) {
+      this.#sendStandings();
     }
   }
 
@@ -107,14 +141,19 @@ export class MatchRoom {
     if (player !== undefined) {
       this.#players.delete(connection);
       this.#battle.discharge(player.fighter);
+      this.#fillUp();
       this.#sendRoster();
+      if (this.#players.size === 0) {
+        // Whoever comes next begins a match of their own.
+        this.#battle.restart();
+      }
     }
   }
 
   #handle(connection: Connection, message: ClientMessage): void {
     switch (message.type) {
       case ClientMessageType.hello:
-        this.#join(connection, message.name);
+        this.#join(connection, message.name, message.primary);
         break;
       case ClientMessageType.outdatedHello:
         this.#dismiss(connection, CloseCode.outdatedClient);
@@ -128,10 +167,13 @@ export class MatchRoom {
       case ClientMessageType.chunkRequest:
         this.#sendDamage(connection, message.chunk);
         break;
+      case ClientMessageType.loadout:
+        this.#players.get(connection)?.fighter.choose(message.primary);
+        break;
     }
   }
 
-  #join(connection: Connection, typedName: string): void {
+  #join(connection: Connection, typedName: string, primary: PrimaryWeapon): void {
     const name = parsePlayerName(typedName);
     if (name === null || this.#players.has(connection)) {
       this.#dismiss(connection, CloseCode.malformedPacket);
@@ -141,13 +183,38 @@ export class MatchRoom {
       this.#dismiss(connection, CloseCode.roomFull);
       return;
     }
-    const { fighter, spawn } = this.#battle.enlist(this.#freeId());
+    const team = this.#sizeOf(Team.allies) <= this.#sizeOf(Team.axis) ? Team.allies : Team.axis;
+    if (this.#sizeOf(team) + (this.#squad?.sizeOf(team) ?? 0) >= TEAM_SIZE) {
+      this.#squad?.dismiss(team);
+    }
+    const { fighter, spawn } = this.#battle.enlist(this.#freeId(), team, primary);
     this.#players.set(connection, { name, fighter });
     connection.send(encodeWelcome({ playerId: fighter.id, tick: this.#battle.tick, ...spawn }));
     for (const chunk of this.#world.damagedChunks) {
       this.#sendDamage(connection, chunk);
     }
+    this.#fillUp();
     this.#sendRoster();
+    this.#sendStandings();
+  }
+
+  /** Lets bots take every place that is free while there is someone to play with. */
+  #fillUp(): void {
+    const squad = this.#squad;
+    for (const team of squad === null ? [] : TEAMS) {
+      const wanted = this.#players.size === 0 ? 0 : TEAM_SIZE - this.#sizeOf(team);
+      while ((squad?.sizeOf(team) ?? wanted) > wanted) {
+        squad?.dismiss(team);
+      }
+      while ((squad?.sizeOf(team) ?? wanted) < wanted) {
+        squad?.recruit(this.#freeId(), team);
+      }
+    }
+  }
+
+  /** How many people play for a team. */
+  #sizeOf(team: Team): number {
+    return Array.from(this.#players.values()).filter(({ fighter }) => fighter.team === team).length;
   }
 
   #queue(connection: Connection, commands: PlayedCommands): void {
@@ -163,12 +230,12 @@ export class MatchRoom {
   }
 
   #freeId(): number {
-    const taken = new Set(Array.from(this.#players.values(), ({ fighter }) => fighter.id));
-    let id = 0;
-    while (taken.has(id)) {
-      id += 1;
+    const taken = new Set(this.#battle.fighters.map(({ id }) => id));
+    let free = 0;
+    while (taken.has(free)) {
+      free += 1;
     }
-    return id;
+    return free;
   }
 
   #sendTo(isMeant: (playerId: number) => boolean, packet: Packet): void {
@@ -204,7 +271,14 @@ export class MatchRoom {
   }
 
   #sendRoster(): void {
-    const roster = Array.from(this.#players.values(), ({ name, fighter: { id, team } }) => ({ id, name, team }));
+    const entries = (members: Iterable<Player>, isBot: boolean): RosterEntry[] =>
+      Array.from(members, ({ name, fighter: { id, team } }) => ({ id, name, team, isBot }));
+    const roster = [...entries(this.#players.values(), false), ...entries(this.#squad?.bots ?? [], true)];
     this.#sendTo(() => true, encodeRoster(roster));
+  }
+
+  #sendStandings(): void {
+    this.#toldStandings = this.#battle.standings;
+    this.#sendTo(() => true, encodeStandings(this.#toldStandings));
   }
 }

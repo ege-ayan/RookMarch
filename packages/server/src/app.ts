@@ -26,7 +26,7 @@ export const app = new Hono<{ Bindings: Env }>()
     return context.json({ code } satisfies RoomTicket);
   })
   .post("/rooms", zValidator("json", openRoomRequest), async (context) => {
-    const code = await lobbyStub(context.env).openRoom(context.req.valid("json").visibility);
+    const code = await lobbyStub(context.env).openRoom(context.req.valid("json"));
     return context.json({ code } satisfies RoomTicket);
   })
   .get("/rooms/:code", zValidator("param", roomPath), async (context) => {

@@ -6,7 +6,9 @@ import type { Haze } from "../finish.ts";
 import { type ModelBox, modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
 import { LAUNCHER_MODEL, LAUNCHER_SIGHT } from "./launcher-model.ts";
+import { LIGHT_MACHINE_GUN_MODEL } from "./light-machine-gun-model.ts";
 import { RIFLE_MODEL, RIFLE_VOXEL_METRES, SIGHT_HEIGHT } from "./rifle-model.ts";
+import { SUBMACHINE_GUN_MODEL } from "./submachine-gun-model.ts";
 
 /** What the player does with the weapon in their hands. */
 export type Handling = {
@@ -33,14 +35,20 @@ const IDLE: Handling = {
 const SLEEVE = "#6d6a45";
 const SKIN = "#c99a74";
 
-const RIFLE_HANDS: readonly ModelBox[] = [
+const RIGHT_HAND: readonly ModelBox[] = [
   { from: [-1.6, -4.4, 0.5], to: [1.6, -1, 4], color: SKIN },
   { from: [-0.6, -9.5, 3], to: [3.8, -3.6, 9], color: SLEEVE },
   { from: [0.4, -15, 7], to: [5, -8, 17], color: SLEEVE },
-  { from: [-2, -3, -24], to: [1.6, -0.6, -19], color: SKIN },
-  { from: [-4.4, -7.6, -21], to: [0, -2.8, -14], color: SLEEVE },
-  { from: [-6.6, -12, -15], to: [-1.8, -6.6, -4], color: SLEEVE },
 ];
+
+/** The hand under the forestock, so many voxels ahead of the grip. */
+function leftHand(ahead: number): ModelBox[] {
+  return [
+    { from: [-2, -3, -ahead - 2.5], to: [1.6, -0.6, -ahead + 2.5], color: SKIN },
+    { from: [-4.4, -7.6, -ahead + 0.5], to: [0, -2.8, -ahead + 7.5], color: SLEEVE },
+    { from: [-6.6, -12, -ahead + 6.5], to: [-1.8, -6.6, -ahead + 17.5], color: SLEEVE },
+  ];
+}
 
 const LAUNCHER_HANDS: readonly ModelBox[] = [
   { from: [-1.6, -4.4, -1.8], to: [1.6, -0.6, 1.8], color: SKIN },
@@ -75,8 +83,18 @@ type Hold = { model: readonly ModelBox[]; hip: Place; aimed: Place };
 
 const HOLDS: Readonly<Record<HandWeapon, Hold>> = {
   [Weapon.rifle]: {
-    model: [...RIFLE_MODEL, ...RIFLE_HANDS],
+    model: [...RIFLE_MODEL, ...RIGHT_HAND, ...leftHand(21.5)],
     hip: { x: 0.15, y: -0.17, z: -0.34 },
+    aimed: { x: 0, y: -SIGHT_HEIGHT * RIFLE_VOXEL_METRES, z: -0.33 },
+  },
+  [Weapon.submachineGun]: {
+    model: [...SUBMACHINE_GUN_MODEL, ...RIGHT_HAND, ...leftHand(16.5)],
+    hip: { x: 0.15, y: -0.17, z: -0.34 },
+    aimed: { x: 0, y: -SIGHT_HEIGHT * RIFLE_VOXEL_METRES, z: -0.3 },
+  },
+  [Weapon.lightMachineGun]: {
+    model: [...LIGHT_MACHINE_GUN_MODEL, ...RIGHT_HAND, ...leftHand(21.5)],
+    hip: { x: 0.16, y: -0.19, z: -0.32 },
     aimed: { x: 0, y: -SIGHT_HEIGHT * RIFLE_VOXEL_METRES, z: -0.33 },
   },
   [Weapon.launcher]: {
@@ -122,6 +140,8 @@ export class HeldWeapon {
     this.#material = solidMaterial(haze);
     this.#meshes = {
       [Weapon.rifle]: this.#meshOf(HOLDS[Weapon.rifle].model, this.#hands),
+      [Weapon.submachineGun]: this.#meshOf(HOLDS[Weapon.submachineGun].model, this.#hands),
+      [Weapon.lightMachineGun]: this.#meshOf(HOLDS[Weapon.lightMachineGun].model, this.#hands),
       [Weapon.launcher]: this.#meshOf(HOLDS[Weapon.launcher].model, this.#hands),
     };
     this.#throwingArm = this.#meshOf(THROWING_ARM, this.#arm);
@@ -158,8 +178,9 @@ export class HeldWeapon {
   show(handling: Handling | null, seconds: number): void {
     this.group.visible = handling !== null;
     const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, speed, isSprinting } = handling ?? IDLE;
-    this.#meshes[Weapon.rifle].visible = weapon === Weapon.rifle;
-    this.#meshes[Weapon.launcher].visible = weapon === Weapon.launcher;
+    for (const mesh of Object.values(this.#meshes)) {
+      mesh.visible = mesh === this.#meshes[weapon];
+    }
     this.#sinceShot += seconds;
     const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0;
     this.#throw(throwTicks);

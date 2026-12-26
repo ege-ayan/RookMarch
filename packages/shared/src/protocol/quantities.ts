@@ -1,6 +1,6 @@
 import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
-import type { ByteReader } from "./byte-reader.ts";
+import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 
 const TURN = Math.PI * 2;
@@ -61,6 +61,19 @@ export function writeMoment(writer: ByteWriter, ticks: number): void {
 
 export function readMoment(reader: ByteReader): number {
   return reader.uint32() / MOMENT_STEPS;
+}
+
+/** Reads one of a fixed set of values, which are numbered from 0. */
+export function readMember<Member>(reader: ByteReader, members: readonly Member[]): Member {
+  return memberAt(reader.uint8(), members);
+}
+
+export function memberAt<Member>(index: number, members: readonly Member[]): Member {
+  const member = members[index];
+  if (member === undefined) {
+    throw new MalformedPacketError(`${index} stands for nothing here.`);
+  }
+  return member;
 }
 
 function angleSteps(radians: number): number {

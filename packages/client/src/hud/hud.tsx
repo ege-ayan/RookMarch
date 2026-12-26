@@ -1,5 +1,5 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
+import { HitPart, KillMeans, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
+import type { Standings } from "@rookmarch/shared/standings";
 import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { FULL_TANK_HEALTH } from "@rookmarch/shared/vehicles/tank";
@@ -7,19 +7,10 @@ import type { JSX } from "preact";
 
 import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews } from "./hud-news.ts";
 import type { HudFlight, HudState, HudWeapon } from "./hud-state.ts";
+import { Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { TEAM_CLASSES } from "./team-names.ts";
 import { boardingHint, vehicleName } from "./vehicle-names.ts";
-
-const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
-  [Weapon.rifle]: "Rifle",
-  [Weapon.launcher]: "Rocket launcher",
-  [Weapon.machineGun]: "Machine gun",
-  [Weapon.cannon]: "Main gun",
-  [Weapon.wingGuns]: "Machine guns",
-  [Weapon.bomb]: "Bombs",
-  [Weapon.flak]: "Flak",
-  [Weapon.grenade]: "Grenades",
-};
+import { WEAPON_NAMES } from "./weapon-names.ts";
 
 const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.shot]: "shot",
@@ -30,10 +21,21 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.crash]: "crashed",
 };
 
+type HudProps = {
+  state: HudState;
+  news: RecentNews;
+  players: readonly RosterEntry[];
+  playerId: number;
+  /** Null before the first word of the score. */
+  standings: Standings | null;
+};
+
 /** Everything drawn over the picture while playing. */
-export function Hud({ state, news }: { state: HudState; news: RecentNews }): JSX.Element {
+export function Hud({ state, news, players, playerId, standings }: HudProps): JSX.Element {
+  const isOver = standings?.isOver === true;
+  const secondsLeft = state.secondsLeft ?? 0;
   const isAlive = state.respawnSeconds === null;
-  // Only a rifle has sights of its own to aim with.
+  // What is held in the hands has sights of its own to aim with.
   const hasCrosshair = isAlive && (!state.isAiming || state.vehicle !== null);
   return (
     <>
@@ -47,13 +49,17 @@ export function Hud({ state, news }: { state: HudState; news: RecentNews }): JSX
           <FeedLine key={entry.number} entry={entry} />
         ))}
       </ol>
-      {state.respawnSeconds === null ? (
+      {standings !== null && !isOver && <ScoreBar standings={standings} secondsLeft={secondsLeft} />}
+      {isAlive && (
         <>
           <Vitals state={state} />
           <Hint state={state} />
         </>
-      ) : (
-        <Fallen seconds={state.respawnSeconds} feed={news.feed} />
+      )}
+      {state.respawnSeconds !== null && !isOver && <Fallen seconds={state.respawnSeconds} feed={news.feed} />}
+      {standings !== null && isOver && <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />}
+      {standings !== null && (isOver || state.wantsScores) && (
+        <Scoreboard standings={standings} players={players} playerId={playerId} />
       )}
     </>
   );

@@ -1,0 +1,109 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { buildVillage } from "@rookmarch/shared/maps/village";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import { encodeHello } from "@rookmarch/shared/protocol/client-message";
+import {
+  decodeServerMessage,
+  type RosterEntry,
+  type ServerMessage,
+  ServerMessageType,
+} from "@rookmarch/shared/protocol/server-message";
+import { MAX_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import type { Standings } from "@rookmarch/shared/standings";
+import { TEAMS, Team } from "@rookmarch/shared/team";
+import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { WalkGrid } from "#/bots/walk-grid.ts";
+import { type Connection, MatchRoom } from "#/match/match-room.ts";
+
+const world = new VoxelWorld();
+buildVillage(world);
+const grid = WalkGrid.over(world);
+
+/** The same numbers in every run. */
+function seeded(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+/** Keeps only the last message of each type, as a match with bots sends very many. */
+class Watcher implements Connection {
+  readonly last = new Map<ServerMessageType, ServerMessage>();
+  roster: readonly RosterEntry[] = [];
+  standings: Standings | null = null;
+  places: ReadonlyMap<number, Position> = new Map();
+
+  send(packet: Uint8Array): void {
+    const message = decodeServerMessage(packet);
+    this.last.set(message.type, message);
+    if (message.type === ServerMessageType.roster) {
+      this.roster = message.players;
+    } else if (message.type === ServerMessageType.standings) {
+      this.standings = message;
+    } else if (message.type === ServerMessageType.snapshot) {
+      this.places = new Map(message.others.map(({ id, feet }) => [id, feet]));
+    }
+  }
+
+  close(): void {
+    throw new Error("Nobody is sent away here.");
+  }
+
+  countOf(team: Team, isBot: boolean): number {
+    return this.roster.filter((entry) => entry.team === team && entry.isBot === isBot).length;
+  }
+}
+
+let room: MatchRoom;
+
+function join(name: string): Watcher {
+  const watcher = new Watcher();
+  room.receive(watcher, encodeHello(name, Weapon.rifle));
+  return watcher;
+}
+
+beforeEach(() => {
+  room = new MatchRoom(world.copy());
+  room.fillWithBots(grid, seeded(44));
+});
+
+describe("bots", () => {
+  it("take the places that people leave free, and only while somebody is there", () => {
+    const first = join("Ege");
+    const half = MAX_PLAYERS / 2;
+    expect(TEAMS.map((team) => first.countOf(team, true))).toEqual([half - 1, half]);
+    const second = join("Ada");
+    expect(TEAMS.map((team) => first.countOf(team, true))).toEqual([half - 1, half - 1]);
+    expect(TEAMS.map((team) => first.countOf(team, false))).toEqual([1, 1]);
+    expect(new Set(first.roster.map(({ id }) => id)).size).toBe(MAX_PLAYERS);
+    expect(new Set(first.roster.map(({ name }) => name)).size).toBe(MAX_PLAYERS);
+    room.leave(first);
+    expect(second.countOf(Team.allies, true)).toBe(half);
+    expect(room.playerCount).toBe(1);
+    room.leave(second);
+    expect(room.playerCount).toBe(0);
+    expect(join("Can").countOf(Team.allies, false)).toBe(1);
+  });
+
+  it("find each other and fight, so that both teams score", () => {
+    const watcher = join("Ege");
+    const visited = new Map<number, Set<string>>();
+    for (let tick = 0; tick < TICKS_PER_SECOND * 60; tick += 1) {
+      room.step();
+      for (const [id, [x, , z]] of tick % TICKS_PER_SECOND === 0 ? watcher.places : []) {
+        const seen = visited.get(id) ?? new Set();
+        visited.set(id, seen.add(`${Math.floor(x / 8)},${Math.floor(z / 8)}`));
+      }
+    }
+    const { points } = watcher.standings ?? {};
+    expect(points?.[Team.allies]).toBeGreaterThan(5);
+    expect(points?.[Team.axis]).toBeGreaterThan(5);
+    // Nobody stands around: each has been elsewhere.
+    expect(visited.size).toBe(MAX_PLAYERS - 1);
+    expect(Math.min(...Array.from(visited.values(), ({ size }) => size))).toBeGreaterThan(1);
+  });
+});

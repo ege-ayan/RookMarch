@@ -1,3 +1,4 @@
+import type { Standings } from "@rookmarch/shared/standings";
 import type { ComponentChildren, JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
@@ -8,6 +9,7 @@ import { loadSettings, type Settings, saveSettings } from "../settings.ts";
 import { Game, type GameReport, type GameSurface } from "./game.ts";
 import type { RoomState, Visit } from "./match.ts";
 import { SettingsForm } from "./settings-form.tsx";
+import { WeaponPicker } from "./weapon-picker.tsx";
 
 const STATISTICS_KEY = "F3";
 
@@ -33,6 +35,8 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const [report, setReport] = useState<GameReport | null>(null);
   const [hud, setHud] = useState<HudState | null>(null);
   const [news, tellNews] = useHudNews();
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [standings, setStandings] = useState<Standings | null>(null);
   const [settings, setSettings] = useState(loadSettings);
   const showsStatistics = useToggle(STATISTICS_KEY);
 
@@ -44,9 +48,13 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     const running = new Game(surface, loadSettings(), {
       lockChanged: setIsLocked,
       reported: setReport,
-      roomChanged: onRoomChange,
+      roomChanged: (changed) => {
+        setRoom(changed);
+        onRoomChange(changed);
+      },
       hudChanged: setHud,
       newsArrived: tellNews,
+      standingsChanged: setStandings,
       closed: onClosed,
     });
     game.current = running;
@@ -81,7 +89,9 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       <div ref={nameTags} class="name-tags" />
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
-      {isLocked && hud !== null && <Hud state={hud} news={news} />}
+      {isLocked && hud !== null && room !== null && (
+        <Hud state={hud} news={news} players={room.players} playerId={room.playerId} standings={standings} />
+      )}
       {showsStatistics && report !== null && <Statistics report={report} />}
       {!isLocked && children}
       {visit !== null && !isLocked && (
@@ -92,8 +102,14 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
               await game.current?.takeControl();
             }}
           />
-          <Keys />
+          <WeaponPicker
+            primary={settings.primary}
+            onChange={(primary) => {
+              change({ ...settings, primary });
+            }}
+          />
           <SettingsForm settings={settings} onChange={change} />
+          <Keys />
         </section>
       )}
     </>
@@ -165,9 +181,11 @@ function Keys(): JSX.Element {
       <dt>G</dt>
       <dd>Ready a grenade, let go to throw</dd>
       <dt>1 2</dt>
-      <dd>Rifle, rocket launcher, or seats</dd>
+      <dd>Your weapon, rocket launcher, or seats</dd>
       <dt>E</dt>
       <dd>Get in or out, or bail out</dd>
+      <dt>Tab</dt>
+      <dd>Scoreboard</dd>
       <dt>Esc</dt>
       <dd>Free the mouse</dd>
       <dt>F3</dt>

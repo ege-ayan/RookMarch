@@ -2,7 +2,9 @@ import { Team } from "@rookmarch/shared/team";
 
 import type { ModelBox } from "../solid/box-model.ts";
 import { LAUNCHER_MODEL } from "../weapons/launcher-model.ts";
+import { LIGHT_MACHINE_GUN_MODEL } from "../weapons/light-machine-gun-model.ts";
 import { RIFLE_MODEL } from "../weapons/rifle-model.ts";
+import { SUBMACHINE_GUN_MODEL } from "../weapons/submachine-gun-model.ts";
 
 export const SOLDIER_VOXEL_METRES = 0.06;
 
@@ -14,7 +16,17 @@ export const SHOULDER = { across: 4, up: 9 } as const;
 export const HIP_ACROSS = 1.5;
 
 /** The rigid parts a soldier is put together from. Weapons have voxels of their own size. */
-export type SoldierPart = "head" | "torso" | "arm" | "thigh" | "shin" | "rifle" | "launcher" | "parachute";
+export type SoldierPart =
+  | "head"
+  | "torso"
+  | "arm"
+  | "thigh"
+  | "shin"
+  | "rifle"
+  | "submachineGun"
+  | "lightMachineGun"
+  | "launcher"
+  | "parachute";
 
 type Uniform = { jacket: string; trousers: string; webbing: string; boots: string; helmet: string };
 
@@ -84,6 +96,8 @@ export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly 
       { from: [-1.5, -6, -2.4], to: [1.5, -3, 1.5], color: boots },
     ],
     rifle: RIFLE_MODEL,
+    submachineGun: SUBMACHINE_GUN_MODEL,
+    lightMachineGun: LIGHT_MACHINE_GUN_MODEL,
     launcher: LAUNCHER_MODEL,
     parachute: PARACHUTE,
   };

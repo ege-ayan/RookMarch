@@ -36,10 +36,14 @@ const Muzzle = {
   aimed: { right: 0, up: -0.06, ahead: 1.1 },
   others: { right: 0.1, up: -0.18, ahead: 1.2 },
 } as const;
+/** How much shorter a submachine gun is than a rifle, in metres. */
+const SHORTER_METRES = 0.32;
 
 /** Metres. */
 const STREAKS: Readonly<Record<Weapon, { width: number; length: number; isGlowing: boolean }>> = {
   [Weapon.rifle]: { width: 0.035, length: 5, isGlowing: true },
+  [Weapon.submachineGun]: { width: 0.03, length: 2.5, isGlowing: true },
+  [Weapon.lightMachineGun]: { width: 0.04, length: 5, isGlowing: true },
   [Weapon.launcher]: { width: 0.13, length: 0.7, isGlowing: true },
   [Weapon.machineGun]: { width: 0.045, length: 4, isGlowing: true },
   [Weapon.cannon]: { width: 0.12, length: 5, isGlowing: true },
@@ -249,7 +253,7 @@ export class Spectacle {
     if (weapon === Weapon.grenade) {
       return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));
     }
-    return weapon === Weapon.bomb ? position : muzzleOf(marksman, position, yaw, pitch);
+    return weapon === Weapon.bomb ? position : muzzleOf(marksman, position, { yaw, pitch }, weapon);
   }
 }
 
@@ -261,9 +265,15 @@ function isSilent(weapon: Weapon): boolean {
 /** `sounds` is null until the browser allows any. */
 export type Hearing = { sounds: Sounds | null; ears: Position };
 
-function muzzleOf({ isOwn, isAiming }: Marksman, [x, y, z]: Position, yaw: number, pitch: number): Position {
+function muzzleOf(
+  { isOwn, isAiming }: Marksman,
+  [x, y, z]: Position,
+  { yaw, pitch }: { yaw: number; pitch: number },
+  weapon: Weapon,
+): Position {
   const own = isAiming ? Muzzle.aimed : Muzzle.hip;
-  const { right, up, ahead } = isOwn ? own : Muzzle.others;
+  const { right, up, ahead: aheadOfLong } = isOwn ? own : Muzzle.others;
+  const ahead = weapon === Weapon.submachineGun ? aheadOfLong - SHORTER_METRES : aheadOfLong;
   const [aheadX, aheadY, aheadZ] = directionOf(yaw, pitch);
   return [
     x + aheadX * ahead + Math.cos(yaw) * right,

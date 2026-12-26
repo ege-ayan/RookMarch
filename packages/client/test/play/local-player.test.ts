@@ -25,7 +25,7 @@ function stairs(): VoxelWorld {
 
 describe("the player at this computer", () => {
   it.each([30, 60, 144])("sees smoothly while climbing stairs at %d frames per second", (frameRate) => {
-    const player = new LocalPlayer(stairs(), 0, [20, 5, 20]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [20, 5, 20], primary: Weapon.rifle });
     let [lastX, lastY] = player.eyes();
     for (let frame = 0; frame < frameRate * 2.5; frame += 1) {
       player.advance(1 / frameRate, walk);
@@ -41,7 +41,7 @@ describe("the player at this computer", () => {
 
   it("moves as far whatever the frame rate", () => {
     const distances = [30, 60, 144].map((frameRate) => {
-      const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+      const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
       for (let frame = 0; frame < frameRate * 2; frame += 1) {
         player.advance(1 / frameRate, walk);
       }
@@ -51,9 +51,9 @@ describe("the player at this computer", () => {
   });
 
   it("goes where the server says and repeats what it has not answered yet", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     const { commands } = player.advance(0.1, walk);
-    const twin = new LocalPlayer(stairs(), 0, [11, 5, 80]);
+    const twin = new LocalPlayer(stairs(), 0, { feet: [11, 5, 80], primary: Weapon.rifle });
     const states = commands.map(() => {
       twin.advance(1 / 60, walk);
       return twin.actor;
@@ -73,7 +73,7 @@ describe("the player at this computer", () => {
   });
 
   it("changes nothing when the server agrees", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     player.advance(1 / 60 + 1e-6, walk);
     const first = player.actor;
     player.advance(1 / 60, walk);
@@ -85,19 +85,19 @@ describe("the player at this computer", () => {
   });
 
   it("fires a bullet for each pull, and none again when it is corrected", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     const { bullets } = player.advance(0.1, { ...still, fire: true });
     expect(bullets).toHaveLength(1);
-    expect(player.soldier.arms.rifle.rounds).toBe(7);
+    expect(player.soldier.arms.main.rounds).toBe(7);
     const { soldier, ride } = player.actor;
-    const arms = { ...soldier.arms, rifle: { ...soldier.arms.rifle, rounds: 5 } };
+    const arms = { ...soldier.arms, main: { ...soldier.arms.main, rounds: 5 } };
     player.reconcile(1, { soldier: { ...soldier, arms }, ride });
-    expect(player.soldier.arms.rifle.rounds).toBe(5);
+    expect(player.soldier.arms.main.rounds).toBe(5);
     expect(player.advance(0.1, { ...still, fire: true }).bullets).toEqual([]);
   });
 
   it("falls when the server says so, and does not count that as a mistake", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     player.advance(0.1, still);
     player.reconcile(3, { soldier: { ...player.soldier, isAlive: false }, ride: null });
     player.advance(1, { ...walk, fire: true });
@@ -106,7 +106,7 @@ describe("the player at this computer", () => {
   });
 
   it("drives a tank that the server lets them into, and is not corrected for getting in", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     player.advance(0.1, walk);
     expect(player.tank()).toBeNull();
     const ride = { seat: Seat.driver, tankId: 0, tank: parkedTank([12, 5, 80], -Math.PI / 2) };
@@ -125,7 +125,7 @@ describe("the player at this computer", () => {
   });
 
   it("flies a plane that the server lets them into, and drops a bomb from it", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     player.advance(0.1, still);
     const plane = launchedPlane(parkedPlane([12, 5, 80], -Math.PI / 2));
     player.reconcile(3, { soldier: player.soldier, ride: { seat: Seat.pilot, planeId: 0, plane } });
@@ -144,7 +144,7 @@ describe("the player at this computer", () => {
   });
 
   it("eases a tank to where the server puts it", () => {
-    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], primary: Weapon.rifle });
     const tank = parkedTank([12, 5, 80], -Math.PI / 2);
     const rideIn = (x: number) => ({ seat: Seat.driver, tankId: 0, tank: { ...tank, place: [x, 5, 80] as const } });
     player.reconcile(0, { soldier: player.soldier, ride: rideIn(12) });

@@ -86,6 +86,8 @@ class Squad {
       head: meshOf("head", 1),
       torso: meshOf("torso", 1),
       rifle: meshOf("rifle", 1),
+      submachineGun: meshOf("submachineGun", 1),
+      lightMachineGun: meshOf("lightMachineGun", 1),
       launcher: meshOf("launcher", 1),
       parachute: meshOf("parachute", 1),
       arm: meshOf("arm", 2),

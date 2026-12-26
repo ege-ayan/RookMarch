@@ -17,7 +17,11 @@ export const RoomAvailability = {
 } as const;
 export type RoomAvailability = (typeof RoomAvailability)[keyof typeof RoomAvailability];
 
-export const openRoomRequest = z.object({ visibility: z.enum(RoomVisibility) });
+export const openRoomRequest = z.object({
+  visibility: z.enum(RoomVisibility),
+  /** Whether bots fill the teams until people come. */
+  hasBots: z.boolean(),
+});
 export type OpenRoomRequest = z.infer<typeof openRoomRequest>;
 
 export const roomTicket = z.object({

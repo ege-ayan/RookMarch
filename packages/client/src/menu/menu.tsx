@@ -10,7 +10,7 @@ export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", r
 
 export type Destination =
   | { kind: typeof DestinationKind.quickPlay }
-  | { kind: typeof DestinationKind.newRoom; visibility: RoomVisibility }
+  | { kind: typeof DestinationKind.newRoom; visibility: RoomVisibility; hasBots: boolean }
   | { kind: typeof DestinationKind.room; code: string };
 
 type MenuProps = {
@@ -83,6 +83,7 @@ type OtherWaysProps = {
 function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
   const [typedCode, setTypedCode] = useState("");
   const [isPrivate, setIsPrivate] = useState(true);
+  const [hasBots, setHasBots] = useState(true);
   return (
     <>
       <form
@@ -116,16 +117,10 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
         </button>
       </form>
       <div class="row">
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={isPrivate}
-            onChange={(event) => {
-              setIsPrivate(event.currentTarget.checked);
-            }}
-          />
-          Private, by code or link only
-        </label>
+        <div class="checks">
+          <Check label="Private, by code or link only" isOn={isPrivate} onChange={setIsPrivate} />
+          <Check label="Fill the teams with bots" isOn={hasBots} onChange={setHasBots} />
+        </div>
         <button
           type="button"
           disabled={busy}
@@ -133,6 +128,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
             play({
               kind: DestinationKind.newRoom,
               visibility: isPrivate ? RoomVisibility.private : RoomVisibility.public,
+              hasBots,
             });
           }}
         >
@@ -140,5 +136,22 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
         </button>
       </div>
     </>
+  );
+}
+
+type CheckProps = { label: string; isOn: boolean; onChange: (isOn: boolean) => void };
+
+function Check({ label, isOn, onChange }: CheckProps): JSX.Element {
+  return (
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={isOn}
+        onChange={(event) => {
+          onChange(event.currentTarget.checked);
+        }}
+      />
+      {label}
+    </label>
   );
 }

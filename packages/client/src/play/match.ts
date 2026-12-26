@@ -1,10 +1,12 @@
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
-import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
+import { FULL_HEALTH, type PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookmarch/shared/protocol/server-message";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
@@ -45,6 +47,7 @@ export type MatchEvents = {
   burst: (ending: Ending) => void;
   /** These chunks are not what they were. */
   chunksReplaced: (chunks: readonly number[]) => void;
+  standingsChanged: (standings: Standings) => void;
   /** The connection ended without `leave`. */
   closed: (closeCode: number) => void;
 };
@@ -66,9 +69,15 @@ export class Match {
   #comingShots: ShotNews[] = [];
   /** How those shots end. */
   #comingEndings: (Ending & { tick: number })[] = [];
+  #standings: Standings | null = null;
   readonly #ruins: Ruins;
 
-  constructor(world: VoxelWorld, { code, name }: Visit, conditions: NetworkConditions | null, events: MatchEvents) {
+  constructor(
+    world: VoxelWorld,
+    { code, name, primary }: Visit & { primary: PrimaryWeapon },
+    conditions: NetworkConditions | null,
+    events: MatchEvents,
+  ) {
     this.#events = events;
     this.#ruins = new Ruins(world, {
       replaced: events.chunksReplaced,
@@ -76,10 +85,10 @@ export class Match {
         this.#connection.requestChunk(chunk);
       },
     });
-    this.#connection = new RoomConnection(code, name, conditions, {
+    this.#connection = new RoomConnection(code, { name, primary }, conditions, {
       welcomed: ({ playerId, feet, yaw }) => {
         this.#ruins.rebuild();
-        this.#player = new LocalPlayer(world, playerId, feet);
+        this.#player = new LocalPlayer(world, playerId, { feet, primary });
         events.spawned(yaw);
         this.#show({ playerId, players: [], latency: null });
       },
@@ -115,6 +124,16 @@ export class Match {
         this.#ruins.check(checksum);
       },
       spawned: events.spawned,
+      standingsChanged: (standings) => {
+        this.#standings = standings;
+        events.standingsChanged(standings);
+      },
+      restarted: () => {
+        this.#ruins.rebuild();
+        // What was still to be shown belongs to the last match.
+        this.#comingShots = [];
+        this.#comingEndings = [];
+      },
       closed: events.closed,
     });
   }
@@ -146,6 +165,13 @@ export class Match {
   /** The side that the player is on. */
   get team(): Team {
     return this.roster.get(this.#room?.playerId ?? -1)?.team ?? Team.allies;
+  }
+
+  /** Seconds until the match ends, or until the next one once it is over. Null before the first word of it. */
+  secondsLeft(now: number): number | null {
+    return this.#standings === null
+      ? null
+      : Math.max(0, Math.ceil((this.#standings.endsAt - this.#others.tickAt(now)) / TICKS_PER_SECOND));
   }
 
   /** Lets time pass. True when the input was played, false when too little time has passed for that. */
@@ -221,6 +247,11 @@ export class Match {
     }
     const tank = this.#vehicles.tanks.find(({ id }) => id === ride.tankId);
     return ((ride.seat === Seat.driver ? tank?.gunnerId : tank?.driverId) ?? null) !== null;
+  }
+
+  /** Asks for another primary weapon, which comes at the base or with the next life. */
+  choose(primary: PrimaryWeapon): void {
+    this.#connection.choose(primary);
   }
 
   leave(): void {

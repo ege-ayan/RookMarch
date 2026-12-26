@@ -1,6 +1,6 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
-import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
+import { freshSoldier, type PrimaryWeapon, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import type { PlayerCommand, PlayerInput } from "@rookmarch/shared/movement/player";
@@ -55,10 +55,10 @@ export class LocalPlayer {
   #plane: OwnVehicle<Airborne> | null = null;
   #corrections = 0;
 
-  constructor(world: VoxelWorld, id: number, feet: Position) {
+  constructor(world: VoxelWorld, id: number, { feet, primary }: { feet: Position; primary: PrimaryWeapon }) {
     this.#world = world;
     this.#id = id;
-    this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet), ride: null } };
+    this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, primary), ride: null } };
     this.#eyes = new OwnEyes(feet);
   }
 

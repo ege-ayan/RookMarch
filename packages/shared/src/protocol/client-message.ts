@@ -1,8 +1,9 @@
+import { PRIMARY_WEAPONS, type PrimaryWeapon } from "../combat/soldier.ts";
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readChunkNumber } from "./chunk-damage.ts";
-import { readAngle, readMoment, writeAngle, writeMoment } from "./quantities.ts";
+import { readAngle, readMember, readMoment, writeAngle, writeMoment } from "./quantities.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
 
 export const ClientMessageType = {
@@ -12,17 +13,20 @@ export const ClientMessageType = {
   ping: 3,
   commands: 4,
   chunkRequest: 5,
+  loadout: 6,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
 export type ClientMessage =
-  | { type: typeof ClientMessageType.hello; name: string }
+  | { type: typeof ClientMessageType.hello; name: string; primary: PrimaryWeapon }
   | { type: typeof ClientMessageType.outdatedHello; version: number }
   /** `sentAt` is the client's own clock in milliseconds. The server only sends it back. */
   | { type: typeof ClientMessageType.ping; sentAt: number }
   | ({ type: typeof ClientMessageType.commands } & PlayedCommands)
   /** The blocks of this chunk are not what the server says they are. */
-  | { type: typeof ClientMessageType.chunkRequest; chunk: number };
+  | { type: typeof ClientMessageType.chunkRequest; chunk: number }
+  /** The player wants this weapon, at once if they are at their base and else from their next life on. */
+  | { type: typeof ClientMessageType.loadout; primary: PrimaryWeapon };
 
 export type PlayedCommands = {
   /** The tick at which the player saw the others while playing, with a fraction. */
@@ -56,16 +60,21 @@ const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
 
 const COMMAND_BYTES = 6;
 
-export function encodeHello(name: string): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(4 + name.length * 2)
+export function encodeHello(name: string, primary: PrimaryWeapon): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(5 + name.length * 2)
     .uint8(ClientMessageType.hello)
     .uint16(PROTOCOL_VERSION)
+    .uint8(PRIMARY_WEAPONS.indexOf(primary))
     .text(name)
     .finish();
 }
 
 export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5).uint8(ClientMessageType.ping).uint32(sentAt).finish();
+}
+
+export function encodeLoadout(primary: PrimaryWeapon): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ClientMessageType.loadout).uint8(PRIMARY_WEAPONS.indexOf(primary)).finish();
 }
 
 export function encodeChunkRequest(chunk: number): Uint8Array<ArrayBuffer> {
@@ -106,6 +115,11 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       reader.end();
       return { type, chunk };
     }
+    case ClientMessageType.loadout: {
+      const primary = readMember(reader, PRIMARY_WEAPONS);
+      reader.end();
+      return { type, primary };
+    }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
   }
@@ -116,9 +130,10 @@ function decodeHello(reader: ByteReader): ClientMessage {
   if (version !== PROTOCOL_VERSION) {
     return { type: ClientMessageType.outdatedHello, version };
   }
+  const primary = readMember(reader, PRIMARY_WEAPONS);
   const name = reader.text();
   reader.end();
-  return { type: ClientMessageType.hello, name };
+  return { type: ClientMessageType.hello, name, primary };
 }
 
 function readCommands(reader: ByteReader): PlayedCommands {

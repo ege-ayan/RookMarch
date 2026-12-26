@@ -29,7 +29,15 @@ export type Motion = {
 const LEFT = -1;
 const RIGHT = 1;
 
-/** Places in voxels from between the shoulders, where the rifle is pressed to the right one. */
+/** What a soldier has in their hands is a part like any other. */
+const WEAPON_PARTS: Readonly<Record<HandWeapon, SoldierPart>> = {
+  [Weapon.rifle]: "rifle",
+  [Weapon.submachineGun]: "submachineGun",
+  [Weapon.lightMachineGun]: "lightMachineGun",
+  [Weapon.launcher]: "launcher",
+};
+
+/** Places in voxels from between the shoulders, where a rifle is pressed to the right one. */
 const GRIP = { across: 1.6, up: 0.6, ahead: 6.5 } as const;
 /** The launcher lies on the shoulder. */
 const LAUNCHER_GRIP = { across: 3.6, up: 1.2, ahead: 4 } as const;
@@ -42,6 +50,7 @@ export class SoldierRig {
   readonly #head = joint(this.#torso, 0, TORSO_LENGTH);
   readonly #shoulders = joint(this.#torso, 0, SHOULDER.up);
   readonly #harness = joint(this.#torso, 0, SHOULDER.up);
+  /** Of everything that is held like a rifle. */
   readonly #rifle = joint(this.#shoulders, GRIP.across, GRIP.up, -GRIP.ahead);
   readonly #launcher = joint(this.#shoulders, LAUNCHER_GRIP.across, LAUNCHER_GRIP.up, -LAUNCHER_GRIP.ahead);
   readonly #arms = [joint(this.#shoulders, LEFT * SHOULDER.across), joint(this.#shoulders, RIGHT * SHOULDER.across)];
@@ -86,10 +95,9 @@ export class SoldierRig {
     this.#root.updateMatrixWorld();
     place("torso", this.#torso.matrixWorld);
     place("head", this.#head.matrixWorld);
-    if (weapon === Weapon.rifle) {
-      place("rifle", this.#rifle.matrixWorld);
-    } else if (weapon === Weapon.launcher) {
-      place("launcher", this.#launcher.matrixWorld);
+    if (weapon !== null) {
+      const { matrixWorld } = weapon === Weapon.launcher ? this.#launcher : this.#rifle;
+      place(WEAPON_PARTS[weapon], matrixWorld);
     }
     if (isParachuting && isAlive) {
       place("parachute", this.#harness.matrixWorld);

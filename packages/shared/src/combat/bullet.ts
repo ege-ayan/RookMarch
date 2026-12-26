@@ -3,12 +3,12 @@ import type { Position } from "../movement/collision.ts";
 import type { PlayerCommand, PlayerInput, PlayerState } from "../movement/player.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import { ARSENAL, type Weapon } from "./arsenal.ts";
-import { eyesOf, type Soldier } from "./soldier.ts";
+import { eyesOf, heldWeapon, type Soldier } from "./soldier.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** Metres per second, per second. */
-const GRAVITY = 9.81;
+export const GRAVITY = 9.81;
 
 /** How much further a shot may stray, in radians. */
 const Unrest = { running: 0.02, airborne: 0.05 } as const;
@@ -23,9 +23,10 @@ export type Bullet = {
 
 /** The bullet of a soldier who fires with this command. Client and server get the very same one. */
 export function firedBullet(shooterId: number, { body, arms }: Soldier, command: PlayerCommand): Bullet {
-  const { aimed, hip } = ARSENAL[arms.held].spread;
+  const weapon = heldWeapon(arms);
+  const { aimed, hip } = ARSENAL[weapon].spread;
   const spread = unrestOf(body) + (command.input.aim ? aimed : hip);
-  return strayBullet(arms.held, eyesOf(body), command, { shooterId, spread });
+  return strayBullet(weapon, eyesOf(body), command, { shooterId, spread });
 }
 
 /** A bullet that strays by up to `spread` radians from where the command looks. */

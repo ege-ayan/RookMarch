@@ -30,27 +30,32 @@ function play(soldier: Soldier, ticks: number, inputAt: (tick: number) => Partia
 
 describe("a grenade", () => {
   it("is thrown once for each time the key is let go, until there is none left", () => {
-    const { soldier, thrownAt } = play(freshSoldier([50, 5, 50]), 400, (tick) => ({ grenade: tick % 100 < 3 }));
+    const { soldier, thrownAt } = play(freshSoldier([50, 5, 50], Weapon.rifle), 400, (tick) => ({
+      grenade: tick % 100 < 3,
+    }));
     expect(thrownAt).toHaveLength(GRENADE.magazine);
     expect(thrownAt[0]).toBe(THROW_TICKS.all - THROW_TICKS.released + 1);
     expect(soldier.arms).toMatchObject({ grenades: 0, throwTicks: 0 });
   });
 
   it("stays in the hand for as long as the key is held", () => {
-    const { thrownAt } = play(freshSoldier([50, 5, 50]), 300, (tick) => ({ grenade: tick < 200, fire: true }));
+    const { thrownAt } = play(freshSoldier([50, 5, 50], Weapon.rifle), 300, (tick) => ({
+      grenade: tick < 200,
+      fire: true,
+    }));
     expect(thrownAt).toEqual([200]);
   });
 
   it.each([5, 30])("is followed by the weapon that was asked for during the throw (tick %i)", (asked) => {
     const inputAt = (tick: number) => ({ grenade: tick < 3, slot: tick === asked ? Slot.second : Slot.none });
-    const { soldier, thrownAt } = play(freshSoldier([50, 5, 50]), 100, inputAt);
+    const { soldier, thrownAt } = play(freshSoldier([50, 5, 50], Weapon.rifle), 100, inputAt);
     expect(thrownAt).toHaveLength(1);
-    expect(soldier.arms).toMatchObject({ held: Weapon.launcher, drawTicks: 0, throwTicks: 0 });
+    expect(soldier.arms).toMatchObject({ holdsLauncher: true, drawTicks: 0, throwTicks: 0 });
   });
 
   it("bounces off walls and comes to rest on the ground", () => {
-    const { body } = freshSoldier([50, 5, 50]);
-    let bullet = thrownGrenade(freshSoldier(body.feet), { sequence: 1, input: { ...still, yaw: EAST } });
+    const { body } = freshSoldier([50, 5, 50], Weapon.rifle);
+    let bullet = thrownGrenade(freshSoldier(body.feet, Weapon.rifle), { sequence: 1, input: { ...still, yaw: EAST } });
     let furthest = 0;
     for (let tick = 0; tick < GRENADE.lifetimeTicks; tick += 1) {
       bullet = bounced(world, bullet);

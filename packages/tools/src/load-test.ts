@@ -12,7 +12,7 @@ const WARM_UP_SECONDS = 5;
 const [origin = "http://localhost:8787", seconds = "15", players = String(MAX_PLAYERS)] = process.argv.slice(2);
 await measure(origin, Number(seconds), Number(players));
 
-/** Fills a private room with fake players for a while and prints how well the server kept up. */
+/** Lets fake players, and bots in the places they leave free, play in a private room for a while and prints how well the server kept up. */
 async function measure(server: string, duration: number, playerCount: number): Promise<void> {
   const code = await openRoom(server);
   const seeds = Array.from({ length: playerCount }, (_, index) => index);
@@ -57,7 +57,7 @@ async function openRoom(server: string): Promise<string> {
   const response = await fetch(`${server}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility: RoomVisibility.private }),
+    body: JSON.stringify({ visibility: RoomVisibility.private, hasBots: true }),
   });
   return roomTicket.parse(await response.json()).code;
 }

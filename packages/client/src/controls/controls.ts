@@ -15,6 +15,7 @@ const Key = {
   grenade: "KeyG",
   firstSlot: "Digit1",
   secondSlot: "Digit2",
+  scores: "Tab",
 } as const;
 
 /** Named like keys, so that both are held in one set. */
@@ -119,6 +120,10 @@ export class Controls {
 
   get isLocked(): boolean {
     return document.pointerLockElement === this.#canvas;
+  }
+
+  get wantsScores(): boolean {
+    return this.#held.has(Key.scores);
   }
 
   /** Must follow a click or a key press, or the browser refuses. */

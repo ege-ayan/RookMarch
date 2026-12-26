@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
-import { RoomVisibility } from "@rookmarch/shared/lobby";
+import { type OpenRoomRequest, RoomVisibility } from "@rookmarch/shared/lobby";
 import { ROOM_CODE_LENGTH, roomCodeFrom } from "@rookmarch/shared/room-code";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { z } from "zod";
@@ -15,16 +15,17 @@ export class LobbyObject extends DurableObject<Env> {
   quickPlay(): Promise<string> {
     // One at a time, so that players who arrive together share a new room instead of each getting one.
     return this.ctx.blockConcurrencyWhile(
-      async () => (await this.#fullestOpenRoom()) ?? (await this.openRoom(RoomVisibility.public)),
+      async () =>
+        (await this.#fullestOpenRoom()) ?? (await this.openRoom({ visibility: RoomVisibility.public, hasBots: true })),
     );
   }
 
-  async openRoom(visibility: RoomVisibility): Promise<string> {
+  async openRoom(request: OpenRoomRequest): Promise<string> {
     const code = roomCodeFrom(crypto.getRandomValues(new Uint8Array(ROOM_CODE_LENGTH)));
-    if (!(await roomStub(this.env, code).open({ code, visibility }))) {
-      return this.openRoom(visibility);
+    if (!(await roomStub(this.env, code).open({ code, ...request }))) {
+      return this.openRoom(request);
     }
-    if (visibility === RoomVisibility.public) {
+    if (request.visibility === RoomVisibility.public) {
       await this.ctx.storage.put(code, 0);
     }
     return code;

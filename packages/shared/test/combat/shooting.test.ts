@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { type Firearm, LAUNCHER, MACHINE_GUN, RIFLE, Weapon } from "#/combat/arsenal.ts";
+import { ARSENAL, type Firearm, LAUNCHER, MACHINE_GUN, RIFLE, Weapon } from "#/combat/arsenal.ts";
 import { blastDamage } from "#/combat/blast.ts";
 import { bulletTowards, firedBullet, flown } from "#/combat/bullet.ts";
 import { damageAt, loaded, stepFirearm } from "#/combat/firearm.ts";
 import { BodyPart, firstBodyPart } from "#/combat/hit-boxes.ts";
-import { DRAW_TICKS, freshSoldier, idle, stepSoldier } from "#/combat/soldier.ts";
+import {
+  DRAW_TICKS,
+  FULL_HEALTH,
+  freshSoldier,
+  idle,
+  PRIMARY_WEAPONS,
+  rearmed,
+  stepSoldier,
+} from "#/combat/soldier.ts";
 import { lookAlong } from "#/movement/angles.ts";
 import { type PlayerInput, Slot } from "#/movement/player.ts";
 import { Material } from "#/world/material.ts";
@@ -55,7 +63,7 @@ describe("the rifle", () => {
   it("does nothing in the hands of the dead", () => {
     const world = new VoxelWorld();
     world.fill({ from: [0, 0, 0], to: [40, 10, 40] }, Material.soil);
-    const dead = { ...freshSoldier([10, 5, 10]), isAlive: false };
+    const dead = { ...freshSoldier([10, 5, 10], Weapon.rifle), isAlive: false };
     const { soldier, fired } = stepSoldier(world, dead, { ...still, fire: true, forward: 1 }, []);
     expect(fired).toBeNull();
     expect(soldier.body.feet).toEqual([10, 5, 10]);
@@ -63,6 +71,26 @@ describe("the rifle", () => {
 });
 
 describe("other weapons", () => {
+  it.each(PRIMARY_WEAPONS)("kill about as fast as each other up close (%i)", (weapon) => {
+    const { force, magazine } = ARSENAL[weapon];
+    const { shots } = play(
+      during(120, (tick) => ({ fire: ARSENAL[weapon].isAutomatic || tick % 2 === 0 })),
+      ARSENAL[weapon],
+    );
+    const hits = Math.ceil(FULL_HEALTH / (force === null ? 0 : damageAt(force, 10)));
+    expect(hits).toBeLessThan(magazine);
+    const milliseconds = ((shots[hits - 1] ?? 0) * 1000) / 60;
+    expect(milliseconds).toBeGreaterThan(200);
+    expect(milliseconds).toBeLessThan(300);
+  });
+
+  it("are handed out loaded, and leave the rest as it was", () => {
+    const soldier = freshSoldier([10, 5, 10], Weapon.rifle);
+    const spent = { ...soldier, arms: { ...soldier.arms, grenades: 0, main: { ...soldier.arms.main, rounds: 1 } } };
+    const { arms } = rearmed(spent, Weapon.submachineGun);
+    expect(arms).toMatchObject({ primary: Weapon.submachineGun, grenades: 0, main: { rounds: 30 } });
+  });
+
   it("fire on while the trigger is held, if they are automatic", () => {
     const { shots } = play(
       during(60, () => ({ fire: true })),
@@ -82,7 +110,7 @@ describe("other weapons", () => {
 
   it("are ready only a moment after they were taken up, and start a broken off reload over", () => {
     const world = new VoxelWorld();
-    let soldier = freshSoldier([10, 5, 10]);
+    let soldier = freshSoldier([10, 5, 10], Weapon.rifle);
     const firedAt: number[] = [];
     const inputs = during(200, (tick) => ({
       slot: tick === 0 || tick === 150 ? Slot.second : Slot.none,
@@ -98,7 +126,7 @@ describe("other weapons", () => {
     }
     expect(firedAt).toHaveLength(1);
     expect(firedAt[0]).toBeGreaterThan(DRAW_TICKS);
-    expect(soldier.arms.held).toBe(Weapon.launcher);
+    expect(soldier.arms.holdsLauncher).toBe(true);
     expect(soldier.arms.launcher.reloadTicks).toBeGreaterThan(LAUNCHER.reloadTicks - 50);
   });
 });
@@ -138,7 +166,7 @@ describe("a bullet", () => {
   });
 
   it("goes where the sights point, and strays from the hip but never beyond its cone", () => {
-    const fresh = freshSoldier([0, 0, 0]);
+    const fresh = freshSoldier([0, 0, 0], Weapon.rifle);
     const soldier = { ...fresh, body: { ...fresh.body, isGrounded: true } };
     const strayOf = (aim: boolean) =>
       Array.from({ length: 200 }, (_, sequence) => {

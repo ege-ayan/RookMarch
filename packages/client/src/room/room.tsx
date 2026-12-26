@@ -43,18 +43,21 @@ export function Room({ code, room, onLeave }: RoomProps): JSX.Element {
 type TeamListProps = { team: Team; members: readonly RosterEntry[]; playerId: number };
 
 function TeamList({ team, members, playerId }: TeamListProps): JSX.Element {
+  const people = members.filter(({ isBot }) => !isBot);
+  const bots = members.length - people.length;
   return (
     <section>
       <h2 class={TEAM_CLASSES[team]}>
         {TEAM_NAMES[team]} {members.length}/{MAX_PLAYERS / TEAMS.length}
       </h2>
       <ul>
-        {members.map((member) => (
+        {people.map((member) => (
           <li key={member.id} class={member.id === playerId ? "self" : undefined}>
             {member.name}
           </li>
         ))}
       </ul>
+      {bots > 0 && <p class="bots">{bots === 1 ? "1 bot" : `${bots} bots`}</p>}
     </section>
   );
 }

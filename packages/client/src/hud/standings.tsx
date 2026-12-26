@@ -1,0 +1,117 @@
+import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
+import { leaderOf, type Score, type Standings } from "@rookmarch/shared/standings";
+import { TEAMS, Team } from "@rookmarch/shared/team";
+import type { JSX } from "preact";
+
+import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
+
+type ScoreBarProps = { standings: Standings; secondsLeft: number };
+
+/** The points of both teams and the time that is left. */
+export function ScoreBar({ standings: { points }, secondsLeft }: ScoreBarProps): JSX.Element {
+  return (
+    <p class="score-bar">
+      <output class="allies" aria-label="Points of the Allies">
+        {points[Team.allies]}
+      </output>
+      <span role="timer" class="clock">
+        {clock(secondsLeft)}
+      </span>
+      <output class="axis" aria-label="Points of the Axis">
+        {points[Team.axis]}
+      </output>
+    </p>
+  );
+}
+
+type ScoreboardProps = { standings: Standings; players: readonly RosterEntry[]; playerId: number };
+
+/** What everyone has done in this match, the best first. */
+export function Scoreboard({ standings, players, playerId }: ScoreboardProps): JSX.Element {
+  const scores = new Map(standings.scores.map((score) => [score.playerId, score]));
+  return (
+    <div class="scoreboard">
+      {TEAMS.map((team) => (
+        <TeamTable
+          key={team}
+          team={team}
+          points={standings.points[team]}
+          rows={players
+            .filter((player) => player.team === team)
+            .map((player) => ({ player, score: scores.get(player.id) ?? NOTHING_YET }))
+            .toSorted((one, other) => byDeeds(one.score, other.score))}
+          playerId={playerId}
+        />
+      ))}
+    </div>
+  );
+}
+
+type Deeds = Omit<Score, "playerId">;
+type Row = { player: RosterEntry; score: Deeds };
+
+const NOTHING_YET: Deeds = { points: 0, kills: 0, deaths: 0 };
+
+function byDeeds(one: Deeds, other: Deeds): number {
+  return other.points - one.points || other.kills - one.kills || one.deaths - other.deaths;
+}
+
+type TeamTableProps = { team: Team; points: number; rows: readonly Row[]; playerId: number };
+
+function TeamTable({ team, points, rows, playerId }: TeamTableProps): JSX.Element {
+  return (
+    <table>
+      <caption class={TEAM_CLASSES[team]}>
+        {TEAM_NAMES[team]} {points}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Points</th>
+          <th scope="col">Kills</th>
+          <th scope="col">Deaths</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ player, score }) => (
+          <tr key={player.id} class={rowClass(player, playerId)}>
+            <td>{player.name}</td>
+            <td>{score.points}</td>
+            <td>{score.kills}</td>
+            <td>{score.deaths}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function rowClass({ id, isBot }: RosterEntry, playerId: number): string | undefined {
+  if (id === playerId) {
+    return "self";
+  }
+  return isBot ? "bot" : undefined;
+}
+
+type ResultProps = { standings: Standings; team: Team; secondsLeft: number };
+
+/** How the match has ended for the player at this computer. */
+export function Result({ standings, team, secondsLeft }: ResultProps): JSX.Element {
+  return (
+    <div class="result" role="status">
+      <h1>{outcome(leaderOf(standings), team)}</h1>
+      <p>Next match in {secondsLeft}</p>
+    </div>
+  );
+}
+
+function outcome(winner: Team | null, team: Team): string {
+  if (winner === null) {
+    return "Draw";
+  }
+  return winner === team ? "Victory" : "Defeat";
+}
+
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

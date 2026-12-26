@@ -12,6 +12,7 @@ import {
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
+  encodeLoadout,
   encodePing,
 } from "../src/protocol/client-message.ts";
 import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
@@ -25,10 +26,12 @@ import {
   encodeHurt,
   encodeKill,
   encodePong,
+  encodeRestart,
   encodeRoster,
   encodeShot,
   encodeSnapshot,
   encodeSpawn,
+  encodeStandings,
   encodeWelcome,
   encodeWreck,
   HitPart,
@@ -36,6 +39,7 @@ import {
   ServerMessageType,
 } from "../src/protocol/server-message.ts";
 import { PROTOCOL_VERSION } from "../src/protocol/version.ts";
+import { leaderOf } from "../src/standings.ts";
 import { Team } from "../src/team.ts";
 import { FLAK_COUNT } from "../src/vehicles/flak.ts";
 import { launchedPlane, PLANE_COUNT, parkedPlane } from "../src/vehicles/plane.ts";
@@ -61,8 +65,8 @@ const planePose = {
 };
 
 const roster = [
-  { id: 0, name: "Şükrü", team: Team.allies },
-  { id: 23, name: "🎖️ Ace", team: Team.axis },
+  { id: 0, name: "Şükrü", team: Team.allies, isBot: false },
+  { id: 23, name: "🎖️ Ace", team: Team.axis, isBot: true },
 ];
 
 const input: PlayerInput = {
@@ -90,17 +94,18 @@ const self: Soldier = {
     isParachuting: true,
   },
   arms: {
-    held: Weapon.launcher,
+    primary: Weapon.lightMachineGun,
+    holdsLauncher: true,
     drawTicks: 20,
     grenades: 1,
     throwTicks: 22,
-    rifle: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
+    main: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
     launcher: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false },
   },
   isAlive: true,
 };
 const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299 };
-const stance = { isCrouched: true, isAiming: true, isAlive: false, hasLauncher: true, isParachuting: true };
+const stance = { isCrouched: true, isAiming: true, isAlive: false, weapon: Weapon.submachineGun, isParachuting: true };
 
 function pick(hull: Hull | undefined) {
   return { place: hull?.place, yaw: hull?.yaw };
@@ -108,7 +113,15 @@ function pick(hull: Hull | undefined) {
 
 describe("messages arrive as they were sent", () => {
   it("from the client", () => {
-    expect(decodeClientMessage(encodeHello("Şükrü"))).toEqual({ type: ClientMessageType.hello, name: "Şükrü" });
+    const hello = { name: "Şükrü", primary: Weapon.submachineGun };
+    expect(decodeClientMessage(encodeHello(hello.name, hello.primary))).toEqual({
+      type: ClientMessageType.hello,
+      ...hello,
+    });
+    expect(decodeClientMessage(encodeLoadout(Weapon.lightMachineGun))).toEqual({
+      type: ClientMessageType.loadout,
+      primary: Weapon.lightMachineGun,
+    });
     expect(decodeClientMessage(encodePing(4_000_000_000))).toEqual({
       type: ClientMessageType.ping,
       sentAt: 4_000_000_000,
@@ -120,6 +133,23 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodeWelcome(welcome))).toEqual({ type: ServerMessageType.welcome, ...welcome });
     expect(decodeServerMessage(encodeRoster(roster))).toEqual({ type: ServerMessageType.roster, players: roster });
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
+  });
+
+  it("about how the match stands", () => {
+    const standings = {
+      isOver: true,
+      endsAt: 70_000,
+      points: { [Team.allies]: 150, [Team.axis]: 149 },
+      scores: [
+        { playerId: 23, points: 400, kills: 390, deaths: 3 },
+        { playerId: 0, points: 0, kills: 0, deaths: 300 },
+      ],
+    };
+    const arrived = decodeServerMessage(encodeStandings(standings));
+    expect(arrived).toEqual({ type: ServerMessageType.standings, ...standings });
+    expect(decodeServerMessage(encodeRestart())).toEqual({ type: ServerMessageType.restart });
+    expect(leaderOf(standings)).toBe(Team.allies);
+    expect(leaderOf({ points: { [Team.allies]: 7, [Team.axis]: 7 } })).toBeNull();
   });
 
   it("about the fighting", () => {
@@ -302,7 +332,7 @@ describe("packets that are not of this protocol", () => {
 
   it("refuses every truncated packet", () => {
     for (const packet of [
-      encodeHello("Ege"),
+      encodeHello("Ege", Weapon.rifle),
       encodePing(1),
       encodeCommands({ seenTick: 1, commands: [{ sequence: 1, input }] }),
     ]) {

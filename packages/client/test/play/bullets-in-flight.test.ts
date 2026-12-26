@@ -22,7 +22,7 @@ const enemy: PlayerPose = {
   isCrouched: false,
   isAiming: false,
   isAlive: true,
-  hasLauncher: false,
+  weapon: Weapon.rifle,
   isParachuting: false,
 };
 

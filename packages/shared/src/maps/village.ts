@@ -38,7 +38,7 @@ export function buildVillage(world: VoxelWorld): void {
   growTrees(world);
 }
 
-type FlatPlace = readonly [x: number, z: number];
+export type FlatPlace = readonly [x: number, z: number];
 
 /** Where a team starts, and which way it looks then: into the village. */
 export type SpawnArea = { places: readonly Position[]; yaw: number };
@@ -95,6 +95,32 @@ export function villageFlaks(world: VoxelWorld, team: Team): SpawnArea {
     groundedAt(world, (CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES),
   );
   return { places, yaw: westOrEast(PLANE_AT[team][0]) };
+}
+
+/** Places worth holding: streets, houses, the church, the trench and the bunker. In blocks from the middle. */
+const HOTSPOTS: readonly FlatPlace[] = [
+  [0, 0],
+  [-44, -4],
+  [46, 2],
+  [0, -34],
+  [2, 40],
+  [-24, -34],
+  [-58, -32],
+  [24, -34],
+  [-58, 24],
+  [-26, 24],
+  [54, 24],
+  [8, 11],
+  [-86, -36],
+  [-66, 0],
+  [86, 0],
+  [68, -30],
+  [66, 34],
+];
+
+/** Where the fighting should be, in metres. All of these can be walked to. */
+export function villageHotspots(): FlatPlace[] {
+  return HOTSPOTS.map(([x, z]) => [(CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES]);
 }
 
 /** Into the village from there. */

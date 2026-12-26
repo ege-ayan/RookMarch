@@ -28,13 +28,14 @@ Last updated: 26 December 2026
    - **Quick play:** joins a public room with a free slot, or opens a new one.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
-3. They pick a class and a spawn point and join the fight.
-4. The first team to 150 points wins, or the leading team after 15 minutes.
-5. The scoreboard shows for 15 seconds, then the next map starts.
+3. They pick a class and a spawn point and join the fight. Until M8 they pick only their weapon (2.6) and start at the base.
+4. The first team to 150 points wins, or the leading team after 15 minutes. At 150 points each the fight goes on until one team leads; after 15 minutes equal points are a draw.
+5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; there is one map until M8.
+6. When the last person leaves, the match starts over for whoever comes next.
 
-Whoever creates a room can make it private: quick play never picks it, and only the code or link leads in. Every weapon and vehicle is available to everyone from the start.
+Whoever creates a room can make it private: quick play never picks it, and only the code or link leads in. They also choose whether bots fill the teams (4.6). Every weapon and vehicle is available to everyone from the start.
 
-**Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2. Empty vehicles give nothing.
+**Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
 **Respawn:** 5 seconds, at the team's main base or a safe spawn area on the map. An area with enemies nearby is closed.
 
@@ -113,7 +114,7 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 - **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear. A tank shell does 250, 350 and 500. Bullets do nothing.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds. The next tank stands at the base 90 seconds after the loss. A tank left alone for 60 seconds goes back there.
-- **Until classes arrive in M8:** everyone carries the rifle, the rocket launcher (1 and 2) and 2 grenades per life, and the launcher reloads without limit.
+- **Until classes arrive in M8:** everyone carries a weapon of their choice (1), the rocket launcher (2) and 2 grenades per life, and the launcher reloads without limit. The choice is between the rifle, the submachine gun and the light machine gun. It is made beside the Play button and remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life.
 - **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 2 m and hurts up to 7 m away.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
 - **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
@@ -210,7 +211,7 @@ Example: in a brick wall a rocket opens a hole of 1 m radius and a tank shell on
 - **Floating pieces:** after an explosion a search runs from the blocks around the hole. Pieces no longer connected to the ground are removed, and their rubble falls as a visual effect that hurts nobody.
 - **Craters:** at most 1.5 m deep, so the map stays playable, and they slope by one block every two blocks, so that tanks and people get out again in any direction.
 - **What stands on broken ground:** parked planes and flak guns sink with it. Tanks and people fall by themselves.
-- **Repair:** nothing is repaired during a match. A new match starts with a whole map (M7).
+- **Repair:** nothing is repaired during a match. A new match starts with a whole map: the server repairs its world and tells the clients to do the same.
 
 ### 4.5 Network model
 
@@ -237,7 +238,14 @@ The server is the only authority. The client sends nothing but input.
 
 ### 4.6 Bots
 
-Bots run on the server and produce the same input packets as players. They fill empty matches, make solo testing possible and serve as a load test. The walkable grid is derived from the map, and destruction updates only the area that changed. In v1 they fight as infantry and use fixed guns. Bots that drive and fly come later.
+Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry and man the flak guns when enemy aircraft are up. Bots that drive and fly come later.
+
+- **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has bots; whoever creates a room can leave them out.
+- **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
+- **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
+- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide.
+- **Cost:** 22 bots take under 1 ms in 99% of the ticks.
+- **Pace:** a match between bots alone takes about 7 minutes.
 
 ### 4.7 Cheat prevention
 
