@@ -38,7 +38,7 @@ export class CommandQueue {
       return false;
     }
     this.#waiting.push(...commands.map((command) => ({ ...command, seenTick })));
-    this.#dropExcess();
+    this.#keep(MAX_TICKS_BEHIND);
     return true;
   }
 
@@ -46,6 +46,10 @@ export class CommandQueue {
   next(): SeenCommand[] {
     this.#allowance = Math.min(this.#allowance + 1, MAX_TICKS_BEHIND);
     const wanted = this.#waiting.length > COMFORTABLE_BACKLOG + 1 ? 2 : 1;
+    if (wanted > this.#allowance) {
+      // The match has lost time that the player has not. They would stay this far behind for good.
+      this.#keep(COMFORTABLE_BACKLOG);
+    }
     const due = this.#waiting.splice(0, Math.min(wanted, this.#allowance));
     this.#allowance -= due.length;
     this.#lastCommand = due.at(-1)?.sequence ?? this.#lastCommand;
@@ -53,9 +57,9 @@ export class CommandQueue {
     return due;
   }
 
-  /** Forgets the oldest commands that could never be played in time. */
-  #dropExcess(): void {
-    const excess = this.#waiting.length - MAX_TICKS_BEHIND;
+  /** Forgets all but the newest commands. */
+  #keep(count: number): void {
+    const excess = this.#waiting.length - count;
     if (excess > 0) {
       this.#lastCommand = this.#waiting[excess - 1]?.sequence ?? this.#lastCommand;
       this.#waiting = this.#waiting.slice(excess);

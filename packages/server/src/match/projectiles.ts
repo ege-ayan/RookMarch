@@ -1,7 +1,8 @@
-import { ARSENAL, type Blast } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type Blast, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
 import { damageAt } from "@rookmarch/shared/combat/firearm";
+import { bounced } from "@rookmarch/shared/combat/grenade";
 import { BodyPart, DAMAGE_SHARE, firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -41,7 +42,9 @@ export type Injury = { shooter: Shooter; from: Position; victimId: number; damag
 export type Dent = { shooter: Shooter; from: Position; tankId: number; damage: number };
 /** Damage done to an aircraft. */
 export type Hole = { shooter: Shooter; planeId: number; damage: number };
-export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[] };
+/** Something burst there, which breaks blocks. */
+export type Burst = { shooter: Shooter; weapon: Weapon; place: Position };
+export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[]; bursts: Burst[] };
 
 type Flying = { bullet: Bullet; shooter: Shooter; firedFrom: Position; ticksLeft: number };
 
@@ -71,7 +74,7 @@ export class Projectiles {
   /** Moves everything by a tick, among everyone as they are now. Returns the harm it did. */
   step(moment: Moment): Harm {
     this.#past = [...this.#past, moment].slice(-MAX_REWIND_TICKS - 1);
-    const harm: Harm = { injuries: [], dents: [], holes: [] };
+    const harm: Harm = { injuries: [], dents: [], holes: [], bursts: [] };
     this.#flying = this.#flying.filter((flying) => this.#fly(flying, moment, harm));
     return harm;
   }
@@ -83,7 +86,7 @@ export class Projectiles {
   fire(shooter: Shooter, bullet: Bullet, seenTick: number): Harm {
     const { lifetimeTicks } = ARSENAL[bullet.weapon];
     const flying = { bullet, shooter, firedFrom: bullet.position, ticksLeft: lifetimeTicks };
-    const harm: Harm = { injuries: [], dents: [], holes: [] };
+    const harm: Harm = { injuries: [], dents: [], holes: [], bursts: [] };
     if (this.#since(seenTick).every((moment) => this.#fly(flying, moment, harm))) {
       this.#flying.push(flying);
     }
@@ -102,6 +105,15 @@ export class Projectiles {
 
   /** Moves a projectile by a tick. False when that was its last. */
   #fly(flying: Flying, moment: Moment, harm: Harm): boolean {
+    const { blast, bounces } = ARSENAL[flying.bullet.weapon];
+    if (bounces) {
+      flying.bullet = bounced(this.#world, flying.bullet);
+      flying.ticksLeft -= 1;
+      if (flying.ticksLeft === 0 && blast !== null) {
+        this.#burst(flying, { blast, place: flying.bullet.position, armour: null }, moment, harm);
+      }
+      return flying.ticksLeft > 0;
+    }
     const from = flying.bullet.position;
     flying.bullet = flown(flying.bullet);
     flying.ticksLeft -= 1;
@@ -110,7 +122,6 @@ export class Projectiles {
     if (meeting === null) {
       return flying.ticksLeft > 0;
     }
-    const { blast } = ARSENAL[flying.bullet.weapon];
     if (blast === null) {
       wound(flying, placeBetween(from, to, meeting.share), meeting, harm);
     } else {
@@ -152,6 +163,7 @@ export class Projectiles {
     { combatants, tanks, planes }: Moment,
     harm: Harm,
   ): void {
+    harm.bursts.push({ shooter, weapon: bullet.weapon, place });
     for (const { id: tankId, place: tankPlace } of tanks.filter(({ id }) => teamOfTank(id) !== shooter.team)) {
       const isHit = armour?.tankId === tankId;
       const near = blast.nearArmour * shareAt(blast, place, tankPlace, TANK_REACH);

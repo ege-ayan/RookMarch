@@ -1,5 +1,6 @@
 import { FLAK, MACHINE_GUN, Weapon, WING_GUNS } from "../combat/arsenal.ts";
 import { type Bullet, bulletAlong, firedBullet, strayBullet } from "../combat/bullet.ts";
+import { thrownGrenade } from "../combat/grenade.ts";
 import { eyesOf } from "../combat/soldier.ts";
 import { directionOf } from "../movement/angles.ts";
 import type { PlayerCommand } from "../movement/player.ts";
@@ -25,7 +26,7 @@ export function firedWith(
   carrier: Aimed | null,
 ): Bullet | null {
   if (ride === null) {
-    return firedBullet(shooterId, soldier, command);
+    return weapon === Weapon.grenade ? thrownGrenade(soldier, command) : firedBullet(shooterId, soldier, command);
   }
   switch (ride.seat) {
     case Seat.driver:

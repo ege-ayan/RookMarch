@@ -1,4 +1,4 @@
-import { CHUNK_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import { CHUNK_BLOCKS, type ChunkPlace } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -10,8 +10,6 @@ export const VOLUME_STRIDES = [1, VOLUME_BLOCKS * VOLUME_BLOCKS, VOLUME_BLOCKS] 
 
 /** Where the chunk's own first block is in a volume. */
 export const VOLUME_ORIGIN = VOLUME_STRIDES[0] + VOLUME_STRIDES[1] + VOLUME_STRIDES[2];
-
-export type ChunkPlace = readonly [chunkX: number, chunkY: number, chunkZ: number];
 
 /** The blocks to build a chunk's mesh from, or null when it cannot have any visible face. */
 export function chunkVolume(world: VoxelWorld, place: ChunkPlace): Uint8Array<ArrayBuffer> | null {

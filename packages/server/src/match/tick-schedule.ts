@@ -1,9 +1,7 @@
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
+import { MAX_TICKS_BEHIND } from "./command-queue.ts";
 import { Lateness } from "./lateness.ts";
-
-/** After a longer stall the match goes on from where it stood instead of racing to catch up. */
-const MAX_TICKS_AT_ONCE = 5;
 
 /** Turns an irregular timer into a steady tick rate. */
 export class TickSchedule {
@@ -22,10 +20,11 @@ export class TickSchedule {
     for (let tick = 1; tick <= owed; tick += 1) {
       this.lateness.add(elapsed - ((this.#ticksDone + tick) * 1000) / TICKS_PER_SECOND);
     }
-    if (owed > MAX_TICKS_AT_ONCE) {
+    // After a longer stall the match goes on from where it stood, as the players' commands are lost too.
+    if (owed > MAX_TICKS_BEHIND) {
       this.#startedAt = now;
       this.#ticksDone = 0;
-      return MAX_TICKS_AT_ONCE;
+      return MAX_TICKS_BEHIND;
     }
     this.#ticksDone += owed;
     return owed;

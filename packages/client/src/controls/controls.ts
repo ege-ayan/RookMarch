@@ -12,6 +12,7 @@ const Key = {
   crouch: "KeyC",
   reload: "KeyR",
   use: "KeyE",
+  grenade: "KeyG",
   firstSlot: "Digit1",
   secondSlot: "Digit2",
 } as const;
@@ -170,6 +171,7 @@ export class Controls {
       aim: this.#held.has(Button.aim),
       reload: this.#isAsked(Key.reload),
       use: this.#isAsked(Key.use),
+      grenade: this.#isAsked(Key.grenade),
       slot: this.#slot(),
     };
   }

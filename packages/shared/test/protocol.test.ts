@@ -9,14 +9,18 @@ import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
   ClientMessageType,
   decodeClientMessage,
+  encodeChunkRequest,
   encodeCommands,
   encodeHello,
   encodePing,
 } from "../src/protocol/client-message.ts";
 import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
-import { asSent } from "../src/protocol/quantities.ts";
+import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import {
   decodeServerMessage,
+  encodeBurst,
+  encodeChunkChecksum,
+  encodeChunkDamage,
   encodeHit,
   encodeHurt,
   encodeKill,
@@ -73,6 +77,7 @@ const input: PlayerInput = {
   aim: false,
   reload: true,
   use: true,
+  grenade: true,
   slot: Slot.second,
 };
 
@@ -87,6 +92,8 @@ const self: Soldier = {
   arms: {
     held: Weapon.launcher,
     drawTicks: 20,
+    grenades: 1,
+    throwTicks: 22,
     rifle: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
     launcher: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false },
   },
@@ -144,6 +151,27 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodeWreck(wreck))).toEqual({ type: ServerMessageType.wreck, ...wreck });
     expect(decodeServerMessage(encodeHurt([0, 0, 0]))).toMatchObject({ type: ServerMessageType.hurt });
     expect(decodeServerMessage(encodeSpawn(0))).toEqual({ type: ServerMessageType.spawn, yaw: 0 });
+  });
+});
+
+describe("news of destruction", () => {
+  it("say to the bit where something burst", () => {
+    const burst = { tick: 9, shooterId: 3, weapon: Weapon.grenade, place: asSentPlace([128.123, 14.05, 99.9]) };
+    expect(decodeServerMessage(encodeBurst(burst))).toEqual({ type: ServerMessageType.burst, ...burst });
+  });
+
+  it("carry the damage to a chunk, and ask for it", () => {
+    const damage = { chunk: 1023, runs: [0, 5, 32_000, 763] };
+    expect(decodeServerMessage(encodeChunkDamage(damage))).toEqual({ type: ServerMessageType.chunkDamage, ...damage });
+    const sum = { chunk: 7, checksum: 0xff_00_ff_00 };
+    expect(decodeServerMessage(encodeChunkChecksum(sum))).toEqual({ type: ServerMessageType.chunkChecksum, ...sum });
+    expect(decodeClientMessage(encodeChunkRequest(7))).toEqual({ type: ClientMessageType.chunkRequest, chunk: 7 });
+  });
+
+  it("are refused when no chunk could be like that", () => {
+    expect(() => decodeClientMessage(encodeChunkRequest(1024))).toThrow(MalformedPacketError);
+    const tooMuch = encodeChunkDamage({ chunk: 1, runs: [32_000, 769] });
+    expect(() => decodeServerMessage(tooMuch)).toThrow(MalformedPacketError);
   });
 });
 

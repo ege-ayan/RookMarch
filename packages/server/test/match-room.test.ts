@@ -1,6 +1,6 @@
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
-import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
+import { encodeChunkRequest, encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
   decodeServerMessage,
@@ -83,6 +83,30 @@ describe("a match room", () => {
     };
     expect(first.received.at(-1)).toEqual(everyone);
     expect(second.received.at(-1)).toEqual(everyone);
+  });
+
+  it("tells who joins later what is broken, and everyone what it adds up to", () => {
+    world.repair();
+    const room = openRoom();
+    const first = join(room, "Ege");
+    for (let sequence = 1; sequence <= 200; sequence += 1) {
+      const input = { ...still, pitch: -0.3, slot: Slot.second, fire: sequence % 2 === 0 };
+      room.receive(first, encodeCommands({ seenTick: 0, commands: [{ sequence, input }] }));
+      room.step();
+    }
+    expect(first.received.some(({ type }) => type === ServerMessageType.burst)).toBe(true);
+    const [chunk = -1] = world.damagedChunks;
+    const damage = { type: ServerMessageType.chunkDamage, chunk, runs: world.damageTo(chunk) };
+    const second = join(room, "Ada");
+    expect(second.received[1]).toEqual(damage);
+    expect(first.received).toContainEqual({
+      type: ServerMessageType.chunkChecksum,
+      chunk,
+      checksum: world.checksum(chunk),
+    });
+    room.receive(first, encodeChunkRequest(chunk));
+    expect(first.received.at(-1)).toEqual(damage);
+    world.repair();
   });
 
   it("gives a freed id to the next player", () => {

@@ -1,5 +1,7 @@
 import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
+import { bounced } from "@rookmarch/shared/combat/grenade";
+import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -12,17 +14,40 @@ import type { Scenery } from "./scenery.ts";
 /** A bullet leaves the muzzle but flies along the line of sight. It has moved over to it by this many ticks. */
 const JOINS_SIGHT_TICKS = 6;
 
-/** Where a bullet, rocket or shell ended. */
-export type Impact = Met & { weapon: Weapon };
+/** What bursts here waits this long for the server's word on it. */
+const REMEMBERED_TICKS = TICKS_PER_SECOND * 2;
+/** A burst that was shown this near to where the server has it is the same one, in metres. */
+const SAME_PLACE_METRES = 3;
+
+/** What the server says of how a shot ended that bursts. */
+export type Ending = { shooterId: number; weapon: Weapon; place: Position; breach: Breach };
+
+/** Where a bullet, rocket or shell ended. `breach` is null until the server has said what broke. */
+export type Impact = Met & { weapon: Weapon; breach: Breach | null };
+
+/** Whether a burst is yet to be shown, was shown already, or belongs to nothing that was shown. */
+export const Sighting = { coming: 0, seen: 1, missed: 2 } as const;
+export type Sighting = (typeof Sighting)[keyof typeof Sighting];
 
 export type Tracer = { weapon: Weapon; place: Position; yaw: number; pitch: number };
 
-type Flying = { bullet: Bullet; next: Bullet; shooterId: number; muzzleOffset: Position; ticks: number };
+type Flying = {
+  bullet: Bullet;
+  next: Bullet;
+  shooterId: number;
+  muzzleOffset: Position;
+  ticks: number;
+  ending: Ending | null;
+};
+
+/** What has burst here before the server said so. */
+type Seen = { shooterId: number; weapon: Weapon; place: Position; ticksLeft: number };
 
 /** What is seen in the air. It looks right but hurts nobody: only the server decides on hits. */
 export class BulletsInFlight {
   readonly #world: VoxelWorld;
   #flying: Flying[] = [];
+  #seen: Seen[] = [];
   #remainder = 0;
 
   constructor(world: VoxelWorld) {
@@ -33,7 +58,29 @@ export class BulletsInFlight {
   add(shooterId: number, bullet: Bullet, muzzle: Position): void {
     const [x, y, z] = bullet.position;
     const muzzleOffset: Position = [muzzle[0] - x, muzzle[1] - y, muzzle[2] - z];
-    this.#flying.push({ bullet, next: bullet, shooterId, muzzleOffset, ticks: 0 });
+    this.#flying.push({ bullet, next: bullet, shooterId, muzzleOffset, ticks: 0, ending: null });
+  }
+
+  /**
+   * Takes the server's word for how a shot ends. One that is still in the air flies on until there, as
+   * the server is ahead of what is shown.
+   */
+  foretell(ending: Ending): Sighting {
+    const isSameShot = ({ shooterId, weapon }: { shooterId: number; weapon: Weapon }): boolean =>
+      shooterId === ending.shooterId && weapon === ending.weapon;
+    const seen = this.#seen.find((burst) => isSameShot(burst) && isNear(burst.place, ending.place));
+    if (seen !== undefined) {
+      this.#seen = this.#seen.filter((burst) => burst !== seen);
+      return Sighting.seen;
+    }
+    const coming = this.#flying.find(
+      ({ shooterId, bullet, ending: known }) => known === null && isSameShot({ shooterId, weapon: bullet.weapon }),
+    );
+    if (coming === undefined) {
+      return Sighting.missed;
+    }
+    coming.ending = ending;
+    return Sighting.coming;
   }
 
   /** Lets time pass among everything that is shown. Returns what was struck. */
@@ -41,6 +88,9 @@ export class BulletsInFlight {
     const impacts: Impact[] = [];
     this.#remainder += seconds * TICKS_PER_SECOND;
     for (; this.#remainder >= 1; this.#remainder -= 1) {
+      this.#seen = this.#seen
+        .map((burst) => ({ ...burst, ticksLeft: burst.ticksLeft - 1 }))
+        .filter(({ ticksLeft }) => ticksLeft > 0);
       this.#flying = this.#flying.filter((flying) => this.#fly(flying, scenery, impacts));
     }
     return impacts;
@@ -61,22 +111,60 @@ export class BulletsInFlight {
   /** False when the bullet has ended. */
   #fly(flying: Flying, scenery: Scenery, impacts: Impact[]): boolean {
     const { weapon, position } = flying.bullet;
-    const { lifetimeTicks, fuseMetres } = ARSENAL[weapon];
+    const { lifetimeTicks, fuseMetres, bounces } = ARSENAL[weapon];
+    const { ending } = flying;
     if (flying.ticks >= lifetimeTicks) {
-      if (fuseMetres > 0) {
-        // Such shells burst by themselves before they could come down on friends.
-        impacts.push({ place: position, normal: [0, 1, 0], surface: Surface.air, material: null, weapon });
+      if (ending !== null) {
+        impacts.push(impactOf(ending));
+      } else if (fuseMetres > 0 || bounces) {
+        // Shells against aircraft burst by themselves before they could come down on friends.
+        this.#strike(flying, { place: position, normal: [0, 1, 0], surface: Surface.air, material: null }, impacts);
       }
       return false;
     }
     flying.bullet = flying.next;
-    flying.next = flown(flying.bullet);
+    flying.next = bounces ? bounced(this.#world, flying.bullet) : flown(flying.bullet);
     flying.ticks += 1;
+    if (bounces) {
+      return true;
+    }
+    if (ending !== null) {
+      const isThere = hasPassed(flying.next, ending.place);
+      if (isThere) {
+        impacts.push(impactOf(ending));
+      }
+      return !isThere;
+    }
     const way = { from: flying.bullet.position, to: flying.next.position, fuse: fuseMetres };
     const met = firstMet(this.#world, scenery, flying.shooterId, way);
     if (met !== null) {
-      impacts.push({ ...met, weapon });
+      this.#strike(flying, met, impacts);
     }
     return met === null;
   }
+
+  /** Ends a shot before the server has said anything of it. */
+  #strike({ shooterId, bullet: { weapon } }: Flying, met: Met, impacts: Impact[]): void {
+    impacts.push({ ...met, weapon, breach: null });
+    if (ARSENAL[weapon].blast !== null) {
+      this.#seen.push({ shooterId, weapon, place: met.place, ticksLeft: REMEMBERED_TICKS });
+    }
+  }
+}
+
+/** How a burst looks that the server tells of. */
+export function impactOf({ weapon, place, breach }: Ending): Impact {
+  const material = breach.broken[0]?.material ?? null;
+  return { place, normal: [0, 1, 0], surface: Surface.block, material, weapon, breach };
+}
+
+function hasPassed({ position, velocity }: Bullet, place: Position): boolean {
+  const ahead = place.reduce((sum, metres, axis) => {
+    return sum + (metres - (position[axis] ?? 0)) * (velocity[axis] ?? 0);
+  }, 0);
+  return ahead <= 0;
+}
+
+function isNear(one: Position, other: Position): boolean {
+  return Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2]) < SAME_PLACE_METRES;
 }

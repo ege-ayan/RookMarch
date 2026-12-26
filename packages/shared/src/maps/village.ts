@@ -10,6 +10,8 @@ import { groundHeight, scatter } from "./terrain.ts";
 /** The level the village stands on, in blocks. */
 const VILLAGE_LEVEL = 28;
 const CENTRE = WORLD_BLOCKS.x / 2;
+/** No blast digs deeper than this into the ground, in blocks, and neither does the trench. */
+export const CRATER_BLOCKS = 3;
 /** Up to here from the centre the ground is level; from there it blends into the hills. */
 const VILLAGE_RADIUS = 78;
 
@@ -100,9 +102,9 @@ function westOrEast(x: number): number {
   return (Math.sign(x) * Math.PI) / 2;
 }
 
-/** The lowest place there with room to stand, looking up from the level of the village. */
+/** The lowest place there with room to stand, looking up from the bottom of the deepest crater. */
 function groundedAt(world: VoxelWorld, x: number, z: number): Position {
-  let y = VILLAGE_LEVEL * BLOCK_METRES;
+  let y = (VILLAGE_LEVEL - CRATER_BLOCKS) * BLOCK_METRES;
   while (!isFree(world, { feet: [x, y, z], halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height })) {
     y += BLOCK_METRES;
   }
@@ -152,7 +154,7 @@ function buildDefences(world: VoxelWorld): void {
   // A zigzag trench across the western field, deep enough to stand in unseen when crouching.
   for (let z = 196; z < 246; z += 1) {
     const x = 168 + (Math.floor(z / 8) % 2) * 3;
-    world.fill({ from: [x, VILLAGE_LEVEL - 3, z], to: [x + 5, VILLAGE_LEVEL, z + 1] }, Material.air);
+    world.fill({ from: [x, VILLAGE_LEVEL - CRATER_BLOCKS, z], to: [x + 5, VILLAGE_LEVEL, z + 1] }, Material.air);
     world.fill({ from: [x + 5, VILLAGE_LEVEL, z], to: [x + 7, VILLAGE_LEVEL + 1, z + 1] }, Material.sandbag);
   }
   // One block of rise per block, so that it can be walked out of at both ends.

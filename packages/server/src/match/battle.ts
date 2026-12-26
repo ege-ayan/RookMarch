@@ -1,11 +1,15 @@
+import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { FULL_HEALTH, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
+import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import type { PlayerPose, VehiclePoses } from "@rookmarch/shared/protocol/poses";
+import { asSentPlace } from "@rookmarch/shared/protocol/quantities";
 import {
+  type BurstNews,
   type HitNews,
   HitPart,
   KillMeans,
@@ -24,7 +28,15 @@ import type { SeenCommand } from "./command-queue.ts";
 import { Fighter } from "./fighter.ts";
 import { MotorPool } from "./motor-pool.ts";
 import type { Plane } from "./plane.ts";
-import { type Combatant, type Dent, type Harm, type Hole, type Injury, Projectiles } from "./projectiles.ts";
+import {
+  type Burst,
+  type Combatant,
+  type Dent,
+  type Harm,
+  type Hole,
+  type Injury,
+  Projectiles,
+} from "./projectiles.ts";
 import { type Spawn, Spawns } from "./spawns.ts";
 import type { Tank } from "./tank.ts";
 
@@ -35,6 +47,8 @@ export type BattleEvents = {
   hurt: (victimId: number, from: Position) => void;
   killed: (news: KillNews) => void;
   wrecked: (news: WreckNews) => void;
+  /** Called once the world has broken there. */
+  burst: (news: BurstNews) => void;
   respawned: (playerId: number, spawn: Spawn) => void;
 };
 
@@ -170,7 +184,7 @@ export class Battle {
     this.#settle(this.#projectiles.fire({ id, team, tankId: isInTank(berth) ? berth.tankId : null }, bullet, seenTick));
   }
 
-  #settle({ injuries, dents, holes }: Harm): void {
+  #settle({ injuries, dents, holes, bursts }: Harm): void {
     for (const injury of injuries) {
       this.#injure(injury);
     }
@@ -179,6 +193,20 @@ export class Battle {
     }
     for (const hole of holes) {
       this.#pierce(hole);
+    }
+    for (const burst of bursts) {
+      this.#shatter(burst);
+    }
+  }
+
+  /** Breaks blocks, after the walls that still stood have saved whoever was behind them. */
+  #shatter({ shooter, weapon, place }: Burst): void {
+    const { blast } = ARSENAL[weapon];
+    if (blast !== null) {
+      const sent = asSentPlace(place);
+      shatter(this.#world, sent, blast.power);
+      this.#vehicles.settle();
+      this.#events.burst({ tick: this.#tick, shooterId: shooter.id, weapon, place: sent });
     }
   }
 

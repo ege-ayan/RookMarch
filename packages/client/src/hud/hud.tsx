@@ -18,6 +18,7 @@ const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.wingGuns]: "Machine guns",
   [Weapon.bomb]: "Bombs",
   [Weapon.flak]: "Flak",
+  [Weapon.grenade]: "Grenades",
 };
 
 const DEEDS: Readonly<Record<KillMeans, string>> = {
@@ -63,7 +64,7 @@ function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): stri
   return isKill ? `${kind} kill` : kind;
 }
 
-function Vitals({ state: { health, weapon, vehicle, flight } }: { state: HudState }): JSX.Element {
+function Vitals({ state: { health, weapon, grenades, vehicle, flight } }: { state: HudState }): JSX.Element {
   return (
     <>
       {flight !== null && <Flight flight={flight} />}
@@ -72,6 +73,11 @@ function Vitals({ state: { health, weapon, vehicle, flight } }: { state: HudStat
         {health}
       </output>
       <span class="weapon">{WEAPON_NAMES[weapon.weapon]}</span>
+      {grenades !== null && (
+        <output class={grenades === 0 ? "grenades none" : "grenades"} aria-label="Grenades">
+          {`Grenades ${grenades}`}
+        </output>
+      )}
       <Rounds weapon={weapon} />
     </>
   );

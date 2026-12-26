@@ -33,6 +33,8 @@ export type PlayerInput = {
   /** Through the sights: steadier and slower. */
   aim: boolean;
   reload: boolean;
+  /** Pulls out a grenade, and throws it once this is false again. */
+  grenade: boolean;
   /** Gets into a vehicle or out of it. */
   use: boolean;
   slot: Slot;

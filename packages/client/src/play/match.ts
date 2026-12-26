@@ -12,8 +12,10 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
 import { RoomConnection } from "../room/room-connection.ts";
+import type { Ending } from "./bullets-in-flight.ts";
 import { LocalPlayer } from "./local-player.ts";
 import { Others } from "./others.ts";
+import { Ruins } from "./ruins.ts";
 import type { Scenery } from "./scenery.ts";
 
 /** A room and the name to play under in it. */
@@ -39,6 +41,10 @@ export type MatchEvents = {
   hurt: (from: Position) => void;
   killed: (news: KillNews) => void;
   wrecked: (news: WreckNews) => void;
+  /** Something bursts. The world has broken there already. */
+  burst: (ending: Ending) => void;
+  /** These chunks are not what they were. */
+  chunksReplaced: (chunks: readonly number[]) => void;
   /** The connection ended without `leave`. */
   closed: (closeCode: number) => void;
 };
@@ -58,11 +64,21 @@ export class Match {
   #room: RoomState | null = null;
   /** Shots of others, who are shown a little in the past and so have not fired yet. */
   #comingShots: ShotNews[] = [];
+  /** How those shots end. */
+  #comingEndings: (Ending & { tick: number })[] = [];
+  readonly #ruins: Ruins;
 
   constructor(world: VoxelWorld, { code, name }: Visit, conditions: NetworkConditions | null, events: MatchEvents) {
     this.#events = events;
+    this.#ruins = new Ruins(world, {
+      replaced: events.chunksReplaced,
+      isAstray: (chunk) => {
+        this.#connection.requestChunk(chunk);
+      },
+    });
     this.#connection = new RoomConnection(code, name, conditions, {
       welcomed: ({ playerId, feet, yaw }) => {
+        this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, playerId, feet);
         events.spawned(yaw);
         this.#show({ playerId, players: [], latency: null });
@@ -89,6 +105,15 @@ export class Match {
       hurt: events.hurt,
       killed: events.killed,
       wrecked: events.wrecked,
+      burst: (news) => {
+        this.#end({ ...news, breach: this.#ruins.burst(news) });
+      },
+      chunkDamaged: (damage) => {
+        this.#ruins.replace(damage);
+      },
+      chunkChecked: (checksum) => {
+        this.#ruins.check(checksum);
+      },
       spawned: events.spawned,
       closed: events.closed,
     });
@@ -97,6 +122,11 @@ export class Match {
   /** The player at this computer, null until the room has let them in. */
   get player(): LocalPlayer | null {
     return this.#player;
+  }
+
+  /** How many chunks turned out to differ from the server's. */
+  get replacedChunks(): number {
+    return this.#ruins.replacements;
   }
 
   get condition(): Condition {
@@ -125,6 +155,11 @@ export class Match {
     this.#comingShots = this.#comingShots.filter(({ tick }) => tick > shownTick);
     for (const { shooterId, weapon, from, yaw, pitch, speed } of due) {
       this.#events.fired(shooterId, bulletAlong(weapon, from, directionOf(yaw, pitch), speed));
+    }
+    const endings = this.#comingEndings.filter(({ tick }) => tick <= shownTick);
+    this.#comingEndings = this.#comingEndings.filter(({ tick }) => tick > shownTick);
+    for (const ending of endings) {
+      this.#events.burst(ending);
     }
     const { commands, bullets } = this.#player?.advance(seconds, input, this.#ownTankAt(now)) ?? {
       commands: [],
@@ -190,6 +225,15 @@ export class Match {
 
   leave(): void {
     this.#connection.leave();
+  }
+
+  /** What the player fired is shown in the present already, unlike the shots of others. */
+  #end(ending: Ending & { tick: number }): void {
+    if (ending.shooterId === this.#room?.playerId) {
+      this.#events.burst(ending);
+    } else {
+      this.#comingEndings.push(ending);
+    }
   }
 
   /** The tank under a gunner as it is shown, null in any other seat. */

@@ -1,10 +1,17 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { villageFlaks, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot, standingAt } from "@rookmarch/shared/movement/player";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
-import { HitPart, KillMeans, type KillNews, type WreckNews } from "@rookmarch/shared/protocol/server-message";
+import {
+  type BurstNews,
+  HitPart,
+  KillMeans,
+  type KillNews,
+  type WreckNews,
+} from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
@@ -27,17 +34,24 @@ const [alliedFlak = [0, 0, 0]] = villageFlaks(world, Team.allies).places;
 const EAST = -Math.PI / 2;
 const still = idle({ yaw: EAST, pitch: 0 }, { isCrouched: false });
 
+function repaired(): VoxelWorld {
+  world.repair();
+  return world;
+}
+
 /** A battle in which every player does what the test says, tick by tick. */
 class Stage {
   readonly kills: KillNews[] = [];
   readonly wrecks: WreckNews[] = [];
+  readonly bursts: BurstNews[] = [];
   readonly hits: HitPart[] = [];
-  readonly battle = new Battle(world, {
+  readonly battle = new Battle(repaired(), {
     fired: () => undefined,
     hit: (_, { part }) => this.hits.push(part),
     hurt: () => undefined,
     killed: (news) => this.kills.push(news),
     wrecked: (news) => this.wrecks.push(news),
+    burst: (news) => this.bursts.push(news),
     respawned: () => undefined,
   });
   #count = 0;
@@ -74,6 +88,10 @@ class Stage {
   plane(id: number): PlanePose | null {
     return this.battle.vehicles.planes.find((pose) => pose.id === id) ?? null;
   }
+}
+
+function blockUnder([x, , z]: Position): [x: number, z: number] {
+  return [Math.floor(x * 2), Math.floor(z * 2)];
 }
 
 const use = (tick: number) => ({ use: tick < 5 });
@@ -283,6 +301,34 @@ describe("planes in a battle", () => {
     expect(stage.wrecks).toEqual([{ killerId: gunner.id, kind: VehicleKind.plane, vehicleId: 1 }]);
     expect(stage.kills).toEqual([{ killerId: gunner.id, victimId: pilot.id, means: KillMeans.downed }]);
     expect(stage.hits.length).toBeGreaterThan(5);
+  });
+});
+
+describe("grenades in a battle", () => {
+  it("roll to an enemy, hurt them and break what is weak, but not the ground", () => {
+    world.fill({ from: [230, 28, 250], to: [300, 29, 262] }, Material.wood);
+    const stage = new Stage();
+    const thrower = stage.join([110, 14, 128]);
+    const enemy = stage.join([128, 14.5, 128]);
+    stage.play(300, [thrower, (tick) => ({ grenade: tick < 3, pitch: -0.05 })]);
+    const [burst] = stage.bursts;
+    expect(burst).toMatchObject({ shooterId: thrower.id, weapon: Weapon.grenade });
+    expect(stage.bursts).toHaveLength(1);
+    expect(Math.abs((burst?.place[0] ?? 0) - 128)).toBeLessThan(6);
+    expect(enemy.health).toBeLessThan(100);
+    expect(thrower.soldier.arms.grenades).toBe(1);
+    expect(world.damagedChunks.length).toBeGreaterThan(0);
+    expect(world.topAt(...blockUnder(burst?.place ?? [0, 0, 0]))).toBe(28);
+  });
+
+  it("take the ground from under a parked plane, which sinks with it", () => {
+    const stage = new Stage();
+    const before = stage.plane(0)?.place[1] ?? 0;
+    const tanker = stage.join([alliedPlane[0] - 20, 14, alliedPlane[2]]);
+    const pitch = Math.atan2(-1.7, 20);
+    stage.play(120, [tanker, (tick) => ({ slot: Slot.second, pitch, aim: true, fire: tick > 40 && tick % 2 === 0 })]);
+    expect(stage.bursts.length).toBeGreaterThan(0);
+    expect(stage.plane(0)?.place[1] ?? before).toBeLessThanOrEqual(before);
   });
 });
 

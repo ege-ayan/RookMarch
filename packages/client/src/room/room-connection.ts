@@ -1,6 +1,15 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { encodeCommands, encodeHello, encodePing, type PlayedCommands } from "@rookmarch/shared/protocol/client-message";
+import type { ChunkDamage } from "@rookmarch/shared/protocol/chunk-damage";
 import {
+  encodeChunkRequest,
+  encodeCommands,
+  encodeHello,
+  encodePing,
+  type PlayedCommands,
+} from "@rookmarch/shared/protocol/client-message";
+import {
+  type BurstNews,
+  type ChunkChecksum,
   decodeServerMessage,
   type HitNews,
   type KillNews,
@@ -28,6 +37,9 @@ export type RoomEvents = {
   hurt: (from: Position) => void;
   killed: (news: KillNews) => void;
   wrecked: (news: WreckNews) => void;
+  burst: (news: BurstNews) => void;
+  chunkDamaged: (damage: ChunkDamage) => void;
+  chunkChecked: (checksum: ChunkChecksum) => void;
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   /** The time a packet takes to the server and back, in milliseconds. */
@@ -92,6 +104,11 @@ export class RoomConnection {
     this.#send(encodeCommands(played));
   }
 
+  /** Asks what a chunk has lost. The answer comes as `chunkDamaged`. */
+  requestChunk(chunk: number): void {
+    this.#send(encodeChunkRequest(chunk));
+  }
+
   leave(): void {
     this.#end();
     this.#socket.close();
@@ -133,6 +150,15 @@ export class RoomConnection {
         break;
       case ServerMessageType.wreck:
         this.#events.wrecked(message);
+        break;
+      case ServerMessageType.burst:
+        this.#events.burst(message);
+        break;
+      case ServerMessageType.chunkDamage:
+        this.#events.chunkDamaged(message);
+        break;
+      case ServerMessageType.chunkChecksum:
+        this.#events.chunkChecked(message);
         break;
       case ServerMessageType.spawn:
         this.#events.spawned(message.yaw);

@@ -113,7 +113,8 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 - **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear. A tank shell does 250, 350 and 500. Bullets do nothing.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds. The next tank stands at the base 90 seconds after the loss. A tank left alone for 60 seconds goes back there.
-- **Until classes arrive in M8:** everyone carries both the rifle and the rocket launcher (1 and 2), and the launcher reloads without limit.
+- **Until classes arrive in M8:** everyone carries the rifle, the rocket launcher (1 and 2) and 2 grenades per life, and the launcher reloads without limit.
+- **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 2 m and hurts up to 7 m away.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
 - **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
 - **Nobody crashes by mistake:** the aircraft looks ahead and pulls up before the ground, trees and roofs, whatever its pilot asks for. It only goes down when it is shot down or left. Random steering for 40 hours ended in 5 crashes.
@@ -191,21 +192,25 @@ Every explosion has a power and every material a resistance. Power drops by 0.5 
 
 | Material | Resistance | | Explosive | Power |
 |---|---|---|---|---|
-| Glass | 0.5 | | Grenade | 2 |
+| Foliage | 0.5 | | Grenade | 2 |
 | Wood | 1 | | Rocket | 4 |
-| Brick | 3 | | Tank shell | 5 |
-| Soil | 3.5 | | Aircraft bomb | 8 |
+| Roof tile | 1.5 | | Tank shell | 5 |
+| Plaster | 2.5 | | Aircraft bomb | 8 |
+| Brick, stone, sandbags | 3 | | | |
+| Soil, grass, gravel | 3.5 | | | |
 | Concrete | 5 | | | |
-| Steel | 7 | | | |
 | Core | Unbreakable | | | |
 
-Example: in a brick wall a rocket opens a hole of 1 m radius and a tank shell one of 2 m. A grenade does nothing to brick and breaks 1 m of wood.
+Example: in a brick wall a rocket opens a hole of 1 m radius and a tank shell one of 2 m. A grenade does nothing to brick and breaks 1 m of wood. The edges of holes are ragged by up to half a block, by a rule and not by chance.
 
-- **Synchronisation:** the server sends the explosion itself, not a list of blocks (sequence number, position, type: about 10 bytes). The client runs the same integer arithmetic and reaches the same result.
-- **Verification:** hashes of changed chunks are compared regularly, and a chunk that differs is sent again.
-- **Late joiners:** receive only the differences of changed chunks.
-- **Floating pieces:** after an explosion a bounded connectivity scan runs on that structure. Pieces no longer connected to the ground are removed, and their rubble falls as a visual effect.
-- **Crater limit:** at most 1.5 m deep in the ground, so the map stays playable.
+- **Synchronisation:** the server sends the explosion itself, not a list of blocks (tick, shooter, weapon, position: 13 bytes). The client runs the same integer arithmetic and reaches the same result.
+- **When it shows:** the client breaks its blocks as soon as it hears of an explosion, because movement depends on them. It draws that only once the rocket or shell is seen to arrive, as the server is ahead of what is shown.
+- **Verification:** four times a second the server sends the checksum of one damaged chunk, each in its turn. A client whose chunk differs asks for it and gets it again.
+- **Late joiners:** receive only what the damaged chunks have lost. After 400 explosions that is about 30 KB.
+- **Floating pieces:** after an explosion a search runs from the blocks around the hole. Pieces no longer connected to the ground are removed, and their rubble falls as a visual effect that hurts nobody.
+- **Craters:** at most 1.5 m deep, so the map stays playable, and they slope by one block every two blocks, so that tanks and people get out again in any direction.
+- **What stands on broken ground:** parked planes and flak guns sink with it. Tanks and people fall by themselves.
+- **Repair:** nothing is repaired during a match. A new match starts with a whole map (M7).
 
 ### 4.5 Network model
 
@@ -224,7 +229,7 @@ The server is the only authority. The client sends nothing but input.
 3. **Lag compensation:** for people, tanks and aircraft alike, every packet of commands says which tick of the others its player was seeing. The server starts a shot at that moment, at most 250 ms ago, and moves the bullet from there to the present at once. After that it flies in real time.
 4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit. Shots stray at random, but by a rule that client and server share, so both see the same bullet.
 5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
-6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. After 250 ms of silence the body stops.
+6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. If the server itself stalls, the match catches up to 250 ms; what a player sent beyond that is dropped at once, so that nobody stays behind. After 250 ms of silence the body stops.
 
 **Why complete snapshots:** with 24 players who shoot, 4 tanks, 2 aircraft and 4 flak guns, everything together takes about 15 KB/s per player, well below the target. Deltas would add acknowledgements and history for nothing.
 
@@ -309,12 +314,12 @@ Ordered by risk: first the parts that could sink the game (networking, destructi
 | **M3 Shooting** | 2 teams, one rifle, bullets, lag compensation, health, death and respawn, a basic HUD | Hits feel right at 150 ms latency, and shooting is fun for a few minutes |
 | **M4 Tanks** | Driving, turret, main gun, armour, seats, a rocket launcher against them | Driving stays smooth at 150 ms latency |
 | **M5 Air** | Flight model, machine guns, bombs, outer terrain, anti-air guns | A new player flies without crashing on the first try |
-| **M6 Destruction** | Explosions that breach blocks, grenades, chunk synchronisation, late joining | Every client has the same hash after 200 explosions |
+| **M6 Destruction** | Explosions that breach blocks, grenades, chunk synchronisation, late joining | Every client has the same checksums after 200 explosions |
 | **M7 Full match** | Score, scoreboard, match flow, bots, submachine gun and machine gun | **First full match** with friends |
 | **M8 Content** | 3 factions, all weapons and vehicles, light vehicles, 5 classes, 3 maps, recorded audio | The v1 list in section 2 is complete |
 | **M9 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
 
-Vehicles come before destruction and full matches because they are what sets the game apart. Shooting comes before them because tank guns, aircraft guns and rockets all build on bullets, damage and respawning. Until M6, explosions hurt but break nothing.
+Vehicles come before destruction and full matches because they are what sets the game apart. Shooting comes before them because tank guns, aircraft guns and rockets all build on bullets, damage and respawning.
 
 After M3 we stop and play for a few minutes. Bad gunplay is fixed before vehicles build on it.
 

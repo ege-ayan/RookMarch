@@ -1,6 +1,7 @@
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
+import { readChunkNumber } from "./chunk-damage.ts";
 import { readAngle, readMoment, writeAngle, writeMoment } from "./quantities.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
 
@@ -10,6 +11,7 @@ export const ClientMessageType = {
   outdatedHello: 2,
   ping: 3,
   commands: 4,
+  chunkRequest: 5,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -18,7 +20,9 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.outdatedHello; version: number }
   /** `sentAt` is the client's own clock in milliseconds. The server only sends it back. */
   | { type: typeof ClientMessageType.ping; sentAt: number }
-  | ({ type: typeof ClientMessageType.commands } & PlayedCommands);
+  | ({ type: typeof ClientMessageType.commands } & PlayedCommands)
+  /** The blocks of this chunk are not what the server says they are. */
+  | { type: typeof ClientMessageType.chunkRequest; chunk: number };
 
 export type PlayedCommands = {
   /** The tick at which the player saw the others while playing, with a fraction. */
@@ -41,6 +45,7 @@ const Button = {
   use: 1024,
   firstSlot: 2048,
   secondSlot: 4096,
+  grenade: 8192,
 } as const;
 
 const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
@@ -61,6 +66,10 @@ export function encodeHello(name: string): Uint8Array<ArrayBuffer> {
 
 export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5).uint8(ClientMessageType.ping).uint32(sentAt).finish();
+}
+
+export function encodeChunkRequest(chunk: number): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(3).uint8(ClientMessageType.chunkRequest).uint16(chunk).finish();
 }
 
 /** Takes at least one command. Their numbers must follow one another. */
@@ -92,6 +101,11 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
     }
     case ClientMessageType.commands:
       return { type, ...readCommands(reader) };
+    case ClientMessageType.chunkRequest: {
+      const chunk = readChunkNumber(reader);
+      reader.end();
+      return { type, chunk };
+    }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
   }
@@ -130,6 +144,7 @@ function buttonsOf(input: PlayerInput): number {
     (input.aim ? Button.aim : 0) |
     (input.reload ? Button.reload : 0) |
     (input.use ? Button.use : 0) |
+    (input.grenade ? Button.grenade : 0) |
     SLOT_BUTTONS[input.slot]
   );
 }
@@ -154,6 +169,7 @@ function readInput(reader: ByteReader): PlayerInput {
     aim: isDown(Button.aim),
     reload: isDown(Button.reload),
     use: isDown(Button.use),
+    grenade: isDown(Button.grenade),
     slot: slotOf(buttons),
     yaw: readAngle(reader),
     pitch: readAngle(reader),

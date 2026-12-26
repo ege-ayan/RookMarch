@@ -6,6 +6,8 @@ const ci = process.env["CI"] !== undefined;
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // Every page draws the whole game. More of them at once leave the server no time to run the matches.
+  workers: 3,
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: ORIGIN, trace: "retain-on-failure", actionTimeout: 10_000 },

@@ -15,7 +15,7 @@ type Phase = (typeof Phase)[keyof typeof Phase];
 /** One of the aircraft of a match, from one replacement to the next. */
 export class Plane {
   readonly id: number;
-  readonly home: Spawn;
+  #home: Spawn;
   #state: PlaneState;
   #phase: Phase = Phase.parked;
   #health = FULL_PLANE_HEALTH;
@@ -25,7 +25,7 @@ export class Plane {
 
   constructor(id: number, home: Spawn) {
     this.id = id;
-    this.home = home;
+    this.#home = home;
     this.#state = parkedPlane(home.feet, home.yaw);
   }
 
@@ -64,6 +64,14 @@ export class Plane {
   /** Who is to blame if it crashes now, or null. */
   get lastShooterId(): number | null {
     return this.#lastHit?.shooterId ?? null;
+  }
+
+  /** From now on it is parked there, at once if it is parked now. */
+  moveHome(home: Spawn): void {
+    this.#home = home;
+    if (this.isParked) {
+      this.#state = parkedPlane(home.feet, home.yaw);
+    }
   }
 
   /** Puts a pilot into the parked aircraft, which takes off at once. */
@@ -116,7 +124,7 @@ export class Plane {
   }
 
   #renew(): void {
-    this.#state = parkedPlane(this.home.feet, this.home.yaw);
+    this.#state = parkedPlane(this.#home.feet, this.#home.yaw);
     this.#health = FULL_PLANE_HEALTH;
     this.#phase = Phase.parked;
     this.#lastHit = null;

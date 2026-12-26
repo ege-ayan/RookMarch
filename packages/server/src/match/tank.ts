@@ -64,11 +64,9 @@ export class Tank {
     if (!this.isWhole) {
       return this.#idleTicks >= REPLACEMENT_TICKS;
     }
-    const isUsed =
-      this.#health < FULL_TANK_HEALTH ||
-      this.#state.place.some((metres, axis) => {
-        return Math.abs(metres - (this.home.feet[axis] ?? 0)) > 1;
-      });
+    // Its height does not count, as a blast may take the ground from under it.
+    const [[x, , z], [homeX, , homeZ]] = [this.#state.place, this.home.feet];
+    const isUsed = this.#health < FULL_TANK_HEALTH || Math.hypot(x - homeX, z - homeZ) > 1;
     return isUsed && this.#idleTicks >= ABANDONED_TICKS;
   }
 

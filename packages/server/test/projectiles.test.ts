@@ -78,7 +78,7 @@ describe("bullets", () => {
       bullets.step(now);
       return bullets.fire({ ...shooter, tankId }, eastward, 0);
     };
-    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [], holes: [] });
+    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [], holes: [], bursts: [] });
     expect(injuriesBy(0).injuries).toMatchObject([{ victimId: 2 }]);
   });
 });

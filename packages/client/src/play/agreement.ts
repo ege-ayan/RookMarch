@@ -44,6 +44,8 @@ function isSameSoldier({ body, arms, isAlive }: Soldier, other: Soldier): boolea
     body.isParachuting === other.body.isParachuting &&
     arms.held === other.arms.held &&
     arms.drawTicks === other.arms.drawTicks &&
+    arms.grenades === other.arms.grenades &&
+    arms.throwTicks === other.arms.throwTicks &&
     isSameFirearm(arms.rifle, other.arms.rifle) &&
     isSameFirearm(arms.launcher, other.arms.launcher) &&
     isNear(body.feet, other.body.feet) &&
@@ -63,7 +65,7 @@ function isSameRide(one: Ride | null, other: Ride | null): boolean {
     case Seat.pilot:
       return other.seat === Seat.pilot && isSamePlane(one.plane, other.plane);
     case Seat.flak:
-      return other.seat === Seat.flak && isSameFirearm(one.gun, other.gun);
+      return other.seat === Seat.flak && isSameFirearm(one.gun, other.gun) && isNear(one.place, other.place);
   }
 }
 

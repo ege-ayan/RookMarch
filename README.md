@@ -37,6 +37,7 @@ To play with yourself, open an invite link in a second browser window.
 | 1, 2 | Rifle, rocket launcher | Driver's seat, machine gun | |
 | E | Get into a tank or plane, or man a flak gun | Get out | Bail out |
 | R | Reload | | Reload |
+| G | Hold to ready a grenade, let go to throw | | |
 | Shift, C | Sprint, crouch | | |
 | Space | Jump | | Drop a bomb |
 | F3 | Statistics | Statistics | Statistics |

@@ -1,4 +1,4 @@
-import { CHUNK_BLOCKS, WORLD_BLOCKS, WORLD_CHUNKS } from "./dimensions.ts";
+import { CHUNK_BLOCKS, CHUNK_COUNT, chunkNumber, WORLD_BLOCKS } from "./dimensions.ts";
 import { Material } from "./material.ts";
 
 /** One value for a chunk of a single material, else a byte per block. */
@@ -10,15 +10,26 @@ export type BlockBox = {
   to: readonly [x: number, y: number, z: number];
 };
 
-const CHUNK_VOLUME = CHUNK_BLOCKS ** 3;
+export const CHUNK_VOLUME = CHUNK_BLOCKS ** 3;
 const MATERIALS: readonly Material[] = Object.values(Material);
 
 /** Every block of the map, by block coordinates. Starts as nothing but air. */
 export class VoxelWorld {
-  readonly #chunks: Chunk[] = Array.from(
-    { length: WORLD_CHUNKS.x * WORLD_CHUNKS.y * WORLD_CHUNKS.z },
-    () => Material.air,
-  );
+  readonly #chunks: Chunk[] = Array.from({ length: CHUNK_COUNT }, () => Material.air);
+  /** How the chunks that have lost blocks were built. Other worlds may share these, so they never change. */
+  readonly #intact = new Map<number, Chunk>();
+  #isShared = false;
+
+  /** The same world as it was built, at next to no cost. From then on neither of the two can be filled. */
+  copy(): VoxelWorld {
+    const copy = new VoxelWorld();
+    for (const [index, chunk] of this.#chunks.entries()) {
+      copy.#chunks[index] = this.#intact.get(index) ?? chunk;
+    }
+    this.#isShared = true;
+    copy.#isShared = true;
+    return copy;
+  }
 
   /** Above the world is air; beneath and around it is core of any height, which nobody passes. */
   materialAt(x: number, y: number, z: number): Material {
@@ -28,7 +39,7 @@ export class VoxelWorld {
     if (y >= WORLD_BLOCKS.y) {
       return Material.air;
     }
-    const chunk = this.#chunks[chunkIndex(x >> 5, y >> 5, z >> 5)];
+    const chunk = this.#chunks[chunkNumber([x >> 5, y >> 5, z >> 5])];
     const value = chunk instanceof Uint8Array ? chunk[blockIndex(x & 31, y & 31, z & 31)] : chunk;
     return MATERIALS[value ?? Material.core] ?? Material.core;
   }
@@ -55,12 +66,15 @@ export class VoxelWorld {
 
   /** The material of a chunk that has only one, or null. */
   uniformMaterial(chunkX: number, chunkY: number, chunkZ: number): Material | null {
-    const chunk = this.#chunks[chunkIndex(chunkX, chunkY, chunkZ)];
+    const chunk = this.#chunks[chunkNumber([chunkX, chunkY, chunkZ])];
     return chunk === undefined || chunk instanceof Uint8Array ? null : chunk;
   }
 
   /** Fills a box with one material. What lies outside the world is left out. */
   fill({ from, to }: BlockBox, material: Material): void {
+    if (this.#isShared) {
+      throw new Error("A world that shares its blocks with a copy cannot be filled.");
+    }
     const [fromX, fromY, fromZ] = [Math.max(from[0], 0), Math.max(from[1], 0), Math.max(from[2], 0)];
     const toX = Math.min(to[0], WORLD_BLOCKS.x);
     const toY = Math.min(to[1], WORLD_BLOCKS.y);
@@ -74,13 +88,100 @@ export class VoxelWorld {
     }
   }
 
+  /** Takes a block out of the world until `repair`. */
+  breakBlock(x: number, y: number, z: number): void {
+    const chunk = chunkNumber([x >> 5, y >> 5, z >> 5]);
+    this.#remember(chunk);
+    this.#blocksOf(chunk)[blockIndex(x & 31, y & 31, z & 31)] = Material.air;
+  }
+
+  /** The numbers of the chunks that have lost blocks, in the order in which they first did. */
+  get damagedChunks(): number[] {
+    return Array.from(this.#intact.keys());
+  }
+
+  /**
+   * What a chunk has lost, as lengths of runs of blocks: the first run is still there, the second is
+   * lost, and so on in turns. Empty for a chunk that has lost nothing.
+   */
+  damageTo(chunk: number): number[] {
+    const intact = this.#intact.get(chunk);
+    if (intact === undefined) {
+      return [];
+    }
+    const blocks = this.#blocksOf(chunk);
+    const runs: number[] = [];
+    let isLost = false;
+    let start = 0;
+    for (let index = 0; index < CHUNK_VOLUME; index += 1) {
+      if ((blocks[index] !== blockIn(intact, index)) !== isLost) {
+        runs.push(index - start);
+        start = index;
+        isLost = !isLost;
+      }
+    }
+    return isLost ? [...runs, CHUNK_VOLUME - start] : runs;
+  }
+
+  /** Makes a chunk as it was built but for these losses, whatever happened to it here. */
+  setDamage(chunk: number, runs: readonly number[]): void {
+    this.#restore(chunk);
+    if (runs.length === 0) {
+      return;
+    }
+    this.#remember(chunk);
+    const blocks = this.#blocksOf(chunk);
+    let index = 0;
+    for (const [turn, run] of runs.entries()) {
+      if (turn % 2 === 1) {
+        blocks.fill(Material.air, index, index + run);
+      }
+      index += run;
+    }
+  }
+
+  /** The same for two chunks only if every block of them is, as good as certainly. */
+  checksum(chunk: number): number {
+    const blocks = this.#chunks[chunk] ?? Material.air;
+    let sum = 0x81_1c_9d_c5;
+    for (let index = 0; index < CHUNK_VOLUME; index += 1) {
+      sum = Math.imul(sum ^ blockIn(blocks, index), 0x01_00_01_93);
+    }
+    return sum >>> 0;
+  }
+
+  /** Brings back every block that was broken. Returns the chunks that had lost any. */
+  repair(): number[] {
+    const damaged = this.damagedChunks;
+    for (const chunk of damaged) {
+      this.#restore(chunk);
+    }
+    return damaged;
+  }
+
+  #remember(chunk: number): void {
+    if (!this.#intact.has(chunk)) {
+      const blocks = this.#chunks[chunk] ?? Material.air;
+      this.#intact.set(chunk, blocks);
+      this.#chunks[chunk] = blocks instanceof Uint8Array ? blocks.slice() : blocks;
+    }
+  }
+
+  #restore(chunk: number): void {
+    const intact = this.#intact.get(chunk);
+    if (intact !== undefined) {
+      this.#chunks[chunk] = intact;
+      this.#intact.delete(chunk);
+    }
+  }
+
   /** Fills the part of a box that lies in the chunk of its `from` corner. */
   #fillInChunk(from: BlockBox["from"], to: BlockBox["to"], material: Material): void {
     const [x, y, z] = from;
     const endX = Math.min(to[0], nextChunk(x));
     const endY = Math.min(to[1], nextChunk(y));
     const endZ = Math.min(to[2], nextChunk(z));
-    const index = chunkIndex(x >> 5, y >> 5, z >> 5);
+    const index = chunkNumber([x >> 5, y >> 5, z >> 5]);
     if ((endX - x) * (endY - y) * (endZ - z) === CHUNK_VOLUME) {
       this.#chunks[index] = material;
       return;
@@ -105,8 +206,8 @@ export class VoxelWorld {
   }
 }
 
-function chunkIndex(chunkX: number, chunkY: number, chunkZ: number): number {
-  return chunkX + (chunkZ + chunkY * WORLD_CHUNKS.z) * WORLD_CHUNKS.x;
+function blockIn(chunk: Chunk, index: number): number {
+  return chunk instanceof Uint8Array ? (chunk[index] ?? Material.air) : chunk;
 }
 
 function blockIndex(x: number, y: number, z: number): number {

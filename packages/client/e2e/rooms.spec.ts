@@ -70,6 +70,11 @@ test("the browser remembers the name", async ({ page }) => {
   await expect(page.getByLabel("Your name")).toHaveValue("Ege");
 });
 
+/** Holds a key as long as a person does. A shorter press is lost if the computer is too busy to play it. */
+async function tap(page: Page, key: string): Promise<void> {
+  await page.keyboard.press(key, { delay: 150 });
+}
+
 /** Lets the mouse and keyboard steer. Keys pressed before that do nothing. */
 async function takeControl(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -97,9 +102,37 @@ test("a player fires and reloads", async ({ browser }) => {
   await page.mouse.down();
   await expect(rounds).toHaveText("7/8");
   await page.mouse.up();
-  await page.keyboard.press("KeyR");
+  await tap(page, "KeyR");
   await expect(rounds).toHaveText("Reloading");
   await expect(rounds).toHaveText("8/8");
+});
+
+test("a player throws a grenade and breaks things that a friend finds broken", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
+  await page.getByRole("button", { name: "Create room" }).click();
+  const code = await roomCode(page);
+  await takeControl(page);
+  await page.keyboard.press("F3");
+  const grenades = page.getByLabel("Grenades");
+  await expect(grenades).toHaveText("Grenades 2");
+  await tap(page, "KeyG");
+  await expect(grenades).toHaveText("Grenades 1");
+
+  const rounds = page.getByLabel("Rounds");
+  await tap(page, "Digit2");
+  await page.mouse.down();
+  await expect(rounds).toHaveText("Reloading");
+  await page.mouse.up();
+  // By now the rocket has burst, whatever it met.
+  await expect(rounds).toHaveText("1/1", { timeout: 10_000 });
+
+  const friend = await visitor(browser, `/r/${code}`, "Ada");
+  await friend.getByRole("button", { name: `Join room ${code}` }).click();
+  await takeControl(friend);
+  await friend.keyboard.press("F3");
+  for (const player of [page, friend]) {
+    await expect(player.getByText("0 chunks replaced")).toBeVisible();
+  }
 });
 
 test("a player takes up the launcher, then drives a tank and mans its machine gun", async ({ browser }) => {
@@ -108,7 +141,7 @@ test("a player takes up the launcher, then drives a tank and mans its machine gu
   await takeControl(page);
   await page.keyboard.press("F3");
   const rounds = page.getByLabel("Rounds");
-  await page.keyboard.press("Digit2");
+  await tap(page, "Digit2");
   await expect(rounds).toHaveText("1/1");
 
   // The tank stands ahead and to the left of the start.
@@ -119,15 +152,15 @@ test("a player takes up the launcher, then drives a tank and mans its machine gu
   await page.keyboard.down("KeyA");
   await expect(page.getByText("Get into the Sherman to drive")).toBeVisible();
   await page.keyboard.up("KeyA");
-  await page.keyboard.press("KeyE");
+  await tap(page, "KeyE");
   await expect(page.getByText("Tank 1000")).toBeVisible();
   await page.keyboard.down("KeyW");
   await expect(position).toHaveText(/^at 1[01]\d/);
   await page.keyboard.up("KeyW");
 
-  await page.keyboard.press("Digit2");
+  await tap(page, "Digit2");
   await expect(rounds).toHaveText("100/100");
-  await page.keyboard.press("KeyE");
+  await tap(page, "KeyE");
   await expect(page.getByText("Tank 1000")).toBeHidden();
   await expect(rounds).toHaveText("1/1");
 });
@@ -141,13 +174,13 @@ test("a player takes off in a plane, drops a bomb and bails out", async ({ brows
   await page.keyboard.down("KeyD");
   await expect(page.getByText("Take off in the Mustang")).toBeVisible();
   await page.keyboard.up("KeyD");
-  await page.keyboard.press("KeyE");
+  await tap(page, "KeyE");
   await expect(page.getByText("Plane 400")).toBeVisible();
   await expect(page.getByLabel("Altitude")).toHaveText(/^4\d m$/);
-  await page.keyboard.press("Space");
+  await tap(page, "Space");
   await expect(page.getByLabel("Bombs")).toHaveText("Bombs 1");
 
-  await page.keyboard.press("KeyE");
+  await tap(page, "KeyE");
   await expect(page.getByLabel("Altitude")).toBeHidden();
   await expect(page.getByLabel("Health")).toHaveText("100");
 });

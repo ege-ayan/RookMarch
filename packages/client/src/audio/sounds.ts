@@ -42,6 +42,11 @@ const SHOTS: Readonly<Record<Weapon, { hiss: Voice; tone: Voice }>> = {
     hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
     tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },
   },
+  /** Only the sleeve. */
+  [Weapon.grenade]: {
+    hiss: { from: 900, to: 2200, seconds: 0.16, volume: 0.22 },
+    tone: { from: 120, to: 80, seconds: 0.05, volume: 0.06 },
+  },
 };
 
 /** The game's sounds, made by the browser itself until there are recordings. Silent until `start`. */
@@ -84,6 +89,14 @@ export class Sounds {
     const delay = metres / METRES_PER_SECOND;
     this.#hiss(output, { from: 1900, to: 60, seconds: 1.3, volume: 1.4, delay });
     this.#tone(output, { from: 70, to: 22, seconds: 0.8, volume: 1.4, delay });
+  }
+
+  /** Walls come down. */
+  collapse(place: Position, metres: number): void {
+    const output = this.#outputAt(place, NEAR_METRES * 3);
+    const delay = metres / METRES_PER_SECOND + 0.25;
+    this.#hiss(output, { from: 700, to: 90, seconds: 2.2, volume: 0.9, delay });
+    this.#tone(output, { from: 52, to: 24, seconds: 1.6, volume: 0.8, delay });
   }
 
   /** A shell bursts in the air. */

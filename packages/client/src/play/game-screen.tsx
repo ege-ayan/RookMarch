@@ -162,6 +162,8 @@ function Keys(): JSX.Element {
       <dd>Aim</dd>
       <dt>R</dt>
       <dd>Reload</dd>
+      <dt>G</dt>
+      <dd>Ready a grenade, let go to throw</dd>
       <dt>1 2</dt>
       <dd>Rifle, rocket launcher, or seats</dd>
       <dt>E</dt>
@@ -186,6 +188,7 @@ function Statistics({ report }: { report: GameReport }): JSX.Element {
         <>
           <span>at {player.place.map((metres) => metres.toFixed(1)).join(" ")}</span>
           <span>{player.corrections} corrections</span>
+          <span>{player.replacedChunks} chunks replaced</span>
         </>
       )}
     </output>

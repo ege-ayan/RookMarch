@@ -31,6 +31,12 @@ export class MotorPool {
     return { tanks: this.garage.poses, planes: this.hangar.poses, flaks: this.#battery.poses };
   }
 
+  /** Lets what stands still sink to the ground, wherever that is after a blast. */
+  settle(): void {
+    this.hangar.settle();
+    this.#battery.settle();
+  }
+
   /** The room that everything on the ground takes up, just as players are told it. */
   get hulls(): Hull[] {
     return hullsAsSent(this.poses);

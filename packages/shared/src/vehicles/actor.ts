@@ -32,8 +32,8 @@ export type Deed = { actor: Actor; fired: readonly Weapon[]; hasCrashed: boolean
 export function stepActor(world: VoxelWorld, actor: Actor, input: PlayerInput, hulls: readonly Hull[]): Deed {
   const { soldier, ride } = actor;
   if (ride === null) {
-    const { soldier: next, hasFired } = stepSoldier(world, soldier, input, hulls);
-    return deed({ soldier: next, ride }, hasFired ? [next.arms.held] : []);
+    const { soldier: next, fired } = stepSoldier(world, soldier, input, hulls);
+    return deed({ soldier: next, ride }, fired === null ? [] : [fired]);
   }
   switch (ride.seat) {
     case Seat.driver: {

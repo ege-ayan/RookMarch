@@ -6,7 +6,7 @@ import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
-import { BulletsInFlight } from "#/play/bullets-in-flight.ts";
+import { BulletsInFlight, type Ending, Sighting } from "#/play/bullets-in-flight.ts";
 import { Surface } from "#/play/first-met.ts";
 import { NOTHING_SHOWN } from "#/play/scenery.ts";
 
@@ -65,6 +65,31 @@ describe("bullets in flight", () => {
     bullets.add(1, bulletTowards(Weapon.flak, [10, 6, 20], east, 1), [10, 6, 20]);
     const impacts = Array.from({ length: 100 }, () => bullets.advance(1 / 60, NOTHING_SHOWN)).flat();
     expect(impacts).toMatchObject([{ surface: Surface.air }]);
+  });
+
+  it("burst where the server says, once they get there", () => {
+    const bullets = new BulletsInFlight(world);
+    const breach = { broken: [{ place: [100, 12, 40], material: Material.brick }], fallen: [] } as const;
+    const ending: Ending = { shooterId: 1, weapon: Weapon.launcher, place: [49.9, 6, 20], breach };
+    expect(bullets.foretell(ending)).toBe(Sighting.missed);
+    bullets.add(1, bulletTowards(Weapon.launcher, [10, 6.2, 20], east, 0), [10, 6.2, 20]);
+    expect(bullets.advance(0.2, NOTHING_SHOWN)).toEqual([]);
+    expect(bullets.foretell({ ...ending, shooterId: 2 })).toBe(Sighting.missed);
+    expect(bullets.foretell(ending)).toBe(Sighting.coming);
+    // 40 m at 85 m/s.
+    expect(bullets.advance(0.2, NOTHING_SHOWN)).toEqual([]);
+    expect(bullets.advance(0.1, NOTHING_SHOWN)).toMatchObject([{ place: ending.place, breach }]);
+  });
+
+  it("do not burst again when the server confirms it", () => {
+    const bullets = new BulletsInFlight(world);
+    bullets.add(1, bulletTowards(Weapon.launcher, [10, 6.2, 20], east, 0), [10, 6.2, 20]);
+    const [impact] = bullets.advance(1, NOTHING_SHOWN);
+    expect(impact).toMatchObject({ breach: null, material: Material.brick });
+    const breach = { broken: [], fallen: [] };
+    const ending: Ending = { shooterId: 1, weapon: Weapon.launcher, place: impact?.place ?? [0, 0, 0], breach };
+    expect(bullets.foretell(ending)).toBe(Sighting.seen);
+    expect(bullets.foretell(ending)).toBe(Sighting.missed);
   });
 
   it("are seen to leave from the muzzle", () => {

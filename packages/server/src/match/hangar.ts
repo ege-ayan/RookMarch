@@ -7,6 +7,7 @@ import { stepPlane } from "@rookmarch/shared/vehicles/step-plane";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Plane } from "./plane.ts";
+import type { Spawn } from "./spawns.ts";
 
 /** Whoever bails out begins this far below the aircraft, in metres, and with this share of its speed. */
 const BAIL_OUT = { below: 2.5, speedShare: 0.35 } as const;
@@ -18,15 +19,18 @@ export class Hangar {
 
   constructor(world: VoxelWorld) {
     this.#world = world;
-    const homes = TEAMS.flatMap((team) => {
-      const { places, yaw } = villagePlanes(world, team);
-      return places.map((feet) => ({ feet, yaw }));
-    });
-    this.#planes = homes.map((home, id) => new Plane(id, home));
+    this.#planes = homesIn(world).map((home, id) => new Plane(id, home));
   }
 
   get poses(): PlanePose[] {
     return this.#planes.filter(({ isThere }) => isThere).map(({ pose }) => pose);
+  }
+
+  /** Puts what is parked on the ground as it is now. */
+  settle(): void {
+    for (const [id, home] of homesIn(this.#world).entries()) {
+      this.planeOf(id).moveHome(home);
+    }
   }
 
   planeOf(planeId: number): Plane {
@@ -55,6 +59,13 @@ export class Hangar {
       return hasCrashed;
     });
   }
+}
+
+function homesIn(world: VoxelWorld): Spawn[] {
+  return TEAMS.flatMap((team) => {
+    const { places, yaw } = villagePlanes(world, team);
+    return places.map((feet) => ({ feet, yaw }));
+  });
 }
 
 /** Someone who has just left an aircraft in the air. */

@@ -32,6 +32,8 @@ export type HudState = {
   /** The one that the player's trigger fires now. */
   weapon: HudWeapon;
   isAiming: boolean;
+  /** Null in a vehicle, where nobody throws any. */
+  grenades: number | null;
   /** Null on foot. `health` is null for what does not break. */
   vehicle: { seat: Seat; health: number | null; hasCompany: boolean } | null;
   /** Null while the player does not fly. */

@@ -21,6 +21,7 @@ import { Controls } from "../controls/controls.ts";
 import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
 import { type HudState, hudFlight, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
+import { chunksAround } from "../scene/chunks/stale-chunks.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings.ts";
@@ -40,7 +41,7 @@ import { aimFrom, driverViewpoint, gunMark } from "./tank-sight.ts";
 
 export type GameReport = FrameReport & {
   /** Null while nobody plays. */
-  player: { place: Position; corrections: number } | null;
+  player: { place: Position; corrections: number; replacedChunks: number } | null;
 };
 
 export type GameEvents = {
@@ -79,6 +80,7 @@ const KICKS: Readonly<Record<Weapon, { hip: number; aimed: number; aside: number
   [Weapon.wingGuns]: { hip: 0, aimed: 0, aside: 0 },
   [Weapon.bomb]: { hip: 0, aimed: 0, aside: 0 },
   [Weapon.flak]: { hip: 0.003, aimed: 0.002, aside: 0.002 },
+  [Weapon.grenade]: { hip: 0, aimed: 0, aside: 0 },
 };
 
 /** Radians per second that the keys for left and right turn an aircraft. */
@@ -161,6 +163,12 @@ export class Game {
       },
       wrecked: (news) => {
         this.#tellWreck(news);
+      },
+      burst: (ending) => {
+        this.#spectacle.burst(ending, this.#hearing());
+      },
+      chunksReplaced: (chunks) => {
+        this.#view.spoil(chunksAround(chunks));
       },
     });
   }
@@ -328,6 +336,7 @@ export class Game {
       isAiming,
       reloadTicks: weaponOf(player.actor).state.reloadTicks,
       drawTicks: arms.drawTicks,
+      throwTicks: arms.throwTicks,
       speed: body.isGrounded ? speed : 0,
       isSprinting: !isAiming && speed > SPRINT_METRES_PER_SECOND,
     };
@@ -339,7 +348,9 @@ export class Game {
     this.#spectacle.fire({ id: shooterId, isOwn, isAiming }, bullet, this.#shown, this.#hearing());
     if (isOwn) {
       const { hip, aimed, aside } = KICKS[bullet.weapon];
-      this.#view.fireWeapon();
+      if (bullet.weapon !== Weapon.grenade) {
+        this.#view.fireWeapon();
+      }
       this.#controls.kick(isAiming ? aimed : hip, (Math.random() - 0.5) * 2 * aside);
     }
   }
@@ -416,6 +427,7 @@ export class Game {
       health,
       weapon,
       isAiming: this.#controls.read().aim && !weapon.isReloading,
+      grenades: ride === null ? actor.soldier.arms.grenades : null,
       vehicle: ride === null ? null : { seat: ride.seat, health: match.ownVehicleHealth, hasCompany: match.hasCompany },
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane) : null,
       seatInReach: match.seatInReach?.seat ?? null,
@@ -424,11 +436,13 @@ export class Game {
   }
 
   #playerReport(): GameReport["player"] {
-    const player = this.#match?.player ?? null;
-    if (player === null) {
+    const match = this.#match;
+    const player = match?.player ?? null;
+    if (match === null || player === null) {
       return null;
     }
-    return { place: this.#ownPlace() ?? player.soldier.body.feet, corrections: player.corrections };
+    const place = this.#ownPlace() ?? player.soldier.body.feet;
+    return { place, corrections: player.corrections, replacedChunks: match.replacedChunks };
   }
 
   /** The tank of a driver who looks through its sight. */

@@ -112,6 +112,11 @@ export class WorldView {
     this.#fit();
   }
 
+  /** Shows these chunks as they are now. */
+  spoil(chunks: Iterable<number>): void {
+    this.#chunks.spoil(chunks);
+  }
+
   burst(burst: Burst): void {
     this.#effects.burst(burst);
   }
@@ -128,6 +133,7 @@ export class WorldView {
 
   draw({ viewpoint, soldiers, tanks, planes, flaks, bullets, weapon, seconds }: Frame): FrameCost {
     const { eyes, yaw, pitch } = viewpoint;
+    this.#chunks.refresh();
     this.#soldiers.show(soldiers, seconds);
     this.#tanks.show(tanks, seconds);
     this.#planes.show(planes, seconds);

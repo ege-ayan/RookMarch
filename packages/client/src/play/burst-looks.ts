@@ -11,7 +11,8 @@ const UP: Position = [0, 1, 0];
 /** Metres per second, per second. Smoke is lighter than air. */
 const RISING = -1.1;
 
-const DUST: Readonly<Record<Material, string>> = {
+/** The colour of what flies off each material. */
+export const DUST: Readonly<Record<Material, string>> = {
   [Material.air]: "#ffffff",
   [Material.core]: "#5a5a5a",
   [Material.grass]: "#6b7a3c",

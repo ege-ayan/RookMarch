@@ -92,6 +92,9 @@ export class FakePlayer {
       case ServerMessageType.hurt:
       case ServerMessageType.kill:
       case ServerMessageType.wreck:
+      case ServerMessageType.burst:
+      case ServerMessageType.chunkDamage:
+      case ServerMessageType.chunkChecksum:
       case ServerMessageType.spawn:
       case ServerMessageType.roster:
         return false;
@@ -141,6 +144,7 @@ export class FakePlayer {
       fire: (seconds + this.#seed) % 3 < 0.1,
       aim: false,
       reload: false,
+      grenade: (seconds + this.#seed) % 15 < 0.5,
       // Gets into a vehicle that happens to be near, and out of it again.
       use: (seconds + this.#seed) % 12 < 0.1,
       slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,

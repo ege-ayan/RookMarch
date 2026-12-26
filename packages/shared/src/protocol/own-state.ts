@@ -10,7 +10,7 @@ import type { ByteWriter } from "./byte-writer.ts";
 import { readExact, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 90;
+export const MOST_ACTOR_BYTES = 92;
 
 const Flag = { grounded: 1, crouched: 2, alive: 4, launcher: 8, parachuting: 16 } as const;
 const ON_FOOT = 0xff;
@@ -85,7 +85,9 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): voi
         (arms.held === Weapon.launcher ? Flag.launcher : 0) |
         (body.isParachuting ? Flag.parachuting : 0),
     )
-    .uint8(arms.drawTicks);
+    .uint8(arms.drawTicks)
+    .uint8(arms.grenades)
+    .uint8(arms.throwTicks);
   writeFirearm(writer, arms.rifle);
   writeFirearm(writer, arms.launcher);
 }
@@ -105,6 +107,8 @@ function readSoldier(reader: ByteReader): Soldier {
     arms: {
       held: isSet(Flag.launcher) ? Weapon.launcher : Weapon.rifle,
       drawTicks: reader.uint8(),
+      grenades: reader.uint8(),
+      throwTicks: reader.uint8(),
       rifle: readFirearm(reader),
       launcher: readFirearm(reader),
     },

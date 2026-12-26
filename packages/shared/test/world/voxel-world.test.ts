@@ -32,6 +32,24 @@ describe("the voxel world", () => {
     expect(world.uniformMaterial(2, 0, 0)).toBe(Material.air);
   });
 
+  it("is copied as it was built, and neither copy sees what the other loses", () => {
+    const world = new VoxelWorld();
+    world.fill({ from: [0, 0, 0], to: [40, 8, 40] }, Material.soil);
+    world.breakBlock(1, 1, 1);
+    const copy = world.copy();
+    expect(copy.materialAt(1, 1, 1)).toBe(Material.soil);
+    expect(copy.damagedChunks).toEqual([]);
+    copy.breakBlock(2, 2, 2);
+    world.breakBlock(3, 3, 3);
+    expect(world.isSolidAt(2, 2, 2)).toBe(true);
+    expect(copy.isSolidAt(3, 3, 3)).toBe(true);
+    copy.repair();
+    expect(copy.checksum(0)).toBe(world.copy().checksum(0));
+    expect(() => {
+      copy.fill({ from: [0, 0, 0], to: [1, 1, 1] }, Material.brick);
+    }).toThrow();
+  });
+
   it("is closed at the sides and beneath, and open above", () => {
     const world = new VoxelWorld();
     world.fill({ from: [-5, -5, -5], to: [WORLD_BLOCKS.x + 5, 1, WORLD_BLOCKS.z + 5] }, Material.soil);

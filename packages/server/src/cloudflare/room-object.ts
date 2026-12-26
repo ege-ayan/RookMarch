@@ -20,7 +20,7 @@ type RoomRecord = z.infer<typeof roomRecord>;
 
 /** Runs one room's match and closes the room once nobody is connected to it. */
 export class RoomObject extends DurableObject<Env> {
-  readonly #match = new MatchRoom(village());
+  readonly #match = new MatchRoom(newVillage());
   // One stub for every report, as calls on the same stub arrive in order.
   readonly #lobby = lobbyStub(this.env);
   readonly #connections = new Set<WebSocketConnection>();
@@ -164,8 +164,13 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-function village(): VoxelWorld {
-  const world = new VoxelWorld();
-  buildVillage(world);
-  return world;
+/** Building the map holds up every other room on this machine, so it is done once for all of them. */
+let village: VoxelWorld | null = null;
+
+function newVillage(): VoxelWorld {
+  if (village === null) {
+    village = new VoxelWorld();
+    buildVillage(village);
+  }
+  return village.copy();
 }

@@ -1,5 +1,5 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
-import { DRAW_TICKS, type HandWeapon } from "@rookmarch/shared/combat/soldier";
+import { DRAW_TICKS, type HandWeapon, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
 import { Group, InstancedMesh, MathUtils, type Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
@@ -14,6 +14,7 @@ export type Handling = {
   isAiming: boolean;
   reloadTicks: number;
   drawTicks: number;
+  throwTicks: number;
   /** Metres per second along the ground, 0 in the air. */
   speed: number;
   isSprinting: boolean;
@@ -24,6 +25,7 @@ const IDLE: Handling = {
   isAiming: false,
   reloadTicks: 0,
   drawTicks: 0,
+  throwTicks: 0,
   speed: 0,
   isSprinting: false,
 };
@@ -46,6 +48,25 @@ const LAUNCHER_HANDS: readonly ModelBox[] = [
   { from: [-3, -1, -17], to: [2, 1.2, -13], color: SKIN },
   { from: [-6, -6, -15], to: [-1.4, -0.4, -9], color: SLEEVE },
 ];
+
+/** The other hand throws. Its grenade is a mesh of its own, as it leaves the hand. */
+const THROWING_ARM: readonly ModelBox[] = [
+  { from: [-2, -2.4, -2], to: [2, 2, 2.4], color: SKIN },
+  { from: [-2.6, -8, 0.4], to: [2.6, -1.6, 6], color: SLEEVE },
+  { from: [-3, -16, 3], to: [3, -7, 10], color: SLEEVE },
+];
+const GRENADE_MODEL: readonly ModelBox[] = [
+  { from: [-1.7, 0.6, -3], to: [1.7, 4.6, 0.4], color: "#4c5230" },
+  { from: [-0.8, 4.6, -2.1], to: [0.8, 5.6, -0.5], color: "#8b8a7c" },
+  { from: [0.8, 2.4, -1.8], to: [2.2, 5.4, -0.8], color: "#8b8a7c" },
+];
+
+/** Where the throwing hand comes from, waits, and lets go, in metres from the eyes. */
+const THROW = {
+  below: { x: -0.34, y: -0.6, z: -0.5 },
+  ready: { x: -0.36, y: -0.13, z: -0.62 },
+  through: { x: -0.12, y: -0.5, z: -0.9 },
+} as const satisfies Record<string, Place>;
 
 type Place = { x: number; y: number; z: number };
 
@@ -86,6 +107,9 @@ export class HeldWeapon {
   /** Put this where the eyes are, turned the way they look. */
   readonly group = new Group();
   readonly #hands = new Group();
+  readonly #arm = new Group();
+  readonly #throwingArm: InstancedMesh;
+  readonly #grenade: InstancedMesh;
   readonly #material: ShaderMaterial;
   readonly #meshes: Readonly<Record<HandWeapon, InstancedMesh>>;
   #aim = 0;
@@ -97,11 +121,14 @@ export class HeldWeapon {
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
     this.#meshes = {
-      [Weapon.rifle]: this.#meshOf(HOLDS[Weapon.rifle].model),
-      [Weapon.launcher]: this.#meshOf(HOLDS[Weapon.launcher].model),
+      [Weapon.rifle]: this.#meshOf(HOLDS[Weapon.rifle].model, this.#hands),
+      [Weapon.launcher]: this.#meshOf(HOLDS[Weapon.launcher].model, this.#hands),
     };
+    this.#throwingArm = this.#meshOf(THROWING_ARM, this.#arm);
+    this.#grenade = this.#meshOf(GRENADE_MODEL, this.#arm);
     this.#hands.scale.setScalar(RIFLE_VOXEL_METRES);
-    this.group.add(this.#hands);
+    this.#arm.scale.setScalar(RIFLE_VOXEL_METRES);
+    this.group.add(this.#hands, this.#arm);
     this.group.visible = false;
   }
 
@@ -130,11 +157,12 @@ export class HeldWeapon {
   /** Shows the weapon `seconds` after the last frame, or hides it for null. */
   show(handling: Handling | null, seconds: number): void {
     this.group.visible = handling !== null;
-    const { weapon, isAiming, reloadTicks, drawTicks, speed, isSprinting } = handling ?? IDLE;
+    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, speed, isSprinting } = handling ?? IDLE;
     this.#meshes[Weapon.rifle].visible = weapon === Weapon.rifle;
     this.#meshes[Weapon.launcher].visible = weapon === Weapon.launcher;
     this.#sinceShot += seconds;
-    const isFree = reloadTicks === 0 && drawTicks === 0;
+    const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0;
+    this.#throw(throwTicks);
     const wantedAim = isAiming && isFree ? 1 : 0;
     this.#aim = wantedAim + (this.#aim - wantedAim) * AIM_LEFT_PER_SECOND ** seconds;
     const wantedSprint = isSprinting && isFree && this.#sinceShot >= READY_SECONDS ? 1 : 0;
@@ -144,7 +172,8 @@ export class HeldWeapon {
     const sway = Math.min(1, speed / 6) * (1 - this.#aim * 0.9) * (1 + this.#sprint * 1.6);
     const [side, bounce] = [Math.sin(this.#stride) * sway, Math.abs(Math.cos(this.#stride)) * sway];
     // A weapon that is just being taken up comes from below.
-    const dip = lowered(reloadTicks, ARSENAL[weapon].reloadTicks) + (drawTicks / DRAW_TICKS) * 2;
+    const dip =
+      lowered(reloadTicks, ARSENAL[weapon].reloadTicks) + (drawTicks / DRAW_TICKS) * 2 + raised(throwTicks) * 0.9;
     const { hip, aimed } = HOLDS[weapon];
     const between = (axis: "x" | "y" | "z"): number =>
       MathUtils.lerp(MathUtils.lerp(hip[axis], SPRINTING[axis], this.#sprint), aimed[axis], this.#aim);
@@ -160,21 +189,41 @@ export class HeldWeapon {
     );
   }
 
+  /** Lifts the grenade, holds it, and throws it. */
+  #throw(ticksLeft: number): void {
+    const { all, released } = THROW_TICKS;
+    this.#arm.visible = ticksLeft > 0;
+    this.#grenade.visible = ticksLeft >= released;
+    const isLifting = ticksLeft >= released;
+    const share = isLifting ? (all - ticksLeft) / (all - released) : 1 - ticksLeft / released;
+    const [from, to] = isLifting ? [THROW.below, THROW.ready] : [THROW.ready, THROW.through];
+    const done = isLifting ? MathUtils.smoothstep(share, 0, 1) : Math.min(1, share * 2.2);
+    const at = (axis: "x" | "y" | "z"): number => MathUtils.lerp(from[axis], to[axis], done);
+    this.#arm.position.set(at("x"), at("y"), at("z"));
+    this.#arm.rotation.set(isLifting ? 0.5 * done : 0.5 - 1.9 * done, 0, -0.25);
+  }
+
   dispose(): void {
-    for (const mesh of Object.values(this.#meshes)) {
+    for (const mesh of [...Object.values(this.#meshes), this.#throwingArm, this.#grenade]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
     this.#material.dispose();
   }
 
-  #meshOf(model: readonly ModelBox[]): InstancedMesh {
+  #meshOf(model: readonly ModelBox[], group: Group): InstancedMesh {
     const mesh = new InstancedMesh(modelGeometry(model), this.#material, 1);
     mesh.setMatrixAt(0, mesh.matrix.identity());
     mesh.frustumCulled = false;
-    this.#hands.add(mesh);
+    group.add(mesh);
     return mesh;
   }
+}
+
+/** From 0 to 1: how far a throw keeps the other hand busy. */
+function raised(ticksLeft: number): number {
+  const { all, released } = THROW_TICKS;
+  return ticksLeft >= released ? (all - ticksLeft) / (all - released) : ticksLeft / released;
 }
 
 /** From 0 to 1: how far the weapon is lowered while reloading. It takes a moment at either end. */

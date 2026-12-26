@@ -52,6 +52,22 @@ describe("a queue of commands", () => {
     expect(cheat.soldier.body.feet[0]).toBeLessThanOrEqual(steady.soldier.body.feet[0] + allowance);
   });
 
+  it("does not leave a player behind for good when the match loses time again and again", () => {
+    const queue = new CommandQueue();
+    let sent = 0;
+    for (let stall = 0; stall < 6; stall += 1) {
+      // The match stands still for as long as the player takes to send these.
+      expect(queue.add(commands(sent + 1, 12))).toBe(true);
+      sent += 12;
+      for (let tick = 0; tick < 60; tick += 1) {
+        sent += 1;
+        expect(queue.add(commands(sent, 1))).toBe(true);
+        queue.next();
+      }
+      expect(sent - queue.lastCommand).toBeLessThanOrEqual(3);
+    }
+  });
+
   it("tells when nothing has been heard for a quarter of a second, but not before the first command", () => {
     const queue = new CommandQueue();
     const silentAfter = (ticks: number): boolean => {

@@ -1,5 +1,6 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
+import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
@@ -12,9 +13,11 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { RunningEngine } from "../audio/engines.ts";
 import type { Sounds } from "../audio/sounds.ts";
+import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Streak } from "../scene/effects/effects-view.ts";
 import type { WorldView } from "../scene/world-view.ts";
-import { BulletsInFlight, type Impact } from "./bullets-in-flight.ts";
+import { breachBursts, COLLAPSE_BLOCKS } from "./breach-looks.ts";
+import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
 import {
   burningPuffs,
   explosionBursts,
@@ -43,10 +46,12 @@ const STREAKS: Readonly<Record<Weapon, { width: number; length: number; isGlowin
   [Weapon.wingGuns]: { width: 0.09, length: 7, isGlowing: true },
   [Weapon.bomb]: { width: 0.36, length: 1.5, isGlowing: false },
   [Weapon.flak]: { width: 0.13, length: 6, isGlowing: true },
+  [Weapon.grenade]: { width: 0.11, length: 0.15, isGlowing: false },
 };
 
-/** What bursts further than a shell is drawn larger, in metres. */
-const SHELL_METRES = 5;
+/** Drawn as large as the drawing says for something as strong as a shell, but never smaller than this. */
+const SHELL_POWER = 5;
+const LEAST_BURST_SCALE = 0.7;
 
 /** Health below which a tank smokes. */
 const SMOKING_HEALTH = 400;
@@ -58,6 +63,8 @@ const TRAIL_PUFFS_PER_SECOND = 40;
 const WING_GUN = { aside: 2.2, up: -0.26, ahead: 1.6 } as const;
 /** Where the barrel of a flak gun ends, in metres from the eyes of its gunner. */
 const FLAK_MUZZLE = { below: 0.45, ahead: 2.6 } as const;
+/** Where a grenade leaves the hand, in metres from the eyes. */
+const THROWING_HAND: Position = [0.3, 0.05, -0.4];
 const ENGINE: Position = [0, 0.3, -2];
 /** At full throttle, in metres per second. */
 const PLANE_SPEED = 62;
@@ -87,13 +94,27 @@ export class Spectacle {
     const tank = bullet.weapon === Weapon.cannon ? tankOf(marksman.id, scenery.tanks) : null;
     const muzzle = tank === null ? this.#muzzleOf(marksman, bullet, scenery) : gunMuzzle(tank);
     this.#bullets.add(marksman.id, bullet, muzzle);
-    if (bullet.weapon !== Weapon.bomb) {
+    if (!isSilent(bullet.weapon)) {
       this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), tank === null ? 1 : 3.4));
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id);
     }
     sounds?.shot(bullet.weapon, marksman.isOwn ? null : muzzle, marksman.isOwn ? 0 : distance(muzzle, ears));
+  }
+
+  /** Shows a burst that the server tells of, once whatever bursts there is seen to arrive. */
+  burst(ending: Ending, hearing: Hearing): void {
+    switch (this.#bullets.foretell(ending)) {
+      case Sighting.coming:
+        break;
+      case Sighting.seen:
+        this.#breach(ending.breach, ending.place, hearing);
+        break;
+      case Sighting.missed:
+        this.#strike(impactOf(ending), hearing);
+        break;
+    }
   }
 
   /** Lets time pass for everything in the air and all that burns. */
@@ -135,10 +156,13 @@ export class Spectacle {
   #strike(impact: Impact, { sounds, ears }: Hearing): void {
     const { blast, fuseMetres } = ARSENAL[impact.weapon];
     if (blast !== null) {
-      for (const burst of explosionBursts(impact, Math.max(1, blast.metres / SHELL_METRES))) {
+      for (const burst of explosionBursts(impact, Math.max(LEAST_BURST_SCALE, blast.power / SHELL_POWER))) {
         this.#view.burst(burst);
       }
       sounds?.explosion(impact.place, distance(impact.place, ears));
+      if (impact.breach !== null) {
+        this.#breach(impact.breach, impact.place, { sounds, ears });
+      }
       return;
     }
     if (fuseMetres > 0 && impact.surface !== Surface.block) {
@@ -153,6 +177,17 @@ export class Spectacle {
       sounds?.ricochet(impact.place);
     } else {
       sounds?.impact(impact.place);
+    }
+  }
+
+  /** Shows what has broken and what falls. */
+  #breach(breach: Breach, place: Position, { sounds, ears }: Hearing): void {
+    this.#view.spoil(chunksShowing([...breach.broken, ...breach.fallen]));
+    for (const burst of breachBursts(breach, place)) {
+      this.#view.burst(burst);
+    }
+    if (breach.fallen.length >= COLLAPSE_BLOCKS) {
+      sounds?.collapse(place, distance(place, ears));
     }
   }
 
@@ -211,8 +246,16 @@ export class Spectacle {
     if (weapon === Weapon.flak) {
       return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -FLAK_MUZZLE.below, -FLAK_MUZZLE.ahead]));
     }
+    if (weapon === Weapon.grenade) {
+      return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));
+    }
     return weapon === Weapon.bomb ? position : muzzleOf(marksman, position, yaw, pitch);
   }
+}
+
+/** Whether a weapon has no muzzle. */
+function isSilent(weapon: Weapon): boolean {
+  return weapon === Weapon.bomb || weapon === Weapon.grenade;
 }
 
 /** `sounds` is null until the browser allows any. */

@@ -56,8 +56,8 @@ describe("the rifle", () => {
     const world = new VoxelWorld();
     world.fill({ from: [0, 0, 0], to: [40, 10, 40] }, Material.soil);
     const dead = { ...freshSoldier([10, 5, 10]), isAlive: false };
-    const { soldier, hasFired } = stepSoldier(world, dead, { ...still, fire: true, forward: 1 }, []);
-    expect(hasFired).toBe(false);
+    const { soldier, fired } = stepSoldier(world, dead, { ...still, fire: true, forward: 1 }, []);
+    expect(fired).toBeNull();
     expect(soldier.body.feet).toEqual([10, 5, 10]);
   });
 });
@@ -92,7 +92,7 @@ describe("other weapons", () => {
     for (const [tick, input] of inputs.entries()) {
       const step = stepSoldier(world, soldier, input, []);
       ({ soldier } = step);
-      if (step.hasFired && tick < 100) {
+      if (step.fired !== null && tick < 100) {
         firedAt.push(tick);
       }
     }

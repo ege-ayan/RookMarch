@@ -36,9 +36,14 @@ describe("the tick schedule", () => {
     expect(worst).toBeCloseTo(20 + 2000 / 60, 0);
   });
 
+  it("catches up after a stall of a quarter of a second", () => {
+    const schedule = new TickSchedule(0);
+    expect(schedule.take(250) + schedule.take(1000 - 500)).toBe(30);
+  });
+
   it("drops the ticks missed in a long stall and goes on at the normal rate", () => {
     const schedule = new TickSchedule(0);
-    expect(schedule.take(10_000)).toBe(5);
+    expect(schedule.take(10_000)).toBe(15);
     expect(schedule.take(10_000)).toBe(0);
     expect(schedule.take(10_051)).toBe(3);
   });

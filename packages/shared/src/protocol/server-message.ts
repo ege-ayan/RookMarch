@@ -5,6 +5,13 @@ import type { Actor } from "../vehicles/actor.ts";
 import { VehicleKind } from "../vehicles/seats.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
+import {
+  type ChunkDamage,
+  chunkDamageBytes,
+  readChunkDamage,
+  readChunkNumber,
+  writeChunkDamage,
+} from "./chunk-damage.ts";
 import { MOST_ACTOR_BYTES, readActor, writeActor } from "./own-state.ts";
 import {
   PLAYER_POSE_BYTES,
@@ -29,6 +36,9 @@ export const ServerMessageType = {
   kill: 8,
   spawn: 9,
   wreck: 10,
+  burst: 11,
+  chunkDamage: 12,
+  chunkChecksum: 13,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -65,6 +75,15 @@ export type KillNews = { killerId: number; victimId: number; means: KillMeans };
 /** A tank or an aircraft has been destroyed. */
 export type WreckNews = { killerId: number; kind: VehicleKind; vehicleId: number };
 
+/**
+ * A rocket, shell, bomb or grenade has burst. Every world breaks by this alone, so it is worked out from
+ * `place` as it is sent.
+ */
+export type BurstNews = { tick: number; shooterId: number; weapon: Weapon; place: Position };
+
+/** What a chunk's blocks add up to, right after everything that was sent before. */
+export type ChunkChecksum = { chunk: number; checksum: number };
+
 /** The match at one tick, as one player is told it. */
 export type Snapshot = {
   tick: number;
@@ -91,6 +110,10 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.hurt; from: Position }
   | ({ type: typeof ServerMessageType.kill } & KillNews)
   | ({ type: typeof ServerMessageType.wreck } & WreckNews)
+  | ({ type: typeof ServerMessageType.burst } & BurstNews)
+  /** Sent to whoever joins later, or whose blocks differ. */
+  | ({ type: typeof ServerMessageType.chunkDamage } & ChunkDamage)
+  | ({ type: typeof ServerMessageType.chunkChecksum } & ChunkChecksum)
   /** The receiver is back in the match and looks towards `yaw`. */
   | { type: typeof ServerMessageType.spawn; yaw: number };
 
@@ -165,6 +188,22 @@ export function encodeKill({ killerId, victimId, means }: KillNews): Uint8Array<
 
 export function encodeWreck({ killerId, kind, vehicleId }: WreckNews): Uint8Array<ArrayBuffer> {
   return new ByteWriter(4).uint8(ServerMessageType.wreck).uint8(killerId).uint8(kind).uint8(vehicleId).finish();
+}
+
+export function encodeBurst({ tick, shooterId, weapon, place }: BurstNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(13).uint8(ServerMessageType.burst).uint32(tick).uint8(shooterId).uint8(weapon);
+  writePlace(writer, place);
+  return writer.finish();
+}
+
+export function encodeChunkDamage(damage: ChunkDamage): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(1 + chunkDamageBytes(damage)).uint8(ServerMessageType.chunkDamage);
+  writeChunkDamage(writer, damage);
+  return writer.finish();
+}
+
+export function encodeChunkChecksum({ chunk, checksum }: ChunkChecksum): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(7).uint8(ServerMessageType.chunkChecksum).uint16(chunk).uint32(checksum).finish();
 }
 
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
@@ -243,6 +282,18 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         kind: readMember(reader, VEHICLE_KINDS),
         vehicleId: reader.uint8(),
       };
+    case ServerMessageType.burst:
+      return {
+        type,
+        tick: reader.uint32(),
+        shooterId: reader.uint8(),
+        weapon: readMember(reader, WEAPONS),
+        place: readPlace(reader),
+      };
+    case ServerMessageType.chunkDamage:
+      return { type, ...readChunkDamage(reader) };
+    case ServerMessageType.chunkChecksum:
+      return { type, chunk: readChunkNumber(reader), checksum: reader.uint32() };
     case ServerMessageType.spawn:
       return { type, yaw: readAngle(reader) };
     default:

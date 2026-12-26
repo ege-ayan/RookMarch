@@ -8,6 +8,9 @@ import {
 } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
+  encodeBurst,
+  encodeChunkChecksum,
+  encodeChunkDamage,
   encodeHit,
   encodeHurt,
   encodeKill,
@@ -35,12 +38,17 @@ export type Connection = {
 
 type Player = { name: string; fighter: Fighter };
 
+/** Every so often everyone is told what one of the damaged chunks adds up to, each in its turn. */
+const TICKS_PER_CHECKSUM = 15;
+
 /** One match and the players in it. Knows nothing of the platform it runs on. */
 export class MatchRoom {
+  readonly #world: VoxelWorld;
   readonly #battle: Battle;
   readonly #players = new Map<Connection, Player>();
 
   constructor(world: VoxelWorld) {
+    this.#world = world;
     this.#battle = new Battle(world, {
       fired: (shot) => {
         this.#sendTo((id) => id !== shot.shooterId, encodeShot(shot));
@@ -57,6 +65,9 @@ export class MatchRoom {
       wrecked: (news) => {
         this.#sendTo(() => true, encodeWreck(news));
       },
+      burst: (news) => {
+        this.#sendTo(() => true, encodeBurst(news));
+      },
       respawned: (playerId, { yaw }) => {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
       },
@@ -72,6 +83,9 @@ export class MatchRoom {
     this.#battle.step();
     if (this.#battle.tick % TICKS_PER_SNAPSHOT === 0) {
       this.#sendSnapshots();
+    }
+    if (this.#battle.tick % TICKS_PER_CHECKSUM === 0) {
+      this.#sendChecksum();
     }
   }
 
@@ -111,6 +125,9 @@ export class MatchRoom {
       case ClientMessageType.commands:
         this.#queue(connection, message);
         break;
+      case ClientMessageType.chunkRequest:
+        this.#sendDamage(connection, message.chunk);
+        break;
     }
   }
 
@@ -127,6 +144,9 @@ export class MatchRoom {
     const { fighter, spawn } = this.#battle.enlist(this.#freeId());
     this.#players.set(connection, { name, fighter });
     connection.send(encodeWelcome({ playerId: fighter.id, tick: this.#battle.tick, ...spawn }));
+    for (const chunk of this.#world.damagedChunks) {
+      this.#sendDamage(connection, chunk);
+    }
     this.#sendRoster();
   }
 
@@ -156,6 +176,18 @@ export class MatchRoom {
       if (isMeant(fighter.id)) {
         connection.send(packet);
       }
+    }
+  }
+
+  #sendDamage(connection: Connection, chunk: number): void {
+    connection.send(encodeChunkDamage({ chunk, runs: this.#world.damageTo(chunk) }));
+  }
+
+  #sendChecksum(): void {
+    const { damagedChunks } = this.#world;
+    const chunk = damagedChunks[(this.#battle.tick / TICKS_PER_CHECKSUM) % damagedChunks.length];
+    if (chunk !== undefined) {
+      this.#sendTo(() => true, encodeChunkChecksum({ chunk, checksum: this.#world.checksum(chunk) }));
     }
   }
 
