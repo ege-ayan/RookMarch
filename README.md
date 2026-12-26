@@ -18,7 +18,7 @@ To play with yourself, open an invite link in a second browser window.
 | `pnpm check` | Everything CI runs |
 | `pnpm lint:fix` | Formats and applies safe fixes |
 | `pnpm test` | Unit and server tests |
-| `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install chromium` once |
+| `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install --no-shell chromium` once |
 
 ## Packages
 

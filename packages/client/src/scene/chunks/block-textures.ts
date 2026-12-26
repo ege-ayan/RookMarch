@@ -1,0 +1,89 @@
+import { Material } from "@rookmarch/shared/world/material";
+import { DataArrayTexture, NearestFilter, NearestMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from "three";
+
+/** Pixels along one side of a block. */
+const SIZE = 16;
+
+type Color = readonly [red: number, green: number, blue: number];
+
+/** How much lighter or darker than its material's colour a pixel is, from about -1 to 1. */
+type Pattern = (x: number, y: number) => number;
+
+/** One 16x16 picture per material, in the order of their numbers. */
+const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern: Pattern }>> = {
+  [Material.air]: { color: [0, 0, 0], contrast: 0, pattern: speckle },
+  [Material.core]: { color: [74, 72, 66], contrast: 14, pattern: cobbles },
+  [Material.grass]: { color: [106, 116, 62], contrast: 13, pattern: speckle },
+  [Material.soil]: { color: [112, 88, 60], contrast: 12, pattern: speckle },
+  [Material.gravel]: { color: [146, 132, 106], contrast: 14, pattern: speckle },
+  [Material.stone]: { color: [146, 138, 120], contrast: 22, pattern: cobbles },
+  [Material.brick]: { color: [142, 76, 56], contrast: 24, pattern: bricks },
+  [Material.plaster]: { color: [204, 188, 150], contrast: 7, pattern: speckle },
+  [Material.wood]: { color: [122, 88, 54], contrast: 20, pattern: planks },
+  [Material.roofTile]: { color: [112, 62, 50], contrast: 24, pattern: tiles },
+  [Material.concrete]: { color: [142, 142, 134], contrast: 8, pattern: speckle },
+  [Material.sandbag]: { color: [170, 148, 104], contrast: 26, pattern: bags },
+  [Material.foliage]: { color: [70, 88, 44], contrast: 26, pattern: speckle },
+};
+
+export function blockTextures(): DataArrayTexture {
+  const materials = Object.values(Material);
+  const layerBytes = SIZE * SIZE * 4;
+  const pixels = new Uint8Array(layerBytes * materials.length);
+  for (const material of materials) {
+    const { color, contrast, pattern } = LOOKS[material];
+    for (let pixel = 0; pixel < SIZE * SIZE; pixel += 1) {
+      const shift = pattern(pixel % SIZE, Math.floor(pixel / SIZE)) * contrast;
+      pixels.set([color[0] + shift, color[1] + shift, color[2] + shift, 255], material * layerBytes + pixel * 4);
+    }
+  }
+  const texture = new DataArrayTexture(pixels, SIZE, SIZE, materials.length);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.wrapT = RepeatWrapping;
+  texture.magFilter = NearestFilter;
+  // Far blocks blend into their average colour; nearest alone would make them flicker.
+  texture.minFilter = NearestMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The same scattered values every time, in four steps so that they read as pixels and not as noise. */
+function speckle(x: number, y: number): number {
+  let mixed = Math.imul(x + y * SIZE + 1, 0x9e3779b1);
+  mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
+  mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
+  return ((mixed >>> 24) % 4) / 1.5 - 1;
+}
+
+/** Rows of stones 8 wide and 4 high, each row shifted by half, with dark joints. */
+function bricks(x: number, y: number): number {
+  const shifted = x + (Math.floor(y / 4) % 2) * 4;
+  return y % 4 === 0 || shifted % 8 === 0 ? 0.9 : speckle(Math.floor(shifted / 8), Math.floor(y / 4)) * 0.4 - 0.2;
+}
+
+function cobbles(x: number, y: number): number {
+  const row = Math.floor(y / 5);
+  const shifted = (x + row * 3) % SIZE;
+  const isJoint = y % 5 === 0 || shifted % 6 === 0;
+  return isJoint ? -1 : speckle(Math.floor(shifted / 6), row) * 0.6 + 0.1;
+}
+
+function planks(x: number, y: number): number {
+  return y % 4 === 0 ? -1 : speckle(Math.floor(x / 6), y) * 0.4;
+}
+
+function tiles(x: number, y: number): number {
+  const shifted = x + (Math.floor(y / 4) % 2) * 2;
+  return y % 4 === 0 || shifted % 4 === 0 ? -0.9 : speckle(Math.floor(shifted / 4), Math.floor(y / 4)) * 0.4 + 0.2;
+}
+
+/** Bags 8 wide and 5 high, darker towards their seams. */
+function bags(x: number, y: number): number {
+  const shifted = (x + (Math.floor(y / 5) % 2) * 4) % 8;
+  if (y % 5 === 0 || shifted === 0) {
+    return -1;
+  }
+  return y % 5 === 3 ? 0.4 : 0;
+}

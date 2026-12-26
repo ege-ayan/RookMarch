@@ -50,6 +50,65 @@ ul {
   border: 4px solid var(--line);
 }
 
+.crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  background: var(--paper);
+  outline: 2px solid rgb(0 0 0 / 0.4);
+}
+
+.statistics {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  padding: 0.5rem 0.75rem;
+  text-align: right;
+  background: rgb(28 31 22 / 0.8);
+}
+
+.pause {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  width: 17rem;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.keys dd {
+  margin: 0;
+  color: var(--faded);
+}
+
+.settings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+select {
+  padding: 0.5rem 0.75rem;
+  color: var(--paper);
+  background: var(--field);
+  border: 4px solid var(--line);
+  border-radius: 0;
+  font: inherit;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--signal);
+}
+
 .menu {
   width: min(26rem, 100% - 2rem);
   margin: 8vh auto;

@@ -279,7 +279,7 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file.
+- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M7 the only map is the village in `packages/shared/src/maps`, built in code.
 - **Audio:** CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 
 ## 6. Roadmap

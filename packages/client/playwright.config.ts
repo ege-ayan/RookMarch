@@ -9,7 +9,8 @@ export default defineConfig({
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: ORIGIN, trace: "retain-on-failure", actionTimeout: 10_000 },
-  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
+  // The whole browser: the smaller one Playwright prefers without a window cannot lock the pointer.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } }],
   webServer: {
     // The production build on the Workers runtime: what ships is what is tested. Its state starts
     // empty, so that no room of an earlier run is found.

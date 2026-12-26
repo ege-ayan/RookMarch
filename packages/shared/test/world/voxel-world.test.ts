@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+
+import { WORLD_BLOCKS } from "#/world/dimensions.ts";
+import { Material } from "#/world/material.ts";
+import { VoxelWorld } from "#/world/voxel-world.ts";
+
+describe("the voxel world", () => {
+  it("fills exactly the box it is given, across chunks", () => {
+    const world = new VoxelWorld();
+    world.fill({ from: [30, 60, 31], to: [70, 66, 35] }, Material.brick);
+    let blocks = 0;
+    for (let y = 55; y < 70; y += 1) {
+      for (let z = 25; z < 40; z += 1) {
+        for (let x = 25; x < 75; x += 1) {
+          blocks += Number(world.materialAt(x, y, z) === Material.brick);
+        }
+      }
+    }
+    expect(blocks).toBe(40 * 6 * 4);
+    expect(world.materialAt(30, 60, 31)).toBe(Material.brick);
+    expect(world.materialAt(69, 65, 34)).toBe(Material.brick);
+    expect(world.materialAt(70, 65, 34)).toBe(Material.air);
+  });
+
+  it("knows which chunks have one material", () => {
+    const world = new VoxelWorld();
+    world.fill({ from: [0, 0, 0], to: [64, 32, 32] }, Material.soil);
+    world.fill({ from: [32, 0, 0], to: [33, 1, 1] }, Material.air);
+    expect(world.uniformMaterial(0, 0, 0)).toBe(Material.soil);
+    expect(world.uniformMaterial(1, 0, 0)).toBeNull();
+    expect(world.materialAt(33, 0, 0)).toBe(Material.soil);
+    expect(world.uniformMaterial(2, 0, 0)).toBe(Material.air);
+  });
+
+  it("is closed at the sides and beneath, and open above", () => {
+    const world = new VoxelWorld();
+    world.fill({ from: [-5, -5, -5], to: [WORLD_BLOCKS.x + 5, 1, WORLD_BLOCKS.z + 5] }, Material.soil);
+    expect(world.materialAt(0, 0, 0)).toBe(Material.soil);
+    expect(world.isSolidAt(-1, 50, 0)).toBe(true);
+    expect(world.isSolidAt(WORLD_BLOCKS.x, 50, 0)).toBe(true);
+    expect(world.isSolidAt(0, -1, 0)).toBe(true);
+    expect(world.isSolidAt(0, WORLD_BLOCKS.y, 0)).toBe(false);
+  });
+});

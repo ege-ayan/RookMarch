@@ -6,8 +6,8 @@ import { useCallback, useState } from "preact/hooks";
 import { invitedRoom, invitePath } from "./invite.ts";
 import { openRoom, quickPlay, roomAvailability } from "./lobby-api.ts";
 import { type Destination, DestinationKind, Menu } from "./menu/menu.tsx";
+import { GameScreen } from "./play/game-screen.tsx";
 import { Room } from "./room/room.tsx";
-import { ArenaCanvas } from "./scene/arena-canvas.tsx";
 
 type Visit = { code: string; name: string };
 
@@ -63,8 +63,7 @@ export function App(): JSX.Element {
   );
 
   return (
-    <>
-      <ArenaCanvas />
+    <GameScreen isPlaying={visit !== null}>
       {visit === null ? (
         <Menu
           invitedTo={invitedTo}
@@ -84,7 +83,7 @@ export function App(): JSX.Element {
           }}
         />
       )}
-    </>
+    </GameScreen>
   );
 }
 

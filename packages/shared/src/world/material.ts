@@ -1,0 +1,18 @@
+/** What a block is made of. Stored as one byte per block. */
+export const Material = {
+  air: 0,
+  /** Never breaks. Also what lies beyond the edges of the world. */
+  core: 1,
+  grass: 2,
+  soil: 3,
+  gravel: 4,
+  stone: 5,
+  brick: 6,
+  plaster: 7,
+  wood: 8,
+  roofTile: 9,
+  concrete: 10,
+  sandbag: 11,
+  foliage: 12,
+} as const;
+export type Material = (typeof Material)[keyof typeof Material];

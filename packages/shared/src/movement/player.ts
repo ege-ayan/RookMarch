@@ -1,0 +1,31 @@
+import type { Position } from "./collision.ts";
+
+/** Everything about a player's movement that carries over from one tick to the next. */
+export type PlayerState = {
+  feet: Position;
+  /** Metres per second. */
+  velocity: Position;
+  isGrounded: boolean;
+  isCrouched: boolean;
+};
+
+/** What a player asks for in one tick. */
+export type PlayerInput = {
+  /** 1 is forward, -1 is back. */
+  forward: number;
+  /** 1 is right, -1 is left. */
+  right: number;
+  /** Radians, turning left from facing -z. */
+  yaw: number;
+  jump: boolean;
+  sprint: boolean;
+  crouch: boolean;
+};
+
+export const PLAYER_HALF_WIDTH = 0.3;
+export const STANDING = { height: 1.8, eyes: 1.62 } as const;
+export const CROUCHED = { height: 1.2, eyes: 1.05 } as const;
+
+export function standingAt(feet: Position): PlayerState {
+  return { feet, velocity: [0, 0, 0], isGrounded: false, isCrouched: false };
+}

@@ -28,7 +28,7 @@ jobs:
           - name: Tests
             run: pnpm test
           - name: Browser tests
-            run: pnpm --filter @rookmarch/client exec playwright install --with-deps chromium && pnpm test:e2e
+            run: pnpm --filter @rookmarch/client exec playwright install --with-deps --no-shell chromium && pnpm test:e2e
     steps:
       # Actions are pinned to commit SHAs: a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

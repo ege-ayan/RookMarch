@@ -69,3 +69,16 @@ test("the browser remembers the name", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByLabel("Your name")).toHaveValue("Ege");
 });
+
+test("a player walks through the map", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Your name").fill("Ege");
+  await page.getByRole("button", { name: "Quick play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /^Room/ })).toBeHidden();
+  await page.keyboard.press("F3");
+  const position = page.getByText(/^at \d/);
+  await expect(position).toHaveText("at 83.0 14.0 128.0");
+  await page.keyboard.down("KeyW");
+  await expect(position).toHaveText(/^at (8[5-9]|9\d)\.\d 14\.0 128\.0$/);
+});
