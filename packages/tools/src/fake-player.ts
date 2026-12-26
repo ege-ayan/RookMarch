@@ -1,4 +1,4 @@
-import { PRIMARY_WEAPONS } from "@rookmarch/shared/combat/soldier";
+import { KITS, Kit } from "@rookmarch/shared/combat/kits";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
@@ -39,7 +39,7 @@ export class FakePlayer {
     const player = new FakePlayer(socket, seed);
     return new Promise((resolve, reject) => {
       socket.addEventListener("open", () => {
-        socket.send(encodeHello(`Fake ${seed}`, PRIMARY_WEAPONS[seed % PRIMARY_WEAPONS.length] ?? PRIMARY_WEAPONS[0]));
+        socket.send(encodeHello(`Fake ${seed}`, KITS[seed % KITS.length] ?? Kit.rifleman));
       });
       socket.addEventListener("message", ({ data }) => {
         if (data instanceof ArrayBuffer && player.#receive(new Uint8Array(data))) {
@@ -94,7 +94,8 @@ export class FakePlayer {
       case ServerMessageType.kill:
       case ServerMessageType.wreck:
       case ServerMessageType.burst:
-      case ServerMessageType.chunkDamage:
+      case ServerMessageType.blocks:
+      case ServerMessageType.chunkChanges:
       case ServerMessageType.chunkChecksum:
       case ServerMessageType.spawn:
       case ServerMessageType.roster:
@@ -148,6 +149,7 @@ export class FakePlayer {
       aim: false,
       reload: false,
       grenade: (seconds + this.#seed) % 15 < 0.5,
+      build: (seconds + this.#seed) % 25 < 0.1,
       // Gets into a vehicle that happens to be near, and out of it again.
       use: (seconds + this.#seed) % 12 < 0.1,
       slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,

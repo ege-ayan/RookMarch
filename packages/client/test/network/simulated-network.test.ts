@@ -1,13 +1,19 @@
 import { MatchRoom } from "@rookmarch/server/match/match-room";
-import { BOMB, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Kit } from "@rookmarch/shared/combat/kits";
+import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { buildVillage, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
-import { encodeChunkRequest, encodeCommands, encodeHello } from "@rookmarch/shared/protocol/client-message";
+import {
+  encodeChunkRequest,
+  encodeCommands,
+  encodeHello,
+  encodeLoadout,
+} from "@rookmarch/shared/protocol/client-message";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
-import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -64,6 +70,8 @@ class RemotePlayer {
   local: LocalPlayer | null = null;
   readonly world = village();
   bursts = 0;
+  /** How many blocks people have put up or taken away. */
+  built = 0;
   readonly ruins = new Ruins(this.world, {
     replaced: () => undefined,
     isAstray: (chunk) => {
@@ -86,7 +94,7 @@ class RemotePlayer {
   constructor(conditions: NetworkConditions, seed: number) {
     this.#up = new Wire(conditions, seed);
     this.#down = new Wire(conditions, seed + 1);
-    this.#up.send(encodeHello("Ege", Weapon.rifle), 0);
+    this.#up.send(encodeHello("Ege", Kit.rifleman), 0);
   }
 
   deliverTo(room: MatchRoom, now: number): void {
@@ -108,43 +116,66 @@ class RemotePlayer {
     for (const packet of this.#down.arrived(now)) {
       const message = decodeServerMessage(packet);
       if (message.type === ServerMessageType.welcome) {
-        this.local = new LocalPlayer(this.world, message.playerId, { feet: message.feet, primary: Weapon.rifle });
+        this.local = new LocalPlayer(this.world, message.playerId, { feet: message.feet, outfit: message.outfit });
       } else if (message.type === ServerMessageType.snapshot) {
         if (this.local !== null) {
           this.local.hulls = hullsAsSent(message.vehicles);
           this.local.reconcile(message.lastCommand, message.self);
         }
-        this.others.heard(message.tick, { ...message.vehicles, poses: message.others }, now);
-      } else if (message.type === ServerMessageType.burst) {
-        this.bursts += 1;
-        this.ruins.burst(message);
-      } else if (message.type === ServerMessageType.chunkDamage) {
-        this.ruins.replace(message);
-      } else if (message.type === ServerMessageType.chunkChecksum) {
-        this.ruins.check(message);
+        this.others.heard(message.tick, { ...message.vehicles, poses: message.others, crates: message.crates }, now);
+      } else {
+        this.#change(message);
       }
+    }
+  }
+
+  /** Takes in what is said of the world's blocks. */
+  #change(message: ServerMessage): void {
+    if (message.type === ServerMessageType.burst) {
+      this.bursts += 1;
+      this.ruins.burst(message);
+    } else if (message.type === ServerMessageType.blocks) {
+      this.built += message.blocks.length;
+      this.ruins.build(message.blocks);
+    } else if (message.type === ServerMessageType.chunkChanges) {
+      this.ruins.replace(message);
+    } else if (message.type === ServerMessageType.chunkChecksum) {
+      this.ruins.check(message);
     }
   }
 }
 
-/** Someone of whom only the shots matter: fires rockets all over the village. */
+const REARMING_TICKS = 400;
+
+/** Someone of whom only the noise matters: fires rockets all over the village, or puts up sandbags in it. */
 class Rocketeer {
   readonly #connection = { send: () => undefined, close: () => undefined };
   readonly #seed: number;
+  readonly #kit: Kit;
   #sequence = 0;
 
   constructor(room: MatchRoom, seed: number) {
     this.#seed = seed;
-    room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`, Weapon.rifle));
+    this.#kit = seed % 7 === 0 ? Kit.support : Kit.antiTank;
+    room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`, this.#kit));
   }
 
   play(room: MatchRoom, tick: number): void {
     this.#sequence += 1;
+    if (tick % REARMING_TICKS === 0) {
+      // Whoever changes their kit at their base gets new rockets.
+      room.receive(this.#connection, encodeLoadout(Kit.rifleman));
+      room.receive(this.#connection, encodeLoadout(this.#kit));
+    }
     const eastOrWest = this.#seed % 2 === 0 ? -Math.PI / 2 : Math.PI / 2;
     const yaw = eastOrWest + Math.sin(tick * 0.013 + this.#seed) * 0.7;
     const pitch = Math.sin(tick * 0.031 + this.#seed * 2) * 0.12;
     const input = { ...still, yaw, pitch, slot: Slot.second, fire: tick % 2 === 0, grenade: tick % 40 < 2 };
-    room.receive(this.#connection, encodeCommands({ seenTick: tick, commands: [{ sequence: this.#sequence, input }] }));
+    const build = tick % 90 < 2;
+    room.receive(
+      this.#connection,
+      encodeCommands({ seenTick: tick, commands: [{ sequence: this.#sequence, input: { ...input, build } }] }),
+    );
   }
 }
 
@@ -164,6 +195,7 @@ function restless(now: number): PlayerInput {
     reload: seconds % 17 < 0.1,
     use: false,
     grenade: seconds % 9 < 0.4,
+    build: seconds % 6 < 0.1,
     slot: seconds % 23 < 0.1 ? Slot.second : Slot.first,
   };
 }
@@ -266,8 +298,8 @@ describe("a match over a bad network", () => {
     // Sprinting downwards while standing up is quick, but nowhere near a jump of the view.
     expect(eyes.fastest).toBeLessThan(20);
     expect(eyes.frozenFrames / eyes.frames).toBeLessThan(0.1);
-    // Another player may skip a little when packets are held up, but less than a metre.
-    expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1);
+    // Another player may skip a little when two packets in a row are held up.
+    expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1.3);
     expect(seen.frames).toBeGreaterThan(8000);
     expect(seen.frozenFrames / seen.frames).toBeLessThan(0.3);
   });
@@ -345,12 +377,13 @@ describe("a match over a bad network", () => {
     shatter(astray.world, [128, 14, 128], BOMB.blast.power);
     pass(1500, rocketeers);
     // Until nothing is in the air any more, and every damaged chunk has been compared.
-    pass(600 + world.damagedChunks.length * 15, []);
+    pass(600 + world.changedChunks.length * 15, []);
     expect(early.bursts).toBeGreaterThanOrEqual(200);
     expect(late.bursts).toBeLessThan(early.bursts);
+    expect(early.built).toBeGreaterThan(50);
     for (const player of watchers) {
-      expect(player.world.damagedChunks.toSorted(byNumber)).toEqual(world.damagedChunks.toSorted(byNumber));
-      for (const chunk of world.damagedChunks) {
+      expect(player.world.changedChunks.toSorted(byNumber)).toEqual(world.changedChunks.toSorted(byNumber));
+      for (const chunk of world.changedChunks) {
         expect(player.world.checksum(chunk)).toBe(world.checksum(chunk));
       }
     }

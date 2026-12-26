@@ -1,17 +1,17 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { type Breach, shatter } from "@rookmarch/shared/destruction/shatter";
-import type { ChunkDamage } from "@rookmarch/shared/protocol/chunk-damage";
+import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import type { BurstNews, ChunkChecksum } from "@rookmarch/shared/protocol/server-message";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 export type RuinsEvents = {
   /** These chunks were replaced as a whole. */
   replaced: (chunks: readonly number[]) => void;
-  /** The server must say again what this chunk has lost. */
+  /** The server must say again how this chunk has changed. */
   isAstray: (chunk: number) => void;
 };
 
-/** Breaks this computer's world exactly as the server's breaks. Needs all news in the order they were sent. */
+/** Changes this computer's world exactly as the server's changes. Needs all news in the order they were sent. */
 export class Ruins {
   readonly #world: VoxelWorld;
   readonly #events: RuinsEvents;
@@ -36,8 +36,14 @@ export class Ruins {
     return shatter(this.#world, place, ARSENAL[weapon].blast?.power ?? 0);
   }
 
-  replace({ chunk, runs }: ChunkDamage): void {
-    this.#world.setDamage(chunk, runs);
+  build(blocks: readonly Block[]): void {
+    for (const block of blocks) {
+      this.#world.setBlock(block);
+    }
+  }
+
+  replace({ chunk, changes }: ChunkChanges): void {
+    this.#world.setChanges(chunk, changes);
     this.#events.replaced([chunk]);
   }
 

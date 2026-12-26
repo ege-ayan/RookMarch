@@ -1,4 +1,4 @@
-import type { PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
+import { Kit, MOST_SNIPERS } from "@rookmarch/shared/combat/kits";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import {
@@ -9,9 +9,10 @@ import {
 } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
+  encodeBlocks,
   encodeBurst,
+  encodeChunkChanges,
   encodeChunkChecksum,
-  encodeChunkDamage,
   encodeHit,
   encodeHurt,
   encodeKill,
@@ -85,7 +86,11 @@ export class MatchRoom {
       },
       burst: (news, breach) => {
         this.#sendTo(() => true, encodeBurst(news));
-        this.#squad?.broken(breach);
+        this.#squad?.changed([...breach.broken, ...breach.fallen]);
+      },
+      built: (blocks) => {
+        this.#sendTo(() => true, encodeBlocks(blocks));
+        this.#squad?.changed(blocks);
       },
       respawned: (playerId, { yaw }) => {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
@@ -153,7 +158,7 @@ export class MatchRoom {
   #handle(connection: Connection, message: ClientMessage): void {
     switch (message.type) {
       case ClientMessageType.hello:
-        this.#join(connection, message.name, message.primary);
+        this.#join(connection, message.name, message.kit);
         break;
       case ClientMessageType.outdatedHello:
         this.#dismiss(connection, CloseCode.outdatedClient);
@@ -168,12 +173,12 @@ export class MatchRoom {
         this.#sendDamage(connection, message.chunk);
         break;
       case ClientMessageType.loadout:
-        this.#players.get(connection)?.fighter.choose(message.primary);
+        this.#equip(connection, message.kit);
         break;
     }
   }
 
-  #join(connection: Connection, typedName: string, primary: PrimaryWeapon): void {
+  #join(connection: Connection, typedName: string, wanted: Kit): void {
     const name = parsePlayerName(typedName);
     if (name === null || this.#players.has(connection)) {
       this.#dismiss(connection, CloseCode.malformedPacket);
@@ -187,15 +192,32 @@ export class MatchRoom {
     if (this.#sizeOf(team) + (this.#squad?.sizeOf(team) ?? 0) >= TEAM_SIZE) {
       this.#squad?.dismiss(team);
     }
-    const { fighter, spawn } = this.#battle.enlist(this.#freeId(), team, primary);
+    const outfit = { team, kit: this.#kitFor(team, wanted) };
+    const { fighter, spawn } = this.#battle.enlist(this.#freeId(), outfit);
     this.#players.set(connection, { name, fighter });
-    connection.send(encodeWelcome({ playerId: fighter.id, tick: this.#battle.tick, ...spawn }));
-    for (const chunk of this.#world.damagedChunks) {
+    connection.send(encodeWelcome({ playerId: fighter.id, tick: this.#battle.tick, outfit, ...spawn }));
+    for (const chunk of this.#world.changedChunks) {
       this.#sendDamage(connection, chunk);
     }
     this.#fillUp();
     this.#sendRoster();
     this.#sendStandings();
+  }
+
+  #equip(connection: Connection, wanted: Kit): void {
+    const fighter = this.#players.get(connection)?.fighter;
+    if (fighter !== undefined && fighter.kit !== wanted) {
+      fighter.choose(this.#kitFor(fighter.team, wanted));
+      this.#sendRoster();
+    }
+  }
+
+  /** What someone gets who wants this kit. Too many snipers would leave nobody to fight beside. */
+  #kitFor(team: Team, wanted: Kit): Kit {
+    const snipers = Array.from(this.#players.values()).filter(
+      ({ fighter }) => fighter.team === team && fighter.kit === Kit.sniper,
+    );
+    return wanted === Kit.sniper && snipers.length >= MOST_SNIPERS ? Kit.boltRifleman : wanted;
   }
 
   /** Lets bots take every place that is free while there is someone to play with. */
@@ -247,32 +269,35 @@ export class MatchRoom {
   }
 
   #sendDamage(connection: Connection, chunk: number): void {
-    connection.send(encodeChunkDamage({ chunk, runs: this.#world.damageTo(chunk) }));
+    connection.send(encodeChunkChanges({ chunk, changes: this.#world.changesTo(chunk) }));
   }
 
   #sendChecksum(): void {
-    const { damagedChunks } = this.#world;
-    const chunk = damagedChunks[(this.#battle.tick / TICKS_PER_CHECKSUM) % damagedChunks.length];
+    const { changedChunks } = this.#world;
+    const chunk = changedChunks[(this.#battle.tick / TICKS_PER_CHECKSUM) % changedChunks.length];
     if (chunk !== undefined) {
       this.#sendTo(() => true, encodeChunkChecksum({ chunk, checksum: this.#world.checksum(chunk) }));
     }
   }
 
   #sendSnapshots(): void {
-    const { tick, poses, vehicles } = this.#battle;
+    const { tick, poses, vehicles, crates } = this.#battle;
+    const teams = new Map(this.#battle.fighters.map(({ id, team }) => [id, team]));
     for (const [connection, { fighter }] of this.#players) {
-      const { id, commands, health, respawnTicks } = fighter;
+      const { id, team, commands, health, respawnTicks, sandbags } = fighter;
       const self = this.#battle.actorOf(fighter);
-      const others = poses.filter((pose) => pose.id !== id);
-      connection.send(
-        encodeSnapshot({ tick, lastCommand: commands.lastCommand, self, health, respawnTicks, others, vehicles }),
-      );
+      const others = poses
+        .filter((pose) => pose.id !== id)
+        // Nobody is told that they or their friends are marked.
+        .map((pose) => ({ ...pose, isMarked: pose.isMarked && teams.get(pose.id) !== team }));
+      const own = { lastCommand: commands.lastCommand, self, health, respawnTicks, sandbags };
+      connection.send(encodeSnapshot({ tick, ...own, others, vehicles, crates }));
     }
   }
 
   #sendRoster(): void {
     const entries = (members: Iterable<Player>, isBot: boolean): RosterEntry[] =>
-      Array.from(members, ({ name, fighter: { id, team } }) => ({ id, name, team, isBot }));
+      Array.from(members, ({ name, fighter: { id, team, kit } }) => ({ id, name, team, kit, isBot }));
     const roster = [...entries(this.#players.values(), false), ...entries(this.#squad?.bots ?? [], true)];
     this.#sendTo(() => true, encodeRoster(roster));
   }

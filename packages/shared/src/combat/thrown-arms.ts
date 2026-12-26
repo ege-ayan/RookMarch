@@ -1,0 +1,45 @@
+import { TICKS_PER_SECOND } from "../rules.ts";
+import type { Firearm } from "./firearm.ts";
+
+/** What all things have in common that are thrown by hand. The kits tell how many of them a soldier has. */
+const THROWN = {
+  magazine: 1,
+  ticksPerShot: 0,
+  reloadTicks: 0,
+  isAutomatic: false,
+  loadsItself: false,
+  bounces: true,
+  spread: { aimed: 0, hip: 0 },
+  force: null,
+  blast: null,
+  planeDamage: 0,
+  fuseMetres: 0,
+  spares: null,
+  needsRest: false,
+  hasScope: false,
+  pellets: 1,
+  isBlade: false,
+} as const;
+
+/** Bursts into splinters. */
+export const GRENADE = {
+  ...THROWN,
+  muzzleSpeed: 17,
+  lifetimeTicks: TICKS_PER_SECOND * 3.5,
+  blast: { damage: 150, metres: 7, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 60, power: 2 },
+  planeDamage: 80,
+} as const satisfies Firearm;
+
+/** Hides whoever is behind its cloud. */
+export const SMOKE_GRENADE = {
+  ...THROWN,
+  muzzleSpeed: 17,
+  lifetimeTicks: TICKS_PER_SECOND * 1.8,
+} as const satisfies Firearm;
+
+/** Is set down rather than thrown, and stands open where it comes to rest. */
+export const AMMO_BOX = {
+  ...THROWN,
+  muzzleSpeed: 4,
+  lifetimeTicks: TICKS_PER_SECOND,
+} as const satisfies Firearm;

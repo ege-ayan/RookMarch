@@ -1,7 +1,7 @@
 # Rookmarch: Game and Technical Plan
 
 An online 12v12 WW2 team shooter with a voxel, pixelated look that runs in the browser.
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 ## 1. Settled decisions
 
@@ -28,9 +28,9 @@ Last updated: 26 December 2026
    - **Quick play:** joins a public room with a free slot, or opens a new one.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
-3. They pick a class and a spawn point and join the fight. Until M8 they pick only their weapon (2.6) and start at the base.
+3. They pick a class (2.4) and join the fight at the base. Choosing where to start comes with the larger maps (6.1).
 4. The first team to 150 points wins, or the leading team after 15 minutes. At 150 points each the fight goes on until one team leads; after 15 minutes equal points are a draw.
-5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; there is one map until M8.
+5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; there is one map until M11.
 6. When the last person leaves, the match starts over for whoever comes next.
 
 Whoever creates a room can make it private: quick play never picks it, and only the code or link leads in. They also choose whether bots fill the teams (4.6). Every weapon and vehicle is available to everyone from the start.
@@ -60,13 +60,26 @@ Aircraft fly at 32-72 m/s and turn at about 60°/s, so dogfights fit. An aircraf
 
 ### 2.4 Classes
 
-| Class | Primary | Equipment | Role |
-|---|---|---|---|
-| Assault | Submachine gun | 2 smoke grenades | Indoors, close range |
-| Rifleman | Semi-automatic or bolt-action rifle | 2 frag grenades | Medium range |
-| Support | Machine gun | Ammo box, sandbags | Suppression, building cover |
-| Anti-tank | Pistol, carbine | Rocket launcher or anti-tank rifle | Hunting vehicles |
-| Sniper | Scoped rifle | Marking through the scope | Long range, at most 2 per team |
+Every class is a fixed set that is balanced as a whole. Nobody puts together their own.
+
+| Class | First weapon (1) | Second weapon (2) | Thrown (G) | Role |
+|---|---|---|---|---|
+| Rifleman | Semi-automatic or bolt-action rifle | Spade | 2 frag grenades | Medium range |
+| Shock trooper | Submachine gun | Pistol | 2 smoke grenades | Indoors, close range |
+| Shotgunner | Shotgun | Combat knife | 1 frag grenade | Storming rooms and trenches |
+| Support | Machine gun | Pistol | Ammo box | Suppression, supplies, building cover |
+| Anti-tank | Pistol | Rocket launcher with 5 rockets | - | Hunting vehicles |
+| Sniper | Scoped rifle | None | - | Long range, at most 2 people per team |
+
+- **Choosing:** beside the Play button, remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life. A third sniper of a team gets the bolt-action rifle without the scope.
+- **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
+- **MG 42:** steady only for someone who aims and crouches.
+- **Blades:** the spade kills with two blows and the knife with one from up close; neither needs ammunition.
+- **Ammo box:** stands for 90 seconds and serves its team 10 times with rockets and grenades. Bullets never run out.
+- **Sandbags (F):** Support puts up 2 walls per life, 1.5 m wide and 1 m high: whoever crouches behind one shoots over it. Explosions break them. Nobody builds where vehicles and soldiers start.
+- **Smoke:** hides for 14 seconds, from bots too.
+- **Marking:** an enemy near the cross hairs of a scope is marked for the sniper's whole team for 4 seconds.
+- **Bots** play every class but the sniper.
 
 ### 2.5 Weapons
 
@@ -78,7 +91,9 @@ Aircraft fly at 32-72 m/s and turn at about 60°/s, so dogfights fit. An aircraf
 | Machine gun | BAR M1918A2 | MG 42 | DP-27 |
 | Anti-tank | Bazooka | Panzerschreck | PTRS-41 + RPG-43 grenade |
 | Scoped | M1903A4 | Kar98k ZF | Mosin PU |
-| Pistol | M1911 | Walther P38 | TT-33 |
+| Shotgun | M1897 Trench Gun | M30 Drilling | IZh-54 |
+| Pistol | M1911 | Luger P08 | TT-33 |
+| Blade | Trench knife, spade | Combat knife, spade | Combat knife, spade |
 | Grenade | Mk 2 | Stielhandgranate | F-1 |
 
 **Starting balance.** Players have 100 health. Multipliers: head x2, chest x1, stomach x0.9, limbs x0.75. TTK is the time from the first hit to the kill (close range, chest).
@@ -114,7 +129,6 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 - **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear. A tank shell does 250, 350 and 500. Bullets do nothing.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds. The next tank stands at the base 90 seconds after the loss. A tank left alone for 60 seconds goes back there.
-- **Until classes arrive in M8:** everyone carries a weapon of their choice (1), the rocket launcher (2) and 2 grenades per life, and the launcher reloads without limit. The choice is between the rifle, the submachine gun and the light machine gun. It is made beside the Play button and remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life.
 - **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 2 m and hurts up to 7 m away.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
 - **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
@@ -122,7 +136,7 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 - **Bailing out:** E leaves the aircraft under a parachute, but only over the ground area. The aircraft crashes. The next one stands at the base after 60 seconds.
 - **Aircraft weapons:** four machine guns that fire as one, and 2 bombs with Space that take 20 seconds to reload. A bomb kills people within a few metres, and takes most of a tank's health with a direct hit and up to half of it beside it.
 - **Aircraft health:** 400. A flak shell does 45 and bursts within 1.5 m of its target, a machine gun bullet of a fighter 16. Small arms do a little and a tank shell destroys it. Whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. The pilot dies with it.
-- **Flak guns:** one player, in a pit of sandbags. The gunner stands in the open and can be shot. The gun itself cannot be destroyed until there are classes to repair it (M8).
+- **Flak guns:** one player, in a pit of sandbags. The gunner stands in the open and can be shot. The gun itself cannot be destroyed until M10 decides who repairs it.
 - **Not handled:** aircraft fly through each other.
 
 After v1: Tiger I, IS-2, M26 Pershing, Ju 87 Stuka, Il-2, P-47, half-tracks, the United Kingdom, Italy and Japan.
@@ -307,8 +321,8 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M8 the only map is the village in `packages/shared/src/maps`, built in code.
-- **Audio:** until M8 the browser synthesises the sounds. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
+- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M11 the only map is the village in `packages/shared/src/maps`, built in code.
+- **Audio:** until M11 the browser synthesises the sounds. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 
 ## 6. Roadmap
 
@@ -324,12 +338,48 @@ Ordered by risk: first the parts that could sink the game (networking, destructi
 | **M5 Air** | Flight model, machine guns, bombs, outer terrain, anti-air guns | A new player flies without crashing on the first try |
 | **M6 Destruction** | Explosions that breach blocks, grenades, chunk synchronisation, late joining | Every client has the same checksums after 200 explosions |
 | **M7 Full match** | Score, scoreboard, match flow, bots, submachine gun and machine gun | **First full match** with friends |
-| **M8 Content** | 3 factions, all weapons and vehicles, light vehicles, 5 classes, 3 maps, recorded audio | The v1 list in section 2 is complete |
-| **M9 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
+| **M8 Classes** | Classes and their weapons for the Allies and the Axis, equipment, no running and gunning | Every class of 2.4 has its place in a match among bots |
+| **M9 Movement and feel** | Part A of 6.1 | A round on foot feels right to the owner |
+| **M10 Vehicles** | Part B of 6.1 | Every vehicle type has a use and a counter |
+| **M11 Maps and factions** | Part C of 6.1, the Comintern, 3 maps, recorded audio | The v1 list in section 2 is complete |
+| **M12 Co-op** | Part D of 6.1 | Friends finish a mission and a night of zombies together |
+| **M13 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
 
 Vehicles come before destruction and full matches because they are what sets the game apart. Shooting comes before them because tank guns, aircraft guns and rockets all build on bullets, damage and respawning.
 
 After M3 we stop and play for a few minutes. Bad gunplay is fixed before vehicles build on it.
+
+### 6.1 The owner's notes after playing M7
+
+Taken down on 2026-12-27. Each part is planned when its milestone starts.
+
+**A. Movement and feel (M9)**
+- Ladders that are climbed straight up, and buildings designed around them.
+- A small vault onto and over things of about chest height.
+- Falling hurts: nothing up to 3 m, half the health at 6 m, death from 9 m.
+- Climbing onto tanks and standing on them.
+- Tanks collide properly. Whoever dies on or against one does not get thrown about.
+- Propellers look like a smooth, fast disc instead of a flickering animation.
+- No more bursts of distorted sound.
+- Friendly fire as a setting of the room.
+- Better bots.
+
+**B. Vehicles (M10)**
+- Aircraft collide with each other and with the world.
+- Aircraft kinds: interceptor, fighter, dive bomber. Strafing, diving and ramming on purpose: the automatic minimum height goes. A parachute opens by itself at a certain low height.
+- Fuel limits a flight: longest for interceptors, shorter for dive bombers and strafing fighters.
+- Tank kinds: medium, heavy, and an anti-aircraft tank or infantry fighting vehicle. The match opens with a tank brigade.
+- Every second round of the anti-aircraft tank is a neon green tracer.
+- Fixed machine guns at chosen places that cannot be raised far, so that they are no weapon against aircraft. Flak cannons at chosen places, and flak tanks as vehicles on maps with many aircraft.
+- Abandoned enemy tanks and gun positions can be taken over. A crew that gets out can blow up its tank.
+
+**C. Maps (M11)**
+- Much larger and much more detailed maps. The world is 256 x 256 m today; its size decides memory, download, bots' routes and server time. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md).
+- Separate places where tanks and aircraft start, from which they come into the battle.
+
+**D. Co-op (M12)**
+- Campaign missions against bots, in the manner of Ravenfield.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md).
 
 ## 7. Risks
 

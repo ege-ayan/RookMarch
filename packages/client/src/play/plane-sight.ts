@@ -1,5 +1,5 @@
-import { BOMB } from "@rookmarch/shared/combat/arsenal";
 import { flown } from "@rookmarch/shared/combat/bullet";
+import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";

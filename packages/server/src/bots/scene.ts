@@ -22,6 +22,8 @@ export type Scene = {
   hotspots: readonly FlatPlace[];
   people: readonly Person[];
   vehicles: VehiclePoses;
+  /** Whether smoke hides two places from each other. */
+  isSmokeBetween: (from: Position, to: Position) => boolean;
 };
 
 /** Where to shoot at someone. */
@@ -29,9 +31,13 @@ export function chestOf({ feet: [x, y, z], isCrouched }: Pick<Person, "feet" | "
   return [x, y + (isCrouched ? CROUCHED : STANDING).height * 0.6, z];
 }
 
-/** Whether no block lies between two places. Leaves hide what is behind them. */
-export function isInSight(world: VoxelWorld, from: Position, to: Position): boolean {
-  return firstBlock(world, from, to) === null;
+/** Whether neither smoke nor a block lies between two places. Leaves hide what is behind them. */
+export function isInSight(
+  { world, isSmokeBetween }: Pick<Scene, "world" | "isSmokeBetween">,
+  from: Position,
+  to: Position,
+): boolean {
+  return !isSmokeBetween(from, to) && firstBlock(world, from, to) === null;
 }
 
 export function metresBetween(one: Position, other: Position): number {

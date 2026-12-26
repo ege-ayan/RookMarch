@@ -1,11 +1,13 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { PlanePose } from "@rookmarch/shared/protocol/poses";
+import type { CratePose, PlanePose } from "@rookmarch/shared/protocol/poses";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { blockMaterial } from "./chunks/block-material.ts";
 import { ChunksView } from "./chunks/chunks-view.ts";
+import { CratesView } from "./crates/crates-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
+import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import type { Haze } from "./finish.ts";
 import { FlaksView, type ShownFlak } from "./flaks/flaks-view.ts";
 import { hideBeyond } from "./hide-beyond.ts";
@@ -24,7 +26,7 @@ const HAZE_TOP = { from: 24, to: 52 } as const;
 const FARTHEST_METRES = HAZE_METRES.ofPlanes[1] + 10;
 
 /** Upright degrees that are seen. 50 is about 80 across on a wide screen. */
-const FIELD_OF_VIEW = { free: 50, aimed: 32, sprinting: 55 } as const;
+const FIELD_OF_VIEW = { free: 50, aimed: 32, inScope: 11, sprinting: 55 } as const;
 
 /**
  * Where a frame is seen from. Angles are in radians: `yaw` turns left from -z, `pitch` looks up.
@@ -39,6 +41,8 @@ export type Frame = {
   tanks: readonly ShownTank[];
   planes: readonly PlanePose[];
   flaks: readonly ShownFlak[];
+  crates: readonly CratePose[];
+  smoke: readonly SmokeCloud[];
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
   weapon: Handling | null;
@@ -71,6 +75,8 @@ export class WorldView {
   readonly #outskirts: OutskirtsView;
   readonly #clouds = new CloudsView(this.#skyHaze);
   readonly #effects = new EffectsView(this.#skyHaze);
+  readonly #smoke = new SmokeView(this.#skyHaze);
+  readonly #crates = new CratesView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
   readonly #resizes: ResizeObserver;
   #renderHeight: number;
@@ -87,6 +93,7 @@ export class WorldView {
     this.#outskirts = new OutskirtsView(world, this.#haze);
     this.#scene.add(this.#chunks.group, this.#outskirts.group, this.#clouds.mesh, this.#effects.mesh);
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#flaks.group);
+    this.#scene.add(this.#crates.group, this.#smoke.mesh);
     this.#foreground.add(this.#weapon.group);
     this.#camera.rotation.order = "YXZ";
     this.#resizes = new ResizeObserver(() => {
@@ -100,6 +107,16 @@ export class WorldView {
   get zoom(): number {
     const halfHeightAt = (degrees: number): number => Math.tan(MathUtils.degToRad(degrees) / 2);
     return halfHeightAt(FIELD_OF_VIEW.free) / halfHeightAt(this.#camera.fov);
+  }
+
+  /** Whether the player looks through a telescope. */
+  get isInScope(): boolean {
+    return this.#weapon.isInScope;
+  }
+
+  /** How far from the middle of the picture something lies that is `radians` away from it, in shares of its height. */
+  offMiddle(radians: number): number {
+    return Math.tan(radians) / (2 * Math.tan(MathUtils.degToRad(this.#camera.fov) / 2));
   }
 
   /** Settles once the whole world is shown. */
@@ -126,24 +143,24 @@ export class WorldView {
     this.#weapon.fire();
   }
 
+  /** Lets a soldier strike with the blade in their hands. */
+  strike(soldierId: number): void {
+    this.#soldiers.strike(soldierId);
+  }
+
   /** Lets the main gun of a tank kick. */
   fireTank(tankId: number): void {
     this.#tanks.fire(tankId);
   }
 
-  draw({ viewpoint, soldiers, tanks, planes, flaks, bullets, weapon, seconds }: Frame): FrameCost {
-    const { eyes, yaw, pitch } = viewpoint;
-    this.#chunks.refresh();
-    this.#soldiers.show(soldiers, seconds);
-    this.#tanks.show(tanks, seconds);
-    this.#planes.show(planes, seconds);
-    this.#flaks.show(flaks);
-    this.#effects.show(bullets, seconds);
-    this.#weapon.show(weapon, seconds);
+  draw(frame: Frame): FrameCost {
+    const { eyes, yaw, pitch } = frame.viewpoint;
+    this.#show(frame);
     this.#camera.position.set(...eyes);
     this.#camera.rotation.set(pitch, yaw, 0);
+    const aimed = this.#weapon.hasScope ? FIELD_OF_VIEW.inScope : FIELD_OF_VIEW.aimed;
     const unaimed = MathUtils.lerp(FIELD_OF_VIEW.free, FIELD_OF_VIEW.sprinting, this.#weapon.sprint);
-    this.#camera.fov = viewpoint.degrees ?? MathUtils.lerp(unaimed, FIELD_OF_VIEW.aimed, this.#weapon.aim);
+    this.#camera.fov = frame.viewpoint.degrees ?? MathUtils.lerp(unaimed, aimed, this.#weapon.aim);
     this.#camera.updateProjectionMatrix();
     this.#weapon.follow(this.#camera);
     this.#clear(eyes);
@@ -167,6 +184,8 @@ export class WorldView {
     this.#resizes.disconnect();
     this.#weapon.dispose();
     this.#effects.dispose();
+    this.#smoke.dispose();
+    this.#crates.dispose();
     this.#tanks.dispose();
     this.#planes.dispose();
     this.#flaks.dispose();
@@ -175,6 +194,18 @@ export class WorldView {
     this.#soldiers.dispose();
     this.#chunks.dispose();
     this.#renderer.dispose();
+  }
+
+  #show({ soldiers, tanks, planes, flaks, crates, smoke, bullets, weapon, seconds }: Frame): void {
+    this.#chunks.refresh();
+    this.#soldiers.show(soldiers, seconds);
+    this.#tanks.show(tanks, seconds);
+    this.#planes.show(planes, seconds);
+    this.#flaks.show(flaks);
+    this.#crates.show(crates);
+    this.#smoke.show(smoke);
+    this.#effects.show(bullets, seconds);
+    this.#weapon.show(weapon, seconds);
   }
 
   /** Sets the haze for whoever sees from there, and leaves out what it hides. */

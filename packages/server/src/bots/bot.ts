@@ -1,7 +1,8 @@
-import { ARSENAL, GRENADE, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { GRAVITY } from "@rookmarch/shared/combat/bullet";
 import { LIFT } from "@rookmarch/shared/combat/grenade";
-import { eyesOf, heldFirearm, idle, type PrimaryWeapon, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
+import { gearOf, Kit } from "@rookmarch/shared/combat/kits";
+import { eyesOf, heldFirearm, idle, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
@@ -21,11 +22,15 @@ import { keysTowards, Walker } from "./walker.ts";
 /** Everyone looks around this often, each in their own tick. */
 const LOOK_TICKS = 8;
 
-/** How far each weapon likes to be from its target, in metres. */
-const REACH: Readonly<Record<PrimaryWeapon, number>> = {
-  [Weapon.rifle]: 45,
-  [Weapon.submachineGun]: 12,
-  [Weapon.lightMachineGun]: 50,
+/** How far each kit likes to be from its target, in metres. */
+const REACH: Readonly<Record<Kit, number>> = {
+  [Kit.rifleman]: 45,
+  [Kit.boltRifleman]: 60,
+  [Kit.shockTrooper]: 12,
+  [Kit.shotgunner]: 6,
+  [Kit.support]: 50,
+  [Kit.antiTank]: 14,
+  [Kit.sniper]: 80,
 };
 /** From here on a bot looks through its sights. */
 const SIGHTS_METRES = 12;
@@ -38,6 +43,8 @@ const ROCKET_RADIANS = 0.03;
 
 const THROW_METRES = { least: 11, most: 25 } as const;
 const THROW_CHANCE = 0.3;
+/** A box of ammunition is set down this far ahead. */
+const BOX_METRES = 1.2;
 /** A throw that has not worked out by then is let go anyway. */
 const THROW_LIMIT_TICKS = TICKS_PER_SECOND * 1.5;
 
@@ -47,6 +54,9 @@ const ARRIVAL_STEPS = 3;
 const CHASE_CHANCE = 0.35;
 /** A bot holds the place it came to for so long, which also makes for calmer matches. */
 const REST_SECONDS = { least: 3, spread: 9 } as const;
+
+/** Something that is to land at a place, planned at the tick `since`. */
+type Throw = { weapon: ThrownWeapon; place: Position; since: number };
 
 /** Keys that a plan presses. The rest stay up. */
 type Keys = Partial<Omit<PlayerInput, "yaw" | "pitch">>;
@@ -69,7 +79,7 @@ export class Bot {
   #restsUntil = 0;
   #glance: Look = { yaw: 0, pitch: 0 };
   #strafe: { side: -1 | 1; until: number } = { side: 1, until: 0 };
-  #throw: { place: Position; since: number } | null = null;
+  #throw: Throw | null = null;
 
   constructor(name: string, fighter: Fighter, random: Random) {
     const skill = random();
@@ -137,10 +147,19 @@ export class Bot {
       return this.#throwAt(this.#throw, eyes, scene.tick);
     }
     const { target, tank } = this.#attention;
-    if (tank !== null && this.#prefersTank(target, eyes)) {
-      return this.#hunt(tank, eyes, scene);
+    const launcher = this.#launcher;
+    if (tank !== null && launcher !== null && this.#prefersTank(target, eyes)) {
+      return this.#hunt(launcher, tank, eyes, scene);
     }
     return target?.isVisible === true ? this.#fight(target, eyes, scene) : this.#advance(scene, eyes);
+  }
+
+  /** What it can shoot at tanks with, null without any rockets. */
+  get #launcher(): Weapon | null {
+    const { outfit, second } = this.fighter.soldier.arms;
+    const weapon = gearOf(outfit).second;
+    const hasRocket = second.rounds > 0 || second.reloadTicks > 0;
+    return weapon !== null && ARSENAL[weapon].blast !== null && hasRocket ? weapon : null;
   }
 
   /** A rocket is for tanks, unless someone stands right in front. */
@@ -149,11 +168,11 @@ export class Bot {
     return !isPressed;
   }
 
-  #hunt(tank: TankPose, eyes: Position, scene: Scene): Keys {
+  #hunt(launcher: Weapon, tank: TankPose, eyes: Position, scene: Scene): Keys {
     const { arms } = this.fighter.soldier;
-    const wanted = lookToHit(Weapon.launcher, eyes, middleOf(tank), [0, 0, 0]);
+    const wanted = lookToHit(launcher, eyes, middleOf(tank), [0, 0, 0]);
     this.#aim.turnTo(wanted, TICKS_PER_SECOND);
-    const isReady = arms.holdsLauncher && arms.drawTicks === 0 && arms.launcher.rounds > 0;
+    const isReady = arms.holdsSecond && arms.drawTicks === 0 && arms.second.rounds > 0;
     const fire = isReady && this.#aim.isWithin(wanted, ROCKET_RADIANS) && scene.tick % 2 === 0;
     return { slot: Slot.second, aim: true, fire, ...this.#sidestep(scene) };
   }
@@ -163,15 +182,22 @@ export class Bot {
     const chest = chestOf(person);
     const metres = metresBetween(eyes, chest);
     const practice = scene.tick - since;
-    const wanted = lookToHit(arms.primary, eyes, chest, person.velocity);
+    const weapon = gearOf(arms.outfit).first;
+    const wanted = lookToHit(weapon, eyes, chest, person.velocity);
     this.#aim.turnTo(wanted, practice);
     const isOnTarget =
       practice >= this.#reactionTicks && this.#aim.isWithin(wanted, Math.max(GOOD_ENOUGH, MISS_METRES / metres));
-    const isReady = !arms.holdsLauncher && arms.drawTicks === 0;
+    const isReady = !arms.holdsSecond && arms.drawTicks === 0;
     const aim = metres > SIGHTS_METRES;
-    const fire = isReady && isOnTarget && this.#trigger.pull(arms.primary, metres, scene.tick);
-    const closesIn = metres > REACH[arms.primary] ? this.#approach(person.feet, scene) : null;
-    return { slot: Slot.first, aim, fire, ...(closesIn ?? this.#sidestep(scene)) };
+    const fire = isReady && isOnTarget && this.#trigger.pull(weapon, metres, scene.tick);
+    const keys: Keys = { slot: Slot.first, aim, crouch: aim && ARSENAL[weapon].needsRest, fire };
+    const closesIn = metres > REACH[arms.outfit.kit] ? this.#approach(person.feet, scene) : null;
+    if (closesIn !== null) {
+      return { ...keys, ...closesIn };
+    }
+    // Whoever walks hits nothing far away, so it moves only between two bursts.
+    const mustStand = aim && !this.#trigger.isResting(scene.tick);
+    return mustStand ? keys : { ...keys, ...this.#sidestep(scene) };
   }
 
   /** Straight towards someone, null where that is no way. */
@@ -202,19 +228,25 @@ export class Bot {
   #considerThrow(before: Target | null, eyes: Position, tick: number): void {
     const { target } = this.#attention;
     const isLost = before?.isVisible === true && target?.isVisible === false;
-    if (!isLost || this.fighter.soldier.arms.grenades === 0 || this.#random() > THROW_CHANCE) {
+    if (!isLost || this.#thrownLeft !== Weapon.grenade || this.#random() > THROW_CHANCE) {
       return;
     }
     const metres = metresBetween(eyes, before.person.feet);
     if (metres > THROW_METRES.least && metres < THROW_METRES.most) {
-      this.#throw = { place: before.person.feet, since: tick };
+      this.#throw = { weapon: Weapon.grenade, place: before.person.feet, since: tick };
     }
   }
 
-  #throwAt({ place, since }: { place: Position; since: number }, eyes: Position, tick: number): Keys {
+  /** What it could throw now, if anything. */
+  get #thrownLeft(): ThrownWeapon | null {
+    const { outfit, thrownLeft } = this.fighter.soldier.arms;
+    return thrownLeft > 0 ? (gearOf(outfit).thrown?.weapon ?? null) : null;
+  }
+
+  #throwAt({ weapon, place, since }: Throw, eyes: Position, tick: number): Keys {
     const { throwTicks } = this.fighter.soldier.arms;
     const { yaw } = lookAlong([place[0] - eyes[0], 0, place[2] - eyes[2]]);
-    const reach = Math.min(1, (GRAVITY * metresBetween(eyes, place)) / GRENADE.muzzleSpeed ** 2);
+    const reach = Math.min(1, (GRAVITY * metresBetween(eyes, place)) / ARSENAL[weapon].muzzleSpeed ** 2);
     const wanted = { yaw, pitch: Math.asin(reach) / 2 - LIFT };
     this.#aim.turnTo(wanted, TICKS_PER_SECOND);
     const isTooLate = tick - since > THROW_LIMIT_TICKS;
@@ -231,7 +263,7 @@ export class Bot {
     const { soldier, team } = this.fighter;
     const { arms, body } = soldier;
     const { rounds } = heldFirearm(arms);
-    const reload = !arms.holdsLauncher && rounds < ARSENAL[arms.primary].magazine / 2;
+    const reload = !arms.holdsSecond && rounds < ARSENAL[gearOf(arms.outfit).first].magazine / 2;
     const common: Keys = { slot: Slot.first, reload };
     if (this.post !== null && seatInReach(team, body.feet, scene.vehicles)?.seat === Seat.flak) {
       return { ...common, use: scene.tick % 10 === 0 };
@@ -251,6 +283,7 @@ export class Bot {
     const steps = scene.routes.distance(feet, goal);
     if (this.post === null && steps !== null && steps <= ARRIVAL_STEPS) {
       this.#goal = null;
+      this.#setDownBox(eyes, scene.tick);
       this.#restsUntil = scene.tick + TICKS_PER_SECOND * (REST_SECONDS.least + this.#random() * REST_SECONDS.spread);
     }
     if (this.#walker.stuckFor > 2) {
@@ -264,6 +297,15 @@ export class Bot {
     this.#aim.turnTo(look, TICKS_PER_SECOND);
     const keys = keysTowards(stride.turn, this.#aim.look.yaw);
     return { ...keys, jump: stride.jump, sprint: stride.sprint && noise === null };
+  }
+
+  /** Where it rests for a while, its friends may need ammunition. */
+  #setDownBox(eyes: Position, tick: number): void {
+    if (this.#thrownLeft === Weapon.ammoBox) {
+      const { yaw } = this.#aim.look;
+      const place: Position = [eyes[0] - Math.sin(yaw) * BOX_METRES, eyes[1], eyes[2] - Math.cos(yaw) * BOX_METRES];
+      this.#throw = { weapon: Weapon.ammoBox, place, since: tick };
+    }
   }
 
   /** Stands and looks around. */

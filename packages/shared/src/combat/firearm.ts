@@ -1,5 +1,52 @@
 import type { PlayerInput } from "../movement/player.ts";
-import type { BulletForce, Firearm } from "./arsenal.ts";
+
+/** What a weapon does to whom it hits. Damage sinks evenly between the two distances, to `leastShare` of it. */
+export type BulletForce = { damage: number; from: number; to: number; leastShare: number };
+
+/**
+ * What a weapon does where it bursts: `damage` in the middle, sinking to nothing at `metres`. So does
+ * `nearArmour`, for tanks that are not hit themselves. `power` is what it breaks blocks with.
+ */
+export type Blast = { damage: number; metres: number; armour: ArmourDamage; nearArmour: number; power: number };
+
+/** What a direct hit takes from a tank, by the side that is hit. */
+export type ArmourDamage = { front: number; side: number; rear: number };
+
+export type Firearm = {
+  magazine: number;
+  ticksPerShot: number;
+  reloadTicks: number;
+  /** Goes on firing while the trigger is held. */
+  isAutomatic: boolean;
+  /** Is loaded again as soon as it is empty. */
+  loadsItself: boolean;
+  /** Metres per second. */
+  muzzleSpeed: number;
+  /** Long enough to leave the map, or the fuse of what bounces. */
+  lifetimeTicks: number;
+  /** Bounces off blocks and bursts at the end of its time, not where it hits. */
+  bounces: boolean;
+  /** How far a shot may stray, in radians. */
+  spread: { aimed: number; hip: number };
+  /** Null for what bursts. */
+  force: BulletForce | null;
+  /** Null for what does not burst. */
+  blast: Blast | null;
+  /** What a hit takes from an aircraft. */
+  planeDamage: number;
+  /** A shell with a fuse goes off this many metres from an aircraft. 0 for what must hit it. */
+  fuseMetres: number;
+  /** How often its holder can load it again, null for as often as they like. */
+  spares: number | null;
+  /** Steady only in the hands of someone who aims and crouches. */
+  needsRest: boolean;
+  /** Is aimed through a telescope. */
+  hasScope: boolean;
+  /** How many bullets leave it at once. */
+  pellets: number;
+  /** Strikes whoever is within reach. Never needs to be loaded. */
+  isBlade: boolean;
+};
 
 /** Everything about a firearm that carries over from one tick to the next. */
 export type FirearmState = {
@@ -10,13 +57,24 @@ export type FirearmState = {
   reloadTicks: number;
   /** Each shot takes a pull of its own, unless the weapon is automatic. */
   isTriggerFree: boolean;
+  /** How often it can still be loaded again, null for as often as one likes. */
+  spares: number | null;
 };
 
 export type Trigger = Pick<PlayerInput, "fire" | "reload">;
 
-export function loaded({ magazine }: Firearm): FirearmState {
-  return { rounds: magazine, waitTicks: 0, reloadTicks: 0, isTriggerFree: true };
+export function loaded({ magazine, spares }: Firearm): FirearmState {
+  return { rounds: magazine, waitTicks: 0, reloadTicks: 0, isTriggerFree: true, spares };
 }
+
+/** Stands in for a weapon that somebody does not have. */
+export const NO_FIREARM: FirearmState = {
+  rounds: 0,
+  waitTicks: 0,
+  reloadTicks: 0,
+  isTriggerFree: true,
+  spares: null,
+};
 
 /** Lets a firearm do what its holder asks for in one tick. */
 export function stepFirearm(
@@ -26,20 +84,29 @@ export function stepFirearm(
 ): { state: FirearmState; hasFired: boolean } {
   const isTriggerFree = state.isTriggerFree || !input.fire;
   const waitTicks = Math.max(0, state.waitTicks - 1);
+  const { spares } = state;
   if (state.reloadTicks > 0) {
-    const reloadTicks = state.reloadTicks - 1;
-    const rounds = reloadTicks === 0 ? firearm.magazine : state.rounds;
-    return { state: { rounds, waitTicks, reloadTicks, isTriggerFree }, hasFired: false };
+    return { state: { ...reloading(firearm, state), waitTicks, isTriggerFree }, hasFired: false };
   }
   const isAsked = input.fire && (isTriggerFree || firearm.isAutomatic) && waitTicks === 0;
   if (isAsked && state.rounds > 0) {
-    const fired = { rounds: state.rounds - 1, waitTicks: firearm.ticksPerShot, reloadTicks: 0, isTriggerFree: false };
+    const rounds = state.rounds - (firearm.isBlade ? 0 : 1);
+    const fired = { rounds, waitTicks: firearm.ticksPerShot, reloadTicks: 0, isTriggerFree: false, spares };
     return { state: fired, hasFired: true };
   }
   const isEmpty = state.rounds === 0 && (isAsked || firearm.loadsItself);
   const wantsReload = isEmpty || (input.reload && state.rounds < firearm.magazine);
-  const reloadTicks = wantsReload ? firearm.reloadTicks : 0;
-  return { state: { rounds: state.rounds, waitTicks, reloadTicks, isTriggerFree }, hasFired: false };
+  const reloadTicks = wantsReload && spares !== 0 ? firearm.reloadTicks : 0;
+  return { state: { ...state, waitTicks, reloadTicks, isTriggerFree }, hasFired: false };
+}
+
+/** A tick nearer to being loaded. */
+function reloading({ magazine }: Firearm, state: FirearmState): FirearmState {
+  const reloadTicks = state.reloadTicks - 1;
+  if (reloadTicks > 0) {
+    return { ...state, reloadTicks };
+  }
+  return { ...state, reloadTicks, rounds: magazine, spares: state.spares === null ? null : state.spares - 1 };
 }
 
 /** What a hit takes at a distance in metres, before the part of the body counts. */

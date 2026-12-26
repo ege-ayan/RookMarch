@@ -1,5 +1,5 @@
-import { CANNON } from "@rookmarch/shared/combat/arsenal";
 import { flown } from "@rookmarch/shared/combat/bullet";
+import { CANNON } from "@rookmarch/shared/combat/mounted-arms";
 import { eyesOf } from "@rookmarch/shared/combat/soldier";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";

@@ -1,6 +1,7 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
-import { freshSoldier, type PrimaryWeapon, type Soldier } from "@rookmarch/shared/combat/soldier";
+import type { Outfit } from "@rookmarch/shared/combat/kits";
+import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import type { PlayerCommand, PlayerInput } from "@rookmarch/shared/movement/player";
@@ -30,8 +31,8 @@ const BY_AIR: Travel<Airborne> = { onWay: planeOnWay, easedMetres: 15 };
 
 type Prediction = { command: PlayerCommand; actor: Actor };
 
-/** What a player did in a frame: the commands to send, and what they fired. */
-export type Turn = { commands: PlayerCommand[]; bullets: Bullet[] };
+/** What a player did in a frame: the commands to send, and the bullets of each shot that they fired. */
+export type Turn = { commands: PlayerCommand[]; shots: Bullet[][] };
 
 /**
  * The player at this computer. Moves at once by their own commands, on foot or in a vehicle, as the
@@ -55,10 +56,10 @@ export class LocalPlayer {
   #plane: OwnVehicle<Airborne> | null = null;
   #corrections = 0;
 
-  constructor(world: VoxelWorld, id: number, { feet, primary }: { feet: Position; primary: PrimaryWeapon }) {
+  constructor(world: VoxelWorld, id: number, { feet, outfit }: { feet: Position; outfit: Outfit }) {
     this.#world = world;
     this.#id = id;
-    this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, primary), ride: null } };
+    this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, outfit), ride: null } };
     this.#eyes = new OwnEyes(feet);
   }
 
@@ -78,7 +79,7 @@ export class LocalPlayer {
   /** Lets time pass. `seat` is the tank that the player sits in as it is shown, if there is one. */
   advance(seconds: number, input: PlayerInput, seat: Aimed | null = null): Turn {
     this.#remainder += Math.min(seconds, MAX_FRAME_SECONDS);
-    const turn: Turn = { commands: [], bullets: [] };
+    const turn: Turn = { commands: [], shots: [] };
     const sent = asSent(input);
     while (this.#remainder >= TICK_SECONDS) {
       this.#remainder -= TICK_SECONDS;
@@ -86,9 +87,9 @@ export class LocalPlayer {
       const command = { sequence: last + 1, input: sent };
       turn.commands.push(command);
       for (const weapon of this.#tick(command)) {
-        const bullet = firedWith(weapon, this.#id, this.actor, command, seat);
-        if (bullet !== null) {
-          turn.bullets.push(bullet);
+        const bullets = firedWith(weapon, this.#id, this.actor, command, seat);
+        if (bullets.length > 0) {
+          turn.shots.push(bullets);
         }
       }
     }

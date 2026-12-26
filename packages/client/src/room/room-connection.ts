@@ -1,6 +1,6 @@
-import type { PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
+import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { ChunkDamage } from "@rookmarch/shared/protocol/chunk-damage";
+import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeChunkRequest,
   encodeCommands,
@@ -24,6 +24,7 @@ import {
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
+import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import { deliveredOver, type NetworkConditions } from "../network/simulated-network.ts";
 
@@ -41,7 +42,9 @@ export type RoomEvents = {
   killed: (news: KillNews) => void;
   wrecked: (news: WreckNews) => void;
   burst: (news: BurstNews) => void;
-  chunkDamaged: (damage: ChunkDamage) => void;
+  /** Someone has built with these blocks, or taken them away. */
+  built: (blocks: readonly Block[]) => void;
+  chunkChanged: (changes: ChunkChanges) => void;
   chunkChecked: (checksum: ChunkChecksum) => void;
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
@@ -54,8 +57,8 @@ export type RoomEvents = {
   closed: (code: number) => void;
 };
 
-/** Who enters a room, and with what in their hands. */
-export type Entrant = { name: string; primary: PrimaryWeapon };
+/** Who enters a room, and what they want to carry. */
+export type Entrant = { name: string; kit: Kit };
 
 /** The line to one room, open from construction until `leave`. */
 export class RoomConnection {
@@ -65,7 +68,7 @@ export class RoomConnection {
   readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
   #pinging: number | null = null;
 
-  constructor(code: string, { name, primary }: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
+  constructor(code: string, { name, kit }: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
     this.#socket = new WebSocket(`/api/rooms/${code}/socket`);
     this.#socket.binaryType = "arraybuffer";
@@ -81,7 +84,7 @@ export class RoomConnection {
     this.#socket.addEventListener(
       "open",
       () => {
-        this.#send(encodeHello(name, primary));
+        this.#send(encodeHello(name, kit));
         this.#ping();
         this.#pinging = window.setInterval(() => {
           this.#ping();
@@ -113,14 +116,14 @@ export class RoomConnection {
     this.#send(encodeCommands(played));
   }
 
-  /** Asks what a chunk has lost. The answer comes as `chunkDamaged`. */
+  /** Asks how a chunk has changed. The answer comes as `chunkChanged`. */
   requestChunk(chunk: number): void {
     this.#send(encodeChunkRequest(chunk));
   }
 
-  /** Asks for another primary weapon. */
-  choose(primary: PrimaryWeapon): void {
-    this.#send(encodeLoadout(primary));
+  /** Asks for another kit. */
+  choose(kit: Kit): void {
+    this.#send(encodeLoadout(kit));
   }
 
   leave(): void {
@@ -168,8 +171,11 @@ export class RoomConnection {
       case ServerMessageType.burst:
         this.#events.burst(message);
         break;
-      case ServerMessageType.chunkDamage:
-        this.#events.chunkDamaged(message);
+      case ServerMessageType.blocks:
+        this.#events.built(message.blocks);
+        break;
+      case ServerMessageType.chunkChanges:
+        this.#events.chunkChanged(message);
         break;
       case ServerMessageType.chunkChecksum:
         this.#events.chunkChecked(message);

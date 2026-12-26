@@ -1,5 +1,4 @@
-import { PRIMARY_WEAPONS } from "@rookmarch/shared/combat/soldier";
-import type { Breach } from "@rookmarch/shared/destruction/shatter";
+import { Kit } from "@rookmarch/shared/combat/kits";
 import { villageFlaks, villageHotspots } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
@@ -9,7 +8,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 import { teamOfFlak } from "@rookmarch/shared/vehicles/flak";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Battle } from "../match/battle.ts";
 import type { Random } from "./aim.ts";
@@ -26,6 +25,9 @@ const FLAK_CALL = 90;
 const FLAK_CALL_TICKS = 30;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
+
+/** Bots leave the scopes to people: nobody likes to be shot from afar by a machine. */
+const BOT_KITS = [Kit.rifleman, Kit.shockTrooper, Kit.support, Kit.antiTank, Kit.shotgunner] as const;
 
 /** The soldiers of both teams that nobody plays. */
 export class Squad {
@@ -57,10 +59,16 @@ export class Squad {
   }
 
   recruit(id: number, team: Team): void {
-    const primary = PRIMARY_WEAPONS[Math.floor(this.#random() * PRIMARY_WEAPONS.length)] ?? PRIMARY_WEAPONS[0];
-    const { fighter } = this.#battle.enlist(id, team, primary);
+    const { fighter } = this.#battle.enlist(id, { team, kit: this.#missingKit(team) });
     const taken = this.bots.map(({ name }) => name);
     this.#bots.set(id, new Bot(freeName(team, taken), fighter, this.#random));
+  }
+
+  /** The kit that the fewest bots of a team have. */
+  #missingKit(team: Team): Kit {
+    const kits = this.bots.filter(({ fighter }) => fighter.team === team).map(({ fighter }) => fighter.kit);
+    const countOf = (kit: Kit): number => kits.filter((other) => other === kit).length;
+    return BOT_KITS.reduce<Kit>((least, kit) => (countOf(kit) < countOf(least) ? kit : least), BOT_KITS[0]);
   }
 
   /** Takes one bot out of a team, someone who waits to come back if there is one. */
@@ -89,8 +97,8 @@ export class Squad {
   }
 
   /** The ground has changed. */
-  broken({ broken, fallen }: Breach): void {
-    this.#grid.resurvey([...broken, ...fallen].map(({ place }) => place));
+  changed(blocks: readonly Block[]): void {
+    this.#grid.resurvey(blocks.map(({ place }) => place));
     this.#routes.spoil();
   }
 
@@ -148,6 +156,7 @@ export class Squad {
       hotspots: this.#hotspots,
       people,
       vehicles,
+      isSmokeBetween: (from, to) => this.#battle.isSmokeBetween(from, to),
     };
   }
 

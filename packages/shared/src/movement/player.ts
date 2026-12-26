@@ -37,6 +37,8 @@ export type PlayerInput = {
   grenade: boolean;
   /** Gets into a vehicle or out of it. */
   use: boolean;
+  /** Puts up a wall of sandbags. */
+  build: boolean;
   slot: Slot;
 };
 

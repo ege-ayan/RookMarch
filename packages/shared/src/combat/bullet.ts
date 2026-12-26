@@ -3,15 +3,18 @@ import type { Position } from "../movement/collision.ts";
 import type { PlayerCommand, PlayerInput, PlayerState } from "../movement/player.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import { ARSENAL, type Weapon } from "./arsenal.ts";
-import { eyesOf, heldWeapon, type Soldier } from "./soldier.ts";
+import { eyesOf, heldWeapon, MOST_UNREST, type Soldier } from "./soldier.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** Metres per second, per second. */
 export const GRAVITY = 9.81;
 
-/** How much further a shot may stray, in radians. */
-const Unrest = { running: 0.02, airborne: 0.05 } as const;
+/** How much further a shot may stray from the most unsteady hands, in radians. */
+const UNREST_RADIANS = 0.065;
+
+/** Sets the pellets of a shot apart from those of the next ones. */
+const PELLET_SEED = 7919;
 
 /** Anything that was fired: bullets, but rockets and shells too. */
 export type Bullet = {
@@ -21,12 +24,35 @@ export type Bullet = {
   velocity: Position;
 };
 
-/** The bullet of a soldier who fires with this command. Client and server get the very same one. */
-export function firedBullet(shooterId: number, { body, arms }: Soldier, command: PlayerCommand): Bullet {
+/** The bullets of a soldier who fires with this command. Client and server get the very same ones. */
+export function firedBullets(shooterId: number, soldier: Soldier, { sequence, input }: PlayerCommand): Bullet[] {
+  const weapon = heldWeapon(soldier.arms);
+  const spread = spreadOf(soldier, input);
+  return Array.from({ length: ARSENAL[weapon].pellets }, (_, pellet) =>
+    strayBullet(
+      weapon,
+      eyesOf(soldier.body),
+      { sequence: sequence + pellet * PELLET_SEED, input },
+      { shooterId, spread },
+    ),
+  );
+}
+
+/** How far a shot of the weapon in a soldier's hands may stray now, in radians. */
+export function spreadOf({ body, arms }: Soldier, input: Pick<PlayerInput, "aim">): number {
   const weapon = heldWeapon(arms);
-  const { aimed, hip } = ARSENAL[weapon].spread;
-  const spread = unrestOf(body) + (command.input.aim ? aimed : hip);
-  return strayBullet(weapon, eyesOf(body), command, { shooterId, spread });
+  const { isBlade, spread } = ARSENAL[weapon];
+  const steady = isSteady(weapon, body, input) ? spread.aimed : spread.hip;
+  return isBlade ? 0 : steady + (arms.unrest / MOST_UNREST) * UNREST_RADIANS;
+}
+
+/** Whether a weapon shoots as well as it can. */
+export function isSteady(
+  weapon: Weapon,
+  { isCrouched }: Pick<PlayerState, "isCrouched">,
+  { aim }: Pick<PlayerInput, "aim">,
+): boolean {
+  return aim && (isCrouched || !ARSENAL[weapon].needsRest);
 }
 
 /** A bullet that strays by up to `spread` radians from where the command looks. */
@@ -70,10 +96,6 @@ export function flown({ weapon, position: [x, y, z], velocity }: Bullet): Bullet
     ],
     velocity: [velocity[0], velocity[1] - fall, velocity[2]],
   };
-}
-
-function unrestOf({ velocity, isGrounded }: PlayerState): number {
-  return isGrounded ? (Math.hypot(velocity[0], velocity[2]) / 6.8) * Unrest.running : Unrest.airborne;
 }
 
 /** Two numbers from 0 to 1 that look random but always follow from the seed. */

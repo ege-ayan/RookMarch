@@ -1,9 +1,11 @@
+import { gearOf, type Kit, type Outfit } from "@rookmarch/shared/combat/kits";
 import {
   FULL_HEALTH,
   freshSoldier,
   heldWeapon,
-  type PrimaryWeapon,
+  needsSupplies,
   rearmed,
+  resupplied,
   type Soldier,
 } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -22,7 +24,7 @@ const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
 const RECOVERY_DELAY_TICKS = TICKS_PER_SECOND * 5;
 const TICKS_PER_RECOVERED_HEALTH = 3;
 
-/** A soldier this close to where they started may still change their weapon, in metres. */
+/** A soldier this close to where they started may still change their kit, in metres. */
 const BASE_METRES = 6;
 
 type Look = Pick<PlayerInput, "yaw" | "pitch" | "aim">;
@@ -34,26 +36,35 @@ export class Fighter {
   readonly commands = new CommandQueue();
   /** Their seat in a vehicle, null on foot. */
   berth: Berth | null = null;
+  /** How many walls of sandbags they can still put up. */
+  sandbags: number;
   #soldier: Soldier;
   #look: Look;
   #isUsing = false;
+  #isBuilding = false;
   #health = FULL_HEALTH;
   #respawnTicks = 0;
   #ticksSinceHit = 0;
-  #primary: PrimaryWeapon;
+  #kit: Kit;
   #base: Position;
 
-  constructor(id: number, team: Team, primary: PrimaryWeapon, { feet, yaw }: Spawn) {
+  constructor(id: number, { team, kit }: Outfit, { feet, yaw }: Spawn) {
     this.id = id;
     this.team = team;
-    this.#primary = primary;
+    this.#kit = kit;
     this.#base = feet;
-    this.#soldier = freshSoldier(feet, primary);
+    this.#soldier = freshSoldier(feet, { team, kit });
+    this.sandbags = gearOf({ team, kit }).sandbags;
     this.#look = { yaw, pitch: 0, aim: false };
   }
 
   get soldier(): Soldier {
     return this.#soldier;
+  }
+
+  /** What they carry from their next life on, if not now already. */
+  get kit(): Kit {
+    return this.#kit;
   }
 
   get look(): Look {
@@ -74,7 +85,7 @@ export class Fighter {
   }
 
   /** How the soldier is to be drawn, as if on foot. */
-  get pose(): PlayerPose {
+  get pose(): Omit<PlayerPose, "isMarked"> {
     const { body, arms } = this.#soldier;
     const { yaw, pitch, aim } = this.#look;
     return {
@@ -105,13 +116,30 @@ export class Fighter {
     return isNew && this.isAlive;
   }
 
-  /** Hands over another primary weapon, at once at the soldier's base and else when they come back. */
-  choose(primary: PrimaryWeapon): void {
-    this.#primary = primary;
+  /** True once each time that a living player on foot presses the key to build. */
+  hasPressedBuild({ build }: Pick<PlayerInput, "build">): boolean {
+    const isNew = build && !this.#isBuilding;
+    this.#isBuilding = build;
+    return isNew && this.isAlive && this.berth === null;
+  }
+
+  /** Replaces what they have used up. False when they lack nothing. */
+  resupply(): boolean {
+    const isInNeed = needsSupplies(this.#soldier);
+    if (isInNeed) {
+      this.#soldier = resupplied(this.#soldier);
+    }
+    return isInNeed;
+  }
+
+  /** Hands over another kit, at once at the soldier's base and else when they come back. */
+  choose(kit: Kit): void {
+    this.#kit = kit;
     const { body, arms } = this.#soldier;
     const metres = Math.hypot(body.feet[0] - this.#base[0], body.feet[2] - this.#base[2]);
-    if (this.isAlive && this.berth === null && metres < BASE_METRES && arms.primary !== primary) {
-      this.#soldier = rearmed(this.#soldier, primary);
+    if (this.isAlive && this.berth === null && metres < BASE_METRES && arms.outfit.kit !== kit) {
+      this.#soldier = rearmed(this.#soldier, { team: this.team, kit });
+      this.sandbags = gearOf({ team: this.team, kit }).sandbags;
     }
   }
 
@@ -152,7 +180,9 @@ export class Fighter {
     this.#respawnTicks = 0;
     this.#ticksSinceHit = 0;
     this.#base = feet;
-    this.#soldier = freshSoldier(feet, this.#primary);
+    const outfit = { team: this.team, kit: this.#kit };
+    this.#soldier = freshSoldier(feet, outfit);
+    this.sandbags = gearOf(outfit).sandbags;
     this.#look = { yaw, pitch: 0, aim: false };
   }
 }

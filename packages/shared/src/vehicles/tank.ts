@@ -1,5 +1,5 @@
-import { CANNON } from "../combat/arsenal.ts";
 import { type FirearmState, loaded, type Trigger } from "../combat/firearm.ts";
+import { CANNON } from "../combat/mounted-arms.ts";
 import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
 import { TEAMS, type Team } from "../team.ts";

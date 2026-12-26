@@ -1,7 +1,7 @@
-import { ARSENAL, type Blast, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
-import { damageAt } from "@rookmarch/shared/combat/firearm";
+import { type Blast, damageAt } from "@rookmarch/shared/combat/firearm";
 import { bounced } from "@rookmarch/shared/combat/grenade";
 import { BodyPart, DAMAGE_SHARE, firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
@@ -42,7 +42,7 @@ export type Injury = { shooter: Shooter; from: Position; victimId: number; damag
 export type Dent = { shooter: Shooter; from: Position; tankId: number; damage: number };
 /** Damage done to an aircraft. */
 export type Hole = { shooter: Shooter; planeId: number; damage: number };
-/** Something burst there, which breaks blocks. */
+/** Something burst there, or came to rest that does not burst. */
 export type Burst = { shooter: Shooter; weapon: Weapon; place: Position };
 export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[]; bursts: Burst[] };
 
@@ -109,8 +109,8 @@ export class Projectiles {
     if (bounces) {
       flying.bullet = bounced(this.#world, flying.bullet);
       flying.ticksLeft -= 1;
-      if (flying.ticksLeft === 0 && blast !== null) {
-        this.#burst(flying, { blast, place: flying.bullet.position, armour: null }, moment, harm);
+      if (flying.ticksLeft === 0) {
+        this.#comeToRest(flying, moment, harm);
       }
       return flying.ticksLeft > 0;
     }
@@ -154,6 +154,16 @@ export class Projectiles {
     }
     meetings.push(...metInTheAir({ shooter, bullet }, planes, from, to));
     return meetings.length === 0 ? null : meetings.reduce(nearer);
+  }
+
+  #comeToRest(flying: Flying, moment: Moment, harm: Harm): void {
+    const { weapon, position: place } = flying.bullet;
+    const { blast } = ARSENAL[weapon];
+    if (blast === null) {
+      harm.bursts.push({ shooter: flying.shooter, weapon, place });
+    } else {
+      this.#burst(flying, { blast, place, armour: null }, moment, harm);
+    }
   }
 
   /** Friends are spared, but not whoever fired. */
@@ -218,7 +228,7 @@ function shareAt({ metres }: Blast, from: Position, to: Position, reach: number)
 /** Bullets hurt people and aircraft, but do nothing to a tank. */
 function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body, planeId }: Meeting, harm: Harm): void {
   const { force, planeDamage } = ARSENAL[bullet.weapon];
-  if (planeId !== null) {
+  if (planeId !== null && planeDamage > 0) {
     harm.holes.push({ shooter, planeId, damage: planeDamage });
   }
   if (body === null || force === null) {
@@ -230,6 +240,29 @@ function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body, 
     from: firedFrom,
     victimId: body.victim.id,
     damage: damageAt(force, metres) * DAMAGE_SHARE[body.part],
-    means: body.part === BodyPart.head ? KillMeans.headshot : KillMeans.shot,
+    means: meansOf(bullet.weapon, body.part),
   });
+}
+
+function meansOf(weapon: Weapon, part: BodyPart): KillMeans {
+  if (ARSENAL[weapon].isBlade) {
+    return KillMeans.blade;
+  }
+  return part === BodyPart.head ? KillMeans.headshot : KillMeans.shot;
+}
+
+/** All harm of the pellets of one shot. Whoever was hit by several of them is hurt once. */
+export function together(harms: readonly Harm[]): Harm {
+  const injuries = new Map<number, Injury>();
+  for (const injury of harms.flatMap((harm) => harm.injuries)) {
+    const before = injuries.get(injury.victimId);
+    const damage = injury.damage + (before?.damage ?? 0);
+    injuries.set(injury.victimId, { ...(before ?? injury), damage });
+  }
+  return {
+    injuries: Array.from(injuries.values()),
+    dents: harms.flatMap(({ dents }) => dents),
+    holes: harms.flatMap(({ holes }) => holes),
+    bursts: harms.flatMap(({ bursts }) => bursts),
+  };
 }

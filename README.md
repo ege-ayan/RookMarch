@@ -1,6 +1,6 @@
 # Rookmarch
 
-A WW2 team shooter made of voxels that runs in the browser. No accounts: type a name and play. The design and roadmap are in [docs/PLAN.md](docs/PLAN.md).
+A WW2 team shooter made of voxels that runs in the browser. No accounts: type a name and play. The design and roadmap are in [docs/PLAN.md](docs/PLAN.md), the maps in [docs/MAPS.md](docs/MAPS.md) and the zombies in [docs/ZOMBIES.md](docs/ZOMBIES.md).
 
 ## Development
 
@@ -34,10 +34,11 @@ To play with yourself, open an invite link in a second browser window.
 | W A S D | Walk | Drive and turn | Faster, slower, turn the view |
 | Mouse, left button | Aim, fire | Aim, fire | Fly there, fire |
 | Right button | Look along the sights | Gun sight | Look closer |
-| 1, 2 | Your weapon, rocket launcher | Driver's seat, machine gun | |
+| 1, 2 | First and second weapon | Driver's seat, machine gun | |
 | E | Get into a tank or plane, or man a flak gun | Get out | Bail out |
 | R | Reload | | Reload |
-| G | Hold to ready a grenade, let go to throw | | |
+| G | Hold to ready a grenade, let go to throw; set down an ammo box | | |
+| F | Put up sandbags | | |
 | Shift, C | Sprint, crouch | | |
 | Space | Jump | | Drop a bomb |
 | Tab | Scoreboard | Scoreboard | Scoreboard |

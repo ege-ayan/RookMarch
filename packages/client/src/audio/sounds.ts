@@ -1,61 +1,13 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 
 import { Engines, type RunningEngine } from "./engines.ts";
 import { mixer } from "./mixer.ts";
+import { SHOTS, type Voice, workVoices } from "./shot-voices.ts";
 
 const METRES_PER_SECOND = 343;
 /** Up to this distance a sound is as loud as it gets. */
 const NEAR_METRES = 6;
-
-/** A short burst of noise or a tone. Frequencies are in hertz and glide from the first to the second. */
-type Voice = { from: number; to: number; seconds: number; volume: number; delay?: number };
-
-/** What a shot sounds like: the crack and hiss of it, and the thump beneath. */
-const SHOTS: Readonly<Record<Weapon, { hiss: Voice; tone: Voice }>> = {
-  [Weapon.rifle]: {
-    hiss: { from: 5200, to: 260, seconds: 0.32, volume: 0.9 },
-    tone: { from: 150, to: 38, seconds: 0.16, volume: 0.8 },
-  },
-  [Weapon.submachineGun]: {
-    hiss: { from: 2900, to: 420, seconds: 0.12, volume: 0.55 },
-    tone: { from: 175, to: 70, seconds: 0.08, volume: 0.6 },
-  },
-  [Weapon.lightMachineGun]: {
-    hiss: { from: 4400, to: 240, seconds: 0.22, volume: 0.75 },
-    tone: { from: 128, to: 40, seconds: 0.13, volume: 0.8 },
-  },
-  [Weapon.launcher]: {
-    hiss: { from: 1800, to: 420, seconds: 0.7, volume: 0.9 },
-    tone: { from: 95, to: 45, seconds: 0.3, volume: 0.6 },
-  },
-  [Weapon.machineGun]: {
-    hiss: { from: 3900, to: 300, seconds: 0.16, volume: 0.65 },
-    tone: { from: 130, to: 48, seconds: 0.1, volume: 0.7 },
-  },
-  [Weapon.cannon]: {
-    hiss: { from: 2600, to: 90, seconds: 1, volume: 1.2 },
-    tone: { from: 88, to: 24, seconds: 0.6, volume: 1.4 },
-  },
-  [Weapon.wingGuns]: {
-    hiss: { from: 3600, to: 420, seconds: 0.1, volume: 0.45 },
-    tone: { from: 118, to: 52, seconds: 0.08, volume: 0.5 },
-  },
-  /** Only the clank of letting go. */
-  [Weapon.bomb]: {
-    hiss: { from: 1300, to: 380, seconds: 0.12, volume: 0.4 },
-    tone: { from: 210, to: 85, seconds: 0.14, volume: 0.35 },
-  },
-  [Weapon.flak]: {
-    hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
-    tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },
-  },
-  /** Only the sleeve. */
-  [Weapon.grenade]: {
-    hiss: { from: 900, to: 2200, seconds: 0.16, volume: 0.22 },
-    tone: { from: 120, to: 80, seconds: 0.05, volume: 0.06 },
-  },
-};
 
 /** The game's sounds, made by the browser itself until there are recordings. Silent until `start`. */
 export class Sounds {
@@ -90,6 +42,22 @@ export class Sounds {
     const { hiss, tone } = SHOTS[weapon];
     this.#hiss(output, { ...hiss, delay });
     this.#tone(output, { ...tone, delay });
+    for (const voice of place === null ? workVoices(weapon) : []) {
+      this.#hiss(output, voice);
+    }
+  }
+
+  /** A smoke grenade lets go of its smoke. */
+  smoke(place: Position): void {
+    this.#tone(this.#outputAt(place), { from: 420, to: 160, seconds: 0.08, volume: 0.3 });
+    this.#hiss(this.#outputAt(place), { from: 5200, to: 2400, seconds: 2.4, volume: 0.3 });
+  }
+
+  /** Somebody puts up sandbags. */
+  thud(place: Position): void {
+    for (const delay of [0, 0.09, 0.2]) {
+      this.#hiss(this.#outputAt(place), { from: 620, to: 140, seconds: 0.14, volume: 0.5, delay });
+    }
   }
 
   explosion(place: Position, metres: number): void {

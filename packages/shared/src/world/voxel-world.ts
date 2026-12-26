@@ -10,13 +10,18 @@ export type BlockBox = {
   to: readonly [x: number, y: number, z: number];
 };
 
+export type Block = { place: readonly [x: number, y: number, z: number]; material: Material };
+
+/** So many blocks of a chunk in a row are of a material that they were not built of, after others that are. */
+export type Change = { skipped: number; length: number; material: Material };
+
 export const CHUNK_VOLUME = CHUNK_BLOCKS ** 3;
 const MATERIALS: readonly Material[] = Object.values(Material);
 
 /** Every block of the map, by block coordinates. Starts as nothing but air. */
 export class VoxelWorld {
   readonly #chunks: Chunk[] = Array.from({ length: CHUNK_COUNT }, () => Material.air);
-  /** How the chunks that have lost blocks were built. Other worlds may share these, so they never change. */
+  /** How the chunks that have changed since were built. Other worlds may share these, so they never change. */
   readonly #intact = new Map<number, Chunk>();
   #isShared = false;
 
@@ -88,55 +93,56 @@ export class VoxelWorld {
     }
   }
 
-  /** Takes a block out of the world until `repair`. */
-  breakBlock(x: number, y: number, z: number): void {
+  /** Changes a block that lies within the world until `repair`. */
+  setBlock({ place: [x, y, z], material }: Block): void {
     const chunk = chunkNumber([x >> 5, y >> 5, z >> 5]);
     this.#remember(chunk);
-    this.#blocksOf(chunk)[blockIndex(x & 31, y & 31, z & 31)] = Material.air;
+    this.#blocksOf(chunk)[blockIndex(x & 31, y & 31, z & 31)] = material;
   }
 
-  /** The numbers of the chunks that have lost blocks, in the order in which they first did. */
-  get damagedChunks(): number[] {
+  /** The numbers of the chunks that were changed since they were built, in the order in which they first were. */
+  get changedChunks(): number[] {
     return Array.from(this.#intact.keys());
   }
 
-  /**
-   * What a chunk has lost, as lengths of runs of blocks: the first run is still there, the second is
-   * lost, and so on in turns. Empty for a chunk that has lost nothing.
-   */
-  damageTo(chunk: number): number[] {
+  /** How a chunk differs from how it was built. Empty for one that does not. */
+  changesTo(chunk: number): Change[] {
     const intact = this.#intact.get(chunk);
     if (intact === undefined) {
       return [];
     }
     const blocks = this.#blocksOf(chunk);
-    const runs: number[] = [];
-    let isLost = false;
-    let start = 0;
-    for (let index = 0; index < CHUNK_VOLUME; index += 1) {
-      if ((blocks[index] !== blockIn(intact, index)) !== isLost) {
-        runs.push(index - start);
-        start = index;
-        isLost = !isLost;
+    const changes: Change[] = [];
+    let end = 0;
+    let index = 0;
+    while (index < CHUNK_VOLUME) {
+      const value = blocks[index];
+      const start = index;
+      while (index < CHUNK_VOLUME && blocks[index] === value && value !== blockIn(intact, index)) {
+        index += 1;
+      }
+      if (index > start) {
+        changes.push({ skipped: start - end, length: index - start, material: MATERIALS[value ?? 0] ?? Material.air });
+        end = index;
+      } else {
+        index += 1;
       }
     }
-    return isLost ? [...runs, CHUNK_VOLUME - start] : runs;
+    return changes;
   }
 
-  /** Makes a chunk as it was built but for these losses, whatever happened to it here. */
-  setDamage(chunk: number, runs: readonly number[]): void {
+  /** Makes a chunk as it was built but for these changes, whatever happened to it here. */
+  setChanges(chunk: number, changes: readonly Change[]): void {
     this.#restore(chunk);
-    if (runs.length === 0) {
+    if (changes.length === 0) {
       return;
     }
     this.#remember(chunk);
     const blocks = this.#blocksOf(chunk);
     let index = 0;
-    for (const [turn, run] of runs.entries()) {
-      if (turn % 2 === 1) {
-        blocks.fill(Material.air, index, index + run);
-      }
-      index += run;
+    for (const { skipped, length, material } of changes) {
+      index += skipped + length;
+      blocks.fill(material, index - length, index);
     }
   }
 
@@ -150,13 +156,13 @@ export class VoxelWorld {
     return sum >>> 0;
   }
 
-  /** Brings back every block that was broken. Returns the chunks that had lost any. */
+  /** Makes every block what it was built as. Returns the chunks that were changed. */
   repair(): number[] {
-    const damaged = this.damagedChunks;
-    for (const chunk of damaged) {
+    const changed = this.changedChunks;
+    for (const chunk of changed) {
       this.#restore(chunk);
     }
-    return damaged;
+    return changed;
   }
 
   #remember(chunk: number): void {

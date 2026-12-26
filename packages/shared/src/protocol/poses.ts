@@ -1,12 +1,12 @@
-import { Weapon } from "../combat/arsenal.ts";
-import { type HandWeapon, PRIMARY_WEAPONS } from "../combat/soldier.ts";
+import { HAND_WEAPONS, type HandWeapon } from "../combat/arsenal.ts";
 import type { Position } from "../movement/collision.ts";
 import { FUSELAGE, HULL, type Hull } from "../movement/hulls.ts";
+import { TEAMS, type Team } from "../team.ts";
 import { PARKED_HEIGHT } from "../vehicles/plane.ts";
 import type { Aimed } from "../vehicles/turret.ts";
 import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
-import { asSentAngle, asSentPlace, memberAt, readAngle, readPlace, writeAngle, writePlace } from "./quantities.ts";
+import { asSentAngle, asSentPlace, readAngle, readMember, readPlace, writeAngle, writePlace } from "./quantities.ts";
 
 /** How another player is to be drawn. */
 export type PlayerPose = {
@@ -22,6 +22,8 @@ type PoseFlags = {
   isAiming: boolean;
   isAlive: boolean;
   isParachuting: boolean;
+  /** An enemy whom a sniper of the receiver's team has marked. */
+  isMarked: boolean;
 };
 
 /** How a tank is to be drawn, and who sits in it. Without health it is a wreck. */
@@ -49,17 +51,18 @@ export type VehiclePoses = {
   flaks: readonly FlakPose[];
 };
 
+/** A box of ammunition on the ground. It serves only the team that it belongs to. */
+export type CratePose = { id: number; team: Team; place: Position };
+
 export const NO_VEHICLES: VehiclePoses = { tanks: [], planes: [], flaks: [] };
 
-export const PLAYER_POSE_BYTES = 12;
+export const PLAYER_POSE_BYTES = 13;
 const TANK_POSE_BYTES = 21;
 const PLANE_POSE_BYTES = 17;
 const FLAK_POSE_BYTES = 8;
+export const CRATE_POSE_BYTES = 8;
 
-const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8 } as const;
-/** The weapon is told above the flags. */
-const WEAPON_SHIFT = 4;
-const HAND_WEAPONS: readonly HandWeapon[] = [...PRIMARY_WEAPONS, Weapon.launcher];
+const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8, marked: 16 } as const;
 const NOBODY = 0xff;
 
 export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
@@ -72,8 +75,9 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isAiming ? Flag.aiming : 0) |
       (pose.isAlive ? Flag.alive : 0) |
       (pose.isParachuting ? Flag.parachuting : 0) |
-      (HAND_WEAPONS.indexOf(pose.weapon) << WEAPON_SHIFT),
+      (pose.isMarked ? Flag.marked : 0),
   );
+  writer.uint8(HAND_WEAPONS.indexOf(pose.weapon));
 }
 
 export function readPlayerPose(reader: ByteReader): PlayerPose {
@@ -81,11 +85,12 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
   const flags = reader.uint8();
   return {
     ...pose,
-    weapon: memberAt(flags >> WEAPON_SHIFT, HAND_WEAPONS),
+    weapon: readMember(reader, HAND_WEAPONS),
     isCrouched: (flags & Flag.crouched) !== 0,
     isAiming: (flags & Flag.aiming) !== 0,
     isAlive: (flags & Flag.alive) !== 0,
     isParachuting: (flags & Flag.parachuting) !== 0,
+    isMarked: (flags & Flag.marked) !== 0,
   };
 }
 
@@ -142,6 +147,15 @@ function readPlanePose(reader: ByteReader): PlanePose {
     pilotId: readCrew(reader),
     isParked: reader.uint8() === 1,
   };
+}
+
+export function writeCratePose(writer: ByteWriter, { id, team, place }: CratePose): void {
+  writer.uint8(id).uint8(team);
+  writePlace(writer, place);
+}
+
+export function readCratePose(reader: ByteReader): CratePose {
+  return { id: reader.uint8(), team: readMember(reader, TEAMS), place: readPlace(reader) };
 }
 
 export function vehiclesBytes({ tanks, planes, flaks }: VehiclePoses): number {

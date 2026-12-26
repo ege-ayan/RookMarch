@@ -1,4 +1,4 @@
-import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
 import { bounced } from "@rookmarch/shared/combat/grenade";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
@@ -116,7 +116,7 @@ export class BulletsInFlight {
     if (flying.ticks >= lifetimeTicks) {
       if (ending !== null) {
         impacts.push(impactOf(ending));
-      } else if (fuseMetres > 0 || bounces) {
+      } else if (fuseMetres > 0 || (bounces && isTold(weapon))) {
         // Shells against aircraft burst by themselves before they could come down on friends.
         this.#strike(flying, { place: position, normal: [0, 1, 0], surface: Surface.air, material: null }, impacts);
       }
@@ -146,7 +146,7 @@ export class BulletsInFlight {
   /** Ends a shot before the server has said anything of it. */
   #strike({ shooterId, bullet: { weapon } }: Flying, met: Met, impacts: Impact[]): void {
     impacts.push({ ...met, weapon, breach: null });
-    if (ARSENAL[weapon].blast !== null) {
+    if (isTold(weapon)) {
       this.#seen.push({ shooterId, weapon, place: met.place, ticksLeft: REMEMBERED_TICKS });
     }
   }
@@ -156,6 +156,11 @@ export class BulletsInFlight {
 export function impactOf({ weapon, place, breach }: Ending): Impact {
   const material = breach.broken[0]?.material ?? null;
   return { place, normal: [0, 1, 0], surface: Surface.block, material, weapon, breach };
+}
+
+/** Whether the server tells everyone how a shot of this weapon ends. */
+function isTold(weapon: Weapon): boolean {
+  return ARSENAL[weapon].blast !== null || weapon === Weapon.smokeGrenade;
 }
 
 function hasPassed({ position, velocity }: Bullet, place: Position): boolean {

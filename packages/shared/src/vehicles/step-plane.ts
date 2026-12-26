@@ -1,5 +1,5 @@
-import { BOMB, WING_GUNS } from "../combat/arsenal.ts";
 import { stepFirearm } from "../combat/firearm.ts";
+import { BOMB, WING_GUNS } from "../combat/mounted-arms.ts";
 import { firstObstacle } from "../maps/landscape.ts";
 import { directionOf, shortestTurn, wrapped } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";

@@ -107,17 +107,17 @@ export class Attention {
         .filter(({ person, metres }) => metres < SIGHT && isNoticed(person, metres))
         .toSorted((one, other) => one.metres - other.metres)
         // The walls are looked at last, as that costs the most.
-        .find(({ person }) => isInSight(scene.world, eyes, chestOf(person)))?.person ?? null
+        .find(({ person }) => isInSight(scene, eyes, chestOf(person)))?.person ?? null
     );
   }
 
-  #nearestTank({ world, vehicles }: Scene, eyes: Position): TankPose | null {
+  #nearestTank(scene: Scene, eyes: Position): TankPose | null {
     return (
-      vehicles.tanks
+      scene.vehicles.tanks
         .filter(({ id, health }) => teamOfTank(id) !== this.#team && health > 0)
         .filter(({ driverId, gunnerId }) => driverId !== null || gunnerId !== null)
         .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT)
-        .find((tank) => isInSight(world, eyes, middleOf(tank))) ?? null
+        .find((tank) => isInSight(scene, eyes, middleOf(tank))) ?? null
     );
   }
 }

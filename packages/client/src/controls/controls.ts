@@ -13,6 +13,7 @@ const Key = {
   reload: "KeyR",
   use: "KeyE",
   grenade: "KeyG",
+  build: "KeyF",
   firstSlot: "Digit1",
   secondSlot: "Digit2",
   scores: "Tab",
@@ -177,6 +178,7 @@ export class Controls {
       reload: this.#isAsked(Key.reload),
       use: this.#isAsked(Key.use),
       grenade: this.#isAsked(Key.grenade),
+      build: this.#isAsked(Key.build),
       slot: this.#slot(),
     };
   }

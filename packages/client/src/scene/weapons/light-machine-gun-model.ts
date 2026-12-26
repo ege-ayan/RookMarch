@@ -1,12 +1,12 @@
 import type { ModelBox } from "../solid/box-model.ts";
-import { SIGHT_HEIGHT } from "./rifle-model.ts";
+import { ironSights } from "./sights.ts";
 
 const WOOD = "#5e3b20";
 const STEEL = "#2c2f32";
 const BRIGHT_STEEL = "#5d6268";
 
 /** Long and heavy, with a folded bipod. Measured from its grip, in voxels of 2 cm. */
-export const LIGHT_MACHINE_GUN_MODEL: readonly ModelBox[] = [
+export const BAR_MODEL: readonly ModelBox[] = [
   // Stock and grip.
   { from: [-1.1, -6, 11], to: [1.1, -0.4, 21], color: WOOD },
   { from: [-1, -4, 4], to: [1, -0.4, 11], color: WOOD },
@@ -24,9 +24,38 @@ export const LIGHT_MACHINE_GUN_MODEL: readonly ModelBox[] = [
   { from: [-1.7, -1.3, -43], to: [-1.1, -0.7, -28], color: STEEL },
   { from: [1.1, -1.3, -43], to: [1.7, -0.7, -28], color: STEEL },
   { from: [-1.7, -1.4, -43.6], to: [1.7, 0, -42.6], color: STEEL },
-  // Front sight, and a rear sight with a notch.
-  { from: [-0.18, 1.2, -42], to: [0.18, SIGHT_HEIGHT, -41.6], color: BRIGHT_STEEL },
-  { from: [-0.6, 1.8, 1.4], to: [0.6, 2.9, 2.2], color: STEEL },
-  { from: [-0.6, 2.9, 1.6], to: [-0.27, SIGHT_HEIGHT, 2], color: STEEL },
-  { from: [0.27, 2.9, 1.6], to: [0.6, SIGHT_HEIGHT, 2], color: STEEL },
+  ...ironSights(-42, 1.6, 1.2),
+];
+
+const GREY = "#3a3d40";
+const HOLES = "#15171a";
+
+/** Its barrel lies in a jacket full of holes. The belt runs out of a drum on the left. */
+export const MG42_MODEL: readonly ModelBox[] = [
+  // The stock, flared at the shoulder, and the grip.
+  { from: [-1, -3.4, 9], to: [1, 0.6, 17], color: "#4a3322" },
+  { from: [-1.2, -5, 17], to: [1.2, 1.2, 22], color: "#4a3322" },
+  { from: [-0.8, -5.2, -0.4], to: [0.8, -1.2, 2], color: "#2a211b" },
+  // The square receiver, its cover, and the bolt on the right.
+  { from: [-1.4, -1.6, -16], to: [1.4, 1.5, 9], color: GREY },
+  { from: [-1.5, 1.5, -13], to: [1.5, 2.1, 0], color: STEEL },
+  { from: [1.4, 0, -7], to: [2.6, 0.7, -6], color: BRIGHT_STEEL },
+  // The drum, and the first rounds of the belt.
+  { from: [-5.6, -4, -12], to: [-1.4, 0.4, -7.4], color: GREY },
+  { from: [-5.8, -2.6, -11], to: [-5.6, -1, -8.4], color: BRIGHT_STEEL },
+  { from: [-2.4, 0.4, -11], to: [-1.4, 1.6, -8.4], color: "#b08a3c" },
+  // The jacket, with holes along both sides, and the muzzle.
+  { from: [-1.2, -1.1, -40], to: [1.2, 1.4, -16], color: GREY },
+  ...[-19, -23, -27, -31, -35, -39].flatMap((z): ModelBox[] => [
+    { from: [-1.26, -0.4, z], to: [-1.18, 0.7, z + 2], color: HOLES },
+    { from: [1.18, -0.4, z], to: [1.26, 0.7, z + 2], color: HOLES },
+    { from: [-0.6, 1.38, z], to: [0.6, 1.46, z + 2], color: HOLES },
+  ]),
+  { from: [-0.6, -0.4, -43], to: [0.6, 0.8, -40], color: STEEL },
+  { from: [-1, -0.8, -46], to: [1, 1.2, -43], color: STEEL },
+  // The bipod stands out below.
+  { from: [-2.2, -7, -38.6], to: [-1.6, -1, -37.6], color: STEEL },
+  { from: [1.6, -7, -38.6], to: [2.2, -1, -37.6], color: STEEL },
+  { from: [-2.2, -1.6, -38.8], to: [2.2, -0.8, -37.4], color: STEEL },
+  ...ironSights(-38, -14, 1.4),
 ];

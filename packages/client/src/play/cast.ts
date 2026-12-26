@@ -57,12 +57,27 @@ function lookOfGunner(
   return gunnerId === viewer.id ? viewer.look : (poses.find(({ id }) => id === gunnerId) ?? null);
 }
 
+/** A name over someone, or only a sign over an enemy. */
+export type Tagged = { id: number; name: string; place: Position; isEnemy: boolean };
+
+/** Where the sign over each enemy belongs whom a sniper has marked. */
+export function marksOnEnemies({ poses, tanks, planes }: Scenery): Tagged[] {
+  return poses
+    .filter(({ id, isMarked, isAlive }) => {
+      return isMarked && isAlive && tankOf(id, tanks) === null && planeOf(id, planes) === null;
+    })
+    .map(({ id, feet: [x, y, z], isCrouched }) => {
+      const above = (isCrouched ? CROUCHED : STANDING).height + NAME_TAG.aboveHead;
+      return { id, name: "", place: [x, y + above, z], isEnemy: true };
+    });
+}
+
 /** Where the name of each friend belongs. Enemies must be found without them. */
 export function friendsNames(
   { tanks, planes }: Scenery,
   soldiers: readonly ShownSoldier[],
   { roster, viewerId, eyes }: { roster: Roster; viewerId: number; eyes: Position },
-): { id: number; name: string; place: Position }[] {
+): Tagged[] {
   const { aboveHead, overTank, overPlane, visible, visibleInTheAir } = NAME_TAG;
   const team = roster.get(viewerId)?.team;
   const onFoot = soldiers
@@ -79,6 +94,6 @@ export function friendsNames(
     const isNear = Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) < metres;
     return friend === undefined || friend.team !== team || !isNear
       ? []
-      : [{ id: friend.id, name: friend.name, place: [x, y + above, z] }];
+      : [{ id: friend.id, name: friend.name, place: [x, y + above, z], isEnemy: false }];
   });
 }

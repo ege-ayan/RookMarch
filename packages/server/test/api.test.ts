@@ -1,7 +1,7 @@
 import { reset, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Kit } from "@rookmarch/shared/combat/kits";
 import {
   RoomAvailability,
   RoomVisibility,
@@ -35,7 +35,7 @@ class TestPlayer {
 
   static async join(code: string, name: string): Promise<TestPlayer> {
     const player = await TestPlayer.connect(code);
-    player.#socket.send(encodeHello(name, Weapon.rifle));
+    player.#socket.send(encodeHello(name, Kit.rifleman));
     await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.roster));
     return player;
   }

@@ -1,5 +1,5 @@
-import { MACHINE_GUN } from "@rookmarch/shared/combat/arsenal";
 import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
+import { MACHINE_GUN } from "@rookmarch/shared/combat/mounted-arms";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Weapon } from "../src/combat/arsenal.ts";
+import { Kit } from "../src/combat/kits.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
@@ -19,9 +20,10 @@ import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
 import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import {
   decodeServerMessage,
+  encodeBlocks,
   encodeBurst,
+  encodeChunkChanges,
   encodeChunkChecksum,
-  encodeChunkDamage,
   encodeHit,
   encodeHurt,
   encodeKill,
@@ -46,6 +48,7 @@ import { launchedPlane, PLANE_COUNT, parkedPlane } from "../src/vehicles/plane.t
 import { Seat, VehicleKind } from "../src/vehicles/seats.ts";
 import { stepTank } from "../src/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank, TANK_COUNT } from "../src/vehicles/tank.ts";
+import { Material } from "../src/world/material.ts";
 import { VoxelWorld } from "../src/world/voxel-world.ts";
 
 const tankPose = {
@@ -65,8 +68,8 @@ const planePose = {
 };
 
 const roster = [
-  { id: 0, name: "Şükrü", team: Team.allies, isBot: false },
-  { id: 23, name: "🎖️ Ace", team: Team.axis, isBot: true },
+  { id: 0, name: "Şükrü", team: Team.allies, kit: Kit.sniper, isBot: false },
+  { id: 23, name: "🎖️ Ace", team: Team.axis, kit: Kit.support, isBot: true },
 ];
 
 const input: PlayerInput = {
@@ -82,6 +85,7 @@ const input: PlayerInput = {
   reload: true,
   use: true,
   grenade: true,
+  build: true,
   slot: Slot.second,
 };
 
@@ -94,18 +98,28 @@ const self: Soldier = {
     isParachuting: true,
   },
   arms: {
-    primary: Weapon.lightMachineGun,
-    holdsLauncher: true,
+    outfit: { team: Team.axis, kit: Kit.antiTank },
+    holdsSecond: true,
     drawTicks: 20,
-    grenades: 1,
+    thrownLeft: 1,
     throwTicks: 22,
-    main: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
-    launcher: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false },
+    raiseTicks: 9,
+    unrest: 60,
+    first: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true, spares: null },
+    second: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false, spares: 3 },
   },
   isAlive: true,
 };
-const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299 };
-const stance = { isCrouched: true, isAiming: true, isAlive: false, weapon: Weapon.submachineGun, isParachuting: true };
+const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, sandbags: 2 };
+const crates = [{ id: 7, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
+const stance = {
+  isCrouched: true,
+  isAiming: true,
+  isAlive: false,
+  weapon: Weapon.mg42,
+  isParachuting: true,
+  isMarked: true,
+};
 
 function pick(hull: Hull | undefined) {
   return { place: hull?.place, yaw: hull?.yaw };
@@ -113,14 +127,14 @@ function pick(hull: Hull | undefined) {
 
 describe("messages arrive as they were sent", () => {
   it("from the client", () => {
-    const hello = { name: "Şükrü", primary: Weapon.submachineGun };
-    expect(decodeClientMessage(encodeHello(hello.name, hello.primary))).toEqual({
+    const hello = { name: "Şükrü", kit: Kit.shockTrooper };
+    expect(decodeClientMessage(encodeHello(hello.name, hello.kit))).toEqual({
       type: ClientMessageType.hello,
       ...hello,
     });
-    expect(decodeClientMessage(encodeLoadout(Weapon.lightMachineGun))).toEqual({
+    expect(decodeClientMessage(encodeLoadout(Kit.sniper))).toEqual({
       type: ClientMessageType.loadout,
-      primary: Weapon.lightMachineGun,
+      kit: Kit.sniper,
     });
     expect(decodeClientMessage(encodePing(4_000_000_000))).toEqual({
       type: ClientMessageType.ping,
@@ -129,7 +143,13 @@ describe("messages arrive as they were sent", () => {
   });
 
   it("from the server", () => {
-    const welcome = { playerId: 7, tick: 123_456, feet: [1.5, 2, -3] as const, yaw: -Math.PI / 2 };
+    const welcome = {
+      playerId: 7,
+      tick: 123_456,
+      outfit: { team: Team.axis, kit: Kit.support },
+      feet: [1.5, 2, -3] as const,
+      yaw: -Math.PI / 2,
+    };
     expect(decodeServerMessage(encodeWelcome(welcome))).toEqual({ type: ServerMessageType.welcome, ...welcome });
     expect(decodeServerMessage(encodeRoster(roster))).toEqual({ type: ServerMessageType.roster, players: roster });
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
@@ -167,7 +187,7 @@ describe("messages arrive as they were sent", () => {
       type: ServerMessageType.shot,
       tick: 77,
       shooterId: 5,
-      weapon: 3,
+      weapon: Weapon.cannon,
       yaw: 0,
       pitch: 0,
       speed: 46.5,
@@ -190,9 +210,17 @@ describe("news of destruction", () => {
     expect(decodeServerMessage(encodeBurst(burst))).toEqual({ type: ServerMessageType.burst, ...burst });
   });
 
-  it("carry the damage to a chunk, and ask for it", () => {
-    const damage = { chunk: 1023, runs: [0, 5, 32_000, 763] };
-    expect(decodeServerMessage(encodeChunkDamage(damage))).toEqual({ type: ServerMessageType.chunkDamage, ...damage });
+  it("carry what has changed in a chunk, and ask for it", () => {
+    const news = {
+      chunk: 1023,
+      changes: [
+        { skipped: 0, length: 5, material: Material.air },
+        { skipped: 32_000, length: 763, material: Material.sandbag },
+      ],
+    };
+    expect(decodeServerMessage(encodeChunkChanges(news))).toEqual({ type: ServerMessageType.chunkChanges, ...news });
+    const blocks = [{ place: [511, 127, 0] as const, material: Material.sandbag }];
+    expect(decodeServerMessage(encodeBlocks(blocks))).toEqual({ type: ServerMessageType.blocks, blocks });
     const sum = { chunk: 7, checksum: 0xff_00_ff_00 };
     expect(decodeServerMessage(encodeChunkChecksum(sum))).toEqual({ type: ServerMessageType.chunkChecksum, ...sum });
     expect(decodeClientMessage(encodeChunkRequest(7))).toEqual({ type: ClientMessageType.chunkRequest, chunk: 7 });
@@ -200,8 +228,13 @@ describe("news of destruction", () => {
 
   it("are refused when no chunk could be like that", () => {
     expect(() => decodeClientMessage(encodeChunkRequest(1024))).toThrow(MalformedPacketError);
-    const tooMuch = encodeChunkDamage({ chunk: 1, runs: [32_000, 769] });
+    const tooMuch = encodeChunkChanges({
+      chunk: 1,
+      changes: [{ skipped: 32_000, length: 769, material: Material.air }],
+    });
     expect(() => decodeServerMessage(tooMuch)).toThrow(MalformedPacketError);
+    const outside = encodeBlocks([{ place: [512, 0, 0], material: Material.sandbag }]);
+    expect(() => decodeServerMessage(outside)).toThrow(MalformedPacketError);
   });
 });
 
@@ -228,9 +261,10 @@ describe("snapshots", () => {
       ...own,
       others: [pose, { ...pose, id: 0 }],
       vehicles: NO_VEHICLES,
+      crates,
     });
     const snapshot = decodeServerMessage(packet);
-    expect(snapshot).toMatchObject({ tick: 9, lastCommand: 8, ...own });
+    expect(snapshot).toMatchObject({ tick: 9, lastCommand: 8, ...own, crates });
     const [first, second] = snapshot.type === ServerMessageType.snapshot ? snapshot.others : [];
     expect(first).toMatchObject({ id: 23, ...stance });
     expect(second?.id).toBe(0);
@@ -246,7 +280,11 @@ describe("snapshots", () => {
     }
     const rides = [
       { seat: Seat.driver, tankId: 2, tank },
-      { seat: Seat.gunner, tankId: 3, machineGun: { rounds: 40, waitTicks: 3, reloadTicks: 0, isTriggerFree: false } },
+      {
+        seat: Seat.gunner,
+        tankId: 3,
+        machineGun: { rounds: 40, waitTicks: 3, reloadTicks: 0, isTriggerFree: false, spares: null },
+      },
     ] as const;
     for (const ride of rides) {
       const actor = { soldier: self, ride };
@@ -257,6 +295,7 @@ describe("snapshots", () => {
         self: actor,
         others: [],
         vehicles: { ...NO_VEHICLES, tanks: [tankPose] },
+        crates: [],
       });
       const snapshot = decodeServerMessage(packet);
       expect(snapshot).toMatchObject({ self: actor });
@@ -268,7 +307,7 @@ describe("snapshots", () => {
   });
 
   it("carry an aircraft and a flak gun exactly to whoever works them", () => {
-    const gun = { rounds: 12, waitTicks: 5, reloadTicks: 0, isTriggerFree: true };
+    const gun = { rounds: 12, waitTicks: 5, reloadTicks: 0, isTriggerFree: true, spares: null };
     const rides = [
       { seat: Seat.pilot, planeId: 1, plane: launchedPlane(parkedPlane([86, 14, 139], 1)) },
       { seat: Seat.flak, flakId: 3, place: [81, 14, 126], gun },
@@ -278,7 +317,7 @@ describe("snapshots", () => {
       const actor = { soldier: self, ride };
       const vehicles = { tanks: [], planes: [planePose], flaks };
       const snapshot = decodeServerMessage(
-        encodeSnapshot({ tick: 1, lastCommand: 1, ...own, self: actor, others: [], vehicles }),
+        encodeSnapshot({ tick: 1, lastCommand: 1, ...own, self: actor, others: [], vehicles, crates: [] }),
       );
       expect(snapshot).toMatchObject({ self: actor });
       const { planes, flaks: guns } = snapshot.type === ServerMessageType.snapshot ? snapshot.vehicles : NO_VEHICLES;
@@ -300,7 +339,9 @@ describe("snapshots", () => {
     const planes = Array.from({ length: PLANE_COUNT }, () => planePose);
     const flaks = Array.from({ length: FLAK_COUNT }, (_, id) => ({ id, place: self.body.feet, gunnerId: 1 }));
     const vehicles = { tanks, planes, flaks };
-    expect(encodeSnapshot({ tick: 1, lastCommand: 1, ...own, others, vehicles }).length * 30).toBeLessThan(25_000);
+    expect(encodeSnapshot({ tick: 1, lastCommand: 1, ...own, others, vehicles, crates }).length * 30).toBeLessThan(
+      25_000,
+    );
   });
 
   it("are refused with a number that is none", () => {
@@ -312,6 +353,7 @@ describe("snapshots", () => {
       self: { soldier: lost, ride: null },
       others: [],
       vehicles: NO_VEHICLES,
+      crates,
     });
     expect(() => decodeServerMessage(packet)).toThrow(MalformedPacketError);
   });
@@ -332,7 +374,7 @@ describe("packets that are not of this protocol", () => {
 
   it("refuses every truncated packet", () => {
     for (const packet of [
-      encodeHello("Ege", Weapon.rifle),
+      encodeHello("Ege", Kit.rifleman),
       encodePing(1),
       encodeCommands({ seenTick: 1, commands: [{ sequence: 1, input }] }),
     ]) {

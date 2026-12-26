@@ -1,4 +1,3 @@
-import type { Block } from "@rookmarch/shared/destruction/shatter";
 import {
   CHUNK_BLOCKS,
   type ChunkPlace,
@@ -6,10 +5,11 @@ import {
   chunkPlaceOf,
   WORLD_CHUNKS,
 } from "@rookmarch/shared/world/dimensions";
+import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 const AROUND = [-1, 0, 1] as const;
 
-/** The chunks that look different without these blocks. A face is shaded by blocks of the next chunk too. */
+/** The chunks that look different once these blocks have changed. A face is shaded by blocks of the next chunk too. */
 export function chunksShowing(blocks: readonly Block[]): Set<number> {
   return new Set(
     blocks

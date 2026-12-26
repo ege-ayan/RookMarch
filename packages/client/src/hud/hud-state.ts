@@ -1,5 +1,6 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
+import { gearOf } from "@rookmarch/shared/combat/kits";
 import { heldFirearm, heldWeapon } from "@rookmarch/shared/combat/soldier";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -10,7 +11,22 @@ import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 
 /** A weapon of the player and what is left in it. */
-export type HudWeapon = { weapon: Weapon; rounds: number; magazine: number; isReloading: boolean };
+export type HudWeapon = {
+  weapon: Weapon;
+  rounds: number;
+  magazine: number;
+  isReloading: boolean;
+  /** How often it can be loaded again. Null for as often as the player likes. */
+  spares: number | null;
+};
+
+/** What a soldier on foot has besides their weapons. */
+export type HudGear = {
+  /** Null for a kit with nothing to throw. */
+  thrown: { weapon: Weapon; left: number } | null;
+  /** Walls of sandbags left. Null for a kit without any. */
+  sandbags: number | null;
+};
 
 /** What a pilot must know of their flight. */
 export type HudFlight = {
@@ -32,8 +48,12 @@ export type HudState = {
   /** The one that the player's trigger fires now. */
   weapon: HudWeapon;
   isAiming: boolean;
-  /** Null in a vehicle, where nobody throws any. */
-  grenades: number | null;
+  /** The player looks through a telescope. */
+  isInScope: boolean;
+  /** The weapon shoots well only for someone who crouches, and the player stands. */
+  mustCrouch: boolean;
+  /** Null in a vehicle. */
+  gear: HudGear | null;
   /** Null on foot. `health` is null for what does not break. */
   vehicle: { seat: Seat; health: number | null; hasCompany: boolean } | null;
   /** Null while the player does not fly. */
@@ -71,8 +91,19 @@ export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: Fir
   }
 }
 
-export function hudWeapon({ weapon, state: { rounds, reloadTicks } }: ReturnType<typeof weaponOf>): HudWeapon {
-  return { weapon, rounds, magazine: ARSENAL[weapon].magazine, isReloading: reloadTicks > 0 };
+export function hudWeapon({ weapon, state: { rounds, reloadTicks, spares } }: ReturnType<typeof weaponOf>): HudWeapon {
+  return { weapon, rounds, magazine: ARSENAL[weapon].magazine, isReloading: reloadTicks > 0, spares };
+}
+
+/** Null for whoever sits in a vehicle. `sandbags` is how many walls the player has left. */
+export function hudGear({ soldier: { arms }, ride }: Actor, sandbags: number): HudGear | null {
+  const gear = gearOf(arms.outfit);
+  return ride === null
+    ? {
+        thrown: gear.thrown === null ? null : { weapon: gear.thrown.weapon, left: arms.thrownLeft },
+        sandbags: gear.sandbags === 0 ? null : sandbags,
+      }
+    : null;
 }
 
 export function hudFlight({ place, speed, bombs }: PlaneState): HudFlight {

@@ -1,4 +1,5 @@
 import type { Standings } from "@rookmarch/shared/standings";
+import { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
@@ -7,9 +8,9 @@ import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
 import { loadSettings, type Settings, saveSettings } from "../settings.ts";
 import { Game, type GameReport, type GameSurface } from "./game.ts";
+import { KitPicker } from "./kit-picker.tsx";
 import type { RoomState, Visit } from "./match.ts";
 import { SettingsForm } from "./settings-form.tsx";
-import { WeaponPicker } from "./weapon-picker.tsx";
 
 const STATISTICS_KEY = "F3";
 
@@ -27,6 +28,7 @@ type GameScreenProps = {
 export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScreenProps): JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   const nameTags = useRef<HTMLDivElement>(null);
+  const crosshair = useRef<HTMLDivElement>(null);
   const gunMark = useRef<HTMLDivElement>(null);
   const bombMark = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
@@ -41,7 +43,13 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const showsStatistics = useToggle(STATISTICS_KEY);
 
   useEffect(() => {
-    const surface = surfaceOf(canvas.current, nameTags.current, gunMark.current, bombMark.current);
+    const surface = surfaceOf({
+      canvas: canvas.current,
+      nameTags: nameTags.current,
+      crosshair: crosshair.current,
+      gunMark: gunMark.current,
+      bombMark: bombMark.current,
+    });
     if (surface === null) {
       return;
     }
@@ -83,10 +91,12 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     game.current?.apply(changed);
   }, []);
 
+  const self = room?.players.find(({ id }) => id === room.playerId);
   return (
     <>
       <canvas ref={canvas} class="arena" />
       <div ref={nameTags} class="name-tags" />
+      <div ref={crosshair} class="crosshair" hidden />
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
       {isLocked && hud !== null && room !== null && (
@@ -102,10 +112,12 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
               await game.current?.takeControl();
             }}
           />
-          <WeaponPicker
-            primary={settings.primary}
-            onChange={(primary) => {
-              change({ ...settings, primary });
+          <KitPicker
+            team={self?.team ?? Team.allies}
+            wanted={settings.kit}
+            granted={self?.kit ?? null}
+            onChange={(kit) => {
+              change({ ...settings, kit });
             }}
           />
           <SettingsForm settings={settings} onChange={change} />
@@ -116,16 +128,13 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   );
 }
 
+type Unmounted<Surface> = { [Part in keyof Surface]: Surface[Part] | null };
+
 /** Null until everything is on the page. */
-function surfaceOf(
-  canvas: HTMLCanvasElement | null,
-  nameTags: HTMLElement | null,
-  gunMark: HTMLElement | null,
-  bombMark: HTMLElement | null,
-): GameSurface | null {
-  return canvas === null || nameTags === null || gunMark === null || bombMark === null
+function surfaceOf({ canvas, nameTags, crosshair, gunMark, bombMark }: Unmounted<GameSurface>): GameSurface | null {
+  return canvas === null || nameTags === null || crosshair === null || gunMark === null || bombMark === null
     ? null
-    : { canvas, nameTags, gunMark, bombMark };
+    : { canvas, nameTags, crosshair, gunMark, bombMark };
 }
 
 function PlayButton({ isLoaded, onPlay }: { isLoaded: boolean; onPlay: () => Promise<void> }): JSX.Element {
@@ -167,7 +176,7 @@ function Keys(): JSX.Element {
       <dt>W A S D</dt>
       <dd>Move, drive, or fly faster and slower</dd>
       <dt>Shift</dt>
-      <dd>Sprint</dd>
+      <dd>Sprint. Nobody can fire on the run</dd>
       <dt>Space</dt>
       <dd>Jump, or drop a bomb</dd>
       <dt>C</dt>
@@ -179,9 +188,11 @@ function Keys(): JSX.Element {
       <dt>R</dt>
       <dd>Reload</dd>
       <dt>G</dt>
-      <dd>Ready a grenade, let go to throw</dd>
+      <dd>Ready a grenade, smoke or ammo box, let go to throw</dd>
+      <dt>F</dt>
+      <dd>Put up sandbags</dd>
       <dt>1 2</dt>
-      <dd>Your weapon, rocket launcher, or seats</dd>
+      <dd>Your two weapons, or seats</dd>
       <dt>E</dt>
       <dd>Get in or out, or bail out</dd>
       <dt>Tab</dt>

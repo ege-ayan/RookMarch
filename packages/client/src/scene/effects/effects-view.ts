@@ -41,7 +41,7 @@ type Speck = {
   gravity: number;
 };
 
-const CAPACITY = 2048;
+const CAPACITY = 4096;
 const GRAVITY = 9.81;
 const GLOWING = new Color("#ffe2a0").multiplyScalar(1.6);
 const DARK = new Color("#33362b");

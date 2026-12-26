@@ -1,6 +1,7 @@
-import type { Block, Breach } from "@rookmarch/shared/destruction/shatter";
+import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
+import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import type { Burst } from "../scene/effects/effects-view.ts";
 import { DUST } from "./burst-looks.ts";

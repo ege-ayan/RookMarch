@@ -1,3 +1,4 @@
+import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { HitPart, KillMeans, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
 import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
@@ -6,7 +7,7 @@ import { FULL_TANK_HEALTH } from "@rookmarch/shared/vehicles/tank";
 import type { JSX } from "preact";
 
 import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews } from "./hud-news.ts";
-import type { HudFlight, HudState, HudWeapon } from "./hud-state.ts";
+import type { HudFlight, HudGear, HudState, HudWeapon } from "./hud-state.ts";
 import { Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { TEAM_CLASSES } from "./team-names.ts";
 import { boardingHint, vehicleName } from "./vehicle-names.ts";
@@ -19,6 +20,7 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.crush]: "ran over",
   [KillMeans.downed]: "shot down",
   [KillMeans.crash]: "crashed",
+  [KillMeans.blade]: "cut down",
 };
 
 type HudProps = {
@@ -35,11 +37,9 @@ export function Hud({ state, news, players, playerId, standings }: HudProps): JS
   const isOver = standings?.isOver === true;
   const secondsLeft = state.secondsLeft ?? 0;
   const isAlive = state.respawnSeconds === null;
-  // What is held in the hands has sights of its own to aim with.
-  const hasCrosshair = isAlive && (!state.isAiming || state.vehicle !== null);
   return (
     <>
-      {hasCrosshair && <div class="crosshair" />}
+      {isAlive && state.isInScope && <div class="scope" />}
       {news.hit !== null && <div key={`hit ${news.hit.number}`} class={markerClass(news.hit)} />}
       {news.hurt !== null && (
         <div key={`hurt ${news.hurt.number}`} class="hurt" style={{ rotate: `${news.hurt.angle}rad` }} />
@@ -70,7 +70,7 @@ function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): stri
   return isKill ? `${kind} kill` : kind;
 }
 
-function Vitals({ state: { health, weapon, grenades, vehicle, flight } }: { state: HudState }): JSX.Element {
+function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: HudState }): JSX.Element {
   return (
     <>
       {flight !== null && <Flight flight={flight} />}
@@ -78,14 +78,29 @@ function Vitals({ state: { health, weapon, grenades, vehicle, flight } }: { stat
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
         {health}
       </output>
-      <span class="weapon">{WEAPON_NAMES[weapon.weapon]}</span>
-      {grenades !== null && (
-        <output class={grenades === 0 ? "grenades none" : "grenades"} aria-label="Grenades">
-          {`Grenades ${grenades}`}
-        </output>
-      )}
+      <div class="gear">
+        {gear !== null && <Gear gear={gear} />}
+        <span>{WEAPON_NAMES[weapon.weapon]}</span>
+      </div>
       <Rounds weapon={weapon} />
     </>
+  );
+}
+
+function Gear({ gear: { thrown, sandbags } }: { gear: HudGear }): JSX.Element {
+  return (
+    <>
+      {sandbags !== null && <Supply name="Sandbags" left={sandbags} />}
+      {thrown !== null && <Supply name={WEAPON_NAMES[thrown.weapon]} left={thrown.left} />}
+    </>
+  );
+}
+
+function Supply({ name, left }: { name: string; left: number }): JSX.Element {
+  return (
+    <output class={left === 0 ? "none" : ""} aria-label={name}>
+      {`${name} ${left}`}
+    </output>
   );
 }
 
@@ -119,21 +134,27 @@ function Flight({ flight: { speed, altitude, bombs, isTurningBack } }: { flight:
   );
 }
 
-function Rounds({ weapon: { rounds, magazine, isReloading } }: { weapon: HudWeapon }): JSX.Element {
+/** A blade has no rounds. What cannot be loaded for ever tells how often it still can be. */
+function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
+  const { rounds, magazine, isReloading, spares } = weapon;
+  if (ARSENAL[weapon.weapon].isBlade) {
+    return null;
+  }
   const isLow = rounds <= magazine / 4;
   return (
     <output class={isLow ? "vital rounds low" : "vital rounds"} aria-label="Rounds">
-      {isReloading ? "Reloading" : `${rounds}/${magazine}`}
+      {isReloading ? "Reloading" : `${rounds}/${spares ?? magazine}`}
     </output>
   );
 }
 
 /** What the player could do now with a key that is easily forgotten. */
-function Hint({ state: { team, vehicle, flight, seatInReach } }: { state: HudState }): JSX.Element | null {
+function Hint({ state: { team, vehicle, flight, seatInReach, mustCrouch } }: { state: HudState }): JSX.Element | null {
   if (vehicle === null) {
-    return seatInReach === null ? null : (
+    return seatInReach === null && !mustCrouch ? null : (
       <p class="hint">
-        <Key name="E" does={boardingHint(seatInReach, team)} />
+        {seatInReach !== null && <Key name="E" does={boardingHint(seatInReach, team)} />}
+        {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
       </p>
     );
   }

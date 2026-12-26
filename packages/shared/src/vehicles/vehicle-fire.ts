@@ -1,6 +1,7 @@
-import { FLAK, MACHINE_GUN, Weapon, WING_GUNS } from "../combat/arsenal.ts";
-import { type Bullet, bulletAlong, firedBullet, strayBullet } from "../combat/bullet.ts";
-import { thrownGrenade } from "../combat/grenade.ts";
+import { ARSENAL, type ThrownWeapon, Weapon } from "../combat/arsenal.ts";
+import { type Bullet, bulletAlong, firedBullets, strayBullet } from "../combat/bullet.ts";
+import { thrownBy } from "../combat/grenade.ts";
+import { FLAK, MACHINE_GUN, WING_GUNS } from "../combat/mounted-arms.ts";
 import { eyesOf } from "../combat/soldier.ts";
 import { directionOf } from "../movement/angles.ts";
 import type { PlayerCommand } from "../movement/player.ts";
@@ -24,23 +25,28 @@ export function firedWith(
   { soldier, ride }: Actor,
   command: PlayerCommand,
   carrier: Aimed | null,
-): Bullet | null {
+): Bullet[] {
   if (ride === null) {
-    return weapon === Weapon.grenade ? thrownGrenade(soldier, command) : firedBullet(shooterId, soldier, command);
+    return isThrown(weapon) ? [thrownBy(soldier, weapon, command)] : firedBullets(shooterId, soldier, command);
   }
   switch (ride.seat) {
     case Seat.driver:
-      return firedShell(ride.tank);
+      return [firedShell(ride.tank)];
     case Seat.gunner:
-      return carrier === null ? null : firedByGunner(shooterId, carrier, command);
+      return carrier === null ? [] : [firedByGunner(shooterId, carrier, command)];
     case Seat.pilot:
-      return weapon === Weapon.bomb ? droppedBomb(ride.plane) : firedFromWings(shooterId, ride.plane, command);
+      return [weapon === Weapon.bomb ? droppedBomb(ride.plane) : firedFromWings(shooterId, ride.plane, command)];
     case Seat.flak: {
       const eyes = eyesOf({ feet: flakGunnerFeet(ride.place, command.input.yaw), isCrouched: false });
       const spread = command.input.aim ? FLAK.spread.aimed : FLAK.spread.hip;
-      return strayBullet(Weapon.flak, eyes, command, { shooterId, spread });
+      return [strayBullet(Weapon.flak, eyes, command, { shooterId, spread })];
     }
   }
+}
+
+/** Whether something leaves the hand itself, and not a muzzle. */
+export function isThrown(weapon: Weapon): weapon is ThrownWeapon {
+  return ARSENAL[weapon].bounces;
 }
 
 /** What a tank fires from its main gun. */

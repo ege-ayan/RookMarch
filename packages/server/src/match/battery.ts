@@ -1,5 +1,5 @@
-import { FLAK } from "@rookmarch/shared/combat/arsenal";
 import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
+import { FLAK } from "@rookmarch/shared/combat/mounted-arms";
 import { villageFlaks } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { FlakPose } from "@rookmarch/shared/protocol/poses";

@@ -1,4 +1,4 @@
-import type { HandWeapon } from "@rookmarch/shared/combat/soldier";
+import { HAND_WEAPONS, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
@@ -8,6 +8,7 @@ import { Group, InstancedMesh, type Matrix4, type ShaderMaterial } from "three";
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
+import { WEAPON_MODELS } from "../weapons/weapon-models.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
 import { type Motion, SoldierRig } from "./soldier-rig.ts";
 
@@ -23,8 +24,9 @@ const SPRINT_SPEED = 5.5;
 /** How quickly the swing follows a change of speed: this share is left after a second. */
 const EASING_LEFT_PER_SECOND = 1e-4;
 const FALL_SECONDS = 0.45;
+const BLOW_SECONDS = 0.35;
 
-const AT_REST: Motion = { stride: 0, effort: 0, sprint: 0, fall: 0 };
+const AT_REST: Motion = { stride: 0, effort: 0, sprint: 0, fall: 0, blow: 0 };
 
 /** Draws all soldiers, each kind of body part of a team in one call. */
 export class SoldiersView {
@@ -32,6 +34,7 @@ export class SoldiersView {
   readonly #rig = new SoldierRig();
   readonly #material: ShaderMaterial;
   readonly #squads: Readonly<Record<Team, Squad>>;
+  readonly #armoury: Armoury;
   #seen = new Map<number, { feet: Position; motion: Motion }>();
 
   constructor(haze: Haze) {
@@ -40,7 +43,16 @@ export class SoldiersView {
       [Team.allies]: new Squad(Team.allies, this.#material),
       [Team.axis]: new Squad(Team.axis, this.#material),
     };
-    this.group.add(this.#squads[Team.allies].group, this.#squads[Team.axis].group);
+    this.#armoury = new Armoury(this.#material);
+    this.group.add(this.#squads[Team.allies].group, this.#squads[Team.axis].group, this.#armoury.group);
+  }
+
+  /** Lets a soldier strike with the blade in their hands. */
+  strike(id: number): void {
+    const seen = this.#seen.get(id);
+    if (seen !== undefined) {
+      this.#seen.set(id, { ...seen, motion: { ...seen.motion, blow: 1 } });
+    }
   }
 
   /** Shows exactly these soldiers from the next frame on, `seconds` after the last one. */
@@ -48,13 +60,19 @@ export class SoldiersView {
     for (const squad of Object.values(this.#squads)) {
       squad.clear();
     }
+    this.#armoury.clear();
     const seen = new Map<number, { feet: Position; motion: Motion }>();
     for (const { pose, team, weapon } of soldiers) {
       const before = this.#seen.get(pose.id);
       const motion = before === undefined ? AT_REST : nextMotion(before.motion, before.feet, pose, seconds);
       seen.set(pose.id, { feet: pose.feet, motion });
-      this.#rig.pose(pose, weapon, motion, (part, at) => {
-        this.#squads[team].add(part, at);
+      this.#rig.pose(pose, weapon, motion, {
+        part: (part, at) => {
+          this.#squads[team].add(part, at);
+        },
+        weapon: (held, at) => {
+          this.#armoury.add(held, at);
+        },
       });
     }
     this.#seen = seen;
@@ -64,6 +82,7 @@ export class SoldiersView {
     for (const squad of Object.values(this.#squads)) {
       squad.dispose();
     }
+    this.#armoury.dispose();
     this.#material.dispose();
   }
 }
@@ -85,10 +104,6 @@ class Squad {
     this.#meshes = {
       head: meshOf("head", 1),
       torso: meshOf("torso", 1),
-      rifle: meshOf("rifle", 1),
-      submachineGun: meshOf("submachineGun", 1),
-      lightMachineGun: meshOf("lightMachineGun", 1),
-      launcher: meshOf("launcher", 1),
       parachute: meshOf("parachute", 1),
       arm: meshOf("arm", 2),
       thigh: meshOf("thigh", 2),
@@ -117,6 +132,46 @@ class Squad {
   }
 }
 
+/** The weapons in all hands. Both teams share them. */
+class Armoury {
+  readonly group = new Group();
+  readonly #meshes = new Map<HandWeapon, InstancedMesh>();
+
+  constructor(material: ShaderMaterial) {
+    for (const weapon of HAND_WEAPONS) {
+      const mesh = new InstancedMesh(modelGeometry(WEAPON_MODELS[weapon]), material, MAX_PLAYERS);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.#meshes.set(weapon, mesh);
+    }
+    this.clear();
+  }
+
+  clear(): void {
+    for (const mesh of this.#meshes.values()) {
+      mesh.count = 0;
+      mesh.visible = false;
+    }
+  }
+
+  add(weapon: HandWeapon, at: Matrix4): void {
+    const mesh = this.#meshes.get(weapon);
+    if (mesh !== undefined) {
+      mesh.setMatrixAt(mesh.count, at);
+      mesh.count += 1;
+      mesh.visible = true;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  dispose(): void {
+    for (const mesh of this.#meshes.values()) {
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+  }
+}
+
 function nextMotion(motion: Motion, from: Position, { feet, isAlive }: PlayerPose, seconds: number): Motion {
   if (seconds <= 0) {
     return motion;
@@ -131,5 +186,6 @@ function nextMotion(motion: Motion, from: Position, { feet, isAlive }: PlayerPos
     effort: motion.effort + (effort - motion.effort) * eased,
     sprint: motion.sprint + (sprint - motion.sprint) * eased,
     fall: isAlive ? 0 : Math.min(1, motion.fall + seconds / FALL_SECONDS),
+    blow: Math.max(0, motion.blow - seconds / BLOW_SECONDS),
   };
 }

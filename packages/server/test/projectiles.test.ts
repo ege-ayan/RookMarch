@@ -1,5 +1,7 @@
-import { BOMB, FLAK, LAUNCHER, RIFLE, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
+import { BAZOOKA, GARAND } from "@rookmarch/shared/combat/hand-arms";
+import { BOMB, FLAK } from "@rookmarch/shared/combat/mounted-arms";
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
@@ -15,7 +17,7 @@ world.fill({ from: [0, 0, 0], to: [512, 10, 512] }, Material.soil);
 world.fill({ from: [190, 10, 0], to: [192, 20, 80] }, Material.brick);
 
 const shooter = { id: 1, team: Team.allies, tankId: null };
-const eastward = bulletTowards(Weapon.rifle, [10, 6.25, 100], -Math.PI / 2, 0);
+const eastward = bulletTowards(Weapon.garand, [10, 6.25, 100], -Math.PI / 2, 0);
 
 function enemyAt(x: number, z: number): Combatant {
   // Looks back at the shooter.
@@ -65,7 +67,7 @@ describe("bullets", () => {
     bullets.step(moment(0, everyone));
     expect(bullets.fire(shooter, eastward, 0).injuries).toEqual([]);
     expect(bullets.step(moment(1, everyone)).injuries).toMatchObject([{ victimId: 2 }]);
-    const throughWall = bulletTowards(Weapon.rifle, [90, 6.25, 30], -Math.PI / 2, 0);
+    const throughWall = bulletTowards(Weapon.garand, [90, 6.25, 30], -Math.PI / 2, 0);
     expect(bullets.fire(shooter, throughWall, 1).injuries).toEqual([]);
     expect(bullets.step(moment(2, everyone)).injuries).toEqual([]);
   });
@@ -84,7 +86,7 @@ describe("bullets", () => {
 });
 
 describe("rockets", () => {
-  const rocket = bulletTowards(Weapon.launcher, [10, 6.25, 100], -Math.PI / 2, 0);
+  const rocket = bulletTowards(Weapon.bazooka, [10, 6.25, 100], -Math.PI / 2, 0);
 
   /** Fires a rocket and tells all harm it does within two seconds. */
   function harmTo(combatants: Combatant[], tanks: Moment["tanks"] = []) {
@@ -110,7 +112,7 @@ describe("rockets", () => {
     const tankAt = (id: number, yaw: number) => [
       { ...parkedTank([30, 5, 100], yaw), id, health: 1000, driverId: null, gunnerId: null },
     ];
-    const { front, side, rear } = LAUNCHER.blast.armour;
+    const { front, side, rear } = BAZOOKA.blast.armour;
     const damageOf = (yaw: number) => harmTo([], tankAt(2, yaw)).dents.map(({ damage }) => damage);
     expect(damageOf(Math.PI / 2)).toEqual([front]);
     expect(damageOf(0)).toEqual([side]);
@@ -139,13 +141,13 @@ describe("fire at aircraft", () => {
   }
 
   it("damages an enemy's, and spares friendly ones", () => {
-    expect(damageBy(Weapon.rifle, planeAt(1, [60, 30, 100]))).toEqual([RIFLE.planeDamage]);
-    expect(damageBy(Weapon.rifle, planeAt(0, [60, 30, 100]))).toEqual([]);
+    expect(damageBy(Weapon.garand, planeAt(1, [60, 30, 100]))).toEqual([GARAND.planeDamage]);
+    expect(damageBy(Weapon.garand, planeAt(0, [60, 30, 100]))).toEqual([]);
   });
 
   it("needs a direct hit, but for flak shells, which burst nearby", () => {
     const passedBelow = planeAt(1, [60, 32, 100]);
-    expect(damageBy(Weapon.rifle, passedBelow)).toEqual([]);
+    expect(damageBy(Weapon.garand, passedBelow)).toEqual([]);
     expect(damageBy(Weapon.flak, passedBelow)).toEqual([FLAK.planeDamage]);
   });
 });

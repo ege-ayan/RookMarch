@@ -1,6 +1,7 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Kit } from "@rookmarch/shared/combat/kits";
 import { freshSoldier, idle, type Soldier, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { Team } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -23,7 +24,7 @@ function commands(first: number, count: number) {
 /** Plays 130 ticks. For the first 120, as many commands arrive before each as `arrivals` says for it. */
 function play(arrivals: (tick: number) => number): { queue: CommandQueue; soldier: Soldier } {
   const queue = new CommandQueue();
-  let soldier = freshSoldier([20, 5, 20], Weapon.rifle);
+  let soldier = freshSoldier([20, 5, 20], { team: Team.allies, kit: Kit.rifleman });
   let next = 1;
   for (let tick = 0; tick < 130; tick += 1) {
     const count = tick < 120 ? arrivals(tick) : 0;

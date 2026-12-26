@@ -16,8 +16,9 @@ function pose(x: number, yaw = 0): PlayerPose {
     isCrouched: false,
     isAiming: false,
     isAlive: true,
-    weapon: Weapon.rifle,
+    weapon: Weapon.garand,
     isParachuting: false,
+    isMarked: false,
   };
 }
 
@@ -31,7 +32,7 @@ function heard(
   for (let tick = 0; tick <= 20; tick += 2) {
     others.heard(
       tick,
-      { poses: poseAt(tick), tanks: tanksAt(tick), planes: planesAt(tick), flaks: [] },
+      { poses: poseAt(tick), tanks: tanksAt(tick), planes: planesAt(tick), flaks: [], crates: [] },
       tick * TICK_MS + 40,
     );
   }

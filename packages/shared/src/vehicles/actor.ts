@@ -1,5 +1,6 @@
-import { FLAK, MACHINE_GUN, Weapon } from "../combat/arsenal.ts";
+import { Weapon } from "../combat/arsenal.ts";
 import { type FirearmState, stepFirearm } from "../combat/firearm.ts";
+import { FLAK, MACHINE_GUN } from "../combat/mounted-arms.ts";
 import { type Soldier, stepSoldier } from "../combat/soldier.ts";
 import type { Position } from "../movement/collision.ts";
 import type { Hull } from "../movement/hulls.ts";

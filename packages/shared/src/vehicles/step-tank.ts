@@ -1,5 +1,5 @@
-import { CANNON } from "../combat/arsenal.ts";
 import { stepFirearm } from "../combat/firearm.ts";
+import { CANNON } from "../combat/mounted-arms.ts";
 import { directionOf, lookAlong, shortestTurn, wrapped } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
 import type { Hull } from "../movement/hulls.ts";

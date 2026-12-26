@@ -65,10 +65,7 @@ export function readMoment(reader: ByteReader): number {
 
 /** Reads one of a fixed set of values, which are numbered from 0. */
 export function readMember<Member>(reader: ByteReader, members: readonly Member[]): Member {
-  return memberAt(reader.uint8(), members);
-}
-
-export function memberAt<Member>(index: number, members: readonly Member[]): Member {
+  const index = reader.uint8();
   const member = members[index];
   if (member === undefined) {
     throw new MalformedPacketError(`${index} stands for nothing here.`);

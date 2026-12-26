@@ -5,6 +5,9 @@ import type { Random } from "./aim.ts";
 /** From here on, in metres, automatic weapons fire short bursts. */
 const BURST_METRES = 18;
 
+/** It stands still this long before it fires again. */
+const STEADYING_TICKS = 16;
+
 /** A bot's finger, which does not fire as fast as a weapon can. */
 export class Trigger {
   readonly #random: Random;
@@ -14,6 +17,11 @@ export class Trigger {
 
   constructor(random: Random) {
     this.#random = random;
+  }
+
+  /** Whether it is between two bursts, and has time to move. */
+  isResting(tick: number): boolean {
+    return tick >= this.#until && tick < this.#next - STEADYING_TICKS;
   }
 
   /** Whether to hold the trigger in this tick, for someone who has a target in their sights. */

@@ -1,5 +1,5 @@
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
-import type { Soldier } from "@rookmarch/shared/combat/soldier";
+import type { Arms, Soldier } from "@rookmarch/shared/combat/soldier";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
@@ -15,13 +15,23 @@ export function agree(one: Actor, other: Actor): boolean {
   return isSameSoldier(one.soldier, other.soldier) && isSameRide(one.ride, other.ride);
 }
 
-/** Whether both are alive or dead, in the same seat, and armed alike. What changes that is never predicted. */
+/** Hands may calm down a tick apart where a speed is rounded differently. */
+const UNREST_TOLERANCE = 1;
+
+/** Whether both are alive or dead, in the same seat, and equipped alike. What changes that is never predicted. */
 export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
   return (
     soldier.isAlive === other.soldier.isAlive &&
-    soldier.arms.primary === other.soldier.arms.primary &&
+    soldier.arms.outfit.kit === other.soldier.arms.outfit.kit &&
+    !isRestocked(soldier.arms, other.soldier.arms) &&
     berthOf(ride) === berthOf(other.ride)
   );
+}
+
+/** Whether a box of ammunition has given `later` more than there was. */
+function isRestocked(arms: Arms, later: Arms): boolean {
+  const spares = ({ first, second }: Arms): number => (first.spares ?? 0) + (second.spares ?? 0);
+  return later.thrownLeft > arms.thrownLeft || spares(later) > spares(arms);
 }
 
 /** Tells every seat of every vehicle from any other. */
@@ -46,15 +56,23 @@ function isSameSoldier({ body, arms, isAlive }: Soldier, other: Soldier): boolea
     body.isGrounded === other.body.isGrounded &&
     body.isCrouched === other.body.isCrouched &&
     body.isParachuting === other.body.isParachuting &&
-    arms.primary === other.arms.primary &&
-    arms.holdsLauncher === other.arms.holdsLauncher &&
-    arms.drawTicks === other.arms.drawTicks &&
-    arms.grenades === other.arms.grenades &&
-    arms.throwTicks === other.arms.throwTicks &&
-    isSameFirearm(arms.main, other.arms.main) &&
-    isSameFirearm(arms.launcher, other.arms.launcher) &&
     isNear(body.feet, other.body.feet) &&
-    isNear(body.velocity, other.body.velocity)
+    isNear(body.velocity, other.body.velocity) &&
+    areSameArms(arms, other.arms)
+  );
+}
+
+function areSameArms(one: Arms, other: Arms): boolean {
+  return (
+    one.outfit.kit === other.outfit.kit &&
+    one.holdsSecond === other.holdsSecond &&
+    one.drawTicks === other.drawTicks &&
+    one.raiseTicks === other.raiseTicks &&
+    one.thrownLeft === other.thrownLeft &&
+    one.throwTicks === other.throwTicks &&
+    Math.abs(one.unrest - other.unrest) <= UNREST_TOLERANCE &&
+    isSameFirearm(one.first, other.first) &&
+    isSameFirearm(one.second, other.second)
   );
 }
 
@@ -100,7 +118,8 @@ function isSameFirearm(one: FirearmState, other: FirearmState): boolean {
     one.rounds === other.rounds &&
     one.waitTicks === other.waitTicks &&
     one.reloadTicks === other.reloadTicks &&
-    one.isTriggerFree === other.isTriggerFree
+    one.isTriggerFree === other.isTriggerFree &&
+    one.spares === other.spares
   );
 }
 

@@ -1,9 +1,8 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import type { HandWeapon } from "@rookmarch/shared/combat/soldier";
+import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { type Matrix4, Object3D } from "three";
 
-import { RIFLE_VOXEL_METRES } from "../weapons/rifle-model.ts";
+import { Carriage, carriageOf, WEAPON_VOXEL_METRES } from "../weapons/weapon-models.ts";
 import {
   HIP_ACROSS,
   SHIN_LENGTH,
@@ -24,23 +23,33 @@ export type Motion = {
   sprint: number;
   /** 0 is on their feet and 1 is on their back. */
   fall: number;
+  /** How far a blow has gone: 1 when it strikes, 0 when it is over. */
+  blow: number;
 };
 
 const LEFT = -1;
 const RIGHT = 1;
 
-/** What a soldier has in their hands is a part like any other. */
-const WEAPON_PARTS: Readonly<Record<HandWeapon, SoldierPart>> = {
-  [Weapon.rifle]: "rifle",
-  [Weapon.submachineGun]: "submachineGun",
-  [Weapon.lightMachineGun]: "lightMachineGun",
-  [Weapon.launcher]: "launcher",
+/** Whoever poses a soldier is told where each part of them is. The matrices are only lent. */
+export type Placing = {
+  part: (part: SoldierPart, at: Matrix4) => void;
+  weapon: (weapon: HandWeapon, at: Matrix4) => void;
 };
 
-/** Places in voxels from between the shoulders, where a rifle is pressed to the right one. */
-const GRIP = { across: 1.6, up: 0.6, ahead: 6.5 } as const;
-/** The launcher lies on the shoulder. */
-const LAUNCHER_GRIP = { across: 3.6, up: 1.2, ahead: 4 } as const;
+type Turn = readonly [x: number, y: number, z: number];
+
+/**
+ * Where a weapon is gripped, in voxels from between the shoulders, and how the arms reach for it. A
+ * rifle is pressed to the right shoulder, and a launcher lies on it.
+ */
+const CARRIAGES: Readonly<Record<Carriage, { grip: Turn; left: Turn; right: Turn }>> = {
+  [Carriage.long]: { grip: [1.6, 0.6, -6.5], left: [1.42, 0, 0.52], right: [1.05, 0, -0.32] },
+  [Carriage.shoulder]: { grip: [3.6, 1.2, -4], left: [1.42, 0, 0.52], right: [1.05, 0, -0.32] },
+  [Carriage.short]: { grip: [0.6, 0.4, -9], left: [1.45, 0, 0.44], right: [1.5, 0, -0.36] },
+  [Carriage.blade]: { grip: [4, -3.4, -7.6], left: [0.25, 0, -0.1], right: [1.1, 0, 0] },
+};
+/** How far the arm with the blade comes down in a blow, in radians. */
+const BLOW_TURN = 1.3;
 
 /** The joints of one soldier. Posed for each soldier in turn, so one rig is enough for all. */
 export class SoldierRig {
@@ -50,10 +59,9 @@ export class SoldierRig {
   readonly #head = joint(this.#torso, 0, TORSO_LENGTH);
   readonly #shoulders = joint(this.#torso, 0, SHOULDER.up);
   readonly #harness = joint(this.#torso, 0, SHOULDER.up);
-  /** Of everything that is held like a rifle. */
-  readonly #rifle = joint(this.#shoulders, GRIP.across, GRIP.up, -GRIP.ahead);
-  readonly #launcher = joint(this.#shoulders, LAUNCHER_GRIP.across, LAUNCHER_GRIP.up, -LAUNCHER_GRIP.ahead);
-  readonly #arms = [joint(this.#shoulders, LEFT * SHOULDER.across), joint(this.#shoulders, RIGHT * SHOULDER.across)];
+  readonly #weapon = joint(this.#shoulders);
+  readonly #leftArm = joint(this.#shoulders, LEFT * SHOULDER.across);
+  readonly #rightArm = joint(this.#shoulders, RIGHT * SHOULDER.across);
   readonly #legs = [LEFT, RIGHT].map((side) => {
     const hip = joint(this.#hips, side * HIP_ACROSS);
     return { side, hip, knee: joint(hip, 0, -THIGH_LENGTH) };
@@ -62,24 +70,17 @@ export class SoldierRig {
   constructor() {
     this.#root.rotation.order = "YXZ";
     this.#root.scale.setScalar(SOLDIER_VOXEL_METRES);
-    for (const weapon of [this.#rifle, this.#launcher]) {
-      weapon.scale.setScalar(RIFLE_VOXEL_METRES / SOLDIER_VOXEL_METRES);
-    }
-    const [left, right] = this.#arms;
-    // The left hand holds the forestock, the right one the grip.
-    left?.rotation.set(1.42, 0, 0.52, "YXZ");
-    right?.rotation.set(1.05, 0, -0.32, "YXZ");
+    this.#weapon.scale.setScalar(WEAPON_VOXEL_METRES / SOLDIER_VOXEL_METRES);
+    this.#leftArm.rotation.order = "YXZ";
+    this.#rightArm.rotation.order = "YXZ";
   }
 
-  /**
-   * Calls `place` with every part of a soldier who stands like this, with nothing in their hands for a
-   * null `weapon`. The matrix is only lent.
-   */
+  /** Places every part of a soldier who stands like this, with nothing in their hands for a null `weapon`. */
   pose(
     { feet, yaw, pitch, isCrouched, isAiming, isAlive, isParachuting }: PlayerPose,
     weapon: HandWeapon | null,
     motion: Motion,
-    place: (part: SoldierPart, at: Matrix4) => void,
+    place: Placing,
   ): void {
     this.#root.position.set(...feet);
     this.#root.rotation.set((motion.fall * Math.PI) / 2, yaw, 0);
@@ -91,23 +92,37 @@ export class SoldierRig {
     this.#shoulders.rotation.x = pitch * (1 - motion.fall) + lean - lowered;
     // Across the chest in a sprint.
     this.#shoulders.rotation.y = isAiming ? 0 : motion.sprint * 0.6;
+    this.#poseArms(weapon === null ? Carriage.long : carriageOf(weapon), motion.blow);
     this.#poseLegs(motion, isCrouched);
     this.#root.updateMatrixWorld();
-    place("torso", this.#torso.matrixWorld);
-    place("head", this.#head.matrixWorld);
+    place.part("torso", this.#torso.matrixWorld);
+    place.part("head", this.#head.matrixWorld);
     if (weapon !== null) {
-      const { matrixWorld } = weapon === Weapon.launcher ? this.#launcher : this.#rifle;
-      place(WEAPON_PARTS[weapon], matrixWorld);
+      place.weapon(weapon, this.#weapon.matrixWorld);
     }
     if (isParachuting && isAlive) {
-      place("parachute", this.#harness.matrixWorld);
+      place.part("parachute", this.#harness.matrixWorld);
     }
-    for (const shoulder of this.#arms) {
-      place("arm", shoulder.matrixWorld);
+    for (const { matrixWorld } of [this.#leftArm, this.#rightArm]) {
+      place.part("arm", matrixWorld);
     }
     for (const { hip, knee } of this.#legs) {
-      place("thigh", hip.matrixWorld);
-      place("shin", knee.matrixWorld);
+      place.part("thigh", hip.matrixWorld);
+      place.part("shin", knee.matrixWorld);
+    }
+  }
+
+  #poseArms(carriage: Carriage, blow: number): void {
+    const { grip, left, right } = CARRIAGES[carriage];
+    const [x, y, z] = grip;
+    this.#leftArm.rotation.set(...left);
+    this.#rightArm.rotation.set(...right);
+    this.#weapon.position.set(x, y, z);
+    this.#weapon.rotation.x = 0;
+    if (carriage === Carriage.blade) {
+      this.#rightArm.rotation.x += blow * 0.5;
+      this.#weapon.position.set(x - blow * 2, y + blow * 3, z - blow * 1.5);
+      this.#weapon.rotation.x = -0.3 - blow * BLOW_TURN;
     }
   }
 

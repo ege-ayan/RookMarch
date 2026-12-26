@@ -3,10 +3,8 @@ import { CRATER_BLOCKS, villageGround } from "../maps/village.ts";
 import type { Position } from "../movement/collision.ts";
 import { BLOCK_METRES, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
-import type { VoxelWorld } from "../world/voxel-world.ts";
+import type { Block, VoxelWorld } from "../world/voxel-world.ts";
 import { looseBlocks } from "./loose.ts";
-
-export type Block = { place: readonly [x: number, y: number, z: number]; material: Material };
 
 /** What a blast has taken out of the world: what it broke, and what then had nothing to stand on. */
 export type Breach = { broken: readonly Block[]; fallen: readonly Block[] };
@@ -54,7 +52,7 @@ export function shatter(world: VoxelWorld, from: Position, power: number): Breac
 
 function take(world: VoxelWorld, blocks: readonly Block[]): void {
   for (const { place } of blocks) {
-    world.breakBlock(...place);
+    world.setBlock({ place, material: Material.air });
   }
 }
 

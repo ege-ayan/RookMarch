@@ -1,4 +1,4 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Kit } from "@rookmarch/shared/combat/kits";
 import { buildVillage } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { encodeHello } from "@rookmarch/shared/protocol/client-message";
@@ -62,7 +62,7 @@ let room: MatchRoom;
 
 function join(name: string): Watcher {
   const watcher = new Watcher();
-  room.receive(watcher, encodeHello(name, Weapon.rifle));
+  room.receive(watcher, encodeHello(name, Kit.rifleman));
   return watcher;
 }
 

@@ -44,6 +44,7 @@ export class Others {
       tanks: allBetween(from.tanks, to.tanks, share, tankBetween),
       planes: allBetween(from.planes, to.planes, share, planeBetween),
       flaks: to.flaks,
+      crates: to.crates,
     };
   }
 }

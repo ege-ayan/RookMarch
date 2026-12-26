@@ -37,6 +37,20 @@ export function impactBurst({ place, normal, surface, material }: Met): Burst {
   return { place, towards: normal, color, count: 14, size: 0.09, speed: 3.2, seconds: 0.6 };
 }
 
+/** What rises from a sandbag that is put down. */
+export function dustBurst(place: Position): Burst {
+  return {
+    place,
+    towards: UP,
+    color: DUST[Material.sandbag],
+    count: 4,
+    size: 0.16,
+    speed: 1.2,
+    seconds: 0.7,
+    gravity: 2,
+  };
+}
+
 /** What is seen where a rocket, a shell or a bomb bursts. `scale` is 1 for a rocket. */
 export function explosionBursts(met: Met, scale = 1): Burst[] {
   return explosionOf(met).map((burst) => {

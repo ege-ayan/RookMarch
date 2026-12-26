@@ -1,12 +1,12 @@
 import type { ModelBox } from "../solid/box-model.ts";
-import { SIGHT_HEIGHT } from "./rifle-model.ts";
+import { ironSights } from "./sights.ts";
 
 const WOOD = "#7a4a28";
 const STEEL = "#2f3236";
 const BRIGHT_STEEL = "#6b7078";
 
 /** Short, with its magazine in front of the trigger. Measured from its grip, in voxels of 2 cm. */
-export const SUBMACHINE_GUN_MODEL: readonly ModelBox[] = [
+export const THOMPSON_MODEL: readonly ModelBox[] = [
   // Stock and grip.
   { from: [-0.9, -5.4, 9], to: [0.9, -0.6, 16], color: WOOD },
   { from: [-0.9, -3.4, 3], to: [0.9, -0.4, 9], color: WOOD },
@@ -24,9 +24,30 @@ export const SUBMACHINE_GUN_MODEL: readonly ModelBox[] = [
     (z): ModelBox => ({ from: [-0.9, -0.1, z], to: [0.9, 1.5, z + 1], color: STEEL }),
   ),
   { from: [-0.9, -0.2, -27], to: [0.9, 1.4, -25], color: STEEL },
-  // Front sight, and a rear sight with a notch.
-  { from: [-0.18, 1.4, -26.4], to: [0.18, SIGHT_HEIGHT, -26], color: BRIGHT_STEEL },
-  { from: [-0.6, 1.9, 1], to: [0.6, 2.9, 1.8], color: STEEL },
-  { from: [-0.6, 2.9, 1.2], to: [-0.27, SIGHT_HEIGHT, 1.6], color: STEEL },
-  { from: [0.27, 2.9, 1.2], to: [0.6, SIGHT_HEIGHT, 1.6], color: STEEL },
+  ...ironSights(-26.4, 1.2, 1.4),
+];
+
+const BLACK = "#202327";
+const BAKELITE = "#3c2b22";
+
+/** All steel, with its stock folded out and a long straight magazine. */
+export const MP40_MODEL: readonly ModelBox[] = [
+  // The grip, and the thin stock with its shoulder plate.
+  { from: [-0.8, -5, -0.4], to: [0.8, -0.8, 1.8], color: BAKELITE },
+  { from: [-0.7, -1.4, 3], to: [-0.2, -0.7, 17], color: STEEL },
+  { from: [0.2, -1.4, 3], to: [0.7, -0.7, 17], color: STEEL },
+  { from: [-0.9, -4.6, 16.4], to: [0.9, -0.4, 17.2], color: STEEL },
+  // The tube of the receiver and the bakelite under it.
+  { from: [-1, -0.6, -11], to: [1, 1.6, 3.4], color: BLACK },
+  { from: [-1, -1.9, -12], to: [1, -0.6, -0.4], color: BAKELITE },
+  { from: [1, 0.5, -5.4], to: [1.7, 1.1, -4.6], color: BRIGHT_STEEL },
+  { from: [-0.3, -3.2, -3.6], to: [0.3, -2.8, -0.2], color: STEEL },
+  // The magazine, whose holder is gripped by the left hand.
+  { from: [-1, -3.4, -13.4], to: [1, 0.8, -9.8], color: STEEL },
+  { from: [-0.6, -13, -12.8], to: [0.6, -3.4, -10.4], color: BLACK },
+  // The bare barrel with the rest below it.
+  { from: [-0.5, -0.1, -25], to: [0.5, 0.9, -11], color: STEEL },
+  { from: [-0.3, -1, -23.6], to: [0.3, -0.1, -15], color: BAKELITE },
+  { from: [-0.8, -0.3, -26], to: [0.8, 1.2, -23.6], color: BLACK },
+  ...ironSights(-24.6, -7, 1),
 ];

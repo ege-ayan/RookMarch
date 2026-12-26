@@ -35,12 +35,12 @@ describe("the voxel world", () => {
   it("is copied as it was built, and neither copy sees what the other loses", () => {
     const world = new VoxelWorld();
     world.fill({ from: [0, 0, 0], to: [40, 8, 40] }, Material.soil);
-    world.breakBlock(1, 1, 1);
+    world.setBlock({ place: [1, 1, 1], material: Material.air });
     const copy = world.copy();
     expect(copy.materialAt(1, 1, 1)).toBe(Material.soil);
-    expect(copy.damagedChunks).toEqual([]);
-    copy.breakBlock(2, 2, 2);
-    world.breakBlock(3, 3, 3);
+    expect(copy.changedChunks).toEqual([]);
+    copy.setBlock({ place: [2, 2, 2], material: Material.air });
+    world.setBlock({ place: [3, 3, 3], material: Material.air });
     expect(world.isSolidAt(2, 2, 2)).toBe(true);
     expect(copy.isSolidAt(3, 3, 3)).toBe(true);
     copy.repair();

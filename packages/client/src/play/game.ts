@@ -1,6 +1,7 @@
-import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
-import type { Bullet } from "@rookmarch/shared/combat/bullet";
-import { heldWeapon, type PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
+import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
+import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
+import { gearOf, type Kit } from "@rookmarch/shared/combat/kits";
+import { heldWeapon } from "@rookmarch/shared/combat/soldier";
 import { buildVillage } from "@rookmarch/shared/maps/village";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -21,15 +22,17 @@ import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
 import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
-import { type HudState, hudFlight, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
+import { type HudState, hudFlight, hudGear, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { chunksAround } from "../scene/chunks/stale-chunks.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings.ts";
-import { friendsNames, shownFlaks, shownSoldiers, shownTanks } from "./cast.ts";
+import { friendsNames, marksOnEnemies, shownFlaks, shownSoldiers, shownTanks } from "./cast.ts";
+import { Crosshair } from "./crosshair.ts";
 import type { Look } from "./follow-view.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
+import { KICKS } from "./kicks.ts";
 import { LastVehicle } from "./last-vehicle.ts";
 import type { LocalPlayer } from "./local-player.ts";
 import { Mark } from "./mark.ts";
@@ -61,10 +64,11 @@ export type GameEvents = {
   closed: (closeCode: number) => void;
 };
 
-/** What the game draws to: the scene, and over it the names, and where a vehicle's guns and bombs would strike. */
+/** What the game draws to: the scene, and over it the names, how far a shot may stray, and where a vehicle's guns and bombs would strike. */
 export type GameSurface = {
   canvas: HTMLCanvasElement;
   nameTags: HTMLElement;
+  crosshair: HTMLElement;
   gunMark: HTMLElement;
   bombMark: HTMLElement;
 };
@@ -75,19 +79,8 @@ const FLIGHT = { radius: 62, height: 36, secondsAround: 150, pitch: -0.36 } as c
 /** Faster than anyone walks. */
 const SPRINT_METRES_PER_SECOND = 5;
 
-/** Radians that a shot throws the view up, and at most aside. */
-const KICKS: Readonly<Record<Weapon, { hip: number; aimed: number; aside: number }>> = {
-  [Weapon.rifle]: { hip: 0.026, aimed: 0.019, aside: 0.006 },
-  [Weapon.submachineGun]: { hip: 0.009, aimed: 0.006, aside: 0.005 },
-  [Weapon.lightMachineGun]: { hip: 0.016, aimed: 0.009, aside: 0.006 },
-  [Weapon.launcher]: { hip: 0.02, aimed: 0.015, aside: 0.008 },
-  [Weapon.machineGun]: { hip: 0.006, aimed: 0.004, aside: 0.005 },
-  [Weapon.cannon]: { hip: 0, aimed: 0, aside: 0 },
-  [Weapon.wingGuns]: { hip: 0, aimed: 0, aside: 0 },
-  [Weapon.bomb]: { hip: 0, aimed: 0, aside: 0 },
-  [Weapon.flak]: { hip: 0.003, aimed: 0.002, aside: 0.002 },
-  [Weapon.grenade]: { hip: 0, aimed: 0, aside: 0 },
-};
+/** How far apart the lines are for the guns of a vehicle, in radians. */
+const MOUNTED_SPREAD = 0.008;
 
 /** Radians per second that the keys for left and right turn an aircraft. */
 const RUDDER = 1.1;
@@ -99,6 +92,7 @@ export class Game {
   readonly #world = new VoxelWorld();
   readonly #view: WorldView;
   readonly #nameTags: NameTags;
+  readonly #crosshair: Crosshair;
   readonly #gunMark: Mark;
   readonly #bombMark: Mark;
   readonly #controls: Controls;
@@ -115,7 +109,7 @@ export class Game {
   /** The aircraft that the player flew a frame ago. */
   #planeId: number | null = null;
   #hud = "";
-  #primary: PrimaryWeapon;
+  #kit: Kit;
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
@@ -123,11 +117,12 @@ export class Game {
     const { canvas } = surface;
     buildVillage(this.#world);
     this.#events = events;
-    this.#primary = settings.primary;
+    this.#kit = settings.kit;
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#world, settings.renderHeight);
     this.#spectacle = new Spectacle(this.#world, this.#view);
     this.#nameTags = new NameTags(surface.nameTags);
+    this.#crosshair = new Crosshair(surface.crosshair);
     this.#gunMark = new Mark(surface.gunMark);
     this.#bombMark = new Mark(surface.bombMark);
     this.#controls = new Controls(canvas, 0, settings.sensitivity, events.lockChanged);
@@ -139,26 +134,26 @@ export class Game {
     return this.#view.complete();
   }
 
-  apply({ renderHeight, sensitivity, primary }: Settings): void {
+  apply({ renderHeight, sensitivity, kit }: Settings): void {
     this.#view.setRenderHeight(renderHeight);
     this.#controls.sensitivity = sensitivity;
-    if (primary !== this.#primary) {
-      this.#primary = primary;
-      this.#match?.choose(primary);
+    if (kit !== this.#kit) {
+      this.#kit = kit;
+      this.#match?.choose(kit);
     }
   }
 
   /** Joins the match in a room. */
   enter(visit: Visit): void {
-    this.#match = new Match(this.#world, { ...visit, primary: this.#primary }, this.#conditions, {
+    this.#match = new Match(this.#world, { ...visit, kit: this.#kit }, this.#conditions, {
       roomChanged: this.#events.roomChanged,
       standingsChanged: this.#events.standingsChanged,
       closed: this.#events.closed,
       spawned: (yaw) => {
         this.#controls.face(yaw, 0);
       },
-      fired: (shooterId, bullet) => {
-        this.#showShot(shooterId, bullet);
+      fired: (shooterId, bullets) => {
+        this.#showShot(shooterId, bullets);
       },
       hit: (news) => {
         this.#sounds?.hit(news.part === HitPart.head);
@@ -179,6 +174,9 @@ export class Game {
       },
       burst: (ending) => {
         this.#spectacle.burst(ending, this.#hearing());
+      },
+      built: (blocks) => {
+        this.#spectacle.build(blocks, this.#hearing());
       },
       chunksReplaced: (chunks) => {
         this.#view.spoil(chunksAround(chunks));
@@ -228,6 +226,8 @@ export class Game {
       tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
       planes: this.#shown.planes,
       flaks: shownFlaks(this.#shown, viewer),
+      crates: this.#shown.crates,
+      smoke: this.#spectacle.smoke,
       bullets: this.#spectacle.streaks(),
       weapon: this.#handling(),
       seconds,
@@ -235,9 +235,9 @@ export class Game {
     this.#controls.zoom = this.#view.zoom;
     const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
     this.#nameTags.show(
-      names.flatMap(({ place, ...friend }) => {
+      [...names, ...marksOnEnemies(this.#shown)].flatMap(({ place, ...tagged }) => {
         const inPicture = this.#view.inPicture(place);
-        return inPicture === null ? [] : [{ ...friend, place: inPicture }];
+        return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
       }),
     );
     this.#showMarks();
@@ -345,27 +345,34 @@ export class Game {
     const { body, arms } = player.soldier;
     const speed = Math.hypot(body.velocity[0], body.velocity[2]);
     const isAiming = this.#controls.read().aim;
+    const { reloadTicks, waitTicks } = weaponOf(player.actor).state;
     return {
+      team: arms.outfit.team,
       weapon: heldWeapon(arms),
+      thrown: gearOf(arms.outfit).thrown?.weapon ?? null,
       isAiming,
-      reloadTicks: weaponOf(player.actor).state.reloadTicks,
+      reloadTicks,
+      waitTicks,
       drawTicks: arms.drawTicks,
       throwTicks: arms.throwTicks,
       speed: body.isGrounded ? speed : 0,
-      isSprinting: !isAiming && speed > SPRINT_METRES_PER_SECOND,
+      isSprinting: arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND,
     };
   }
 
-  #showShot(shooterId: number, bullet: Bullet): void {
+  #showShot(shooterId: number, bullets: readonly Bullet[]): void {
     const isOwn = shooterId === this.#match?.room?.playerId;
-    const isAiming = isOwn && this.#controls.read().aim;
-    this.#spectacle.fire({ id: shooterId, isOwn, isAiming }, bullet, this.#shown, this.#hearing());
-    if (isOwn) {
-      const { hip, aimed, aside } = KICKS[bullet.weapon];
-      if (bullet.weapon !== Weapon.grenade) {
+    const input = this.#controls.read();
+    this.#spectacle.fire({ id: shooterId, isOwn, isAiming: isOwn && input.aim }, bullets, this.#shown, this.#hearing());
+    const weapon = bullets[0]?.weapon;
+    const soldier = this.#match?.player?.soldier;
+    if (isOwn && weapon !== undefined && soldier !== undefined) {
+      const { loose, steady, aside } = KICKS[weapon];
+      if (loose > 0) {
         this.#view.fireWeapon();
       }
-      this.#controls.kick(isAiming ? aimed : hip, (Math.random() - 0.5) * 2 * aside);
+      const up = isSteady(weapon, soldier.body, input) ? steady : loose;
+      this.#controls.kick(up, (Math.random() - 0.5) * 2 * aside);
     }
   }
 
@@ -414,8 +421,23 @@ export class Game {
       gun = noseMark(this.#world, this.#shown, plane.pilotId ?? -1, plane);
       bomb = ride.plane.bombs.reloadTicks > 0 ? null : bombMark(this.#world, { ...ride.plane, ...plane });
     }
+    this.#crosshair.show(this.#spreadInPicture());
     this.#gunMark.show(inPicture(gun), this.#isReloading());
     this.#bombMark.show(inPicture(bomb), false);
+  }
+
+  /** How far from the middle a shot may go, in shares of the picture's height. Null when nothing is to show that. */
+  #spreadInPicture(): number | null {
+    const soldier = this.#match?.player?.soldier;
+    if (soldier?.isAlive !== true || !this.#controls.isLocked) {
+      return null;
+    }
+    if (this.#ride !== null) {
+      return this.#view.offMiddle(MOUNTED_SPREAD);
+    }
+    const { aim } = this.#controls.read();
+    // What is held in the hands has sights of its own to aim with.
+    return aim && !this.#isReloading() ? null : this.#view.offMiddle(spreadOf(soldier, { aim: false }));
   }
 
   #showHud(now: number): void {
@@ -433,15 +455,18 @@ export class Game {
     if (match === null || actor === undefined) {
       return null;
     }
-    const { health, respawnTicks } = match.condition;
+    const { health, respawnTicks, sandbags } = match.condition;
     const weapon = hudWeapon(weaponOf(actor));
-    const { ride } = actor;
+    const { ride, soldier } = actor;
+    const isAiming = this.#controls.read().aim && !weapon.isReloading;
     return {
       team: match.team,
       health,
       weapon,
-      isAiming: this.#controls.read().aim && !weapon.isReloading,
-      grenades: ride === null ? actor.soldier.arms.grenades : null,
+      isAiming,
+      isInScope: ride === null && this.#view.isInScope,
+      mustCrouch: ride === null && isAiming && !soldier.body.isCrouched && ARSENAL[weapon.weapon].needsRest,
+      gear: hudGear(actor, sandbags),
       vehicle: ride === null ? null : { seat: ride.seat, health: match.ownVehicleHealth, hasCompany: match.hasCompany },
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane) : null,
       seatInReach: match.seatInReach?.seat ?? null,

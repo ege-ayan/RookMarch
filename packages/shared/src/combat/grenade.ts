@@ -5,7 +5,7 @@ import type { PlayerCommand } from "../movement/player.ts";
 import { BLOCK_METRES } from "../world/dimensions.ts";
 import { placeBetween } from "../world/raycast.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { Weapon } from "./arsenal.ts";
+import type { ThrownWeapon } from "./arsenal.ts";
 import { type Bullet, bulletAlong, flown } from "./bullet.ts";
 import { eyesOf, type Soldier } from "./soldier.ts";
 
@@ -20,9 +20,9 @@ const SLIDE = 0.55;
 const CLEARANCE = 0.04;
 
 /** What a soldier throws with this command. Client and server get the very same. */
-export function thrownGrenade({ body }: Soldier, { input }: PlayerCommand): Bullet {
+export function thrownBy({ body }: Soldier, weapon: ThrownWeapon, { input }: PlayerCommand): Bullet {
   const direction = directionOf(input.yaw, Math.min(STEEPEST, input.pitch + LIFT));
-  return bulletAlong(Weapon.grenade, eyesOf(body), direction);
+  return bulletAlong(weapon, eyesOf(body), direction);
 }
 
 /** Where something that bounces is a tick later. */

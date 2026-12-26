@@ -39,7 +39,7 @@ export class FlakDuty {
     this.#idleSince = null;
     const wanted = lookToHit(Weapon.flak, eyes, plane.place, this.#velocityOf(plane, scene.tick));
     aim.turnTo(wanted, 0);
-    const isClear = metresBetween(eyes, plane.place) < RANGE && isInSight(scene.world, eyes, plane.place);
+    const isClear = metresBetween(eyes, plane.place) < RANGE && isInSight(scene, eyes, plane.place);
     return { fire: isClear && aim.isWithin(wanted, GOOD_ENOUGH), use: false };
   }
 

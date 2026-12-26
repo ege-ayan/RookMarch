@@ -22,15 +22,18 @@ const enemy: PlayerPose = {
   isCrouched: false,
   isAiming: false,
   isAlive: true,
-  weapon: Weapon.rifle,
+  weapon: Weapon.garand,
   isParachuting: false,
+  isMarked: false,
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */
 function fireAt(poses: readonly PlayerPose[], tanks: readonly TankPose[] = [], planes: readonly PlanePose[] = []) {
   const bullets = new BulletsInFlight(world);
-  bullets.add(1, bulletTowards(Weapon.rifle, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
-  return Array.from({ length: 72 }, () => bullets.advance(1 / 144, { poses, tanks, planes, flaks: [] })).flat();
+  bullets.add(1, bulletTowards(Weapon.garand, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
+  return Array.from({ length: 72 }, () =>
+    bullets.advance(1 / 144, { poses, tanks, planes, flaks: [], crates: [] }),
+  ).flat();
 }
 
 describe("bullets in flight", () => {
@@ -70,9 +73,9 @@ describe("bullets in flight", () => {
   it("burst where the server says, once they get there", () => {
     const bullets = new BulletsInFlight(world);
     const breach = { broken: [{ place: [100, 12, 40], material: Material.brick }], fallen: [] } as const;
-    const ending: Ending = { shooterId: 1, weapon: Weapon.launcher, place: [49.9, 6, 20], breach };
+    const ending: Ending = { shooterId: 1, weapon: Weapon.bazooka, place: [49.9, 6, 20], breach };
     expect(bullets.foretell(ending)).toBe(Sighting.missed);
-    bullets.add(1, bulletTowards(Weapon.launcher, [10, 6.2, 20], east, 0), [10, 6.2, 20]);
+    bullets.add(1, bulletTowards(Weapon.bazooka, [10, 6.2, 20], east, 0), [10, 6.2, 20]);
     expect(bullets.advance(0.2, NOTHING_SHOWN)).toEqual([]);
     expect(bullets.foretell({ ...ending, shooterId: 2 })).toBe(Sighting.missed);
     expect(bullets.foretell(ending)).toBe(Sighting.coming);
@@ -83,18 +86,18 @@ describe("bullets in flight", () => {
 
   it("do not burst again when the server confirms it", () => {
     const bullets = new BulletsInFlight(world);
-    bullets.add(1, bulletTowards(Weapon.launcher, [10, 6.2, 20], east, 0), [10, 6.2, 20]);
+    bullets.add(1, bulletTowards(Weapon.bazooka, [10, 6.2, 20], east, 0), [10, 6.2, 20]);
     const [impact] = bullets.advance(1, NOTHING_SHOWN);
     expect(impact).toMatchObject({ breach: null, material: Material.brick });
     const breach = { broken: [], fallen: [] };
-    const ending: Ending = { shooterId: 1, weapon: Weapon.launcher, place: impact?.place ?? [0, 0, 0], breach };
+    const ending: Ending = { shooterId: 1, weapon: Weapon.bazooka, place: impact?.place ?? [0, 0, 0], breach };
     expect(bullets.foretell(ending)).toBe(Sighting.seen);
     expect(bullets.foretell(ending)).toBe(Sighting.missed);
   });
 
   it("are seen to leave from the muzzle", () => {
     const bullets = new BulletsInFlight(world);
-    bullets.add(1, bulletTowards(Weapon.rifle, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
+    bullets.add(1, bulletTowards(Weapon.garand, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
     bullets.advance(1.001 / 60, NOTHING_SHOWN);
     const [tracer] = bullets.tracers();
     expect(tracer?.place[2]).toBeCloseTo(20.2, 1);

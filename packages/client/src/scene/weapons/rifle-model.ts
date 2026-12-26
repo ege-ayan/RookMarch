@@ -1,17 +1,14 @@
 import type { ModelBox } from "../solid/box-model.ts";
-
-export const RIFLE_VOXEL_METRES = 0.02;
-
-/** Heights and places in voxels from the grip. The sights line up `SIGHT_HEIGHT` above it. */
-export const SIGHT_HEIGHT = 3.7;
-export const MUZZLE = { height: 0.7, ahead: 43 } as const;
+import { ironSights } from "./sights.ts";
 
 const WOOD = "#6b4527";
 const DARK_WOOD = "#573720";
 const STEEL = "#33363a";
+const DARK_STEEL = "#26292d";
 const BRIGHT_STEEL = "#6b7078";
 
-export const RIFLE_MODEL: readonly ModelBox[] = [
+/** A rifle that loads itself. Measured from its grip, in voxels of 2 cm. */
+const SELF_LOADER: readonly ModelBox[] = [
   // Stock, from the shoulder to the grip.
   { from: [-1, -6.5, 12], to: [1, -0.5, 21], color: WOOD },
   { from: [-1.05, -6.6, 21], to: [1.05, -0.4, 21.8], color: STEEL },
@@ -26,13 +23,19 @@ export const RIFLE_MODEL: readonly ModelBox[] = [
   { from: [-1.1, -1.7, -32], to: [1.1, 0.5, -13], color: WOOD },
   { from: [-0.9, 0.5, -30], to: [0.9, 1.6, -12.5], color: DARK_WOOD },
   { from: [-0.45, 0.2, -43], to: [0.45, 1.1, -30], color: STEEL },
-  // Front sight: a post between two ears.
-  { from: [-0.6, 1.1, -41.4], to: [0.6, 1.8, -40], color: STEEL },
-  { from: [-0.18, 1.8, -41], to: [0.18, SIGHT_HEIGHT, -40.6], color: BRIGHT_STEEL },
-  { from: [-0.75, 1.8, -41], to: [-0.5, 4, -40.6], color: STEEL },
-  { from: [0.5, 1.8, -41], to: [0.75, 4, -40.6], color: STEEL },
-  // Rear sight: a notch.
-  { from: [-0.5, 2, 0.4], to: [0.5, 2.9, 1.2], color: STEEL },
-  { from: [-0.5, 2.9, 0.6], to: [-0.27, SIGHT_HEIGHT, 1], color: STEEL },
-  { from: [0.27, 2.9, 0.6], to: [0.5, SIGHT_HEIGHT, 1], color: STEEL },
+  ...ironSights(-41, 0.6),
+];
+
+export const GARAND_MODEL: readonly ModelBox[] = [
+  ...SELF_LOADER,
+  // The gas cylinder under the barrel.
+  { from: [-0.6, -0.9, -40], to: [0.6, 0.1, -31], color: STEEL },
+];
+
+export const GEWEHR_43_MODEL: readonly ModelBox[] = [
+  ...SELF_LOADER,
+  // A magazine that sticks out, and a flat receiver of milled steel.
+  { from: [-0.75, -6.4, -10], to: [0.75, -2.2, -5], color: DARK_STEEL },
+  { from: [-1.2, -0.4, -12.5], to: [1.2, 1.2, 1], color: DARK_STEEL },
+  { from: [-1.15, -1.8, -28], to: [1.15, 1.7, -27], color: STEEL },
 ];

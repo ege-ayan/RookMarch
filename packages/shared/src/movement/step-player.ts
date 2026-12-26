@@ -93,7 +93,15 @@ function speedOf(input: PlayerInput, isCrouched: boolean): number {
   if (input.aim) {
     return AIM_SPEED;
   }
-  return input.sprint && input.forward > 0 ? SPRINT_SPEED : WALK_SPEED;
+  return isSprinting(input, { isCrouched }) ? SPRINT_SPEED : WALK_SPEED;
+}
+
+/** Whether someone runs as fast as they can. */
+export function isSprinting(
+  { sprint, forward, aim }: Pick<PlayerInput, "sprint" | "forward" | "aim">,
+  { isCrouched }: Pick<PlayerState, "isCrouched">,
+): boolean {
+  return sprint && forward > 0 && !aim && !isCrouched;
 }
 
 /** Brings the velocity closer to the wanted one, as fast as the ground or the air allows. */

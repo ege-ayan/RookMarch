@@ -1,5 +1,6 @@
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
-import { FULL_HEALTH, type PrimaryWeapon } from "@rookmarch/shared/combat/soldier";
+import type { Kit } from "@rookmarch/shared/combat/kits";
+import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
@@ -10,7 +11,7 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
 import { RoomConnection } from "../room/room-connection.ts";
@@ -35,8 +36,8 @@ export type MatchEvents = {
   roomChanged: (room: RoomState) => void;
   /** This computer's player starts or comes back, looking towards `yaw`. */
   spawned: (yaw: number) => void;
-  /** Someone fires, this computer's player included. */
-  fired: (shooterId: number, bullet: Bullet) => void;
+  /** Someone fires one shot, this computer's player included. */
+  fired: (shooterId: number, bullets: readonly Bullet[]) => void;
   /** This computer's player has hit someone. */
   hit: (news: HitNews) => void;
   /** This computer's player was hit by someone who fired from there. */
@@ -45,6 +46,8 @@ export type MatchEvents = {
   wrecked: (news: WreckNews) => void;
   /** Something bursts. The world has broken there already. */
   burst: (ending: Ending) => void;
+  /** These blocks were put up or taken away. */
+  built: (blocks: readonly Block[]) => void;
   /** These chunks are not what they were. */
   chunksReplaced: (chunks: readonly number[]) => void;
   standingsChanged: (standings: Standings) => void;
@@ -53,7 +56,7 @@ export type MatchEvents = {
 };
 
 /** What the server alone decides about this computer's player. */
-export type Condition = { health: number; respawnTicks: number };
+export type Condition = { health: number; respawnTicks: number; sandbags: number };
 
 /** The match in one room, from joining until `leave`. */
 export class Match {
@@ -63,7 +66,7 @@ export class Match {
   #player: LocalPlayer | null = null;
   /** All vehicles by the newest word of the server. */
   #vehicles: VehiclePoses = NO_VEHICLES;
-  #condition: Condition = { health: FULL_HEALTH, respawnTicks: 0 };
+  #condition: Condition = { health: FULL_HEALTH, respawnTicks: 0, sandbags: 0 };
   #room: RoomState | null = null;
   /** Shots of others, who are shown a little in the past and so have not fired yet. */
   #comingShots: ShotNews[] = [];
@@ -74,7 +77,7 @@ export class Match {
 
   constructor(
     world: VoxelWorld,
-    { code, name, primary }: Visit & { primary: PrimaryWeapon },
+    { code, name, kit }: Visit & { kit: Kit },
     conditions: NetworkConditions | null,
     events: MatchEvents,
   ) {
@@ -85,10 +88,10 @@ export class Match {
         this.#connection.requestChunk(chunk);
       },
     });
-    this.#connection = new RoomConnection(code, { name, primary }, conditions, {
-      welcomed: ({ playerId, feet, yaw }) => {
+    this.#connection = new RoomConnection(code, { name, kit }, conditions, {
+      welcomed: ({ playerId, outfit, feet, yaw }) => {
         this.#ruins.rebuild();
-        this.#player = new LocalPlayer(world, playerId, { feet, primary });
+        this.#player = new LocalPlayer(world, playerId, { feet, outfit });
         events.spawned(yaw);
         this.#show({ playerId, players: [], latency: null });
       },
@@ -98,14 +101,14 @@ export class Match {
       latencyMeasured: (latency) => {
         this.#update({ latency });
       },
-      snapshotArrived: ({ tick, lastCommand, self, health, respawnTicks, others, vehicles }) => {
+      snapshotArrived: ({ tick, lastCommand, self, others, vehicles, crates, ...condition }) => {
         if (this.#player !== null) {
           this.#player.hulls = hullsAsSent(vehicles);
           this.#player.reconcile(lastCommand, self);
         }
         this.#vehicles = vehicles;
-        this.#condition = { health, respawnTicks };
-        this.#others.heard(tick, { ...vehicles, poses: others }, performance.now());
+        this.#condition = condition;
+        this.#others.heard(tick, { ...vehicles, poses: others, crates }, performance.now());
       },
       othersFired: (shot) => {
         this.#comingShots.push(shot);
@@ -117,8 +120,12 @@ export class Match {
       burst: (news) => {
         this.#end({ ...news, breach: this.#ruins.burst(news) });
       },
-      chunkDamaged: (damage) => {
-        this.#ruins.replace(damage);
+      built: (blocks) => {
+        this.#ruins.build(blocks);
+        events.built(blocks);
+      },
+      chunkChanged: (changes) => {
+        this.#ruins.replace(changes);
       },
       chunkChecked: (checksum) => {
         this.#ruins.check(checksum);
@@ -180,22 +187,22 @@ export class Match {
     const due = this.#comingShots.filter(({ tick }) => tick <= shownTick);
     this.#comingShots = this.#comingShots.filter(({ tick }) => tick > shownTick);
     for (const { shooterId, weapon, from, yaw, pitch, speed } of due) {
-      this.#events.fired(shooterId, bulletAlong(weapon, from, directionOf(yaw, pitch), speed));
+      this.#events.fired(shooterId, [bulletAlong(weapon, from, directionOf(yaw, pitch), speed)]);
     }
     const endings = this.#comingEndings.filter(({ tick }) => tick <= shownTick);
     this.#comingEndings = this.#comingEndings.filter(({ tick }) => tick > shownTick);
     for (const ending of endings) {
       this.#events.burst(ending);
     }
-    const { commands, bullets } = this.#player?.advance(seconds, input, this.#ownTankAt(now)) ?? {
+    const { commands, shots } = this.#player?.advance(seconds, input, this.#ownTankAt(now)) ?? {
       commands: [],
-      bullets: [],
+      shots: [],
     };
     if (commands.length > 0) {
       this.#connection.play({ seenTick: shownTick, commands });
     }
-    for (const bullet of bullets) {
-      this.#events.fired(this.#room?.playerId ?? 0, bullet);
+    for (const bullets of shots) {
+      this.#events.fired(this.#room?.playerId ?? 0, bullets);
     }
     return commands.length > 0;
   }
@@ -249,9 +256,9 @@ export class Match {
     return ((ride.seat === Seat.driver ? tank?.gunnerId : tank?.driverId) ?? null) !== null;
   }
 
-  /** Asks for another primary weapon, which comes at the base or with the next life. */
-  choose(primary: PrimaryWeapon): void {
-    this.#connection.choose(primary);
+  /** Asks for another kit, which comes at the base or with the next life. */
+  choose(kit: Kit): void {
+    this.#connection.choose(kit);
   }
 
   leave(): void {

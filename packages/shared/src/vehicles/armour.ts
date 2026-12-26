@@ -1,5 +1,5 @@
-import type { ArmourDamage } from "../combat/arsenal.ts";
 import { BoxFace, entryInto, type HitBox } from "../combat/boxes.ts";
+import type { ArmourDamage } from "../combat/firearm.ts";
 import type { Position } from "../movement/collision.ts";
 import { turnedIn } from "./attitude.ts";
 import { type Aimed, TURRET_RING } from "./turret.ts";

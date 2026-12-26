@@ -1,7 +1,6 @@
 import { WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
-import type { VoxelWorld } from "../world/voxel-world.ts";
-import type { Block } from "./shatter.ts";
+import type { Block, VoxelWorld } from "../world/voxel-world.ts";
 
 /** More blocks than anything on the map has that could fall. The search ends there, and it stays. */
 const MOST_BLOCKS = 12_000;

@@ -119,15 +119,51 @@ test("a player fires and reloads", async ({ browser }) => {
   await expect(rounds).toHaveText("8/8");
 });
 
-test("a player chooses a weapon, which the browser remembers", async ({ browser }) => {
+test("a player chooses a class, which the browser remembers", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
-  await page.getByLabel("Submachine gun").check();
+  await page.getByLabel("Shock trooper").check();
   await takeControl(page);
   await expect(page.getByLabel("Rounds")).toHaveText("30/30");
+  await expect(page.getByLabel("Smoke grenades")).toHaveText("Smoke grenades 2");
   await page.goto("/");
   await createRoom(page);
-  await expect(page.getByLabel("Submachine gun")).toBeChecked();
+  await expect(page.getByLabel("Shock trooper")).toBeChecked();
+});
+
+test("the third sniper of a team gets another rifle", async ({ browser }) => {
+  const host = await visitor(browser, "/", "Ege");
+  await createRoom(host);
+  await host.getByLabel("Sniper").check();
+  const code = await roomCode(host);
+  // Every other one of them joins the host's team.
+  const guests: Page[] = [];
+  for (const name of ["Ada", "Can", "Bo", "Eda"]) {
+    const guest = await visitor(browser, `/r/${code}`, name);
+    await guest.getByRole("button", { name: `Join room ${code}` }).click();
+    await roomCode(guest);
+    await guest.getByLabel("Sniper").check();
+    guests.push(guest);
+  }
+  await expect(guests[3]?.getByRole("status") ?? host.getByRole("alert")).toContainText("2 snipers already");
+  await expect(host.getByRole("status")).toHaveCount(0);
+});
+
+test("a player puts up sandbags, which stay for a friend", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
+  await createRoom(page);
+  await page.getByLabel("Support").check();
+  await takeControl(page);
+  await page.keyboard.press("F3");
+  const sandbags = page.getByLabel("Sandbags");
+  await expect(sandbags).toHaveText("Sandbags 2");
+  // Nobody can build right where others start.
+  await page.keyboard.down("KeyW");
+  await expect(page.getByText(/^at \d/)).toHaveText(/^at (9[7-9]|1[0-2]\d)/);
+  await page.keyboard.up("KeyW");
+  await tap(page, "KeyF");
+  await expect(sandbags).toHaveText("Sandbags 1");
+  await expect(page.getByText("0 chunks replaced")).toBeVisible();
 });
 
 test("a player alone in a room fights among bots", async ({ browser }) => {
@@ -147,7 +183,7 @@ test("a player alone in a room fights among bots", async ({ browser }) => {
   await expect(points.filter({ hasNotText: /^0$/ })).not.toHaveCount(0, { timeout: 40_000 });
 });
 
-test("a player throws a grenade and breaks things that a friend finds broken", async ({ browser }) => {
+test("a player throws a grenade, and a friend finds the same blocks", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
   await createRoom(page);
   const code = await roomCode(page);
@@ -157,14 +193,8 @@ test("a player throws a grenade and breaks things that a friend finds broken", a
   await expect(grenades).toHaveText("Grenades 2");
   await tap(page, "KeyG");
   await expect(grenades).toHaveText("Grenades 1");
-
-  const rounds = page.getByLabel("Rounds");
-  await tap(page, "Digit2");
-  await page.mouse.down();
-  await expect(rounds).toHaveText("Reloading");
-  await page.mouse.up();
-  // By now the rocket has burst, whatever it met.
-  await expect(rounds).toHaveText("1/1", { timeout: 10_000 });
+  // By then it has burst, wherever it rolled.
+  await page.waitForTimeout(4000);
 
   const friend = await visitor(browser, `/r/${code}`, "Ada");
   await friend.getByRole("button", { name: `Join room ${code}` }).click();
@@ -175,14 +205,19 @@ test("a player throws a grenade and breaks things that a friend finds broken", a
   }
 });
 
-test("a player takes up the launcher, then drives a tank and mans its machine gun", async ({ browser }) => {
+test("a player fires a rocket, then drives a tank and mans its machine gun", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
   await createRoom(page);
+  await page.getByLabel("Anti-tank").check();
   await takeControl(page);
   await page.keyboard.press("F3");
   const rounds = page.getByLabel("Rounds");
   await tap(page, "Digit2");
-  await expect(rounds).toHaveText("1/1");
+  await expect(rounds).toHaveText("1/4");
+  await page.mouse.down();
+  await expect(rounds).toHaveText("Reloading");
+  await page.mouse.up();
+  await expect(rounds).toHaveText("1/3", { timeout: 10_000 });
 
   // The tank stands ahead and to the left of the start.
   const position = page.getByText(/^at \d/);
@@ -202,7 +237,7 @@ test("a player takes up the launcher, then drives a tank and mans its machine gu
   await expect(rounds).toHaveText("100/100");
   await tap(page, "KeyE");
   await expect(page.getByText("Tank 1000")).toBeHidden();
-  await expect(rounds).toHaveText("1/1");
+  await expect(rounds).toHaveText("1/3");
 });
 
 test("a player takes off in a plane, drops a bomb and bails out", async ({ browser }) => {

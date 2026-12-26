@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { BOMB, CANNON, GRENADE, LAUNCHER } from "#/combat/arsenal.ts";
+import { BAZOOKA } from "#/combat/hand-arms.ts";
+import { BOMB, CANNON } from "#/combat/mounted-arms.ts";
+import { GRENADE } from "#/combat/thrown-arms.ts";
 import { shatter } from "#/destruction/shatter.ts";
 import { buildVillage, CRATER_BLOCKS, villageGround } from "#/maps/village.ts";
 import type { Position } from "#/movement/collision.ts";
@@ -40,7 +42,7 @@ function holeIn(material: Material, power: number): number {
 
 /** 200 bursts all over the village, the same ones each time. */
 function bursts(): { place: Position; power: number }[] {
-  const powers = [GRENADE, LAUNCHER, CANNON, BOMB].map(({ blast }) => blast.power);
+  const powers = [GRENADE, BAZOOKA, CANNON, BOMB].map(({ blast }) => blast.power);
   return Array.from({ length: 200 }, (_, index) => {
     const share = (step: number): number => (index * step) % 1;
     const place = asSentPlace([95 + share(0.618) * 66, GROUND + share(0.377) * 9, 95 + share(0.755) * 66]);
@@ -52,7 +54,7 @@ describe("a blast", () => {
   it("breaks walls by what they are made of", () => {
     expect(holeIn(Material.brick, GRENADE.blast.power)).toBe(0);
     expect(holeIn(Material.wood, GRENADE.blast.power)).toBeGreaterThanOrEqual(1);
-    expect(holeIn(Material.brick, LAUNCHER.blast.power)).toBeGreaterThanOrEqual(1.5);
+    expect(holeIn(Material.brick, BAZOOKA.blast.power)).toBeGreaterThanOrEqual(1.5);
     expect(holeIn(Material.brick, CANNON.blast.power)).toBeGreaterThanOrEqual(3);
     expect(holeIn(Material.concrete, CANNON.blast.power)).toBe(0);
     expect(holeIn(Material.concrete, BOMB.blast.power)).toBeGreaterThanOrEqual(4);
@@ -116,7 +118,7 @@ describe("a blast", () => {
     for (const { place } of bursts()) {
       expect(shatter(world, place, 0)).toEqual({ broken: [], fallen: [] });
     }
-    expect(world.damagedChunks.length).toBeGreaterThan(10);
+    expect(world.changedChunks.length).toBeGreaterThan(10);
   });
 
   it("does the same to every world", () => {
@@ -125,8 +127,8 @@ describe("a blast", () => {
       shatter(one, place, power);
       shatter(other, place, power);
     }
-    expect(other.damagedChunks).toEqual(one.damagedChunks);
-    for (const chunk of one.damagedChunks) {
+    expect(other.changedChunks).toEqual(one.changedChunks);
+    for (const chunk of one.changedChunks) {
       expect(other.checksum(chunk)).toBe(one.checksum(chunk));
     }
   });
@@ -146,13 +148,13 @@ describe("the damage to a chunk", () => {
       shatter(battered, place, power);
     }
     shatter(astray, asSentPlace([128, GROUND + 1, 128]), BOMB.blast.power);
-    const touched = new Set([...battered.damagedChunks, ...astray.damagedChunks]);
+    const touched = new Set([...battered.changedChunks, ...astray.changedChunks]);
     for (const chunk of touched) {
-      const runs = battered.damageTo(chunk);
+      const runs = battered.changesTo(chunk);
       for (const world of [late, astray]) {
-        world.setDamage(chunk, runs);
+        world.setChanges(chunk, runs);
         expect(world.checksum(chunk)).toBe(battered.checksum(chunk));
-        expect(world.damageTo(chunk)).toEqual(runs);
+        expect(world.changesTo(chunk)).toEqual(runs);
       }
     }
   });
@@ -160,10 +162,10 @@ describe("the damage to a chunk", () => {
   it("is undone by a repair", () => {
     const [world, intact] = [village(), village()];
     shatter(world, asSentPlace([128, GROUND + 1, 128]), BOMB.blast.power);
-    const [chunk = -1] = world.damagedChunks;
+    const [chunk = -1] = world.changedChunks;
     expect(world.checksum(chunk)).not.toBe(intact.checksum(chunk));
     expect(world.repair()).toContain(chunk);
     expect(world.checksum(chunk)).toBe(intact.checksum(chunk));
-    expect(world.damagedChunks).toEqual([]);
+    expect(world.changedChunks).toEqual([]);
   });
 });

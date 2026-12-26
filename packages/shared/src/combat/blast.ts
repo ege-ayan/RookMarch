@@ -2,7 +2,7 @@ import { firstObstacle } from "../maps/landscape.ts";
 import type { Position } from "../movement/collision.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, STANDING } from "../movement/player.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import type { Blast } from "./arsenal.ts";
+import type { Blast } from "./firearm.ts";
 import type { Target } from "./hit-boxes.ts";
 
 /** What a blast takes from someone. Whoever is wholly behind blocks is safe. */

@@ -67,15 +67,49 @@ ul {
   white-space: nowrap;
 }
 
+/* Four lines around the middle, as far from it as `--gap`, and a dot. */
 .crosshair {
+  --gap: 6px;
+  --length: 9px;
+  --line-color: linear-gradient(var(--paper), var(--paper));
+  --reach: calc(2 * (var(--gap) + var(--length)));
+
   position: fixed;
   top: 50%;
   left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px;
-  background: var(--paper);
-  outline: 2px solid rgb(0 0 0 / 0.4);
+  width: var(--reach);
+  height: var(--reach);
+  translate: -50% -50%;
+  background:
+    var(--line-color) left / var(--length) 3px no-repeat,
+    var(--line-color) right / var(--length) 3px no-repeat,
+    var(--line-color) top / 3px var(--length) no-repeat,
+    var(--line-color) bottom / 3px var(--length) no-repeat,
+    var(--line-color) center / 3px 3px no-repeat;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9));
+  pointer-events: none;
+}
+
+/* A round picture with a post from below and a line from each side, as in the telescopes of the time. */
+.scope {
+  --hair: linear-gradient(#0b0c09, #0b0c09);
+
+  position: fixed;
+  inset: 0;
+  background:
+    var(--hair) center calc(50% + 25vh) / 0.7vh 50vh no-repeat,
+    var(--hair) calc(50% - 30vh) center / 48vh 0.5vh no-repeat,
+    var(--hair) calc(50% + 30vh) center / 48vh 0.5vh no-repeat,
+    radial-gradient(circle at center, transparent 45.5vh, #0b0c09 46.5vh);
+  pointer-events: none;
+}
+
+/* The sign over an enemy whom a sniper has marked. */
+.name-tags .marked {
+  width: 14px;
+  height: 14px;
+  background: var(--signal);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
 .allies,
@@ -109,23 +143,18 @@ ul {
   right: 1.5rem;
 }
 
-.weapon {
+.gear {
   position: fixed;
   right: 1.5rem;
   bottom: 4.4rem;
+  display: grid;
+  gap: 0.25rem;
   color: var(--faded);
+  text-align: right;
   text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
 }
 
-.grenades {
-  position: fixed;
-  right: 1.5rem;
-  bottom: 5.9rem;
-  color: var(--faded);
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
-}
-
-.grenades.none {
+.gear .none {
   opacity: 0.45;
 }
 
@@ -408,7 +437,7 @@ kbd {
   position: fixed;
   top: 1rem;
   right: 1rem;
-  width: 17rem;
+  width: 20rem;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }
@@ -425,7 +454,7 @@ kbd {
   color: var(--faded);
 }
 
-.weapons {
+.kits {
   display: grid;
   gap: 0.375rem;
   margin: 0;
@@ -433,12 +462,18 @@ kbd {
   border: 0;
 }
 
-.weapons legend {
+.kits legend {
   padding: 0 0 0.375rem;
 }
 
-.weapons p {
+.kits p:not(.notice) {
   color: var(--faded);
+}
+
+.kits small {
+  display: block;
+  color: var(--faded);
+  font-size: 1rem;
 }
 
 .checks {

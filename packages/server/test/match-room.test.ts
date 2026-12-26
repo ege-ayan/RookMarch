@@ -1,4 +1,4 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeChunkRequest, encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
@@ -42,9 +42,9 @@ function openRoom(): MatchRoom {
 const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
 const walk: PlayerInput = { ...still, forward: 1 };
 
-function join(room: MatchRoom, name: string): RecordedConnection {
+function join(room: MatchRoom, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
   const connection = new RecordedConnection();
-  room.receive(connection, encodeHello(name, Weapon.rifle));
+  room.receive(connection, encodeHello(name, kit));
   return connection;
 }
 
@@ -82,8 +82,8 @@ describe("a match room", () => {
     const everyone = {
       type: ServerMessageType.roster,
       players: [
-        { id: 0, name: "Ege", team: Team.allies, isBot: false },
-        { id: 1, name: "Ada", team: Team.axis, isBot: false },
+        { id: 0, name: "Ege", team: Team.allies, isBot: false, kit: Kit.rifleman },
+        { id: 1, name: "Ada", team: Team.axis, isBot: false, kit: Kit.rifleman },
       ],
     };
     expect(lastRoster(first)).toEqual(everyone);
@@ -94,15 +94,15 @@ describe("a match room", () => {
   it("tells who joins later what is broken, and everyone what it adds up to", () => {
     world.repair();
     const room = openRoom();
-    const first = join(room, "Ege");
+    const first = join(room, "Ege", Kit.antiTank);
     for (let sequence = 1; sequence <= 200; sequence += 1) {
       const input = { ...still, pitch: -0.3, slot: Slot.second, fire: sequence % 2 === 0 };
       room.receive(first, encodeCommands({ seenTick: 0, commands: [{ sequence, input }] }));
       room.step();
     }
     expect(first.received.some(({ type }) => type === ServerMessageType.burst)).toBe(true);
-    const [chunk = -1] = world.damagedChunks;
-    const damage = { type: ServerMessageType.chunkDamage, chunk, runs: world.damageTo(chunk) };
+    const [chunk = -1] = world.changedChunks;
+    const damage = { type: ServerMessageType.chunkChanges, chunk, changes: world.changesTo(chunk) };
     const second = join(room, "Ada");
     expect(second.received[1]).toEqual(damage);
     expect(first.received).toContainEqual({
@@ -113,6 +113,14 @@ describe("a match room", () => {
     room.receive(first, encodeChunkRequest(chunk));
     expect(first.received.at(-1)).toEqual(damage);
     world.repair();
+  });
+
+  it("has places for two snipers in a team, and gives a rifle to the third", () => {
+    const room = openRoom();
+    const players = Array.from({ length: 6 }, (_, index) => join(room, `Player ${index}`, Kit.sniper));
+    const roster = lastRoster(players[0] ?? new RecordedConnection());
+    const kits = roster?.type === ServerMessageType.roster ? roster.players.map(({ kit }) => kit) : [];
+    expect(kits).toEqual([...Array.from({ length: 4 }, () => Kit.sniper), Kit.boltRifleman, Kit.boltRifleman]);
   });
 
   it("gives a freed id to the next player", () => {
@@ -211,7 +219,7 @@ describe("a match room", () => {
     expect(honest.closedWith).toBeNull();
     expect(lastRoster(honest)).toEqual({
       type: ServerMessageType.roster,
-      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false }],
+      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false, kit: Kit.rifleman }],
     });
   });
 
