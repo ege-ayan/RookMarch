@@ -1,3 +1,4 @@
+import type { Ladder } from "../movement/ladders.ts";
 import { CHUNK_BLOCKS, CHUNK_COUNT, chunkNumber, WORLD_BLOCKS } from "./dimensions.ts";
 import { Material } from "./material.ts";
 
@@ -24,6 +25,16 @@ export class VoxelWorld {
   /** How the chunks that have changed since were built. Other worlds may share these, so they never change. */
   readonly #intact = new Map<number, Chunk>();
   #isShared = false;
+  #ladders: readonly Ladder[] = [];
+
+  /** On its walls. A ladder has no blocks of its own and lasts as long as its wall. */
+  get ladders(): readonly Ladder[] {
+    return this.#ladders;
+  }
+
+  addLadder(ladder: Ladder): void {
+    this.#ladders = [...this.#ladders, ladder];
+  }
 
   /** The same world as it was built, at next to no cost. From then on neither of the two can be filled. */
   copy(): VoxelWorld {
@@ -33,6 +44,7 @@ export class VoxelWorld {
     }
     this.#isShared = true;
     copy.#isShared = true;
+    copy.#ladders = this.#ladders;
     return copy;
   }
 

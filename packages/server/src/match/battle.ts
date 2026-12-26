@@ -5,8 +5,9 @@ import { FULL_HEALTH, idle, stepSoldier } from "@rookmarch/shared/combat/soldier
 import { type Breach, shatter } from "@rookmarch/shared/destruction/shatter";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { fallDamage } from "@rookmarch/shared/movement/falls";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
-import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
+import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
 import type { CratePose, PlayerPose, VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import { asSentPlace } from "@rookmarch/shared/protocol/quantities";
 import {
@@ -66,6 +67,8 @@ type Shot = { fighter: Fighter; bullets: readonly Bullet[]; seenTick: number };
 
 /** The rules of the fight between two teams, one match after the other. */
 export class Battle {
+  /** Whether weapons and tanks hurt friends too. */
+  hasFriendlyFire = false;
   readonly #world: VoxelWorld;
   readonly #events: BattleEvents;
   readonly #spawns: Spawns;
@@ -176,7 +179,7 @@ export class Battle {
     }
     const combatants = this.#combatants();
     this.#fieldWork.step(this.#tick, this.fighters, combatants);
-    const moment = { tick: this.#tick, combatants, ...this.vehicles };
+    const moment = { tick: this.#tick, combatants, ...this.vehicles, hasFriendlyFire: this.hasFriendlyFire };
     this.#settle(this.#projectiles.step(moment));
     for (const shot of shots) {
       this.#fire(shot);
@@ -188,8 +191,10 @@ export class Battle {
     const shots = fighter.commands.next().flatMap((command) => this.#play(fighter, command, hulls));
     if (fighter.commands.isSilent && fighter.berth === null) {
       // The body stops, but it does not hang in the air.
-      const input = idle(fighter.look, fighter.soldier.body);
+      const { body } = fighter.soldier;
+      const input = idle(fighter.look, body);
       fighter.become(stepSoldier(this.#world, fighter.soldier, input, hulls).soldier, fighter.look);
+      this.#land(fighter, body);
     }
     return shots;
   }
@@ -197,8 +202,10 @@ export class Battle {
   #play(fighter: Fighter, command: SeenCommand, hulls: readonly Hull[]): Shot[] {
     const { input, seenTick } = command;
     this.#changePlaces(fighter, input);
+    const { body } = fighter.soldier;
     const { actor, fired, hasCrashed } = stepActor(this.#world, this.actorOf(fighter), input, hulls);
     fighter.become(actor.soldier, input);
+    this.#land(fighter, body);
     if (fighter.hasPressedBuild(input)) {
       this.#build(fighter, hulls);
     }
@@ -216,6 +223,16 @@ export class Battle {
       const bullets = firedWith(weapon, fighter.id, actor, command, carrier);
       return { fighter, bullets, seenTick };
     });
+  }
+
+  /** Hurts whoever has just come down too hard. */
+  #land(fighter: Fighter, before: PlayerState): void {
+    const damage = fallDamage(before, fighter.soldier.body);
+    if (damage > 0) {
+      const { id, team, soldier } = fighter;
+      const from = soldier.body.feet;
+      this.#injure({ shooter: { id, team, tankId: null }, from, victimId: id, damage, means: KillMeans.fall });
+    }
   }
 
   #changePlaces(fighter: Fighter, input: PlayerInput): void {
@@ -387,7 +404,7 @@ export class Battle {
       const tank =
         victim.isAlive && victim.berth === null ? this.#vehicles.garage.crushing(victim.soldier.body.feet) : null;
       const driver = this.#fighters.get(tank?.crew[Seat.driver] ?? -1);
-      if (driver !== undefined && driver.team !== victim.team) {
+      if (driver !== undefined && (this.hasFriendlyFire || driver.team !== victim.team)) {
         victim.suffer(FULL_HEALTH);
         this.#events.hit(driver.id, { part: HitPart.body, isKill: true });
         this.#bury(victim, { killerId: driver.id, victimId: victim.id, means: KillMeans.crush });

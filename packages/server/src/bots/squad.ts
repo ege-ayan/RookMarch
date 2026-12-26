@@ -157,6 +157,7 @@ export class Squad {
       people,
       vehicles,
       isSmokeBetween: (from, to) => this.#battle.isSmokeBetween(from, to),
+      hasFriendlyFire: this.#battle.hasFriendlyFire,
     };
   }
 

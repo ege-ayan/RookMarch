@@ -57,7 +57,7 @@ async function openRoom(server: string): Promise<string> {
   const response = await fetch(`${server}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility: RoomVisibility.private, hasBots: true }),
+    body: JSON.stringify({ visibility: RoomVisibility.private, hasBots: true, hasFriendlyFire: false }),
   });
   return roomTicket.parse(await response.json()).code;
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildVillage, villageTanks } from "#/maps/village.ts";
 import { directionOf } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
-import { HULL, keptOut } from "#/movement/hulls.ts";
+import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
 import { standingAt } from "#/movement/player.ts";
 import { TEAMS } from "#/team.ts";
 import { firstArmour } from "#/vehicles/armour.ts";
@@ -53,6 +53,11 @@ function last(states: readonly TankState[]): TankState {
     throw new Error("Nothing was driven.");
   }
   return state;
+}
+
+function hullAt(tankId: number, place: Position, yaw: number): Hull {
+  const still = { pitch: 0, roll: 0, speed: 0, turn: 0 };
+  return { tankId, place, yaw, ...still, size: HULL, decks: TANK_DECKS };
 }
 
 describe("a tank on the move", () => {
@@ -125,7 +130,7 @@ describe("a tank on the move", () => {
 
   it("stops at another tank, and gets away from one it is stuck in", () => {
     const world = field();
-    const other = { tankId: 1, place: [40, 5, 20] as const, yaw: 0.4, size: HULL };
+    const other = hullAt(1, [40, 5, 20], 0.4);
     let tank = parkedTank([20, 5, 20], EAST);
     for (let tick = 0; tick < 300; tick += 1) {
       ({ tank } = stepTank(world, tank, FORWARD, [other]));
@@ -192,7 +197,7 @@ describe("armour", () => {
 });
 
 describe("a player at a hull", () => {
-  const hull = { tankId: 0, place: [20, 5, 20] as const, yaw: EAST, size: HULL };
+  const hull = hullAt(0, [20, 5, 20], EAST);
 
   it("is moved out by the nearest side, and only there", () => {
     let player = standingAt([20, 5, 21]);
@@ -209,7 +214,7 @@ describe("a player at a hull", () => {
     const world = field((built) => {
       built.fill({ from: [0, 10, 43], to: [100, 20, 45] }, Material.brick);
     });
-    const player = standingAt([20, 5, 21.15]);
+    const player = standingAt([20, 5, 21.21]);
     expect(keptOut(world, player, [hull])).toBe(player);
   });
 });

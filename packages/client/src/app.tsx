@@ -97,7 +97,7 @@ function roomFor(destination: Destination): Promise<string> | string {
     case DestinationKind.quickPlay:
       return quickPlay();
     case DestinationKind.newRoom:
-      return openRoom({ visibility: destination.visibility, hasBots: destination.hasBots });
+      return openRoom(destination.request);
     case DestinationKind.room:
       return destination.code;
   }

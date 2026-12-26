@@ -496,6 +496,41 @@ describe("a soldier in a battle", () => {
     expect(fighter.pose.weapon).toBe(Weapon.bar);
   });
 
+  it("is hurt by a fall and killed by a deep one, for which nobody gets a point", () => {
+    const stage = new Stage();
+    const lucky = stage.join([100, 20, 100]);
+    const unlucky = stage.join([110, 24, 100]);
+    stage.play(120, [lucky, () => ({})], [unlucky, () => ({})]);
+    expect(lucky.health).toBeGreaterThan(40);
+    expect(lucky.health).toBeLessThan(60);
+    expect(stage.kills).toEqual([{ killerId: unlucky.id, victimId: unlucky.id, means: KillMeans.fall }]);
+    expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0 });
+  });
+
+  it("rides on the tank of an enemy without being run over", () => {
+    const { stage, driver } = withDriver();
+    const rider = stage.join([alliedTank[0] - 2, alliedTank[1] + 1.8, alliedTank[2]]);
+    stage.play(90, [driver, () => ({ forward: 1 })], [rider, () => ({})]);
+    const { place } = stage.tank(0);
+    expect(place[0]).toBeGreaterThan(alliedTank[0] + 4);
+    expect(rider.soldier.body.feet[0]).toBeCloseTo(place[0] - 2, 0);
+    expect(rider.isAlive).toBe(true);
+  });
+
+  it("can shoot friends only where the room allows it, and gets nothing for that", () => {
+    for (const hasFriendlyFire of [false, true]) {
+      const stage = new Stage();
+      stage.battle.hasFriendlyFire = hasFriendlyFire;
+      const shooter = stage.join([100, 14, 100], Kit.boltRifleman);
+      stage.join([100, 14, 140]);
+      const friend = stage.join([110, 14, 100]);
+      stage.play(20, [shooter, () => ({ aim: true, pitch: -0.03 })], [friend, () => ({})]);
+      stage.play(20, [shooter, (tick) => ({ aim: true, pitch: -0.03, fire: tick === 0 })], [friend, () => ({})]);
+      expect(friend.isAlive).toBe(!hasFriendlyFire);
+      expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0 });
+    }
+  });
+
   it("falls to the ground when nothing is heard from their player", () => {
     const stage = new Stage();
     const fighter = stage.join([20, 18, 20]);

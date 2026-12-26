@@ -56,6 +56,8 @@ const tankPose = {
   id: 2,
   health: 650,
   driverId: 0,
+  speed: 7.5,
+  turn: -0.25,
   gunnerId: null,
 };
 

@@ -51,7 +51,7 @@ describe("routes", () => {
     find(routes, 200);
     expect(steps()).toBe(20);
     expect(routes.next([...start], 0)).toMatchObject({ needsJump: false });
-    expect(grid.parkOn([{ tankId: 0, place: [120.5, 14, 120.5], yaw: 0, size: HULL }])).toBe(true);
+    expect(grid.parkOn([{ place: [120.5, 14, 120.5], yaw: 0, size: HULL }])).toBe(true);
     routes.spoil();
     find(routes, 400);
     expect(steps()).toBe(20 + 2 * 20);

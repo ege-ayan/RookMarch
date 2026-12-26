@@ -1,6 +1,8 @@
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { type Body, isFree, moved, type Position, sweep } from "./collision.ts";
+import { deckUnder, type Hull, isInHull, motionAt } from "./hulls.ts";
+import { type Ladder, ladderAt, topOf } from "./ladders.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerInput, type PlayerState, STANDING } from "./player.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
@@ -12,49 +14,161 @@ const CROUCH_SPEED = 2.2;
 const AIM_SPEED = 2.8;
 /** Clears two blocks, but not three. */
 const JUMP_SPEED = 6.9;
+/** Clears three blocks or the body of a tank, but not four. */
+const VAULT_SPEED = 8.6;
+const CLIMB_SPEED = { up: 3, down: 4 } as const;
 const FALL_SPEED_LIMIT = 50;
 const PARACHUTE_SPEED = 5.5;
 
 /** Metres per second, per second. */
-const GRAVITY = 20;
+export const GRAVITY = 20;
 const GROUND_ACCELERATION = 55;
 const AIR_ACCELERATION = 14;
 
 /** One block: walked over without a jump. */
 const STEP_METRES = 0.5;
+/** A little more, as the way down has to end before it is used up. */
+const STEP_DOWN = STEP_METRES + 0.01;
+/** Feet this little below a deck still come to stand on it. */
+const DECK_REACH = 0.1;
+
+/** How far ahead someone who jumps looks for something to vault, and what is too high for a mere jump. */
+const VAULT = { ahead: 0.45, over: 1.05, upTo: 1.76 } as const;
+
+/** Climbers keep this share of their speed along the wall. */
+const SHARE_ALONG_WALL = 0.4;
+/** Whoever moves towards a wall or away from it faster than this climbs up or down, in metres per second. */
+const CLIMBING_SPEED = 0.5;
 
 type Horizontal = readonly [x: number, z: number];
 
 /**
- * Moves a player by one tick. The same world, state and input always give the same result, rounded to
- * 32 bits so that it stays the same when it is sent.
+ * Moves a player by one tick among the hulls of vehicles, on which they can stand. The same arguments
+ * always give the same result, rounded to 32 bits so that it stays the same when it is sent.
  */
-export function stepPlayer(world: VoxelWorld, state: PlayerState, input: PlayerInput): PlayerState {
+export function stepPlayer(
+  world: VoxelWorld,
+  state: PlayerState,
+  input: PlayerInput,
+  hulls: readonly Hull[] = [],
+): PlayerState {
   const isCrouched = input.crouch || !hasRoomToStand(world, state);
   const body: Body = {
     feet: state.feet,
     halfWidth: PLAYER_HALF_WIDTH,
     height: (isCrouched ? CROUCHED : STANDING).height,
   };
-  const isJumping = input.jump && state.isGrounded;
-  const wanted = accelerate(state, wantedVelocity(input, isCrouched));
-  const walk = walkAlong(world, body, wanted, state.isGrounded && !isJumping);
-
-  const fallLimit = state.isParachuting ? PARACHUTE_SPEED : FALL_SPEED_LIMIT;
-  const rise = isJumping ? JUMP_SPEED : Math.max(state.velocity[1] - GRAVITY * TICK_SECONDS, -fallLimit);
-  const climbed = sweep(world, walk.body, 1, rise * TICK_SECONDS);
-  const isStopped = climbed !== rise * TICK_SECONDS;
-  const landed = moved(walk.body, 1, climbed);
-
-  if (state.isGrounded && !isJumping && !isStopped) {
-    const drop = sweep(world, landed, 1, -STEP_METRES);
-    if (drop > -STEP_METRES) {
-      return stateOf(moved(landed, 1, drop), walk.velocity, 0, { isGrounded: true, isCrouched, isParachuting: false });
-    }
+  const wish = wantedVelocity(input, isCrouched);
+  const ladder = input.jump || state.isParachuting ? null : ladderAt(world, state.feet);
+  if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
+    return climbed(world, body, ladder, wish, isCrouched);
   }
+  const next = { ...state, isCrouched };
+  if (!state.isGrounded) {
+    const fallLimit = state.isParachuting ? PARACHUTE_SPEED : FALL_SPEED_LIMIT;
+    const rise = Math.max(state.velocity[1] - GRAVITY * TICK_SECONDS, -fallLimit);
+    return inTheAir(world, body, next, { wish, rise, hulls });
+  }
+  const ride = rideOn(hulls, state.feet);
+  const carried = slide(world, body, ride).body;
+  if (input.jump) {
+    // Whoever jumps off a moving vehicle keeps its speed.
+    const [x, y, z] = state.velocity;
+    const velocity: Position = [x + ride[0], y, z + ride[1]];
+    const rise = isAtVault(world, carried, wish, hulls) ? VAULT_SPEED : JUMP_SPEED;
+    return inTheAir(world, carried, { ...next, velocity }, { wish, rise, hulls });
+  }
+  return onTheGround(world, carried, next, wish, hulls);
+}
+
+function onTheGround(
+  world: VoxelWorld,
+  body: Body,
+  state: PlayerState,
+  wish: Horizontal,
+  hulls: readonly Hull[],
+): PlayerState {
+  const walk = walkAlong(world, body, accelerate(state, wish));
+  const stance = { isGrounded: true, isCrouched: state.isCrouched, isParachuting: false };
+  const settled = fallen(world, walk.body, -STEP_DOWN, hulls, STEP_METRES);
+  if (settled.isStopped) {
+    return stateOf(settled.body, walk.velocity, 0, stance);
+  }
+  const rise = -GRAVITY * TICK_SECONDS;
+  const over = fallen(world, walk.body, rise * TICK_SECONDS, hulls, STEP_METRES);
+  return stateOf(over.body, walk.velocity, rise, { ...stance, isGrounded: false });
+}
+
+type Flight = { wish: Horizontal; rise: number; hulls: readonly Hull[] };
+
+function inTheAir(world: VoxelWorld, body: Body, state: PlayerState, { wish, rise, hulls }: Flight): PlayerState {
+  const walk = slide(world, body, accelerate(state, wish));
+  const { body: landed, isStopped } = fallen(world, walk.body, rise * TICK_SECONDS, hulls, DECK_REACH);
   const isGrounded = isStopped && rise <= 0;
   const isParachuting = state.isParachuting && !isGrounded;
-  return stateOf(landed, walk.velocity, isStopped ? 0 : rise, { isGrounded, isCrouched, isParachuting });
+  const stance = { isGrounded, isCrouched: state.isCrouched, isParachuting };
+  return stateOf(landed, walk.velocity, isStopped ? 0 : rise, stance);
+}
+
+/** Moves a body up or down until the world or, on the way down, a deck no higher than `reach` stops it. */
+function fallen(
+  world: VoxelWorld,
+  body: Body,
+  metres: number,
+  hulls: readonly Hull[],
+  reach: number,
+): { body: Body; isStopped: boolean } {
+  const free = sweep(world, body, 1, metres);
+  const deck = metres > 0 ? null : deckUnder(hulls, body.feet, reach);
+  const toDeck = (deck?.height ?? Number.NEGATIVE_INFINITY) - body.feet[1];
+  if (toDeck >= free) {
+    return { body: moved(body, 1, sweep(world, body, 1, toDeck)), isStopped: true };
+  }
+  return { body: moved(body, 1, free), isStopped: free !== metres };
+}
+
+/** How fast the vehicle moves that someone stands on, if they do. */
+function rideOn(hulls: readonly Hull[], feet: Position): Horizontal {
+  const deck = deckUnder(hulls, feet, DECK_REACH);
+  return deck !== null && deck.height > feet[1] - DECK_REACH ? motionAt(deck.hull, feet) : [0, 0];
+}
+
+/** Whether something ahead is too high to jump onto, but low enough to be vaulted. */
+function isAtVault(world: VoxelWorld, body: Body, [x, z]: Horizontal, hulls: readonly Hull[]): boolean {
+  const speed = Math.hypot(x, z);
+  if (speed === 0) {
+    return false;
+  }
+  const ahead = moved(moved(body, 0, (x / speed) * VAULT.ahead), 2, (z / speed) * VAULT.ahead);
+  const isFreeAt = (metres: number): boolean => {
+    const raised = moved(ahead, 1, metres);
+    return isFree(world, raised) && !isInHull(hulls, raised);
+  };
+  return !isFreeAt(VAULT.over) && isFreeAt(VAULT.upTo);
+}
+
+/** Up a ladder for whoever moves towards its wall, down for whoever moves away. A jump lets go of it. */
+function climbed(world: VoxelWorld, body: Body, ladder: Ladder, wish: Horizontal, isCrouched: boolean): PlayerState {
+  const inwards = towards(ladder, wish);
+  const left = topOf(ladder) - body.feet[1];
+  const up = Math.min(CLIMB_SPEED.up, Math.max(0, left / TICK_SECONDS));
+  const down = inwards < -CLIMBING_SPEED ? -CLIMB_SPEED.down : 0;
+  const rise = inwards > CLIMBING_SPEED ? up : down;
+  const [wallX, wallZ] = ladder.wall;
+  const push = Math.max(0, inwards);
+  const velocity: Horizontal = [
+    wallX * push + (wallX === 0 ? wish[0] * SHARE_ALONG_WALL : 0),
+    wallZ * push + (wallZ === 0 ? wish[1] * SHARE_ALONG_WALL : 0),
+  ];
+  const walk = slide(world, body, velocity);
+  const free = sweep(world, walk.body, 1, rise * TICK_SECONDS);
+  const isGrounded = rise < 0 && free !== rise * TICK_SECONDS;
+  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, { isGrounded, isCrouched, isParachuting: false });
+}
+
+/** The part of a velocity that leads to the wall of a ladder. */
+function towards({ wall }: Ladder, [x, z]: Horizontal): number {
+  return x * wall[0] + z * wall[1];
 }
 
 function stateOf(
@@ -118,10 +232,10 @@ function accelerate({ velocity, isGrounded }: PlayerState, [wantedX, wantedZ]: H
 
 type Walk = { body: Body; velocity: Horizontal };
 
-/** Moves sideways, sliding along walls and, from the ground, up single blocks. */
-function walkAlong(world: VoxelWorld, body: Body, velocity: Horizontal, canStep: boolean): Walk {
+/** Moves sideways, sliding along walls and up single blocks. */
+function walkAlong(world: VoxelWorld, body: Body, velocity: Horizontal): Walk {
   const direct = slide(world, body, velocity);
-  if (!canStep || direct.velocity === velocity) {
+  if (direct.velocity === velocity) {
     return direct;
   }
   const raised = moved(body, 1, sweep(world, body, 1, STEP_METRES));

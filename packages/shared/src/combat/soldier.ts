@@ -113,10 +113,12 @@ export function stepSoldier(
   hulls: readonly Hull[],
 ): { soldier: Soldier; fired: Weapon | null } {
   const played = isAlive ? input : idle(input, body);
-  const moved = keptOut(world, stepPlayer(world, body, played), hulls);
+  const stepped = stepPlayer(world, body, played, hulls);
   if (!isAlive) {
-    return { soldier: { body: moved, arms, isAlive }, fired: null };
+    // The dead lie still, whatever drives over them.
+    return { soldier: { body: stepped, arms, isAlive }, fired: null };
   }
+  const moved = keptOut(world, stepped, hulls);
   const raiseTicks = isSprinting(input, moved) ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
   const { arms: next, fired } = stepArms({ ...arms, raiseTicks, unrest: unrestAfter(arms.unrest, moved) }, input);
   return { soldier: { body: moved, arms: next, isAlive }, fired };

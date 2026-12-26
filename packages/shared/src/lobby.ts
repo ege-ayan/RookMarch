@@ -21,6 +21,8 @@ export const openRoomRequest = z.object({
   visibility: z.enum(RoomVisibility),
   /** Whether bots fill the teams until people come. */
   hasBots: z.boolean(),
+  /** Whether weapons and tanks hurt friends too. */
+  hasFriendlyFire: z.boolean(),
 });
 export type OpenRoomRequest = z.infer<typeof openRoomRequest>;
 

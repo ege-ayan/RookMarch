@@ -28,6 +28,7 @@ const SOUNDS: Readonly<Record<VehicleKind, EngineSound>> = {
 const RUMBLE_VOLUME = 0.9;
 /** Seconds in which a sound follows a change. */
 const SMOOTHNESS = 0.2;
+const PLACE_SMOOTHNESS = 0.02;
 
 type Voice = {
   tones: OscillatorNode[];
@@ -73,15 +74,16 @@ export class Engines {
     }
     rumble.frequency.setTargetAtTime(at(sound.rumble), now, SMOOTHNESS);
     gain.gain.setTargetAtTime(at(sound.volume), now, SMOOTHNESS);
-    panner.positionX.value = place[0];
-    panner.positionY.value = place[1];
-    panner.positionZ.value = place[2];
+    // Moved in jumps, a sound this near would crackle.
+    panner.positionX.setTargetAtTime(place[0], now, PLACE_SMOOTHNESS);
+    panner.positionY.setTargetAtTime(place[1], now, PLACE_SMOOTHNESS);
+    panner.positionZ.setTargetAtTime(place[2], now, PLACE_SMOOTHNESS);
   }
 
-  #start({ name, kind }: RunningEngine): Voice {
+  #start({ name, kind, place: [positionX, positionY, positionZ] }: RunningEngine): Voice {
     const { pitch, rumble: cutoff, nearMetres } = SOUNDS[kind];
     const gain = new GainNode(this.#context, { gain: 0 });
-    const panner = new PannerNode(this.#context, { refDistance: nearMetres });
+    const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance: nearMetres });
     gain.connect(panner).connect(this.#output);
     // Triangles are soft. Anything with sharp edges would buzz on a small speaker.
     const tones = [0, 1].map(() => new OscillatorNode(this.#context, { type: "triangle", frequency: pitch.idle }));

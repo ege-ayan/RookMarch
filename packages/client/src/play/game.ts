@@ -102,6 +102,7 @@ export class Game {
   readonly #spectacle: Spectacle;
   /** Browsers allow sound only once the player has clicked. */
   #sounds: Sounds | null = null;
+  #volume: number;
   #match: Match | null = null;
   /** The match as the last frame showed it. */
   #shown: Scenery = NOTHING_SHOWN;
@@ -118,6 +119,7 @@ export class Game {
     buildVillage(this.#world);
     this.#events = events;
     this.#kit = settings.kit;
+    this.#volume = settings.volume;
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#world, settings.renderHeight);
     this.#spectacle = new Spectacle(this.#world, this.#view);
@@ -134,7 +136,9 @@ export class Game {
     return this.#view.complete();
   }
 
-  apply({ renderHeight, sensitivity, kit }: Settings): void {
+  apply({ renderHeight, sensitivity, volume, kit }: Settings): void {
+    this.#volume = volume;
+    this.#sounds?.setVolume(volume);
     this.#view.setRenderHeight(renderHeight);
     this.#controls.sensitivity = sensitivity;
     if (kit !== this.#kit) {
@@ -196,6 +200,7 @@ export class Game {
   /** Lets the mouse and keyboard steer. Must follow a click or a key press. */
   async takeControl(): Promise<void> {
     this.#sounds ??= new Sounds();
+    this.#sounds.setVolume(this.#volume);
     await Promise.all([this.#sounds.start(), this.#controls.lock()]);
   }
 

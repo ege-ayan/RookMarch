@@ -20,6 +20,7 @@ const roomRecord = z.object({
   code: z.string(),
   visibility: z.enum(RoomVisibility),
   hasBots: z.boolean().default(true),
+  hasFriendlyFire: z.boolean().default(false),
 });
 type RoomRecord = z.infer<typeof roomRecord>;
 
@@ -89,6 +90,7 @@ export class RoomObject extends DurableObject<Env> {
     if (record.hasBots) {
       this.#match.fillWithBots(village().grid, Math.random);
     }
+    this.#match.hasFriendlyFire = record.hasFriendlyFire;
     const connection = new WebSocketConnection(socket);
     socket.binaryType = "arraybuffer";
     socket.accept();

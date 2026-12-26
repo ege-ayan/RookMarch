@@ -225,6 +225,11 @@ export class Match {
         planes: scenery.planes.map((plane) => (plane.id === ride.planeId ? { ...plane, ...flown } : plane)),
       };
     }
+    const footing = this.#player?.footing() ?? null;
+    if (footing !== null) {
+      const { tankId, place, yaw } = footing;
+      return { ...scenery, tanks: scenery.tanks.map((tank) => (tank.id === tankId ? { ...tank, place, yaw } : tank)) };
+    }
     return scenery;
   }
 

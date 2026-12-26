@@ -11,6 +11,7 @@ import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import type { Haze } from "./finish.ts";
 import { FlaksView, type ShownFlak } from "./flaks/flaks-view.ts";
 import { hideBeyond } from "./hide-beyond.ts";
+import { LaddersView } from "./ladders/ladders-view.ts";
 import { OutskirtsView } from "./outskirts/outskirts-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
@@ -72,6 +73,7 @@ export class WorldView {
   readonly #tanks = new TanksView(this.#haze);
   readonly #planes = new PlanesView(this.#skyHaze);
   readonly #flaks = new FlaksView(this.#haze);
+  readonly #ladders: LaddersView;
   readonly #outskirts: OutskirtsView;
   readonly #clouds = new CloudsView(this.#skyHaze);
   readonly #effects = new EffectsView(this.#skyHaze);
@@ -90,10 +92,11 @@ export class WorldView {
     this.#renderer.info.autoReset = false;
     this.#scene.background = HAZE_COLOR;
     this.#chunks = new ChunksView(world, blockMaterial(this.#haze));
+    this.#ladders = new LaddersView(world, this.#haze);
     this.#outskirts = new OutskirtsView(world, this.#haze);
     this.#scene.add(this.#chunks.group, this.#outskirts.group, this.#clouds.mesh, this.#effects.mesh);
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#flaks.group);
-    this.#scene.add(this.#crates.group, this.#smoke.mesh);
+    this.#scene.add(this.#crates.group, this.#ladders.mesh, this.#smoke.mesh);
     this.#foreground.add(this.#weapon.group);
     this.#camera.rotation.order = "YXZ";
     this.#resizes = new ResizeObserver(() => {
@@ -132,6 +135,7 @@ export class WorldView {
   /** Shows these chunks as they are now. */
   spoil(chunks: Iterable<number>): void {
     this.#chunks.spoil(chunks);
+    this.#ladders.spoil();
   }
 
   burst(burst: Burst): void {
@@ -189,6 +193,7 @@ export class WorldView {
     this.#tanks.dispose();
     this.#planes.dispose();
     this.#flaks.dispose();
+    this.#ladders.dispose();
     this.#outskirts.dispose();
     this.#clouds.dispose();
     this.#soldiers.dispose();
@@ -198,6 +203,7 @@ export class WorldView {
 
   #show({ soldiers, tanks, planes, flaks, crates, smoke, bullets, weapon, seconds }: Frame): void {
     this.#chunks.refresh();
+    this.#ladders.refresh();
     this.#soldiers.show(soldiers, seconds);
     this.#tanks.show(tanks, seconds);
     this.#planes.show(planes, seconds);

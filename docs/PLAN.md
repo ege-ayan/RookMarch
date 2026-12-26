@@ -145,6 +145,15 @@ After v1: Tiger I, IS-2, M26 Pershing, Ju 87 Stuka, Il-2, P-47, half-tracks, the
 
 No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the red star for the USSR and the white star for the USA are recognisable enough. The swastika is a legal risk in Germany and a problem on game platforms. Player names and chat are filtered.
 
+### 2.8 Moving about
+
+- **Ladders** hang on walls. Walking towards the wall climbs, walking away from it goes down, also for whoever steps off the edge above. A jump lets go. A ladder has no blocks: it lasts as long as its wall.
+- **Vaulting:** a jump clears 1 m. In front of something up to 1.5 m high, or a tank, the same key jumps higher. So a wall of 3 blocks means "over here", and one of 4 means "not here".
+- **Falling** costs nothing up to 3 m, half the health at 6 m, and kills from 9 m. Ladders and parachutes break a fall.
+- **Tanks** can be stood on, and carry whoever does. The player at a computer sees the tank under them where it is for them, a little ahead of what others see.
+- **The dead** lie still. Nothing pushes them.
+- **Friendly fire** is off unless whoever creates the room turns it on. It never gives points. Bots then hold their fire while a friend is in the way.
+
 ## 3. Visual style
 
 - **Low resolution:** the scene renders at 540 pixels high and is scaled up with `nearest` filtering. Options: 360, 540, 720. The HUD always stays at full resolution.
@@ -257,7 +266,7 @@ Bots run on the server and give the same commands as players, so no rule is diff
 - **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has bots; whoever creates a room can leave them out.
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
-- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide.
+- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding.
 - **Cost:** 22 bots take under 1 ms in 99% of the ticks.
 - **Pace:** a match between bots alone takes about 7 minutes.
 
@@ -322,7 +331,7 @@ Additions for the game:
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
 - **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M11 the only map is the village in `packages/shared/src/maps`, built in code.
-- **Audio:** until M11 the browser synthesises the sounds. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
+- **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 
 ## 6. Roadmap
 
@@ -353,16 +362,7 @@ After M3 we stop and play for a few minutes. Bad gunplay is fixed before vehicle
 
 Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
-**A. Movement and feel (M9)**
-- Ladders that are climbed straight up, and buildings designed around them.
-- A small vault onto and over things of about chest height.
-- Falling hurts: nothing up to 3 m, half the health at 6 m, death from 9 m.
-- Climbing onto tanks and standing on them.
-- Tanks collide properly. Whoever dies on or against one does not get thrown about.
-- Propellers look like a smooth, fast disc instead of a flickering animation.
-- No more bursts of distorted sound.
-- Friendly fire as a setting of the room.
-- Better bots.
+**A. Movement and feel (M9): done.** The rules are in 2.8.
 
 **B. Vehicles (M10)**
 - Aircraft collide with each other and with the world.

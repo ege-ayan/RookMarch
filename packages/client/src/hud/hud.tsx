@@ -21,6 +21,7 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.downed]: "shot down",
   [KillMeans.crash]: "crashed",
   [KillMeans.blade]: "cut down",
+  [KillMeans.fall]: "fell too far",
 };
 
 type HudProps = {
@@ -208,6 +209,9 @@ function fateOf({ killer, means }: Kill): string {
   if (means === KillMeans.crash) {
     return "You crashed";
   }
+  if (means === KillMeans.fall) {
+    return "You fell too far";
+  }
   return killer.isSelf ? "You blew yourself up" : `Killed by ${killer.name}`;
 }
 
@@ -221,7 +225,7 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
     );
   }
   const { killer, victim, means } = entry;
-  if (means === KillMeans.crash) {
+  if (means === KillMeans.crash || means === KillMeans.fall) {
     return (
       <li>
         <Party party={victim} self="You" /> {DEEDS[means]}

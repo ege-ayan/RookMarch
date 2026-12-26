@@ -30,6 +30,7 @@ export function buildHouse(world: VoxelWorld, plan: HousePlan, ground: number): 
   }
   if (storeys === 2) {
     layUpperFloor(world, plan, ground);
+    hangLoftLadder(world, plan, ground);
   }
   cutDoor(world, plan, ground);
   raiseRoof(world, plan, top);
@@ -56,6 +57,8 @@ export function buildChurch(world: VoxelWorld, { x, z }: Site, ground: number): 
     const from = [x + layer, towerTop + layer, z + 2 + layer] as const;
     world.fill({ from, to: [x + 10 - layer, towerTop + layer + 1, z + 12 - layer] }, Material.roofTile);
   }
+  // The quick way up to the belfry, in full view of everyone west of it.
+  world.addLadder({ x: x - 1, z: z + 7, wall: [1, 0], bottom: ground, top: towerTop - 6 });
 }
 
 export function buildBunker(world: VoxelWorld, { x, z }: Site, ground: number): void {
@@ -63,6 +66,7 @@ export function buildBunker(world: VoxelWorld, { x, z }: Site, ground: number): 
   world.fill({ from: [x + 2, ground, z + 2], to: [x + 16, ground + 5, z + 14] }, Material.air);
   world.fill({ from: [x, ground + 2, z + 3], to: [x + 2, ground + 4, z + 13] }, Material.air);
   world.fill({ from: [x + 16, ground, z + 6], to: [x + 18, ground + 5, z + 10] }, Material.air);
+  world.addLadder({ x: x + 9, z: z + 16, wall: [0, -1], bottom: ground, top: ground + 7 });
 }
 
 type Footprint = Site & { width: number; depth: number };
@@ -99,6 +103,14 @@ function layUpperFloor(world: VoxelWorld, { x, z, width, depth }: Footprint, gro
     const from = [stairs, ground, z + 3 + step] as const;
     world.fill({ from, to: [stairs + 3, ground + step + 1, z + 4 + step] }, Material.wood);
   }
+}
+
+/** A second way to the upper floor: outside on the west wall, through a door of its own. */
+function hangLoftLadder(world: VoxelWorld, { x, z, depth }: Footprint, ground: number): void {
+  const middle = z + Math.floor(depth / 2);
+  const floor = ground + STOREY;
+  world.fill({ from: [x, floor, middle - 1], to: [x + 1, floor + DOOR_HEIGHT - 1, middle + 2] }, Material.air);
+  world.addLadder({ x: x - 1, z: middle, wall: [1, 0], bottom: ground, top: floor });
 }
 
 function cutDoor(world: VoxelWorld, { x, z, width, depth, door }: HousePlan, ground: number): void {

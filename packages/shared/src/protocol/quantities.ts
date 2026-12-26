@@ -9,6 +9,9 @@ const ANGLE_STEPS = 0x10000;
 /** Places of others reach from here, in metres, so that aircraft beyond the ground area fit. */
 const PLACE_ORIGIN = -256;
 const MOMENT_STEPS = 100;
+const RATE_STEPS = 1000;
+/** Stands for standing still, so that there is room on both sides of it. */
+const RATE_ZERO = 0x8000;
 
 /** About 1.2 cm. */
 const PLACE_STEP = 768 / 0xffff;
@@ -54,6 +57,19 @@ export function readExact(reader: ByteReader): Position {
   return [reader.float32(), reader.float32(), reader.float32()];
 }
 
+/** A speed in any unit, to a thousandth. */
+export function writeRate(writer: ByteWriter, rate: number): void {
+  writer.uint16(rateSteps(rate));
+}
+
+export function readRate(reader: ByteReader): number {
+  return rateOf(reader.uint16());
+}
+
+export function asSentRate(rate: number): number {
+  return rateOf(rateSteps(rate));
+}
+
 /** A moment of the match in ticks, to a hundredth. */
 export function writeMoment(writer: ByteWriter, ticks: number): void {
   writer.uint32(Math.max(0, Math.round(ticks * MOMENT_STEPS)));
@@ -71,6 +87,14 @@ export function readMember<Member>(reader: ByteReader, members: readonly Member[
     throw new MalformedPacketError(`${index} stands for nothing here.`);
   }
   return member;
+}
+
+function rateSteps(rate: number): number {
+  return Math.min(0xffff, Math.max(0, Math.round(rate * RATE_STEPS) + RATE_ZERO));
+}
+
+function rateOf(steps: number): number {
+  return (steps - RATE_ZERO) / RATE_STEPS;
 }
 
 function angleSteps(radians: number): number {

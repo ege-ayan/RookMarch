@@ -54,9 +54,10 @@ export class Tank {
   }
 
   get pose(): TankPose {
-    const { place, yaw, pitch, roll, turretYaw, gunPitch } = this.#state;
+    const { place, yaw, pitch, roll, turretYaw, gunPitch, speed, turn } = this.#state;
     const { [Seat.driver]: driverId, [Seat.gunner]: gunnerId } = this.#crew;
-    return { id: this.id, place, yaw, pitch, roll, turretYaw, gunPitch, health: this.#health, driverId, gunnerId };
+    const aimed = { place, yaw, pitch, roll, turretYaw, gunPitch };
+    return { id: this.id, ...aimed, speed, turn, health: this.#health, driverId, gunnerId };
   }
 
   /** Whether it is time for a new one in its place. */

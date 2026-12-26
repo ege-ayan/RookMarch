@@ -9,14 +9,19 @@ import { roomStub } from "./stubs.ts";
 
 const playerCount = z.number().int().nonnegative();
 
+const QUICK_PLAY_ROOM: OpenRoomRequest = {
+  visibility: RoomVisibility.public,
+  hasBots: true,
+  hasFriendlyFire: false,
+};
+
 /** Opens rooms and keeps the player count of each public one, by code. */
 export class LobbyObject extends DurableObject<Env> {
   /** The code of the fullest public room with a free slot, or of a new one. */
   quickPlay(): Promise<string> {
     // One at a time, so that players who arrive together share a new room instead of each getting one.
     return this.ctx.blockConcurrencyWhile(
-      async () =>
-        (await this.#fullestOpenRoom()) ?? (await this.openRoom({ visibility: RoomVisibility.public, hasBots: true })),
+      async () => (await this.#fullestOpenRoom()) ?? (await this.openRoom(QUICK_PLAY_ROOM)),
     );
   }
 

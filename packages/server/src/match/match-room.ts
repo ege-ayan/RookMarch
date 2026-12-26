@@ -108,6 +108,11 @@ export class MatchRoom {
     return this.#players.size;
   }
 
+  /** Whether weapons and tanks hurt friends too. */
+  set hasFriendlyFire(isOn: boolean) {
+    this.#battle.hasFriendlyFire = isOn;
+  }
+
   /** From now on bots take every place that no player has. `grid` is that of the world as it was built. */
   fillWithBots(grid: WalkGrid, random: Random): void {
     this.#squad ??= new Squad(this.#battle, this.#world, grid, random);

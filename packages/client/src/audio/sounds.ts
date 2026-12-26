@@ -9,30 +9,59 @@ const METRES_PER_SECOND = 343;
 /** Up to this distance a sound is as loud as it gets. */
 const NEAR_METRES = 6;
 
+/** A sound sets in this quickly. Anything sudden would click. */
+const ATTACK_SECONDS = 0.003;
+/** Seconds in which the ears follow the player. */
+const EARS_SMOOTHNESS = 0.02;
+
+/** With so many sounds at once, nobody hears the quiet ones, and with so many none more. */
+const CROWDED = { voices: 40, least: 0.12 } as const;
+const MOST_VOICES = 90;
+
+/** Air swallows high tones: after so many metres half of the pitch of a hiss is left. */
+const MUFFLING_METRES = 70;
+
+/** Where a sound comes from. `loudness` is what is left of it at the ears. */
+type Outlet = { node: AudioNode; loudness: number };
+
 /** The game's sounds, made by the browser itself until there are recordings. Silent until `start`. */
 export class Sounds {
   readonly #context = new AudioContext();
   readonly #noise = whiteNoise(this.#context);
-  readonly #output = mixer(this.#context);
-  readonly #engines = new Engines(this.#context, this.#noise, this.#output);
+  readonly #mixer = mixer(this.#context);
+  readonly #own: Outlet = { node: this.#mixer.input, loudness: 1 };
+  readonly #engines = new Engines(this.#context, this.#noise, this.#mixer.input);
+  #ears: Position = [0, 0, 0];
+  /** How many sounds are being played. */
+  #voices = 0;
 
   /** Must follow a click or a key press, or the browser stays silent. */
   async start(): Promise<void> {
     await this.#context.resume();
   }
 
+  /** From 0 to 1. */
+  setVolume(share: number): void {
+    this.#mixer.setVolume(share);
+  }
+
   /** Hears from there from now on. */
-  listenFrom([x, y, z]: Position, yaw: number): void {
+  listenFrom(ears: Position, yaw: number): void {
+    this.#ears = ears;
     const { listener } = this.#context;
     // Firefox knows only the older way to place a listener.
     if (typeof listener.positionX === "undefined") {
       return;
     }
-    listener.positionX.value = x;
-    listener.positionY.value = y;
-    listener.positionZ.value = z;
-    listener.forwardX.value = -Math.sin(yaw);
-    listener.forwardZ.value = -Math.cos(yaw);
+    const { currentTime } = this.#context;
+    const follow = (parameter: AudioParam, value: number): void => {
+      parameter.setTargetAtTime(value, currentTime, EARS_SMOOTHNESS);
+    };
+    follow(listener.positionX, ears[0]);
+    follow(listener.positionY, ears[1]);
+    follow(listener.positionZ, ears[2]);
+    follow(listener.forwardX, -Math.sin(yaw));
+    follow(listener.forwardZ, -Math.cos(yaw));
   }
 
   /** `place` is null for what the player fires themselves. */
@@ -40,7 +69,8 @@ export class Sounds {
     const output = this.#outputAt(place);
     const delay = metres / METRES_PER_SECOND;
     const { hiss, tone } = SHOTS[weapon];
-    this.#hiss(output, { ...hiss, delay });
+    const clear = 1 / (1 + metres / MUFFLING_METRES);
+    this.#hiss(output, { ...hiss, from: Math.max(hiss.to, hiss.from * clear), delay });
     this.#tone(output, { ...tone, delay });
     for (const voice of place === null ? workVoices(weapon) : []) {
       this.#hiss(output, voice);
@@ -63,8 +93,8 @@ export class Sounds {
   explosion(place: Position, metres: number): void {
     const output = this.#outputAt(place, NEAR_METRES * 3);
     const delay = metres / METRES_PER_SECOND;
-    this.#hiss(output, { from: 1900, to: 60, seconds: 1.3, volume: 1.4, delay });
-    this.#tone(output, { from: 70, to: 22, seconds: 0.8, volume: 1.4, delay });
+    this.#hiss(output, { from: 1900, to: 60, seconds: 1.3, volume: 1.1, delay });
+    this.#tone(output, { from: 70, to: 22, seconds: 0.8, volume: 1, delay });
   }
 
   /** Walls come down. */
@@ -97,23 +127,23 @@ export class Sounds {
 
   hit(isHeadshot: boolean): void {
     const pitch = isHeadshot ? 2300 : 1500;
-    this.#tone(this.#output, { from: pitch, to: pitch * 0.8, seconds: 0.05, volume: 0.16 });
+    this.#tone(this.#own, { from: pitch, to: pitch * 0.8, seconds: 0.05, volume: 0.16 });
   }
 
   kill(): void {
     for (const [index, pitch] of [900, 620].entries()) {
       const voice = { from: pitch, to: pitch, seconds: 0.09, volume: 0.16, delay: index * 0.08 };
-      this.#tone(this.#output, voice);
+      this.#tone(this.#own, voice);
     }
   }
 
   hurt(): void {
-    this.#tone(this.#output, { from: 190, to: 60, seconds: 0.14, volume: 0.5 });
+    this.#tone(this.#own, { from: 190, to: 60, seconds: 0.14, volume: 0.5 });
   }
 
   reload(seconds: number): void {
     for (const delay of [0.1, seconds * 0.55, seconds - 0.18]) {
-      this.#hiss(this.#output, { from: 3400, to: 1500, seconds: 0.05, volume: 0.22, delay });
+      this.#hiss(this.#own, { from: 3400, to: 1500, seconds: 0.05, volume: 0.22, delay });
     }
   }
 
@@ -121,28 +151,40 @@ export class Sounds {
     await this.#context.close();
   }
 
-  #outputAt(place: Position | null, refDistance = NEAR_METRES): AudioNode {
+  #outputAt(place: Position | null, refDistance = NEAR_METRES): Outlet {
     if (place === null) {
-      return this.#output;
+      return this.#own;
     }
     const [positionX, positionY, positionZ] = place;
     const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance });
-    panner.connect(this.#output);
-    return panner;
+    panner.connect(this.#mixer.input);
+    const metres = Math.hypot(positionX - this.#ears[0], positionY - this.#ears[1], positionZ - this.#ears[2]);
+    return { node: panner, loudness: refDistance / Math.max(refDistance, metres) };
   }
 
-  #hiss(output: AudioNode, voice: Voice): void {
+  #hiss(outlet: Outlet, voice: Voice): void {
+    if (this.#isLost(outlet, voice)) {
+      return;
+    }
     const source = new AudioBufferSourceNode(this.#context, { buffer: this.#noise, loop: true });
     const filter = new BiquadFilterNode(this.#context, { type: "lowpass" });
     this.#glide(filter.frequency, voice);
     source.connect(filter);
-    this.#play(source, filter, output, voice);
+    this.#play(source, filter, outlet, voice);
   }
 
-  #tone(output: AudioNode, voice: Voice): void {
+  #tone(outlet: Outlet, voice: Voice): void {
+    if (this.#isLost(outlet, voice)) {
+      return;
+    }
     const source = new OscillatorNode(this.#context);
     this.#glide(source.frequency, voice);
-    this.#play(source, source, output, voice);
+    this.#play(source, source, outlet, voice);
+  }
+
+  /** Whether nobody would hear a sound among all the others. Playing it anyway could make them stutter. */
+  #isLost({ loudness }: Outlet, { volume }: Voice): boolean {
+    return this.#voices >= MOST_VOICES || (this.#voices >= CROWDED.voices && loudness * volume < CROWDED.least);
   }
 
   #glide(frequency: AudioParam, { from, to, seconds, delay = 0 }: Voice): void {
@@ -151,13 +193,19 @@ export class Sounds {
     frequency.exponentialRampToValueAtTime(to, start + seconds);
   }
 
-  #play(source: AudioScheduledSourceNode, last: AudioNode, output: AudioNode, voice: Voice): void {
+  #play(source: AudioScheduledSourceNode, last: AudioNode, { node }: Outlet, voice: Voice): void {
     const { seconds, volume, delay = 0 } = voice;
     const start = this.#context.currentTime + delay;
     const gain = new GainNode(this.#context, { gain: 0 });
-    gain.gain.setValueAtTime(volume, start);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(volume, start + ATTACK_SECONDS);
     gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
-    last.connect(gain).connect(output);
+    last.connect(gain).connect(node);
+    this.#voices += 1;
+    source.onended = (): void => {
+      this.#voices -= 1;
+      gain.disconnect();
+    };
     source.start(start);
     source.stop(start + seconds);
   }

@@ -22,6 +22,8 @@ const CONTACTS = TRACK_ACROSS.flatMap((across) => TRACK_ALONG.map((along) => ({ 
 const SPREAD_ACROSS = CONTACTS.reduce((sum, { across }) => sum + across ** 2, 0);
 const SPREAD_ALONG = CONTACTS.reduce((sum, { along }) => sum + along ** 2, 0);
 
+type Outline = Pick<Hull, "place" | "yaw" | "size">;
+
 /** How a tank would come to rest where it is. */
 export type Rest = { height: number; pitch: number; roll: number };
 
@@ -53,7 +55,7 @@ export function obstruction(world: VoxelWorld, tank: Placed): number {
 }
 
 /** Whether a tank would be in the hull of something else. */
-export function overlaps(tank: Pick<Hull, "place" | "yaw">, other: Hull): boolean {
+export function overlaps(tank: Pick<Hull, "place" | "yaw">, other: Outline): boolean {
   const one = { ...tank, size: HULL };
   if (Math.abs(one.place[1] - other.place[1]) >= HULL.height) {
     return false;
@@ -142,7 +144,7 @@ function columnTop(world: VoxelWorld, x: number, z: number, underside: number): 
 }
 
 /** Whether a side of the first hull lies between the two. */
-function isApart(one: Omit<Hull, "tankId">, other: Omit<Hull, "tankId">): boolean {
+function isApart(one: Outline, other: Outline): boolean {
   const [across, along] = alongHull(one, other.place[0], other.place[2]);
   const turned = other.yaw - one.yaw;
   const [sin, cos] = [Math.abs(Math.sin(turned)), Math.abs(Math.cos(turned))];

@@ -17,7 +17,7 @@ const MOST_ROOM = 16;
 /** Blocks that are walked up, jumped up, and jumped down. */
 const STEP = 1;
 const JUMP = 2;
-const DROP = 8;
+const DROP = 6;
 
 /** A jump costs as much as this many steps. */
 export const JUMP_COST = 5;
@@ -67,7 +67,7 @@ export class WalkGrid {
   }
 
   /** Closes the cells under vehicles and opens those that they have left. True when that changes anything. */
-  parkOn(hulls: readonly Hull[]): boolean {
+  parkOn(hulls: readonly Parked[]): boolean {
     const taken = hulls.flatMap(cellsUnder);
     if (taken.length === this.#taken.length && taken.every((cell, index) => cell === this.#taken[index])) {
       return false;
@@ -172,10 +172,12 @@ export class WalkGrid {
   }
 }
 
+type Parked = Pick<Hull, "place" | "yaw" | "size">;
+
 /** Half as wide as a soldier, with a little to spare. */
 const SHOULDER = 0.35;
 
-function cellsUnder(hull: Hull): number[] {
+function cellsUnder(hull: Parked): number[] {
   const { halfWidth, halfLength } = hull.size;
   const reach = Math.ceil(Math.hypot(halfWidth, halfLength));
   const [middleX, middleZ] = [Math.floor(hull.place[0]) + 0.5, Math.floor(hull.place[2]) + 0.5];

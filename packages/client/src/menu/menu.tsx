@@ -1,4 +1,4 @@
-import { RoomVisibility } from "@rookmarch/shared/lobby";
+import { type OpenRoomRequest, RoomVisibility } from "@rookmarch/shared/lobby";
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
 import type { JSX } from "preact";
@@ -10,7 +10,7 @@ export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", r
 
 export type Destination =
   | { kind: typeof DestinationKind.quickPlay }
-  | { kind: typeof DestinationKind.newRoom; visibility: RoomVisibility; hasBots: boolean }
+  | { kind: typeof DestinationKind.newRoom; request: OpenRoomRequest }
   | { kind: typeof DestinationKind.room; code: string };
 
 type MenuProps = {
@@ -84,6 +84,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
   const [typedCode, setTypedCode] = useState("");
   const [isPrivate, setIsPrivate] = useState(true);
   const [hasBots, setHasBots] = useState(true);
+  const [hasFriendlyFire, setHasFriendlyFire] = useState(false);
   return (
     <>
       <form
@@ -120,6 +121,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
         <div class="checks">
           <Check label="Private, by code or link only" isOn={isPrivate} onChange={setIsPrivate} />
           <Check label="Fill the teams with bots" isOn={hasBots} onChange={setHasBots} />
+          <Check label="Friendly fire" isOn={hasFriendlyFire} onChange={setHasFriendlyFire} />
         </div>
         <button
           type="button"
@@ -127,8 +129,11 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
           onClick={() => {
             play({
               kind: DestinationKind.newRoom,
-              visibility: isPrivate ? RoomVisibility.private : RoomVisibility.public,
-              hasBots,
+              request: {
+                visibility: isPrivate ? RoomVisibility.private : RoomVisibility.public,
+                hasBots,
+                hasFriendlyFire,
+              },
             });
           }}
         >

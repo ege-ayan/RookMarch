@@ -34,6 +34,8 @@ export type Moment = {
   combatants: readonly Combatant[];
   tanks: readonly TankPose[];
   planes: readonly PlanePose[];
+  /** Whether weapons hurt the friends of whoever fires them. */
+  hasFriendlyFire: boolean;
 };
 
 /** Damage done to a player. `from` is where it came from. */
@@ -132,16 +134,13 @@ export class Projectiles {
     return false;
   }
 
-  #firstMeeting(
-    { shooter, bullet }: Flying,
-    { combatants, tanks, planes }: Moment,
-    from: Position,
-    to: Position,
-  ): Meeting | null {
+  #firstMeeting({ shooter, bullet }: Flying, moment: Moment, from: Position, to: Position): Meeting | null {
+    const { combatants, tanks } = moment;
     const block = firstObstacle(this.#world, from, to);
     const meetings: Meeting[] = block === null ? [] : [{ ...NOTHING_MET, share: block.share }];
     for (const victim of combatants) {
-      const hit = victim.team === shooter.team ? null : firstBodyPart(victim, from, to);
+      const isTarget = victim.id !== shooter.id && isFairGame(shooter, victim.team, moment);
+      const hit = isTarget ? firstBodyPart(victim, from, to) : null;
       if (hit !== null) {
         meetings.push({ ...NOTHING_MET, share: hit.share, body: { victim, part: hit.part } });
       }
@@ -152,7 +151,7 @@ export class Projectiles {
         meetings.push({ ...NOTHING_MET, share: hit.share, armour: { tankId: tank.id, side: hit.side } });
       }
     }
-    meetings.push(...metInTheAir({ shooter, bullet }, planes, from, to));
+    meetings.push(...metInTheAir({ shooter, bullet }, moment, from, to));
     return meetings.length === 0 ? null : meetings.reduce(nearer);
   }
 
@@ -166,15 +165,18 @@ export class Projectiles {
     }
   }
 
-  /** Friends are spared, but not whoever fired. */
+  /** Friends are spared unless the room says otherwise, but never whoever fired. */
   #burst(
     { shooter, bullet }: Flying,
     { blast, place, armour }: { blast: Blast; place: Position; armour: Meeting["armour"] },
-    { combatants, tanks, planes }: Moment,
+    moment: Moment,
     harm: Harm,
   ): void {
+    const { combatants, tanks, planes } = moment;
     harm.bursts.push({ shooter, weapon: bullet.weapon, place });
-    for (const { id: tankId, place: tankPlace } of tanks.filter(({ id }) => teamOfTank(id) !== shooter.team)) {
+    for (const { id: tankId, place: tankPlace } of tanks.filter(({ id }) =>
+      isFairGame(shooter, teamOfTank(id), moment),
+    )) {
       const isHit = armour?.tankId === tankId;
       const near = blast.nearArmour * shareAt(blast, place, tankPlace, TANK_REACH);
       const damage = isHit ? blast.armour[armour.side] : near;
@@ -182,14 +184,17 @@ export class Projectiles {
         harm.dents.push({ shooter, from: place, tankId, damage });
       }
     }
-    for (const { id: planeId, place: planePlace } of planes.filter(({ id }) => teamOfPlane(id) !== shooter.team)) {
+    for (const { id: planeId, place: planePlace } of planes.filter(({ id }) =>
+      isFairGame(shooter, teamOfPlane(id), moment),
+    )) {
       const damage = ARSENAL[bullet.weapon].planeDamage * shareAt(blast, place, planePlace, PLANE_REACH);
       if (damage > 0) {
         harm.holes.push({ shooter, planeId, damage });
       }
     }
     for (const victim of combatants) {
-      const isSpared = victim.isSheltered || (victim.team === shooter.team && victim.id !== shooter.id);
+      const isHurt = victim.id === shooter.id || isFairGame(shooter, victim.team, moment);
+      const isSpared = victim.isSheltered || !isHurt;
       const damage = isSpared ? 0 : blastDamage(this.#world, blast, place, victim);
       if (damage > 0) {
         harm.injuries.push({ shooter, from: place, victimId: victim.id, damage, means: KillMeans.blast });
@@ -198,18 +203,25 @@ export class Projectiles {
   }
 }
 
+/** Whether a shooter can do harm to what belongs to a team. */
+function isFairGame({ team }: Shooter, other: Team, { hasFriendlyFire }: Pick<Moment, "hasFriendlyFire">): boolean {
+  return hasFriendlyFire || other !== team;
+}
+
 const NOTHING_MET = { body: null, armour: null, planeId: null } as const;
 
 /** Shells of flak guns burst beside an aircraft already. */
 function metInTheAir(
   { shooter, bullet }: Pick<Flying, "shooter" | "bullet">,
-  planes: readonly PlanePose[],
+  moment: Pick<Moment, "planes" | "hasFriendlyFire">,
   from: Position,
   to: Position,
 ): Meeting[] {
   const { fuseMetres } = ARSENAL[bullet.weapon];
-  const enemies = planes.filter(({ id }) => teamOfPlane(id) !== shooter.team);
-  return enemies.flatMap((plane) => {
+  const targets = moment.planes.filter(
+    ({ id, pilotId }) => pilotId !== shooter.id && isFairGame(shooter, teamOfPlane(id), moment),
+  );
+  return targets.flatMap((plane) => {
     const share = firstAirframe(plane, from, to, fuseMetres);
     return share === null ? [] : [{ ...NOTHING_MET, share, planeId: plane.id }];
   });

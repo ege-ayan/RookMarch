@@ -3,6 +3,7 @@ import { GRAVITY } from "@rookmarch/shared/combat/bullet";
 import { LIFT } from "@rookmarch/shared/combat/grenade";
 import { gearOf, Kit } from "@rookmarch/shared/combat/kits";
 import { eyesOf, heldFirearm, idle, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
+import type { FlatPlace } from "@rookmarch/shared/maps/village";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
@@ -14,8 +15,9 @@ import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Fighter } from "../match/fighter.ts";
 import { Aim, type Look, lookToHit, type Random } from "./aim.ts";
 import { Attention, middleOf, type Target } from "./attention.ts";
+import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
-import { chestOf, metresBetween, type Scene } from "./scene.ts";
+import { chestOf, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
 import { Trigger } from "./trigger.ts";
 import { keysTowards, Walker } from "./walker.ts";
 
@@ -50,10 +52,27 @@ const THROW_LIMIT_TICKS = TICKS_PER_SECOND * 1.5;
 
 /** Steps from a goal that count as being there. */
 const ARRIVAL_STEPS = 3;
+const CROWD_METRES = 14;
 /** How often a bot goes to where an enemy is, and not just anywhere. */
 const CHASE_CHANCE = 0.35;
 /** A bot holds the place it came to for so long, which also makes for calmer matches. */
 const REST_SECONDS = { least: 3, spread: 9 } as const;
+
+/** Whoever has less health than this gets out of sight, if they are brave enough only later. */
+const SHAKEN_HEALTH = { least: 25, spread: 35 } as const;
+/** How long someone stays behind cover to recover, and how long they need to reload there. */
+const HIDING_TICKS = { hurt: TICKS_PER_SECOND * 7, reloading: TICKS_PER_SECOND * 3 } as const;
+/** After hiding once, a bot fights on for so long. */
+const RESOLVE_TICKS = TICKS_PER_SECOND * 9;
+/** Nobody turns their back on someone as near as this. */
+const HIDING_METRES = 9;
+/** So near to a place counts as being there, in metres. */
+const THERE_METRES = 0.8;
+/** How long a bot goes after someone who got out of sight. */
+const PURSUIT_TICKS = TICKS_PER_SECOND * 5;
+
+/** Out of sight of `threat` at `place`, until a tick. */
+type Hiding = { place: Position; threat: Position; until: number };
 
 /** Something that is to land at a place, planned at the tick `since`. */
 type Throw = { weapon: ThrownWeapon; place: Position; since: number };
@@ -77,9 +96,16 @@ export class Bot {
   readonly #reactionTicks: number;
   #goal: number | null = null;
   #restsUntil = 0;
+  /** Whether it rests on one knee, for a steadier hand and to be harder to see. */
+  #crouches = false;
   #glance: Look = { yaw: 0, pitch: 0 };
   #strafe: { side: -1 | 1; until: number } = { side: 1, until: 0 };
   #throw: Throw | null = null;
+  #hiding: Hiding | null = null;
+  #resolvedUntil = 0;
+  /** Where someone went out of sight, for as long as it is worth going there. */
+  #pursuit: { place: Position; until: number } | null = null;
+  readonly #shakenHealth: number;
 
   constructor(name: string, fighter: Fighter, random: Random) {
     const skill = random();
@@ -90,6 +116,7 @@ export class Bot {
     this.#aim = new Aim(fighter.look, 0.14 - skill * 0.065, random);
     this.#attention = new Attention(fighter.team);
     this.#trigger = new Trigger(random);
+    this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
   }
 
   /** Whether it could man a gun: it is on foot and has nobody to fight. */
@@ -121,6 +148,8 @@ export class Bot {
     this.#flak = new FlakDuty();
     this.#goal = null;
     this.#throw = null;
+    this.#hiding = null;
+    this.#pursuit = null;
     this.post = null;
   }
 
@@ -140,11 +169,16 @@ export class Bot {
     if ((scene.tick + id) % LOOK_TICKS === 0) {
       this.#attention.look(scene, eyes, this.#aim.look);
       this.#considerThrow(before, eyes, scene.tick);
+      this.#considerHiding(scene, eyes);
+      this.#considerPursuit(before, scene.tick);
     } else {
       this.#attention.follow(scene);
     }
     if (this.#throw !== null) {
       return this.#throwAt(this.#throw, eyes, scene.tick);
+    }
+    if (this.#hiding !== null) {
+      return this.#hide(this.#hiding, scene);
     }
     const { target, tank } = this.#attention;
     const launcher = this.#launcher;
@@ -187,7 +221,8 @@ export class Bot {
     this.#aim.turnTo(wanted, practice);
     const isOnTarget =
       practice >= this.#reactionTicks && this.#aim.isWithin(wanted, Math.max(GOOD_ENOUGH, MISS_METRES / metres));
-    const isReady = !arms.holdsSecond && arms.drawTicks === 0;
+    const isClear = !(scene.hasFriendlyFire && isFriendInTheWay(scene, this.fighter, eyes, chest));
+    const isReady = !arms.holdsSecond && arms.drawTicks === 0 && isClear;
     const aim = metres > SIGHTS_METRES;
     const fire = isReady && isOnTarget && this.#trigger.pull(weapon, metres, scene.tick);
     const keys: Keys = { slot: Slot.first, aim, crouch: aim && ARSENAL[weapon].needsRest, fire };
@@ -222,6 +257,74 @@ export class Bot {
       return {};
     }
     return { right: side };
+  }
+
+  /** Whoever is badly hurt or has nothing left to fire gets behind something first. */
+  #considerHiding(scene: Scene, eyes: Position): void {
+    const { target } = this.#attention;
+    if (this.#hiding !== null || target?.isVisible !== true || scene.tick < this.#resolvedUntil) {
+      return;
+    }
+    const { soldier, health } = this.fighter;
+    const isShaken = health < this.#shakenHealth;
+    const isEmpty = soldier.arms.first.reloadTicks > 0;
+    const threat = chestOf(target.person);
+    if (!(isShaken || isEmpty) || metresBetween(eyes, threat) < HIDING_METRES) {
+      return;
+    }
+    const place = coverFrom(scene, soldier.body.feet, threat);
+    const until = scene.tick + (isShaken ? HIDING_TICKS.hurt : HIDING_TICKS.reloading);
+    this.#resolvedUntil = until + RESOLVE_TICKS;
+    this.#hiding = place === null ? null : { place, threat, until };
+    this.#walker.reset();
+  }
+
+  /** Runs behind cover, then crouches there and watches where the danger is. */
+  #hide({ place, threat, until }: Hiding, scene: Scene): Keys {
+    const { body, arms } = this.fighter.soldier;
+    const eyes = eyesOf(body);
+    const { target } = this.#attention;
+    const isFound = target?.isVisible === true && metresBetween(eyes, target.person.feet) < HIDING_METRES;
+    if (isFound || scene.tick >= until || (this.fighter.health > 90 && arms.first.reloadTicks === 0)) {
+      this.#hiding = null;
+    }
+    const reload = arms.first.rounds < ARSENAL[gearOf(arms.outfit).first].magazine;
+    const common: Keys = { slot: Slot.first, reload };
+    const [x, z] = [place[0] - body.feet[0], place[2] - body.feet[2]];
+    if (Math.hypot(x, z) < THERE_METRES) {
+      this.#aim.turnTo(towards(eyes, threat), TICKS_PER_SECOND);
+      return { ...common, crouch: true };
+    }
+    const { yaw } = lookAlong([x, 0, z]);
+    this.#aim.turnTo({ yaw, pitch: 0 }, TICKS_PER_SECOND);
+    return { ...common, ...keysTowards(yaw, this.#aim.look.yaw), sprint: true };
+  }
+
+  /** Whoever got away may be right behind the next corner. */
+  #considerPursuit(before: Target | null, tick: number): void {
+    const { target } = this.#attention;
+    if (target?.isVisible === true) {
+      this.#pursuit = null;
+    } else if (before?.isVisible === true) {
+      this.#pursuit = { place: before.person.feet, until: tick + PURSUIT_TICKS };
+      this.#restsUntil = 0;
+    }
+  }
+
+  /** Straight to where someone went out of sight, null when that is over or no way leads there. */
+  #pursue(scene: Scene, eyes: Position): Keys | null {
+    if (this.#pursuit === null || scene.tick >= this.#pursuit.until || this.post !== null) {
+      this.#pursuit = null;
+      return null;
+    }
+    const { place } = this.#pursuit;
+    const keys = metresBetween(eyes, place) < 2.5 ? null : this.#approach(place, scene);
+    if (keys === null) {
+      this.#pursuit = null;
+      return null;
+    }
+    this.#aim.turnTo(towards(eyes, place), TICKS_PER_SECOND);
+    return keys;
   }
 
   /** Someone who has just gone behind something may be driven out by a grenade. */
@@ -268,10 +371,14 @@ export class Bot {
     if (this.post !== null && seatInReach(team, body.feet, scene.vehicles)?.seat === Seat.flak) {
       return { ...common, use: scene.tick % 10 === 0 };
     }
+    const pursuit = this.#pursue(scene, eyes);
+    if (pursuit !== null) {
+      return { ...common, ...pursuit };
+    }
     const noise = this.#attention.noiseAt(scene.tick);
     if (scene.tick < this.#restsUntil && this.post === null) {
       this.#watchOver(noise, eyes, scene.tick);
-      return common;
+      return { ...common, crouch: this.#crouches };
     }
     return { ...common, ...this.#walk(scene, noise, eyes) };
   }
@@ -284,6 +391,7 @@ export class Bot {
     if (this.post === null && steps !== null && steps <= ARRIVAL_STEPS) {
       this.#goal = null;
       this.#setDownBox(eyes, scene.tick);
+      this.#crouches = this.#random() < 0.5;
       this.#restsUntil = scene.tick + TICKS_PER_SECOND * (REST_SECONDS.least + this.#random() * REST_SECONDS.spread);
     }
     if (this.#walker.stuckFor > 2) {
@@ -329,12 +437,21 @@ export class Bot {
     const enemies = people.filter(({ team }) => team !== this.fighter.team);
     const enemy = this.#random() < CHASE_CHANCE ? enemies[Math.floor(this.#random() * enemies.length)] : undefined;
     if (enemy === undefined) {
-      return Math.floor(this.#random() * hotspots.length);
+      // Of two places the one with fewer friends, so that a team spreads out.
+      const [one, other] = [0, 1].map(() => Math.floor(this.#random() * hotspots.length));
+      const friends = people.filter(({ team, id }) => team === this.fighter.team && id !== this.fighter.id);
+      return crowdAt(hotspots[one ?? 0], friends) <= crowdAt(hotspots[other ?? 0], friends) ? (one ?? 0) : (other ?? 0);
     }
     const [x, , z] = enemy.feet;
     const metres = hotspots.map((place) => Math.hypot(place[0] - x, place[1] - z));
     return metres.indexOf(Math.min(...metres));
   }
+}
+
+/** How many people are around a place. */
+function crowdAt(place: FlatPlace | undefined, people: readonly Person[]): number {
+  const [x, z] = place ?? [0, 0];
+  return people.filter(({ feet }) => Math.hypot(feet[0] - x, feet[2] - z) < CROWD_METRES).length;
 }
 
 function towards(eyes: Position, place: Position): Look {

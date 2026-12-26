@@ -24,6 +24,8 @@ export type Scene = {
   vehicles: VehiclePoses;
   /** Whether smoke hides two places from each other. */
   isSmokeBetween: (from: Position, to: Position) => boolean;
+  /** Whether shots hurt friends, so that nobody fires past them. */
+  hasFriendlyFire: boolean;
 };
 
 /** Where to shoot at someone. */
@@ -38,6 +40,29 @@ export function isInSight(
   to: Position,
 ): boolean {
   return !isSmokeBetween(from, to) && firstBlock(world, from, to) === null;
+}
+
+/** Shots pass a friend at least this far away, in metres. */
+const FRIEND_METRES = 0.7;
+
+/** Whether someone of a shooter's own team stands on or near the line to a target. */
+export function isFriendInTheWay(
+  { people }: Pick<Scene, "people">,
+  shooter: { id: number; team: Team },
+  from: Position,
+  to: Position,
+): boolean {
+  const way = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const;
+  const length = Math.hypot(...way);
+  return people.some((person) => {
+    if (person.team !== shooter.team || person.id === shooter.id) {
+      return false;
+    }
+    const chest = chestOf(person);
+    const away = [chest[0] - from[0], chest[1] - from[1], chest[2] - from[2]] as const;
+    const along = (away[0] * way[0] + away[1] * way[1] + away[2] * way[2]) / length;
+    return along > 0 && along < length && Math.sqrt(Math.max(0, Math.hypot(...away) ** 2 - along ** 2)) < FRIEND_METRES;
+  });
 }
 
 export function metresBetween(one: Position, other: Position): number {

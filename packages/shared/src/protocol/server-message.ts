@@ -81,7 +81,7 @@ export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 export type HitNews = { part: HitPart; isKill: boolean };
 
 /** `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. */
-export const KillMeans = { shot: 0, headshot: 1, blast: 2, crush: 3, downed: 4, crash: 5, blade: 6 } as const;
+export const KillMeans = { shot: 0, headshot: 1, blast: 2, crush: 3, downed: 4, crash: 5, blade: 6, fall: 7 } as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 
 export type KillNews = { killerId: number; victimId: number; means: KillMeans };

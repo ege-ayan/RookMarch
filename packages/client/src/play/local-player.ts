@@ -3,7 +3,7 @@ import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { Outfit } from "@rookmarch/shared/combat/kits";
 import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { Hull } from "@rookmarch/shared/movement/hulls";
+import { deckUnder, type Hull, hullAfter } from "@rookmarch/shared/movement/hulls";
 import type { PlayerCommand, PlayerInput } from "@rookmarch/shared/movement/player";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -25,6 +25,9 @@ const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** After a longer pause, such as a hidden tab, the player goes on from where they stood. */
 const MAX_FRAME_SECONDS = 0.1;
+
+/** Feet this near to the top of a vehicle stand on it. */
+const FOOTING_METRES = 0.15;
 
 const BY_ROAD: Travel<Aimed> = { onWay: tankOnWay, easedMetres: 4 };
 const BY_AIR: Travel<Airborne> = { onWay: planeOnWay, easedMetres: 15 };
@@ -133,6 +136,24 @@ export class LocalPlayer {
     return plane === null ? null : (this.#plane?.at(plane, this.#share) ?? plane);
   }
 
+  /** The tank that the player stands on, where it is for them: ahead of where others are shown. */
+  footing(): Pick<Hull, "tankId" | "place" | "yaw"> | null {
+    const { body, isAlive } = this.soldier;
+    if (this.actor.ride !== null || !isAlive || !body.isGrounded) {
+      return null;
+    }
+    const ticks = Math.max(0, this.#predictions.length - 1);
+    const deck = deckUnder(this.#hullsAfter(ticks), body.feet, FOOTING_METRES);
+    const isOnDeck = deck !== null && deck.height > body.feet[1] - FOOTING_METRES;
+    const hull = isOnDeck ? this.hulls.find(({ tankId }) => tankId === deck.hull.tankId) : undefined;
+    return hull === undefined ? null : hullAfter(hull, ticks + this.#share);
+  }
+
+  /** Vehicles go on moving in the ticks that the server has not told of yet. */
+  #hullsAfter(ticks: number): readonly Hull[] {
+    return this.hulls.map((hull) => hullAfter(hull, ticks));
+  }
+
   /** How much of the current tick has passed. */
   get #share(): number {
     return this.#remainder / TICK_SECONDS;
@@ -141,7 +162,7 @@ export class LocalPlayer {
   /** Returns what the player fired. */
   #tick(command: PlayerCommand): readonly Weapon[] {
     const before = this.actor;
-    const { actor, fired } = stepActor(this.#world, before, command.input, this.hulls);
+    const { actor, fired } = stepActor(this.#world, before, command.input, this.#hullsAfter(this.#predictions.length));
     this.#predictions.push({ command, actor });
     this.#eyes.tick(before.soldier, actor.soldier);
     const [tank, plane] = [tankOf(before), planeOf(before)];
@@ -158,9 +179,9 @@ export class LocalPlayer {
   #replay(seen: Seen): void {
     let { actor } = this.#confirmed;
     let before = actor;
-    this.#predictions = this.#predictions.map(({ command }) => {
+    this.#predictions = this.#predictions.map(({ command }, index) => {
       before = actor;
-      ({ actor } = stepActor(this.#world, actor, command.input, this.hulls));
+      ({ actor } = stepActor(this.#world, actor, command.input, this.#hullsAfter(index)));
       return { command, actor };
     });
     this.#eyes.correct(seen.eyes, before.soldier, actor.soldier, this.#share);

@@ -9,8 +9,12 @@ export const PLANE_VOXEL_METRES = 0.1;
 /** How far ahead of the middle the propeller turns, in voxels. */
 export const NOSE = 44;
 
-/** The parts of an aircraft that are shown or move on their own. The wheels are out only on the ground. */
-export type PlanePart = "airframe" | "propeller" | "wheels";
+/** The parts of an aircraft that are shown or move on their own. The wheels are out only on the ground, and
+ * there alone the blades stand still. */
+export type PlanePart = "airframe" | "blades" | "wheels";
+
+/** How long the blades of a propeller are, in voxels. */
+export const BLADE_VOXELS: Readonly<Record<Team, number>> = { [Team.allies]: 16, [Team.axis]: 15 };
 
 type Paint = { top: string; dark: string; belly: string; nose: string };
 
@@ -100,15 +104,19 @@ function invasionStripes(): ModelBox[] {
   ]);
 }
 
-/** A spinner and blades as long as `reach`. Turns about its middle. */
-function propeller(blades: 2 | 4, reach: number, color: string): ModelBox[] {
-  const spinner: ModelBox[] = [
-    { from: [-2.6, -2.6, -3], to: [2.6, 2.6, 0], color },
-    { from: [-1.5, -1.5, -6], to: [1.5, 1.5, -3], color },
+/** The cone in front of the nose. */
+function spinner(color: string): ModelBox[] {
+  return [
+    { from: [-2.6, -2.6, -NOSE - 3], to: [2.6, 2.6, -NOSE], color },
+    { from: [-1.5, -1.5, -NOSE - 6], to: [1.5, 1.5, -NOSE - 3], color },
   ];
+}
+
+/** They turn about the middle of the nose. */
+function blades(count: 2 | 4, reach: number): ModelBox[] {
   const upright: ModelBox = { from: [-1.1, -reach, -2.2], to: [1.1, reach, -1.6], color: BLACK };
   const level: ModelBox = { from: [-reach, -1.1, -2.2], to: [reach, 1.1, -1.6], color: BLACK };
-  return blades === 4 ? [...spinner, upright, level] : [...spinner, upright];
+  return count === 4 ? [upright, level] : [upright];
 }
 
 const WHEELS: readonly ModelBox[] = [
@@ -122,6 +130,7 @@ const WHEELS: readonly ModelBox[] = [
 const MUSTANG: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
   airframe: [
     ...airframe(OLIVE, 4.6),
+    ...spinner(OLIVE.nose),
     { from: [-2.8, -8.6, 0], to: [2.8, -5.4, 17], color: OLIVE.belly },
     { from: [-2.2, -8.2, -0.4], to: [2.2, -5.8, 0], color: BLACK },
     { from: [-2.8, 5, -7], to: [2.8, 8, 8], color: GLASS },
@@ -132,7 +141,7 @@ const MUSTANG: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
     ...wingStar(35, -1.6, -1),
     ...wingStar(-35, -1.6, -1),
   ],
-  propeller: propeller(4, 16, OLIVE.nose),
+  blades: blades(4, BLADE_VOXELS[Team.allies]),
   wheels: WHEELS,
 };
 
@@ -140,6 +149,7 @@ const MUSTANG: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
 const MESSERSCHMITT: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
   airframe: [
     ...airframe(GREY, 3.8),
+    ...spinner(GREY.nose),
     { from: [-3.4, -5.4, -38], to: [3.4, -4.4, -26], color: GREY.nose },
     { from: [-2.4, 5, -6], to: [2.4, 8, 5], color: GLASS },
     { from: [-2.6, 5, -2.6], to: [2.6, 8.2, -2], color: FRAME },
@@ -154,7 +164,7 @@ const MESSERSCHMITT: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
     ...wingCross(-35, -1.6, -1),
     ...sideCross(3.8, 0.4, 20).flatMap(mirrored),
   ],
-  propeller: propeller(2, 15, GREY.nose),
+  blades: blades(2, BLADE_VOXELS[Team.axis]),
   wheels: WHEELS,
 };
 
