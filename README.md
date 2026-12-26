@@ -1,0 +1,29 @@
+# Rookmarch
+
+A WW2 team shooter made of voxels that runs in the browser. No accounts: type a name and play. The design and roadmap are in [docs/PLAN.md](docs/PLAN.md).
+
+## Development
+
+Needs Node 24 and pnpm.
+
+```sh
+pnpm install
+pnpm dev          # game on http://localhost:5173, server on port 8787
+```
+
+To play with yourself, open an invite link in a second browser window.
+
+| Command | What it does |
+|---|---|
+| `pnpm check` | Everything CI runs |
+| `pnpm lint:fix` | Formats and applies safe fixes |
+| `pnpm test` | Unit and server tests |
+| `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install chromium` once |
+
+## Packages
+
+- `packages/shared`: game rules and protocol, run by both sides. No DOM, Node or three.js.
+- `packages/server`: the lobby API (Hono) and one Durable Object per room.
+- `packages/client`: the page, rendering and input.
+
+After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.

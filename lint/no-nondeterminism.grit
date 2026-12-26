@@ -1,0 +1,7 @@
+language js
+
+// Client and server must compute the same result from the same input: randomness comes from a seeded
+// generator, time from the tick count.
+or { `Math.random`, `Date.now`, `new Date()`, `performance.now`, `crypto.getRandomValues` } as $source where {
+  register_diagnostic(span=$source, message="Shared code must be deterministic: take randomness and time as arguments.", severity="error")
+}

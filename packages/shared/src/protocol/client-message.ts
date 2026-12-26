@@ -1,0 +1,56 @@
+import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
+import { ByteWriter } from "./byte-writer.ts";
+import { PROTOCOL_VERSION } from "./version.ts";
+
+export const ClientMessageType = {
+  hello: 1,
+  /** A hello of another protocol version. Only its version is read, as the rest may have changed. */
+  outdatedHello: 2,
+  ping: 3,
+} as const;
+export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
+
+export type ClientMessage =
+  | { type: typeof ClientMessageType.hello; name: string }
+  | { type: typeof ClientMessageType.outdatedHello; version: number }
+  /** `sentAt` is the client's own clock in milliseconds. The server only sends it back. */
+  | { type: typeof ClientMessageType.ping; sentAt: number };
+
+export function encodeHello(name: string): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(4 + name.length * 2)
+    .uint8(ClientMessageType.hello)
+    .uint16(PROTOCOL_VERSION)
+    .text(name)
+    .finish();
+}
+
+export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(5).uint8(ClientMessageType.ping).uint32(sentAt).finish();
+}
+
+/** Throws a MalformedPacketError for anything a client of this protocol would not send. */
+export function decodeClientMessage(packet: Uint8Array): ClientMessage {
+  const reader = new ByteReader(packet);
+  const type = reader.uint8();
+  switch (type) {
+    case ClientMessageType.hello:
+      return decodeHello(reader);
+    case ClientMessageType.ping: {
+      const sentAt = reader.uint32();
+      reader.end();
+      return { type, sentAt };
+    }
+    default:
+      throw new MalformedPacketError(`No client message has type ${type}.`);
+  }
+}
+
+function decodeHello(reader: ByteReader): ClientMessage {
+  const version = reader.uint16();
+  if (version !== PROTOCOL_VERSION) {
+    return { type: ClientMessageType.outdatedHello, version };
+  }
+  const name = reader.text();
+  reader.end();
+  return { type: ClientMessageType.hello, name };
+}

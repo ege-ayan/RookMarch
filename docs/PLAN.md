@@ -1,0 +1,328 @@
+# Rookmarch: Game and Technical Plan
+
+An online 12v12 WW2 team shooter with a voxel, pixelated look that runs in the browser.
+Last updated: 26 December 2026
+
+## 1. Settled decisions
+
+| Topic | Decision |
+|---|---|
+| Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
+| Match structure | 2 sides per match; the map decides which two |
+| Factions | Axis, Allies, Comintern (all three in v1) |
+| Mode | Team Deathmatch |
+| Players | 12v12; bots fill empty slots |
+| Entry | No accounts. The player types a name and joins |
+| Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
+| Destruction | Partial: explosives breach structures, bullets break nothing, deep ground and core structures never break |
+| Feel | Battlefield 1942 / BF1: bullet drop, simple vehicles, regenerating health |
+| Platform | Desktop browsers with keyboard and mouse. No mobile |
+| Language | Everything is in English: the game, documentation, code and comments |
+
+## 2. Game design
+
+### 2.1 Match flow
+
+1. The player types a name. Only their own browser remembers it.
+2. They enter a room in one of three ways, and teams are balanced automatically:
+   - **Quick play:** joins a public room with a free slot, or opens a new one.
+   - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
+   - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
+3. They pick a class and a spawn point and join the fight.
+4. The first team to 150 points wins, or the leading team after 15 minutes.
+5. The scoreboard shows for 15 seconds, then the next map starts.
+
+Whoever creates a room can make it private: quick play never picks it, and only the code or link leads in. Every weapon and vehicle is available to everyone from the start.
+
+**Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2. Empty vehicles give nothing.
+
+**Respawn:** 5 seconds, at the team's main base or a safe spawn area on the map. An area with enemies nearby is closed.
+
+### 2.2 Matchups and maps
+
+| Map | Sides | Character |
+|---|---|---|
+| Normandy village, 1944 | Allies vs Axis | Hedgerows, stone houses, a church tower. The balanced first map |
+| Stalingrad factory, 1942 | Comintern vs Axis | Ruined factory, trenches, close quarters |
+| Elbe, 1945 | Allies vs Comintern | Alternate history ("Operation Unthinkable"). Open ground, a bridge, heavy on tanks and aircraft |
+
+The three maps cover every pairing of the three factions. Later candidates: North Africa, the Ardennes, Kursk.
+
+### 2.3 Map size and aircraft
+
+256 m is small for an aircraft: at 40 m/s it takes about 6 seconds to cross. So there are two layers:
+
+- **Ground area:** 256 x 256 m, full voxels, destructible.
+- **Air area:** 768 x 768 m. The terrain around the ground area is low-detail and indestructible. Only aircraft may enter; infantry and ground vehicles are warned and turned back.
+
+Aircraft fly at 35-65 m/s and turn at about 60°/s. At 40 m/s that is a turn radius of about 38 m, so dogfights fit. Aircraft spawn in the air; v1 has no take-off or landing.
+
+### 2.4 Classes
+
+| Class | Primary | Equipment | Role |
+|---|---|---|---|
+| Assault | Submachine gun | 2 smoke grenades | Indoors, close range |
+| Rifleman | Semi-automatic or bolt-action rifle | 2 frag grenades | Medium range |
+| Support | Machine gun | Ammo box, sandbags | Suppression, building cover |
+| Anti-tank | Pistol, carbine | Rocket launcher or anti-tank rifle | Hunting vehicles |
+| Sniper | Scoped rifle | Marking through the scope | Long range, at most 2 per team |
+
+### 2.5 Weapons
+
+| Role | Allies (USA) | Axis (Germany) | Comintern (USSR) |
+|---|---|---|---|
+| Submachine gun | Thompson M1A1 | MP 40 | PPSh-41 |
+| Semi-automatic | M1 Garand | Gewehr 43 | SVT-40 |
+| Bolt-action | Springfield M1903 | Kar98k | Mosin-Nagant |
+| Machine gun | BAR M1918A2 | MG 42 | DP-27 |
+| Anti-tank | Bazooka | Panzerschreck | PTRS-41 + RPG-43 grenade |
+| Scoped | M1903A4 | Kar98k ZF | Mosin PU |
+| Pistol | M1911 | Walther P38 | TT-33 |
+| Grenade | Mk 2 | Stielhandgranate | F-1 |
+
+**Starting balance.** Players have 100 health. Multipliers: head x2, chest x1, stomach x0.9, limbs x0.75. TTK is the time from the first hit to the kill (close range, chest).
+
+| Weapon | Damage | Rounds/min | Magazine | Shots to kill | TTK |
+|---|---|---|---|---|---|
+| Thompson | 26 | 700 | 30 | 4 | 257 ms |
+| MP 40 | 34 | 500 | 32 | 3 | 240 ms |
+| PPSh-41 | 20 | 900 | 71 | 5 | 267 ms |
+| BAR | 34 | 500 | 20 | 3 | 240 ms |
+| MG 42 | 20 | 1200 | 50 | 5 | 200 ms |
+| DP-27 | 34 | 550 | 47 | 3 | 218 ms |
+| M1 Garand | 50 | 240 | 8 | 2 | 250 ms |
+| Gewehr 43, SVT-40 | 50 | 220 | 10 | 2 | 273 ms |
+| Bolt-action rifles | 100 | 46 | 5 | 1 | - |
+
+TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 is only controllable when deployed. All of this is data, tuned without code changes.
+
+**Health:** starts regenerating after 5 seconds without damage.
+
+### 2.6 Vehicles
+
+| Type | Allies | Axis | Comintern | Per team | Respawn |
+|---|---|---|---|---|---|
+| Medium tank | M4 Sherman | Panzer IV | T-34 | 2 | 90 s |
+| Light vehicle | Willys Jeep | Kübelwagen | GAZ-67 | 2 | 30 s |
+| Fighter | P-51 Mustang | Bf 109 | Yak-9 | 1 | 60 s |
+| Fixed anti-air gun | Bofors 40 mm | Flak 38 | 61-K 37 mm | 2 | Repairable |
+
+- **Tank:** seat 1 drives and fires the main gun, seat 2 uses the top machine gun. Playable alone.
+- **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear.
+- **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
+- **Aircraft:** machine guns and 2 small bombs. The mouse sets the aim direction and the aircraft turns towards it. Roll and throttle are on the keyboard.
+- **Aircraft balance:** anti-air guns, machine guns and the enemy fighter. Bombs reload slowly.
+
+After v1: Tiger I, IS-2, M26 Pershing, Ju 87 Stuka, Il-2, P-47, half-tracks, the United Kingdom, Italy and Japan.
+
+### 2.7 Symbols
+
+No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the red star for the USSR and the white star for the USA are recognisable enough. The swastika is a legal risk in Germany and a problem on game platforms. Player names and chat are filtered.
+
+## 3. Visual style
+
+- **Low resolution:** the scene renders at 540 pixels high and is scaled up with `nearest` filtering. Options: 360, 540, 720. The HUD always stays at full resolution.
+- **Why 540:** a player 100 m away is about 10 pixels tall at 540p and 7 at 360p. With 360p as the default, long-range fights would be unreadable.
+- **Colour:** a limited palette per map, light dithering, 16x16 block textures.
+- **Light:** one directional sun, ambient occlusion baked into block corners, distance fog.
+- **Voxel sizes:** world 0.5 m, vehicles 0.1 m, characters 0.06 m, held weapons 0.02 m.
+- **Animation:** no skeletons. Head, torso, arms and legs are separate rigid parts moved by code.
+- **Telling teams apart:** uniform colour and silhouette. Names show above friendly players.
+
+## 4. Technical architecture
+
+### 4.1 Technology choices
+
+| Layer | Choice | Reason |
+|---|---|---|
+| Language | TypeScript 7 | Client and server run the same simulation code |
+| Rendering | three.js 0.188, `WebGLRenderer` | WebGPU has no proven advantage for our scene, and slowdowns are reported in scenes with many meshes |
+| Client build | Vite 8 | Fast development, worker support |
+| Server | Cloudflare Durable Objects, one per room. Fallback: Node 24 on a VPS | No maintenance, close to free when idle. Details in 4.9 |
+| Network | WebSocket, binary protocol | Works everywhere. The transport sits behind an interface |
+| Physics | Our own code | See below |
+| Lobby API | Hono, Zod | Small, typed, runs on both Workers and Node |
+| Menus | Preact. The HUD is plain DOM | Lightweight |
+| Audio | Web Audio | Positional audio is built in |
+| Tests | Vitest, Playwright | |
+| Linting | Biome, Oxlint (type-aware rules) | Details in 4.10 |
+
+**Why no physics engine:** client prediction replays past inputs on every correction. In a general-purpose engine that means simulating the whole world again, and every explosion would rebuild a collision mesh. AABB and ray tests on a voxel grid are both simpler and very fast.
+
+**Why WebTransport comes later:** every major browser has it since Safari 26.4, but Node has no built-in support, and using it might force us onto a VPS. The weakness of WebSocket is short stalls on packet loss. We measure that with real players and change the transport if needed.
+
+### 4.2 Repository layout
+
+```
+packages/
+  shared/    simulation, voxel world, protocol, weapon and vehicle data (no DOM, no Node)
+  client/    rendering, input, audio, HUD, menus, prediction
+  server/    match core (platform-independent), bots, lag compensation, lobby, Cloudflare adapter
+  tools/     map compiler, model builder, load test
+content/
+  maps/      height maps, building placement, spawn areas
+  models/    voxel models defined in code
+docs/
+```
+
+Rule: `shared` imports only itself and Zod. Game rules live there and nowhere else.
+
+### 4.3 Voxel world
+
+- 512 x 128 x 512 blocks at 1 byte of material each: 32 MB uncompressed. Downloads are compressed.
+- The server also keeps the map compressed in memory (a chunk of one material is stored as a single value). Several matches may share the 128 MB limit of Durable Objects.
+- 1024 chunks of 32³ blocks. Empty and fully buried ones are not drawn.
+- Meshing (greedy meshing + ambient occlusion) runs in a Web Worker.
+- Bullets and line of sight use a DDA ray through the grid.
+
+### 4.4 Destruction
+
+Every explosion has a power and every material a resistance. Power drops by 0.5 per block. A block breaks when the remaining power exceeds its resistance.
+
+| Material | Resistance | | Explosive | Power |
+|---|---|---|---|---|
+| Glass | 0.5 | | Grenade | 2 |
+| Wood | 1 | | Rocket | 4 |
+| Brick | 3 | | Tank shell | 5 |
+| Soil | 3.5 | | Aircraft bomb | 8 |
+| Concrete | 5 | | | |
+| Steel | 7 | | | |
+| Core | Unbreakable | | | |
+
+Example: in a brick wall a rocket opens a hole of 1 m radius and a tank shell one of 2 m. A grenade does nothing to brick and breaks 1 m of wood.
+
+- **Synchronisation:** the server sends the explosion itself, not a list of blocks (sequence number, position, type: about 10 bytes). The client runs the same integer arithmetic and reaches the same result.
+- **Verification:** hashes of changed chunks are compared regularly, and a chunk that differs is sent again.
+- **Late joiners:** receive only the differences of changed chunks.
+- **Floating pieces:** after an explosion a bounded connectivity scan runs on that structure. Pieces no longer connected to the ground are removed, and their rubble falls as a visual effect.
+- **Crater limit:** at most 1.5 m deep in the ground, so the map stays playable.
+
+### 4.5 Network model
+
+The server is the only authority. The client sends nothing but input.
+
+| Parameter | Value |
+|---|---|
+| Simulation | 60 Hz, fixed step |
+| Snapshots | 30 Hz, delta against the last acknowledged one |
+| Interpolation delay | 100 ms |
+| Lag compensation limit | 250 ms |
+| Download target | At most 25 KB/s per player |
+
+1. **Prediction:** the client moves its own character and the vehicle it drives immediately. If the server's result differs, it corrects and replays the pending inputs.
+2. **Interpolation:** other players are drawn smoothly, 100 ms in the past.
+3. **Lag compensation:** the server starts a shot in the world the player saw at that moment and advances the bullet from the past to the present.
+4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit.
+5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m.
+
+### 4.6 Bots
+
+Bots run on the server and produce the same input packets as players. They fill empty matches, make solo testing possible and serve as a load test. The walkable grid is derived from the map, and destruction updates only the area that changed. In v1 they fight as infantry and use fixed guns. Bots that drive and fly come later.
+
+### 4.7 Cheat prevention
+
+- Movement, ammunition, fire rate and damage are computed on the server. That rules out speed, infinite ammo and teleport cheats.
+- The position of a distant enemy behind walls is not sent, which makes wallhacks less useful.
+- Aimbots cannot be fully prevented in a browser. We use statistical flags and vote-kick.
+
+### 4.8 Performance budget
+
+Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
+
+| Measure | Target |
+|---|---|
+| Frame rate | 60 fps at 540p |
+| Draw calls | Under 300 |
+| Triangles | Under 1 million |
+| Explosion to updated mesh | Under 50 ms |
+| First download | Under 15 MB |
+| Server tick | Under 4 ms with 24 players (of 16.6 ms available) |
+
+### 4.9 Hosting
+
+**Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
+
+- **Client:** a static build on Cloudflare.
+- **Lobby:** a Worker written with Hono. It opens rooms, finds one for quick play and passes the WebSocket on to the right room. Hono also runs on Node, so it survives a move to a VPS.
+- **Match:** one Durable Object per room, with a European location hint. No framework: plain WebSockets and our own loop. The loop stops when the room is empty.
+- **Cost:** 10 hours of a full 24-player match at 60 input messages per second is about 2.6 million requests, roughly $0.25 on top of the $5 Workers plan. A VPS would cost a fixed €8 or so per month for the same use.
+- **Versions:** client and server carry the same protocol version. An outdated client is told to refresh the page.
+- **Known drawback:** deploying a new version disconnects running matches, so we deploy when nobody is playing.
+- **Database:** none. Without accounts or progression there is nothing to store.
+
+**Measured in M2.** If any of these fails, we move to a Hetzner VPS with Cloudflare in front:
+
+| Measure | Limit |
+|---|---|
+| Tick stability | 99% of ticks within 8 ms of their scheduled time |
+| Round trip from Türkiye | Median under 80 ms |
+| Memory per match | Under 40 MB |
+
+The match core knows nothing about the platform. The clock, connections and logging are passed in, so a move replaces only the adapter.
+
+### 4.10 Code rules
+
+A strict rule set, carried over from an earlier project and set up in M0:
+
+- `tsconfig.base.json`, Biome and Oxlint settings, custom rules against string comparisons and swallowed rejections, and `no-suppressions.sh`.
+- `CODING_STANDARDS.md`: fixes, comments, types and failures.
+
+Additions for the game:
+
+- `shared` cannot use three.js, the DOM or Node.
+- `Math.random` and `Date.now` are banned in `shared`. Randomness comes from a seeded generator and time from the tick count.
+- Destruction uses integer arithmetic only; `Math.sin` and the like are banned there.
+- Voxel arrays are read through a single access module.
+- Game packets are validated by a hand-written, bounds-checked reader. Zod is for the lobby and map files.
+
+## 5. Content production
+
+- **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
+- **Model viewer:** a development page that shows any model on a turntable.
+- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file.
+- **Audio:** CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
+
+## 6. Roadmap
+
+Ordered by risk: first the parts that could sink the game (networking, destruction), then content. Every milestone ends in something that runs.
+
+| Milestone | Contents | Done when |
+|---|---|---|
+| **M0 Skeleton** | Monorepo, lint and type rules, build, tests, CI, an empty scene, joining a room by quick play, code or link | One command starts client and server, and CI is green |
+| **M1 World and movement** | Chunks, meshing, pixelated rendering, walking, sprinting, jumping, crouching | A test map can be explored at 60 fps on the reference devices |
+| **M2 Network core** | Authoritative server, prediction, interpolation, a simulated-latency tool | Your own movement stays smooth at 150 ms latency and 2% loss. The measurements in 4.9 settle the hosting |
+| **M3 Infantry TDM** | 2 factions, 3 weapons, bullets, lag compensation, score, HUD, simple bots | **First playable:** a full match with friends |
+| **M4 Destruction** | Explosions, grenades, rockets, chunk synchronisation, late joining | Every client has the same hash after 200 explosions |
+| **M5 Ground vehicles** | Tank, jeep, seats, armour, anti-tank weapons | Driving stays smooth at 150 ms latency |
+| **M6 Air** | Flight model, outer terrain, anti-air guns, bombs | A new player flies without crashing on the first try |
+| **M7 Content** | 3 factions, all weapons and vehicles, 5 classes, 3 maps, audio | The v1 list in section 2 is complete |
+| **M8 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
+
+After M3 we stop and play. If the gunplay is not good, we do not move on to vehicles.
+
+## 7. Risks
+
+| Risk | Response |
+|---|---|
+| Few players, empty matches | Bots from M3 on. Few open matches at a time, so players are not spread thin |
+| Vehicles crushing infantry | Few vehicles, anti-tank weapons on every team, kill data per vehicle |
+| Clients diverging after destruction | Integer arithmetic, hash checks, automated determinism tests |
+| WebSocket stalls | A replaceable transport, measured on real networks in M3 |
+| Low frame rates on weak laptops | A performance scene measured at every milestone from M1 on |
+| Durable Objects failing to hold 60 Hz | Measured in M2, with the VPS as the fallback |
+| Growing scope | The v1 list is section 2. New ideas go under "after v1" |
+
+## 8. Out of scope for v1
+
+A three-sided mode, zone capture, mobile, gamepads, voice chat, cosmetics sales, naval vehicles, a map editor.
+
+Accounts, levels and progression are not postponed; they are left out on purpose.
+
+## 9. Sources
+
+- [three.js WebGPURenderer manual](https://threejs.org/manual/en/webgpurenderer.html)
+- [WebGPURenderer slowdown in scenes with many meshes](https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904)
+- [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+- [Hetzner Cloud review and prices](https://betterstack.com/community/guides/web-servers/hetzner-cloud-review/)
+- [WebTransport browser support](https://caniuse.com/webtransport)
+- [WebTransport reaching Baseline](https://webrtc.ventures/2026/04/webtransport-is-now-baseline-what-it-means-for-real-time-media/)

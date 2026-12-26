@@ -1,0 +1,21 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const ORIGIN = "http://localhost:8799";
+const ci = process.env["CI"] !== undefined;
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: ci,
+  reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
+  use: { baseURL: ORIGIN, trace: "retain-on-failure", actionTimeout: 10_000 },
+  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
+  webServer: {
+    // The production build on the Workers runtime: what ships is what is tested. Its state starts
+    // empty, so that no room of an earlier run is found.
+    command: 'pnpm build && pnpm --filter @rookmarch/server exec wrangler dev --port 8799 --persist-to "$(mktemp -d)"',
+    url: ORIGIN,
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
+});

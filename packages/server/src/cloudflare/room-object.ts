@@ -1,0 +1,145 @@
+import { DurableObject } from "cloudflare:workers";
+
+import { RoomAvailability, RoomVisibility } from "@rookmarch/shared/lobby";
+import { MAX_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { z } from "zod";
+
+import { MatchRoom } from "../match/match-room.ts";
+import { TickSchedule } from "../match/tick-schedule.ts";
+import { lobbyStub } from "./stubs.ts";
+import { WebSocketConnection } from "./web-socket-connection.ts";
+
+/** How long an empty room waits for someone to come, or come back, before it closes. */
+const EMPTY_ROOM_LIFETIME_MS = 2 * 60 * 1000;
+
+const RECORD_KEY = "room";
+const roomRecord = z.object({ code: z.string(), visibility: z.enum(RoomVisibility) });
+type RoomRecord = z.infer<typeof roomRecord>;
+
+/** Runs one room's match and closes the room once nobody is connected to it. */
+export class RoomObject extends DurableObject<Env> {
+  readonly #match = new MatchRoom();
+  // One stub for every report, as calls on the same stub arrive in order.
+  readonly #lobby = lobbyStub(this.env);
+  readonly #connections = new Set<WebSocketConnection>();
+  #loop: ReturnType<typeof setInterval> | null = null;
+
+  /** False when this code already belongs to an open room. */
+  async open(record: RoomRecord): Promise<boolean> {
+    if ((await this.#record()) !== null) {
+      return false;
+    }
+    await this.ctx.storage.put(RECORD_KEY, record);
+    await this.#closeLater();
+    return true;
+  }
+
+  async availability(): Promise<RoomAvailability> {
+    if ((await this.#record()) === null) {
+      return RoomAvailability.missing;
+    }
+    return this.#match.playerCount < MAX_PLAYERS ? RoomAvailability.open : RoomAvailability.full;
+  }
+
+  /** Answers a WebSocket upgrade. */
+  override async fetch(): Promise<Response> {
+    const record = await this.#record();
+    if (record === null) {
+      return new Response(null, { status: 404 });
+    }
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.#serve(server, record);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override async alarm(): Promise<void> {
+    const record = await this.#record();
+    if (record === null) {
+      return;
+    }
+    if (this.#connections.size > 0) {
+      await this.#closeLater();
+      await this.#report(record);
+      return;
+    }
+    // Deleted before anything else is awaited, so nobody can connect to a room that is closing.
+    await this.ctx.storage.deleteAll();
+    if (record.visibility === RoomVisibility.public) {
+      await this.#lobby.forget(record.code);
+    }
+  }
+
+  #serve(socket: WebSocket, record: RoomRecord): void {
+    const connection = new WebSocketConnection(socket);
+    socket.binaryType = "arraybuffer";
+    socket.accept();
+    this.#connections.add(connection);
+    socket.addEventListener("message", ({ data }) => {
+      // Text is no packet of ours; an empty one is refused as malformed.
+      const packet = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array();
+      this.#tracked(record, () => {
+        this.#match.receive(connection, packet);
+      });
+    });
+    const leave = (): void => {
+      this.#tracked(record, () => {
+        this.#match.leave(connection);
+      });
+      if (this.#connections.delete(connection) && this.#connections.size === 0) {
+        this.ctx.waitUntil(this.#closeLater());
+      }
+    };
+    socket.addEventListener("close", leave);
+    socket.addEventListener("error", leave);
+  }
+
+  /** Runs a change to the match, then follows up if it changed how many players there are. */
+  #tracked(record: RoomRecord, change: () => void): void {
+    const before = this.#match.playerCount;
+    change();
+    const after = this.#match.playerCount;
+    if (after === before) {
+      return;
+    }
+    if (after === 0) {
+      this.#stopLoop();
+    } else {
+      this.#startLoop();
+    }
+    this.ctx.waitUntil(this.#report(record));
+  }
+
+  #startLoop(): void {
+    if (this.#loop !== null) {
+      return;
+    }
+    const schedule = new TickSchedule(Date.now());
+    this.#loop = setInterval(() => {
+      for (let owed = schedule.take(Date.now()); owed > 0; owed -= 1) {
+        this.#match.step();
+      }
+    }, 1000 / TICKS_PER_SECOND);
+  }
+
+  #stopLoop(): void {
+    if (this.#loop !== null) {
+      clearInterval(this.#loop);
+      this.#loop = null;
+    }
+  }
+
+  /** Sets the alarm, which closes the room if it is empty by then. */
+  async #closeLater(): Promise<void> {
+    await this.ctx.storage.setAlarm(Date.now() + EMPTY_ROOM_LIFETIME_MS);
+  }
+
+  async #report({ code, visibility }: RoomRecord): Promise<void> {
+    if (visibility === RoomVisibility.public) {
+      await this.#lobby.report(code, this.#match.playerCount);
+    }
+  }
+
+  async #record(): Promise<RoomRecord | null> {
+    return roomRecord.nullable().parse((await this.ctx.storage.get(RECORD_KEY)) ?? null);
+  }
+}

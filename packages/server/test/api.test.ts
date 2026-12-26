@@ -1,0 +1,145 @@
+import { reset, runDurableObjectAlarm } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+
+import { RoomAvailability, RoomVisibility, roomAvailabilityAnswer, roomTicket } from "@rookmarch/shared/lobby";
+import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { roomStub } from "../src/cloudflare/stubs.ts";
+
+const ORIGIN = "https://rookmarch.test";
+
+class TestPlayer {
+  readonly received: ServerMessage[] = [];
+  readonly #socket: WebSocket;
+
+  constructor(socket: WebSocket) {
+    this.#socket = socket;
+    socket.binaryType = "arraybuffer";
+    socket.accept();
+    socket.addEventListener("message", ({ data }) => {
+      if (data instanceof ArrayBuffer) {
+        this.received.push(decodeServerMessage(new Uint8Array(data)));
+      }
+    });
+  }
+
+  static async join(code: string, name: string): Promise<TestPlayer> {
+    const player = await TestPlayer.connect(code);
+    player.#socket.send(encodeHello(name));
+    await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.roster));
+    return player;
+  }
+
+  static async connect(code: string): Promise<TestPlayer> {
+    const response = await exports.default.fetch(`${ORIGIN}/api/rooms/${code}/socket`, {
+      headers: { Upgrade: "websocket" },
+    });
+    if (response.webSocket === null) {
+      throw new Error(`No socket for ${code}: ${response.status}`);
+    }
+    return new TestPlayer(response.webSocket);
+  }
+
+  ping(): void {
+    this.#socket.send(encodePing(0));
+  }
+
+  leave(): void {
+    this.#socket.close(1000);
+  }
+}
+
+async function quickPlay(): Promise<string> {
+  const response = await exports.default.fetch(`${ORIGIN}/api/quick-play`, { method: "POST" });
+  return roomTicket.parse(await response.json()).code;
+}
+
+async function openRoom(visibility: RoomVisibility): Promise<string> {
+  const response = await exports.default.fetch(`${ORIGIN}/api/rooms`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ visibility }),
+  });
+  return roomTicket.parse(await response.json()).code;
+}
+
+async function availability(code: string): Promise<RoomAvailability> {
+  const response = await exports.default.fetch(`${ORIGIN}/api/rooms/${code}`);
+  return roomAvailabilityAnswer.parse(await response.json()).availability;
+}
+
+afterEach(async () => {
+  await reset();
+});
+
+describe("finding a room", () => {
+  it("brings players who arrive together into one room", async () => {
+    const codes = await Promise.all([quickPlay(), quickPlay(), quickPlay()]);
+    expect(new Set(codes).size).toBe(1);
+  });
+
+  it("prefers the room with the most players", async () => {
+    await openRoom(RoomVisibility.public);
+    const busy = await openRoom(RoomVisibility.public);
+    await openRoom(RoomVisibility.public);
+    await TestPlayer.join(busy, "Ege");
+    await vi.waitFor(async () => {
+      expect(await quickPlay()).toBe(busy);
+    });
+  });
+
+  it("never sends quick play to a private room", async () => {
+    const hidden = await openRoom(RoomVisibility.private);
+    await TestPlayer.join(hidden, "Ege");
+    expect(await quickPlay()).not.toBe(hidden);
+    expect(await availability(hidden)).toBe(RoomAvailability.open);
+  });
+
+  it("says when a room does not exist", async () => {
+    expect(await availability("YYYYY")).toBe(RoomAvailability.missing);
+    await expect(TestPlayer.connect("YYYYY")).rejects.toThrow("404");
+  });
+
+  it("refuses what is not a room code", async () => {
+    expect((await exports.default.fetch(`${ORIGIN}/api/rooms/nope`)).status).toBe(400);
+  });
+});
+
+describe("inside a room", () => {
+  it("runs the match while someone is there", async () => {
+    const player = await TestPlayer.join(await quickPlay(), "Ege");
+    await vi.waitFor(() => {
+      player.ping();
+      const last = player.received.at(-1);
+      expect(last?.type === ServerMessageType.pong && last.tick).toBeGreaterThan(5);
+    });
+  });
+
+  it("tells the others when a player leaves", async () => {
+    const code = await quickPlay();
+    const first = await TestPlayer.join(code, "Ege");
+    const second = await TestPlayer.join(code, "Ada");
+    second.leave();
+    await vi.waitFor(() => {
+      expect(first.received.at(-1)).toEqual({ type: ServerMessageType.roster, players: [{ id: 0, name: "Ege" }] });
+    });
+  });
+});
+
+describe("closing a room", () => {
+  it("closes once it is empty and quick play forgets it", async () => {
+    const code = await quickPlay();
+    await runDurableObjectAlarm(roomStub(env, code));
+    expect(await availability(code)).toBe(RoomAvailability.missing);
+    expect(await quickPlay()).not.toBe(code);
+  });
+
+  it("stays open for a connection that has not said hello yet", async () => {
+    const code = await quickPlay();
+    await TestPlayer.connect(code);
+    await runDurableObjectAlarm(roomStub(env, code));
+    expect(await availability(code)).toBe(RoomAvailability.open);
+  });
+});

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rookmarch",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // The built client. Any path that is not a file, such as an invite link, is answered with the page.
+  "assets": {
+    "directory": "../client/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "LOBBY", "class_name": "LobbyObject" }, { "name": "ROOMS", "class_name": "RoomObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LobbyObject", "RoomObject"] }],
+  "observability": { "enabled": true }
+}

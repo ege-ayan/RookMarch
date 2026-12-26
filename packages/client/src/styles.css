@@ -1,0 +1,192 @@
+:root {
+  --ink: #23261c;
+  --panel: #2f3325;
+  --field: #1c1f16;
+  --line: #595f3c;
+  --paper: #e8dcb5;
+  --faded: #b3ab8a;
+  --signal: #d8662f;
+
+  color: var(--paper);
+  background: var(--ink);
+  font:
+    400 1.25rem / 1.2 "Jersey 10",
+    system-ui,
+    sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+.arena {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.panel {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.75rem;
+  background: var(--panel);
+  border: 4px solid var(--line);
+}
+
+.menu {
+  width: min(26rem, 100% - 2rem);
+  margin: 8vh auto;
+}
+
+.menu h1 {
+  font-size: 5rem;
+  line-height: 1;
+}
+
+.menu form,
+.row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.menu .row {
+  grid-template-columns: 1fr 9rem;
+  align-items: end;
+  padding-top: 1.25rem;
+  border-top: 4px solid var(--line);
+}
+
+.notice {
+  color: #f3a27a;
+}
+
+.notice:empty {
+  display: none;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--faded);
+}
+
+.check {
+  grid-template-columns: auto 1fr;
+  gap: 0.625rem;
+  align-items: center;
+  line-height: 1.2;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  color: var(--paper);
+  background: var(--field);
+  border: 4px solid var(--line);
+  border-radius: 0;
+  font: inherit;
+}
+
+input.code {
+  text-transform: uppercase;
+}
+
+input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--signal);
+}
+
+button {
+  padding: 0.5rem 1rem;
+  color: var(--paper);
+  background: var(--line);
+  border: 4px solid transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--paper);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.primary {
+  color: var(--ink);
+  background: var(--signal);
+}
+
+:focus-visible {
+  outline: 4px solid var(--paper);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--paper);
+}
+
+.joining {
+  width: max-content;
+  margin: 0 auto;
+  top: 40vh;
+}
+
+.room {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  width: 17rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.room h1 {
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.room h1,
+.room h2,
+.menu h1 {
+  font-weight: 400;
+}
+
+.room h2 {
+  font-size: 1.5rem;
+  color: var(--faded);
+}
+
+.room ul {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.room .self {
+  color: #f3a27a;
+}
+
+.latency {
+  color: var(--faded);
+}

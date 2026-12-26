@@ -1,0 +1,18 @@
+language js
+
+// Every fixed set has a named constant; `typeof` is the one comparison with no name for its answers.
+or {
+  or {
+    `$other === $literal` where { $literal <: JsStringLiteralExpression() },
+    `$other !== $literal` where { $literal <: JsStringLiteralExpression() },
+    `$literal === $other` where { $literal <: JsStringLiteralExpression() },
+    `$literal !== $other` where { $literal <: JsStringLiteralExpression() }
+  } where {
+    $other <: not `typeof $_`,
+    register_diagnostic(span=$literal, message="Compare with a named constant, not a string literal.", severity="error")
+  },
+  JsCaseClause(test=$literal) where {
+    $literal <: JsStringLiteralExpression(),
+    register_diagnostic(span=$literal, message="Name the case with a constant, not a string literal.", severity="error")
+  }
+}

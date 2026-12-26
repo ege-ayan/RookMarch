@@ -1,0 +1,9 @@
+language js
+
+// A rejection is handled or let through; answering it with nothing hides the failure from everyone.
+or {
+  `$promise.catch(() => $nothing)` where { $nothing <: or { `null`, `undefined`, `false`, `[]`, `{}`, `""` } },
+  `$promise.catch(() => {})` as $nothing
+} where {
+  register_diagnostic(span=$promise, message="Handle the failure or let it through; do not swallow it.", severity="error")
+}

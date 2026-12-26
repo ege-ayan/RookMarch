@@ -1,0 +1,19 @@
+# Cheap static checks on every commit. Tests run before a push.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome
+      glob: "*.{ts,tsx,js,json,jsonc,css}"
+      run: pnpm exec biome check --write --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    # What Biome cannot see, as it needs the types: an unchecked value, a promise nobody awaits.
+    - name: types
+      glob: "*.{ts,tsx}"
+      run: pnpm lint:types && pnpm typecheck
+    - name: suppressions
+      run: lint/no-suppressions.sh
+
+pre-push:
+  jobs:
+    - name: check
+      run: pnpm check
