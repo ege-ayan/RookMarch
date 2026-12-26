@@ -1,16 +1,27 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
+import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
-import { Color, MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { blockMaterial } from "./chunks/block-material.ts";
 import { ChunksView } from "./chunks/chunks-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import type { Haze } from "./finish.ts";
+import { FlaksView, type ShownFlak } from "./flaks/flaks-view.ts";
+import { hideBeyond } from "./hide-beyond.ts";
+import { OutskirtsView } from "./outskirts/outskirts-view.ts";
+import { PlanesView } from "./planes/planes-view.ts";
+import { CloudsView } from "./sky/clouds-view.ts";
 import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
 
-const HAZE: Haze = { color: new Color("#b9b38f"), metres: [70, 230] };
+const HAZE_COLOR = new Color("#b9b38f");
+/** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
+const HAZE_METRES = { onTheGround: [70, 230], inTheAir: [170, 560], ofPlanes: [260, 850] } as const;
+/** Between these heights the haze thins out, in metres. */
+const HAZE_TOP = { from: 24, to: 52 } as const;
+const FARTHEST_METRES = HAZE_METRES.ofPlanes[1] + 10;
 
 /** Upright degrees that are seen. 50 is about 80 across on a wide screen. */
 const FIELD_OF_VIEW = { free: 50, aimed: 32, sprinting: 55 } as const;
@@ -26,6 +37,8 @@ export type Frame = {
   viewpoint: Viewpoint;
   soldiers: readonly ShownSoldier[];
   tanks: readonly ShownTank[];
+  planes: readonly PlanePose[];
+  flaks: readonly ShownFlak[];
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
   weapon: Handling | null;
@@ -46,12 +59,19 @@ export class WorldView {
   readonly #scene = new Scene();
   /** What is held close to the eyes. Drawn over the world, so that it never sticks into a wall. */
   readonly #foreground = new Scene();
-  readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW.free, 1, 0.05, HAZE.metres[1] + 10);
+  readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW.free, 1, 0.05, FARTHEST_METRES);
+  readonly #haze: Haze = { color: HAZE_COLOR, metres: new Vector2(...HAZE_METRES.onTheGround) };
+  /** Aircraft and smoke stand out against the sky from further away than things on the ground. */
+  readonly #skyHaze: Haze = { color: HAZE_COLOR, metres: new Vector2(...HAZE_METRES.ofPlanes) };
   readonly #chunks: ChunksView;
-  readonly #soldiers = new SoldiersView(HAZE);
-  readonly #tanks = new TanksView(HAZE);
-  readonly #effects = new EffectsView(HAZE);
-  readonly #weapon = new HeldWeapon(HAZE);
+  readonly #soldiers = new SoldiersView(this.#haze);
+  readonly #tanks = new TanksView(this.#haze);
+  readonly #planes = new PlanesView(this.#skyHaze);
+  readonly #flaks = new FlaksView(this.#haze);
+  readonly #outskirts: OutskirtsView;
+  readonly #clouds = new CloudsView(this.#skyHaze);
+  readonly #effects = new EffectsView(this.#skyHaze);
+  readonly #weapon = new HeldWeapon(this.#haze);
   readonly #resizes: ResizeObserver;
   #renderHeight: number;
 
@@ -62,9 +82,11 @@ export class WorldView {
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
-    this.#scene.background = HAZE.color;
-    this.#chunks = new ChunksView(world, blockMaterial(HAZE));
-    this.#scene.add(this.#chunks.group, this.#soldiers.group, this.#tanks.group, this.#effects.mesh);
+    this.#scene.background = HAZE_COLOR;
+    this.#chunks = new ChunksView(world, blockMaterial(this.#haze));
+    this.#outskirts = new OutskirtsView(world, this.#haze);
+    this.#scene.add(this.#chunks.group, this.#outskirts.group, this.#clouds.mesh, this.#effects.mesh);
+    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#flaks.group);
     this.#foreground.add(this.#weapon.group);
     this.#camera.rotation.order = "YXZ";
     this.#resizes = new ResizeObserver(() => {
@@ -104,10 +126,12 @@ export class WorldView {
     this.#tanks.fire(tankId);
   }
 
-  draw({ viewpoint, soldiers, tanks, bullets, weapon, seconds }: Frame): FrameCost {
+  draw({ viewpoint, soldiers, tanks, planes, flaks, bullets, weapon, seconds }: Frame): FrameCost {
     const { eyes, yaw, pitch } = viewpoint;
     this.#soldiers.show(soldiers, seconds);
     this.#tanks.show(tanks, seconds);
+    this.#planes.show(planes, seconds);
+    this.#flaks.show(flaks);
     this.#effects.show(bullets, seconds);
     this.#weapon.show(weapon, seconds);
     this.#camera.position.set(...eyes);
@@ -116,6 +140,7 @@ export class WorldView {
     this.#camera.fov = viewpoint.degrees ?? MathUtils.lerp(unaimed, FIELD_OF_VIEW.aimed, this.#weapon.aim);
     this.#camera.updateProjectionMatrix();
     this.#weapon.follow(this.#camera);
+    this.#clear(eyes);
     this.#renderer.info.reset();
     this.#renderer.clear();
     this.#renderer.render(this.#scene, this.#camera);
@@ -137,9 +162,23 @@ export class WorldView {
     this.#weapon.dispose();
     this.#effects.dispose();
     this.#tanks.dispose();
+    this.#planes.dispose();
+    this.#flaks.dispose();
+    this.#outskirts.dispose();
+    this.#clouds.dispose();
     this.#soldiers.dispose();
     this.#chunks.dispose();
     this.#renderer.dispose();
+  }
+
+  /** Sets the haze for whoever sees from there, and leaves out what it hides. */
+  #clear(eyes: Position): void {
+    const { onTheGround, inTheAir } = HAZE_METRES;
+    const height = MathUtils.smoothstep(eyes[1], HAZE_TOP.from, HAZE_TOP.to);
+    const [from, to] = [0, 1].map((end) => MathUtils.lerp(onTheGround[end] ?? 0, inTheAir[end] ?? 0, height));
+    this.#haze.metres.set(from ?? 0, to ?? 0);
+    hideBeyond(this.#chunks.meshes, eyes, this.#haze.metres.y);
+    hideBeyond(this.#outskirts.meshes, eyes, this.#haze.metres.y);
   }
 
   #fit(): void {

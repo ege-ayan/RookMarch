@@ -1,11 +1,10 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { FULL_HEALTH, freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
-import type { Position } from "@rookmarch/shared/movement/collision";
-import { type PlayerInput, standingAt } from "@rookmarch/shared/movement/player";
+import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import type { Berth } from "@rookmarch/shared/vehicles/boarding";
+import type { Berth } from "@rookmarch/shared/vehicles/seats";
 
 import { CommandQueue } from "./command-queue.ts";
 import type { Spawn } from "./spawns.ts";
@@ -23,7 +22,7 @@ export class Fighter {
   readonly id: number;
   readonly team: Team;
   readonly commands = new CommandQueue();
-  /** Their seat in a tank, null on foot. */
+  /** Their seat in a vehicle, null on foot. */
   berth: Berth | null = null;
   #soldier: Soldier;
   #look: Look;
@@ -73,6 +72,7 @@ export class Fighter {
       isAiming: aim,
       isAlive: this.isAlive,
       hasLauncher: arms.held === Weapon.launcher,
+      isParachuting: body.isParachuting,
     };
   }
 
@@ -91,9 +91,9 @@ export class Fighter {
     return isNew && this.isAlive;
   }
 
-  /** Puts the soldier on their feet there, as when they get out of a tank. */
-  standAt(feet: Position): void {
-    this.#soldier = { ...this.#soldier, body: standingAt(feet) };
+  /** Puts the soldier somewhere else, as when they get out of a vehicle. */
+  place(body: PlayerState): void {
+    this.#soldier = { ...this.#soldier, body };
   }
 
   /** Lets one tick pass. True when it is time to come back. */

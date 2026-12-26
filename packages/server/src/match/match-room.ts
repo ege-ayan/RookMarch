@@ -160,13 +160,13 @@ export class MatchRoom {
   }
 
   #sendSnapshots(): void {
-    const { tick, poses, tanks } = this.#battle;
+    const { tick, poses, vehicles } = this.#battle;
     for (const [connection, { fighter }] of this.#players) {
       const { id, commands, health, respawnTicks } = fighter;
       const self = this.#battle.actorOf(fighter);
       const others = poses.filter((pose) => pose.id !== id);
       connection.send(
-        encodeSnapshot({ tick, lastCommand: commands.lastCommand, self, health, respawnTicks, others, tanks }),
+        encodeSnapshot({ tick, lastCommand: commands.lastCommand, self, health, respawnTicks, others, vehicles }),
       );
     }
   }

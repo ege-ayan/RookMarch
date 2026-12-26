@@ -5,7 +5,7 @@ import { Hud } from "../hud/hud.tsx";
 import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
 import { loadSettings, type Settings, saveSettings } from "../settings.ts";
-import { Game, type GameReport } from "./game.ts";
+import { Game, type GameReport, type GameSurface } from "./game.ts";
 import type { RoomState, Visit } from "./match.ts";
 import { SettingsForm } from "./settings-form.tsx";
 
@@ -26,6 +26,7 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const canvas = useRef<HTMLCanvasElement>(null);
   const nameTags = useRef<HTMLDivElement>(null);
   const gunMark = useRef<HTMLDivElement>(null);
+  const bombMark = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -36,10 +37,10 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const showsStatistics = useToggle(STATISTICS_KEY);
 
   useEffect(() => {
-    if (canvas.current === null || nameTags.current === null || gunMark.current === null) {
+    const surface = surfaceOf(canvas.current, nameTags.current, gunMark.current, bombMark.current);
+    if (surface === null) {
       return;
     }
-    const surface = { canvas: canvas.current, nameTags: nameTags.current, gunMark: gunMark.current };
     const running = new Game(surface, loadSettings(), {
       lockChanged: setIsLocked,
       reported: setReport,
@@ -78,6 +79,7 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     <>
       <canvas ref={canvas} class="arena" />
       <div ref={nameTags} class="name-tags" />
+      <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
       {isLocked && hud !== null && <Hud state={hud} news={news} />}
       {showsStatistics && report !== null && <Statistics report={report} />}
@@ -96,6 +98,18 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       )}
     </>
   );
+}
+
+/** Null until everything is on the page. */
+function surfaceOf(
+  canvas: HTMLCanvasElement | null,
+  nameTags: HTMLElement | null,
+  gunMark: HTMLElement | null,
+  bombMark: HTMLElement | null,
+): GameSurface | null {
+  return canvas === null || nameTags === null || gunMark === null || bombMark === null
+    ? null
+    : { canvas, nameTags, gunMark, bombMark };
 }
 
 function PlayButton({ isLoaded, onPlay }: { isLoaded: boolean; onPlay: () => Promise<void> }): JSX.Element {
@@ -135,11 +149,11 @@ function Keys(): JSX.Element {
   return (
     <dl class="keys">
       <dt>W A S D</dt>
-      <dd>Move</dd>
+      <dd>Move, drive, or fly faster and slower</dd>
       <dt>Shift</dt>
       <dd>Sprint</dd>
       <dt>Space</dt>
-      <dd>Jump</dd>
+      <dd>Jump, or drop a bomb</dd>
       <dt>C</dt>
       <dd>Crouch</dd>
       <dt>Left click</dt>
@@ -151,7 +165,7 @@ function Keys(): JSX.Element {
       <dt>1 2</dt>
       <dd>Rifle, rocket launcher, or seats</dd>
       <dt>E</dt>
-      <dd>Get into a tank or out</dd>
+      <dd>Get in or out, or bail out</dd>
       <dt>Esc</dt>
       <dd>Free the mouse</dd>
       <dt>F3</dt>

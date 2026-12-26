@@ -52,8 +52,9 @@ export function obstruction(world: VoxelWorld, tank: Placed): number {
   return columns;
 }
 
-/** Whether two hulls are in each other. */
-export function overlaps(one: Pick<Hull, "place" | "yaw">, other: Hull): boolean {
+/** Whether a tank would be in the hull of something else. */
+export function overlaps(tank: Pick<Hull, "place" | "yaw">, other: Hull): boolean {
+  const one = { ...tank, size: HULL };
   if (Math.abs(one.place[1] - other.place[1]) >= HULL.height) {
     return false;
   }
@@ -141,13 +142,13 @@ function columnTop(world: VoxelWorld, x: number, z: number, underside: number): 
 }
 
 /** Whether a side of the first hull lies between the two. */
-function isApart(one: Pick<Hull, "place" | "yaw">, other: Pick<Hull, "place" | "yaw">): boolean {
+function isApart(one: Omit<Hull, "tankId">, other: Omit<Hull, "tankId">): boolean {
   const [across, along] = alongHull(one, other.place[0], other.place[2]);
   const turned = other.yaw - one.yaw;
   const [sin, cos] = [Math.abs(Math.sin(turned)), Math.abs(Math.cos(turned))];
-  const reachAcross = HULL.halfWidth * cos + HULL.halfLength * sin;
-  const reachAlong = HULL.halfWidth * sin + HULL.halfLength * cos;
-  return Math.abs(across) >= HULL.halfWidth + reachAcross || Math.abs(along) >= HULL.halfLength + reachAlong;
+  const reachAcross = other.size.halfWidth * cos + other.size.halfLength * sin;
+  const reachAlong = other.size.halfWidth * sin + other.size.halfLength * cos;
+  return Math.abs(across) >= one.size.halfWidth + reachAcross || Math.abs(along) >= one.size.halfLength + reachAlong;
 }
 
 function blockOf(metres: number): number {

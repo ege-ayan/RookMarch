@@ -22,7 +22,14 @@ export type Burst = {
 };
 
 /** Something quick, drawn as a line along its way. Sizes are in metres. */
-export type Streak = { place: Position; yaw: number; pitch: number; width: number; length: number };
+export type Streak = {
+  place: Position;
+  yaw: number;
+  pitch: number;
+  width: number;
+  length: number;
+  isGlowing: boolean;
+};
 
 type Speck = {
   place: Position;
@@ -36,7 +43,8 @@ type Speck = {
 
 const CAPACITY = 2048;
 const GRAVITY = 9.81;
-const STREAK_COLOR = new Color("#ffe2a0").multiplyScalar(1.6);
+const GLOWING = new Color("#ffe2a0").multiplyScalar(1.6);
+const DARK = new Color("#33362b");
 
 /** Short-lived things: specks of whatever was hit, muzzle flashes and the streaks of bullets. */
 export class EffectsView {
@@ -47,7 +55,7 @@ export class EffectsView {
   constructor(haze: Haze) {
     const cube = modelGeometry([{ from: [-0.5, -0.5, -0.5], to: [0.5, 0.5, 0.5], color: "#ffffff" }]);
     this.mesh = new InstancedMesh(cube, solidMaterial(haze), CAPACITY);
-    this.mesh.setColorAt(0, STREAK_COLOR);
+    this.mesh.setColorAt(0, GLOWING);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.#placed.rotation.order = "YXZ";
@@ -78,10 +86,10 @@ export class EffectsView {
       this.#placed.scale.setScalar(size * (1 - age / life));
       this.#add(place, color);
     }
-    for (const { place, yaw, pitch, width, length } of streaks) {
+    for (const { place, yaw, pitch, width, length, isGlowing } of streaks) {
       this.#placed.rotation.set(pitch, yaw, 0);
       this.#placed.scale.set(width, width, length);
-      this.#add(place, STREAK_COLOR);
+      this.#add(place, isGlowing ? GLOWING : DARK);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor !== null) {

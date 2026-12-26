@@ -1,5 +1,6 @@
-import { LAUNCHER, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { BOMB, FLAK, LAUNCHER, RIFLE, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
+import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
@@ -21,8 +22,8 @@ function enemyAt(x: number, z: number): Combatant {
   return { id: 2, team: Team.axis, feet: [x, 5, z], yaw: Math.PI / 2, isCrouched: false, isSheltered: false };
 }
 
-function moment(tick: number, combatants: Combatant[], tanks: Moment["tanks"] = []): Moment {
-  return { tick, combatants, tanks };
+function moment(tick: number, combatants: Combatant[], tanks: Moment["tanks"] = [], planes: PlanePose[] = []): Moment {
+  return { tick, combatants, tanks, planes };
 }
 
 /** Lets 30 ticks pass in which an enemy runs across the line of fire, crossing it at tick 20. */
@@ -77,7 +78,7 @@ describe("bullets", () => {
       bullets.step(now);
       return bullets.fire({ ...shooter, tankId }, eastward, 0);
     };
-    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [] });
+    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [], holes: [] });
     expect(injuriesBy(0).injuries).toMatchObject([{ victimId: 2 }]);
   });
 });
@@ -119,5 +120,48 @@ describe("rockets", () => {
 
   it("do not reach a gunner in their hatch", () => {
     expect(harmTo([{ ...enemyAt(25, 100), isSheltered: true }]).injuries).toEqual([]);
+  });
+});
+
+describe("fire at aircraft", () => {
+  function planeAt(id: number, place: PlanePose["place"]): PlanePose {
+    return { id, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null, isParked: false };
+  }
+
+  /** Fires eastwards from the shooter's place and tells all damage done within a second. */
+  function damageBy(weapon: Weapon, plane: PlanePose): number[] {
+    const bullets = new Projectiles(world);
+    const now = (tick: number) => moment(tick, [], [], [plane]);
+    bullets.step(now(0));
+    const harms = [bullets.fire(shooter, bulletTowards(weapon, [10, 30, 100], -Math.PI / 2, 0), 0)];
+    harms.push(...Array.from({ length: 60 }, (_, tick) => bullets.step(now(tick + 1))));
+    return harms.flatMap(({ holes }) => holes.map(({ damage }) => damage));
+  }
+
+  it("damages an enemy's, and spares friendly ones", () => {
+    expect(damageBy(Weapon.rifle, planeAt(1, [60, 30, 100]))).toEqual([RIFLE.planeDamage]);
+    expect(damageBy(Weapon.rifle, planeAt(0, [60, 30, 100]))).toEqual([]);
+  });
+
+  it("needs a direct hit, but for flak shells, which burst nearby", () => {
+    const passedBelow = planeAt(1, [60, 32, 100]);
+    expect(damageBy(Weapon.rifle, passedBelow)).toEqual([]);
+    expect(damageBy(Weapon.flak, passedBelow)).toEqual([FLAK.planeDamage]);
+  });
+});
+
+describe("bombs", () => {
+  it("damage tanks that they only fall beside, less with distance", () => {
+    const damageAt = (z: number): number => {
+      const bombs = new Projectiles(world);
+      const tanks = [{ ...parkedTank([60, 5, z], 0), id: 2, health: 1000, driverId: null, gunnerId: null }];
+      bombs.step(moment(0, [], tanks));
+      bombs.fire(shooter, { ...bulletTowards(Weapon.bomb, [60, 20, 100], 0, 0), velocity: [0, -30, 0] }, 0);
+      const harms = Array.from({ length: 90 }, (_, tick) => bombs.step(moment(tick + 1, [], tanks)));
+      return harms.flatMap(({ dents }) => dents).reduce((sum, { damage }) => sum + damage, 0);
+    };
+    expect(damageAt(104)).toBeGreaterThan(damageAt(108));
+    expect(damageAt(104)).toBeLessThan(BOMB.blast.nearArmour);
+    expect(damageAt(130)).toBe(0);
   });
 });

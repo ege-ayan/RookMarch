@@ -1,11 +1,13 @@
 import { MatchRoom } from "@rookmarch/server/match/match-room";
 import { idle } from "@rookmarch/shared/combat/soldier";
-import { buildVillage, villageTanks } from "@rookmarch/shared/maps/village";
+import { buildVillage, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello } from "@rookmarch/shared/protocol/client-message";
-import { hullAsSent } from "@rookmarch/shared/protocol/poses";
+import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
+import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
@@ -84,10 +86,10 @@ class RemotePlayer {
         this.local = new LocalPlayer(world, message.playerId, message.feet);
       } else if (message.type === ServerMessageType.snapshot) {
         if (this.local !== null) {
-          this.local.hulls = message.tanks.map(hullAsSent);
+          this.local.hulls = hullsAsSent(message.vehicles);
           this.local.reconcile(message.lastCommand, message.self);
         }
-        this.others.heard(message.tick, { poses: message.others, tanks: message.tanks }, now);
+        this.others.heard(message.tick, { ...message.vehicles, poses: message.others }, now);
       }
     }
     const { commands } = this.local?.advance(FRAME_MS / 1000, input) ?? { commands: [] };
@@ -120,9 +122,7 @@ function restless(now: number): PlayerInput {
 function driver(player: RemotePlayer, now: number): PlayerInput {
   const { actor } = player.local ?? { actor: null };
   if (actor?.ride === null) {
-    const { feet } = actor.soldier.body;
-    const yaw = Math.atan2(feet[0] - tankPlace[0], feet[2] - tankPlace[2] - 2);
-    return { ...still, yaw, forward: 1, use: now % 500 < 100 };
+    return onTheWayTo([tankPlace[0], tankPlace[1], tankPlace[2] + 2], actor.soldier.body.feet, now);
   }
   const seconds = now / 1000;
   return {
@@ -135,6 +135,31 @@ function driver(player: RemotePlayer, now: number): PlayerInput {
   };
 }
 
+/** Runs to the parked aircraft, takes off, and then throws it about, shooting and bombing. */
+function pilot(player: RemotePlayer, now: number): PlayerInput {
+  const { actor } = player.local ?? { actor: null };
+  if (actor?.ride === null) {
+    return onTheWayTo(planePlace, actor.soldier.body.feet, now);
+  }
+  const seconds = now / 1000;
+  return {
+    ...still,
+    forward: Math.round(Math.sin(seconds * 0.4)),
+    yaw: Math.sin(seconds * 0.23) * 3,
+    pitch: Math.sin(seconds * 0.7) * 0.8,
+    fire: seconds % 3 < 1,
+    jump: seconds % 6 < 0.5,
+  };
+}
+
+/** Gets into whatever stands there, and into nothing on the way. */
+function onTheWayTo(to: Position, feet: Position, now: number): PlayerInput {
+  const yaw = Math.atan2(feet[0] - to[0], feet[2] - to[2]);
+  const isNear = Math.hypot(feet[0] - to[0], feet[2] - to[2]) < 2.5;
+  return { ...still, yaw, forward: 1, use: isNear && now % 500 < 100 };
+}
+
+const [planePlace = [0, 0, 0]] = villagePlanes(world, Team.allies).places;
 const [tankPlace = [0, 0, 0]] = villageTanks(world, Team.allies).places;
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
@@ -213,6 +238,29 @@ describe("a match over a bad network", () => {
     // Full speed is 9 m/s, and a little more downhill.
     expect(own.fastest).toBeLessThan(11);
     expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1);
+  });
+
+  it.each([11, 501, 9001])("flies smoothly at 150 ms and 2%% loss (losses %d)", (seed) => {
+    const conditions = { lag: 150, loss: 0.02 };
+    const flyer = new RemotePlayer(conditions, seed);
+    const watcher = new RemotePlayer(conditions, seed + 66);
+    const own = new Motion();
+    const seen = new Motion();
+    playMinute([flyer, watcher], (now) => {
+      flyer.frame(now, pilot(flyer, now));
+      watcher.frame(now, still);
+      own.add(flyer.local?.plane()?.place ?? null);
+      const [plane] = watcher.others.at(now).planes;
+      seen.add(plane?.isParked === false ? plane.place : null);
+    });
+    expect(flyer.local?.corrections).toBe(0);
+    expect(flyer.local?.actor.ride?.seat).toBe(Seat.pilot);
+    expect(own.frames).toBeGreaterThan(7000);
+    // No aircraft gets faster than 72 m/s.
+    expect(own.fastest).toBeLessThan(80);
+    expect(own.frozenFrames).toBe(0);
+    // Whoever watches sees it skip by a few metres at most when packets are held up.
+    expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(9);
   });
 
   it("keeps packets in order and holds up what follows a lost one", () => {

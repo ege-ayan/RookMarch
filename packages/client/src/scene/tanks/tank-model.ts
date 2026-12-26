@@ -1,6 +1,8 @@
 import { Team } from "@rookmarch/shared/team";
 
 import type { ModelBox } from "../solid/box-model.ts";
+import type { TeamModels } from "../solid/fleet.ts";
+import { mirrored } from "../solid/mirrored.ts";
 
 export const TANK_VOXEL_METRES = 0.1;
 
@@ -20,20 +22,6 @@ const GLASS = "#1a2226";
 
 const OLIVE: Paint = { body: "#5d6239", dark: "#474c2b", light: "#6d7346", mark: "#e4e2d4" };
 const SAND: Paint = { body: "#8d8158", dark: "#5f5a3f", light: "#9d9167", mark: "#1b1b1b" };
-
-const BOTH_SIDES = [-1, 1] as const;
-
-/** A box on each side of the tank, given for the right one. */
-function mirrored({ from, to, color }: ModelBox): ModelBox[] {
-  return BOTH_SIDES.map((side) => {
-    const [one, other] = [from[0] * side, to[0] * side];
-    return {
-      from: [Math.min(one, other), from[1], from[2]],
-      to: [Math.max(one, other), to[1], to[2]],
-      color,
-    };
-  });
-}
 
 /** Tracks with a wheel at every place along them. */
 function runningGear(wheels: readonly number[], radius: number, paint: Paint): ModelBox[] {
@@ -166,7 +154,7 @@ const PANZER: Readonly<Record<TankPart, readonly ModelBox[]>> = {
   machineGun: MACHINE_GUN,
 };
 
-export const TANK_MODELS: Readonly<Record<Team, Readonly<Record<TankPart, readonly ModelBox[]>>>> = {
+export const TANK_MODELS: TeamModels<TankPart> = {
   [Team.allies]: SHERMAN,
   [Team.axis]: PANZER,
 };

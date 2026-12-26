@@ -6,7 +6,8 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import { firstMet, type Met, type Scenery } from "./first-met.ts";
+import { firstMet, type Met, Surface } from "./first-met.ts";
+import type { Scenery } from "./scenery.ts";
 
 /** A bullet leaves the muzzle but flies along the line of sight. It has moved over to it by this many ticks. */
 const JOINS_SIGHT_TICKS = 6;
@@ -59,14 +60,19 @@ export class BulletsInFlight {
 
   /** False when the bullet has ended. */
   #fly(flying: Flying, scenery: Scenery, impacts: Impact[]): boolean {
-    const { weapon } = flying.bullet;
-    if (flying.ticks >= ARSENAL[weapon].lifetimeTicks) {
+    const { weapon, position } = flying.bullet;
+    const { lifetimeTicks, fuseMetres } = ARSENAL[weapon];
+    if (flying.ticks >= lifetimeTicks) {
+      if (fuseMetres > 0) {
+        // Such shells burst by themselves before they could come down on friends.
+        impacts.push({ place: position, normal: [0, 1, 0], surface: Surface.air, material: null, weapon });
+      }
       return false;
     }
     flying.bullet = flying.next;
     flying.next = flown(flying.bullet);
     flying.ticks += 1;
-    const way = [flying.bullet.position, flying.next.position] as const;
+    const way = { from: flying.bullet.position, to: flying.next.position, fuse: fuseMetres };
     const met = firstMet(this.#world, scenery, flying.shooterId, way);
     if (met !== null) {
       impacts.push({ ...met, weapon });

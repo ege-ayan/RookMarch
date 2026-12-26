@@ -18,8 +18,13 @@ const VERTEX_SHADER = /* glsl */ `
     #ifdef USE_INSTANCING_COLOR
       vColor *= instanceColor;
     #endif
-    vLight = sunlight(normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal));
-    vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      mat4 placed = instanceMatrix;
+    #else
+      mat4 placed = mat4(1.0);
+    #endif
+    vLight = sunlight(normalize(mat3(modelMatrix) * mat3(placed) * normal));
+    vec4 seen = modelViewMatrix * placed * vec4(position, 1.0);
     vDistance = length(seen.xyz);
     gl_Position = projectionMatrix * seen;
   }
@@ -37,7 +42,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-/** Draws instances of box models in the light and haze that blocks have. */
+/** Draws box models, or instances of them, in the light and haze that blocks have. */
 export function solidMaterial(haze: Haze): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_SHADER,

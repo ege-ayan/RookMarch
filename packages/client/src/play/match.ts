@@ -1,18 +1,20 @@
-import { type Bullet, bulletTowards } from "@rookmarch/shared/combat/bullet";
+import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
+import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import { hullAsSent, type TankPose } from "@rookmarch/shared/protocol/poses";
+import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
-import { type Berth, seatInReach } from "@rookmarch/shared/vehicles/boarding";
-import { Seat } from "@rookmarch/shared/vehicles/tank";
+import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
+import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
 import { RoomConnection } from "../room/room-connection.ts";
 import { LocalPlayer } from "./local-player.ts";
-import { Others, type Report } from "./others.ts";
+import { Others } from "./others.ts";
+import type { Scenery } from "./scenery.ts";
 
 /** A room and the name to play under in it. */
 export type Visit = { code: string; name: string };
@@ -50,8 +52,8 @@ export class Match {
   readonly #events: MatchEvents;
   readonly #others = new Others();
   #player: LocalPlayer | null = null;
-  /** All tanks by the newest word of the server. */
-  #tanks: readonly TankPose[] = [];
+  /** All vehicles by the newest word of the server. */
+  #vehicles: VehiclePoses = NO_VEHICLES;
   #condition: Condition = { health: FULL_HEALTH, respawnTicks: 0 };
   #room: RoomState | null = null;
   /** Shots of others, who are shown a little in the past and so have not fired yet. */
@@ -71,14 +73,14 @@ export class Match {
       latencyMeasured: (latency) => {
         this.#update({ latency });
       },
-      snapshotArrived: ({ tick, lastCommand, self, health, respawnTicks, others, tanks }) => {
+      snapshotArrived: ({ tick, lastCommand, self, health, respawnTicks, others, vehicles }) => {
         if (this.#player !== null) {
-          this.#player.hulls = tanks.map(hullAsSent);
+          this.#player.hulls = hullsAsSent(vehicles);
           this.#player.reconcile(lastCommand, self);
         }
-        this.#tanks = tanks;
+        this.#vehicles = vehicles;
         this.#condition = { health, respawnTicks };
-        this.#others.heard(tick, { poses: others, tanks }, performance.now());
+        this.#others.heard(tick, { ...vehicles, poses: others }, performance.now());
       },
       othersFired: (shot) => {
         this.#comingShots.push(shot);
@@ -121,10 +123,10 @@ export class Match {
     const shownTick = this.#others.tickAt(now);
     const due = this.#comingShots.filter(({ tick }) => tick <= shownTick);
     this.#comingShots = this.#comingShots.filter(({ tick }) => tick > shownTick);
-    for (const { shooterId, weapon, from, yaw, pitch } of due) {
-      this.#events.fired(shooterId, bulletTowards(weapon, from, yaw, pitch));
+    for (const { shooterId, weapon, from, yaw, pitch, speed } of due) {
+      this.#events.fired(shooterId, bulletAlong(weapon, from, directionOf(yaw, pitch), speed));
     }
-    const { commands, bullets } = this.#player?.advance(seconds, input, this.ownTankAt(now)) ?? {
+    const { commands, bullets } = this.#player?.advance(seconds, input, this.#ownTankAt(now)) ?? {
       commands: [],
       bullets: [],
     };
@@ -137,42 +139,63 @@ export class Match {
     return commands.length > 0;
   }
 
-  /** Everyone else and all tanks as they are to be shown. The one that the player drives is up to date. */
-  shownAt(now: number): Report {
-    const { poses, tanks } = this.#others.at(now);
-    const { ride } = this.#player?.actor ?? { ride: null };
-    const driven = this.#player?.tank() ?? null;
-    if (ride === null || driven === null) {
-      return { poses, tanks };
+  /** Everyone else and all vehicles as they are to be shown. What the player steers is up to date. */
+  shownAt(now: number): Scenery {
+    const scenery = this.#others.at(now);
+    const ride = this.#player?.actor.ride ?? null;
+    if (ride?.seat === Seat.driver) {
+      const driven = this.#player?.tank();
+      return {
+        ...scenery,
+        tanks: scenery.tanks.map((tank) => (tank.id === ride.tankId ? { ...tank, ...driven } : tank)),
+      };
     }
-    return { poses, tanks: tanks.map((tank) => (tank.id === ride.tankId ? { ...tank, ...driven } : tank)) };
-  }
-
-  /** The tank that the player sits in as it is shown, null on foot. */
-  ownTankAt(now: number): TankPose | null {
-    const { ride } = this.#player?.actor ?? { ride: null };
-    return ride === null ? null : (this.shownAt(now).tanks.find(({ id }) => id === ride.tankId) ?? null);
+    if (ride?.seat === Seat.pilot) {
+      const flown = { ...this.#player?.plane(), isParked: false };
+      return {
+        ...scenery,
+        planes: scenery.planes.map((plane) => (plane.id === ride.planeId ? { ...plane, ...flown } : plane)),
+      };
+    }
+    return scenery;
   }
 
   /** The free seat that the player could take now, or null. */
   get seatInReach(): Berth | null {
     const { soldier, ride } = this.#player?.actor ?? { soldier: null, ride: null };
     const isOnFoot = soldier?.isAlive === true && ride === null;
-    return isOnFoot ? seatInReach(this.team, soldier.body.feet, this.#tanks) : null;
+    return isOnFoot ? seatInReach(this.team, soldier.body.feet, this.#vehicles) : null;
   }
 
-  /** What is left of the tank that the player sits in, and whether its other seat is taken. */
-  get ownTankCondition(): { health: number; hasCompany: boolean } | null {
-    const { ride } = this.#player?.actor ?? { ride: null };
-    const tank = this.#tanks.find(({ id }) => id === ride?.tankId);
-    if (ride === null || tank === undefined) {
+  /** What is left of the vehicle that the player sits in, null if nothing can break it or they are on foot. */
+  get ownVehicleHealth(): number | null {
+    const ride = this.#player?.actor.ride ?? null;
+    if (ride === null || ride.seat === Seat.flak) {
       return null;
     }
-    return { health: tank.health, hasCompany: (ride.seat === Seat.driver ? tank.gunnerId : tank.driverId) !== null };
+    return ride.seat === Seat.pilot
+      ? (this.#vehicles.planes.find(({ id }) => id === ride.planeId)?.health ?? null)
+      : (this.#vehicles.tanks.find(({ id }) => id === ride.tankId)?.health ?? null);
+  }
+
+  /** Whether somebody has the other seat of the tank that the player sits in. */
+  get hasCompany(): boolean {
+    const ride = this.#player?.actor.ride ?? null;
+    if (ride?.seat !== Seat.driver && ride?.seat !== Seat.gunner) {
+      return false;
+    }
+    const tank = this.#vehicles.tanks.find(({ id }) => id === ride.tankId);
+    return ((ride.seat === Seat.driver ? tank?.gunnerId : tank?.driverId) ?? null) !== null;
   }
 
   leave(): void {
     this.#connection.leave();
+  }
+
+  /** The tank under a gunner as it is shown, null in any other seat. */
+  #ownTankAt(now: number): TankPose | null {
+    const ride = this.#player?.actor.ride ?? null;
+    return ride?.seat === Seat.gunner ? (this.shownAt(now).tanks.find(({ id }) => id === ride.tankId) ?? null) : null;
   }
 
   /** The server says nothing about the room before its welcome. */

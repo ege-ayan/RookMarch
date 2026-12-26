@@ -1,10 +1,10 @@
-import { type Bullet, firedBullet } from "@rookmarch/shared/combat/bullet";
+import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { FULL_HEALTH, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
-import type { PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { PlayerPose, VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import {
   type HitNews,
   HitPart,
@@ -15,14 +15,16 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
-import { Seat } from "@rookmarch/shared/vehicles/tank";
-import { firedByGunner, firedShell } from "@rookmarch/shared/vehicles/tank-fire";
+import { type Berth, Seat, type TankBerth, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import type { Aimed } from "@rookmarch/shared/vehicles/turret";
+import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { SeenCommand } from "./command-queue.ts";
 import { Fighter } from "./fighter.ts";
-import { Garage } from "./garage.ts";
-import { type Combatant, type Dent, type Harm, type Injury, Projectiles } from "./projectiles.ts";
+import { MotorPool } from "./motor-pool.ts";
+import type { Plane } from "./plane.ts";
+import { type Combatant, type Dent, type Harm, type Hole, type Injury, Projectiles } from "./projectiles.ts";
 import { type Spawn, Spawns } from "./spawns.ts";
 import type { Tank } from "./tank.ts";
 
@@ -44,7 +46,7 @@ export class Battle {
   readonly #world: VoxelWorld;
   readonly #events: BattleEvents;
   readonly #spawns: Spawns;
-  readonly #garage: Garage;
+  readonly #vehicles: MotorPool;
   readonly #projectiles: Projectiles;
   readonly #fighters = new Map<number, Fighter>();
   #tick = 0;
@@ -53,7 +55,7 @@ export class Battle {
     this.#world = world;
     this.#events = events;
     this.#spawns = new Spawns(world);
-    this.#garage = new Garage(world);
+    this.#vehicles = new MotorPool(world);
     this.#projectiles = new Projectiles(world);
   }
 
@@ -62,16 +64,19 @@ export class Battle {
   }
 
   get poses(): PlayerPose[] {
-    return Array.from(this.#fighters.values(), (fighter) => ({ ...fighter.pose, feet: this.#garage.feetOf(fighter) }));
+    return Array.from(this.#fighters.values(), (fighter) => ({
+      ...fighter.pose,
+      feet: this.#vehicles.feetOf(fighter),
+    }));
   }
 
-  get tanks(): TankPose[] {
-    return this.#garage.poses;
+  get vehicles(): VehiclePoses {
+    return this.#vehicles.poses;
   }
 
   /** Everything that a player predicts. */
   actorOf(fighter: Fighter): Actor {
-    return { soldier: fighter.soldier, ride: this.#garage.rideOf(fighter) };
+    return { soldier: fighter.soldier, ride: this.#vehicles.rideOf(fighter) };
   }
 
   /** Puts a player into the smaller team. */
@@ -84,16 +89,21 @@ export class Battle {
   }
 
   discharge(fighter: Fighter): void {
-    this.#garage.leave(fighter);
+    this.#vehicles.leave(fighter);
     this.#fighters.delete(fighter.id);
   }
 
   /** Runs one tick. */
   step(): void {
     this.#tick += 1;
-    const { hulls } = this.#garage;
+    const { hulls } = this.#vehicles;
     const shots = Array.from(this.#fighters.values()).flatMap((fighter) => this.#act(fighter, hulls));
-    this.#garage.step((driverId) => this.#fighters.get(driverId)?.commands.isSilent === false);
+    const isHeard = (id: number): boolean => this.#fighters.get(id)?.commands.isSilent === false;
+    const parked = hulls.filter(({ tankId }) => tankId === null);
+    this.#vehicles.garage.step(isHeard, parked);
+    for (const plane of this.#vehicles.hangar.step(isHeard)) {
+      this.#crash(plane);
+    }
     this.#crush();
     for (const fighter of this.#fighters.values()) {
       if (fighter.recover()) {
@@ -102,7 +112,7 @@ export class Battle {
         this.#events.respawned(fighter.id, spawn);
       }
     }
-    const moment = { tick: this.#tick, combatants: this.#combatants(), tanks: this.tanks };
+    const moment = { tick: this.#tick, combatants: this.#combatants(), ...this.vehicles };
     this.#settle(this.#projectiles.step(moment));
     for (const shot of shots) {
       this.#fire(shot);
@@ -123,49 +133,52 @@ export class Battle {
   #play(fighter: Fighter, command: SeenCommand, hulls: readonly Hull[]): Shot[] {
     const { input, seenTick } = command;
     this.#changePlaces(fighter, input);
-    const { actor, hasFired } = stepActor(this.#world, this.actorOf(fighter), input, hulls);
+    const { actor, fired, hasCrashed } = stepActor(this.#world, this.actorOf(fighter), input, hulls);
     fighter.become(actor.soldier, input);
     if (actor.ride !== null) {
-      this.#garage.tankOf(actor.ride).become(actor.ride);
+      this.#vehicles.become(actor.ride);
     }
-    return hasFired ? [{ fighter, bullet: this.#bulletOf(fighter, actor, command), seenTick }] : [];
+    if (hasCrashed && actor.ride?.seat === Seat.pilot) {
+      this.#crash(this.#vehicles.hangar.planeOf(actor.ride.planeId));
+      return [];
+    }
+    // A gunner is carried along by a tank that they see a little in the past.
+    const { ride } = actor;
+    const carrier = ride?.seat === Seat.gunner ? this.#tankSeen(ride.tankId, seenTick) : null;
+    return fired.flatMap((weapon) => {
+      const bullet = firedWith(weapon, fighter.id, actor, command, carrier);
+      return bullet === null ? [] : [{ fighter, bullet, seenTick }];
+    });
   }
 
   #changePlaces(fighter: Fighter, input: PlayerInput): void {
     if (fighter.hasPressedUse(input)) {
-      this.#garage.enterOrLeave(fighter);
+      this.#vehicles.enterOrLeave(fighter);
     } else if (input.slot !== Slot.none) {
-      this.#garage.changeSeat(fighter, input.slot === Slot.first ? Seat.driver : Seat.gunner);
+      this.#vehicles.changeSeat(fighter, input.slot === Slot.first ? Seat.driver : Seat.gunner);
     }
   }
 
-  #bulletOf({ id }: Fighter, { soldier, ride }: Actor, command: SeenCommand): Bullet {
-    if (ride === null) {
-      return firedBullet(id, soldier, command);
-    }
-    switch (ride.seat) {
-      case Seat.driver:
-        return firedShell(ride.tank);
-      case Seat.gunner: {
-        // The gunner is carried along by a tank that they see a little in the past.
-        const seen = this.#projectiles.tankSeen(ride.tankId, command.seenTick);
-        return firedByGunner(id, seen ?? this.#garage.tankOf(ride).pose, command);
-      }
-    }
+  #tankSeen(tankId: number, seenTick: number): Aimed {
+    return this.#projectiles.tankSeen(tankId, seenTick) ?? this.#vehicles.garage.tankOf({ tankId }).pose;
   }
 
   #fire({ fighter: { id, team, berth }, bullet, seenTick }: Shot): void {
     const { weapon, position, velocity } = bullet;
-    this.#events.fired({ tick: this.#tick, shooterId: id, weapon, from: position, ...lookAlong(velocity) });
-    this.#settle(this.#projectiles.fire({ id, team, tankId: berth?.tankId ?? null }, bullet, seenTick));
+    const speed = Math.hypot(...velocity);
+    this.#events.fired({ tick: this.#tick, shooterId: id, weapon, from: position, ...lookAlong(velocity), speed });
+    this.#settle(this.#projectiles.fire({ id, team, tankId: isInTank(berth) ? berth.tankId : null }, bullet, seenTick));
   }
 
-  #settle({ injuries, dents }: Harm): void {
+  #settle({ injuries, dents, holes }: Harm): void {
     for (const injury of injuries) {
       this.#injure(injury);
     }
     for (const dent of dents) {
       this.#dent(dent);
+    }
+    for (const hole of holes) {
+      this.#pierce(hole);
     }
   }
 
@@ -187,7 +200,7 @@ export class Battle {
   }
 
   #dent({ shooter, from, tankId, damage }: Dent): void {
-    const tank = this.#garage.tankOf({ tankId });
+    const tank = this.#vehicles.garage.tankOf({ tankId });
     if (!tank.isWhole) {
       return;
     }
@@ -197,7 +210,7 @@ export class Battle {
       this.#events.hurt(id, from);
     }
     if (isKill) {
-      this.#events.wrecked({ killerId: shooter.id, tankId });
+      this.#events.wrecked({ killerId: shooter.id, kind: VehicleKind.tank, vehicleId: tankId });
       for (const victim of this.#crewOf(tank)) {
         victim.suffer(FULL_HEALTH);
         this.#bury(victim, { killerId: shooter.id, victimId: victim.id, means: KillMeans.blast });
@@ -205,10 +218,52 @@ export class Battle {
     }
   }
 
+  #pierce({ shooter, planeId, damage }: Hole): void {
+    const plane = this.#vehicles.hangar.planeOf(planeId);
+    if (!plane.isWhole) {
+      return;
+    }
+    const isKill = plane.suffer(damage, shooter.id);
+    this.#events.hit(shooter.id, { part: HitPart.armour, isKill });
+    const pilot = this.#fighters.get(plane.pilotId ?? -1);
+    if (pilot !== undefined) {
+      this.#events.hurt(pilot.id, this.#placeOf(shooter.id) ?? plane.state.place);
+    }
+    if (isKill) {
+      this.#events.wrecked({ killerId: shooter.id, kind: VehicleKind.plane, vehicleId: planeId });
+      this.#lose(pilot, shooter.id, KillMeans.downed);
+    }
+  }
+
+  /** An aircraft hits the ground. Whoever has just shot at it gets it. */
+  #crash(plane: Plane): void {
+    const { pilotId, isWhole, lastShooterId, id } = plane;
+    const pilot = this.#fighters.get(pilotId ?? -1);
+    plane.end();
+    if (isWhole && lastShooterId !== null) {
+      this.#events.wrecked({ killerId: lastShooterId, kind: VehicleKind.plane, vehicleId: id });
+    }
+    this.#lose(pilot, lastShooterId ?? pilotId ?? -1, lastShooterId === null ? KillMeans.crash : KillMeans.downed);
+  }
+
+  /** The pilot of a lost aircraft dies with it. */
+  #lose(pilot: Fighter | undefined, killerId: number, means: KillMeans): void {
+    if (pilot !== undefined) {
+      pilot.suffer(FULL_HEALTH);
+      this.#bury(pilot, { killerId, victimId: pilot.id, means });
+    }
+  }
+
+  #placeOf(playerId: number): Position | null {
+    const fighter = this.#fighters.get(playerId);
+    return fighter === undefined ? null : this.#vehicles.feetOf(fighter);
+  }
+
   /** Lets tanks run over the enemies in front of them. */
   #crush(): void {
     for (const victim of this.#fighters.values()) {
-      const tank = victim.isAlive && victim.berth === null ? this.#garage.crushing(victim.soldier.body.feet) : null;
+      const tank =
+        victim.isAlive && victim.berth === null ? this.#vehicles.garage.crushing(victim.soldier.body.feet) : null;
       const driver = this.#fighters.get(tank?.crew[Seat.driver] ?? -1);
       if (driver !== undefined && driver.team !== victim.team) {
         victim.suffer(FULL_HEALTH);
@@ -220,7 +275,7 @@ export class Battle {
 
   /** What follows a death. */
   #bury(victim: Fighter, news: KillNews): void {
-    this.#garage.leave(victim);
+    this.#vehicles.leave(victim);
     this.#events.killed(news);
   }
 
@@ -228,16 +283,16 @@ export class Battle {
     return Object.values(crew).flatMap((id) => this.#fighters.get(id ?? -1) ?? []);
   }
 
-  /** Everyone alive but the drivers, who are inside their tanks. */
+  /** Everyone alive but drivers and pilots, who are inside. */
   #combatants(): Combatant[] {
     return Array.from(this.#fighters.values()).flatMap((fighter) => {
       const { id, team, isAlive, berth, pose } = fighter;
-      if (!isAlive || berth?.seat === Seat.driver) {
+      if (!isAlive || berth?.seat === Seat.driver || berth?.seat === Seat.pilot) {
         return [];
       }
-      const isSheltered = berth !== null;
-      const feet = this.#garage.feetOf(fighter);
-      return [{ id, team, feet, yaw: pose.yaw, isCrouched: !isSheltered && pose.isCrouched, isSheltered }];
+      const isSheltered = berth?.seat === Seat.gunner;
+      const feet = this.#vehicles.feetOf(fighter);
+      return [{ id, team, feet, yaw: pose.yaw, isCrouched: berth === null && pose.isCrouched, isSheltered }];
     });
   }
 
@@ -245,7 +300,7 @@ export class Battle {
     const placesOf = (isWanted: (fighter: Fighter) => boolean): Position[] =>
       Array.from(this.#fighters.values())
         .filter((fighter) => fighter.isAlive && isWanted(fighter))
-        .map((fighter) => this.#garage.feetOf(fighter));
+        .map((fighter) => this.#vehicles.feetOf(fighter));
     return this.#spawns.safest(
       team,
       placesOf((fighter) => fighter.team === team),
@@ -256,4 +311,8 @@ export class Battle {
   #sizeOf(team: Team): number {
     return Array.from(this.#fighters.values()).filter((fighter) => fighter.team === team).length;
   }
+}
+
+function isInTank(berth: Berth | null): berth is TankBerth {
+  return berth?.seat === Seat.driver || berth?.seat === Seat.gunner;
 }

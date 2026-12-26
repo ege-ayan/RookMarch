@@ -3,7 +3,8 @@ import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
-import { FULL_TANK_HEALTH, parkedTank, Seat, type TankState } from "@rookmarch/shared/vehicles/tank";
+import { Seat, type TankSeat } from "@rookmarch/shared/vehicles/seats";
+import { FULL_TANK_HEALTH, parkedTank, type TankState } from "@rookmarch/shared/vehicles/tank";
 
 import type { Spawn } from "./spawns.ts";
 
@@ -14,7 +15,8 @@ const WRECK_TICKS = TICKS_PER_SECOND * 20;
 /** A tank that nobody has used for so long goes back to where it started, as good as new. */
 const ABANDONED_TICKS = TICKS_PER_SECOND * 60;
 
-type Crew = Record<Seat, number | null>;
+type TankRide = Extract<Ride, { tankId: number }>;
+type Crew = Record<TankSeat, number | null>;
 
 /** One of the tanks of a match, from one replacement to the next. */
 export class Tank {
@@ -71,7 +73,7 @@ export class Tank {
   }
 
   /** The part of the tank that is worked from a seat. */
-  rideFrom(seat: Seat): Ride {
+  rideFrom(seat: TankSeat): TankRide {
     switch (seat) {
       case Seat.driver:
         return { seat, tankId: this.id, tank: this.#state };
@@ -81,7 +83,7 @@ export class Tank {
   }
 
   /** Takes over what someone in a seat has done with it. */
-  become(ride: Ride): void {
+  become(ride: TankRide): void {
     switch (ride.seat) {
       case Seat.driver:
         this.#state = ride.tank;
@@ -97,7 +99,7 @@ export class Tank {
   }
 
   /** Puts a player into a seat, or nobody. */
-  seat(seat: Seat, playerId: number | null): void {
+  seat(seat: TankSeat, playerId: number | null): void {
     this.#crew = { ...this.#crew, [seat]: playerId };
   }
 

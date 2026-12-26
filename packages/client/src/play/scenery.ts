@@ -1,0 +1,22 @@
+import {
+  NO_VEHICLES,
+  type PlanePose,
+  type PlayerPose,
+  type TankPose,
+  type VehiclePoses,
+} from "@rookmarch/shared/protocol/poses";
+
+/** Everyone and everything at one moment, as it is shown. */
+export type Scenery = VehiclePoses & { poses: readonly PlayerPose[] };
+
+export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [] };
+
+/** The tank that a player sits in, or null. */
+export function tankOf(playerId: number, tanks: readonly TankPose[]): TankPose | null {
+  return tanks.find(({ driverId, gunnerId }) => driverId === playerId || gunnerId === playerId) ?? null;
+}
+
+/** The aircraft that a player flies, or null. */
+export function planeOf(playerId: number, planes: readonly PlanePose[]): PlanePose | null {
+  return planes.find(({ pilotId }) => pilotId === playerId) ?? null;
+}

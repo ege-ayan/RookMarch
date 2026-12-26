@@ -1,6 +1,6 @@
 import { isFree, type Position } from "../movement/collision.ts";
 import { PLAYER_HALF_WIDTH, STANDING } from "../movement/player.ts";
-import { Team } from "../team.ts";
+import { TEAMS, Team } from "../team.ts";
 import { BLOCK_METRES, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
@@ -36,6 +36,8 @@ export function buildVillage(world: VoxelWorld): void {
   growTrees(world);
 }
 
+type FlatPlace = readonly [x: number, z: number];
+
 /** Where a team starts, and which way it looks then: into the village. */
 export type SpawnArea = { places: readonly Position[]; yaw: number };
 
@@ -44,6 +46,18 @@ const SPAWN_X: Readonly<Record<Team, number>> = { [Team.allies]: -88, [Team.axis
 /** Across the road and in the fields on both sides of it, in blocks from the middle. */
 const TANK_X: Readonly<Record<Team, number>> = { [Team.allies]: -70, [Team.axis]: 62 };
 const TANK_ROWS = [-13, 10] as const;
+/** Its aircraft, and the middle of each pit with a flak gun: blocks east and south of the middle. */
+const PLANE_AT: Readonly<Record<Team, FlatPlace>> = { [Team.allies]: [-84, 22], [Team.axis]: [82, 22] };
+const FLAKS_AT: Readonly<Record<Team, readonly FlatPlace[]>> = {
+  [Team.allies]: [
+    [-94, -4],
+    [-70, 40],
+  ],
+  [Team.axis]: [
+    [80, -26],
+    [88, 40],
+  ],
+};
 const SPAWN_ROWS = [0, -44, 44] as const;
 const SPAWNS_PER_ROW = 4;
 const SPAWN_SPACING = 3;
@@ -57,14 +71,33 @@ export function villageSpawns(world: VoxelWorld, team: Team): SpawnArea {
       return groundedAt(world, x, (CENTRE + row + across) * BLOCK_METRES);
     }),
   );
-  return { places, yaw: (Math.sign(SPAWN_X[team]) * Math.PI) / 2 };
+  return { places, yaw: westOrEast(SPAWN_X[team]) };
 }
 
 /** Where a team's tanks stand at first: in front of its soldiers, on both sides of the road. */
 export function villageTanks(world: VoxelWorld, team: Team): SpawnArea {
   const x = (CENTRE + TANK_X[team]) * BLOCK_METRES;
   const places = TANK_ROWS.map((row) => groundedAt(world, x, (CENTRE + row) * BLOCK_METRES));
-  return { places, yaw: (Math.sign(TANK_X[team]) * Math.PI) / 2 };
+  return { places, yaw: westOrEast(TANK_X[team]) };
+}
+
+/** Where a team's aircraft waits, beside its tanks. */
+export function villagePlanes(world: VoxelWorld, team: Team): SpawnArea {
+  const [x, z] = PLANE_AT[team];
+  return { places: [groundedAt(world, (CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES)], yaw: westOrEast(x) };
+}
+
+/** The ground under each of a team's flak guns. */
+export function villageFlaks(world: VoxelWorld, team: Team): SpawnArea {
+  const places = FLAKS_AT[team].map(([x, z]) =>
+    groundedAt(world, (CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES),
+  );
+  return { places, yaw: westOrEast(PLANE_AT[team][0]) };
+}
+
+/** Into the village from there. */
+function westOrEast(x: number): number {
+  return (Math.sign(x) * Math.PI) / 2;
 }
 
 /** The lowest place there with room to stand, looking up from the level of the village. */
@@ -129,6 +162,11 @@ function buildDefences(world: VoxelWorld): void {
   world.fill({ from: [169, VILLAGE_LEVEL - 2, 195], to: [175, VILLAGE_LEVEL - 1, 196] }, Material.air);
   world.fill({ from: [169, VILLAGE_LEVEL - 2, 246], to: [175, VILLAGE_LEVEL - 1, 247] }, Material.air);
   buildBunker(world, { x: 334, z: 248 }, VILLAGE_LEVEL);
+  for (const team of TEAMS) {
+    for (const [x, z] of FLAKS_AT[team]) {
+      buildFlakPit(world, CENTRE + x, CENTRE + z, Math.sign(x));
+    }
+  }
   for (const [x, z] of [
     [240, 248],
     [272, 260],
@@ -137,6 +175,17 @@ function buildDefences(world: VoxelWorld): void {
     world.fill({ from: [x, VILLAGE_LEVEL, z], to: [x + 8, VILLAGE_LEVEL + 2, z + 2] }, Material.sandbag);
     world.fill({ from: [x, VILLAGE_LEVEL, z], to: [x + 2, VILLAGE_LEVEL + 2, z + 5] }, Material.sandbag);
   }
+}
+
+/** A ring of sandbags on level ground, open on the side away from the village. */
+function buildFlakPit(world: VoxelWorld, x: number, z: number, away: number): void {
+  const [low, high] = [VILLAGE_LEVEL, VILLAGE_LEVEL + 2];
+  world.fill({ from: [x - 5, low, z - 5], to: [x + 5, low + 8, z + 5] }, Material.air);
+  world.fill({ from: [x - 5, low - 1, z - 5], to: [x + 5, low, z + 5] }, Material.soil);
+  world.fill({ from: [x - 5, low, z - 5], to: [x + 5, high, z + 5] }, Material.sandbag);
+  world.fill({ from: [x - 4, low, z - 4], to: [x + 4, high, z + 4] }, Material.air);
+  const edge = x + away * 4.5;
+  world.fill({ from: [edge - 0.5, low, z - 2], to: [edge + 0.5, high, z + 2] }, Material.air);
 }
 
 /** Hedges between the fields, with gaps to pass through. */

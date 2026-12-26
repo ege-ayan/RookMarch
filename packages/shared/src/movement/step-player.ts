@@ -13,6 +13,7 @@ const AIM_SPEED = 2.8;
 /** Clears two blocks, but not three. */
 const JUMP_SPEED = 6.9;
 const FALL_SPEED_LIMIT = 50;
+const PARACHUTE_SPEED = 5.5;
 
 /** Metres per second, per second. */
 const GRAVITY = 20;
@@ -39,7 +40,8 @@ export function stepPlayer(world: VoxelWorld, state: PlayerState, input: PlayerI
   const wanted = accelerate(state, wantedVelocity(input, isCrouched));
   const walk = walkAlong(world, body, wanted, state.isGrounded && !isJumping);
 
-  const rise = isJumping ? JUMP_SPEED : Math.max(state.velocity[1] - GRAVITY * TICK_SECONDS, -FALL_SPEED_LIMIT);
+  const fallLimit = state.isParachuting ? PARACHUTE_SPEED : FALL_SPEED_LIMIT;
+  const rise = isJumping ? JUMP_SPEED : Math.max(state.velocity[1] - GRAVITY * TICK_SECONDS, -fallLimit);
   const climbed = sweep(world, walk.body, 1, rise * TICK_SECONDS);
   const isStopped = climbed !== rise * TICK_SECONDS;
   const landed = moved(walk.body, 1, climbed);
@@ -47,17 +49,19 @@ export function stepPlayer(world: VoxelWorld, state: PlayerState, input: PlayerI
   if (state.isGrounded && !isJumping && !isStopped) {
     const drop = sweep(world, landed, 1, -STEP_METRES);
     if (drop > -STEP_METRES) {
-      return stateOf(moved(landed, 1, drop), walk.velocity, 0, { isGrounded: true, isCrouched });
+      return stateOf(moved(landed, 1, drop), walk.velocity, 0, { isGrounded: true, isCrouched, isParachuting: false });
     }
   }
-  return stateOf(landed, walk.velocity, isStopped ? 0 : rise, { isGrounded: isStopped && rise <= 0, isCrouched });
+  const isGrounded = isStopped && rise <= 0;
+  const isParachuting = state.isParachuting && !isGrounded;
+  return stateOf(landed, walk.velocity, isStopped ? 0 : rise, { isGrounded, isCrouched, isParachuting });
 }
 
 function stateOf(
   body: Body,
   [x, z]: Horizontal,
   rise: number,
-  stance: Pick<PlayerState, "isGrounded" | "isCrouched">,
+  stance: Pick<PlayerState, "isGrounded" | "isCrouched" | "isParachuting">,
 ): PlayerState {
   return { feet: rounded(body.feet), velocity: rounded([x, rise, z]), ...stance };
 }

@@ -36,8 +36,19 @@ export function impactBurst({ place, normal, surface, material }: Met): Burst {
   return { place, towards: normal, color, count: 14, size: 0.09, speed: 3.2, seconds: 0.6 };
 }
 
-/** What is seen where a rocket or a shell bursts. */
-export function explosionBursts({ place, normal, material }: Met): Burst[] {
+/** What is seen where a rocket, a shell or a bomb bursts. `scale` is 1 for a rocket. */
+export function explosionBursts(met: Met, scale = 1): Burst[] {
+  return explosionOf(met).map((burst) => {
+    return {
+      ...burst,
+      size: burst.size * scale,
+      speed: burst.speed * scale,
+      seconds: burst.seconds * Math.sqrt(scale),
+    };
+  });
+}
+
+function explosionOf({ place, normal, material }: Met): Burst[] {
   const debris = material === null ? "#3b3a36" : DUST[material];
   return [
     { place, towards: UP, color: "#fff0b8", count: 16, size: 0.9, speed: 4, seconds: 0.16, gravity: 0 },
@@ -45,6 +56,22 @@ export function explosionBursts({ place, normal, material }: Met): Burst[] {
     { place, towards: UP, color: "#3d3a36", count: 34, size: 0.85, speed: 2.4, seconds: 2.2, gravity: RISING },
     { place, towards: UP, color: debris, count: 40, size: 0.2, speed: 9, seconds: 1.2 },
   ];
+}
+
+/** The small dark cloud that a flak shell leaves in the air. */
+export function flakBursts(place: Position): Burst[] {
+  return [
+    { place, towards: [0, 0, 0], color: "#ffce7a", count: 6, size: 0.7, speed: 6, seconds: 0.12, gravity: 0 },
+    { place, towards: [0, 0, 0], color: "#2f2d2a", count: 12, size: 1.1, speed: 2.2, seconds: 1.8, gravity: 0 },
+  ];
+}
+
+/** One puff behind a damaged aircraft, which burns as well once it is lost. */
+export function falteringPuffs(place: Position, isLost: boolean): Burst[] {
+  const smoke = { count: isLost ? 2 : 1, size: isLost ? 0.95 : 0.5, speed: 0.8, seconds: 1.7, gravity: RISING / 2 };
+  const puff: Burst = { place, towards: UP, color: isLost ? "#242220" : "#77746b", ...smoke };
+  const fire = { count: 2, size: 0.9, speed: 1.5, seconds: 0.3, gravity: 0 };
+  return isLost ? [puff, { place, towards: UP, color: "#f0842a", ...fire }] : [puff];
 }
 
 /** What a muzzle throws out. `scale` is 1 for a rifle. */

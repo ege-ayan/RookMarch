@@ -1,12 +1,11 @@
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
-import { Team } from "@rookmarch/shared/team";
-import { TANKS_PER_TEAM, teamOfTank } from "@rookmarch/shared/vehicles/tank";
+import { FULL_TANK_HEALTH, TANKS_PER_TEAM, teamOfTank } from "@rookmarch/shared/vehicles/tank";
 import { GUN, HATCH, TURRET_RING } from "@rookmarch/shared/vehicles/turret";
-import { Color, Group, InstancedMesh, MathUtils, Object3D, type ShaderMaterial } from "three";
+import { Color, type Group, MathUtils, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
-import { modelGeometry } from "../solid/box-model.ts";
+import { Fleet } from "../solid/fleet.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
 import { TANK_MODELS, TANK_VOXEL_METRES, type TankPart } from "./tank-model.ts";
 
@@ -23,18 +22,21 @@ const SOOT = 0.45;
 /** How far a shot throws the gun back, in voxels, and what is left of that after a second. */
 const RECOIL = { voxels: 5, leftPerSecond: 0.02 } as const;
 
-/** Draws all tanks, each kind of part of a team in one call. */
+/** Draws all tanks. */
 export class TanksView {
-  readonly group = new Group();
   readonly #rig = new TankRig();
   readonly #material: ShaderMaterial;
-  readonly #meshes: Readonly<Record<Team, Readonly<Record<TankPart, InstancedMesh>>>>;
+  readonly #fleet: Fleet<TankPart>;
   /** By tank: from 1 just after a shot to 0. */
   readonly #recoils = new Map<number, number>();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#meshes = { [Team.allies]: this.#meshesOf(Team.allies), [Team.axis]: this.#meshesOf(Team.axis) };
+    this.#fleet = new Fleet(TANK_MODELS, this.#material, TANKS_PER_TEAM);
+  }
+
+  get group(): Group {
+    return this.#fleet.group;
   }
 
   /** Lets the main gun of a tank kick. */
@@ -44,51 +46,22 @@ export class TanksView {
 
   /** Shows exactly these tanks, `seconds` after the last frame. */
   show(tanks: readonly ShownTank[], seconds: number): void {
-    for (const mesh of this.#all()) {
-      mesh.count = 0;
-    }
+    this.#fleet.clear();
     for (const { pose, gunner } of tanks) {
       const recoil = (this.#recoils.get(pose.id) ?? 0) * RECOIL.leftPerSecond ** seconds;
       this.#recoils.set(pose.id, recoil);
       const parts = this.#rig.pose(pose, gunner, recoil);
-      const color = WHOLE.clone().lerp(BURNT, pose.health === 0 ? 1 : SOOT * (1 - pose.health / 1000));
+      const tint = WHOLE.clone().lerp(BURNT, pose.health === 0 ? 1 : SOOT * (1 - pose.health / FULL_TANK_HEALTH));
       for (const part of PARTS) {
-        const mesh = this.#meshes[teamOfTank(pose.id)][part];
-        mesh.setMatrixAt(mesh.count, parts[part].matrixWorld);
-        mesh.setColorAt(mesh.count, color);
-        mesh.count += 1;
+        this.#fleet.add(teamOfTank(pose.id), part, parts[part].matrixWorld, tint);
       }
     }
-    for (const mesh of this.#all()) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor !== null) {
-        mesh.instanceColor.needsUpdate = true;
-      }
-    }
+    this.#fleet.commit();
   }
 
   dispose(): void {
-    for (const mesh of this.#all()) {
-      mesh.geometry.dispose();
-      mesh.dispose();
-    }
+    this.#fleet.dispose();
     this.#material.dispose();
-  }
-
-  #meshesOf(team: Team): Readonly<Record<TankPart, InstancedMesh>> {
-    const meshOf = (part: TankPart): InstancedMesh => {
-      const mesh = new InstancedMesh(modelGeometry(TANK_MODELS[team][part]), this.#material, TANKS_PER_TEAM);
-      // Its bounds would have to be worked out anew every frame.
-      mesh.frustumCulled = false;
-      mesh.setColorAt(0, WHOLE);
-      this.group.add(mesh);
-      return mesh;
-    };
-    return { hull: meshOf("hull"), turret: meshOf("turret"), gun: meshOf("gun"), machineGun: meshOf("machineGun") };
-  }
-
-  #all(): InstancedMesh[] {
-    return Object.values(this.#meshes).flatMap((meshes) => Object.values(meshes));
   }
 }
 

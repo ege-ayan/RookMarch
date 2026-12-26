@@ -1,7 +1,10 @@
-import type { Color, IUniform } from "three";
+import type { Color, IUniform, Vector2 } from "three";
 
-/** What everything fades into with distance: not at all before the first number of metres, fully at the second. */
-export type Haze = { color: Color; metres: readonly [from: number, to: number] };
+/**
+ * What everything fades into with distance: not at all before the first number of `metres`, fully at the
+ * second. Whoever changes these changes them for all that is drawn with this haze.
+ */
+export type Haze = { color: Color; metres: Vector2 };
 
 export function hazeUniforms({ color, metres }: Haze): Record<string, IUniform> {
   return { haze: { value: color }, hazeRange: { value: metres } };

@@ -1,15 +1,31 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 
-/** An engine that runs. `effort` is 0 when idling and 1 at full speed. */
-export type RunningEngine = { id: number; place: Position; effort: number };
+/** An engine that runs. No two have the same `name`. `effort` is 0 when idling and 1 at full speed. */
+export type RunningEngine = { name: string; kind: VehicleKind; place: Position; effort: number };
 
-/** Hertz, idling and at full speed. */
-const PITCH = { idle: 46, full: 92 } as const;
-const VOLUME = { idle: 0.2, full: 0.38 } as const;
-/** The rumble of the exhaust and the tracks: noise with everything above this taken out, in hertz. */
-const RUMBLE = { idle: 130, full: 260, volume: 0.9 } as const;
-/** Up to this distance an engine is as loud as it gets. */
-const NEAR_METRES = 5;
+/**
+ * What an engine sounds like when idling and at full speed. `pitch` is in hertz. `rumble` is noise with
+ * everything above so many hertz taken out: the exhaust, and tracks or the wind. Up to `nearMetres` it is
+ * as loud as it gets.
+ */
+type EngineSound = Record<"pitch" | "volume" | "rumble", { idle: number; full: number }> & { nearMetres: number };
+
+const SOUNDS: Readonly<Record<VehicleKind, EngineSound>> = {
+  [VehicleKind.tank]: {
+    pitch: { idle: 46, full: 92 },
+    volume: { idle: 0.2, full: 0.38 },
+    rumble: { idle: 130, full: 260 },
+    nearMetres: 5,
+  },
+  [VehicleKind.plane]: {
+    pitch: { idle: 64, full: 132 },
+    volume: { idle: 0.2, full: 0.34 },
+    rumble: { idle: 220, full: 520 },
+    nearMetres: 22,
+  },
+};
+const RUMBLE_VOLUME = 0.9;
 /** Seconds in which a sound follows a change. */
 const SMOOTHNESS = 0.2;
 
@@ -21,12 +37,12 @@ type Voice = {
   panner: PannerNode;
 };
 
-/** The engines of all tanks with a driver. Each rumbles on until it is no longer named. */
+/** The engines of all vehicles that are in use. Each rumbles on until it is no longer named. */
 export class Engines {
   readonly #context: AudioContext;
   readonly #noise: AudioBuffer;
   readonly #output: AudioNode;
-  readonly #voices = new Map<number, Voice>();
+  readonly #voices = new Map<string, Voice>();
 
   constructor(context: AudioContext, noise: AudioBuffer, output: AudioNode) {
     this.#context = context;
@@ -37,49 +53,51 @@ export class Engines {
   /** Lets exactly these engines run. */
   run(engines: readonly RunningEngine[]): void {
     for (const engine of engines) {
-      this.#tune(this.#voices.get(engine.id) ?? this.#start(engine.id), engine);
+      this.#tune(this.#voices.get(engine.name) ?? this.#start(engine), engine);
     }
-    for (const [id, voice] of this.#voices) {
-      if (!engines.some((engine) => engine.id === id)) {
+    for (const [name, voice] of this.#voices) {
+      if (!engines.some((engine) => engine.name === name)) {
         this.#stop(voice);
-        this.#voices.delete(id);
+        this.#voices.delete(name);
       }
     }
   }
 
-  #tune({ tones, rumble, gain, panner }: Voice, { place, effort }: RunningEngine): void {
+  #tune({ tones, rumble, gain, panner }: Voice, { kind, place, effort }: RunningEngine): void {
     const now = this.#context.currentTime;
-    const pitch = PITCH.idle + (PITCH.full - PITCH.idle) * effort;
+    const sound = SOUNDS[kind];
+    const at = ({ idle, full }: { idle: number; full: number }): number => idle + (full - idle) * effort;
     for (const [index, { frequency }] of tones.entries()) {
       // Slightly apart, so that they beat against each other like cylinders.
-      frequency.setTargetAtTime(pitch * (1 + index * 0.51), now, SMOOTHNESS);
+      frequency.setTargetAtTime(at(sound.pitch) * (1 + index * 0.51), now, SMOOTHNESS);
     }
-    rumble.frequency.setTargetAtTime(RUMBLE.idle + (RUMBLE.full - RUMBLE.idle) * effort, now, SMOOTHNESS);
-    gain.gain.setTargetAtTime(VOLUME.idle + (VOLUME.full - VOLUME.idle) * effort, now, SMOOTHNESS);
+    rumble.frequency.setTargetAtTime(at(sound.rumble), now, SMOOTHNESS);
+    gain.gain.setTargetAtTime(at(sound.volume), now, SMOOTHNESS);
     panner.positionX.value = place[0];
     panner.positionY.value = place[1];
     panner.positionZ.value = place[2];
   }
 
-  #start(id: number): Voice {
+  #start({ name, kind }: RunningEngine): Voice {
+    const { pitch, rumble: cutoff, nearMetres } = SOUNDS[kind];
     const gain = new GainNode(this.#context, { gain: 0 });
-    const panner = new PannerNode(this.#context, { refDistance: NEAR_METRES });
+    const panner = new PannerNode(this.#context, { refDistance: nearMetres });
     gain.connect(panner).connect(this.#output);
     // Triangles are soft. Anything with sharp edges would buzz on a small speaker.
-    const tones = [0, 1].map(() => new OscillatorNode(this.#context, { type: "triangle", frequency: PITCH.idle }));
+    const tones = [0, 1].map(() => new OscillatorNode(this.#context, { type: "triangle", frequency: pitch.idle }));
     for (const tone of tones) {
       tone.connect(gain);
       tone.start();
     }
     const noise = new AudioBufferSourceNode(this.#context, { buffer: this.#noise, loop: true });
-    const rumble = new BiquadFilterNode(this.#context, { type: "lowpass", frequency: RUMBLE.idle });
+    const rumble = new BiquadFilterNode(this.#context, { type: "lowpass", frequency: cutoff.idle });
     noise
       .connect(rumble)
-      .connect(new GainNode(this.#context, { gain: RUMBLE.volume }))
+      .connect(new GainNode(this.#context, { gain: RUMBLE_VOLUME }))
       .connect(gain);
     noise.start();
     const voice = { tones, noise, rumble, gain, panner };
-    this.#voices.set(id, voice);
+    this.#voices.set(name, voice);
     return voice;
   }
 

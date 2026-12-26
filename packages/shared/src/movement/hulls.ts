@@ -2,11 +2,16 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { isFree, type Position } from "./collision.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerState, STANDING } from "./player.ts";
 
-/** The room that a vehicle takes up. `place` is the middle of its underside. */
-export type Hull = { id: number; place: Position; yaw: number };
+/** Metres. */
+export type HullSize = { halfWidth: number; halfLength: number; height: number };
 
-/** Metres. Every tank takes up the same room, whatever it looks like. */
-export const HULL = { halfWidth: 1.4, halfLength: 2.9, height: 2.5 } as const;
+/** The room that a vehicle takes up. `place` is the middle of its underside, and `tankId` null for no tank. */
+export type Hull = { tankId: number | null; place: Position; yaw: number; size: HullSize };
+
+/** Every tank takes up the same room, whatever it looks like. */
+export const HULL: HullSize = { halfWidth: 1.4, halfLength: 2.9, height: 2.5 };
+/** Of an aircraft on the ground. People can walk under its wings. */
+export const FUSELAGE: HullSize = { halfWidth: 0.6, halfLength: 4.2, height: 2 };
 
 /** How far a body is moved out of a hull in one tick. More would look like a jump. */
 const PUSH_METRES = 0.2;
@@ -26,12 +31,12 @@ export function keptOut(world: VoxelWorld, state: PlayerState, hulls: readonly H
 function pushedOut(world: VoxelWorld, state: PlayerState, hull: Hull): PlayerState {
   const [x, y, z] = state.feet;
   const { height } = state.isCrouched ? CROUCHED : STANDING;
-  if (y >= hull.place[1] + HULL.height || y + height <= hull.place[1]) {
+  if (y >= hull.place[1] + hull.size.height || y + height <= hull.place[1]) {
     return state;
   }
   const [across, along] = alongHull(hull, x, z);
-  const missingAcross = HULL.halfWidth + PLAYER_HALF_WIDTH - Math.abs(across);
-  const missingAlong = HULL.halfLength + PLAYER_HALF_WIDTH - Math.abs(along);
+  const missingAcross = hull.size.halfWidth + PLAYER_HALF_WIDTH - Math.abs(across);
+  const missingAlong = hull.size.halfLength + PLAYER_HALF_WIDTH - Math.abs(along);
   if (missingAcross <= 0 || missingAlong <= 0) {
     return state;
   }

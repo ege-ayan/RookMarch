@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+
+import { Weapon } from "#/combat/arsenal.ts";
+import { flown } from "#/combat/bullet.ts";
+import { firstObstacle, GROUND_MIDDLE, isOverGround, surfaceAt } from "#/maps/landscape.ts";
+import { buildVillage, villagePlanes } from "#/maps/village.ts";
+import { shortestTurn } from "#/movement/angles.ts";
+import type { Position } from "#/movement/collision.ts";
+import { Team } from "#/team.ts";
+import { firstAirframe } from "#/vehicles/airframe.ts";
+import { CEILING_METRES } from "#/vehicles/airspace.ts";
+import {
+  launchedPlane,
+  NO_PILOT,
+  type PlaneOrders,
+  type PlaneState,
+  parkedPlane,
+  straightOn,
+} from "#/vehicles/plane.ts";
+import { stepPlane } from "#/vehicles/step-plane.ts";
+import { droppedBomb } from "#/vehicles/vehicle-fire.ts";
+import { VoxelWorld } from "#/world/voxel-world.ts";
+
+const world = new VoxelWorld();
+buildVillage(world);
+const { places, yaw: eastward } = villagePlanes(world, Team.allies);
+const [home = [0, 0, 0]] = places;
+const launched = launchedPlane(parkedPlane(home, eastward));
+
+/** The same numbers from 0 to 1 every time. */
+function repeatable(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+type Flight = { plane: PlaneState; hasCrashed: boolean; highest: number; furthest: number };
+
+/** Flies until the time is up or the aircraft is in pieces. */
+function fly(ordersAt: (tick: number, plane: PlaneState) => PlaneOrders, ticks: number, from = launched): Flight {
+  const flight: Flight = { plane: from, hasCrashed: false, highest: 0, furthest: 0 };
+  for (let tick = 0; tick < ticks && !flight.hasCrashed; tick += 1) {
+    const { plane, hasCrashed } = stepPlane(world, flight.plane, ordersAt(tick, flight.plane));
+    const [x, y, z] = plane.place;
+    flight.plane = plane;
+    flight.hasCrashed = hasCrashed;
+    flight.highest = Math.max(flight.highest, y);
+    flight.furthest = Math.max(flight.furthest, Math.abs(x - GROUND_MIDDLE), Math.abs(z - GROUND_MIDDLE));
+  }
+  return flight;
+}
+
+function towards(yaw: number, pitch: number, throttle = 0): PlaneOrders {
+  return { ...NO_PILOT, throttle, aim: { yaw, pitch } };
+}
+
+describe("a pilot", () => {
+  it("never crashes, wherever they look", () => {
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const random = repeatable(seed * 7919);
+      let orders = NO_PILOT;
+      const wild = fly((tick) => {
+        if (tick % 45 === 0) {
+          orders = towards((random() - 0.5) * 6.28, (random() - 0.6) * 2.6, Math.floor(random() * 3) - 1);
+        }
+        return orders;
+      }, 60 * 40);
+      expect(wild, `seed ${seed}`).toMatchObject({ hasCrashed: false });
+      expect(wild.highest).toBeLessThan(CEILING_METRES + 5);
+      expect(wild.furthest).toBeLessThan(384);
+    }
+  });
+
+  it.each([-1, 0, 1])("never crashes while staring at the ground with throttle %d", (throttle) => {
+    for (let start = 0; start < 6; start += 1) {
+      const flight = fly((tick) => towards(start + tick / 400, -1.5, throttle), 60 * 40);
+      expect(flight, `start ${start}`).toMatchObject({ hasCrashed: false });
+    }
+  });
+
+  it("points where they look within three seconds", () => {
+    const { plane } = fly(() => towards(eastward + Math.PI / 2, 0.3), 180);
+    expect(Math.abs(shortestTurn(plane.yaw, eastward + Math.PI / 2))).toBeLessThan(0.03);
+    expect(plane.pitch).toBeCloseTo(0.3, 1);
+    expect(Math.abs(plane.roll)).toBeLessThan(0.1);
+  });
+
+  it("can dive at the village from high up, and strafe it", () => {
+    const high = { ...launched, place: [60, 110, 128] as const };
+    let steepest = 0;
+    let lowest = 200;
+    fly(
+      (_, { pitch, place }) => {
+        steepest = Math.min(steepest, pitch);
+        lowest = Math.min(lowest, place[1] - surfaceAt(world, place[0], place[2]));
+        return towards(eastward, -0.8);
+      },
+      60 * 4,
+      high,
+    );
+    expect(steepest).toBeLessThan(-0.7);
+    // The church tower rises 20 m above the ground.
+    expect(lowest).toBeLessThan(25);
+  });
+
+  it("flies faster or slower as they ask", () => {
+    const speeds = [-1, 0, 1].map((throttle) => fly(() => towards(eastward, 0, throttle), 240).plane.speed);
+    expect(speeds.map(Math.round)).toEqual([35, 46, 62]);
+  });
+
+  it("is missed soon after leaving: the aircraft crashes", () => {
+    const abandoned = fly(() => NO_PILOT, 60 * 15);
+    expect(abandoned.hasCrashed).toBe(true);
+    expect(fly((_, plane) => straightOn(plane), 60 * 15).hasCrashed).toBe(false);
+  });
+});
+
+describe("bombs", () => {
+  it("keep the speed of the aircraft and fall ahead of where they were dropped", () => {
+    let bomb = droppedBomb(launched);
+    expect(bomb.weapon).toBe(Weapon.bomb);
+    let ticks = 0;
+    for (; ticks < 600; ticks += 1) {
+      const next = flown(bomb);
+      if (firstObstacle(world, bomb.position, next.position) !== null) {
+        break;
+      }
+      bomb = next;
+    }
+    expect(ticks).toBeGreaterThan(120);
+    expect(ticks).toBeLessThan(240);
+    expect(bomb.position[0] - launched.place[0]).toBeGreaterThan(80);
+  });
+});
+
+describe("the frame of an aircraft", () => {
+  const plane = { ...launched, yaw: 0, place: [100, 50, 100] as const };
+
+  it("is hit in its body and its wings, but not between them", () => {
+    expect(firstAirframe(plane, [80, 50, 100], [120, 50, 100])).toBeCloseTo(14.2 / 40, 2);
+    expect(firstAirframe(plane, [104, 60, 100], [104, 40, 100])).not.toBeNull();
+    expect(firstAirframe(plane, [104, 60, 104.2], [104, 40, 104.2])).toBeNull();
+  });
+
+  it("sets off shells with a fuse that pass close by", () => {
+    const passing: [Position, Position] = [
+      [80, 52.5, 100],
+      [120, 52.5, 100],
+    ];
+    expect(firstAirframe(plane, ...passing)).toBeNull();
+    expect(firstAirframe(plane, ...passing, 1.5)).not.toBeNull();
+  });
+});
+
+describe("the land around the map", () => {
+  it("goes on where the blocks end, without a wall", () => {
+    for (let along = 2; along < 256; along += 4) {
+      const [inside, outside] = [surfaceAt(world, along, 1), surfaceAt(world, along, -1)];
+      expect(Math.abs(inside - outside)).toBeLessThan(11);
+    }
+    expect(firstObstacle(world, [128, 60, 20], [128, 60, -200])).toBeNull();
+    expect(firstObstacle(world, [128, 60, -200], [128, 60, 20])).toBeNull();
+  });
+
+  it("stops what falls on it, on either side of the edge", () => {
+    for (const place of [
+      [-40, 100, 90],
+      [300, 100, 300],
+      [128, 100, 90],
+    ] as const) {
+      const [x, y, z] = place;
+      const hit = firstObstacle(world, place, [x, 0, z]);
+      expect(y - (hit?.share ?? 1) * y).toBeCloseTo(surfaceAt(world, x, z), -1);
+    }
+    expect(isOverGround([-40, 100, 90])).toBe(false);
+    // A line that leaves the blocks low hits the hills outside.
+    expect(firstObstacle(world, [10, 40, 128], [-200, 5, 128])?.share).toBeGreaterThan(0.04);
+  });
+});

@@ -20,13 +20,13 @@ export class VoxelWorld {
     () => Material.air,
   );
 
-  /** Above the world is air; beneath and around it is core, which nothing passes. */
+  /** Above the world is air; beneath and around it is core of any height, which nobody passes. */
   materialAt(x: number, y: number, z: number): Material {
-    if (y >= WORLD_BLOCKS.y) {
-      return Material.air;
-    }
     if (x < 0 || y < 0 || z < 0 || x >= WORLD_BLOCKS.x || z >= WORLD_BLOCKS.z) {
       return Material.core;
+    }
+    if (y >= WORLD_BLOCKS.y) {
+      return Material.air;
     }
     const chunk = this.#chunks[chunkIndex(x >> 5, y >> 5, z >> 5)];
     const value = chunk instanceof Uint8Array ? chunk[blockIndex(x & 31, y & 31, z & 31)] : chunk;
@@ -35,6 +35,22 @@ export class VoxelWorld {
 
   isSolidAt(x: number, y: number, z: number): boolean {
     return this.materialAt(x, y, z) !== Material.air;
+  }
+
+  /** How many blocks high the column at a place is, up to its highest block. */
+  topAt(x: number, z: number): number {
+    let y: number = WORLD_BLOCKS.y;
+    while (y > 0) {
+      const chunkFloor = ((y - 1) >> 5) << 5;
+      if (this.uniformMaterial(x >> 5, chunkFloor >> 5, z >> 5) === Material.air) {
+        y = chunkFloor;
+      } else if (this.isSolidAt(x, y - 1, z)) {
+        return y;
+      } else {
+        y -= 1;
+      }
+    }
+    return 0;
   }
 
   /** The material of a chunk that has only one, or null. */

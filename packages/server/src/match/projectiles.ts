@@ -3,13 +3,16 @@ import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
 import { damageAt } from "@rookmarch/shared/combat/firearm";
 import { BodyPart, DAMAGE_SHARE, firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
+import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
+import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { type ArmourSide, firstArmour } from "@rookmarch/shared/vehicles/armour";
+import { teamOfPlane } from "@rookmarch/shared/vehicles/plane";
 import { teamOfTank } from "@rookmarch/shared/vehicles/tank";
-import { firstBlock, placeBetween } from "@rookmarch/shared/world/raycast";
+import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 /** A quarter of a second: how far back in time a shot is judged by what its shooter saw. */
@@ -25,22 +28,34 @@ export type Shooter = { id: number; team: Team; tankId: number | null };
 export type Combatant = Target & { id: number; team: Team; isSheltered: boolean };
 
 /** Everyone and everything that can be hit at one tick. */
-export type Moment = { tick: number; combatants: readonly Combatant[]; tanks: readonly TankPose[] };
+export type Moment = {
+  tick: number;
+  combatants: readonly Combatant[];
+  tanks: readonly TankPose[];
+  planes: readonly PlanePose[];
+};
 
 /** Damage done to a player. `from` is where it came from. */
 export type Injury = { shooter: Shooter; from: Position; victimId: number; damage: number; means: KillMeans };
 /** Damage done to a tank. */
 export type Dent = { shooter: Shooter; from: Position; tankId: number; damage: number };
-export type Harm = { injuries: Injury[]; dents: Dent[] };
+/** Damage done to an aircraft. */
+export type Hole = { shooter: Shooter; planeId: number; damage: number };
+export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[] };
 
 type Flying = { bullet: Bullet; shooter: Shooter; firedFrom: Position; ticksLeft: number };
 
-/** What a projectile met first. Both are null when it was a block. */
+/** What a projectile met first. All are null when it was a block. */
 type Meeting = {
   share: number;
   body: { victim: Combatant; part: BodyPart } | null;
   armour: { tankId: number; side: ArmourSide } | null;
+  planeId: number | null;
 };
+
+/** Half the length of a tank and of an aircraft, more or less: a blast this near counts as a hit on it. */
+const TANK_REACH = 2.5;
+const PLANE_REACH = 3;
 
 /** All bullets, rockets and shells in the air, and where everyone was in the last quarter of a second. */
 export class Projectiles {
@@ -56,7 +71,7 @@ export class Projectiles {
   /** Moves everything by a tick, among everyone as they are now. Returns the harm it did. */
   step(moment: Moment): Harm {
     this.#past = [...this.#past, moment].slice(-MAX_REWIND_TICKS - 1);
-    const harm: Harm = { injuries: [], dents: [] };
+    const harm: Harm = { injuries: [], dents: [], holes: [] };
     this.#flying = this.#flying.filter((flying) => this.#fly(flying, moment, harm));
     return harm;
   }
@@ -68,7 +83,7 @@ export class Projectiles {
   fire(shooter: Shooter, bullet: Bullet, seenTick: number): Harm {
     const { lifetimeTicks } = ARSENAL[bullet.weapon];
     const flying = { bullet, shooter, firedFrom: bullet.position, ticksLeft: lifetimeTicks };
-    const harm: Harm = { injuries: [], dents: [] };
+    const harm: Harm = { injuries: [], dents: [], holes: [] };
     if (this.#since(seenTick).every((moment) => this.#fly(flying, moment, harm))) {
       this.#flying.push(flying);
     }
@@ -91,7 +106,7 @@ export class Projectiles {
     flying.bullet = flown(flying.bullet);
     flying.ticksLeft -= 1;
     const to = flying.bullet.position;
-    const meeting = this.#firstMeeting(flying.shooter, moment, from, to);
+    const meeting = this.#firstMeeting(flying, moment, from, to);
     if (meeting === null) {
       return flying.ticksLeft > 0;
     }
@@ -106,34 +121,50 @@ export class Projectiles {
     return false;
   }
 
-  #firstMeeting(shooter: Shooter, { combatants, tanks }: Moment, from: Position, to: Position): Meeting | null {
-    const block = firstBlock(this.#world, from, to);
-    let first: Meeting | null = block === null ? null : { share: block.share, body: null, armour: null };
-    const isFirst = (share: number): boolean => first === null || share < first.share;
+  #firstMeeting(
+    { shooter, bullet }: Flying,
+    { combatants, tanks, planes }: Moment,
+    from: Position,
+    to: Position,
+  ): Meeting | null {
+    const block = firstObstacle(this.#world, from, to);
+    const meetings: Meeting[] = block === null ? [] : [{ ...NOTHING_MET, share: block.share }];
     for (const victim of combatants) {
       const hit = victim.team === shooter.team ? null : firstBodyPart(victim, from, to);
-      if (hit !== null && isFirst(hit.share)) {
-        first = { share: hit.share, body: { victim, part: hit.part }, armour: null };
+      if (hit !== null) {
+        meetings.push({ ...NOTHING_MET, share: hit.share, body: { victim, part: hit.part } });
       }
     }
     for (const tank of tanks) {
       const hit = tank.id === shooter.tankId ? null : firstArmour(tank, from, to);
-      if (hit !== null && isFirst(hit.share)) {
-        first = { share: hit.share, body: null, armour: { tankId: tank.id, side: hit.side } };
+      if (hit !== null) {
+        meetings.push({ ...NOTHING_MET, share: hit.share, armour: { tankId: tank.id, side: hit.side } });
       }
     }
-    return first;
+    meetings.push(...metInTheAir({ shooter, bullet }, planes, from, to));
+    return meetings.length === 0 ? null : meetings.reduce(nearer);
   }
 
   /** Friends are spared, but not whoever fired. */
   #burst(
-    { shooter }: Flying,
+    { shooter, bullet }: Flying,
     { blast, place, armour }: { blast: Blast; place: Position; armour: Meeting["armour"] },
-    { combatants }: Moment,
+    { combatants, tanks, planes }: Moment,
     harm: Harm,
   ): void {
-    if (armour !== null && teamOfTank(armour.tankId) !== shooter.team) {
-      harm.dents.push({ shooter, from: place, tankId: armour.tankId, damage: blast.armour[armour.side] });
+    for (const { id: tankId, place: tankPlace } of tanks.filter(({ id }) => teamOfTank(id) !== shooter.team)) {
+      const isHit = armour?.tankId === tankId;
+      const near = blast.nearArmour * shareAt(blast, place, tankPlace, TANK_REACH);
+      const damage = isHit ? blast.armour[armour.side] : near;
+      if (damage > 0) {
+        harm.dents.push({ shooter, from: place, tankId, damage });
+      }
+    }
+    for (const { id: planeId, place: planePlace } of planes.filter(({ id }) => teamOfPlane(id) !== shooter.team)) {
+      const damage = ARSENAL[bullet.weapon].planeDamage * shareAt(blast, place, planePlace, PLANE_REACH);
+      if (damage > 0) {
+        harm.holes.push({ shooter, planeId, damage });
+      }
     }
     for (const victim of combatants) {
       const isSpared = victim.isSheltered || (victim.team === shooter.team && victim.id !== shooter.id);
@@ -145,9 +176,39 @@ export class Projectiles {
   }
 }
 
-/** Bullets hurt people, but do nothing to a tank. */
-function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body }: Meeting, harm: Harm): void {
-  const { force } = ARSENAL[bullet.weapon];
+const NOTHING_MET = { body: null, armour: null, planeId: null } as const;
+
+/** Shells of flak guns burst beside an aircraft already. */
+function metInTheAir(
+  { shooter, bullet }: Pick<Flying, "shooter" | "bullet">,
+  planes: readonly PlanePose[],
+  from: Position,
+  to: Position,
+): Meeting[] {
+  const { fuseMetres } = ARSENAL[bullet.weapon];
+  const enemies = planes.filter(({ id }) => teamOfPlane(id) !== shooter.team);
+  return enemies.flatMap((plane) => {
+    const share = firstAirframe(plane, from, to, fuseMetres);
+    return share === null ? [] : [{ ...NOTHING_MET, share, planeId: plane.id }];
+  });
+}
+
+function nearer(one: Meeting, other: Meeting): Meeting {
+  return other.share < one.share ? other : one;
+}
+
+/** How much of a blast reaches something that far away, from 1 for the middle to 0. */
+function shareAt({ metres }: Blast, from: Position, to: Position, reach: number): number {
+  const distance = Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+  return Math.max(0, 1 - Math.max(0, distance - reach) / metres);
+}
+
+/** Bullets hurt people and aircraft, but do nothing to a tank. */
+function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body, planeId }: Meeting, harm: Harm): void {
+  const { force, planeDamage } = ARSENAL[bullet.weapon];
+  if (planeId !== null) {
+    harm.holes.push({ shooter, planeId, damage: planeDamage });
+  }
   if (body === null || force === null) {
     return;
   }

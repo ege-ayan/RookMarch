@@ -1,6 +1,6 @@
+import { firstObstacle } from "../maps/landscape.ts";
 import type { Position } from "../movement/collision.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, STANDING } from "../movement/player.ts";
-import { firstBlock } from "../world/raycast.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import type { Blast } from "./arsenal.ts";
 import type { Target } from "./hit-boxes.ts";
@@ -15,6 +15,6 @@ export function blastDamage(world: VoxelWorld, blast: Blast, from: Position, tar
   if (share <= 0) {
     return 0;
   }
-  const isReached = [eyes, height / 2, 0.2].some((above) => firstBlock(world, from, [x, y + above, z]) === null);
+  const isReached = [eyes, height / 2, 0.2].some((above) => firstObstacle(world, from, [x, y + above, z]) === null);
   return isReached ? blast.damage * share : 0;
 }

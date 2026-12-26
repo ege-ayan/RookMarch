@@ -157,11 +157,29 @@ kbd {
   text-shadow: none;
 }
 
-kbd:not(:first-child) {
+.hint span:not(:first-child) {
   margin-left: 1rem;
 }
 
-/* Where the gun of a tank points while its turret still turns. */
+.flight {
+  position: fixed;
+  bottom: 7rem;
+  left: 1.5rem;
+  display: grid;
+  margin: 0;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.warning {
+  position: fixed;
+  inset: 22% 0 auto;
+  margin: 0;
+  color: var(--signal);
+  text-align: center;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+/* Where the gun of a tank points while its turret still turns, or the nose of an aircraft. */
 .gun-mark {
   position: fixed;
   top: 0;
@@ -176,6 +194,18 @@ kbd:not(:first-child) {
 
 .gun-mark.loading {
   border-color: var(--signal);
+}
+
+/* Where a bomb would strike. */
+.bomb-mark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--signal);
+  outline: 1px solid rgb(0 0 0 / 0.4);
+  pointer-events: none;
 }
 
 .vital.low {

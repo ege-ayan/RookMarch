@@ -53,9 +53,9 @@ The three maps cover every pairing of the three factions. Later candidates: Nort
 256 m is small for an aircraft: at 40 m/s it takes about 6 seconds to cross. So there are two layers:
 
 - **Ground area:** 256 x 256 m, full voxels, destructible.
-- **Air area:** 768 x 768 m. The terrain around the ground area is low-detail and indestructible. Only aircraft may enter; infantry and ground vehicles are warned and turned back.
+- **Air area:** 290 m around the middle of the map and 130 m high. The land around the ground area is made of columns 4 m wide, drawn as far as the haze lets anyone see, and indestructible. Only aircraft get there: the ground area ends in an invisible wall, and an aircraft that flies too far turns back by itself.
 
-Aircraft fly at 35-65 m/s and turn at about 60°/s. At 40 m/s that is a turn radius of about 38 m, so dogfights fit. Aircraft spawn in the air; v1 has no take-off or landing.
+Aircraft fly at 32-72 m/s and turn at about 60°/s, so dogfights fit. An aircraft waits at the base like a tank. Whoever gets in starts in the air above it; v1 has no take-off or landing.
 
 ### 2.4 Classes
 
@@ -115,8 +115,13 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 - **Wrecks:** burn for 20 seconds. The next tank stands at the base 90 seconds after the loss. A tank left alone for 60 seconds goes back there.
 - **Until classes arrive in M8:** everyone carries both the rifle and the rocket launcher (1 and 2), and the launcher reloads without limit.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
-- **Aircraft:** machine guns and 2 small bombs. The mouse sets the aim direction and the aircraft turns towards it. Roll and throttle are on the keyboard.
-- **Aircraft balance:** anti-air guns, machine guns and the enemy fighter. Bombs reload slowly.
+- **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
+- **Nobody crashes by mistake:** the aircraft looks ahead and pulls up before the ground, trees and roofs, whatever its pilot asks for. It only goes down when it is shot down or left. Random steering for 40 hours ended in 5 crashes.
+- **Bailing out:** E leaves the aircraft under a parachute, but only over the ground area. The aircraft crashes. The next one stands at the base after 60 seconds.
+- **Aircraft weapons:** four machine guns that fire as one, and 2 bombs with Space that take 20 seconds to reload. A bomb kills people within a few metres, and takes most of a tank's health with a direct hit and up to half of it beside it.
+- **Aircraft health:** 400. A flak shell does 45 and bursts within 1.5 m of its target, a machine gun bullet of a fighter 16. Small arms do a little and a tank shell destroys it. Whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. The pilot dies with it.
+- **Flak guns:** one player, in a pit of sandbags. The gunner stands in the open and can be shot. The gun itself cannot be destroyed until there are classes to repair it (M8).
+- **Not handled:** aircraft fly through each other.
 
 After v1: Tiger I, IS-2, M26 Pershing, Ju 87 Stuka, Il-2, P-47, half-tracks, the United Kingdom, Italy and Japan.
 
@@ -214,14 +219,14 @@ The server is the only authority. The client sends nothing but input.
 | Lag compensation limit | 250 ms |
 | Download target | At most 25 KB/s per player |
 
-1. **Prediction:** the client moves its own character and the tank it drives immediately, with the same code as the server. If the server's result differs, it corrects and replays the pending inputs.
+1. **Prediction:** the client moves its own character and the tank or aircraft it steers immediately, with the same code as the server. If the server's result differs, it corrects and replays the pending inputs.
 2. **Interpolation:** other players are drawn smoothly, a little in the past. The delay follows the network: a lost packet holds up everything behind it for about 200 ms.
-3. **Lag compensation:** for people and tanks alike, every packet of commands says which tick of the others its player was seeing. The server starts a shot at that moment, at most 250 ms ago, and moves the bullet from there to the present at once. After that it flies in real time.
+3. **Lag compensation:** for people, tanks and aircraft alike, every packet of commands says which tick of the others its player was seeing. The server starts a shot at that moment, at most 250 ms ago, and moves the bullet from there to the present at once. After that it flies in real time.
 4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit. Shots stray at random, but by a rule that client and server share, so both see the same bullet.
 5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
 6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. After 250 ms of silence the body stops.
 
-**Why complete snapshots:** with 24 players who shoot and 4 tanks, everything together takes about 13 KB/s per player, half of the target. Deltas would add acknowledgements and history for nothing. We look at this again when aircraft add to them.
+**Why complete snapshots:** with 24 players who shoot, 4 tanks, 2 aircraft and 4 flak guns, everything together takes about 15 KB/s per player, well below the target. Deltas would add acknowledgements and history for nothing.
 
 **Trying a bad network:** `?lag=150&loss=2` in the address adds 150 ms to the round trip and loses 2% of the packets. `pnpm --filter @rookmarch/tools load-test` fills a room with 24 fake players and checks the limits below and in 4.9.
 

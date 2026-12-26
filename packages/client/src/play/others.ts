@@ -1,24 +1,24 @@
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
+import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 
 import { PlaybackClock } from "../network/playback-clock.ts";
+import { NOTHING_SHOWN, type Scenery } from "./scenery.ts";
 
-/** What the server told of one tick. */
-export type Report = { poses: readonly PlayerPose[]; tanks: readonly TankPose[] };
+/** Whoever or whatever is this much further on in the next report has not travelled there. */
+const REPLACED_METRES = { player: 12, tank: 3 } as const;
 
-/** A tank that is this much further on in the next report is a new one. */
-const REPLACED_METRES = 3;
-
-/** Everyone else in the match and all tanks, shown a little in the past so that they move smoothly. */
+/** Everyone else in the match and all vehicles, shown a little in the past so that they move smoothly. */
 export class Others {
   readonly #clock = new PlaybackClock();
   /** Oldest first. Only the first may lie before what is shown. */
-  #moments: (Report & { tick: number })[] = [];
+  #moments: (Scenery & { tick: number })[] = [];
 
-  heard(tick: number, { poses, tanks }: Report, now: number): void {
+  heard(tick: number, scenery: Scenery, now: number): void {
     this.#clock.heard(tick, now);
-    this.#moments.push({ tick, poses, tanks });
+    this.#moments.push({ ...scenery, tick });
   }
 
   /** The tick that is shown at `now`, with a fraction. 0 before any news. */
@@ -26,7 +26,7 @@ export class Others {
     return this.#clock.tickAt(now) ?? 0;
   }
 
-  at(now: number): Report {
+  at(now: number): Scenery {
     const tick = this.tickAt(now);
     this.#moments = this.#moments.slice(
       Math.max(
@@ -36,31 +36,37 @@ export class Others {
     );
     const [from, to] = this.#moments;
     if (from === undefined || to === undefined) {
-      return from ?? { poses: [], tanks: [] };
+      return from ?? NOTHING_SHOWN;
     }
     const share = Math.max(0, (tick - from.tick) / (to.tick - from.tick));
     return {
-      poses: to.poses.map((pose) =>
-        playerBetween(
-          from.poses.find(({ id }) => id === pose.id),
-          pose,
-          share,
-        ),
-      ),
-      tanks: to.tanks.map((tank) =>
-        tankBetween(
-          from.tanks.find(({ id }) => id === tank.id),
-          tank,
-          share,
-        ),
-      ),
+      poses: allBetween(from.poses, to.poses, share, playerBetween),
+      tanks: allBetween(from.tanks, to.tanks, share, tankBetween),
+      planes: allBetween(from.planes, to.planes, share, planeBetween),
+      flaks: to.flaks,
     };
   }
 }
 
-/** Whoever comes back to life does so somewhere else. */
+function allBetween<Pose extends { id: number }>(
+  from: readonly Pose[],
+  to: readonly Pose[],
+  share: number,
+  between: (from: Pose | undefined, to: Pose, share: number) => Pose,
+): Pose[] {
+  return to.map((pose) =>
+    between(
+      from.find(({ id }) => id === pose.id),
+      pose,
+      share,
+    ),
+  );
+}
+
+/** Whoever comes back to life or gets into an aircraft does so somewhere else. */
 function playerBetween(from: PlayerPose | undefined, to: PlayerPose, share: number): PlayerPose {
-  if (from === undefined || from.isAlive !== to.isAlive) {
+  const isMoved = from !== undefined && distance(from.feet, to.feet) > REPLACED_METRES.player;
+  if (from === undefined || from.isAlive !== to.isAlive || isMoved) {
     return to;
   }
   return {
@@ -72,24 +78,36 @@ function playerBetween(from: PlayerPose | undefined, to: PlayerPose, share: numb
 }
 
 function tankBetween(from: TankPose | undefined, to: TankPose, share: number): TankPose {
-  if (from === undefined || Math.hypot(from.place[0] - to.place[0], from.place[2] - to.place[2]) > REPLACED_METRES) {
-    return to;
-  }
-  return { ...to, ...onWay(from, to, share) };
+  const isNew = from === undefined || distance(from.place, to.place) > REPLACED_METRES.tank;
+  return isNew ? to : { ...to, ...tankOnWay(from, to, share) };
 }
 
-type Moving = Pick<TankPose, "place" | "yaw" | "pitch" | "roll" | "turretYaw" | "gunPitch">;
+function planeBetween(from: PlanePose | undefined, to: PlanePose, share: number): PlanePose {
+  const isNew = from === undefined || from.isParked !== to.isParked;
+  return isNew ? to : { ...to, ...planeOnWay(from, to, share) };
+}
 
 /** How a tank stands at a share of the way from one moment to another. */
-export function onWay(from: Moving, to: Moving, share: number): Moving {
+export function tankOnWay(from: Aimed, to: Aimed, share: number): Aimed {
+  return {
+    ...planeOnWay(from, to, share),
+    turretYaw: turnedOnWay(from.turretYaw, to.turretYaw, share),
+    gunPitch: turnedOnWay(from.gunPitch, to.gunPitch, share),
+  };
+}
+
+/** How an aircraft flies at a share of the way from one moment to another. */
+export function planeOnWay(from: Airborne, to: Airborne, share: number): Airborne {
   return {
     place: placeOnWay(from.place, to.place, share),
     yaw: turnedOnWay(from.yaw, to.yaw, share),
     pitch: turnedOnWay(from.pitch, to.pitch, share),
     roll: turnedOnWay(from.roll, to.roll, share),
-    turretYaw: turnedOnWay(from.turretYaw, to.turretYaw, share),
-    gunPitch: turnedOnWay(from.gunPitch, to.gunPitch, share),
   };
+}
+
+function distance(from: Position, to: Position): number {
+  return Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
 }
 
 function placeOnWay(from: Position, to: Position, share: number): Position {

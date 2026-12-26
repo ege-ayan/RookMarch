@@ -1,13 +1,24 @@
 import { TICKS_PER_SECOND } from "../rules.ts";
 
-export const Weapon = { rifle: 0, launcher: 1, machineGun: 2, cannon: 3 } as const;
+export const Weapon = {
+  rifle: 0,
+  launcher: 1,
+  machineGun: 2,
+  cannon: 3,
+  wingGuns: 4,
+  bomb: 5,
+  flak: 6,
+} as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
 /** What a weapon does to whom it hits. Damage sinks evenly between the two distances, to `leastShare` of it. */
 export type BulletForce = { damage: number; from: number; to: number; leastShare: number };
 
-/** What a weapon does where it bursts: `damage` in the middle, sinking to nothing at `metres`. */
-export type Blast = { damage: number; metres: number; armour: ArmourDamage };
+/**
+ * What a weapon does where it bursts: `damage` in the middle, sinking to nothing at `metres`. So does
+ * `nearArmour`, for tanks that are not hit themselves.
+ */
+export type Blast = { damage: number; metres: number; armour: ArmourDamage; nearArmour: number };
 
 /** What a direct hit takes from a tank, by the side that is hit. */
 export type ArmourDamage = { front: number; side: number; rear: number };
@@ -30,6 +41,10 @@ export type Firearm = {
   force: BulletForce | null;
   /** Null for what does not burst. */
   blast: Blast | null;
+  /** What a hit takes from an aircraft. */
+  planeDamage: number;
+  /** A shell with a fuse goes off this many metres from an aircraft. 0 for what must hit it. */
+  fuseMetres: number;
 };
 
 /** The semi-automatic rifle that everyone carries for now, modelled on the M1 Garand. */
@@ -45,6 +60,8 @@ export const RIFLE = {
   spread: { aimed: 0.0005, hip: 0.022 },
   force: { damage: 50, from: 80, to: 200, leastShare: 0.7 },
   blast: null,
+  planeDamage: 12,
+  fuseMetres: 0,
 } as const satisfies Firearm;
 
 /** The rocket launcher that everyone carries for now, modelled on the Bazooka. */
@@ -58,7 +75,9 @@ export const LAUNCHER = {
   lifetimeTicks: TICKS_PER_SECOND * 5,
   spread: { aimed: 0.002, hip: 0.03 },
   force: null,
-  blast: { damage: 120, metres: 4, armour: { front: 350, side: 500, rear: 700 } },
+  blast: { damage: 120, metres: 4, armour: { front: 350, side: 500, rear: 700 }, nearArmour: 0 },
+  planeDamage: 400,
+  fuseMetres: 0,
 } as const satisfies Firearm;
 
 /** On top of a tank, for its second seat. */
@@ -74,6 +93,8 @@ export const MACHINE_GUN = {
   spread: { aimed: 0.004, hip: 0.009 },
   force: { damage: 30, from: 60, to: 180, leastShare: 0.6 },
   blast: null,
+  planeDamage: 14,
+  fuseMetres: 0,
 } as const satisfies Firearm;
 
 /** A tank's main gun. */
@@ -87,7 +108,59 @@ export const CANNON = {
   lifetimeTicks: TICKS_PER_SECOND * 2,
   spread: { aimed: 0, hip: 0 },
   force: null,
-  blast: { damage: 140, metres: 5, armour: { front: 250, side: 350, rear: 500 } },
+  blast: { damage: 140, metres: 5, armour: { front: 250, side: 350, rear: 500 }, nearArmour: 0 },
+  planeDamage: 400,
+  fuseMetres: 0,
+} as const satisfies Firearm;
+
+/** In the wings of a fighter. */
+export const WING_GUNS = {
+  magazine: 160,
+  /** 900 rounds a minute. */
+  ticksPerShot: 4,
+  reloadTicks: TICKS_PER_SECOND * 5,
+  isAutomatic: true,
+  loadsItself: true,
+  muzzleSpeed: 850,
+  lifetimeTicks: TICKS_PER_SECOND,
+  spread: { aimed: 0.004, hip: 0.004 },
+  force: { damage: 34, from: 120, to: 400, leastShare: 0.6 },
+  blast: null,
+  planeDamage: 16,
+  fuseMetres: 0,
+} as const satisfies Firearm;
+
+/** Two under a fighter. A bomb only falls, so that it has the speed of whoever drops it. */
+export const BOMB = {
+  magazine: 2,
+  ticksPerShot: TICKS_PER_SECOND / 2,
+  reloadTicks: TICKS_PER_SECOND * 20,
+  isAutomatic: false,
+  loadsItself: true,
+  muzzleSpeed: 0,
+  lifetimeTicks: TICKS_PER_SECOND * 10,
+  spread: { aimed: 0, hip: 0 },
+  force: null,
+  blast: { damage: 170, metres: 9, armour: { front: 600, side: 700, rear: 800 }, nearArmour: 500 },
+  planeDamage: 400,
+  fuseMetres: 0,
+} as const satisfies Firearm;
+
+/** A fixed gun against aircraft, for one. */
+export const FLAK = {
+  magazine: 40,
+  /** 300 rounds a minute. */
+  ticksPerShot: TICKS_PER_SECOND / 5,
+  reloadTicks: TICKS_PER_SECOND * 3.5,
+  isAutomatic: true,
+  loadsItself: true,
+  muzzleSpeed: 800,
+  lifetimeTicks: TICKS_PER_SECOND * 1.1,
+  spread: { aimed: 0.005, hip: 0.007 },
+  force: { damage: 45, from: 60, to: 200, leastShare: 0.5 },
+  blast: null,
+  planeDamage: 45,
+  fuseMetres: 1.5,
 } as const satisfies Firearm;
 
 export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
@@ -95,4 +168,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.launcher]: LAUNCHER,
   [Weapon.machineGun]: MACHINE_GUN,
   [Weapon.cannon]: CANNON,
+  [Weapon.wingGuns]: WING_GUNS,
+  [Weapon.bomb]: BOMB,
+  [Weapon.flak]: FLAK,
 };

@@ -125,7 +125,7 @@ describe("a tank on the move", () => {
 
   it("stops at another tank, and gets away from one it is stuck in", () => {
     const world = field();
-    const other = { id: 1, place: [40, 5, 20] as const, yaw: 0.4 };
+    const other = { tankId: 1, place: [40, 5, 20] as const, yaw: 0.4, size: HULL };
     let tank = parkedTank([20, 5, 20], EAST);
     for (let tick = 0; tick < 300; tick += 1) {
       ({ tank } = stepTank(world, tank, FORWARD, [other]));
@@ -192,7 +192,7 @@ describe("armour", () => {
 });
 
 describe("a player at a hull", () => {
-  const hull = { id: 0, place: [20, 5, 20] as const, yaw: EAST };
+  const hull = { tankId: 0, place: [20, 5, 20] as const, yaw: EAST, size: HULL };
 
   it("is moved out by the nearest side, and only there", () => {
     let player = standingAt([20, 5, 21]);

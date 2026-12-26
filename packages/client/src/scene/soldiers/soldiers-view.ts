@@ -87,6 +87,7 @@ class Squad {
       torso: meshOf("torso", 1),
       rifle: meshOf("rifle", 1),
       launcher: meshOf("launcher", 1),
+      parachute: meshOf("parachute", 1),
       arm: meshOf("arm", 2),
       thigh: meshOf("thigh", 2),
       shin: meshOf("shin", 2),

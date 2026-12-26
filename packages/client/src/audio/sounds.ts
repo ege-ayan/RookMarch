@@ -29,6 +29,19 @@ const SHOTS: Readonly<Record<Weapon, { hiss: Voice; tone: Voice }>> = {
     hiss: { from: 2600, to: 90, seconds: 1, volume: 1.2 },
     tone: { from: 88, to: 24, seconds: 0.6, volume: 1.4 },
   },
+  [Weapon.wingGuns]: {
+    hiss: { from: 3600, to: 420, seconds: 0.1, volume: 0.45 },
+    tone: { from: 118, to: 52, seconds: 0.08, volume: 0.5 },
+  },
+  /** Only the clank of letting go. */
+  [Weapon.bomb]: {
+    hiss: { from: 1300, to: 380, seconds: 0.12, volume: 0.4 },
+    tone: { from: 210, to: 85, seconds: 0.14, volume: 0.35 },
+  },
+  [Weapon.flak]: {
+    hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
+    tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },
+  },
 };
 
 /** The game's sounds, made by the browser itself until there are recordings. Silent until `start`. */
@@ -71,6 +84,12 @@ export class Sounds {
     const delay = metres / METRES_PER_SECOND;
     this.#hiss(output, { from: 1900, to: 60, seconds: 1.3, volume: 1.4, delay });
     this.#tone(output, { from: 70, to: 22, seconds: 0.8, volume: 1.4, delay });
+  }
+
+  /** A shell bursts in the air. */
+  airBurst(place: Position, metres: number): void {
+    const voice = { from: 1500, to: 110, seconds: 0.4, volume: 0.6, delay: metres / METRES_PER_SECOND };
+    this.#hiss(this.#outputAt(place, NEAR_METRES * 4), voice);
   }
 
   /** Something bounces off armour. */

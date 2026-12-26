@@ -2,7 +2,10 @@ import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
+import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
+import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
+import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TANK_SPEED } from "@rookmarch/shared/vehicles/step-tank";
 import { gunMuzzle } from "@rookmarch/shared/vehicles/turret";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -12,8 +15,17 @@ import type { Sounds } from "../audio/sounds.ts";
 import type { Streak } from "../scene/effects/effects-view.ts";
 import type { WorldView } from "../scene/world-view.ts";
 import { BulletsInFlight, type Impact } from "./bullets-in-flight.ts";
-import { burningPuffs, explosionBursts, impactBurst, muzzleBurst, trailPuff } from "./burst-looks.ts";
-import { type Scenery, Surface, tankOf } from "./first-met.ts";
+import {
+  burningPuffs,
+  explosionBursts,
+  falteringPuffs,
+  flakBursts,
+  impactBurst,
+  muzzleBurst,
+  trailPuff,
+} from "./burst-looks.ts";
+import { Surface } from "./first-met.ts";
+import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 
 /** Where the muzzle is seen, in metres from the eyes. */
 const Muzzle = {
@@ -23,16 +35,32 @@ const Muzzle = {
 } as const;
 
 /** Metres. */
-const STREAKS: Readonly<Record<Weapon, { width: number; length: number }>> = {
-  [Weapon.rifle]: { width: 0.035, length: 5 },
-  [Weapon.launcher]: { width: 0.13, length: 0.7 },
-  [Weapon.machineGun]: { width: 0.045, length: 4 },
-  [Weapon.cannon]: { width: 0.12, length: 5 },
+const STREAKS: Readonly<Record<Weapon, { width: number; length: number; isGlowing: boolean }>> = {
+  [Weapon.rifle]: { width: 0.035, length: 5, isGlowing: true },
+  [Weapon.launcher]: { width: 0.13, length: 0.7, isGlowing: true },
+  [Weapon.machineGun]: { width: 0.045, length: 4, isGlowing: true },
+  [Weapon.cannon]: { width: 0.12, length: 5, isGlowing: true },
+  [Weapon.wingGuns]: { width: 0.09, length: 7, isGlowing: true },
+  [Weapon.bomb]: { width: 0.36, length: 1.5, isGlowing: false },
+  [Weapon.flak]: { width: 0.13, length: 6, isGlowing: true },
 };
+
+/** What bursts further than a shell is drawn larger, in metres. */
+const SHELL_METRES = 5;
 
 /** Health below which a tank smokes. */
 const SMOKING_HEALTH = 400;
 const PUFFS_PER_SECOND = 12;
+/** An aircraft leaves its puffs behind so quickly that it takes more of them for a trail. */
+const TRAIL_PUFFS_PER_SECOND = 40;
+
+/** Where the guns are in the wings of an aircraft, and where smoke leaves it, in metres from its middle. */
+const WING_GUN = { aside: 2.2, up: -0.26, ahead: 1.6 } as const;
+/** Where the barrel of a flak gun ends, in metres from the eyes of its gunner. */
+const FLAK_MUZZLE = { below: 0.45, ahead: 2.6 } as const;
+const ENGINE: Position = [0, 0.3, -2];
+/** At full throttle, in metres per second. */
+const PLANE_SPEED = 62;
 
 /** Someone who fires: whether it is the player at this computer, and whether they aim. */
 export type Marksman = { id: number; isOwn: boolean; isAiming: boolean };
@@ -41,9 +69,12 @@ export type Marksman = { id: number; isOwn: boolean; isAiming: boolean };
 export class Spectacle {
   readonly #view: WorldView;
   readonly #bullets: BulletsInFlight;
-  /** Where every tank was a frame ago, by its id. */
-  #places = new Map<number, Position>();
+  /** Everything as it was a frame ago. */
+  #before: Scenery = NOTHING_SHOWN;
   #untilPuff = 0;
+  #untilTrailPuff = 0;
+  /** The guns in the left and right wing take turns. */
+  #wing: -1 | 1 = 1;
 
   constructor(world: VoxelWorld, view: WorldView) {
     this.#view = view;
@@ -54,9 +85,11 @@ export class Spectacle {
   fire(marksman: Marksman, bullet: Bullet, scenery: Scenery, { sounds, ears }: Hearing): void {
     const { yaw, pitch } = lookAlong(bullet.velocity);
     const tank = bullet.weapon === Weapon.cannon ? tankOf(marksman.id, scenery.tanks) : null;
-    const muzzle = tank === null ? muzzleOf(marksman, bullet.position, yaw, pitch) : gunMuzzle(tank);
+    const muzzle = tank === null ? this.#muzzleOf(marksman, bullet, scenery) : gunMuzzle(tank);
     this.#bullets.add(marksman.id, bullet, muzzle);
-    this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), tank === null ? 1 : 3.4));
+    if (bullet.weapon !== Weapon.bomb) {
+      this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), tank === null ? 1 : 3.4));
+    }
     if (tank !== null) {
       this.#view.fireTank(tank.id);
     }
@@ -73,17 +106,26 @@ export class Spectacle {
       this.#untilPuff = 1;
       this.#puff(scenery.tanks);
     }
-    hearing.sounds?.engines(this.#engines(scenery.tanks, seconds));
-    this.#places = new Map(scenery.tanks.map(({ id, place }) => [id, place]));
+    this.#untilTrailPuff -= seconds * TRAIL_PUFFS_PER_SECOND;
+    if (this.#untilTrailPuff <= 0) {
+      this.#untilTrailPuff = 1;
+      this.#trail(scenery.planes);
+    }
+    for (const plane of this.#before.planes) {
+      if (!(plane.isParked || scenery.planes.some(({ id }) => id === plane.id))) {
+        this.wreck(plane.place, hearing);
+      }
+    }
+    hearing.sounds?.engines(this.#engines(scenery, seconds));
+    this.#before = scenery;
   }
 
   streaks(): Streak[] {
     return this.#bullets.tracers().map(({ weapon, ...tracer }) => ({ ...tracer, ...STREAKS[weapon] }));
   }
 
-  /** A tank blows up. */
-  wreck(tank: TankPose, { sounds, ears }: Hearing): void {
-    const place = above(tank);
+  /** A vehicle blows up. */
+  wreck(place: Position, { sounds, ears }: Hearing): void {
     for (const burst of explosionBursts({ place, normal: [0, 1, 0], surface: Surface.armour, material: null })) {
       this.#view.burst({ ...burst, count: burst.count * 2 });
     }
@@ -91,11 +133,19 @@ export class Spectacle {
   }
 
   #strike(impact: Impact, { sounds, ears }: Hearing): void {
-    if (ARSENAL[impact.weapon].blast !== null) {
-      for (const burst of explosionBursts(impact)) {
+    const { blast, fuseMetres } = ARSENAL[impact.weapon];
+    if (blast !== null) {
+      for (const burst of explosionBursts(impact, Math.max(1, blast.metres / SHELL_METRES))) {
         this.#view.burst(burst);
       }
       sounds?.explosion(impact.place, distance(impact.place, ears));
+      return;
+    }
+    if (fuseMetres > 0 && impact.surface !== Surface.block) {
+      for (const burst of flakBursts(impact.place)) {
+        this.#view.burst(burst);
+      }
+      sounds?.airBurst(impact.place, distance(impact.place, ears));
       return;
     }
     this.#view.burst(impactBurst(impact));
@@ -114,20 +164,54 @@ export class Spectacle {
     }
     for (const tank of tanks) {
       if (tank.health < SMOKING_HEALTH) {
-        for (const burst of burningPuffs(above(tank), tank.health === 0)) {
+        for (const burst of burningPuffs(aboveTank(tank), tank.health === 0)) {
           this.#view.burst(burst);
         }
       }
     }
   }
 
-  #engines(tanks: readonly TankPose[], seconds: number): RunningEngine[] {
-    return tanks
-      .filter(({ health, driverId }) => health > 0 && driverId !== null)
-      .map(({ id, place }) => {
-        const speed = distance(place, this.#places.get(id) ?? place) / Math.max(seconds, 1e-3);
-        return { id, place, effort: Math.min(1, speed / TANK_SPEED) };
-      });
+  #trail(planes: readonly PlanePose[]): void {
+    for (const plane of planes) {
+      if (plane.health < FULL_PLANE_HEALTH / 2 && !plane.isParked) {
+        for (const burst of falteringPuffs(plus(plane.place, turnedOut(plane, ENGINE)), plane.health === 0)) {
+          this.#view.burst(burst);
+        }
+      }
+    }
+  }
+
+  #engines({ tanks, planes }: Scenery, seconds: number): RunningEngine[] {
+    const speedOf = (place: Position, before: Position = place): number => {
+      return distance(place, before) / Math.max(seconds, 1e-3);
+    };
+    const driven = tanks.filter(({ health, driverId }) => health > 0 && driverId !== null);
+    const flown = planes.filter(({ isParked }) => !isParked);
+    return [
+      ...driven.map(({ id, place }) => {
+        const speed = speedOf(place, this.#before.tanks.find((tank) => tank.id === id)?.place);
+        return { name: `tank ${id}`, kind: VehicleKind.tank, place, effort: Math.min(1, speed / TANK_SPEED) };
+      }),
+      ...flown.map(({ id, place }) => {
+        const speed = speedOf(place, this.#before.planes.find((plane) => plane.id === id)?.place);
+        return { name: `plane ${id}`, kind: VehicleKind.plane, place, effort: Math.min(1, speed / PLANE_SPEED) };
+      }),
+    ];
+  }
+
+  /** Where a shot from anything but a tank's main gun is seen to come from. */
+  #muzzleOf(marksman: Marksman, { weapon, position, velocity }: Bullet, { planes }: Scenery): Position {
+    const plane = planeOf(marksman.id, planes);
+    if (plane !== null && weapon === Weapon.wingGuns) {
+      this.#wing = this.#wing === 1 ? -1 : 1;
+      const { aside, up, ahead } = WING_GUN;
+      return plus(plane.place, turnedOut(plane, [aside * this.#wing, up, -ahead]));
+    }
+    const { yaw, pitch } = lookAlong(velocity);
+    if (weapon === Weapon.flak) {
+      return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -FLAK_MUZZLE.below, -FLAK_MUZZLE.ahead]));
+    }
+    return weapon === Weapon.bomb ? position : muzzleOf(marksman, position, yaw, pitch);
   }
 }
 
@@ -145,7 +229,7 @@ function muzzleOf({ isOwn, isAiming }: Marksman, [x, y, z]: Position, yaw: numbe
   ];
 }
 
-function above({ place: [x, y, z] }: TankPose): Position {
+export function aboveTank({ place: [x, y, z] }: TankPose): Position {
   return [x, y + 2.2, z];
 }
 

@@ -1,17 +1,23 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
-import { FULL_TANK_HEALTH, Seat } from "@rookmarch/shared/vehicles/tank";
+import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
+import { Seat } from "@rookmarch/shared/vehicles/seats";
+import { FULL_TANK_HEALTH } from "@rookmarch/shared/vehicles/tank";
 import type { JSX } from "preact";
 
-import { type FeedEntry, HudNewsKind, type KillParty, type RecentNews } from "./hud-news.ts";
-import type { HudState, HudWeapon } from "./hud-state.ts";
-import { TANK_NAMES, TEAM_CLASSES } from "./team-names.ts";
+import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews } from "./hud-news.ts";
+import type { HudFlight, HudState, HudWeapon } from "./hud-state.ts";
+import { TEAM_CLASSES } from "./team-names.ts";
+import { boardingHint, vehicleName } from "./vehicle-names.ts";
 
 const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.rifle]: "Rifle",
   [Weapon.launcher]: "Rocket launcher",
   [Weapon.machineGun]: "Machine gun",
   [Weapon.cannon]: "Main gun",
+  [Weapon.wingGuns]: "Machine guns",
+  [Weapon.bomb]: "Bombs",
+  [Weapon.flak]: "Flak",
 };
 
 const DEEDS: Readonly<Record<KillMeans, string>> = {
@@ -19,15 +25,15 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.headshot]: "shot in the head",
   [KillMeans.blast]: "blew up",
   [KillMeans.crush]: "ran over",
+  [KillMeans.downed]: "shot down",
+  [KillMeans.crash]: "crashed",
 };
-
-const SEAT_NAMES: Readonly<Record<Seat, string>> = { [Seat.driver]: "drive", [Seat.gunner]: "man the machine gun" };
 
 /** Everything drawn over the picture while playing. */
 export function Hud({ state, news }: { state: HudState; news: RecentNews }): JSX.Element {
   const isAlive = state.respawnSeconds === null;
-  // A driver sees where the gun points, and aims with the crosshair through the sight as well.
-  const hasCrosshair = isAlive && (!state.isAiming || state.tank !== null);
+  // Only a rifle has sights of its own to aim with.
+  const hasCrosshair = isAlive && (!state.isAiming || state.vehicle !== null);
   return (
     <>
       {hasCrosshair && <div class="crosshair" />}
@@ -57,20 +63,46 @@ function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): stri
   return isKill ? `${kind} kill` : kind;
 }
 
-function Vitals({ state: { health, weapon, tank } }: { state: HudState }): JSX.Element {
+function Vitals({ state: { health, weapon, vehicle, flight } }: { state: HudState }): JSX.Element {
   return (
     <>
-      {tank !== null && (
-        <output class={tank.health <= FULL_TANK_HEALTH * 0.4 ? "tank low" : "tank"} aria-label="Tank">
-          <span class="bar" style={{ width: `${(tank.health / FULL_TANK_HEALTH) * 100}%` }} />
-          <span class="amount">Tank {tank.health}</span>
-        </output>
-      )}
+      {flight !== null && <Flight flight={flight} />}
+      {vehicle !== null && vehicle.health !== null && <VehicleHealth seat={vehicle.seat} health={vehicle.health} />}
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
         {health}
       </output>
       <span class="weapon">{WEAPON_NAMES[weapon.weapon]}</span>
       <Rounds weapon={weapon} />
+    </>
+  );
+}
+
+function VehicleHealth({ seat, health }: { seat: Seat; health: number }): JSX.Element {
+  const [name, full] = seat === Seat.pilot ? ["Plane", FULL_PLANE_HEALTH] : ["Tank", FULL_TANK_HEALTH];
+  const share = health / full;
+  return (
+    <output class={share <= 0.4 ? "tank low" : "tank"} aria-label={name}>
+      <span class="bar" style={{ width: `${share * 100}%` }} />
+      <span class="amount">
+        {name} {health}
+      </span>
+    </output>
+  );
+}
+
+function Flight({ flight: { speed, altitude, bombs, isTurningBack } }: { flight: HudFlight }): JSX.Element {
+  return (
+    <>
+      <p class="flight">
+        <output aria-label="Speed">{speed} km/h</output>
+        <output aria-label="Altitude">{altitude} m</output>
+        <output aria-label="Bombs">{bombs.isReloading ? "Loading bombs" : `Bombs ${bombs.rounds}`}</output>
+      </p>
+      {isTurningBack && (
+        <p class="warning" role="alert">
+          Turning back to the battle
+        </p>
+      )}
     </>
   );
 }
@@ -85,39 +117,64 @@ function Rounds({ weapon: { rounds, magazine, isReloading } }: { weapon: HudWeap
 }
 
 /** What the player could do now with a key that is easily forgotten. */
-function Hint({ state: { team, tank, seatInReach } }: { state: HudState }): JSX.Element | null {
-  if (tank !== null) {
-    const isDriving = tank.seat === Seat.driver;
-    return (
+function Hint({ state: { team, vehicle, flight, seatInReach } }: { state: HudState }): JSX.Element | null {
+  if (vehicle === null) {
+    return seatInReach === null ? null : (
       <p class="hint">
-        <kbd>E</kbd> Get out
-        {!tank.hasCompany && (
-          <>
-            {" "}
-            <kbd>{isDriving ? "2" : "1"}</kbd> {isDriving ? "Machine gun" : "Drive"}
-          </>
-        )}
+        <Key name="E" does={boardingHint(seatInReach, team)} />
       </p>
     );
   }
-  return seatInReach === null ? null : (
-    <p class="hint">
-      <kbd>E</kbd> Get into the {TANK_NAMES[team]} to {SEAT_NAMES[seatInReach]}
-    </p>
+  switch (vehicle.seat) {
+    case Seat.driver:
+    case Seat.gunner: {
+      const [key, does] = vehicle.seat === Seat.driver ? ["2", "Machine gun"] : ["1", "Drive"];
+      return (
+        <p class="hint">
+          <Key name="E" does="Get out" />
+          {!vehicle.hasCompany && <Key name={key} does={does} />}
+        </p>
+      );
+    }
+    case Seat.pilot:
+      return (
+        <p class="hint">
+          <Key name="Space" does="Drop a bomb" />
+          <Key name="W S" does="Faster, slower" />
+          {flight?.canBailOut === true && <Key name="E" does="Bail out" />}
+        </p>
+      );
+    case Seat.flak:
+      return (
+        <p class="hint">
+          <Key name="E" does="Leave the gun" />
+        </p>
+      );
+  }
+}
+
+function Key({ name, does }: { name: string; does: string }): JSX.Element {
+  return (
+    <span>
+      <kbd>{name}</kbd> {does}
+    </span>
   );
 }
 
 function Fallen({ seconds, feed }: { seconds: number; feed: readonly FeedEntry[] }): JSX.Element {
-  const last = feed.findLast((entry) => entry.kind === HudNewsKind.kill && entry.victim.isSelf);
+  const last = feed.filter((entry) => entry.kind === HudNewsKind.kill).findLast(({ victim }) => victim.isSelf);
   return (
     <div class="fallen">
-      <p>{last === undefined ? "You fell" : fateBy(last.killer)}</p>
+      <p>{last === undefined ? "You fell" : fateOf(last)}</p>
       <p class="countdown">Back in {seconds}</p>
     </div>
   );
 }
 
-function fateBy(killer: KillParty): string {
+function fateOf({ killer, means }: Kill): string {
+  if (means === KillMeans.crash) {
+    return "You crashed";
+  }
   return killer.isSelf ? "You blew yourself up" : `Killed by ${killer.name}`;
 }
 
@@ -126,11 +183,18 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
     return (
       <li>
         <Party party={entry.killer} self="You" /> destroyed a{" "}
-        <span class={TEAM_CLASSES[entry.team]}>{TANK_NAMES[entry.team]}</span>
+        <span class={TEAM_CLASSES[entry.team]}>{vehicleName(entry.vehicle, entry.team)}</span>
       </li>
     );
   }
   const { killer, victim, means } = entry;
+  if (means === KillMeans.crash) {
+    return (
+      <li>
+        <Party party={victim} self="You" /> {DEEDS[means]}
+      </li>
+    );
+  }
   const isOwnFault = killer.isSelf && victim.isSelf;
   return (
     <li>

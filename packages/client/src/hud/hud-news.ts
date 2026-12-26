@@ -1,5 +1,6 @@
 import type { HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
+import type { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { useReducer } from "preact/hooks";
 
 export const HudNewsKind = { hit: "hit", hurt: "hurt", kill: "kill", wreck: "wreck", left: "left" } as const;
@@ -7,8 +8,8 @@ export type HudNewsKind = (typeof HudNewsKind)[keyof typeof HudNewsKind];
 
 export type KillParty = { name: string; team: Team; isSelf: boolean };
 export type Kill = { killer: KillParty; victim: KillParty; means: KillMeans };
-/** `team` is whose tank it was. */
-export type Wreck = { killer: KillParty; team: Team };
+/** `team` is whose vehicle it was. */
+export type Wreck = { killer: KillParty; vehicle: VehicleKind; team: Team };
 
 /** Something that is shown for a moment. */
 export type HudNews =
@@ -28,7 +29,7 @@ export type FeedEntry = Extract<HudNews, Kill | Wreck>;
 export type RecentNews = {
   hit: Numbered<HitNews> | null;
   hurt: Numbered<{ angle: number }> | null;
-  /** Deaths and destroyed tanks, the newest last. */
+  /** Deaths and destroyed vehicles, the newest last. */
   feed: readonly Numbered<FeedEntry>[];
   count: number;
 };

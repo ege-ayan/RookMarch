@@ -9,6 +9,7 @@ import { MeshWorkers } from "./mesh-workers.ts";
 /** The world's blocks. Chunks appear one by one as their meshes are built. */
 export class ChunksView {
   readonly group = new Group();
+  readonly meshes: Mesh[] = [];
   readonly #workers = new MeshWorkers();
   readonly #material: Material;
   readonly #isComplete: Promise<void>;
@@ -26,11 +27,9 @@ export class ChunksView {
 
   dispose(): void {
     this.#workers.dispose();
-    this.group.traverse((object) => {
-      if (object instanceof Mesh && object.geometry instanceof BufferGeometry) {
-        object.geometry.dispose();
-      }
-    });
+    for (const { geometry } of this.meshes) {
+      geometry.dispose();
+    }
     this.#material.dispose();
   }
 
@@ -52,6 +51,7 @@ export class ChunksView {
           chunk.updateMatrix();
           chunk.matrixAutoUpdate = false;
           this.group.add(chunk);
+          this.meshes.push(chunk);
         }
         resolve();
       });

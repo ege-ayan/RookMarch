@@ -14,7 +14,7 @@ export const SHOULDER = { across: 4, up: 9 } as const;
 export const HIP_ACROSS = 1.5;
 
 /** The rigid parts a soldier is put together from. Weapons have voxels of their own size. */
-export type SoldierPart = "head" | "torso" | "arm" | "thigh" | "shin" | "rifle" | "launcher";
+export type SoldierPart = "head" | "torso" | "arm" | "thigh" | "shin" | "rifle" | "launcher" | "parachute";
 
 type Uniform = { jacket: string; trousers: string; webbing: string; boots: string; helmet: string };
 
@@ -24,6 +24,24 @@ const UNIFORMS: Readonly<Record<Team, Uniform>> = {
 };
 const SKIN = "#c99a74";
 const EYES = "#2a211b";
+
+const CANOPY = { light: "#d9d3bd", dark: "#bdb69c", line: "#8f8a78" } as const;
+
+/** Measured from between the shoulders. */
+const PARACHUTE: readonly ModelBox[] = [
+  { from: [-34, 66, -34], to: [34, 72, 34], color: CANOPY.dark },
+  { from: [-42, 58, -24], to: [42, 66, 24], color: CANOPY.light },
+  { from: [-24, 58, -42], to: [24, 66, 42], color: CANOPY.light },
+  { from: [-24, 72, -24], to: [24, 77, 24], color: CANOPY.light },
+  { from: [-10, 77, -10], to: [10, 79, 10], color: CANOPY.dark },
+  ...[-1, 1].flatMap((side): ModelBox[] => [
+    { from: [side * 3 - 0.4, 0, -0.4], to: [side * 3 + 0.4, 58, 0.4], color: CANOPY.line },
+    { from: [side * 24 - 0.4, 40, -0.4], to: [side * 24 + 0.4, 58, 0.4], color: CANOPY.line },
+    { from: [-0.4, 40, side * 24 - 0.4], to: [0.4, 58, side * 24 + 0.4], color: CANOPY.line },
+    { from: [Math.min(0, side * 24), 39.6, -0.4], to: [Math.max(0, side * 24), 40.4, 0.4], color: CANOPY.line },
+    { from: [-0.4, 39.6, Math.min(0, side * 24)], to: [0.4, 40.4, Math.max(0, side * 24)], color: CANOPY.line },
+  ]),
+];
 
 /** The American helmet is round; the German one reaches down over the ears and neck. */
 function helmetOf(team: Team, color: string): ModelBox[] {
@@ -67,5 +85,6 @@ export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly 
     ],
     rifle: RIFLE_MODEL,
     launcher: LAUNCHER_MODEL,
+    parachute: PARACHUTE,
   };
 }

@@ -2,7 +2,9 @@ import { Weapon } from "../combat/arsenal.ts";
 import type { FirearmState } from "../combat/firearm.ts";
 import type { Soldier } from "../combat/soldier.ts";
 import type { Actor, Ride } from "../vehicles/actor.ts";
-import { Seat, type TankState } from "../vehicles/tank.ts";
+import type { PlaneState } from "../vehicles/plane.ts";
+import { type Berth, Seat } from "../vehicles/seats.ts";
+import type { TankState } from "../vehicles/tank.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readExact, writeExact } from "./quantities.ts";
@@ -10,7 +12,7 @@ import { readExact, writeExact } from "./quantities.ts";
 /** An actor who drives, which takes the most room. */
 export const MOST_ACTOR_BYTES = 90;
 
-const Flag = { grounded: 1, crouched: 2, alive: 4, launcher: 8 } as const;
+const Flag = { grounded: 1, crouched: 2, alive: 4, launcher: 8, parachuting: 16 } as const;
 const ON_FOOT = 0xff;
 
 /** Writes what a player predicts, to the last bit, so that they go on from exactly there. */
@@ -20,7 +22,7 @@ export function writeActor(writer: ByteWriter, { soldier, ride }: Actor): void {
     writer.uint8(ON_FOOT);
     return;
   }
-  writer.uint8(ride.seat).uint8(ride.tankId);
+  writer.uint8(ride.seat).uint8(vehicleIdOf(ride));
   switch (ride.seat) {
     case Seat.driver:
       writeTank(writer, ride.tank);
@@ -28,6 +30,25 @@ export function writeActor(writer: ByteWriter, { soldier, ride }: Actor): void {
     case Seat.gunner:
       writeFirearm(writer, ride.machineGun);
       break;
+    case Seat.pilot:
+      writePlane(writer, ride.plane);
+      break;
+    case Seat.flak:
+      writeExact(writer, ride.place);
+      writeFirearm(writer, ride.gun);
+      break;
+  }
+}
+
+function vehicleIdOf(berth: Berth): number {
+  switch (berth.seat) {
+    case Seat.driver:
+    case Seat.gunner:
+      return berth.tankId;
+    case Seat.pilot:
+      return berth.planeId;
+    case Seat.flak:
+      return berth.flakId;
   }
 }
 
@@ -44,8 +65,12 @@ function readRide(reader: ByteReader): Ride | null {
       return { seat, tankId: reader.uint8(), tank: readTank(reader) };
     case Seat.gunner:
       return { seat, tankId: reader.uint8(), machineGun: readFirearm(reader) };
+    case Seat.pilot:
+      return { seat, planeId: reader.uint8(), plane: readPlane(reader) };
+    case Seat.flak:
+      return { seat, flakId: reader.uint8(), place: readExact(reader), gun: readFirearm(reader) };
     default:
-      throw new MalformedPacketError(`No tank has a seat ${seat}.`);
+      throw new MalformedPacketError(`No vehicle has a seat ${seat}.`);
   }
 }
 
@@ -57,7 +82,8 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): voi
       (body.isGrounded ? Flag.grounded : 0) |
         (body.isCrouched ? Flag.crouched : 0) |
         (isAlive ? Flag.alive : 0) |
-        (arms.held === Weapon.launcher ? Flag.launcher : 0),
+        (arms.held === Weapon.launcher ? Flag.launcher : 0) |
+        (body.isParachuting ? Flag.parachuting : 0),
     )
     .uint8(arms.drawTicks);
   writeFirearm(writer, arms.rifle);
@@ -69,7 +95,13 @@ function readSoldier(reader: ByteReader): Soldier {
   const flags = reader.uint8();
   const isSet = (flag: number): boolean => (flags & flag) !== 0;
   return {
-    body: { feet, velocity, isGrounded: isSet(Flag.grounded), isCrouched: isSet(Flag.crouched) },
+    body: {
+      feet,
+      velocity,
+      isGrounded: isSet(Flag.grounded),
+      isCrouched: isSet(Flag.crouched),
+      isParachuting: isSet(Flag.parachuting),
+    },
     arms: {
       held: isSet(Flag.launcher) ? Weapon.launcher : Weapon.rifle,
       drawTicks: reader.uint8(),
@@ -105,6 +137,29 @@ function readTank(reader: ByteReader): TankState {
     gunPitch: reader.float32(),
     isGrounded: reader.uint8() === 1,
     gun: readFirearm(reader),
+  };
+}
+
+function writePlane(writer: ByteWriter, plane: PlaneState): void {
+  writeExact(writer, plane.place);
+  for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb]) {
+    writer.float32(value);
+  }
+  writeFirearm(writer, plane.guns);
+  writeFirearm(writer, plane.bombs);
+}
+
+function readPlane(reader: ByteReader): PlaneState {
+  return {
+    place: readExact(reader),
+    yaw: reader.float32(),
+    pitch: reader.float32(),
+    roll: reader.float32(),
+    speed: reader.float32(),
+    turn: reader.float32(),
+    climb: reader.float32(),
+    guns: readFirearm(reader),
+    bombs: readFirearm(reader),
   };
 }
 

@@ -41,6 +41,7 @@ export class SoldierRig {
   readonly #torso = joint(this.#hips);
   readonly #head = joint(this.#torso, 0, TORSO_LENGTH);
   readonly #shoulders = joint(this.#torso, 0, SHOULDER.up);
+  readonly #harness = joint(this.#torso, 0, SHOULDER.up);
   readonly #rifle = joint(this.#shoulders, GRIP.across, GRIP.up, -GRIP.ahead);
   readonly #launcher = joint(this.#shoulders, LAUNCHER_GRIP.across, LAUNCHER_GRIP.up, -LAUNCHER_GRIP.ahead);
   readonly #arms = [joint(this.#shoulders, LEFT * SHOULDER.across), joint(this.#shoulders, RIGHT * SHOULDER.across)];
@@ -66,7 +67,7 @@ export class SoldierRig {
    * null `weapon`. The matrix is only lent.
    */
   pose(
-    { feet, yaw, pitch, isCrouched, isAiming }: PlayerPose,
+    { feet, yaw, pitch, isCrouched, isAiming, isAlive, isParachuting }: PlayerPose,
     weapon: HandWeapon | null,
     motion: Motion,
     place: (part: SoldierPart, at: Matrix4) => void,
@@ -89,6 +90,9 @@ export class SoldierRig {
       place("rifle", this.#rifle.matrixWorld);
     } else if (weapon === Weapon.launcher) {
       place("launcher", this.#launcher.matrixWorld);
+    }
+    if (isParachuting && isAlive) {
+      place("parachute", this.#harness.matrixWorld);
     }
     for (const shoulder of this.#arms) {
       place("arm", shoulder.matrixWorld);

@@ -1,58 +1,53 @@
 import { firstBodyPart } from "@rookmarch/shared/combat/hit-boxes";
+import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { firstArmour } from "@rookmarch/shared/vehicles/armour";
 import type { Material } from "@rookmarch/shared/world/material";
-import { type BlockHit, firstBlock, placeBetween } from "@rookmarch/shared/world/raycast";
+import { type BlockHit, placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-export const Surface = { block: 0, body: 1, armour: 2 } as const;
+import { planeOf, type Scenery } from "./scenery.ts";
+
+/** `air` is where a shell bursts that has met nothing. */
+export const Surface = { block: 0, body: 1, armour: 2, air: 3 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 
 /** What a line meets first. `material` is null for what is not a block. */
 export type Met = { place: Position; normal: Position; surface: Surface; material: Material | null };
 
-/** Everyone and everything that is shown. */
-export type Scenery = { poses: readonly PlayerPose[]; tanks: readonly TankPose[] };
+/** A straight way between two places. `fuse` is how near to an aircraft it already ends, in metres. */
+export type Way = { from: Position; to: Position; fuse?: number };
 
-/** The tank that a player sits in, or null. */
-export function tankOf(playerId: number, tanks: readonly TankPose[]): TankPose | null {
-  return tanks.find(({ driverId, gunnerId }) => driverId === playerId || gunnerId === playerId) ?? null;
+type Meeting = { share: number; surface: Surface };
+
+/** The first thing on a way, as it is shown. The viewer meets neither themselves nor what they sit in. */
+export function firstMet(world: VoxelWorld, scenery: Scenery, viewerId: number, way: Way): Met | null {
+  const block = firstObstacle(world, way.from, way.to);
+  const meetings = metAmong(scenery, viewerId, way);
+  if (block !== null) {
+    meetings.push({ share: block.share, surface: Surface.block });
+  }
+  const [first] = meetings.toSorted((one, other) => one.share - other.share);
+  return first === undefined ? null : metAt(first, block, way);
 }
 
-/** The first thing on the way between two places, as it is shown. The viewer meets neither themselves nor their tank. */
-export function firstMet(
-  world: VoxelWorld,
-  { poses, tanks }: Scenery,
-  viewerId: number,
-  [from, to]: readonly [Position, Position],
-): Met | null {
-  const block = firstBlock(world, from, to);
-  let first: { share: number; surface: Surface } | null =
-    block === null ? null : { share: block.share, surface: Surface.block };
-  const isFirst = (share: number): boolean => first === null || share < first.share;
-  for (const pose of poses) {
-    const hit = pose.isAlive && pose.id !== viewerId ? firstBodyPart(pose, from, to) : null;
-    if (hit !== null && isFirst(hit.share)) {
-      first = { share: hit.share, surface: Surface.body };
-    }
-  }
-  const own = tankOf(viewerId, tanks);
-  for (const tank of tanks) {
-    const hit = tank.id === own?.id ? null : firstArmour(tank, from, to);
-    if (hit !== null && isFirst(hit.share)) {
-      first = { share: hit.share, surface: Surface.armour };
-    }
-  }
-  return first === null ? null : metAt(first, block, from, to);
+function metAmong({ poses, tanks, planes }: Scenery, viewerId: number, { from, to, fuse }: Way): Meeting[] {
+  const bodies = poses
+    .filter(({ isAlive, id }) => isAlive && id !== viewerId && planeOf(id, planes) === null)
+    .map((pose) => ({ share: firstBodyPart(pose, from, to)?.share, surface: Surface.body }));
+  const hulls = tanks
+    .filter(({ driverId, gunnerId }) => driverId !== viewerId && gunnerId !== viewerId)
+    .map((tank) => ({ share: firstArmour(tank, from, to)?.share, surface: Surface.armour }));
+  const airframes = planes
+    .filter(({ pilotId }) => pilotId !== viewerId)
+    .map((plane) => ({ share: firstAirframe(plane, from, to, fuse) ?? undefined, surface: Surface.armour }));
+  return [...bodies, ...hulls, ...airframes].flatMap(({ share, surface }) =>
+    share === undefined ? [] : [{ share, surface }],
+  );
 }
 
-function metAt(
-  { share, surface }: { share: number; surface: Surface },
-  block: BlockHit | null,
-  from: Position,
-  to: Position,
-): Met {
+function metAt({ share, surface }: Meeting, block: BlockHit | null, { from, to }: Way): Met {
   const place = placeBetween(from, to, share);
   if (surface === Surface.block && block !== null) {
     return { place, normal: block.normal, surface, material: block.material };

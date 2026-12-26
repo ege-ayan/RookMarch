@@ -136,6 +136,13 @@ export class Controls {
     this.#pressed.clear();
   }
 
+  /** Looks that way from now on. */
+  face(yaw: number, pitch: number): void {
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.#recovery = 0;
+  }
+
   /** Throws the view up and aside, in radians. */
   kick(up: number, aside: number): void {
     this.yaw += aside;

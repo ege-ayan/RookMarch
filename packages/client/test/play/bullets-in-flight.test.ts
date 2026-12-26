@@ -1,6 +1,6 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
-import type { PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { BulletsInFlight } from "#/play/bullets-in-flight.ts";
 import { Surface } from "#/play/first-met.ts";
+import { NOTHING_SHOWN } from "#/play/scenery.ts";
 
 const world = new VoxelWorld();
 world.fill({ from: [100, 0, 0], to: [102, 40, 100] }, Material.brick);
@@ -22,13 +23,14 @@ const enemy: PlayerPose = {
   isAiming: false,
   isAlive: true,
   hasLauncher: false,
+  isParachuting: false,
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */
-function fireAt(poses: readonly PlayerPose[], tanks: readonly TankPose[] = []) {
+function fireAt(poses: readonly PlayerPose[], tanks: readonly TankPose[] = [], planes: readonly PlanePose[] = []) {
   const bullets = new BulletsInFlight(world);
   bullets.add(1, bulletTowards(Weapon.rifle, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
-  return Array.from({ length: 72 }, () => bullets.advance(1 / 144, { poses, tanks })).flat();
+  return Array.from({ length: 72 }, () => bullets.advance(1 / 144, { poses, tanks, planes, flaks: [] })).flat();
 }
 
 describe("bullets in flight", () => {
@@ -51,10 +53,24 @@ describe("bullets in flight", () => {
     expect(fireAt([], [{ ...tank, gunnerId: 1 }])).toMatchObject([{ surface: Surface.block }]);
   });
 
+  it("strike aircraft, but not the one that they are fired from", () => {
+    const attitude = { yaw: 0, pitch: 0, roll: 0 };
+    const plane = { ...attitude, id: 1, place: [30, 6, 20], health: 400, pilotId: 2, isParked: false } as const;
+    expect(fireAt([], [], [plane])).toMatchObject([{ surface: Surface.armour }]);
+    expect(fireAt([], [], [{ ...plane, pilotId: 1 }])).toMatchObject([{ surface: Surface.block }]);
+  });
+
+  it("burst in the air at the end of their way, if they are flak shells", () => {
+    const bullets = new BulletsInFlight(world);
+    bullets.add(1, bulletTowards(Weapon.flak, [10, 6, 20], east, 1), [10, 6, 20]);
+    const impacts = Array.from({ length: 100 }, () => bullets.advance(1 / 60, NOTHING_SHOWN)).flat();
+    expect(impacts).toMatchObject([{ surface: Surface.air }]);
+  });
+
   it("are seen to leave from the muzzle", () => {
     const bullets = new BulletsInFlight(world);
     bullets.add(1, bulletTowards(Weapon.rifle, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
-    bullets.advance(1.001 / 60, { poses: [], tanks: [] });
+    bullets.advance(1.001 / 60, NOTHING_SHOWN);
     const [tracer] = bullets.tracers();
     expect(tracer?.place[2]).toBeCloseTo(20.2, 1);
     expect(tracer?.yaw).toBeCloseTo(east, 5);

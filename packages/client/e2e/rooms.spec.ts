@@ -132,6 +132,26 @@ test("a player takes up the launcher, then drives a tank and mans its machine gu
   await expect(rounds).toHaveText("1/1");
 });
 
+test("a player takes off in a plane, drops a bomb and bails out", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await takeControl(page);
+
+  // The plane stands beside the start, to the right.
+  await page.keyboard.down("KeyD");
+  await expect(page.getByText("Take off in the Mustang")).toBeVisible();
+  await page.keyboard.up("KeyD");
+  await page.keyboard.press("KeyE");
+  await expect(page.getByText("Plane 400")).toBeVisible();
+  await expect(page.getByLabel("Altitude")).toHaveText(/^4\d m$/);
+  await page.keyboard.press("Space");
+  await expect(page.getByLabel("Bombs")).toHaveText("Bombs 1");
+
+  await page.keyboard.press("KeyE");
+  await expect(page.getByLabel("Altitude")).toBeHidden();
+  await expect(page.getByLabel("Health")).toHaveText("100");
+});
+
 test("friends see each other's names on the map", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
   await host.getByRole("button", { name: "Create room" }).click();

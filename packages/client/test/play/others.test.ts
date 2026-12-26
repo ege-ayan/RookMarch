@@ -1,4 +1,4 @@
-import type { PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { describe, expect, it } from "vitest";
 
@@ -16,14 +16,23 @@ function pose(x: number, yaw = 0): PlayerPose {
     isAiming: false,
     isAlive: true,
     hasLauncher: false,
+    isParachuting: false,
   };
 }
 
 /** Others that were heard of every other tick, each time 40 ms after it, for 20 ticks. */
-function heard(poseAt: (tick: number) => PlayerPose[], tanksAt: (tick: number) => TankPose[] = () => []): Others {
+function heard(
+  poseAt: (tick: number) => PlayerPose[],
+  tanksAt: (tick: number) => TankPose[] = () => [],
+  planesAt: (tick: number) => PlanePose[] = () => [],
+): Others {
   const others = new Others();
   for (let tick = 0; tick <= 20; tick += 2) {
-    others.heard(tick, { poses: poseAt(tick), tanks: tanksAt(tick) }, tick * TICK_MS + 40);
+    others.heard(
+      tick,
+      { poses: poseAt(tick), tanks: tanksAt(tick), planes: planesAt(tick), flaks: [] },
+      tick * TICK_MS + 40,
+    );
   }
   return others;
 }
@@ -60,6 +69,20 @@ describe("the other players", () => {
       (tick) => [tankAt(tick < 14 ? 0 : 50)],
     );
     expect(renewed.at(19 * TICK_MS + 40).tanks[0]?.place[0]).toBe(50);
+  });
+
+  it("fly smoothly, but are in the air at once when they take off", () => {
+    const planeAt = (tick: number): PlanePose => {
+      const isParked = tick < 14;
+      const place = isParked ? ([0, 6, 5] as const) : ([tick * 0.8, 50, 5] as const);
+      return { id: 0, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: isParked ? null : 3, isParked };
+    };
+    const others = new Others();
+    const none = () => [];
+    const takingOff = heard(none, none, (tick) => [planeAt(tick)]);
+    expect(others.at(0).planes).toEqual([]);
+    expect(takingOff.at(19 * TICK_MS + 40).planes[0]?.place[1]).toBe(50);
+    expect(takingOff.at(21 * TICK_MS + 40).planes[0]?.place[0]).toBeCloseTo(15 * 0.8, 5);
   });
 
   it("disappear once they have left", () => {

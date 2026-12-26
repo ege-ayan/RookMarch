@@ -47,9 +47,13 @@ export function bulletTowards(weapon: Weapon, from: Position, yaw: number, pitch
   return bulletAlong(weapon, from, directionOf(yaw, pitch));
 }
 
-/** `direction` is one metre long. */
-export function bulletAlong(weapon: Weapon, from: Position, [x, y, z]: Position): Bullet {
-  const speed = ARSENAL[weapon].muzzleSpeed;
+/** `direction` is one metre long. `speed` is in metres per second, for what does not leave a muzzle. */
+export function bulletAlong(
+  weapon: Weapon,
+  from: Position,
+  [x, y, z]: Position,
+  speed: number = ARSENAL[weapon].muzzleSpeed,
+): Bullet {
   return { weapon, position: from, velocity: [x * speed, y * speed, z * speed] };
 }
 

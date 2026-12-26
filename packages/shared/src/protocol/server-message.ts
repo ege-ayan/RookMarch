@@ -2,6 +2,7 @@ import { Weapon } from "../combat/arsenal.ts";
 import type { Position } from "../movement/collision.ts";
 import { Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
+import { VehicleKind } from "../vehicles/seats.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { MOST_ACTOR_BYTES, readActor, writeActor } from "./own-state.ts";
@@ -9,11 +10,11 @@ import {
   PLAYER_POSE_BYTES,
   type PlayerPose,
   readPlayerPose,
-  readTankPose,
-  TANK_POSE_BYTES,
-  type TankPose,
+  readVehicles,
+  type VehiclePoses,
+  vehiclesBytes,
   writePlayerPose,
-  writeTankPose,
+  writeVehicles,
 } from "./poses.ts";
 import { readAngle, readExact, readPlace, writeAngle, writeExact, writePlace } from "./quantities.ts";
 
@@ -44,21 +45,25 @@ export type ShotNews = {
   from: Position;
   yaw: number;
   pitch: number;
+  /** Metres per second. */
+  speed: number;
 };
 
+/** `armour` is any part of a tank or an aircraft. */
 export const HitPart = { body: 0, head: 1, armour: 2 } as const;
 export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 
-/** The receiver has hit someone, or a tank. `isKill` is true for the last hit that either could take. */
+/** The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. */
 export type HitNews = { part: HitPart; isKill: boolean };
 
-export const KillMeans = { shot: 0, headshot: 1, blast: 2, crush: 3 } as const;
+/** `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. */
+export const KillMeans = { shot: 0, headshot: 1, blast: 2, crush: 3, downed: 4, crash: 5 } as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 
 export type KillNews = { killerId: number; victimId: number; means: KillMeans };
 
-/** A tank has been destroyed. */
-export type WreckNews = { killerId: number; tankId: number };
+/** A tank or an aircraft has been destroyed. */
+export type WreckNews = { killerId: number; kind: VehicleKind; vehicleId: number };
 
 /** The match at one tick, as one player is told it. */
 export type Snapshot = {
@@ -70,8 +75,8 @@ export type Snapshot = {
   /** Ticks until the receiver is back in the match, 0 while they live. */
   respawnTicks: number;
   others: PlayerPose[];
-  /** All tanks and their wrecks, the receiver's own too. */
-  tanks: TankPose[];
+  /** All of them and the wrecks of tanks, the receiver's own too. */
+  vehicles: VehiclePoses;
 };
 
 export type ServerMessage =
@@ -92,6 +97,10 @@ export type ServerMessage =
 const WEAPONS: readonly Weapon[] = Object.values(Weapon);
 const HIT_PARTS: readonly HitPart[] = Object.values(HitPart);
 const KILL_MEANS: readonly KillMeans[] = Object.values(KillMeans);
+const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
+
+/** Speeds are told to a fiftieth of a metre per second. */
+const SPEED_STEPS = 50;
 
 const SNAPSHOT_BYTES = 14 + MOST_ACTOR_BYTES;
 
@@ -116,27 +125,24 @@ export function encodePong(sentAt: number, tick: number): Uint8Array<ArrayBuffer
 }
 
 export function encodeSnapshot(snapshot: Snapshot): Uint8Array<ArrayBuffer> {
-  const { tick, lastCommand, self, health, respawnTicks, others, tanks } = snapshot;
-  const size = SNAPSHOT_BYTES + others.length * PLAYER_POSE_BYTES + tanks.length * TANK_POSE_BYTES;
+  const { tick, lastCommand, self, health, respawnTicks, others, vehicles } = snapshot;
+  const size = SNAPSHOT_BYTES + others.length * PLAYER_POSE_BYTES + vehiclesBytes(vehicles);
   const writer = new ByteWriter(size).uint8(ServerMessageType.snapshot).uint32(tick).uint32(lastCommand);
   writeActor(writer, self);
   writer.uint8(health).uint16(respawnTicks).uint8(others.length);
   for (const pose of others) {
     writePlayerPose(writer, pose);
   }
-  writer.uint8(tanks.length);
-  for (const pose of tanks) {
-    writeTankPose(writer, pose);
-  }
+  writeVehicles(writer, vehicles);
   return writer.finish();
 }
 
-export function encodeShot({ tick, shooterId, weapon, from, yaw, pitch }: ShotNews): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(17).uint8(ServerMessageType.shot).uint32(tick).uint8(shooterId).uint8(weapon);
+export function encodeShot({ tick, shooterId, weapon, from, yaw, pitch, speed }: ShotNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(19).uint8(ServerMessageType.shot).uint32(tick).uint8(shooterId).uint8(weapon);
   writePlace(writer, from);
   writeAngle(writer, yaw);
   writeAngle(writer, pitch);
-  return writer.finish();
+  return writer.uint16(Math.round(speed * SPEED_STEPS)).finish();
 }
 
 export function encodeHit({ part, isKill }: HitNews): Uint8Array<ArrayBuffer> {
@@ -157,8 +163,8 @@ export function encodeKill({ killerId, victimId, means }: KillNews): Uint8Array<
   return new ByteWriter(4).uint8(ServerMessageType.kill).uint8(killerId).uint8(victimId).uint8(means).finish();
 }
 
-export function encodeWreck({ killerId, tankId }: WreckNews): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(3).uint8(ServerMessageType.wreck).uint8(killerId).uint8(tankId).finish();
+export function encodeWreck({ killerId, kind, vehicleId }: WreckNews): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(4).uint8(ServerMessageType.wreck).uint8(killerId).uint8(kind).uint8(vehicleId).finish();
 }
 
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
@@ -206,7 +212,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         health: reader.uint8(),
         respawnTicks: reader.uint16(),
         others: Array.from({ length: reader.uint8() }, () => readPlayerPose(reader)),
-        tanks: Array.from({ length: reader.uint8() }, () => readTankPose(reader)),
+        vehicles: readVehicles(reader),
       };
     case ServerMessageType.shot:
       return {
@@ -217,6 +223,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         from: readPlace(reader),
         yaw: readAngle(reader),
         pitch: readAngle(reader),
+        speed: reader.uint16() / SPEED_STEPS,
       };
     case ServerMessageType.hit:
       return { type, part: readMember(reader, HIT_PARTS), isKill: reader.uint8() === 1 };
@@ -230,7 +237,12 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         means: readMember(reader, KILL_MEANS),
       };
     case ServerMessageType.wreck:
-      return { type, killerId: reader.uint8(), tankId: reader.uint8() };
+      return {
+        type,
+        killerId: reader.uint8(),
+        kind: readMember(reader, VEHICLE_KINDS),
+        vehicleId: reader.uint8(),
+      };
     case ServerMessageType.spawn:
       return { type, yaw: readAngle(reader) };
     default:

@@ -2,6 +2,7 @@ import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { Seat } from "@rookmarch/shared/vehicles/seats";
 
 const PING_INTERVAL_MS = 500;
 
@@ -23,6 +24,7 @@ export class FakePlayer {
   #startedAt = 0;
   #lastSnapshotAt: number | null = null;
   #shownTick = 0;
+  #isFlying = false;
 
   private constructor(socket: WebSocket, seed: number) {
     this.#socket = socket;
@@ -78,6 +80,7 @@ export class FakePlayer {
         this.roundTrips.push(now - message.sentAt);
         return false;
       case ServerMessageType.snapshot:
+        this.#isFlying = message.self.ride?.seat === Seat.pilot;
         if (this.#lastSnapshotAt !== null) {
           this.snapshotGaps.push(now - this.#lastSnapshotAt);
         }
@@ -119,6 +122,14 @@ export class FakePlayer {
   }
 
   #inputAt(seconds: number): PlayerInput {
+    const input = this.#inputOnTheGround(seconds);
+    // Pilots stay in the air, and shoot longer.
+    return this.#isFlying
+      ? { ...input, yaw: seconds * 0.2, pitch: 0.1, use: false, fire: (seconds + this.#seed) % 3 < 1 }
+      : input;
+  }
+
+  #inputOnTheGround(seconds: number): PlayerInput {
     return {
       forward: 1,
       right: Math.round(Math.sin(seconds + this.#seed)),
@@ -130,7 +141,7 @@ export class FakePlayer {
       fire: (seconds + this.#seed) % 3 < 0.1,
       aim: false,
       reload: false,
-      // Gets into a tank that happens to be near, and out of it again.
+      // Gets into a vehicle that happens to be near, and out of it again.
       use: (seconds + this.#seed) % 12 < 0.1,
       slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,
     };

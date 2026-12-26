@@ -1,4 +1,5 @@
-import { type Bullet, firedBullet } from "@rookmarch/shared/combat/bullet";
+import type { Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
@@ -6,19 +7,26 @@ import type { PlayerCommand, PlayerInput } from "@rookmarch/shared/movement/play
 import { asSent } from "@rookmarch/shared/protocol/quantities";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
-import { Seat, type TankState } from "@rookmarch/shared/vehicles/tank";
-import { firedByGunner, firedShell } from "@rookmarch/shared/vehicles/tank-fire";
+import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
+import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { Seat } from "@rookmarch/shared/vehicles/seats";
+import type { TankState } from "@rookmarch/shared/vehicles/tank";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
+import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { agree, isSameRole } from "./agreement.ts";
+import { planeOnWay, tankOnWay } from "./others.ts";
 import { OwnEyes } from "./own-eyes.ts";
-import { OwnTank } from "./own-tank.ts";
+import { OwnVehicle, type Travel } from "./own-vehicle.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** After a longer pause, such as a hidden tab, the player goes on from where they stood. */
 const MAX_FRAME_SECONDS = 0.1;
+
+const BY_ROAD: Travel<Aimed> = { onWay: tankOnWay, easedMetres: 4 };
+const BY_AIR: Travel<Airborne> = { onWay: planeOnWay, easedMetres: 15 };
 
 type Prediction = { command: PlayerCommand; actor: Actor };
 
@@ -26,11 +34,11 @@ type Prediction = { command: PlayerCommand; actor: Actor };
 export type Turn = { commands: PlayerCommand[]; bullets: Bullet[] };
 
 /**
- * The player at this computer. Moves at once by their own commands, on foot or at the wheel, as the
+ * The player at this computer. Moves at once by their own commands, on foot or in a vehicle, as the
  * server will by the same ones, and is seen from smoothly in between.
  */
 export class LocalPlayer {
-  /** The room that tanks take up, by the newest word of the server. */
+  /** The room that vehicles take up, by the newest word of the server. */
   hulls: readonly Hull[] = [];
   readonly #world: VoxelWorld;
   readonly #id: number;
@@ -42,7 +50,9 @@ export class LocalPlayer {
   #remainder = 0;
   readonly #eyes: OwnEyes;
   /** Null while the player does not drive. */
-  #tank: OwnTank | null = null;
+  #tank: OwnVehicle<Aimed> | null = null;
+  /** Null while the player does not fly. */
+  #plane: OwnVehicle<Airborne> | null = null;
   #corrections = 0;
 
   constructor(world: VoxelWorld, id: number, feet: Position) {
@@ -75,18 +85,26 @@ export class LocalPlayer {
       const last = this.#predictions.at(-1)?.command.sequence ?? this.#confirmed.sequence;
       const command = { sequence: last + 1, input: sent };
       turn.commands.push(command);
-      if (this.#tick(command)) {
-        turn.bullets.push(...this.#fired(command, seat));
+      for (const weapon of this.#tick(command)) {
+        const bullet = firedWith(weapon, this.#id, this.actor, command, seat);
+        if (bullet !== null) {
+          turn.bullets.push(bullet);
+        }
       }
     }
     this.#eyes.ease(seconds);
     this.#tank?.ease(seconds);
+    this.#plane?.ease(seconds);
     return turn;
   }
 
   /** Takes the server's word for how the player was after command `sequence`. */
   reconcile(sequence: number, actor: Actor): void {
-    const seen = { eyes: this.eyes(), tank: this.#tank === null ? null : this.tank() };
+    const seen: Seen = {
+      eyes: this.eyes(),
+      tank: this.#tank === null ? null : this.tank(),
+      plane: this.#plane === null ? null : this.plane(),
+    };
     const answered = this.#predictions.findLast(({ command }) => command.sequence === sequence);
     const predicted = answered?.actor ?? this.#confirmed.actor;
     this.#confirmed = { sequence, actor };
@@ -108,39 +126,35 @@ export class LocalPlayer {
     return tank === null ? null : (this.#tank?.at(tank, this.#share) ?? tank);
   }
 
+  /** The aircraft that the player flies at this very moment, null while they do not. */
+  plane(): Airborne | null {
+    const plane = planeOf(this.actor);
+    return plane === null ? null : (this.#plane?.at(plane, this.#share) ?? plane);
+  }
+
   /** How much of the current tick has passed. */
   get #share(): number {
     return this.#remainder / TICK_SECONDS;
   }
 
-  /** True when the player fired. */
-  #tick(command: PlayerCommand): boolean {
+  /** Returns what the player fired. */
+  #tick(command: PlayerCommand): readonly Weapon[] {
     const before = this.actor;
-    const { actor, hasFired } = stepActor(this.#world, before, command.input, this.hulls);
+    const { actor, fired } = stepActor(this.#world, before, command.input, this.hulls);
     this.#predictions.push({ command, actor });
     this.#eyes.tick(before.soldier, actor.soldier);
-    const tank = tankOf(before);
+    const [tank, plane] = [tankOf(before), planeOf(before)];
     if (tank !== null) {
       this.#tank?.tick(tank);
     }
-    return hasFired;
-  }
-
-  #fired(command: PlayerCommand, seat: Aimed | null): Bullet[] {
-    const { soldier, ride } = this.actor;
-    if (ride === null) {
-      return [firedBullet(this.#id, soldier, command)];
+    if (plane !== null) {
+      this.#plane?.tick(plane);
     }
-    switch (ride.seat) {
-      case Seat.driver:
-        return [firedShell(ride.tank)];
-      case Seat.gunner:
-        return seat === null ? [] : [firedByGunner(this.#id, seat, command)];
-    }
+    return fired;
   }
 
   /** Predicts the unanswered commands again from what the server said. `seen` is how all this was shown so far. */
-  #replay(seen: { eyes: Position; tank: Aimed | null }): void {
+  #replay(seen: Seen): void {
     let { actor } = this.#confirmed;
     let before = actor;
     this.#predictions = this.#predictions.map(({ command }) => {
@@ -149,16 +163,36 @@ export class LocalPlayer {
       return { command, actor };
     });
     this.#eyes.correct(seen.eyes, before.soldier, actor.soldier, this.#share);
-    const [tankBefore, tank] = [tankOf(before), tankOf(actor)];
-    if (tankBefore === null || tank === null) {
-      this.#tank = null;
-      return;
-    }
-    this.#tank ??= new OwnTank(tankBefore);
-    this.#tank.correct(seen.tank ?? tank, tankBefore, tank, this.#share);
+    this.#tank = corrected(this.#tank, BY_ROAD, seen.tank, [tankOf(before), tankOf(actor)], this.#share);
+    this.#plane = corrected(this.#plane, BY_AIR, seen.plane, [planeOf(before), planeOf(actor)], this.#share);
   }
+}
+
+/** How everything was shown before the server's word arrived. */
+type Seen = { eyes: Position; tank: Aimed | null; plane: Airborne | null };
+
+/** `states` are how the vehicle was a tick ago and is now. Both are null when the player is not in one. */
+function corrected<Shown extends { place: Position; yaw: number }>(
+  own: OwnVehicle<Shown> | null,
+  travel: Travel<Shown>,
+  seen: Shown | null,
+  [before, now]: readonly [Shown | null, Shown | null],
+  share: number,
+): OwnVehicle<Shown> | null {
+  if (before === null || now === null) {
+    return null;
+  }
+  if (own === null || seen === null) {
+    return new OwnVehicle(travel, before);
+  }
+  own.correct(seen, before, now, share);
+  return own;
 }
 
 function tankOf({ ride }: Actor): TankState | null {
   return ride?.seat === Seat.driver ? ride.tank : null;
+}
+
+function planeOf({ ride }: Actor): PlaneState | null {
+  return ride?.seat === Seat.pilot ? ride.plane : null;
 }
