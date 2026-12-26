@@ -1,37 +1,62 @@
-import { VILLAGE_SPAWN_YAW, villageSpawn } from "@rookmarch/shared/maps/village";
-import type { PlayerCommand } from "@rookmarch/shared/movement/player";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
-import { type ClientMessage, ClientMessageType, decodeClientMessage } from "@rookmarch/shared/protocol/client-message";
+import {
+  type ClientMessage,
+  ClientMessageType,
+  decodeClientMessage,
+  type PlayedCommands,
+} from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
+  encodeHit,
+  encodeHurt,
+  encodeKill,
   encodePong,
   encodeRoster,
+  encodeShot,
   encodeSnapshot,
+  encodeSpawn,
   encodeWelcome,
-  type PlayerPose,
 } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import { Pawn } from "./pawn.ts";
+import { Battle } from "./battle.ts";
+import type { Fighter } from "./fighter.ts";
+
+type Packet = Uint8Array<ArrayBuffer>;
 
 /** One player's line to the match, whatever carries it. */
 export type Connection = {
-  send(packet: Uint8Array<ArrayBuffer>): void;
+  send(packet: Packet): void;
   close(code: CloseCode): void;
 };
 
-type Player = { id: number; name: string; pawn: Pawn };
+type Player = { name: string; fighter: Fighter };
 
 /** One match and the players in it. Knows nothing of the platform it runs on. */
 export class MatchRoom {
-  readonly #world: VoxelWorld;
+  readonly #battle: Battle;
   readonly #players = new Map<Connection, Player>();
-  #tick = 0;
 
   constructor(world: VoxelWorld) {
-    this.#world = world;
+    this.#battle = new Battle(world, {
+      fired: (shot) => {
+        this.#sendTo((id) => id !== shot.shooterId, encodeShot(shot));
+      },
+      hit: (shooterId, news) => {
+        this.#sendTo((id) => id === shooterId, encodeHit(news));
+      },
+      hurt: (victimId, from) => {
+        this.#sendTo((id) => id === victimId, encodeHurt(from));
+      },
+      killed: (news) => {
+        this.#sendTo(() => true, encodeKill(news));
+      },
+      respawned: (playerId, { yaw }) => {
+        this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
+      },
+    });
   }
 
   get playerCount(): number {
@@ -40,11 +65,8 @@ export class MatchRoom {
 
   /** Runs one tick. Call it `TICKS_PER_SECOND` times a second. */
   step(): void {
-    this.#tick += 1;
-    for (const { pawn } of this.#players.values()) {
-      pawn.step(this.#world);
-    }
-    if (this.#tick % TICKS_PER_SNAPSHOT === 0) {
+    this.#battle.step();
+    if (this.#battle.tick % TICKS_PER_SNAPSHOT === 0) {
       this.#sendSnapshots();
     }
   }
@@ -63,7 +85,10 @@ export class MatchRoom {
 
   /** Safe to call for a connection that never joined or has already left. */
   leave(connection: Connection): void {
-    if (this.#players.delete(connection)) {
+    const player = this.#players.get(connection);
+    if (player !== undefined) {
+      this.#players.delete(connection);
+      this.#battle.discharge(player.fighter.id);
       this.#sendRoster();
     }
   }
@@ -77,10 +102,10 @@ export class MatchRoom {
         this.#dismiss(connection, CloseCode.outdatedClient);
         break;
       case ClientMessageType.ping:
-        connection.send(encodePong(message.sentAt, this.#tick));
+        connection.send(encodePong(message.sentAt, this.#battle.tick));
         break;
       case ClientMessageType.commands:
-        this.#queue(connection, message.commands);
+        this.#queue(connection, message);
         break;
     }
   }
@@ -95,16 +120,15 @@ export class MatchRoom {
       this.#dismiss(connection, CloseCode.roomFull);
       return;
     }
-    const id = this.#freeId();
-    const feet = villageSpawn(id);
-    this.#players.set(connection, { id, name, pawn: new Pawn(feet, VILLAGE_SPAWN_YAW) });
-    connection.send(encodeWelcome({ playerId: id, tick: this.#tick, feet, yaw: VILLAGE_SPAWN_YAW }));
+    const { fighter, spawn } = this.#battle.enlist(this.#freeId());
+    this.#players.set(connection, { name, fighter });
+    connection.send(encodeWelcome({ playerId: fighter.id, tick: this.#battle.tick, ...spawn }));
     this.#sendRoster();
   }
 
-  #queue(connection: Connection, commands: readonly PlayerCommand[]): void {
+  #queue(connection: Connection, commands: PlayedCommands): void {
     const player = this.#players.get(connection);
-    if (player === undefined || !player.pawn.queue(commands)) {
+    if (player === undefined || !player.fighter.pawn.queue(commands)) {
       this.#dismiss(connection, CloseCode.malformedPacket);
     }
   }
@@ -115,7 +139,7 @@ export class MatchRoom {
   }
 
   #freeId(): number {
-    const taken = new Set(Array.from(this.#players.values(), (player) => player.id));
+    const taken = new Set(Array.from(this.#players.values(), ({ fighter }) => fighter.id));
     let id = 0;
     while (taken.has(id)) {
       id += 1;
@@ -123,22 +147,27 @@ export class MatchRoom {
     return id;
   }
 
+  #sendTo(isMeant: (playerId: number) => boolean, packet: Packet): void {
+    for (const [connection, { fighter }] of this.#players) {
+      if (isMeant(fighter.id)) {
+        connection.send(packet);
+      }
+    }
+  }
+
   #sendSnapshots(): void {
-    const poses = Array.from(this.#players.values(), poseOf);
-    for (const [connection, { id, pawn }] of this.#players) {
+    const { tick, poses } = this.#battle;
+    for (const [connection, { fighter }] of this.#players) {
+      const { id, pawn, health, respawnTicks } = fighter;
       const others = poses.filter((pose) => pose.id !== id);
-      connection.send(encodeSnapshot({ tick: this.#tick, lastCommand: pawn.lastCommand, self: pawn.state, others }));
+      connection.send(
+        encodeSnapshot({ tick, lastCommand: pawn.lastCommand, self: pawn.soldier, health, respawnTicks, others }),
+      );
     }
   }
 
   #sendRoster(): void {
-    const packet = encodeRoster([...this.#players.values()]);
-    for (const connection of this.#players.keys()) {
-      connection.send(packet);
-    }
+    const roster = Array.from(this.#players.values(), ({ name, fighter: { id, team } }) => ({ id, name, team }));
+    this.#sendTo(() => true, encodeRoster(roster));
   }
-}
-
-function poseOf({ id, pawn }: Player): PlayerPose {
-  return { id, feet: pawn.state.feet, isCrouched: pawn.state.isCrouched, ...pawn.look };
 }

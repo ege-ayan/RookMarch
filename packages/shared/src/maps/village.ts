@@ -1,4 +1,6 @@
-import type { Position } from "../movement/collision.ts";
+import { isFree, type Position } from "../movement/collision.ts";
+import { PLAYER_HALF_WIDTH, STANDING } from "../movement/player.ts";
+import { Team } from "../team.ts";
 import { BLOCK_METRES, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
@@ -34,21 +36,35 @@ export function buildVillage(world: VoxelWorld): void {
   growTrees(world);
 }
 
-/** Which way players look when they start: along the road into the village. */
-export const VILLAGE_SPAWN_YAW = -Math.PI / 2;
+/** Where a team starts, and which way it looks then: into the village. */
+export type SpawnArea = { places: readonly Position[]; yaw: number };
 
-const SPAWN_ROW = 4;
-const SPAWN_SPACING_METRES = 1;
+/** Blocks east of the middle. The Axis start in front of their bunker. */
+const SPAWN_X: Readonly<Record<Team, number>> = { [Team.allies]: -88, [Team.axis]: 73 };
+/** Across the road and in the fields on both sides of it, in blocks from the middle. */
+const SPAWN_ROWS = [0, -44, 44] as const;
+const SPAWNS_PER_ROW = 4;
+const SPAWN_SPACING = 3;
 
-/** Where a player starts: in rows of four on the road west of the village. */
-export function villageSpawn(playerId: number): Position {
-  const row = Math.floor(playerId / SPAWN_ROW);
-  const place = (playerId % SPAWN_ROW) - (SPAWN_ROW - 1) / 2;
-  return [
-    (CENTRE - 88) * BLOCK_METRES - row * SPAWN_SPACING_METRES,
-    VILLAGE_LEVEL * BLOCK_METRES,
-    CENTRE * BLOCK_METRES + place * SPAWN_SPACING_METRES,
-  ];
+/** Allies start west of the village and the Axis east of it. There is a place for everyone in a team. */
+export function villageSpawns(world: VoxelWorld, team: Team): SpawnArea {
+  const x = (CENTRE + SPAWN_X[team]) * BLOCK_METRES;
+  const places = SPAWN_ROWS.flatMap((row) =>
+    Array.from({ length: SPAWNS_PER_ROW }, (_, index) => {
+      const across = (index - (SPAWNS_PER_ROW - 1) / 2) * SPAWN_SPACING;
+      return groundedAt(world, x, (CENTRE + row + across) * BLOCK_METRES);
+    }),
+  );
+  return { places, yaw: (Math.sign(SPAWN_X[team]) * Math.PI) / 2 };
+}
+
+/** The lowest place there with room to stand, looking up from the level of the village. */
+function groundedAt(world: VoxelWorld, x: number, z: number): Position {
+  let y = VILLAGE_LEVEL * BLOCK_METRES;
+  while (!isFree(world, { feet: [x, y, z], halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height })) {
+    y += BLOCK_METRES;
+  }
+  return [x, y, z];
 }
 
 /** How many blocks of ground lie at a place: the level village, or the hills around it. */

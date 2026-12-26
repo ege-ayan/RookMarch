@@ -78,7 +78,8 @@ async function takeControl(page: Page): Promise<void> {
 
 test("a player walks through the map, over a slow network too", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
-  await page.getByRole("button", { name: "Quick play" }).click();
+  // A room of their own: with enemies about, the start would be somewhere else.
+  await page.getByRole("button", { name: "Create room" }).click();
   await takeControl(page);
   await page.keyboard.press("F3");
   const position = page.getByText(/^at \d/);
@@ -87,16 +88,34 @@ test("a player walks through the map, over a slow network too", async ({ browser
   await expect(position).toHaveText(/^at (8[6-9]|9\d)\.\d 14\.0/);
 });
 
-test("players see each other on the map", async ({ browser }) => {
+test("a player fires and reloads", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await page.getByRole("button", { name: "Quick play" }).click();
+  await takeControl(page);
+  const rounds = page.getByLabel("Rounds");
+  await expect(rounds).toHaveText("8/8");
+  await page.mouse.down();
+  await expect(rounds).toHaveText("7/8");
+  await page.mouse.up();
+  await page.keyboard.press("KeyR");
+  await expect(rounds).toHaveText("Reloading");
+  await expect(rounds).toHaveText("8/8");
+});
+
+test("friends see each other's names on the map", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
   await host.getByRole("button", { name: "Create room" }).click();
   const code = await roomCode(host);
-  const friend = await visitor(browser, `/r/${code}`, "Ada");
-  await friend.getByRole("button", { name: `Join room ${code}` }).click();
-  await expect(friend.getByRole("listitem")).toHaveText(["Ege", "Ada"]);
-
-  // The host starts beside the friend and comes into their view by walking on.
+  // The second player becomes an enemy and the third a friend.
+  const [enemy, friend] = [await visitor(browser, `/r/${code}`, "Ada"), await visitor(browser, `/r/${code}`, "Can")];
+  for (const page of [enemy, friend]) {
+    await page.getByRole("button", { name: `Join room ${code}` }).click();
+    await roomCode(page);
+  }
+  // They start side by side, so the host comes into the friend's view by running on.
   await takeControl(host);
+  await host.keyboard.down("ShiftLeft");
   await host.keyboard.down("KeyW");
-  await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible();
+  await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 10_000 });
+  await expect(enemy.locator(".name-tags").getByText("Ege")).toBeHidden();
 });

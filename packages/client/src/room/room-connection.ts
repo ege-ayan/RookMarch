@@ -1,10 +1,13 @@
-import type { PlayerCommand } from "@rookmarch/shared/movement/player";
-import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import { encodeCommands, encodeHello, encodePing, type PlayedCommands } from "@rookmarch/shared/protocol/client-message";
 import {
   decodeServerMessage,
+  type HitNews,
+  type KillNews,
   type RosterEntry,
   type ServerMessage,
   ServerMessageType,
+  type ShotNews,
   type Snapshot,
   type Welcome,
 } from "@rookmarch/shared/protocol/server-message";
@@ -17,6 +20,14 @@ export type RoomEvents = {
   welcomed: (welcome: Welcome) => void;
   rosterChanged: (players: RosterEntry[]) => void;
   snapshotArrived: (snapshot: Snapshot) => void;
+  othersFired: (shot: ShotNews) => void;
+  /** The player has hit someone. */
+  hit: (news: HitNews) => void;
+  /** The player was hit by someone who fired from there. */
+  hurt: (from: Position) => void;
+  killed: (news: KillNews) => void;
+  /** The player is back in the match, looking towards `yaw`. */
+  spawned: (yaw: number) => void;
   /** The time a packet takes to the server and back, in milliseconds. */
   latencyMeasured: (roundTrip: number) => void;
   /** The other side ended the connection, or it broke. Not called after `leave`. */
@@ -75,8 +86,8 @@ export class RoomConnection {
   }
 
   /** Sends what the player did. Needs at least one command. */
-  command(commands: readonly PlayerCommand[]): void {
-    this.#send(encodeCommands(commands));
+  play(played: PlayedCommands): void {
+    this.#send(encodeCommands(played));
   }
 
   leave(): void {
@@ -105,6 +116,21 @@ export class RoomConnection {
         break;
       case ServerMessageType.snapshot:
         this.#events.snapshotArrived(message);
+        break;
+      case ServerMessageType.shot:
+        this.#events.othersFired(message);
+        break;
+      case ServerMessageType.hit:
+        this.#events.hit(message);
+        break;
+      case ServerMessageType.hurt:
+        this.#events.hurt(message.from);
+        break;
+      case ServerMessageType.kill:
+        this.#events.killed(message);
+        break;
+      case ServerMessageType.spawn:
+        this.#events.spawned(message.yaw);
         break;
       case ServerMessageType.pong:
         this.#events.latencyMeasured(Math.max(0, Math.round(performance.now() - message.sentAt)));

@@ -10,11 +10,20 @@ const Key = {
   sprint: "ShiftLeft",
   // Not Control, as Control and W together close the tab.
   crouch: "KeyC",
+  reload: "KeyR",
 } as const;
+
+/** Named like keys, so that both are held in one set. */
+const Button = { fire: "Mouse0", aim: "Mouse2" } as const;
 
 const GAME_KEYS: ReadonlySet<string> = new Set(Object.values(Key));
 
 const RADIANS_PER_PIXEL = 0.0022;
+/** A shot throws the view up. This share of it comes back down by itself. */
+const RECOVERED_SHARE = 0.65;
+/** This share of what is to come back is left after a second. */
+const RECOVERY_LEFT_PER_SECOND = 1e-5;
+
 /** Just short of straight up, where left and right lose their meaning. */
 const MAX_PITCH = Math.PI / 2 - 0.01;
 
@@ -24,8 +33,14 @@ export class Controls {
   pitch = 0;
   /** Multiplies how far the view turns with the mouse. */
   sensitivity: number;
+  /** How much the view is magnified. The mouse turns it that much slower. */
+  zoom = 1;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
+  /** What was pressed since `taken`, even if it was let go at once. */
+  readonly #pressed = new Set<string>();
+  /** Radians that the view still sinks after shots. */
+  #recovery = 0;
   readonly #ended = new AbortController();
 
   constructor(canvas: HTMLCanvasElement, yaw: number, sensitivity: number, onLockChange: (isLocked: boolean) => void) {
@@ -36,7 +51,7 @@ export class Controls {
     document.addEventListener(
       "pointerlockchange",
       () => {
-        this.#held.clear();
+        this.#release();
         onLockChange(this.isLocked);
       },
       { signal },
@@ -53,8 +68,31 @@ export class Controls {
       (event) => {
         if (this.isLocked && GAME_KEYS.has(event.code)) {
           event.preventDefault();
-          this.#held.add(event.code);
+          this.#press(event.code);
         }
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "mousedown",
+      ({ button }) => {
+        if (this.isLocked) {
+          this.#press(`Mouse${button}`);
+        }
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "mouseup",
+      ({ button }) => {
+        this.#held.delete(`Mouse${button}`);
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      "contextmenu",
+      (event) => {
+        event.preventDefault();
       },
       { signal },
     );
@@ -69,7 +107,7 @@ export class Controls {
     window.addEventListener(
       "blur",
       () => {
-        this.#held.clear();
+        this.#release();
       },
       { signal },
     );
@@ -90,15 +128,37 @@ export class Controls {
     }
   }
 
+  /** Call when what was read has been played, so that short presses are played exactly once. */
+  taken(): void {
+    this.#pressed.clear();
+  }
+
+  /** Throws the view up and aside, in radians. */
+  kick(up: number, aside: number): void {
+    this.yaw += aside;
+    this.pitch = withinReach(this.pitch + up);
+    this.#recovery += up * RECOVERED_SHARE;
+  }
+
+  /** Lets the view sink back after shots. */
+  settle(seconds: number): void {
+    const left = this.#recovery * RECOVERY_LEFT_PER_SECOND ** seconds;
+    this.pitch = withinReach(this.pitch - (this.#recovery - left));
+    this.#recovery = left;
+  }
+
   read(): PlayerInput {
     return {
       forward: this.#axis(Key.forward, Key.back),
       right: this.#axis(Key.right, Key.left),
       yaw: this.yaw,
       pitch: this.pitch,
-      jump: this.#held.has(Key.jump),
+      jump: this.#isAsked(Key.jump),
       sprint: this.#held.has(Key.sprint),
       crouch: this.#held.has(Key.crouch),
+      fire: this.#isAsked(Button.fire),
+      aim: this.#held.has(Button.aim),
+      reload: this.#isAsked(Key.reload),
     };
   }
 
@@ -111,12 +171,30 @@ export class Controls {
     if (!this.isLocked) {
       return;
     }
-    const scale = RADIANS_PER_PIXEL * this.sensitivity;
+    const scale = (RADIANS_PER_PIXEL * this.sensitivity) / this.zoom;
     this.yaw -= movementX * scale;
-    this.pitch = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, this.pitch - movementY * scale));
+    this.pitch = withinReach(this.pitch - movementY * scale);
+  }
+
+  #press(key: string): void {
+    this.#held.add(key);
+    this.#pressed.add(key);
+  }
+
+  #release(): void {
+    this.#held.clear();
+    this.#pressed.clear();
+  }
+
+  #isAsked(key: string): boolean {
+    return this.#held.has(key) || this.#pressed.has(key);
   }
 
   #axis(positive: string, negative: string): number {
     return Number(this.#held.has(positive)) - Number(this.#held.has(negative));
   }
+}
+
+function withinReach(pitch: number): number {
+  return Math.min(MAX_PITCH, Math.max(-MAX_PITCH, pitch));
 }

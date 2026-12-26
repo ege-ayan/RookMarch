@@ -5,6 +5,9 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
 const PING_INTERVAL_MS = 500;
 
+/** A browser shows the others 100 ms in the past. */
+const INTERPOLATION_TICKS = TICKS_PER_SECOND / 10;
+
 /** Joins a room over a real connection and runs around in it, sending what a browser would. */
 export class FakePlayer {
   /** Milliseconds to the server and back, for every ping. */
@@ -19,6 +22,7 @@ export class FakePlayer {
   #commandsSent = 0;
   #startedAt = 0;
   #lastSnapshotAt: number | null = null;
+  #shownTick = 0;
 
   private constructor(socket: WebSocket, seed: number) {
     this.#socket = socket;
@@ -78,7 +82,13 @@ export class FakePlayer {
           this.snapshotGaps.push(now - this.#lastSnapshotAt);
         }
         this.#lastSnapshotAt = now;
+        this.#shownTick = message.tick - INTERPOLATION_TICKS;
         return false;
+      case ServerMessageType.shot:
+      case ServerMessageType.hit:
+      case ServerMessageType.hurt:
+      case ServerMessageType.kill:
+      case ServerMessageType.spawn:
       case ServerMessageType.roster:
         return false;
     }
@@ -103,7 +113,7 @@ export class FakePlayer {
     });
     if (commands.length > 0) {
       this.#commandsSent += commands.length;
-      this.#socket.send(encodeCommands(commands));
+      this.#socket.send(encodeCommands({ seenTick: this.#shownTick, commands }));
     }
   }
 
@@ -116,6 +126,9 @@ export class FakePlayer {
       jump: (seconds + this.#seed) % 4 < 0.2,
       sprint: seconds % 5 < 3,
       crouch: (seconds + this.#seed) % 9 > 8,
+      fire: (seconds + this.#seed) % 3 < 0.1,
+      aim: false,
+      reload: false,
     };
   }
 

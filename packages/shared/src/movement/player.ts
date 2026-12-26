@@ -22,6 +22,11 @@ export type PlayerInput = {
   jump: boolean;
   sprint: boolean;
   crouch: boolean;
+  /** Whether the trigger is held. */
+  fire: boolean;
+  /** Through the sights: steadier and slower. */
+  aim: boolean;
+  reload: boolean;
 };
 
 /** One tick's input. A player's commands are numbered from 1 without gaps. */

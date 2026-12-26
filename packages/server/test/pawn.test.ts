@@ -1,3 +1,4 @@
+import { idle } from "@rookmarch/shared/combat/soldier";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -8,23 +9,19 @@ import { MAX_TICKS_BEHIND, Pawn } from "../src/match/pawn.ts";
 const world = new VoxelWorld();
 world.fill({ from: [0, 0, 0], to: [512, 10, 512] }, Material.soil);
 
-const sprint: PlayerInput = {
-  forward: 1,
-  right: 0,
-  yaw: -Math.PI / 2,
-  pitch: 0,
-  jump: false,
-  sprint: true,
-  crouch: false,
-};
+const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
+const sprint: PlayerInput = { ...still, forward: 1, sprint: true };
 
 function commands(first: number, count: number) {
-  return Array.from({ length: count }, (_, index) => ({ sequence: first + index, input: sprint }));
+  return {
+    seenTick: 0,
+    commands: Array.from({ length: count }, (_, index) => ({ sequence: first + index, input: sprint })),
+  };
 }
 
 /** Plays 120 ticks, with as many commands before each as `arrivals` says for it. */
 function play(arrivals: (tick: number) => number): Pawn {
-  const pawn = new Pawn([20, 5, 20], 0);
+  const pawn = new Pawn(0, [20, 5, 20], 0);
   let next = 1;
   for (let tick = 0; tick < 120; tick += 1) {
     const count = arrivals(tick);
@@ -48,32 +45,32 @@ describe("a pawn", () => {
       bunched.step(world);
     }
     expect(bunched.lastCommand).toBe(120);
-    expect(bunched.state).toEqual(steady.state);
+    expect(bunched.soldier).toEqual(steady.soldier);
   });
 
   it("goes no faster for sending more commands", () => {
     const cheat = play(() => 3);
     const allowance = (MAX_TICKS_BEHIND / 60) * 6.8;
-    expect(cheat.state.feet[0]).toBeLessThanOrEqual(steady.state.feet[0] + allowance);
+    expect(cheat.soldier.body.feet[0]).toBeLessThanOrEqual(steady.soldier.body.feet[0] + allowance);
   });
 
   it("falls to the ground when nothing is heard from its player", () => {
-    const pawn = new Pawn([20, 8, 20], 0);
+    const pawn = new Pawn(0, [20, 8, 20], 0);
     pawn.queue(commands(1, 1));
     for (let tick = 0; tick < 120; tick += 1) {
       pawn.step(world);
     }
-    expect(pawn.state).toMatchObject({ velocity: [0, 0, 0], isGrounded: true });
-    expect(pawn.state.feet[1]).toBe(5);
+    expect(pawn.soldier.body).toMatchObject({ velocity: [0, 0, 0], isGrounded: true });
+    expect(pawn.soldier.body.feet[1]).toBe(5);
     expect(pawn.lastCommand).toBe(1);
   });
 
   it("refuses commands that repeat or skip a number", () => {
-    const pawn = new Pawn([20, 5, 20], 0);
+    const pawn = new Pawn(0, [20, 5, 20], 0);
     expect(pawn.queue(commands(1, 2))).toBe(true);
     expect(pawn.queue(commands(2, 1))).toBe(false);
     expect(pawn.queue(commands(4, 1))).toBe(false);
-    expect(pawn.queue([])).toBe(false);
+    expect(pawn.queue(commands(1, 0))).toBe(false);
     expect(pawn.queue(commands(3, 1))).toBe(true);
   });
 });

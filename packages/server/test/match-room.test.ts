@@ -1,8 +1,15 @@
+import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
-import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import {
+  decodeServerMessage,
+  type ServerMessage,
+  ServerMessageType,
+  type Snapshot,
+} from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { Team } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -29,20 +36,34 @@ function openRoom(): MatchRoom {
   return new MatchRoom(world);
 }
 
-const walk: PlayerInput = {
-  forward: 1,
-  right: 0,
-  yaw: -Math.PI / 2,
-  pitch: 0,
-  jump: false,
-  sprint: false,
-  crouch: false,
-};
+const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
+const walk: PlayerInput = { ...still, forward: 1 };
 
 function join(room: MatchRoom, name: string): RecordedConnection {
   const connection = new RecordedConnection();
   room.receive(connection, encodeHello(name));
   return connection;
+}
+
+function lastSnapshot({ received }: RecordedConnection): Snapshot {
+  const snapshot = received.findLast((message) => message.type === ServerMessageType.snapshot);
+  if (snapshot === undefined) {
+    throw new Error("There was no snapshot.");
+  }
+  return snapshot;
+}
+
+/** Looks at the chest of the only other player and fires every half a second, for this many ticks. */
+function shootAt(room: MatchRoom, shooter: RecordedConnection, first: number, ticks: number): void {
+  for (let sequence = first; sequence < first + ticks; sequence += 1) {
+    const { self, others, tick } = lastSnapshot(shooter);
+    const [from, to] = [self.body.feet, others[0]?.feet ?? [0, 0, 0]];
+    const [x, z] = [to[0] - from[0], to[2] - from[2]];
+    const look = { yaw: Math.atan2(-x, -z), pitch: Math.atan2(1.25 - 1.62, Math.hypot(x, z)) };
+    const input = { ...still, ...look, aim: true, fire: sequence % 30 === 0 };
+    room.receive(shooter, encodeCommands({ seenTick: tick, commands: [{ sequence, input }] }));
+    room.step();
+  }
 }
 
 describe("a match room", () => {
@@ -54,8 +75,8 @@ describe("a match room", () => {
     const everyone = {
       type: ServerMessageType.roster,
       players: [
-        { id: 0, name: "Ege" },
-        { id: 1, name: "Ada" },
+        { id: 0, name: "Ege", team: Team.allies },
+        { id: 1, name: "Ada", team: Team.axis },
       ],
     };
     expect(first.received.at(-1)).toEqual(everyone);
@@ -85,28 +106,48 @@ describe("a match room", () => {
     const walker = join(room, "Ege");
     const watcher = join(room, "Ada");
     for (let sequence = 1; sequence <= 60; sequence += 1) {
-      room.receive(walker, encodeCommands([{ sequence, input: walk }]));
+      room.receive(walker, encodeCommands({ seenTick: 0, commands: [{ sequence, input: walk }] }));
       room.step();
     }
-    const [own, seen] = [walker.received.at(-1), watcher.received.at(-1)];
-    if (own?.type !== ServerMessageType.snapshot || seen?.type !== ServerMessageType.snapshot) {
-      throw new Error("The last packet is no snapshot.");
-    }
-    expect(own).toMatchObject({ tick: 60, lastCommand: 60, self: { isGrounded: true } });
-    expect(own.self.feet[0]).toBeCloseTo(84 + 4.3, 0);
+    const [own, seen] = [lastSnapshot(walker), lastSnapshot(watcher)];
+    expect(own).toMatchObject({ tick: 60, lastCommand: 60, self: { body: { isGrounded: true } } });
+    expect(own.self.body.feet[0]).toBeCloseTo(84 + 4.3, 0);
     expect(own.others.map(({ id }) => id)).toEqual([1]);
     expect(seen.others[0]?.id).toBe(0);
-    expect(seen.others[0]?.feet[0]).toBeCloseTo(own.self.feet[0], 1);
+    expect(seen.others[0]?.feet[0]).toBeCloseTo(own.self.body.feet[0], 1);
     expect(seen.lastCommand).toBe(0);
+  });
+
+  it("lets a player shoot another, who dies and comes back", () => {
+    const room = openRoom();
+    const shooter = join(room, "Ege");
+    const victim = join(room, "Ada");
+    room.step();
+    room.step();
+    shootAt(room, shooter, 1, 40);
+    expect(lastSnapshot(victim).health).toBe(FULL_HEALTH - 49);
+    expect(victim.received.some(({ type }) => type === ServerMessageType.shot)).toBe(true);
+    expect(victim.received.some(({ type }) => type === ServerMessageType.hurt)).toBe(true);
+    shootAt(room, shooter, 41, 60);
+    const kill = { type: ServerMessageType.kill, killerId: 0, victimId: 1, isHeadshot: false };
+    expect(victim.received).toContainEqual(kill);
+    expect(shooter.received).toContainEqual({ type: ServerMessageType.hit, isHeadshot: false, isKill: true });
+    expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { isAlive: false } });
+    expect(lastSnapshot(shooter).others[0]?.isAlive).toBe(false);
+    for (let tick = 0; tick < 60 * 5; tick += 1) {
+      room.step();
+    }
+    expect(victim.received.some(({ type }) => type === ServerMessageType.spawn)).toBe(true);
+    expect(lastSnapshot(victim)).toMatchObject({ health: FULL_HEALTH, respawnTicks: 0, self: { isAlive: true } });
   });
 
   it("turns away whoever sends commands before saying hello or out of order", () => {
     const room = openRoom();
     const stranger = new RecordedConnection();
-    room.receive(stranger, encodeCommands([{ sequence: 1, input: walk }]));
+    room.receive(stranger, encodeCommands({ seenTick: 0, commands: [{ sequence: 1, input: walk }] }));
     expect(stranger.closedWith).toBe(CloseCode.malformedPacket);
     const player = join(room, "Ege");
-    room.receive(player, encodeCommands([{ sequence: 2, input: walk }]));
+    room.receive(player, encodeCommands({ seenTick: 0, commands: [{ sequence: 2, input: walk }] }));
     expect(player.closedWith).toBe(CloseCode.malformedPacket);
   });
 
@@ -132,7 +173,10 @@ describe("a match room", () => {
     room.receive(broken, Uint8Array.of(77));
     expect(broken.closedWith).toBe(CloseCode.malformedPacket);
     expect(honest.closedWith).toBeNull();
-    expect(honest.received.at(-1)).toEqual({ type: ServerMessageType.roster, players: [{ id: 0, name: "Ege" }] });
+    expect(honest.received.at(-1)).toEqual({
+      type: ServerMessageType.roster,
+      players: [{ id: 0, name: "Ege", team: Team.allies }],
+    });
   });
 
   it.each(["", "   ", "a name far too long to show"])("refuses the name %j", (name) => {

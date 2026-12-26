@@ -9,6 +9,7 @@ const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 const WALK_SPEED = 4.5;
 const SPRINT_SPEED = 6.8;
 const CROUCH_SPEED = 2.2;
+const AIM_SPEED = 2.8;
 /** Clears two blocks, but not three. */
 const JUMP_SPEED = 6.9;
 const FALL_SPEED_LIMIT = 50;
@@ -84,6 +85,9 @@ function wantedVelocity(input: PlayerInput, isCrouched: boolean): Horizontal {
 function speedOf(input: PlayerInput, isCrouched: boolean): number {
   if (isCrouched) {
     return CROUCH_SPEED;
+  }
+  if (input.aim) {
+    return AIM_SPEED;
   }
   return input.sprint && input.forward > 0 ? SPRINT_SPEED : WALK_SPEED;
 }

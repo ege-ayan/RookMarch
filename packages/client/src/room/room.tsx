@@ -1,7 +1,10 @@
+import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { TEAMS, type Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
 import { invitePath } from "../invite.ts";
 import type { RoomState } from "../play/match.ts";
 
@@ -21,21 +24,38 @@ export function Room({ code, room, onLeave }: RoomProps): JSX.Element {
     <aside class="panel room">
       <h1>Room {code}</h1>
       <InviteButton code={code} />
-      <h2>
-        Players {players.length}/{MAX_PLAYERS}
-      </h2>
-      <ul>
-        {players.map((player) => (
-          <li key={player.id} class={player.id === playerId ? "self" : undefined}>
-            {player.name}
-          </li>
-        ))}
-      </ul>
+      {TEAMS.map((team) => (
+        <TeamList
+          key={team}
+          team={team}
+          members={players.filter((player) => player.team === team)}
+          playerId={playerId}
+        />
+      ))}
       <p class="latency">{latency === null ? "Measuring ping" : `Ping ${latency} ms`}</p>
       <button type="button" onClick={onLeave}>
         Leave
       </button>
     </aside>
+  );
+}
+
+type TeamListProps = { team: Team; members: readonly RosterEntry[]; playerId: number };
+
+function TeamList({ team, members, playerId }: TeamListProps): JSX.Element {
+  return (
+    <section>
+      <h2 class={TEAM_CLASSES[team]}>
+        {TEAM_NAMES[team]} {members.length}/{MAX_PLAYERS / TEAMS.length}
+      </h2>
+      <ul>
+        {members.map((member) => (
+          <li key={member.id} class={member.id === playerId ? "self" : undefined}>
+            {member.name}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

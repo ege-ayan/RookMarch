@@ -16,8 +16,13 @@ export class OtherPlayers {
     this.#moments.push({ tick, poses });
   }
 
+  /** The tick at which the others are shown at `now`, with a fraction. 0 before any news. */
+  tickAt(now: number): number {
+    return this.#clock.tickAt(now) ?? 0;
+  }
+
   posesAt(now: number): readonly PlayerPose[] {
-    const tick = this.#clock.tickAt(now) ?? 0;
+    const tick = this.tickAt(now);
     this.#moments = this.#moments.slice(
       Math.max(
         0,
@@ -31,7 +36,8 @@ export class OtherPlayers {
     const share = Math.max(0, (tick - from.tick) / (to.tick - from.tick));
     return to.poses.map((pose) => {
       const before = from.poses.find(({ id }) => id === pose.id);
-      return before === undefined ? pose : between(before, pose, share);
+      // Whoever comes back to life does so somewhere else.
+      return before === undefined || before.isAlive !== pose.isAlive ? pose : between(before, pose, share);
     });
   }
 }

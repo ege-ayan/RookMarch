@@ -1,6 +1,7 @@
 import type { PlayerPose } from "@rookmarch/shared/protocol/server-message";
 import { type Matrix4, Object3D } from "three";
 
+import { RIFLE_VOXEL_METRES } from "../rifle/rifle-model.ts";
 import {
   HIP_ACROSS,
   SHIN_LENGTH,
@@ -11,11 +12,23 @@ import {
   TORSO_LENGTH,
 } from "./soldier-model.ts";
 
-/** How a soldier's legs move: `phase` in radians goes on with every step, `effort` is 0 standing and 1 running. */
-export type Gait = { phase: number; effort: number };
+/** What a soldier's movements have led to so far. */
+export type Motion = {
+  /** In radians. Goes on with every step. */
+  stride: number;
+  /** 0 is standing and 1 is running. */
+  effort: number;
+  /** 0 is walking at most and 1 is sprinting. */
+  sprint: number;
+  /** 0 is on their feet and 1 is on their back. */
+  fall: number;
+};
 
 const LEFT = -1;
 const RIGHT = 1;
+
+/** Places in voxels from between the shoulders, where the rifle is pressed to the right one. */
+const GRIP = { across: 1.6, up: 0.6, ahead: 6.5 } as const;
 
 /** The joints of one soldier. Posed for each soldier in turn, so one rig is enough for all. */
 export class SoldierRig {
@@ -23,10 +36,9 @@ export class SoldierRig {
   readonly #hips = joint(this.#root);
   readonly #torso = joint(this.#hips);
   readonly #head = joint(this.#torso, 0, TORSO_LENGTH);
-  readonly #arms = [LEFT, RIGHT].map((side) => ({
-    side,
-    shoulder: joint(this.#torso, side * SHOULDER.across, SHOULDER.up),
-  }));
+  readonly #shoulders = joint(this.#torso, 0, SHOULDER.up);
+  readonly #rifle = joint(this.#shoulders, GRIP.across, GRIP.up, -GRIP.ahead);
+  readonly #arms = [joint(this.#shoulders, LEFT * SHOULDER.across), joint(this.#shoulders, RIGHT * SHOULDER.across)];
   readonly #legs = [LEFT, RIGHT].map((side) => {
     const hip = joint(this.#hips, side * HIP_ACROSS);
     return { side, hip, knee: joint(hip, 0, -THIGH_LENGTH) };
@@ -35,27 +47,35 @@ export class SoldierRig {
   constructor() {
     this.#root.rotation.order = "YXZ";
     this.#root.scale.setScalar(SOLDIER_VOXEL_METRES);
+    this.#rifle.scale.setScalar(RIFLE_VOXEL_METRES / SOLDIER_VOXEL_METRES);
+    const [left, right] = this.#arms;
+    // The left hand holds the forestock, the right one the grip.
+    left?.rotation.set(1.42, 0, 0.52, "YXZ");
+    right?.rotation.set(1.05, 0, -0.32, "YXZ");
   }
 
   /** Calls `place` with every part of a soldier who stands like this. The matrix is only lent. */
   pose(
-    { feet, yaw, pitch, isCrouched }: PlayerPose,
-    gait: Gait,
+    { feet, yaw, pitch, isCrouched, isAiming }: PlayerPose,
+    motion: Motion,
     place: (part: SoldierPart, at: Matrix4) => void,
   ): void {
     this.#root.position.set(...feet);
-    this.#root.rotation.y = yaw;
-    const lean = isCrouched ? 0.45 : 0.12 * gait.effort;
+    this.#root.rotation.set((motion.fall * Math.PI) / 2, yaw, 0);
+    const lean = isCrouched ? 0.45 : 0.12 * motion.effort;
     this.#torso.rotation.x = -lean;
     this.#head.rotation.x = pitch * 0.8 + lean;
-    this.#poseLegs(gait, isCrouched);
-    for (const { side, shoulder } of this.#arms) {
-      shoulder.rotation.x = 0.25 + lean - side * Math.sin(gait.phase) * 0.7 * gait.effort;
-    }
+    // Carried lower while not aiming, and lowest when running. The dead have it lying on them.
+    const lowered = (isAiming ? 0 : 0.2 + 0.3 * motion.effort) + motion.fall * 1.2;
+    this.#shoulders.rotation.x = pitch * (1 - motion.fall) + lean - lowered;
+    // Across the chest in a sprint.
+    this.#shoulders.rotation.y = isAiming ? 0 : motion.sprint * 0.6;
+    this.#poseLegs(motion, isCrouched);
     this.#root.updateMatrixWorld();
     place("torso", this.#torso.matrixWorld);
     place("head", this.#head.matrixWorld);
-    for (const { shoulder } of this.#arms) {
+    place("rifle", this.#rifle.matrixWorld);
+    for (const shoulder of this.#arms) {
       place("arm", shoulder.matrixWorld);
     }
     for (const { hip, knee } of this.#legs) {
@@ -64,12 +84,12 @@ export class SoldierRig {
     }
   }
 
-  #poseLegs({ phase, effort }: Gait, isCrouched: boolean): void {
-    const rest = isCrouched ? { thigh: 1.25, knee: 1.9 } : { thigh: 0, knee: 0 };
+  #poseLegs({ stride, effort }: Motion, isCrouched: boolean): void {
+    const rest = isCrouched ? { thigh: 1.4, knee: 2.2 } : { thigh: 0, knee: 0 };
     let height = 0;
     for (const { side, hip, knee } of this.#legs) {
-      const thigh = rest.thigh + side * Math.sin(phase) * 0.65 * effort;
-      const bend = rest.knee + Math.max(0, side * Math.cos(phase)) * 0.9 * effort;
+      const thigh = rest.thigh + side * Math.sin(stride) * 0.65 * effort;
+      const bend = rest.knee + Math.max(0, side * Math.cos(stride)) * 0.9 * effort;
       hip.rotation.x = thigh;
       knee.rotation.x = -bend;
       height = Math.max(height, THIGH_LENGTH * Math.cos(thigh) + SHIN_LENGTH * Math.cos(thigh - bend));
@@ -79,9 +99,9 @@ export class SoldierRig {
   }
 }
 
-function joint(parent: Object3D, x = 0, y = 0): Object3D {
+function joint(parent: Object3D, x = 0, y = 0, z = 0): Object3D {
   const object = new Object3D();
-  object.position.set(x, y, 0);
+  object.position.set(x, y, z);
   parent.add(object);
   return object;
 }

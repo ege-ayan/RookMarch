@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "crowd": "node src/crowd.ts",
     "load-test": "node src/load-test.ts",
     "typecheck": "tsc --build"
   },

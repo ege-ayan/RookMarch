@@ -15,7 +15,10 @@ const VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vColor = color;
-    vLight = sunlight(normalize(mat3(instanceMatrix) * normal));
+    #ifdef USE_INSTANCING_COLOR
+      vColor *= instanceColor;
+    #endif
+    vLight = sunlight(normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal));
     vec4 seen = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
     vDistance = length(seen.xyz);
     gl_Position = projectionMatrix * seen;
@@ -34,8 +37,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-/** Draws instances of meshes with coloured vertices in the light and haze that blocks have. */
-export function soldierMaterial(haze: Haze): ShaderMaterial {
+/** Draws instances of box models in the light and haze that blocks have. */
+export function solidMaterial(haze: Haze): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,

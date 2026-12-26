@@ -8,6 +8,8 @@ const ANGLE_STEPS = 0x10000;
 
 /** Positions of other players reach from here, in metres, so that aircraft beyond the ground area fit. */
 const PLACE_ORIGIN = -256;
+const MOMENT_STEPS = 100;
+
 /** About 1.2 cm. */
 const PLACE_STEP = 768 / 0xffff;
 
@@ -44,6 +46,15 @@ export function writeExact(writer: ByteWriter, [x, y, z]: Position): void {
 
 export function readExact(reader: ByteReader): Position {
   return [reader.float32(), reader.float32(), reader.float32()];
+}
+
+/** A moment of the match in ticks, to a hundredth. */
+export function writeMoment(writer: ByteWriter, ticks: number): void {
+  writer.uint32(Math.max(0, Math.round(ticks * MOMENT_STEPS)));
+}
+
+export function readMoment(reader: ByteReader): number {
+  return reader.uint32() / MOMENT_STEPS;
 }
 
 function angleSteps(radians: number): number {

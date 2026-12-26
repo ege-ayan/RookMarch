@@ -211,8 +211,8 @@ The server is the only authority. The client sends nothing but input.
 
 1. **Prediction:** the client moves its own character and the vehicle it drives immediately. If the server's result differs, it corrects and replays the pending inputs.
 2. **Interpolation:** other players are drawn smoothly, a little in the past. The delay follows the network: a lost packet holds up everything behind it for about 200 ms.
-3. **Lag compensation:** the server starts a shot in the world the player saw at that moment and advances the bullet from the past to the present.
-4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit.
+3. **Lag compensation:** every packet of commands says which tick of the others its player was seeing. The server starts a shot at that moment, at most 250 ms ago, and moves the bullet from there to the present at once. After that it flies in real time.
+4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit. Shots stray at random, but by a rule that client and server share, so both see the same bullet.
 5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
 6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. After 250 ms of silence the body stops.
 
@@ -255,7 +255,7 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 - **Known drawback:** deploying a new version disconnects running matches, so we deploy when nobody is playing.
 - **Database:** none. Without accounts or progression there is nothing to store.
 
-**Measured in M2, on Cloudflare itself.** If any of these fails, we move to a Hetzner VPS with Cloudflare in front:
+**Measured on Cloudflare itself, before the first match with friends.** If any of these fails, we move to a Hetzner VPS with Cloudflare in front:
 
 | Measure | Limit |
 |---|---|
@@ -284,8 +284,8 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M7 the only map is the village in `packages/shared/src/maps`, built in code.
-- **Audio:** CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
+- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M8 the only map is the village in `packages/shared/src/maps`, built in code.
+- **Audio:** until M8 the browser synthesises the sounds. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 
 ## 6. Roadmap
 
@@ -295,26 +295,29 @@ Ordered by risk: first the parts that could sink the game (networking, destructi
 |---|---|---|
 | **M0 Skeleton** | Monorepo, lint and type rules, build, tests, CI, an empty scene, joining a room by quick play, code or link | One command starts client and server, and CI is green |
 | **M1 World and movement** | Chunks, meshing, pixelated rendering, walking, sprinting, jumping, crouching | A test map can be explored at 60 fps on the reference devices |
-| **M2 Network core** | Authoritative server, prediction, interpolation, a simulated-latency tool | Your own movement stays smooth at 150 ms latency and 2% loss. The measurements in 4.9 settle the hosting |
-| **M3 Infantry TDM** | 2 factions, 3 weapons, bullets, lag compensation, score, HUD, simple bots | **First playable:** a full match with friends |
-| **M4 Destruction** | Explosions, grenades, rockets, chunk synchronisation, late joining | Every client has the same hash after 200 explosions |
-| **M5 Ground vehicles** | Tank, jeep, seats, armour, anti-tank weapons | Driving stays smooth at 150 ms latency |
-| **M6 Air** | Flight model, outer terrain, anti-air guns, bombs | A new player flies without crashing on the first try |
-| **M7 Content** | 3 factions, all weapons and vehicles, 5 classes, 3 maps, audio | The v1 list in section 2 is complete |
-| **M8 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
+| **M2 Network core** | Authoritative server, prediction, interpolation, a simulated-latency tool | Your own movement stays smooth at 150 ms latency and 2% loss. Settling the hosting (4.9) needs a trial on Cloudflare and is still open |
+| **M3 Shooting** | 2 teams, one rifle, bullets, lag compensation, health, death and respawn, a basic HUD | Hits feel right at 150 ms latency, and shooting is fun for a few minutes |
+| **M4 Tanks** | Driving, turret, main gun, armour, seats, a rocket launcher against them | Driving stays smooth at 150 ms latency |
+| **M5 Air** | Flight model, machine guns, bombs, outer terrain, anti-air guns | A new player flies without crashing on the first try |
+| **M6 Destruction** | Explosions that breach blocks, grenades, chunk synchronisation, late joining | Every client has the same hash after 200 explosions |
+| **M7 Full match** | Score, scoreboard, match flow, bots, submachine gun and machine gun | **First full match** with friends |
+| **M8 Content** | 3 factions, all weapons and vehicles, light vehicles, 5 classes, 3 maps, recorded audio | The v1 list in section 2 is complete |
+| **M9 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
 
-After M3 we stop and play. If the gunplay is not good, we do not move on to vehicles.
+Vehicles come before destruction and full matches because they are what sets the game apart. Shooting comes before them because tank guns, aircraft guns and rockets all build on bullets, damage and respawning. Until M6, explosions hurt but break nothing.
+
+After M3 we stop and play for a few minutes. Bad gunplay is fixed before vehicles build on it.
 
 ## 7. Risks
 
 | Risk | Response |
 |---|---|
-| Few players, empty matches | Bots from M3 on. Few open matches at a time, so players are not spread thin |
+| Few players, empty matches | Bots from M7 on. Few open matches at a time, so players are not spread thin |
 | Vehicles crushing infantry | Few vehicles, anti-tank weapons on every team, kill data per vehicle |
 | Clients diverging after destruction | Integer arithmetic, hash checks, automated determinism tests |
-| WebSocket stalls | A replaceable transport, measured on real networks in M3 |
+| WebSocket stalls | A replaceable transport, measured on real networks before the first match with friends |
 | Low frame rates on weak laptops | A performance scene measured at every milestone from M1 on |
-| Durable Objects failing to hold 60 Hz | Measured in M2, with the VPS as the fallback |
+| Durable Objects failing to hold 60 Hz | Measured on Cloudflare before the first match with friends, with the VPS as the fallback |
 | Growing scope | The v1 list is section 2. New ideas go under "after v1" |
 
 ## 8. Out of scope for v1

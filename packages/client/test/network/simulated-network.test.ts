@@ -1,4 +1,5 @@
 import { MatchRoom } from "@rookmarch/server/match/match-room";
+import { idle } from "@rookmarch/shared/combat/soldier";
 import { buildVillage } from "@rookmarch/shared/maps/village";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello } from "@rookmarch/shared/protocol/client-message";
@@ -78,15 +79,15 @@ class RemotePlayer {
     for (const packet of this.#down.arrived(now)) {
       const message = decodeServerMessage(packet);
       if (message.type === ServerMessageType.welcome) {
-        this.local = new LocalPlayer(world, message.feet);
+        this.local = new LocalPlayer(world, message.playerId, message.feet);
       } else if (message.type === ServerMessageType.snapshot) {
         this.local?.reconcile(message.lastCommand, message.self);
         this.others.heard(message.tick, message.others, now);
       }
     }
-    const commands = this.local?.advance(FRAME_MS / 1000, input) ?? [];
+    const { commands } = this.local?.advance(FRAME_MS / 1000, input) ?? { commands: [] };
     if (commands.length > 0) {
-      this.#up.send(encodeCommands(commands), now);
+      this.#up.send(encodeCommands({ seenTick: this.others.tickAt(now), commands }), now);
     }
   }
 }
@@ -102,10 +103,13 @@ function restless(now: number): PlayerInput {
     jump: seconds % 3 < 0.2,
     sprint: seconds % 5 < 3,
     crouch: seconds % 11 > 10,
+    fire: seconds % 0.5 < 0.2,
+    aim: seconds % 13 > 10,
+    reload: seconds % 17 < 0.1,
   };
 }
 
-const still: PlayerInput = { forward: 0, right: 0, yaw: 0, pitch: 0, jump: false, sprint: false, crouch: false };
+const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 
 /** How something moved from one frame to the next. */
 class Motion {

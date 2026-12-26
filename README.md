@@ -29,4 +29,6 @@ To play with yourself, open an invite link in a second browser window.
 
 After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.
 
+To have someone to shoot at, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run and fire about until you stop the command.
+
 To feel the game on a bad network, open it with `?lag=150&loss=2`: 150 ms more to the server and back, and 2% of packets lost.

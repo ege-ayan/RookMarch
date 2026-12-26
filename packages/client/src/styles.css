@@ -6,6 +6,8 @@
   --paper: #e8dcb5;
   --faded: #b3ab8a;
   --signal: #d8662f;
+  --allies: #a9c46c;
+  --axis: #e58f6b;
 
   color: var(--paper);
   background: var(--ink);
@@ -74,6 +76,123 @@ ul {
   margin: -2px;
   background: var(--paper);
   outline: 2px solid rgb(0 0 0 / 0.4);
+}
+
+.allies,
+.room h2.allies {
+  color: var(--allies);
+}
+
+.axis,
+.room h2.axis {
+  color: var(--axis);
+}
+
+.vital {
+  position: fixed;
+  bottom: 1.25rem;
+  font-size: 3rem;
+  line-height: 1;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
+.health {
+  left: 1.5rem;
+}
+
+.health::before {
+  content: "+ ";
+  color: var(--signal);
+}
+
+.rounds {
+  right: 1.5rem;
+}
+
+.vital.low {
+  color: #ff7a4d;
+}
+
+.hit-marker {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px;
+  --mark: linear-gradient(currentColor, currentColor);
+  background:
+    var(--mark) left / 9px 4px no-repeat,
+    var(--mark) right / 9px 4px no-repeat,
+    var(--mark) top / 4px 9px no-repeat,
+    var(--mark) bottom / 4px 9px no-repeat;
+  rotate: 45deg;
+  animation: fade 0.35s ease-in forwards;
+}
+
+.hit-marker.kill {
+  color: #ff4b2e;
+  animation-duration: 0.7s;
+}
+
+/* An arc on the side that the shot came from, turned about the middle of the picture. */
+.hurt {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 40vmin;
+  height: 40vmin;
+  margin: -20vmin;
+  border: 10px solid transparent;
+  border-top-color: rgb(214 40 24 / 0.85);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: fade 1.2s ease-in forwards;
+}
+
+.kills {
+  position: fixed;
+  top: 1rem;
+  left: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.kills li {
+  height: 1.2em;
+  animation: vanish 1s 6s ease-in forwards;
+}
+
+.fallen {
+  position: fixed;
+  inset: auto 0 22vh;
+  text-align: center;
+  font-size: 2rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
+.countdown {
+  color: var(--faded);
+}
+
+@keyframes vanish {
+  99% {
+    height: 1.2em;
+    opacity: 0;
+  }
+
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
 }
 
 .statistics {

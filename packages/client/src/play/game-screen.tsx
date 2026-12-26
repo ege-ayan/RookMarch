@@ -1,6 +1,8 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
+import { Hud, type HudState } from "../hud/hud.tsx";
+import { useHudNews } from "../hud/hud-news.ts";
 import { loadSettings, type Settings, saveSettings } from "../settings.ts";
 import { Game, type GameReport } from "./game.ts";
 import type { RoomState, Visit } from "./match.ts";
@@ -26,6 +28,8 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [report, setReport] = useState<GameReport | null>(null);
+  const [hud, setHud] = useState<HudState | null>(null);
+  const [news, tellNews] = useHudNews();
   const [settings, setSettings] = useState(loadSettings);
   const showsStatistics = useToggle(STATISTICS_KEY);
 
@@ -37,6 +41,8 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       lockChanged: setIsLocked,
       reported: setReport,
       roomChanged: onRoomChange,
+      hudChanged: setHud,
+      newsArrived: tellNews,
       closed: onClosed,
     });
     game.current = running;
@@ -47,7 +53,7 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       running.dispose();
       game.current = null;
     };
-  }, [onRoomChange, onClosed]);
+  }, [onRoomChange, onClosed, tellNews]);
 
   useEffect(() => {
     if (visit === null) {
@@ -69,7 +75,7 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     <>
       <canvas ref={canvas} class="arena" />
       <div ref={nameTags} class="name-tags" />
-      {isLocked && <div class="crosshair" />}
+      {isLocked && hud !== null && <Hud state={hud} news={news} />}
       {showsStatistics && report !== null && <Statistics report={report} />}
       {!isLocked && children}
       {visit !== null && !isLocked && (
@@ -132,6 +138,12 @@ function Keys(): JSX.Element {
       <dd>Jump</dd>
       <dt>C</dt>
       <dd>Crouch</dd>
+      <dt>Left click</dt>
+      <dd>Fire</dd>
+      <dt>Right click</dt>
+      <dd>Aim</dd>
+      <dt>R</dt>
+      <dd>Reload</dd>
       <dt>Esc</dt>
       <dd>Free the mouse</dd>
       <dt>F3</dt>

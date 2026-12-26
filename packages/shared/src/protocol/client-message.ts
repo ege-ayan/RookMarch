@@ -1,7 +1,7 @@
 import type { PlayerCommand, PlayerInput } from "../movement/player.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
-import { readAngle, writeAngle } from "./quantities.ts";
+import { readAngle, readMoment, writeAngle, writeMoment } from "./quantities.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
 
 export const ClientMessageType = {
@@ -18,12 +18,29 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.outdatedHello; version: number }
   /** `sentAt` is the client's own clock in milliseconds. The server only sends it back. */
   | { type: typeof ClientMessageType.ping; sentAt: number }
+  | ({ type: typeof ClientMessageType.commands } & PlayedCommands);
+
+export type PlayedCommands = {
+  /** The tick at which the player saw the others while playing, with a fraction. */
+  seenTick: number;
   /** The ticks the player has played since the last message, oldest first. */
-  | { type: typeof ClientMessageType.commands; commands: PlayerCommand[] };
+  commands: readonly PlayerCommand[];
+};
 
-const Button = { forward: 1, back: 2, right: 4, left: 8, jump: 16, sprint: 32, crouch: 64 } as const;
+const Button = {
+  forward: 1,
+  back: 2,
+  right: 4,
+  left: 8,
+  jump: 16,
+  sprint: 32,
+  crouch: 64,
+  fire: 128,
+  aim: 256,
+  reload: 512,
+} as const;
 
-const COMMAND_BYTES = 5;
+const COMMAND_BYTES = 6;
 
 export function encodeHello(name: string): Uint8Array<ArrayBuffer> {
   return new ByteWriter(4 + name.length * 2)
@@ -38,13 +55,14 @@ export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
 }
 
 /** Takes at least one command. Their numbers must follow one another. */
-export function encodeCommands(commands: readonly PlayerCommand[]): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(6 + commands.length * COMMAND_BYTES)
+export function encodeCommands({ seenTick, commands }: PlayedCommands): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(10 + commands.length * COMMAND_BYTES)
     .uint8(ClientMessageType.commands)
     .uint32(commands[0]?.sequence ?? 0)
     .uint8(commands.length);
+  writeMoment(writer, seenTick);
   for (const { input } of commands) {
-    writer.uint8(buttonsOf(input));
+    writer.uint16(buttonsOf(input));
     writeAngle(writer, input.yaw);
     writeAngle(writer, input.pitch);
   }
@@ -64,7 +82,7 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       return { type, sentAt };
     }
     case ClientMessageType.commands:
-      return { type, commands: readCommands(reader) };
+      return { type, ...readCommands(reader) };
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
   }
@@ -80,14 +98,16 @@ function decodeHello(reader: ByteReader): ClientMessage {
   return { type: ClientMessageType.hello, name };
 }
 
-function readCommands(reader: ByteReader): PlayerCommand[] {
+function readCommands(reader: ByteReader): PlayedCommands {
   const first = reader.uint32();
-  const commands = Array.from({ length: reader.uint8() }, (_, index) => ({
+  const count = reader.uint8();
+  const seenTick = readMoment(reader);
+  const commands = Array.from({ length: count }, (_, index) => ({
     sequence: first + index,
     input: readInput(reader),
   }));
   reader.end();
-  return commands;
+  return { seenTick, commands };
 }
 
 function buttonsOf(input: PlayerInput): number {
@@ -96,7 +116,10 @@ function buttonsOf(input: PlayerInput): number {
     axisButtons(input.right, Button.right, Button.left) |
     (input.jump ? Button.jump : 0) |
     (input.sprint ? Button.sprint : 0) |
-    (input.crouch ? Button.crouch : 0)
+    (input.crouch ? Button.crouch : 0) |
+    (input.fire ? Button.fire : 0) |
+    (input.aim ? Button.aim : 0) |
+    (input.reload ? Button.reload : 0)
   );
 }
 
@@ -108,7 +131,7 @@ function axisButtons(value: number, positive: number, negative: number): number 
 }
 
 function readInput(reader: ByteReader): PlayerInput {
-  const buttons = reader.uint8();
+  const buttons = reader.uint16();
   const isDown = (button: number): boolean => (buttons & button) !== 0;
   return {
     forward: Number(isDown(Button.forward)) - Number(isDown(Button.back)),
@@ -116,6 +139,9 @@ function readInput(reader: ByteReader): PlayerInput {
     jump: isDown(Button.jump),
     sprint: isDown(Button.sprint),
     crouch: isDown(Button.crouch),
+    fire: isDown(Button.fire),
+    aim: isDown(Button.aim),
+    reload: isDown(Button.reload),
     yaw: readAngle(reader),
     pitch: readAngle(reader),
   };

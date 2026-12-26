@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { PlayerInput, PlayerState } from "../src/movement/player.ts";
+import type { Soldier } from "../src/combat/soldier.ts";
+import type { PlayerInput } from "../src/movement/player.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
 import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
@@ -13,17 +14,23 @@ import {
 import { asSent } from "../src/protocol/quantities.ts";
 import {
   decodeServerMessage,
+  encodeHit,
+  encodeHurt,
+  encodeKill,
   encodePong,
   encodeRoster,
+  encodeShot,
   encodeSnapshot,
+  encodeSpawn,
   encodeWelcome,
   ServerMessageType,
 } from "../src/protocol/server-message.ts";
 import { PROTOCOL_VERSION } from "../src/protocol/version.ts";
+import { Team } from "../src/team.ts";
 
 const roster = [
-  { id: 0, name: "Şükrü" },
-  { id: 23, name: "🎖️ Ace" },
+  { id: 0, name: "Şükrü", team: Team.allies },
+  { id: 23, name: "🎖️ Ace", team: Team.axis },
 ];
 
 const input: PlayerInput = {
@@ -34,14 +41,23 @@ const input: PlayerInput = {
   jump: true,
   sprint: false,
   crouch: true,
+  fire: true,
+  aim: false,
+  reload: true,
 };
 
-const self: PlayerState = {
-  feet: [Math.fround(12.34), 14, Math.fround(200.7)],
-  velocity: [Math.fround(-4.5), Math.fround(0.1), 0],
-  isGrounded: true,
-  isCrouched: false,
+const self: Soldier = {
+  body: {
+    feet: [Math.fround(12.34), 14, Math.fround(200.7)],
+    velocity: [Math.fround(-4.5), Math.fround(0.1), 0],
+    isGrounded: true,
+    isCrouched: false,
+  },
+  rifle: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
+  isAlive: true,
 };
+const own = { self, health: 73, respawnTicks: 299 };
+const stance = { isCrouched: true, isAiming: true, isAlive: false };
 
 describe("messages arrive as they were sent", () => {
   it("from the client", () => {
@@ -58,12 +74,26 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodeRoster(roster))).toEqual({ type: ServerMessageType.roster, players: roster });
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
   });
+
+  it("about the fighting", () => {
+    const shot = { tick: 77, shooterId: 5, from: [10, 15.62, 20] as const, yaw: 0, pitch: 0 };
+    const arrived = decodeServerMessage(encodeShot(shot));
+    expect(arrived).toMatchObject({ type: ServerMessageType.shot, tick: 77, shooterId: 5, yaw: 0, pitch: 0 });
+    expect(arrived.type === ServerMessageType.shot && arrived.from[1]).toBeCloseTo(15.62, 1);
+    const hit = { isHeadshot: true, isKill: false };
+    expect(decodeServerMessage(encodeHit(hit))).toEqual({ type: ServerMessageType.hit, ...hit });
+    const kill = { killerId: 1, victimId: 23, isHeadshot: true };
+    expect(decodeServerMessage(encodeKill(kill))).toEqual({ type: ServerMessageType.kill, ...kill });
+    expect(decodeServerMessage(encodeHurt([0, 0, 0]))).toMatchObject({ type: ServerMessageType.hurt });
+    expect(decodeServerMessage(encodeSpawn(0))).toEqual({ type: ServerMessageType.spawn, yaw: 0 });
+  });
 });
 
 describe("commands", () => {
   it("arrive numbered and with exactly the input that was predicted with", () => {
     const sent = [5, 6].map((sequence) => ({ sequence, input: asSent({ ...input, forward: sequence - 5 }) }));
-    expect(decodeClientMessage(encodeCommands(sent))).toEqual({ type: ClientMessageType.commands, commands: sent });
+    const played = { seenTick: 1234.56, commands: sent };
+    expect(decodeClientMessage(encodeCommands(played))).toEqual({ type: ClientMessageType.commands, ...played });
   });
 
   it.each([0, 1, -1, Math.PI, -Math.PI, 40, -40])("keep an angle of %d to a hundredth of a degree", (angle) => {
@@ -75,12 +105,12 @@ describe("commands", () => {
 
 describe("snapshots", () => {
   it("carry the receiver exactly and the others to a centimetre", () => {
-    const pose = { id: 23, feet: [255.9, 0, 511.99] as const, yaw: 0, pitch: 0, isCrouched: true };
-    const packet = encodeSnapshot({ tick: 9, lastCommand: 8, self, others: [pose, { ...pose, id: 0 }] });
+    const pose = { id: 23, feet: [255.9, 0, 511.99] as const, yaw: 0, pitch: 0, ...stance };
+    const packet = encodeSnapshot({ tick: 9, lastCommand: 8, ...own, others: [pose, { ...pose, id: 0 }] });
     const snapshot = decodeServerMessage(packet);
-    expect(snapshot).toMatchObject({ tick: 9, lastCommand: 8, self });
+    expect(snapshot).toMatchObject({ tick: 9, lastCommand: 8, ...own });
     const [first, second] = snapshot.type === ServerMessageType.snapshot ? snapshot.others : [];
-    expect(first).toMatchObject({ id: 23, isCrouched: true });
+    expect(first).toMatchObject({ id: 23, ...stance });
     expect(second?.id).toBe(0);
     for (const [axis, metres] of pose.feet.entries()) {
       expect(Math.abs((first?.feet[axis] ?? 0) - metres)).toBeLessThan(0.006);
@@ -90,16 +120,17 @@ describe("snapshots", () => {
   it("stay within the download target for a full room", () => {
     const others = Array.from({ length: 23 }, (_, id) => ({
       id,
-      feet: self.feet,
+      feet: self.body.feet,
       yaw: 0,
       pitch: 0,
-      isCrouched: false,
+      ...stance,
     }));
-    expect(encodeSnapshot({ tick: 1, lastCommand: 1, self, others }).length * 30).toBeLessThan(25_000);
+    expect(encodeSnapshot({ tick: 1, lastCommand: 1, ...own, others }).length * 30).toBeLessThan(25_000);
   });
 
   it("are refused with a number that is none", () => {
-    const packet = encodeSnapshot({ tick: 1, lastCommand: 1, self: { ...self, feet: [Number.NaN, 0, 0] }, others: [] });
+    const lost = { ...self, body: { ...self.body, feet: [Number.NaN, 0, 0] as const } };
+    const packet = encodeSnapshot({ tick: 1, lastCommand: 1, ...own, self: lost, others: [] });
     expect(() => decodeServerMessage(packet)).toThrow(MalformedPacketError);
   });
 });
@@ -118,7 +149,11 @@ describe("packets that are not of this protocol", () => {
   });
 
   it("refuses every truncated packet", () => {
-    for (const packet of [encodeHello("Ege"), encodePing(1), encodeCommands([{ sequence: 1, input }])]) {
+    for (const packet of [
+      encodeHello("Ege"),
+      encodePing(1),
+      encodeCommands({ seenTick: 1, commands: [{ sequence: 1, input }] }),
+    ]) {
       for (let length = 0; length < packet.length; length += 1) {
         expect(() => decodeClientMessage(packet.subarray(0, length))).toThrow(MalformedPacketError);
       }

@@ -6,7 +6,7 @@ import { OtherPlayers } from "#/play/other-players.ts";
 const TICK_MS = 1000 / 60;
 
 function pose(x: number, yaw = 0): PlayerPose {
-  return { id: 3, feet: [x, 5, 5], yaw, pitch: 0, isCrouched: false };
+  return { id: 3, feet: [x, 5, 5], yaw, pitch: 0, isCrouched: false, isAiming: false, isAlive: true };
 }
 
 /** Others that were heard of every other tick, each time 40 ms after it, for 20 ticks. */

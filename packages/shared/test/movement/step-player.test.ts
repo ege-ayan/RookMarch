@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { idle } from "#/combat/soldier.ts";
 import { type PlayerInput, type PlayerState, standingAt } from "#/movement/player.ts";
 import { stepPlayer } from "#/movement/step-player.ts";
 import { Material } from "#/world/material.ts";
@@ -9,8 +10,8 @@ import { type BlockBox, VoxelWorld } from "#/world/voxel-world.ts";
 const FLOOR = 5;
 const EAST = -Math.PI / 2;
 
-const idle: PlayerInput = { forward: 0, right: 0, yaw: EAST, pitch: 0, jump: false, sprint: false, crouch: false };
-const walk: PlayerInput = { ...idle, forward: 1 };
+const still = idle({ yaw: EAST, pitch: 0 }, { isCrouched: false });
+const walk: PlayerInput = { ...still, forward: 1 };
 const sprint: PlayerInput = { ...walk, sprint: true };
 
 /** A floor with boxes on it. A box's `y` counts blocks from the floor. */
@@ -58,7 +59,7 @@ describe("walking on open ground", () => {
     expect(walked.feet[2]).toBeCloseTo(20);
     expect(walked.feet[1]).toBe(FLOOR);
     expect(run(world, { ...walk, yaw: 0 }, 1).feet[2]).toBeLessThan(20);
-    expect(run(world, { ...idle, right: 1, yaw: 0 }, 1).feet[0]).toBeGreaterThan(20);
+    expect(run(world, { ...still, right: 1, yaw: 0 }, 1).feet[0]).toBeGreaterThan(20);
   });
 
   it("is no faster diagonally", () => {
@@ -67,26 +68,26 @@ describe("walking on open ground", () => {
   });
 
   it("stops soon after the keys are let go", () => {
-    const { velocity } = run(world, idle, 0.2, run(world, sprint, 1));
+    const { velocity } = run(world, still, 0.2, run(world, sprint, 1));
     expect(velocity).toEqual([0, 0, 0]);
   });
 });
 
 describe("falling and jumping", () => {
   it("lands on the floor at any speed", () => {
-    const state = run(floorWith(), idle, 5, standingAt([20, 60, 20]));
+    const state = run(floorWith(), still, 5, standingAt([20, 60, 20]));
     expect(state).toMatchObject({ feet: [20, FLOOR, 20], isGrounded: true });
   });
 
   it("jumps onto two blocks but not onto three", () => {
-    const top = highest(floorWith(), idle);
+    const top = highest(floorWith(), still);
     expect(top).toBeGreaterThan(1);
     expect(top).toBeLessThan(1.5);
   });
 
   it("stops at a ceiling", () => {
     const world = floorWith({ from: [30, 4, 30], to: [50, 5, 50] });
-    expect(highest(world, idle)).toBeCloseTo(0.2);
+    expect(highest(world, still)).toBeCloseTo(0.2);
   });
 });
 
@@ -135,7 +136,7 @@ describe("crouching", () => {
 
   it("lasts until there is room to stand", () => {
     const inside = run(tunnel, { ...walk, crouch: true }, 2);
-    expect(run(tunnel, idle, 1, inside).isCrouched).toBe(true);
+    expect(run(tunnel, still, 1, inside).isCrouched).toBe(true);
     expect(run(tunnel, walk, 5, inside)).toMatchObject({ isCrouched: false, isGrounded: true });
   });
 });
