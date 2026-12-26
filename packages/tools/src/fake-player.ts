@@ -1,4 +1,4 @@
-import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -88,6 +88,7 @@ export class FakePlayer {
       case ServerMessageType.hit:
       case ServerMessageType.hurt:
       case ServerMessageType.kill:
+      case ServerMessageType.wreck:
       case ServerMessageType.spawn:
       case ServerMessageType.roster:
         return false;
@@ -129,6 +130,9 @@ export class FakePlayer {
       fire: (seconds + this.#seed) % 3 < 0.1,
       aim: false,
       reload: false,
+      // Gets into a tank that happens to be near, and out of it again.
+      use: (seconds + this.#seed) % 12 < 0.1,
+      slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,
     };
   }
 

@@ -1,56 +1,63 @@
+import { directionOf } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
 import type { PlayerCommand, PlayerInput, PlayerState } from "../movement/player.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
-import { RIFLE } from "./rifle.ts";
-import { eyesOf } from "./soldier.ts";
+import { ARSENAL, type Weapon } from "./arsenal.ts";
+import { eyesOf, type Soldier } from "./soldier.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
 /** Metres per second, per second. */
 const GRAVITY = 9.81;
 
-/** Far beyond the map. */
-export const BULLET_LIFETIME_TICKS = TICKS_PER_SECOND;
+/** How much further a shot may stray, in radians. */
+const Unrest = { running: 0.02, airborne: 0.05 } as const;
 
-/** How far a shot may stray, in radians. */
-const Spread = { aimed: 0.0005, hip: 0.022, running: 0.02, airborne: 0.05 } as const;
-
+/** Anything that was fired: bullets, but rockets and shells too. */
 export type Bullet = {
+  weapon: Weapon;
   position: Position;
   /** Metres per second. */
   velocity: Position;
 };
 
 /** The bullet of a soldier who fires with this command. Client and server get the very same one. */
-export function firedBullet(shooterId: number, body: PlayerState, { sequence, input }: PlayerCommand): Bullet {
+export function firedBullet(shooterId: number, { body, arms }: Soldier, command: PlayerCommand): Bullet {
+  const { aimed, hip } = ARSENAL[arms.held].spread;
+  const spread = unrestOf(body) + (command.input.aim ? aimed : hip);
+  return strayBullet(arms.held, eyesOf(body), command, { shooterId, spread });
+}
+
+/** A bullet that strays by up to `spread` radians from where the command looks. */
+export function strayBullet(
+  weapon: Weapon,
+  from: Position,
+  { sequence, input }: { sequence: number; input: Pick<PlayerInput, "yaw" | "pitch"> },
+  { shooterId, spread }: { shooterId: number; spread: number },
+): Bullet {
   const [turn, distance] = twoShares(shooterId * 0x1_00_00_01 + sequence);
   // The root spreads shots evenly over the circle instead of crowding its middle.
-  const stray = Math.sqrt(distance) * spreadOf(body, input);
+  const stray = Math.sqrt(distance) * spread;
   const yaw = input.yaw + Math.cos(turn * Math.PI * 2) * stray;
   const pitch = input.pitch + Math.sin(turn * Math.PI * 2) * stray;
-  return bulletTowards(eyesOf(body), yaw, pitch);
+  return bulletTowards(weapon, from, yaw, pitch);
 }
 
-export function bulletTowards(from: Position, yaw: number, pitch: number): Bullet {
-  const [x, y, z] = directionOf(yaw, pitch);
-  const speed = RIFLE.muzzleSpeed;
-  return { position: from, velocity: [x * speed, y * speed, z * speed] };
+export function bulletTowards(weapon: Weapon, from: Position, yaw: number, pitch: number): Bullet {
+  return bulletAlong(weapon, from, directionOf(yaw, pitch));
 }
 
-/** Which way a bullet flies, as someone would look to follow it. */
-export function headingOf({ velocity: [x, y, z] }: Bullet): { yaw: number; pitch: number } {
-  return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, Math.hypot(x, z)) };
-}
-
-/** One metre the way that someone looks. */
-export function directionOf(yaw: number, pitch: number): Position {
-  return [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+/** `direction` is one metre long. */
+export function bulletAlong(weapon: Weapon, from: Position, [x, y, z]: Position): Bullet {
+  const speed = ARSENAL[weapon].muzzleSpeed;
+  return { weapon, position: from, velocity: [x * speed, y * speed, z * speed] };
 }
 
 /** Where a bullet is a tick later if nothing stops it. */
-export function flown({ position: [x, y, z], velocity }: Bullet): Bullet {
+export function flown({ weapon, position: [x, y, z], velocity }: Bullet): Bullet {
   const fall = GRAVITY * TICK_SECONDS;
   return {
+    weapon,
     position: [
       x + velocity[0] * TICK_SECONDS,
       y + (velocity[1] - fall / 2) * TICK_SECONDS,
@@ -60,12 +67,8 @@ export function flown({ position: [x, y, z], velocity }: Bullet): Bullet {
   };
 }
 
-function spreadOf({ velocity, isGrounded }: PlayerState, { aim }: PlayerInput): number {
-  if (!isGrounded) {
-    return Spread.airborne;
-  }
-  const haste = Math.hypot(velocity[0], velocity[2]) / 6.8;
-  return (aim ? Spread.aimed : Spread.hip) + haste * Spread.running;
+function unrestOf({ velocity, isGrounded }: PlayerState): number {
+  return isGrounded ? (Math.hypot(velocity[0], velocity[2]) / 6.8) * Unrest.running : Unrest.airborne;
 }
 
 /** Two numbers from 0 to 1 that look random but always follow from the seed. */

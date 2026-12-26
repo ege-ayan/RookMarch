@@ -27,8 +27,21 @@ To play with yourself, open an invite link in a second browser window.
 - `packages/server`: the lobby API (Hono) and one Durable Object per room.
 - `packages/client`: the page, rendering and input.
 
+## Controls
+
+| Key | On foot | In a tank |
+|---|---|---|
+| W A S D | Walk | Drive and turn |
+| Mouse, left button | Aim, fire | Aim, fire |
+| Right button | Look along the sights | Gun sight |
+| 1, 2 | Rifle, rocket launcher | Driver's seat, machine gun |
+| E | Get into a tank of your team | Get out |
+| R | Reload | |
+| Shift, C, Space | Sprint, crouch, jump | |
+| F3 | Statistics | Statistics |
+
 After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.
 
-To have someone to shoot at, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run and fire about until you stop the command.
+To have someone to shoot at, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run about, fire and now and then drive a tank until you stop the command.
 
 To feel the game on a bad network, open it with `?lag=150&loss=2`: 150 ms more to the server and back, and 2% of packets lost.

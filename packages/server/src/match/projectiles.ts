@@ -1,0 +1,162 @@
+import { ARSENAL, type Blast } from "@rookmarch/shared/combat/arsenal";
+import { blastDamage } from "@rookmarch/shared/combat/blast";
+import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
+import { damageAt } from "@rookmarch/shared/combat/firearm";
+import { BodyPart, DAMAGE_SHARE, firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import type { Team } from "@rookmarch/shared/team";
+import { type ArmourSide, firstArmour } from "@rookmarch/shared/vehicles/armour";
+import { teamOfTank } from "@rookmarch/shared/vehicles/tank";
+import { firstBlock, placeBetween } from "@rookmarch/shared/world/raycast";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+
+/** A quarter of a second: how far back in time a shot is judged by what its shooter saw. */
+const MAX_REWIND_TICKS = 15;
+
+/** Things burst this far in front of what they hit, so that the blast is not inside of it. */
+const BURST_METRES = 0.1;
+
+/** `tankId` is the tank that they sit in, null on foot. */
+export type Shooter = { id: number; team: Team; tankId: number | null };
+
+/** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */
+export type Combatant = Target & { id: number; team: Team; isSheltered: boolean };
+
+/** Everyone and everything that can be hit at one tick. */
+export type Moment = { tick: number; combatants: readonly Combatant[]; tanks: readonly TankPose[] };
+
+/** Damage done to a player. `from` is where it came from. */
+export type Injury = { shooter: Shooter; from: Position; victimId: number; damage: number; means: KillMeans };
+/** Damage done to a tank. */
+export type Dent = { shooter: Shooter; from: Position; tankId: number; damage: number };
+export type Harm = { injuries: Injury[]; dents: Dent[] };
+
+type Flying = { bullet: Bullet; shooter: Shooter; firedFrom: Position; ticksLeft: number };
+
+/** What a projectile met first. Both are null when it was a block. */
+type Meeting = {
+  share: number;
+  body: { victim: Combatant; part: BodyPart } | null;
+  armour: { tankId: number; side: ArmourSide } | null;
+};
+
+/** All bullets, rockets and shells in the air, and where everyone was in the last quarter of a second. */
+export class Projectiles {
+  readonly #world: VoxelWorld;
+  /** The last ticks, the newest last. */
+  #past: Moment[] = [];
+  #flying: Flying[] = [];
+
+  constructor(world: VoxelWorld) {
+    this.#world = world;
+  }
+
+  /** Moves everything by a tick, among everyone as they are now. Returns the harm it did. */
+  step(moment: Moment): Harm {
+    this.#past = [...this.#past, moment].slice(-MAX_REWIND_TICKS - 1);
+    const harm: Harm = { injuries: [], dents: [] };
+    this.#flying = this.#flying.filter((flying) => this.#fly(flying, moment, harm));
+    return harm;
+  }
+
+  /**
+   * Fires at what the shooter saw. The bullet starts at that moment of the past and has caught up with
+   * the present when this returns. Returns the harm it did on the way.
+   */
+  fire(shooter: Shooter, bullet: Bullet, seenTick: number): Harm {
+    const { lifetimeTicks } = ARSENAL[bullet.weapon];
+    const flying = { bullet, shooter, firedFrom: bullet.position, ticksLeft: lifetimeTicks };
+    const harm: Harm = { injuries: [], dents: [] };
+    if (this.#since(seenTick).every((moment) => this.#fly(flying, moment, harm))) {
+      this.#flying.push(flying);
+    }
+    return harm;
+  }
+
+  /** A tank as someone saw it who was shown that tick, or null when it was not there. */
+  tankSeen(tankId: number, seenTick: number): TankPose | null {
+    const [seen] = this.#since(seenTick);
+    return seen?.tanks.find(({ id }) => id === tankId) ?? null;
+  }
+
+  #since(seenTick: number): Moment[] {
+    return this.#past.filter(({ tick }) => tick >= Math.round(seenTick));
+  }
+
+  /** Moves a projectile by a tick. False when that was its last. */
+  #fly(flying: Flying, moment: Moment, harm: Harm): boolean {
+    const from = flying.bullet.position;
+    flying.bullet = flown(flying.bullet);
+    flying.ticksLeft -= 1;
+    const to = flying.bullet.position;
+    const meeting = this.#firstMeeting(flying.shooter, moment, from, to);
+    if (meeting === null) {
+      return flying.ticksLeft > 0;
+    }
+    const { blast } = ARSENAL[flying.bullet.weapon];
+    if (blast === null) {
+      wound(flying, placeBetween(from, to, meeting.share), meeting, harm);
+    } else {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+      const place = placeBetween(from, to, Math.max(0, meeting.share - BURST_METRES / length));
+      this.#burst(flying, { blast, place, armour: meeting.armour }, moment, harm);
+    }
+    return false;
+  }
+
+  #firstMeeting(shooter: Shooter, { combatants, tanks }: Moment, from: Position, to: Position): Meeting | null {
+    const block = firstBlock(this.#world, from, to);
+    let first: Meeting | null = block === null ? null : { share: block.share, body: null, armour: null };
+    const isFirst = (share: number): boolean => first === null || share < first.share;
+    for (const victim of combatants) {
+      const hit = victim.team === shooter.team ? null : firstBodyPart(victim, from, to);
+      if (hit !== null && isFirst(hit.share)) {
+        first = { share: hit.share, body: { victim, part: hit.part }, armour: null };
+      }
+    }
+    for (const tank of tanks) {
+      const hit = tank.id === shooter.tankId ? null : firstArmour(tank, from, to);
+      if (hit !== null && isFirst(hit.share)) {
+        first = { share: hit.share, body: null, armour: { tankId: tank.id, side: hit.side } };
+      }
+    }
+    return first;
+  }
+
+  /** Friends are spared, but not whoever fired. */
+  #burst(
+    { shooter }: Flying,
+    { blast, place, armour }: { blast: Blast; place: Position; armour: Meeting["armour"] },
+    { combatants }: Moment,
+    harm: Harm,
+  ): void {
+    if (armour !== null && teamOfTank(armour.tankId) !== shooter.team) {
+      harm.dents.push({ shooter, from: place, tankId: armour.tankId, damage: blast.armour[armour.side] });
+    }
+    for (const victim of combatants) {
+      const isSpared = victim.isSheltered || (victim.team === shooter.team && victim.id !== shooter.id);
+      const damage = isSpared ? 0 : blastDamage(this.#world, blast, place, victim);
+      if (damage > 0) {
+        harm.injuries.push({ shooter, from: place, victimId: victim.id, damage, means: KillMeans.blast });
+      }
+    }
+  }
+}
+
+/** Bullets hurt people, but do nothing to a tank. */
+function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body }: Meeting, harm: Harm): void {
+  const { force } = ARSENAL[bullet.weapon];
+  if (body === null || force === null) {
+    return;
+  }
+  const metres = Math.hypot(place[0] - firedFrom[0], place[1] - firedFrom[1], place[2] - firedFrom[2]);
+  harm.injuries.push({
+    shooter,
+    from: firedFrom,
+    victimId: body.victim.id,
+    damage: damageAt(force, metres) * DAMAGE_SHARE[body.part],
+    means: body.part === BodyPart.head ? KillMeans.headshot : KillMeans.shot,
+  });
+}

@@ -6,24 +6,29 @@ import { blockMaterial } from "./chunks/block-material.ts";
 import { ChunksView } from "./chunks/chunks-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import type { Haze } from "./finish.ts";
-import { HeldRifle, type RifleHandling } from "./rifle/held-rifle.ts";
 import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
+import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
+import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
 
 const HAZE: Haze = { color: new Color("#b9b38f"), metres: [70, 230] };
 
 /** Upright degrees that are seen. 50 is about 80 across on a wide screen. */
 const FIELD_OF_VIEW = { free: 50, aimed: 32, sprinting: 55 } as const;
 
-/** Where a frame is seen from. Angles are in radians: `yaw` turns left from -z, `pitch` looks up. */
-export type Viewpoint = { eyes: Position; yaw: number; pitch: number };
+/**
+ * Where a frame is seen from. Angles are in radians: `yaw` turns left from -z, `pitch` looks up.
+ * `degrees` is how much is seen from top to bottom, if that does not follow from the held weapon.
+ */
+export type Viewpoint = { eyes: Position; yaw: number; pitch: number; degrees?: number };
 
 /** What a frame shows. */
 export type Frame = {
   viewpoint: Viewpoint;
   soldiers: readonly ShownSoldier[];
+  tanks: readonly ShownTank[];
   bullets: readonly Streak[];
-  /** Null when there is no rifle in front of the eyes. */
-  rifle: RifleHandling | null;
+  /** Null when there is no weapon in front of the eyes. */
+  weapon: Handling | null;
   /** Since the last frame. */
   seconds: number;
 };
@@ -44,8 +49,9 @@ export class WorldView {
   readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW.free, 1, 0.05, HAZE.metres[1] + 10);
   readonly #chunks: ChunksView;
   readonly #soldiers = new SoldiersView(HAZE);
+  readonly #tanks = new TanksView(HAZE);
   readonly #effects = new EffectsView(HAZE);
-  readonly #rifle = new HeldRifle(HAZE);
+  readonly #weapon = new HeldWeapon(HAZE);
   readonly #resizes: ResizeObserver;
   #renderHeight: number;
 
@@ -58,8 +64,8 @@ export class WorldView {
     this.#renderer.info.autoReset = false;
     this.#scene.background = HAZE.color;
     this.#chunks = new ChunksView(world, blockMaterial(HAZE));
-    this.#scene.add(this.#chunks.group, this.#soldiers.group, this.#effects.mesh);
-    this.#foreground.add(this.#rifle.group);
+    this.#scene.add(this.#chunks.group, this.#soldiers.group, this.#tanks.group, this.#effects.mesh);
+    this.#foreground.add(this.#weapon.group);
     this.#camera.rotation.order = "YXZ";
     this.#resizes = new ResizeObserver(() => {
       this.#fit();
@@ -88,21 +94,28 @@ export class WorldView {
     this.#effects.burst(burst);
   }
 
-  /** Lets the rifle in front of the eyes kick. */
-  fireRifle(): void {
-    this.#rifle.fire();
+  /** Lets the weapon in front of the eyes kick. */
+  fireWeapon(): void {
+    this.#weapon.fire();
   }
 
-  draw({ viewpoint: { eyes, yaw, pitch }, soldiers, bullets, rifle, seconds }: Frame): FrameCost {
+  /** Lets the main gun of a tank kick. */
+  fireTank(tankId: number): void {
+    this.#tanks.fire(tankId);
+  }
+
+  draw({ viewpoint, soldiers, tanks, bullets, weapon, seconds }: Frame): FrameCost {
+    const { eyes, yaw, pitch } = viewpoint;
     this.#soldiers.show(soldiers, seconds);
+    this.#tanks.show(tanks, seconds);
     this.#effects.show(bullets, seconds);
-    this.#rifle.show(rifle, seconds);
+    this.#weapon.show(weapon, seconds);
     this.#camera.position.set(...eyes);
     this.#camera.rotation.set(pitch, yaw, 0);
-    const unaimed = MathUtils.lerp(FIELD_OF_VIEW.free, FIELD_OF_VIEW.sprinting, this.#rifle.sprint);
-    this.#camera.fov = MathUtils.lerp(unaimed, FIELD_OF_VIEW.aimed, this.#rifle.aim);
+    const unaimed = MathUtils.lerp(FIELD_OF_VIEW.free, FIELD_OF_VIEW.sprinting, this.#weapon.sprint);
+    this.#camera.fov = viewpoint.degrees ?? MathUtils.lerp(unaimed, FIELD_OF_VIEW.aimed, this.#weapon.aim);
     this.#camera.updateProjectionMatrix();
-    this.#rifle.follow(this.#camera);
+    this.#weapon.follow(this.#camera);
     this.#renderer.info.reset();
     this.#renderer.clear();
     this.#renderer.render(this.#scene, this.#camera);
@@ -121,8 +134,9 @@ export class WorldView {
 
   dispose(): void {
     this.#resizes.disconnect();
-    this.#rifle.dispose();
+    this.#weapon.dispose();
     this.#effects.dispose();
+    this.#tanks.dispose();
     this.#soldiers.dispose();
     this.#chunks.dispose();
     this.#renderer.dispose();

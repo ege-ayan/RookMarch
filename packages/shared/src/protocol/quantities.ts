@@ -6,7 +6,7 @@ import type { ByteWriter } from "./byte-writer.ts";
 const TURN = Math.PI * 2;
 const ANGLE_STEPS = 0x10000;
 
-/** Positions of other players reach from here, in metres, so that aircraft beyond the ground area fit. */
+/** Places of others reach from here, in metres, so that aircraft beyond the ground area fit. */
 const PLACE_ORIGIN = -256;
 const MOMENT_STEPS = 100;
 
@@ -24,20 +24,26 @@ export function readAngle(reader: ByteReader): number {
 
 /** The input as the server will read it. Predicting with anything finer would drift from its result. */
 export function asSent(input: PlayerInput): PlayerInput {
-  return { ...input, yaw: angleOf(angleSteps(input.yaw)), pitch: angleOf(angleSteps(input.pitch)) };
+  return { ...input, yaw: asSentAngle(input.yaw), pitch: asSentAngle(input.pitch) };
+}
+
+export function asSentAngle(radians: number): number {
+  return angleOf(angleSteps(radians));
+}
+
+export function asSentPlace([x, y, z]: Position): Position {
+  return [placeOf(placeSteps(x)), placeOf(placeSteps(y)), placeOf(placeSteps(z))];
 }
 
 /** Rounded to about a centimetre: enough to draw someone, not to go on simulating them. */
 export function writePlace(writer: ByteWriter, position: Position): void {
   for (const metres of position) {
-    const steps = Math.round((metres - PLACE_ORIGIN) / PLACE_STEP);
-    writer.uint16(Math.min(0xffff, Math.max(0, steps)));
+    writer.uint16(placeSteps(metres));
   }
 }
 
 export function readPlace(reader: ByteReader): Position {
-  const next = (): number => reader.uint16() * PLACE_STEP + PLACE_ORIGIN;
-  return [next(), next(), next()];
+  return [placeOf(reader.uint16()), placeOf(reader.uint16()), placeOf(reader.uint16())];
 }
 
 export function writeExact(writer: ByteWriter, [x, y, z]: Position): void {
@@ -65,4 +71,12 @@ function angleSteps(radians: number): number {
 function angleOf(steps: number): number {
   const signed = steps >= ANGLE_STEPS / 2 ? steps - ANGLE_STEPS : steps;
   return (signed / ANGLE_STEPS) * TURN;
+}
+
+function placeSteps(metres: number): number {
+  return Math.min(0xffff, Math.max(0, Math.round((metres - PLACE_ORIGIN) / PLACE_STEP)));
+}
+
+function placeOf(steps: number): number {
+  return steps * PLACE_STEP + PLACE_ORIGIN;
 }

@@ -1,7 +1,9 @@
-import type { PlayerPose } from "@rookmarch/shared/protocol/server-message";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { HandWeapon } from "@rookmarch/shared/combat/soldier";
+import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { type Matrix4, Object3D } from "three";
 
-import { RIFLE_VOXEL_METRES } from "../rifle/rifle-model.ts";
+import { RIFLE_VOXEL_METRES } from "../weapons/rifle-model.ts";
 import {
   HIP_ACROSS,
   SHIN_LENGTH,
@@ -29,6 +31,8 @@ const RIGHT = 1;
 
 /** Places in voxels from between the shoulders, where the rifle is pressed to the right one. */
 const GRIP = { across: 1.6, up: 0.6, ahead: 6.5 } as const;
+/** The launcher lies on the shoulder. */
+const LAUNCHER_GRIP = { across: 3.6, up: 1.2, ahead: 4 } as const;
 
 /** The joints of one soldier. Posed for each soldier in turn, so one rig is enough for all. */
 export class SoldierRig {
@@ -38,6 +42,7 @@ export class SoldierRig {
   readonly #head = joint(this.#torso, 0, TORSO_LENGTH);
   readonly #shoulders = joint(this.#torso, 0, SHOULDER.up);
   readonly #rifle = joint(this.#shoulders, GRIP.across, GRIP.up, -GRIP.ahead);
+  readonly #launcher = joint(this.#shoulders, LAUNCHER_GRIP.across, LAUNCHER_GRIP.up, -LAUNCHER_GRIP.ahead);
   readonly #arms = [joint(this.#shoulders, LEFT * SHOULDER.across), joint(this.#shoulders, RIGHT * SHOULDER.across)];
   readonly #legs = [LEFT, RIGHT].map((side) => {
     const hip = joint(this.#hips, side * HIP_ACROSS);
@@ -47,16 +52,22 @@ export class SoldierRig {
   constructor() {
     this.#root.rotation.order = "YXZ";
     this.#root.scale.setScalar(SOLDIER_VOXEL_METRES);
-    this.#rifle.scale.setScalar(RIFLE_VOXEL_METRES / SOLDIER_VOXEL_METRES);
+    for (const weapon of [this.#rifle, this.#launcher]) {
+      weapon.scale.setScalar(RIFLE_VOXEL_METRES / SOLDIER_VOXEL_METRES);
+    }
     const [left, right] = this.#arms;
     // The left hand holds the forestock, the right one the grip.
     left?.rotation.set(1.42, 0, 0.52, "YXZ");
     right?.rotation.set(1.05, 0, -0.32, "YXZ");
   }
 
-  /** Calls `place` with every part of a soldier who stands like this. The matrix is only lent. */
+  /**
+   * Calls `place` with every part of a soldier who stands like this, with nothing in their hands for a
+   * null `weapon`. The matrix is only lent.
+   */
   pose(
     { feet, yaw, pitch, isCrouched, isAiming }: PlayerPose,
+    weapon: HandWeapon | null,
     motion: Motion,
     place: (part: SoldierPart, at: Matrix4) => void,
   ): void {
@@ -74,7 +85,11 @@ export class SoldierRig {
     this.#root.updateMatrixWorld();
     place("torso", this.#torso.matrixWorld);
     place("head", this.#head.matrixWorld);
-    place("rifle", this.#rifle.matrixWorld);
+    if (weapon === Weapon.rifle) {
+      place("rifle", this.#rifle.matrixWorld);
+    } else if (weapon === Weapon.launcher) {
+      place("launcher", this.#launcher.matrixWorld);
+    }
     for (const shoulder of this.#arms) {
       place("arm", shoulder.matrixWorld);
     }

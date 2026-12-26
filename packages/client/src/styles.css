@@ -109,6 +109,75 @@ ul {
   right: 1.5rem;
 }
 
+.weapon {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 4.4rem;
+  color: var(--faded);
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.tank {
+  position: fixed;
+  bottom: 4.6rem;
+  left: 1.5rem;
+  width: 14rem;
+  height: 1.75rem;
+  background: rgb(28 31 22 / 0.8);
+}
+
+.tank .bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--line);
+}
+
+.tank.low .bar {
+  background: #a5371c;
+}
+
+.tank .amount {
+  position: relative;
+  padding: 0 0.5rem;
+  line-height: 1.75rem;
+}
+
+.hint {
+  position: fixed;
+  inset: auto 0 1.5rem;
+  text-align: center;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+kbd {
+  padding: 0 0.4rem;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  text-shadow: none;
+}
+
+kbd:not(:first-child) {
+  margin-left: 1rem;
+}
+
+/* Where the gun of a tank points while its turret still turns. */
+.gun-mark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  outline: 1px solid rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+.gun-mark.loading {
+  border-color: var(--signal);
+}
+
 .vital.low {
   color: #ff7a4d;
 }
@@ -128,6 +197,10 @@ ul {
     var(--mark) bottom / 4px 9px no-repeat;
   rotate: 45deg;
   animation: fade 0.35s ease-in forwards;
+}
+
+.hit-marker.armour {
+  color: #ffc24b;
 }
 
 .hit-marker.kill {

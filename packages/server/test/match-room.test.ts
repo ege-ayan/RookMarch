@@ -4,6 +4,8 @@ import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/proto
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
   decodeServerMessage,
+  HitPart,
+  KillMeans,
   type ServerMessage,
   ServerMessageType,
   type Snapshot,
@@ -57,7 +59,7 @@ function lastSnapshot({ received }: RecordedConnection): Snapshot {
 function shootAt(room: MatchRoom, shooter: RecordedConnection, first: number, ticks: number): void {
   for (let sequence = first; sequence < first + ticks; sequence += 1) {
     const { self, others, tick } = lastSnapshot(shooter);
-    const [from, to] = [self.body.feet, others[0]?.feet ?? [0, 0, 0]];
+    const [from, to] = [self.soldier.body.feet, others[0]?.feet ?? [0, 0, 0]];
     const [x, z] = [to[0] - from[0], to[2] - from[2]];
     const look = { yaw: Math.atan2(-x, -z), pitch: Math.atan2(1.25 - 1.62, Math.hypot(x, z)) };
     const input = { ...still, ...look, aim: true, fire: sequence % 30 === 0 };
@@ -110,11 +112,11 @@ describe("a match room", () => {
       room.step();
     }
     const [own, seen] = [lastSnapshot(walker), lastSnapshot(watcher)];
-    expect(own).toMatchObject({ tick: 60, lastCommand: 60, self: { body: { isGrounded: true } } });
-    expect(own.self.body.feet[0]).toBeCloseTo(84 + 4.3, 0);
+    expect(own).toMatchObject({ tick: 60, lastCommand: 60, self: { soldier: { body: { isGrounded: true } } } });
+    expect(own.self.soldier.body.feet[0]).toBeCloseTo(84 + 4.3, 0);
     expect(own.others.map(({ id }) => id)).toEqual([1]);
     expect(seen.others[0]?.id).toBe(0);
-    expect(seen.others[0]?.feet[0]).toBeCloseTo(own.self.body.feet[0], 1);
+    expect(seen.others[0]?.feet[0]).toBeCloseTo(own.self.soldier.body.feet[0], 1);
     expect(seen.lastCommand).toBe(0);
   });
 
@@ -129,16 +131,20 @@ describe("a match room", () => {
     expect(victim.received.some(({ type }) => type === ServerMessageType.shot)).toBe(true);
     expect(victim.received.some(({ type }) => type === ServerMessageType.hurt)).toBe(true);
     shootAt(room, shooter, 41, 60);
-    const kill = { type: ServerMessageType.kill, killerId: 0, victimId: 1, isHeadshot: false };
+    const kill = { type: ServerMessageType.kill, killerId: 0, victimId: 1, means: KillMeans.shot };
     expect(victim.received).toContainEqual(kill);
-    expect(shooter.received).toContainEqual({ type: ServerMessageType.hit, isHeadshot: false, isKill: true });
-    expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { isAlive: false } });
+    expect(shooter.received).toContainEqual({ type: ServerMessageType.hit, part: HitPart.body, isKill: true });
+    expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { soldier: { isAlive: false } } });
     expect(lastSnapshot(shooter).others[0]?.isAlive).toBe(false);
     for (let tick = 0; tick < 60 * 5; tick += 1) {
       room.step();
     }
     expect(victim.received.some(({ type }) => type === ServerMessageType.spawn)).toBe(true);
-    expect(lastSnapshot(victim)).toMatchObject({ health: FULL_HEALTH, respawnTicks: 0, self: { isAlive: true } });
+    expect(lastSnapshot(victim)).toMatchObject({
+      health: FULL_HEALTH,
+      respawnTicks: 0,
+      self: { soldier: { isAlive: true } },
+    });
   });
 
   it("turns away whoever sends commands before saying hello or out of order", () => {

@@ -17,15 +17,26 @@ export type Burst = {
   /** Metres per second. */
   speed: number;
   seconds: number;
+  /** Metres per second, per second, downwards. Smoke rises, with less than nothing. */
+  gravity?: number;
 };
 
-export type Streak = { place: Position; yaw: number; pitch: number };
+/** Something quick, drawn as a line along its way. Sizes are in metres. */
+export type Streak = { place: Position; yaw: number; pitch: number; width: number; length: number };
 
-type Speck = { place: Position; velocity: Position; color: Color; size: number; age: number; seconds: number };
+type Speck = {
+  place: Position;
+  velocity: Position;
+  color: Color;
+  size: number;
+  age: number;
+  seconds: number;
+  gravity: number;
+};
 
-const CAPACITY = 1024;
+const CAPACITY = 2048;
 const GRAVITY = 9.81;
-const STREAK = { width: 0.035, length: 5, color: new Color("#ffe2a0").multiplyScalar(1.6) } as const;
+const STREAK_COLOR = new Color("#ffe2a0").multiplyScalar(1.6);
 
 /** Short-lived things: specks of whatever was hit, muzzle flashes and the streaks of bullets. */
 export class EffectsView {
@@ -36,13 +47,13 @@ export class EffectsView {
   constructor(haze: Haze) {
     const cube = modelGeometry([{ from: [-0.5, -0.5, -0.5], to: [0.5, 0.5, 0.5], color: "#ffffff" }]);
     this.mesh = new InstancedMesh(cube, solidMaterial(haze), CAPACITY);
-    this.mesh.setColorAt(0, STREAK.color);
+    this.mesh.setColorAt(0, STREAK_COLOR);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.#placed.rotation.order = "YXZ";
   }
 
-  burst({ place, towards, color, count, size, speed, seconds }: Burst): void {
+  burst({ place, towards, color, count, size, speed, seconds, gravity = GRAVITY }: Burst): void {
     const stray = (): number => (Math.random() - 0.5) * 1.4;
     for (let index = 0; index < count; index += 1) {
       const pace = speed * (0.4 + Math.random() * 0.6);
@@ -53,6 +64,7 @@ export class EffectsView {
         size: size * (0.6 + Math.random() * 0.8),
         age: 0,
         seconds: seconds * (0.6 + Math.random() * 0.4),
+        gravity,
       });
     }
   }
@@ -66,10 +78,10 @@ export class EffectsView {
       this.#placed.scale.setScalar(size * (1 - age / life));
       this.#add(place, color);
     }
-    for (const { place, yaw, pitch } of streaks) {
+    for (const { place, yaw, pitch, width, length } of streaks) {
       this.#placed.rotation.set(pitch, yaw, 0);
-      this.#placed.scale.set(STREAK.width, STREAK.width, STREAK.length);
-      this.#add(place, STREAK.color);
+      this.#placed.scale.set(width, width, length);
+      this.#add(place, STREAK_COLOR);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor !== null) {
@@ -99,7 +111,7 @@ function aged(speck: Speck, seconds: number): Speck {
   return {
     ...speck,
     place: [x + velocityX * seconds, y + velocityY * seconds, z + velocityZ * seconds],
-    velocity: [velocityX, velocityY - GRAVITY * seconds, velocityZ],
+    velocity: [velocityX, velocityY - speck.gravity * seconds, velocityZ],
     age: speck.age + seconds,
   };
 }

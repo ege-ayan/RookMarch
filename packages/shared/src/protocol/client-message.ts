@@ -1,4 +1,4 @@
-import type { PlayerCommand, PlayerInput } from "../movement/player.ts";
+import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readAngle, readMoment, writeAngle, writeMoment } from "./quantities.ts";
@@ -38,7 +38,16 @@ const Button = {
   fire: 128,
   aim: 256,
   reload: 512,
+  use: 1024,
+  firstSlot: 2048,
+  secondSlot: 4096,
 } as const;
+
+const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
+  [Slot.none]: 0,
+  [Slot.first]: Button.firstSlot,
+  [Slot.second]: Button.secondSlot,
+};
 
 const COMMAND_BYTES = 6;
 
@@ -119,7 +128,9 @@ function buttonsOf(input: PlayerInput): number {
     (input.crouch ? Button.crouch : 0) |
     (input.fire ? Button.fire : 0) |
     (input.aim ? Button.aim : 0) |
-    (input.reload ? Button.reload : 0)
+    (input.reload ? Button.reload : 0) |
+    (input.use ? Button.use : 0) |
+    SLOT_BUTTONS[input.slot]
   );
 }
 
@@ -142,7 +153,16 @@ function readInput(reader: ByteReader): PlayerInput {
     fire: isDown(Button.fire),
     aim: isDown(Button.aim),
     reload: isDown(Button.reload),
+    use: isDown(Button.use),
+    slot: slotOf(buttons),
     yaw: readAngle(reader),
     pitch: readAngle(reader),
   };
+}
+
+function slotOf(buttons: number): Slot {
+  if ((buttons & Button.firstSlot) !== 0) {
+    return Slot.first;
+  }
+  return (buttons & Button.secondSlot) === 0 ? Slot.none : Slot.second;
 }

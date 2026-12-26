@@ -1,15 +1,17 @@
 import { MatchRoom } from "@rookmarch/server/match/match-room";
 import { idle } from "@rookmarch/shared/combat/soldier";
-import { buildVillage } from "@rookmarch/shared/maps/village";
-import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { buildVillage, villageTanks } from "@rookmarch/shared/maps/village";
+import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeCommands, encodeHello } from "@rookmarch/shared/protocol/client-message";
+import { hullAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { Team } from "@rookmarch/shared/team";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
 import { ArrivalTimes, type NetworkConditions, networkConditions } from "#/network/simulated-network.ts";
 import { LocalPlayer } from "#/play/local-player.ts";
-import { OtherPlayers } from "#/play/other-players.ts";
+import { Others } from "#/play/others.ts";
 
 const TICK_MS = 1000 / 60;
 const FRAME_MS = 1000 / 144;
@@ -49,7 +51,7 @@ class Wire {
 /** Someone with a computer and a line of their own. */
 class RemotePlayer {
   local: LocalPlayer | null = null;
-  readonly others = new OtherPlayers();
+  readonly others = new Others();
   readonly #up: Wire;
   readonly #down: Wire;
   readonly #connection = {
@@ -81,8 +83,11 @@ class RemotePlayer {
       if (message.type === ServerMessageType.welcome) {
         this.local = new LocalPlayer(world, message.playerId, message.feet);
       } else if (message.type === ServerMessageType.snapshot) {
-        this.local?.reconcile(message.lastCommand, message.self);
-        this.others.heard(message.tick, message.others, now);
+        if (this.local !== null) {
+          this.local.hulls = message.tanks.map(hullAsSent);
+          this.local.reconcile(message.lastCommand, message.self);
+        }
+        this.others.heard(message.tick, { poses: message.others, tanks: message.tanks }, now);
       }
     }
     const { commands } = this.local?.advance(FRAME_MS / 1000, input) ?? { commands: [] };
@@ -106,8 +111,31 @@ function restless(now: number): PlayerInput {
     fire: seconds % 0.5 < 0.2,
     aim: seconds % 13 > 10,
     reload: seconds % 17 < 0.1,
+    use: false,
+    slot: seconds % 23 < 0.1 ? Slot.second : Slot.first,
   };
 }
+
+/** Walks from the first allied start to the nearest tank, gets in, and then drives about without rest. */
+function driver(player: RemotePlayer, now: number): PlayerInput {
+  const { actor } = player.local ?? { actor: null };
+  if (actor?.ride === null) {
+    const { feet } = actor.soldier.body;
+    const yaw = Math.atan2(feet[0] - tankPlace[0], feet[2] - tankPlace[2] - 2);
+    return { ...still, yaw, forward: 1, use: now % 500 < 100 };
+  }
+  const seconds = now / 1000;
+  return {
+    ...still,
+    forward: seconds % 9 < 7 ? 1 : -1,
+    right: Math.round(Math.sin(seconds * 0.8) * 1.2),
+    yaw: Math.sin(seconds * 0.5) * 3,
+    pitch: Math.sin(seconds) * 0.2,
+    fire: seconds % 3 < 0.5,
+  };
+}
+
+const [tankPlace = [0, 0, 0]] = villageTanks(world, Team.allies).places;
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 
@@ -156,7 +184,7 @@ describe("a match over a bad network", () => {
       runner.frame(now, restless(now));
       watcher.frame(now, still);
       eyes.add(runner.local?.eyes() ?? null);
-      seen.add(watcher.others.posesAt(now)[0]?.feet ?? null);
+      seen.add(watcher.others.at(now).poses[0]?.feet ?? null);
     });
     expect(runner.local?.corrections).toBe(0);
     // Sprinting downwards while standing up is quick, but nowhere near a jump of the view.
@@ -166,6 +194,25 @@ describe("a match over a bad network", () => {
     expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1);
     expect(seen.frames).toBeGreaterThan(8000);
     expect(seen.frozenFrames / seen.frames).toBeLessThan(0.3);
+  });
+
+  it.each([11, 501, 9001])("drives a tank smoothly at 150 ms and 2%% loss (losses %d)", (seed) => {
+    const conditions = { lag: 150, loss: 0.02 };
+    const crew = new RemotePlayer(conditions, seed);
+    const watcher = new RemotePlayer(conditions, seed + 66);
+    const own = new Motion();
+    const seen = new Motion();
+    playMinute([crew, watcher], (now) => {
+      crew.frame(now, driver(crew, now));
+      watcher.frame(now, still);
+      own.add(crew.local?.tank()?.place ?? null);
+      seen.add(watcher.others.at(now).tanks[0]?.place ?? null);
+    });
+    expect(crew.local?.corrections).toBe(0);
+    expect(own.frames).toBeGreaterThan(7000);
+    // Full speed is 9 m/s, and a little more downhill.
+    expect(own.fastest).toBeLessThan(11);
+    expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1);
   });
 
   it("keeps packets in order and holds up what follows a lost one", () => {

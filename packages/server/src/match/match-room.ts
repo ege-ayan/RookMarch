@@ -17,6 +17,7 @@ import {
   encodeSnapshot,
   encodeSpawn,
   encodeWelcome,
+  encodeWreck,
 } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -53,6 +54,9 @@ export class MatchRoom {
       killed: (news) => {
         this.#sendTo(() => true, encodeKill(news));
       },
+      wrecked: (news) => {
+        this.#sendTo(() => true, encodeWreck(news));
+      },
       respawned: (playerId, { yaw }) => {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
       },
@@ -88,7 +92,7 @@ export class MatchRoom {
     const player = this.#players.get(connection);
     if (player !== undefined) {
       this.#players.delete(connection);
-      this.#battle.discharge(player.fighter.id);
+      this.#battle.discharge(player.fighter);
       this.#sendRoster();
     }
   }
@@ -128,7 +132,7 @@ export class MatchRoom {
 
   #queue(connection: Connection, commands: PlayedCommands): void {
     const player = this.#players.get(connection);
-    if (player === undefined || !player.fighter.pawn.queue(commands)) {
+    if (player === undefined || !player.fighter.commands.add(commands)) {
       this.#dismiss(connection, CloseCode.malformedPacket);
     }
   }
@@ -156,12 +160,13 @@ export class MatchRoom {
   }
 
   #sendSnapshots(): void {
-    const { tick, poses } = this.#battle;
+    const { tick, poses, tanks } = this.#battle;
     for (const [connection, { fighter }] of this.#players) {
-      const { id, pawn, health, respawnTicks } = fighter;
+      const { id, commands, health, respawnTicks } = fighter;
+      const self = this.#battle.actorOf(fighter);
       const others = poses.filter((pose) => pose.id !== id);
       connection.send(
-        encodeSnapshot({ tick, lastCommand: pawn.lastCommand, self: pawn.soldier, health, respawnTicks, others }),
+        encodeSnapshot({ tick, lastCommand: commands.lastCommand, self, health, respawnTicks, others, tanks }),
       );
     }
   }

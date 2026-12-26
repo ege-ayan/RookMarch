@@ -1,0 +1,123 @@
+import { LAUNCHER, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { bulletTowards } from "@rookmarch/shared/combat/bullet";
+import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import { Team } from "@rookmarch/shared/team";
+import { parkedTank } from "@rookmarch/shared/vehicles/tank";
+import { Material } from "@rookmarch/shared/world/material";
+import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { describe, expect, it } from "vitest";
+
+import { type Combatant, type Injury, type Moment, Projectiles } from "../src/match/projectiles.ts";
+
+const world = new VoxelWorld();
+world.fill({ from: [0, 0, 0], to: [512, 10, 512] }, Material.soil);
+world.fill({ from: [190, 10, 0], to: [192, 20, 80] }, Material.brick);
+
+const shooter = { id: 1, team: Team.allies, tankId: null };
+const eastward = bulletTowards(Weapon.rifle, [10, 6.25, 100], -Math.PI / 2, 0);
+
+function enemyAt(x: number, z: number): Combatant {
+  // Looks back at the shooter.
+  return { id: 2, team: Team.axis, feet: [x, 5, z], yaw: Math.PI / 2, isCrouched: false, isSheltered: false };
+}
+
+function moment(tick: number, combatants: Combatant[], tanks: Moment["tanks"] = []): Moment {
+  return { tick, combatants, tanks };
+}
+
+/** Lets 30 ticks pass in which an enemy runs across the line of fire, crossing it at tick 20. */
+function runAcross(fire: (bullets: Projectiles, tick: number) => Injury[]): Injury[] {
+  const bullets = new Projectiles(world);
+  return Array.from({ length: 30 }, (_, tick) => [
+    ...bullets.step(moment(tick, [enemyAt(20, 100 + (tick - 20) * 0.11)])).injuries,
+    ...fire(bullets, tick),
+  ]).flat();
+}
+
+describe("bullets", () => {
+  it("hit what their shooter saw, up to a quarter of a second ago", () => {
+    const hits = runAcross((bullets, tick) => (tick === 29 ? bullets.fire(shooter, eastward, 20).injuries : []));
+    expect(hits).toEqual([{ victimId: 2, means: KillMeans.shot, damage: 50, from: [10, 6.25, 100], shooter }]);
+  });
+
+  it("miss what has gone from there, for a shooter who already sees that", () => {
+    expect(runAcross((bullets, tick) => (tick === 29 ? bullets.fire(shooter, eastward, 29).injuries : []))).toEqual([]);
+  });
+
+  it("reach further enemies only after their time of flight", () => {
+    const bullets = new Projectiles(world);
+    const far = [enemyAt(210, 100)];
+    bullets.step(moment(0, far));
+    const hitAt: number[] = [];
+    bullets.fire(shooter, eastward, 0);
+    for (let tick = 1; tick < 60; tick += 1) {
+      hitAt.push(...bullets.step(moment(tick, far)).injuries.map(() => tick));
+    }
+    // 200 m at 850 m/s.
+    expect(hitAt).toEqual([14]);
+  });
+
+  it("spare friends and stop at walls", () => {
+    const bullets = new Projectiles(world);
+    const friend = { ...enemyAt(20, 100), id: 3, team: Team.allies };
+    const everyone = [friend, enemyAt(30, 100), enemyAt(98, 30)];
+    bullets.step(moment(0, everyone));
+    expect(bullets.fire(shooter, eastward, 0).injuries).toEqual([]);
+    expect(bullets.step(moment(1, everyone)).injuries).toMatchObject([{ victimId: 2 }]);
+    const throughWall = bulletTowards(Weapon.rifle, [90, 6.25, 30], -Math.PI / 2, 0);
+    expect(bullets.fire(shooter, throughWall, 1).injuries).toEqual([]);
+    expect(bullets.step(moment(2, everyone)).injuries).toEqual([]);
+  });
+
+  it("stop at a tank, even a friendly one, but not at the shooter's own", () => {
+    const tanks = [{ ...parkedTank([20, 5, 100], 0), id: 0, health: 1000, driverId: null, gunnerId: null }];
+    const injuriesBy = (tankId: number | null) => {
+      const bullets = new Projectiles(world);
+      const now = moment(0, [enemyAt(24, 100)], tanks);
+      bullets.step(now);
+      return bullets.fire({ ...shooter, tankId }, eastward, 0);
+    };
+    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [] });
+    expect(injuriesBy(0).injuries).toMatchObject([{ victimId: 2 }]);
+  });
+});
+
+describe("rockets", () => {
+  const rocket = bulletTowards(Weapon.launcher, [10, 6.25, 100], -Math.PI / 2, 0);
+
+  /** Fires a rocket and tells all harm it does within two seconds. */
+  function harmTo(combatants: Combatant[], tanks: Moment["tanks"] = []) {
+    const rockets = new Projectiles(world);
+    rockets.step(moment(0, combatants, tanks));
+    rockets.fire(shooter, rocket, 0);
+    const harms = Array.from({ length: 120 }, (_, tick) => rockets.step(moment(tick + 1, combatants, tanks)));
+    return { injuries: harms.flatMap(({ injuries }) => injuries), dents: harms.flatMap(({ dents }) => dents) };
+  }
+
+  it("hurt everyone around but friends, and whoever fired if they stand too close", () => {
+    const self = { ...enemyAt(23, 101), id: 1, team: Team.allies };
+    const friend = { ...self, id: 3 };
+    const { injuries } = harmTo([enemyAt(25, 100), { ...enemyAt(26, 102), id: 4 }, self, friend]);
+    const damages = new Map(injuries.map(({ victimId, damage }) => [victimId, damage]));
+    expect([...damages.keys()].toSorted((one, other) => one - other)).toEqual([1, 2, 4]);
+    expect(damages.get(2)).toBeGreaterThan(100);
+    expect(damages.get(4)).toBeLessThan(90);
+    expect(injuries.every(({ means }) => means === KillMeans.blast)).toBe(true);
+  });
+
+  it("dent enemy tanks by the side they hit, and no friendly ones", () => {
+    const tankAt = (id: number, yaw: number) => [
+      { ...parkedTank([30, 5, 100], yaw), id, health: 1000, driverId: null, gunnerId: null },
+    ];
+    const { front, side, rear } = LAUNCHER.blast.armour;
+    const damageOf = (yaw: number) => harmTo([], tankAt(2, yaw)).dents.map(({ damage }) => damage);
+    expect(damageOf(Math.PI / 2)).toEqual([front]);
+    expect(damageOf(0)).toEqual([side]);
+    expect(damageOf(-Math.PI / 2)).toEqual([rear]);
+    expect(harmTo([], tankAt(0, 0)).dents).toEqual([]);
+  });
+
+  it("do not reach a gunner in their hatch", () => {
+    expect(harmTo([{ ...enemyAt(25, 100), isSheltered: true }]).injuries).toEqual([]);
+  });
+});

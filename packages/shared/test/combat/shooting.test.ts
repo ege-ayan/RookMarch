@@ -1,20 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { bulletTowards, firedBullet, flown, headingOf } from "#/combat/bullet.ts";
+import { type Firearm, LAUNCHER, MACHINE_GUN, RIFLE, Weapon } from "#/combat/arsenal.ts";
+import { blastDamage } from "#/combat/blast.ts";
+import { bulletTowards, firedBullet, flown } from "#/combat/bullet.ts";
+import { damageAt, loaded, stepFirearm } from "#/combat/firearm.ts";
 import { BodyPart, firstBodyPart } from "#/combat/hit-boxes.ts";
-import { damageAt, LOADED_RIFLE, RIFLE, stepRifle } from "#/combat/rifle.ts";
-import { freshSoldier, idle, stepSoldier } from "#/combat/soldier.ts";
-import type { PlayerInput } from "#/movement/player.ts";
+import { DRAW_TICKS, freshSoldier, idle, stepSoldier } from "#/combat/soldier.ts";
+import { lookAlong } from "#/movement/angles.ts";
+import { type PlayerInput, Slot } from "#/movement/player.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 
-/** Plays these inputs and tells at which ticks the rifle fired, and how it ended up. */
-function play(inputs: readonly PlayerInput[]) {
-  let state = LOADED_RIFLE;
+/** Plays these inputs and tells at which ticks the weapon fired, and how it ended up. */
+function play(inputs: readonly PlayerInput[], firearm: Firearm = RIFLE) {
+  let state = loaded(firearm);
   const shots = inputs.flatMap((input, tick) => {
-    const step = stepRifle(state, input);
+    const step = stepFirearm(firearm, state, input);
     state = step.state;
     return step.hasFired ? [tick] : [];
   });
@@ -42,26 +45,85 @@ describe("the rifle", () => {
     expect(play(during(5, () => ({ reload: true }))).state.reloadTicks).toBe(0);
     const reloading = during(20 + RIFLE.reloadTicks, (tick) => ({ fire: tick === 0, reload: tick === 19 }));
     expect(play(reloading.slice(0, -1)).state.rounds).toBe(7);
-    expect(play(reloading).state).toEqual(LOADED_RIFLE);
+    expect(play(reloading).state).toEqual(loaded(RIFLE));
   });
 
   it("loses force only with distance", () => {
-    expect([10, 80, 140, 200, 500].map(damageAt)).toEqual([50, 50, 42.5, 35, 35]);
+    expect([10, 80, 140, 200, 500].map((metres) => damageAt(RIFLE.force, metres))).toEqual([50, 50, 42.5, 35, 35]);
   });
 
   it("does nothing in the hands of the dead", () => {
     const world = new VoxelWorld();
     world.fill({ from: [0, 0, 0], to: [40, 10, 40] }, Material.soil);
     const dead = { ...freshSoldier([10, 5, 10]), isAlive: false };
-    const { soldier, hasFired } = stepSoldier(world, dead, { ...still, fire: true, forward: 1 });
+    const { soldier, hasFired } = stepSoldier(world, dead, { ...still, fire: true, forward: 1 }, []);
     expect(hasFired).toBe(false);
     expect(soldier.body.feet).toEqual([10, 5, 10]);
   });
 });
 
+describe("other weapons", () => {
+  it("fire on while the trigger is held, if they are automatic", () => {
+    const { shots } = play(
+      during(60, () => ({ fire: true })),
+      MACHINE_GUN,
+    );
+    expect(shots.slice(0, 3)).toEqual([0, 7, 14]);
+  });
+
+  it("load themselves when they hold a single round", () => {
+    const { shots } = play(
+      during(700, (tick) => ({ fire: tick % 10 === 0 })),
+      LAUNCHER,
+    );
+    expect(shots).toHaveLength(3);
+    expect(shots[1]).toBeGreaterThanOrEqual(LAUNCHER.reloadTicks);
+  });
+
+  it("are ready only a moment after they were taken up, and start a broken off reload over", () => {
+    const world = new VoxelWorld();
+    let soldier = freshSoldier([10, 5, 10]);
+    const firedAt: number[] = [];
+    const inputs = during(200, (tick) => ({
+      slot: tick === 0 || tick === 150 ? Slot.second : Slot.none,
+      fire: tick % 2 === 1,
+    }));
+    inputs[100] = { ...still, slot: Slot.first };
+    for (const [tick, input] of inputs.entries()) {
+      const step = stepSoldier(world, soldier, input, []);
+      ({ soldier } = step);
+      if (step.hasFired && tick < 100) {
+        firedAt.push(tick);
+      }
+    }
+    expect(firedAt).toHaveLength(1);
+    expect(firedAt[0]).toBeGreaterThan(DRAW_TICKS);
+    expect(soldier.arms.held).toBe(Weapon.launcher);
+    expect(soldier.arms.launcher.reloadTicks).toBeGreaterThan(LAUNCHER.reloadTicks - 50);
+  });
+});
+
+describe("a blast", () => {
+  const target = { feet: [10, 5, 10] as const, yaw: 0, isCrouched: false };
+  const from = (x: number, world = new VoxelWorld()) => blastDamage(world, LAUNCHER.blast, [x, 5.5, 10], target);
+
+  it("hurts less with distance and not at all beyond its reach", () => {
+    expect(from(10)).toBe(LAUNCHER.blast.damage);
+    expect(from(12)).toBeLessThan(LAUNCHER.blast.damage * 0.7);
+    expect(from(12)).toBeGreaterThan(0);
+    expect(from(14.4)).toBe(0);
+  });
+
+  it("does not reach behind a wall", () => {
+    const world = new VoxelWorld();
+    world.fill({ from: [21, 0, 0], to: [22, 40, 100] }, Material.brick);
+    expect(from(12, world)).toBe(0);
+  });
+});
+
 describe("a bullet", () => {
   it("drops by less than half a metre on 200 m", () => {
-    let bullet = bulletTowards([0, 10, 0], 0, 0);
+    let bullet = bulletTowards(Weapon.rifle, [0, 10, 0], 0, 0);
     while (bullet.position[2] > -200) {
       bullet = flown(bullet);
     }
@@ -70,16 +132,17 @@ describe("a bullet", () => {
   });
 
   it("tells which way it flies", () => {
-    const { yaw, pitch } = headingOf(bulletTowards([0, 0, 0], 2.5, -0.7));
+    const { yaw, pitch } = lookAlong(bulletTowards(Weapon.rifle, [0, 0, 0], 2.5, -0.7).velocity);
     expect(yaw).toBeCloseTo(2.5, 9);
     expect(pitch).toBeCloseTo(-0.7, 9);
   });
 
   it("goes where the sights point, and strays from the hip but never beyond its cone", () => {
-    const { body } = { body: { ...freshSoldier([0, 0, 0]).body, isGrounded: true } };
+    const fresh = freshSoldier([0, 0, 0]);
+    const soldier = { ...fresh, body: { ...fresh.body, isGrounded: true } };
     const strayOf = (aim: boolean) =>
       Array.from({ length: 200 }, (_, sequence) => {
-        const { velocity } = firedBullet(3, body, { sequence, input: { ...still, aim } });
+        const { velocity } = firedBullet(3, soldier, { sequence, input: { ...still, aim } });
         return Math.hypot(velocity[0], velocity[1]) / RIFLE.muzzleSpeed;
       });
     expect(Math.max(...strayOf(true))).toBeLessThan(0.001);

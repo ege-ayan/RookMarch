@@ -102,6 +102,36 @@ test("a player fires and reloads", async ({ browser }) => {
   await expect(rounds).toHaveText("8/8");
 });
 
+test("a player takes up the launcher, then drives a tank and mans its machine gun", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await takeControl(page);
+  await page.keyboard.press("F3");
+  const rounds = page.getByLabel("Rounds");
+  await page.keyboard.press("Digit2");
+  await expect(rounds).toHaveText("1/1");
+
+  // The tank stands ahead and to the left of the start.
+  const position = page.getByText(/^at \d/);
+  await page.keyboard.down("KeyW");
+  await expect(position).toHaveText(/^at 9\d/);
+  await page.keyboard.up("KeyW");
+  await page.keyboard.down("KeyA");
+  await expect(page.getByText("Get into the Sherman to drive")).toBeVisible();
+  await page.keyboard.up("KeyA");
+  await page.keyboard.press("KeyE");
+  await expect(page.getByText("Tank 1000")).toBeVisible();
+  await page.keyboard.down("KeyW");
+  await expect(position).toHaveText(/^at 1[01]\d/);
+  await page.keyboard.up("KeyW");
+
+  await page.keyboard.press("Digit2");
+  await expect(rounds).toHaveText("100/100");
+  await page.keyboard.press("KeyE");
+  await expect(page.getByText("Tank 1000")).toBeHidden();
+  await expect(rounds).toHaveText("1/1");
+});
+
 test("friends see each other's names on the map", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
   await host.getByRole("button", { name: "Create room" }).click();

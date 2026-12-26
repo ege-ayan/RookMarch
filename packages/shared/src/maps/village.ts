@@ -42,6 +42,8 @@ export type SpawnArea = { places: readonly Position[]; yaw: number };
 /** Blocks east of the middle. The Axis start in front of their bunker. */
 const SPAWN_X: Readonly<Record<Team, number>> = { [Team.allies]: -88, [Team.axis]: 73 };
 /** Across the road and in the fields on both sides of it, in blocks from the middle. */
+const TANK_X: Readonly<Record<Team, number>> = { [Team.allies]: -70, [Team.axis]: 62 };
+const TANK_ROWS = [-13, 10] as const;
 const SPAWN_ROWS = [0, -44, 44] as const;
 const SPAWNS_PER_ROW = 4;
 const SPAWN_SPACING = 3;
@@ -56,6 +58,13 @@ export function villageSpawns(world: VoxelWorld, team: Team): SpawnArea {
     }),
   );
   return { places, yaw: (Math.sign(SPAWN_X[team]) * Math.PI) / 2 };
+}
+
+/** Where a team's tanks stand at first: in front of its soldiers, on both sides of the road. */
+export function villageTanks(world: VoxelWorld, team: Team): SpawnArea {
+  const x = (CENTRE + TANK_X[team]) * BLOCK_METRES;
+  const places = TANK_ROWS.map((row) => groundedAt(world, x, (CENTRE + row) * BLOCK_METRES));
+  return { places, yaw: (Math.sign(TANK_X[team]) * Math.PI) / 2 };
 }
 
 /** The lowest place there with room to stand, looking up from the level of the village. */

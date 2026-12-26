@@ -9,6 +9,10 @@ export type PlayerState = {
   isCrouched: boolean;
 };
 
+/** What is chosen with the number keys: a weapon on foot, a seat in a tank. */
+export const Slot = { none: 0, first: 1, second: 2 } as const;
+export type Slot = (typeof Slot)[keyof typeof Slot];
+
 /** What a player asks for in one tick. */
 export type PlayerInput = {
   /** 1 is forward, -1 is back. */
@@ -27,6 +31,9 @@ export type PlayerInput = {
   /** Through the sights: steadier and slower. */
   aim: boolean;
   reload: boolean;
+  /** Gets into a vehicle or out of it. */
+  use: boolean;
+  slot: Slot;
 };
 
 /** One tick's input. A player's commands are numbered from 1 without gaps. */

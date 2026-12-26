@@ -1,8 +1,9 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
-import { Hud, type HudState } from "../hud/hud.tsx";
+import { Hud } from "../hud/hud.tsx";
 import { useHudNews } from "../hud/hud-news.ts";
+import type { HudState } from "../hud/hud-state.ts";
 import { loadSettings, type Settings, saveSettings } from "../settings.ts";
 import { Game, type GameReport } from "./game.ts";
 import type { RoomState, Visit } from "./match.ts";
@@ -24,6 +25,7 @@ type GameScreenProps = {
 export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScreenProps): JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null);
   const nameTags = useRef<HTMLDivElement>(null);
+  const gunMark = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -34,10 +36,11 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const showsStatistics = useToggle(STATISTICS_KEY);
 
   useEffect(() => {
-    if (canvas.current === null || nameTags.current === null) {
+    if (canvas.current === null || nameTags.current === null || gunMark.current === null) {
       return;
     }
-    const running = new Game({ canvas: canvas.current, nameTags: nameTags.current }, loadSettings(), {
+    const surface = { canvas: canvas.current, nameTags: nameTags.current, gunMark: gunMark.current };
+    const running = new Game(surface, loadSettings(), {
       lockChanged: setIsLocked,
       reported: setReport,
       roomChanged: onRoomChange,
@@ -75,6 +78,7 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     <>
       <canvas ref={canvas} class="arena" />
       <div ref={nameTags} class="name-tags" />
+      <div ref={gunMark} class="gun-mark" hidden />
       {isLocked && hud !== null && <Hud state={hud} news={news} />}
       {showsStatistics && report !== null && <Statistics report={report} />}
       {!isLocked && children}
@@ -144,6 +148,10 @@ function Keys(): JSX.Element {
       <dd>Aim</dd>
       <dt>R</dt>
       <dd>Reload</dd>
+      <dt>1 2</dt>
+      <dd>Rifle, rocket launcher, or seats</dd>
+      <dt>E</dt>
+      <dd>Get into a tank or out</dd>
       <dt>Esc</dt>
       <dd>Free the mouse</dd>
       <dt>F3</dt>
@@ -162,7 +170,7 @@ function Statistics({ report }: { report: GameReport }): JSX.Element {
       <span>{(triangles / 1000).toFixed(0)}k triangles</span>
       {player !== null && (
         <>
-          <span>at {player.feet.map((metres) => metres.toFixed(1)).join(" ")}</span>
+          <span>at {player.place.map((metres) => metres.toFixed(1)).join(" ")}</span>
           <span>{player.corrections} corrections</span>
         </>
       )}

@@ -1,5 +1,6 @@
+import type { HandWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { PlayerPose } from "@rookmarch/shared/protocol/server-message";
+import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { Group, InstancedMesh, type Matrix4, type ShaderMaterial } from "three";
@@ -10,7 +11,8 @@ import { solidMaterial } from "../solid/solid-material.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
 import { type Motion, SoldierRig } from "./soldier-rig.ts";
 
-export type ShownSoldier = { pose: PlayerPose; team: Team };
+/** `weapon` is what they hold, null for nothing. */
+export type ShownSoldier = { pose: PlayerPose; team: Team; weapon: HandWeapon | null };
 
 const STRIDE_RADIANS_PER_METRE = 3.2;
 
@@ -47,11 +49,11 @@ export class SoldiersView {
       squad.clear();
     }
     const seen = new Map<number, { feet: Position; motion: Motion }>();
-    for (const { pose, team } of soldiers) {
+    for (const { pose, team, weapon } of soldiers) {
       const before = this.#seen.get(pose.id);
       const motion = before === undefined ? AT_REST : nextMotion(before.motion, before.feet, pose, seconds);
       seen.set(pose.id, { feet: pose.feet, motion });
-      this.#rig.pose(pose, motion, (part, at) => {
+      this.#rig.pose(pose, weapon, motion, (part, at) => {
         this.#squads[team].add(part, at);
       });
     }
@@ -84,6 +86,7 @@ class Squad {
       head: meshOf("head", 1),
       torso: meshOf("torso", 1),
       rifle: meshOf("rifle", 1),
+      launcher: meshOf("launcher", 1),
       arm: meshOf("arm", 2),
       thigh: meshOf("thigh", 2),
       shin: meshOf("shin", 2),

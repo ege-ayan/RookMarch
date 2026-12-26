@@ -1,4 +1,4 @@
-import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 
 /** Physical keys, so that they stay in place on every keyboard layout. */
 const Key = {
@@ -11,6 +11,9 @@ const Key = {
   // Not Control, as Control and W together close the tab.
   crouch: "KeyC",
   reload: "KeyR",
+  use: "KeyE",
+  firstSlot: "Digit1",
+  secondSlot: "Digit2",
 } as const;
 
 /** Named like keys, so that both are held in one set. */
@@ -159,12 +162,21 @@ export class Controls {
       fire: this.#isAsked(Button.fire),
       aim: this.#held.has(Button.aim),
       reload: this.#isAsked(Key.reload),
+      use: this.#isAsked(Key.use),
+      slot: this.#slot(),
     };
   }
 
   dispose(): void {
     this.#ended.abort();
     this.unlock();
+  }
+
+  #slot(): Slot {
+    if (this.#isAsked(Key.firstSlot)) {
+      return Slot.first;
+    }
+    return this.#isAsked(Key.secondSlot) ? Slot.second : Slot.none;
   }
 
   #turn({ movementX, movementY }: MouseEvent): void {

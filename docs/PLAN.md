@@ -107,8 +107,13 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 | Fighter | P-51 Mustang | Bf 109 | Yak-9 | 1 | 60 s |
 | Fixed anti-air gun | Bofors 40 mm | Flak 38 | 61-K 37 mm | 2 | Repairable |
 
-- **Tank:** seat 1 drives and fires the main gun, seat 2 uses the top machine gun. Playable alone.
-- **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear.
+- **Tank:** seat 1 drives and fires the main gun, seat 2 uses the top machine gun. Playable alone: E gets in and out, 1 and 2 change seats. Only the tank's own team can get in.
+- **Driving:** the driver sees the tank from behind and looks through the gun sight with the right mouse button. The turret follows the view at its own pace, and a round mark shows where the shell would land. Tanks climb one block, push through leaves and crush enemies.
+- **Tank against people:** the driver is safe inside, and the whole crew dies when the tank is destroyed. The gunner looks out of the hatch and can be shot, but explosions do not reach them there.
+- **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear. A tank shell does 250, 350 and 500. Bullets do nothing.
+- **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
+- **Wrecks:** burn for 20 seconds. The next tank stands at the base 90 seconds after the loss. A tank left alone for 60 seconds goes back there.
+- **Until classes arrive in M8:** everyone carries both the rifle and the rocket launcher (1 and 2), and the launcher reloads without limit.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
 - **Aircraft:** machine guns and 2 small bombs. The mouse sets the aim direction and the aircraft turns towards it. Roll and throttle are on the keyboard.
 - **Aircraft balance:** anti-air guns, machine guns and the enemy fighter. Bombs reload slowly.
@@ -209,14 +214,14 @@ The server is the only authority. The client sends nothing but input.
 | Lag compensation limit | 250 ms |
 | Download target | At most 25 KB/s per player |
 
-1. **Prediction:** the client moves its own character and the vehicle it drives immediately. If the server's result differs, it corrects and replays the pending inputs.
+1. **Prediction:** the client moves its own character and the tank it drives immediately, with the same code as the server. If the server's result differs, it corrects and replays the pending inputs.
 2. **Interpolation:** other players are drawn smoothly, a little in the past. The delay follows the network: a lost packet holds up everything behind it for about 200 ms.
-3. **Lag compensation:** every packet of commands says which tick of the others its player was seeing. The server starts a shot at that moment, at most 250 ms ago, and moves the bullet from there to the present at once. After that it flies in real time.
+3. **Lag compensation:** for people and tanks alike, every packet of commands says which tick of the others its player was seeing. The server starts a shot at that moment, at most 250 ms ago, and moves the bullet from there to the present at once. After that it flies in real time.
 4. **Bullets:** travel with real velocity and drop. The client shows the tracer at once; only the server confirms a hit. Shots stray at random, but by a rule that client and server share, so both see the same bullet.
 5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
 6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. After 250 ms of silence the body stops.
 
-**Why complete snapshots:** with 24 players they take about 9 KB/s per player, well under the target. Deltas would add acknowledgements and history for nothing. We look at this again when bullets and vehicles add to them.
+**Why complete snapshots:** with 24 players who shoot and 4 tanks, everything together takes about 13 KB/s per player, half of the target. Deltas would add acknowledgements and history for nothing. We look at this again when aircraft add to them.
 
 **Trying a bad network:** `?lag=150&loss=2` in the address adds 150 ms to the round trip and loses 2% of the packets. `pnpm --filter @rookmarch/tools load-test` fills a room with 24 fake players and checks the limits below and in 4.9.
 

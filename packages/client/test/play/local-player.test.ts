@@ -1,5 +1,7 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { parkedTank, Seat } from "@rookmarch/shared/vehicles/tank";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -52,7 +54,7 @@ describe("the player at this computer", () => {
     const twin = new LocalPlayer(stairs(), 0, [11, 5, 80]);
     const states = commands.map(() => {
       twin.advance(1 / 60, walk);
-      return twin.soldier;
+      return twin.actor;
     });
     const [seenX] = player.eyes();
     const third = states[2];
@@ -61,7 +63,7 @@ describe("the player at this computer", () => {
     }
     player.reconcile(3, third);
     expect(player.corrections).toBe(1);
-    expect(player.soldier).toEqual(states.at(-1));
+    expect(player.actor).toEqual(states.at(-1));
     // The view does not jump, but it arrives.
     expect(player.eyes()[0]).toBeCloseTo(seenX, 5);
     player.advance(1, { ...walk, forward: 0 });
@@ -71,12 +73,12 @@ describe("the player at this computer", () => {
   it("changes nothing when the server agrees", () => {
     const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
     player.advance(1 / 60 + 1e-6, walk);
-    const first = player.soldier;
+    const first = player.actor;
     player.advance(1 / 60, walk);
-    const second = player.soldier;
+    const second = player.actor;
     player.reconcile(1, first);
     player.reconcile(1, first);
-    expect(player.soldier).toEqual(second);
+    expect(player.actor).toEqual(second);
     expect(player.corrections).toBe(0);
   });
 
@@ -84,18 +86,56 @@ describe("the player at this computer", () => {
     const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
     const { bullets } = player.advance(0.1, { ...still, fire: true });
     expect(bullets).toHaveLength(1);
-    expect(player.soldier.rifle.rounds).toBe(7);
-    player.reconcile(1, { ...player.soldier, rifle: { ...player.soldier.rifle, rounds: 5 } });
-    expect(player.soldier.rifle.rounds).toBe(5);
+    expect(player.soldier.arms.rifle.rounds).toBe(7);
+    const { soldier, ride } = player.actor;
+    const arms = { ...soldier.arms, rifle: { ...soldier.arms.rifle, rounds: 5 } };
+    player.reconcile(1, { soldier: { ...soldier, arms }, ride });
+    expect(player.soldier.arms.rifle.rounds).toBe(5);
     expect(player.advance(0.1, { ...still, fire: true }).bullets).toEqual([]);
   });
 
   it("falls when the server says so, and does not count that as a mistake", () => {
     const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
     player.advance(0.1, still);
-    player.reconcile(3, { ...player.soldier, isAlive: false });
+    player.reconcile(3, { soldier: { ...player.soldier, isAlive: false }, ride: null });
     player.advance(1, { ...walk, fire: true });
     expect(player.eyes()[1]).toBeCloseTo(5.35, 1);
     expect(player.corrections).toBe(0);
+  });
+
+  it("drives a tank that the server lets them into, and is not corrected for getting in", () => {
+    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    player.advance(0.1, walk);
+    expect(player.tank()).toBeNull();
+    const ride = { seat: Seat.driver, tankId: 0, tank: parkedTank([12, 5, 80], -Math.PI / 2) };
+    player.reconcile(3, { soldier: player.soldier, ride });
+    expect(player.corrections).toBe(0);
+    let lastX = player.tank()?.place[0] ?? 0;
+    for (let frame = 0; frame < 288; frame += 1) {
+      player.advance(1 / 144, walk);
+      const x = player.tank()?.place[0] ?? 0;
+      expect(x).toBeGreaterThanOrEqual(lastX);
+      expect((x - lastX) * 144).toBeLessThan(9.5);
+      lastX = x;
+    }
+    expect(lastX).toBeGreaterThan(17);
+    expect(player.advance(0.05, { ...walk, fire: true }).bullets).toMatchObject([{ weapon: Weapon.cannon }]);
+  });
+
+  it("eases a tank to where the server puts it", () => {
+    const player = new LocalPlayer(stairs(), 0, [10, 5, 80]);
+    const tank = parkedTank([12, 5, 80], -Math.PI / 2);
+    const rideIn = (x: number) => ({ seat: Seat.driver, tankId: 0, tank: { ...tank, place: [x, 5, 80] as const } });
+    player.reconcile(0, { soldier: player.soldier, ride: rideIn(12) });
+    player.advance(0.05, still);
+    player.reconcile(1, { soldier: player.soldier, ride: rideIn(13) });
+    expect(player.corrections).toBe(1);
+    expect(player.tank()?.place[0]).toBeCloseTo(12, 5);
+    player.advance(0.1, still);
+    expect(player.tank()?.place[0]).toBeGreaterThan(12.3);
+    for (let frame = 0; frame < 20; frame += 1) {
+      player.advance(0.05, still);
+    }
+    expect(player.tank()?.place[0]).toBeCloseTo(13, 2);
   });
 });

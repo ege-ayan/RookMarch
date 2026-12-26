@@ -1,10 +1,20 @@
-import type { RifleState } from "../combat/rifle.ts";
-import type { Soldier } from "../combat/soldier.ts";
+import { Weapon } from "../combat/arsenal.ts";
 import type { Position } from "../movement/collision.ts";
-import type { PlayerState } from "../movement/player.ts";
 import { Team } from "../team.ts";
+import type { Actor } from "../vehicles/actor.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
+import { MOST_ACTOR_BYTES, readActor, writeActor } from "./own-state.ts";
+import {
+  PLAYER_POSE_BYTES,
+  type PlayerPose,
+  readPlayerPose,
+  readTankPose,
+  TANK_POSE_BYTES,
+  type TankPose,
+  writePlayerPose,
+  writeTankPose,
+} from "./poses.ts";
 import { readAngle, readExact, readPlace, writeAngle, writeExact, writePlace } from "./quantities.ts";
 
 export const ServerMessageType = {
@@ -17,6 +27,7 @@ export const ServerMessageType = {
   hurt: 7,
   kill: 8,
   spawn: 9,
+  wreck: 10,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -25,29 +36,42 @@ export type RosterEntry = { id: number; name: string; team: Team };
 /** What a player is told when they join: who they are and where they start. */
 export type Welcome = { playerId: number; tick: number; feet: Position; yaw: number };
 
-/** How another player is to be drawn. */
-export type PlayerPose = { id: number; feet: Position; yaw: number; pitch: number } & PoseFlags;
-
-type PoseFlags = { isCrouched: boolean; isAiming: boolean; isAlive: boolean };
-
 /** Someone else has fired. */
-export type ShotNews = { tick: number; shooterId: number; from: Position; yaw: number; pitch: number };
+export type ShotNews = {
+  tick: number;
+  shooterId: number;
+  weapon: Weapon;
+  from: Position;
+  yaw: number;
+  pitch: number;
+};
 
-/** The receiver has hit someone. */
-export type HitNews = { isHeadshot: boolean; isKill: boolean };
+export const HitPart = { body: 0, head: 1, armour: 2 } as const;
+export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 
-export type KillNews = { killerId: number; victimId: number; isHeadshot: boolean };
+/** The receiver has hit someone, or a tank. `isKill` is true for the last hit that either could take. */
+export type HitNews = { part: HitPart; isKill: boolean };
+
+export const KillMeans = { shot: 0, headshot: 1, blast: 2, crush: 3 } as const;
+export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
+
+export type KillNews = { killerId: number; victimId: number; means: KillMeans };
+
+/** A tank has been destroyed. */
+export type WreckNews = { killerId: number; tankId: number };
 
 /** The match at one tick, as one player is told it. */
 export type Snapshot = {
   tick: number;
   /** The last of the receiver's commands that `self` includes, 0 for none. */
   lastCommand: number;
-  self: Soldier;
+  self: Actor;
   health: number;
   /** Ticks until the receiver is back in the match, 0 while they live. */
   respawnTicks: number;
   others: PlayerPose[];
+  /** All tanks and their wrecks, the receiver's own too. */
+  tanks: TankPose[];
 };
 
 export type ServerMessage =
@@ -61,13 +85,15 @@ export type ServerMessage =
   /** The receiver was hit, by someone who fired from here. */
   | { type: typeof ServerMessageType.hurt; from: Position }
   | ({ type: typeof ServerMessageType.kill } & KillNews)
+  | ({ type: typeof ServerMessageType.wreck } & WreckNews)
   /** The receiver is back in the match and looks towards `yaw`. */
   | { type: typeof ServerMessageType.spawn; yaw: number };
 
-const Flag = { grounded: 1, crouched: 2, aiming: 4, alive: 8, triggerFree: 16, headshot: 32, kill: 64 } as const;
+const WEAPONS: readonly Weapon[] = Object.values(Weapon);
+const HIT_PARTS: readonly HitPart[] = Object.values(HitPart);
+const KILL_MEANS: readonly KillMeans[] = Object.values(KillMeans);
 
-const SNAPSHOT_BYTES = 41;
-const POSE_BYTES = 12;
+const SNAPSHOT_BYTES = 14 + MOST_ACTOR_BYTES;
 
 export function encodeWelcome({ playerId, tick, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(20).uint8(ServerMessageType.welcome).uint8(playerId).uint32(tick);
@@ -90,34 +116,35 @@ export function encodePong(sentAt: number, tick: number): Uint8Array<ArrayBuffer
 }
 
 export function encodeSnapshot(snapshot: Snapshot): Uint8Array<ArrayBuffer> {
-  const { tick, lastCommand, self, health, respawnTicks, others } = snapshot;
-  const writer = new ByteWriter(SNAPSHOT_BYTES + others.length * POSE_BYTES)
-    .uint8(ServerMessageType.snapshot)
-    .uint32(tick)
-    .uint32(lastCommand);
-  writeSoldier(writer, self);
+  const { tick, lastCommand, self, health, respawnTicks, others, tanks } = snapshot;
+  const size = SNAPSHOT_BYTES + others.length * PLAYER_POSE_BYTES + tanks.length * TANK_POSE_BYTES;
+  const writer = new ByteWriter(size).uint8(ServerMessageType.snapshot).uint32(tick).uint32(lastCommand);
+  writeActor(writer, self);
   writer.uint8(health).uint16(respawnTicks).uint8(others.length);
-  for (const { id, feet, yaw, pitch, isCrouched, isAiming, isAlive } of others) {
-    writer.uint8(id);
-    writePlace(writer, feet);
-    writeAngle(writer, yaw);
-    writeAngle(writer, pitch);
-    writer.uint8((isCrouched ? Flag.crouched : 0) | (isAiming ? Flag.aiming : 0) | (isAlive ? Flag.alive : 0));
+  for (const pose of others) {
+    writePlayerPose(writer, pose);
+  }
+  writer.uint8(tanks.length);
+  for (const pose of tanks) {
+    writeTankPose(writer, pose);
   }
   return writer.finish();
 }
 
-export function encodeShot({ tick, shooterId, from, yaw, pitch }: ShotNews): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(16).uint8(ServerMessageType.shot).uint32(tick).uint8(shooterId);
+export function encodeShot({ tick, shooterId, weapon, from, yaw, pitch }: ShotNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(17).uint8(ServerMessageType.shot).uint32(tick).uint8(shooterId).uint8(weapon);
   writePlace(writer, from);
   writeAngle(writer, yaw);
   writeAngle(writer, pitch);
   return writer.finish();
 }
 
-export function encodeHit({ isHeadshot, isKill }: HitNews): Uint8Array<ArrayBuffer> {
-  const flags = (isHeadshot ? Flag.headshot : 0) | (isKill ? Flag.kill : 0);
-  return new ByteWriter(2).uint8(ServerMessageType.hit).uint8(flags).finish();
+export function encodeHit({ part, isKill }: HitNews): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(3)
+    .uint8(ServerMessageType.hit)
+    .uint8(part)
+    .uint8(isKill ? 1 : 0)
+    .finish();
 }
 
 export function encodeHurt(from: Position): Uint8Array<ArrayBuffer> {
@@ -126,34 +153,18 @@ export function encodeHurt(from: Position): Uint8Array<ArrayBuffer> {
   return writer.finish();
 }
 
-export function encodeKill({ killerId, victimId, isHeadshot }: KillNews): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(4)
-    .uint8(ServerMessageType.kill)
-    .uint8(killerId)
-    .uint8(victimId)
-    .uint8(isHeadshot ? Flag.headshot : 0)
-    .finish();
+export function encodeKill({ killerId, victimId, means }: KillNews): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(4).uint8(ServerMessageType.kill).uint8(killerId).uint8(victimId).uint8(means).finish();
+}
+
+export function encodeWreck({ killerId, tankId }: WreckNews): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(3).uint8(ServerMessageType.wreck).uint8(killerId).uint8(tankId).finish();
 }
 
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(3).uint8(ServerMessageType.spawn);
   writeAngle(writer, yaw);
   return writer.finish();
-}
-
-function writeSoldier(writer: ByteWriter, { body, rifle, isAlive }: Soldier): void {
-  writeExact(writer, body.feet);
-  writeExact(writer, body.velocity);
-  writer
-    .uint8(
-      (body.isGrounded ? Flag.grounded : 0) |
-        (body.isCrouched ? Flag.crouched : 0) |
-        (isAlive ? Flag.alive : 0) |
-        (rifle.isTriggerFree ? Flag.triggerFree : 0),
-    )
-    .uint8(rifle.rounds)
-    .uint8(rifle.waitTicks)
-    .uint8(rifle.reloadTicks);
 }
 
 /** Throws a MalformedPacketError for anything a server of this protocol would not send. */
@@ -191,24 +202,24 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         type,
         tick: reader.uint32(),
         lastCommand: reader.uint32(),
-        self: readSoldier(reader),
+        self: readActor(reader),
         health: reader.uint8(),
         respawnTicks: reader.uint16(),
-        others: Array.from({ length: reader.uint8() }, () => readPose(reader)),
+        others: Array.from({ length: reader.uint8() }, () => readPlayerPose(reader)),
+        tanks: Array.from({ length: reader.uint8() }, () => readTankPose(reader)),
       };
     case ServerMessageType.shot:
       return {
         type,
         tick: reader.uint32(),
         shooterId: reader.uint8(),
+        weapon: readMember(reader, WEAPONS),
         from: readPlace(reader),
         yaw: readAngle(reader),
         pitch: readAngle(reader),
       };
-    case ServerMessageType.hit: {
-      const flags = reader.uint8();
-      return { type, isHeadshot: (flags & Flag.headshot) !== 0, isKill: (flags & Flag.kill) !== 0 };
-    }
+    case ServerMessageType.hit:
+      return { type, part: readMember(reader, HIT_PARTS), isKill: reader.uint8() === 1 };
     case ServerMessageType.hurt:
       return { type, from: readPlace(reader) };
     case ServerMessageType.kill:
@@ -216,8 +227,10 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         type,
         killerId: reader.uint8(),
         victimId: reader.uint8(),
-        isHeadshot: (reader.uint8() & Flag.headshot) !== 0,
+        means: readMember(reader, KILL_MEANS),
       };
+    case ServerMessageType.wreck:
+      return { type, killerId: reader.uint8(), tankId: reader.uint8() };
     case ServerMessageType.spawn:
       return { type, yaw: readAngle(reader) };
     default:
@@ -229,33 +242,12 @@ function readTeam(reader: ByteReader): Team {
   return reader.uint8() === Team.allies ? Team.allies : Team.axis;
 }
 
-function readSoldier(reader: ByteReader): Soldier {
-  const feet = readExact(reader);
-  const velocity = readExact(reader);
-  const flags = reader.uint8();
-  const isSet = (flag: number): boolean => (flags & flag) !== 0;
-  const body: PlayerState = {
-    feet,
-    velocity,
-    isGrounded: isSet(Flag.grounded),
-    isCrouched: isSet(Flag.crouched),
-  };
-  const rifle: RifleState = {
-    rounds: reader.uint8(),
-    waitTicks: reader.uint8(),
-    reloadTicks: reader.uint8(),
-    isTriggerFree: isSet(Flag.triggerFree),
-  };
-  return { body, rifle, isAlive: isSet(Flag.alive) };
-}
-
-function readPose(reader: ByteReader): PlayerPose {
-  const pose = { id: reader.uint8(), feet: readPlace(reader), yaw: readAngle(reader), pitch: readAngle(reader) };
-  const flags = reader.uint8();
-  return {
-    ...pose,
-    isCrouched: (flags & Flag.crouched) !== 0,
-    isAiming: (flags & Flag.aiming) !== 0,
-    isAlive: (flags & Flag.alive) !== 0,
-  };
+/** Reads one of a fixed set of values, which are numbered from 0. */
+function readMember<Member>(reader: ByteReader, members: readonly Member[]): Member {
+  const index = reader.uint8();
+  const member = members[index];
+  if (member === undefined) {
+    throw new MalformedPacketError(`${index} stands for nothing here.`);
+  }
+  return member;
 }

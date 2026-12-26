@@ -10,6 +10,7 @@ import {
   type ShotNews,
   type Snapshot,
   type Welcome,
+  type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 
 import { deliveredOver, type NetworkConditions } from "../network/simulated-network.ts";
@@ -26,6 +27,7 @@ export type RoomEvents = {
   /** The player was hit by someone who fired from there. */
   hurt: (from: Position) => void;
   killed: (news: KillNews) => void;
+  wrecked: (news: WreckNews) => void;
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   /** The time a packet takes to the server and back, in milliseconds. */
@@ -128,6 +130,9 @@ export class RoomConnection {
         break;
       case ServerMessageType.kill:
         this.#events.killed(message);
+        break;
+      case ServerMessageType.wreck:
+        this.#events.wrecked(message);
         break;
       case ServerMessageType.spawn:
         this.#events.spawned(message.yaw);

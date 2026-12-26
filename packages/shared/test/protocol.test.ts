@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { Weapon } from "../src/combat/arsenal.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
-import type { PlayerInput } from "../src/movement/player.ts";
+import { type PlayerInput, Slot } from "../src/movement/player.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
 import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
@@ -11,6 +12,7 @@ import {
   encodeHello,
   encodePing,
 } from "../src/protocol/client-message.ts";
+import { hullAsSent } from "../src/protocol/poses.ts";
 import { asSent } from "../src/protocol/quantities.ts";
 import {
   decodeServerMessage,
@@ -23,10 +25,24 @@ import {
   encodeSnapshot,
   encodeSpawn,
   encodeWelcome,
+  encodeWreck,
+  HitPart,
+  KillMeans,
   ServerMessageType,
 } from "../src/protocol/server-message.ts";
 import { PROTOCOL_VERSION } from "../src/protocol/version.ts";
 import { Team } from "../src/team.ts";
+import { stepTank } from "../src/vehicles/step-tank.ts";
+import { NO_ORDERS, parkedTank, Seat, TANK_COUNT } from "../src/vehicles/tank.ts";
+import { VoxelWorld } from "../src/world/voxel-world.ts";
+
+const tankPose = {
+  ...parkedTank([93, 14, 121.5], -1.2),
+  id: 2,
+  health: 650,
+  driverId: 0,
+  gunnerId: null,
+};
 
 const roster = [
   { id: 0, name: "Şükrü", team: Team.allies },
@@ -44,6 +60,8 @@ const input: PlayerInput = {
   fire: true,
   aim: false,
   reload: true,
+  use: true,
+  slot: Slot.second,
 };
 
 const self: Soldier = {
@@ -53,11 +71,16 @@ const self: Soldier = {
     isGrounded: true,
     isCrouched: false,
   },
-  rifle: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
+  arms: {
+    held: Weapon.launcher,
+    drawTicks: 20,
+    rifle: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true },
+    launcher: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false },
+  },
   isAlive: true,
 };
-const own = { self, health: 73, respawnTicks: 299 };
-const stance = { isCrouched: true, isAiming: true, isAlive: false };
+const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299 };
+const stance = { isCrouched: true, isAiming: true, isAlive: false, hasLauncher: true };
 
 describe("messages arrive as they were sent", () => {
   it("from the client", () => {
@@ -76,14 +99,23 @@ describe("messages arrive as they were sent", () => {
   });
 
   it("about the fighting", () => {
-    const shot = { tick: 77, shooterId: 5, from: [10, 15.62, 20] as const, yaw: 0, pitch: 0 };
+    const shot = { tick: 77, shooterId: 5, weapon: Weapon.cannon, from: [10, 15.62, 20] as const, yaw: 0, pitch: 0 };
     const arrived = decodeServerMessage(encodeShot(shot));
-    expect(arrived).toMatchObject({ type: ServerMessageType.shot, tick: 77, shooterId: 5, yaw: 0, pitch: 0 });
+    expect(arrived).toMatchObject({
+      type: ServerMessageType.shot,
+      tick: 77,
+      shooterId: 5,
+      weapon: 3,
+      yaw: 0,
+      pitch: 0,
+    });
     expect(arrived.type === ServerMessageType.shot && arrived.from[1]).toBeCloseTo(15.62, 1);
-    const hit = { isHeadshot: true, isKill: false };
+    const hit = { part: HitPart.armour, isKill: true };
     expect(decodeServerMessage(encodeHit(hit))).toEqual({ type: ServerMessageType.hit, ...hit });
-    const kill = { killerId: 1, victimId: 23, isHeadshot: true };
+    const kill = { killerId: 1, victimId: 23, means: KillMeans.crush };
     expect(decodeServerMessage(encodeKill(kill))).toEqual({ type: ServerMessageType.kill, ...kill });
+    const wreck = { killerId: 4, tankId: 3 };
+    expect(decodeServerMessage(encodeWreck(wreck))).toEqual({ type: ServerMessageType.wreck, ...wreck });
     expect(decodeServerMessage(encodeHurt([0, 0, 0]))).toMatchObject({ type: ServerMessageType.hurt });
     expect(decodeServerMessage(encodeSpawn(0))).toEqual({ type: ServerMessageType.spawn, yaw: 0 });
   });
@@ -106,7 +138,7 @@ describe("commands", () => {
 describe("snapshots", () => {
   it("carry the receiver exactly and the others to a centimetre", () => {
     const pose = { id: 23, feet: [255.9, 0, 511.99] as const, yaw: 0, pitch: 0, ...stance };
-    const packet = encodeSnapshot({ tick: 9, lastCommand: 8, ...own, others: [pose, { ...pose, id: 0 }] });
+    const packet = encodeSnapshot({ tick: 9, lastCommand: 8, ...own, others: [pose, { ...pose, id: 0 }], tanks: [] });
     const snapshot = decodeServerMessage(packet);
     expect(snapshot).toMatchObject({ tick: 9, lastCommand: 8, ...own });
     const [first, second] = snapshot.type === ServerMessageType.snapshot ? snapshot.others : [];
@@ -114,6 +146,27 @@ describe("snapshots", () => {
     expect(second?.id).toBe(0);
     for (const [axis, metres] of pose.feet.entries()) {
       expect(Math.abs((first?.feet[axis] ?? 0) - metres)).toBeLessThan(0.006);
+    }
+  });
+
+  it("carry a tank exactly to its driver, and to a centimetre to everyone", () => {
+    let tank = { ...parkedTank([20, 20, 20], 1), speed: 3 };
+    for (let tick = 0; tick < 40; tick += 1) {
+      ({ tank } = stepTank(new VoxelWorld(), tank, { ...NO_ORDERS, right: 1, aim: { yaw: 2, pitch: 0.3 } }, []));
+    }
+    const rides = [
+      { seat: Seat.driver, tankId: 2, tank },
+      { seat: Seat.gunner, tankId: 3, machineGun: { rounds: 40, waitTicks: 3, reloadTicks: 0, isTriggerFree: false } },
+    ] as const;
+    for (const ride of rides) {
+      const actor = { soldier: self, ride };
+      const packet = encodeSnapshot({ tick: 1, lastCommand: 1, ...own, self: actor, others: [], tanks: [tankPose] });
+      const snapshot = decodeServerMessage(packet);
+      expect(snapshot).toMatchObject({ self: actor });
+      const [pose] = snapshot.type === ServerMessageType.snapshot ? snapshot.tanks : [];
+      expect(pose).toMatchObject({ id: 2, health: 650, driverId: 0, gunnerId: null });
+      expect(pose?.yaw).toBeCloseTo(tankPose.yaw, 3);
+      expect(pose).toMatchObject(hullAsSent(tankPose));
     }
   });
 
@@ -125,12 +178,20 @@ describe("snapshots", () => {
       pitch: 0,
       ...stance,
     }));
-    expect(encodeSnapshot({ tick: 1, lastCommand: 1, ...own, others }).length * 30).toBeLessThan(25_000);
+    const tanks = Array.from({ length: TANK_COUNT }, () => tankPose);
+    expect(encodeSnapshot({ tick: 1, lastCommand: 1, ...own, others, tanks }).length * 30).toBeLessThan(25_000);
   });
 
   it("are refused with a number that is none", () => {
     const lost = { ...self, body: { ...self.body, feet: [Number.NaN, 0, 0] as const } };
-    const packet = encodeSnapshot({ tick: 1, lastCommand: 1, ...own, self: lost, others: [] });
+    const packet = encodeSnapshot({
+      tick: 1,
+      lastCommand: 1,
+      ...own,
+      self: { soldier: lost, ride: null },
+      others: [],
+      tanks: [],
+    });
     expect(() => decodeServerMessage(packet)).toThrow(MalformedPacketError);
   });
 });

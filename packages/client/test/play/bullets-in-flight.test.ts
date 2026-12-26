@@ -1,10 +1,13 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
-import type { PlayerPose } from "@rookmarch/shared/protocol/server-message";
+import type { PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
 import { BulletsInFlight } from "#/play/bullets-in-flight.ts";
+import { Surface } from "#/play/first-met.ts";
 
 const world = new VoxelWorld();
 world.fill({ from: [100, 0, 0], to: [102, 40, 100] }, Material.brick);
@@ -18,13 +21,14 @@ const enemy: PlayerPose = {
   isCrouched: false,
   isAiming: false,
   isAlive: true,
+  hasLauncher: false,
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */
-function fireAt(poses: readonly PlayerPose[]) {
+function fireAt(poses: readonly PlayerPose[], tanks: readonly TankPose[] = []) {
   const bullets = new BulletsInFlight(world);
-  bullets.add(1, bulletTowards([10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
-  return Array.from({ length: 72 }, () => bullets.advance(1 / 144, poses)).flat();
+  bullets.add(1, bulletTowards(Weapon.rifle, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
+  return Array.from({ length: 72 }, () => bullets.advance(1 / 144, { poses, tanks })).flat();
 }
 
 describe("bullets in flight", () => {
@@ -41,10 +45,16 @@ describe("bullets in flight", () => {
     expect(fireAt([{ ...enemy, id: 1 }])).toMatchObject([{ material: Material.brick }]);
   });
 
+  it("strike tanks, but not the one that they are fired from", () => {
+    const tank = { ...parkedTank([30, 5, 20], 0), id: 0, health: 1000, driverId: null, gunnerId: null };
+    expect(fireAt([], [tank])).toMatchObject([{ surface: Surface.armour }]);
+    expect(fireAt([], [{ ...tank, gunnerId: 1 }])).toMatchObject([{ surface: Surface.block }]);
+  });
+
   it("are seen to leave from the muzzle", () => {
     const bullets = new BulletsInFlight(world);
-    bullets.add(1, bulletTowards([10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
-    bullets.advance(1.001 / 60, []);
+    bullets.add(1, bulletTowards(Weapon.rifle, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
+    bullets.advance(1.001 / 60, { poses: [], tanks: [] });
     const [tracer] = bullets.tracers();
     expect(tracer?.place[2]).toBeCloseTo(20.2, 1);
     expect(tracer?.yaw).toBeCloseTo(east, 5);

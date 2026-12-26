@@ -1,4 +1,8 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
+
+import { Engines, type RunningEngine } from "./engines.ts";
+import { mixer } from "./mixer.ts";
 
 const METRES_PER_SECOND = 343;
 /** Up to this distance a sound is as loud as it gets. */
@@ -7,10 +11,32 @@ const NEAR_METRES = 6;
 /** A short burst of noise or a tone. Frequencies are in hertz and glide from the first to the second. */
 type Voice = { from: number; to: number; seconds: number; volume: number; delay?: number };
 
+/** What a shot sounds like: the crack and hiss of it, and the thump beneath. */
+const SHOTS: Readonly<Record<Weapon, { hiss: Voice; tone: Voice }>> = {
+  [Weapon.rifle]: {
+    hiss: { from: 5200, to: 260, seconds: 0.32, volume: 0.9 },
+    tone: { from: 150, to: 38, seconds: 0.16, volume: 0.8 },
+  },
+  [Weapon.launcher]: {
+    hiss: { from: 1800, to: 420, seconds: 0.7, volume: 0.9 },
+    tone: { from: 95, to: 45, seconds: 0.3, volume: 0.6 },
+  },
+  [Weapon.machineGun]: {
+    hiss: { from: 3900, to: 300, seconds: 0.16, volume: 0.65 },
+    tone: { from: 130, to: 48, seconds: 0.1, volume: 0.7 },
+  },
+  [Weapon.cannon]: {
+    hiss: { from: 2600, to: 90, seconds: 1, volume: 1.2 },
+    tone: { from: 88, to: 24, seconds: 0.6, volume: 1.4 },
+  },
+};
+
 /** The game's sounds, made by the browser itself until there are recordings. Silent until `start`. */
 export class Sounds {
   readonly #context = new AudioContext();
   readonly #noise = whiteNoise(this.#context);
+  readonly #output = mixer(this.#context);
+  readonly #engines = new Engines(this.#context, this.#noise, this.#output);
 
   /** Must follow a click or a key press, or the browser stays silent. */
   async start(): Promise<void> {
@@ -31,12 +57,30 @@ export class Sounds {
     listener.forwardZ.value = -Math.cos(yaw);
   }
 
-  /** `place` is null for the player's own rifle. */
-  shot(place: Position | null, metres: number): void {
+  /** `place` is null for what the player fires themselves. */
+  shot(weapon: Weapon, place: Position | null, metres: number): void {
     const output = this.#outputAt(place);
     const delay = metres / METRES_PER_SECOND;
-    this.#hiss(output, { from: 5200, to: 260, seconds: 0.32, volume: 0.9, delay });
-    this.#tone(output, { from: 150, to: 38, seconds: 0.16, volume: 0.8, delay });
+    const { hiss, tone } = SHOTS[weapon];
+    this.#hiss(output, { ...hiss, delay });
+    this.#tone(output, { ...tone, delay });
+  }
+
+  explosion(place: Position, metres: number): void {
+    const output = this.#outputAt(place, NEAR_METRES * 3);
+    const delay = metres / METRES_PER_SECOND;
+    this.#hiss(output, { from: 1900, to: 60, seconds: 1.3, volume: 1.4, delay });
+    this.#tone(output, { from: 70, to: 22, seconds: 0.8, volume: 1.4, delay });
+  }
+
+  /** Something bounces off armour. */
+  ricochet(place: Position): void {
+    this.#tone(this.#outputAt(place), { from: 2900, to: 1300, seconds: 0.16, volume: 0.22 });
+  }
+
+  /** Lets exactly these engines run. */
+  engines(engines: readonly RunningEngine[]): void {
+    this.#engines.run(engines);
   }
 
   impact(place: Position): void {
@@ -45,23 +89,23 @@ export class Sounds {
 
   hit(isHeadshot: boolean): void {
     const pitch = isHeadshot ? 2300 : 1500;
-    this.#tone(this.#context.destination, { from: pitch, to: pitch * 0.8, seconds: 0.05, volume: 0.16 });
+    this.#tone(this.#output, { from: pitch, to: pitch * 0.8, seconds: 0.05, volume: 0.16 });
   }
 
   kill(): void {
     for (const [index, pitch] of [900, 620].entries()) {
       const voice = { from: pitch, to: pitch, seconds: 0.09, volume: 0.16, delay: index * 0.08 };
-      this.#tone(this.#context.destination, voice);
+      this.#tone(this.#output, voice);
     }
   }
 
   hurt(): void {
-    this.#tone(this.#context.destination, { from: 190, to: 60, seconds: 0.14, volume: 0.5 });
+    this.#tone(this.#output, { from: 190, to: 60, seconds: 0.14, volume: 0.5 });
   }
 
   reload(seconds: number): void {
     for (const delay of [0.1, seconds * 0.55, seconds - 0.18]) {
-      this.#hiss(this.#context.destination, { from: 3400, to: 1500, seconds: 0.05, volume: 0.22, delay });
+      this.#hiss(this.#output, { from: 3400, to: 1500, seconds: 0.05, volume: 0.22, delay });
     }
   }
 
@@ -69,18 +113,18 @@ export class Sounds {
     await this.#context.close();
   }
 
-  #outputAt(place: Position | null): AudioNode {
+  #outputAt(place: Position | null, refDistance = NEAR_METRES): AudioNode {
     if (place === null) {
-      return this.#context.destination;
+      return this.#output;
     }
     const [positionX, positionY, positionZ] = place;
-    const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance: NEAR_METRES });
-    panner.connect(this.#context.destination);
+    const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance });
+    panner.connect(this.#output);
     return panner;
   }
 
   #hiss(output: AudioNode, voice: Voice): void {
-    const source = new AudioBufferSourceNode(this.#context, { buffer: this.#noise });
+    const source = new AudioBufferSourceNode(this.#context, { buffer: this.#noise, loop: true });
     const filter = new BiquadFilterNode(this.#context, { type: "lowpass" });
     this.#glide(filter.frequency, voice);
     source.connect(filter);

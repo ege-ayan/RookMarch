@@ -1,29 +1,86 @@
 import type { Position } from "../movement/collision.ts";
-import { CROUCHED, type PlayerInput, type PlayerState, STANDING, standingAt } from "../movement/player.ts";
+import { type Hull, keptOut } from "../movement/hulls.ts";
+import { CROUCHED, type PlayerInput, type PlayerState, Slot, STANDING, standingAt } from "../movement/player.ts";
 import { stepPlayer } from "../movement/step-player.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { LOADED_RIFLE, type RifleState, stepRifle } from "./rifle.ts";
+import { ARSENAL, LAUNCHER, RIFLE, Weapon } from "./arsenal.ts";
+import { type FirearmState, loaded, stepFirearm } from "./firearm.ts";
 
 export const FULL_HEALTH = 100;
 
+/** How long it takes until a weapon just taken up can be fired. */
+export const DRAW_TICKS = 24;
+
+/** What a soldier carries. */
+export type HandWeapon = typeof Weapon.rifle | typeof Weapon.launcher;
+
+export type Arms = {
+  held: HandWeapon;
+  /** Ticks until the held weapon is ready. */
+  drawTicks: number;
+  rifle: FirearmState;
+  launcher: FirearmState;
+};
+
 /** Everything about a soldier that their player predicts. */
-export type Soldier = { body: PlayerState; rifle: RifleState; isAlive: boolean };
+export type Soldier = { body: PlayerState; arms: Arms; isAlive: boolean };
 
 export function freshSoldier(feet: Position): Soldier {
-  return { body: standingAt(feet), rifle: LOADED_RIFLE, isAlive: true };
+  const arms = { held: Weapon.rifle, drawTicks: 0, rifle: loaded(RIFLE), launcher: loaded(LAUNCHER) };
+  return { body: standingAt(feet), arms, isAlive: true };
 }
 
-/** Plays one tick of a soldier. The same world, soldier and input always give the same result. */
+/** The weapon in a soldier's hands. */
+export function heldFirearm(arms: Arms): FirearmState {
+  return arms.held === Weapon.rifle ? arms.rifle : arms.launcher;
+}
+
+/**
+ * Plays one tick of a soldier on foot, among the hulls of vehicles. The same arguments always give the
+ * same result.
+ */
 export function stepSoldier(
   world: VoxelWorld,
-  { body, rifle, isAlive }: Soldier,
+  { body, arms, isAlive }: Soldier,
   input: PlayerInput,
+  hulls: readonly Hull[],
 ): { soldier: Soldier; hasFired: boolean } {
+  const played = isAlive ? input : idle(input, body);
+  const moved = keptOut(world, stepPlayer(world, body, played), hulls);
   if (!isAlive) {
-    return { soldier: { body: stepPlayer(world, body, idle(input, body)), rifle, isAlive }, hasFired: false };
+    return { soldier: { body: moved, arms, isAlive }, hasFired: false };
   }
-  const { state, hasFired } = stepRifle(rifle, input);
-  return { soldier: { body: stepPlayer(world, body, input), rifle: state, isAlive }, hasFired };
+  const { arms: next, hasFired } = stepArms(arms, input);
+  return { soldier: { body: moved, arms: next, isAlive }, hasFired };
+}
+
+function stepArms(arms: Arms, input: PlayerInput): { arms: Arms; hasFired: boolean } {
+  const wanted = wantedWeapon(arms.held, input.slot);
+  if (wanted !== arms.held) {
+    // Whoever puts a weapon away while reloading starts that over.
+    const put = withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
+    return { arms: { ...put, held: wanted, drawTicks: DRAW_TICKS }, hasFired: false };
+  }
+  if (arms.drawTicks > 0) {
+    return { arms: { ...arms, drawTicks: arms.drawTicks - 1 }, hasFired: false };
+  }
+  const { state, hasFired } = stepFirearm(ARSENAL[arms.held], heldFirearm(arms), input);
+  return { arms: withHeld(arms, state), hasFired };
+}
+
+function wantedWeapon(held: HandWeapon, slot: Slot): HandWeapon {
+  switch (slot) {
+    case Slot.none:
+      return held;
+    case Slot.first:
+      return Weapon.rifle;
+    case Slot.second:
+      return Weapon.launcher;
+  }
+}
+
+function withHeld(arms: Arms, state: FirearmState): Arms {
+  return arms.held === Weapon.rifle ? { ...arms, rifle: state } : { ...arms, launcher: state };
 }
 
 /** Looks the same way and keeps the stance, but does nothing. */
@@ -42,6 +99,8 @@ export function idle(
     fire: false,
     aim: false,
     reload: false,
+    use: false,
+    slot: Slot.none,
   };
 }
 
