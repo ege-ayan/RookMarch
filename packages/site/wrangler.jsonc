@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Apart from the game, so that a change of this page never disconnects a match.
   "name": "rookmarch-site",
+  "account_id": "7169954e91ab0873e2029cbf8ecdc960",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "dist" },
   "routes": [

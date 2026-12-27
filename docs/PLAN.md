@@ -331,13 +331,14 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 - **Known drawback:** deploying a new version disconnects running matches, so we deploy when nobody is playing.
 - **Database:** none. Without accounts or progression there is nothing to store.
 
-**Measured on Cloudflare itself, before the first match with friends.** If any of these fails, we move to a Hetzner VPS with Cloudflare in front:
+**Measured on Cloudflare itself** on 27 December 2026, with 24 fake players for 30 seconds on play.rookmarch.party. Cloudflare stays. Should one of these fail later, we move to a Hetzner VPS with Cloudflare in front:
 
-| Measure | Limit |
-|---|---|
-| Tick stability | 99% of ticks within 8 ms of their scheduled time |
-| Round trip from Türkiye | Median under 80 ms |
-| Memory per match | Under 40 MB |
+| Measure | Limit | Measured |
+|---|---|---|
+| Tick stability | 99% of ticks within 8 ms of their scheduled time | 0.7 ms |
+| Round trip from Türkiye | Median under 80 ms | 67 ms, 99% within 104 ms |
+| Download per player | At most 25 KB/s | 21.8 KB/s |
+| Memory per match | Under 40 MB | Not measured there yet |
 
 The match core knows nothing about the platform. The clock, connections and logging are passed in, so a move replaces only the adapter.
 
@@ -371,7 +372,7 @@ Ordered by risk: first the parts that could sink the game (networking, destructi
 |---|---|---|
 | **M0 Skeleton** | Monorepo, lint and type rules, build, tests, CI, an empty scene, joining a room by quick play, code or link | One command starts client and server, and CI is green |
 | **M1 World and movement** | Chunks, meshing, pixelated rendering, walking, sprinting, jumping, crouching | A test map can be explored at 60 fps on the reference devices |
-| **M2 Network core** | Authoritative server, prediction, interpolation, a simulated-latency tool | Your own movement stays smooth at 150 ms latency and 2% loss. Settling the hosting (4.9) needs a trial on Cloudflare and is still open |
+| **M2 Network core** | Authoritative server, prediction, interpolation, a simulated-latency tool | Your own movement stays smooth at 150 ms latency and 2% loss. The hosting (4.9) was settled by a trial on Cloudflare later |
 | **M3 Shooting** | 2 teams, one rifle, bullets, lag compensation, health, death and respawn, a basic HUD | Hits feel right at 150 ms latency, and shooting is fun for a few minutes |
 | **M4 Tanks** | Driving, turret, main gun, armour, seats, a rocket launcher against them | Driving stays smooth at 150 ms latency |
 | **M5 Air** | Flight model, machine guns, bombs, outer terrain, anti-air guns | A new player flies without crashing on the first try |

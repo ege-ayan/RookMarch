@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rookmarch",
+  "account_id": "7169954e91ab0873e2029cbf8ecdc960",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
   // The built client. Any path that is not a file, such as an invite link, is answered with the page.
