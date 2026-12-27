@@ -25,6 +25,10 @@
   text-decoration: none;
 }
 
+.place:last-child {
+  padding-bottom: 5rem;
+}
+
 @media (max-width: 60rem) {
   .place {
     grid-template-columns: minmax(0, 1fr);

@@ -23,7 +23,8 @@ export const MODE_NAMES: Readonly<Record<Mode, string>> = {
   [Mode.night]: "Night Shift",
 };
 
-export function placeOf({ map }: RoomSettings, firstMap: MapId): string {
+/** Battles move on to another map unless the host has picked one. Nights stay where they are. */
+export function placeOf({ mode, map }: RoomSettings, firstMap: MapId): string {
   const { name } = mapOf(firstMap);
-  return map === null ? `${name}, then the others` : name;
+  return map === null && mode === Mode.battle ? `${name}, then the others` : name;
 }
