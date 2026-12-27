@@ -54,11 +54,14 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | Right button | Look along the sights | Gun sight | Look closer |
 | 1, 2 | First and second weapon; what to buy at an open store | Driver's seat, machine gun | |
 | E | Get into a tank or plane, or man a gun; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
-| R | Reload | | Reload |
+| R | Reload | Reload | Reload |
+| V | Strike with the butt or the blade | | |
 | G | Hold to ready a grenade, let go to throw; set down an ammo box | | |
 | F | Put up sandbags | | |
 | Shift, C | Sprint, crouch | | |
 | Space | Jump, vault what is chest-high, let go of a ladder, open a parachute | | Drop a bomb |
+| 1 to 7 | At the base: what to go into battle in | | |
+| M | The whole map; at the base also another choice | The whole map | The whole map |
 | Tab | Scoreboard | Scoreboard | Scoreboard |
 | F3 | Statistics | Statistics | Statistics |
 

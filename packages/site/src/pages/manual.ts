@@ -25,7 +25,7 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["Space", "Jump, climb over a wall", "-", "Drop a bomb"],
   ["C", "Crouch", "-", "-"],
   ["E", "Get in, take a gun, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
-  ["R", "Reload", "Reload", "-"],
+  ["R", "Reload", "Reload", "Reload the guns"],
   ["V", "Strike with the butt or the blade", "-", "-"],
   ["G", "Hold a grenade, let go to throw", "-", "-"],
   ["F", "Put up sandbags, as Support", "-", "-"],
