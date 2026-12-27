@@ -55,6 +55,11 @@ describe("the site", () => {
     expect(new Set(pages.map(({ title }) => title)).size).toBe(pages.length);
   });
 
+  test("has no script or style within a page, which its headers would block", () => {
+    const blocked = DOCUMENTS.filter(([, text]) => /<style|<script(?![^>]* src=)| on[a-z]+="/.test(text));
+    expect(blocked.map(([file]) => file)).toEqual([]);
+  });
+
   test("has one main heading on every page", () => {
     const counts = DOCUMENTS.filter(([, text]) => text.split("<h1").length !== 2).map(([file]) => file);
     expect(counts).toEqual([]);
