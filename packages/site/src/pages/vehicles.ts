@@ -21,7 +21,8 @@ import {
   traitList,
   viewer,
 } from "../pieces.ts";
-import { armour, sky } from "./vehicle-tables.ts";
+import { sideName } from "../signs.ts";
+import { armour, ground, sky } from "./vehicle-tables.ts";
 
 type VehicleSection = typeof SectionId.tanks | typeof SectionId.aircraft | typeof SectionId.guns;
 
@@ -42,22 +43,22 @@ const SHELVES: readonly Shelf[] = [
   {
     section: SectionId.tanks,
     name: "Tanks",
-    text: "They wait behind each team's start. Press E beside one and drive off, alone or with a friend at the machine gun on top.",
+    text: "Choose one before you go into battle and you start at its controls, alone or with a friend at the machine gun on top. No two of them drive alike.",
     advice: [
-      "Show your front to whatever can hurt you. The rear takes twice as much.",
-      "The turret turns at its own pace. The round mark shows where the shell would land now, not where you look.",
+      "Show your front to whatever can hurt you. A hit from behind does twice as much.",
+      "The turret turns at its own pace. The round mark shows where the shell would land now, not where you look, and the ring around it fills while the gun is loaded.",
       "On your way out, hold E to set a charge. Five seconds later nobody else can have your tank.",
       "One that is left alone belongs to whoever climbs in first, enemies too.",
     ],
     title: "WW2 tanks compared: Tiger, T-34, Sherman and more",
     description:
-      "Nine WW2 tanks to drive in your browser: armour, speed, gun and reload time side by side, how many hits each one takes, and 3D models.",
+      "Nine WW2 tanks to drive in your browser: armour, speed, turret and reload time side by side, how many hits each one takes, and 3D models.",
     picture: ["column", "Three Allied tanks roll towards a village while a fighter crosses above them."],
   },
   {
     section: SectionId.aircraft,
     name: "Aircraft",
-    text: "Get in at the airfield and you are in the air. Look where you want to go, and the aircraft turns there by itself.",
+    text: "Choose one before you go into battle and you begin in the air. Look where you want to go, and the aircraft turns there by itself.",
     advice: [
       "The round mark is where your guns point, the square one where a bomb would fall.",
       "There is no landing. Fly low over your own base to fill the tanks and mend the holes.",
@@ -101,7 +102,7 @@ function overview(): Page {
     name: VEHICLES.name,
     parents: [],
     title: titled("WW2 tanks, planes and guns that you can use"),
-    description: `${count} WW2 machines that anybody may take: tanks, fighters, dive bombers and flak guns of three sides, with armour, speed, fuel and 3D models.`,
+    description: `${count} WW2 machines, none like another: tanks, fighters, dive bombers and flak guns of three sides, with armour, speed, fuel and 3D models.`,
     share: {
       picture: scene("column"),
       alt: "Three Allied tanks roll towards a village while a fighter crosses above them.",
@@ -110,7 +111,7 @@ function overview(): Page {
     subject: collectionOf(SHELVES.map(({ section, name }) => ({ name, path: shelfPath(section) }))),
     body: html`${opening(
       "Vehicles",
-      "Nobody has to earn a tank here, or learn to take off. Walk up to one, press E, and it is your problem.",
+      "Nobody has to earn a tank here, or learn to take off. Choose one before you go in, and it is your problem.",
       "column",
       "Three Allied tanks roll towards a village while a fighter crosses above them.",
     )}
@@ -145,11 +146,11 @@ function shelfPage({ section, name, text, advice, title, description, picture: [
       <ul class="cards large">${entries.map((entry) => card(section, entry, 4))}</ul>
     </section>
     <section class="ledger">
-      ${section === SectionId.tanks ? html`<h2>What stops them</h2>${armour()}` : null}
+      ${section === SectionId.tanks ? html`<h2>How they compare</h2>${ground()}<h2>What stops them</h2>${armour()}` : null}
       ${section === SectionId.aircraft ? html`<h2>How they compare</h2>${sky()}` : null}
       <h2>Before you get in</h2>
       <ul class="advice">${advice.map((line) => html`<li>${line}</li>`)}</ul>
-      ${section === SectionId.tanks ? html`<p>On the other end of it? Read <a href="/manual/destroy-a-tank/">how to destroy a tank</a>.</p>` : null}
+      ${section === SectionId.tanks ? html`<p>On the other end of it? Read <a href="/manual/destroy-a-tank/">how to destroy a tank</a>. Cannot decide? Read <a href="/manual/choose-a-tank/">which tank to choose</a>.</p>` : null}
       ${section === SectionId.aircraft ? html`<p>More about it: <a href="/manual/fly/">how to fly</a>.</p>` : null}
     </section>`,
   };
@@ -181,7 +182,7 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
       ${trail(parents, name)}
       ${viewer(section, entry)}
       <div class="about">
-        <p class="${classOf(team)}">${role}, ${teamName(team)}</p>
+        <p class="role">${role}, ${sideName(team)}</p>
         <h1>${name}</h1>
         <p class="lead">${text}</p>
         ${traitList(traits)}
@@ -192,7 +193,7 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
           <ul class="advice">${advice.map((line) => html`<li>${line}</li>`)}</ul>
         </section>
         <section>
-          <h2>Where it stands</h2>
+          <h2>Where it fights</h2>
           ${
             places.length === 0
               ? html`<p>Nowhere at the moment.</p>`
@@ -213,7 +214,7 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
   };
 }
 
-/** Whether a map has one of these at its start or later. */
+/** Whether anybody can have one of these on a map. */
 export function isOn(exhibit: Exhibit, id: (typeof MAP_IDS)[number]): boolean {
   const { tanks, planes, guns } = mapOf(id);
   switch (exhibit.type) {

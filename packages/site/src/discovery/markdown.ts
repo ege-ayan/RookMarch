@@ -6,7 +6,7 @@ import type { Page } from "../page.ts";
 const converter = new TurndownService({ headingStyle: "atx", bulletListMarker: "-" });
 /** Buttons, pictures and the ways to other pages say nothing in plain text. */
 converter.remove(["button", "figure", "nav"]);
-converter.remove((node) => node.hasAttribute("hidden"));
+converter.remove((node) => node.hasAttribute("hidden") || node.hasAttribute("aria-hidden"));
 converter.addRule("pictures", { filter: "img", replacement: () => "" });
 converter.addRule("on one line", {
   filter: "a",

@@ -11,7 +11,8 @@ import { described, titled } from "../discovery/search-texts.ts";
 import { collectionOf, thingOf } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
-import { classOf, link, opening, portrait, teamName, trail, traitList, viewer } from "../pieces.ts";
+import { link, opening, portrait, teamName, trail, traitList, viewer } from "../pieces.ts";
+import { sideName } from "../signs.ts";
 
 const PARENTS = [{ name: "Classes", path: "/classes/" }] as const;
 
@@ -87,7 +88,7 @@ function overview(): Page {
         </div>
         <ul>${TEAMS.map((team) => {
           const entry = classEntry(team, kit);
-          return html`<li><a href="${classPath(kit)}">${portrait(SectionId.classes, entry)}<span class="${classOf(team)}">${teamName(team)}</span></a></li>`;
+          return html`<li><a href="${classPath(kit)}">${portrait(SectionId.classes, entry)}${sideName(team)}</a></li>`;
         })}</ul>
       </section>`,
     )}
@@ -98,7 +99,7 @@ function overview(): Page {
     <section class="uniforms">
       <h2>Three uniforms</h2>
       <p>Two of them meet on every map. Which one you wear is up to the map and the side you join.</p>
-      <dl>${TEAMS.map((team) => html`<div><dt class="${classOf(team)}">${teamName(team)}</dt><dd>${TEAM_STORIES[team]}</dd></div>`)}</dl>
+      <dl>${TEAMS.map((team) => html`<div><dt>${sideName(team)}</dt><dd>${TEAM_STORIES[team]}</dd></div>`)}</dl>
     </section>`,
   };
 }
@@ -157,7 +158,7 @@ function classPage(kit: Kit): Page {
 function bagOf(team: Team, kit: Kit): Html {
   const { first, second, thrown, sandbags } = gearOf({ team, kit });
   return html`<div>
-      <h3 class="${classOf(team)}">${teamName(team)}</h3>
+      <h3>${sideName(team)}</h3>
       <ul>
         ${[first, second].filter((weapon) => weapon !== null).map(gun)}
         ${thrown === null ? null : html`<li>${thrown.count === 1 ? WEAPON_NAMES[thrown.weapon] : `${thrown.count} ${WEAPON_NAMES[thrown.weapon].toLowerCase()}`}</li>`}

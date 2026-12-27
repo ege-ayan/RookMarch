@@ -9,7 +9,8 @@ import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
 import type { Page } from "../page.ts";
-import { classOf, entryOf, photo, playLink, portrait, teamName, viewer } from "../pieces.ts";
+import { entryOf, photo, playLink, portrait, viewer } from "../pieces.ts";
+import { sideName } from "../signs.ts";
 import { GUIDE_LINKS } from "./guides.ts";
 
 const { weapons, tanks, aircraft, dead } = CATALOGUE;
@@ -52,12 +53,20 @@ export function homePage(): Page {
     <section class="battle">
       <div>
         <h2>Twelve against twelve</h2>
-        <p>The first side to 150 points wins. Run for the square, climb onto a roof, or take one of the tanks and planes that wait at your base. Anyone can drive and anyone can fly.</p>
+        <p>The first side to 150 points wins. Go in on foot, in a tank or straight from the air: you choose before every life, with the map in front of you. Anyone can drive and anyone can fly.</p>
         <p>Shells open walls and bring houses down, so the corner you hid behind may be gone the next time you need it. Bots fill the empty places, and there is always somebody to shoot at.</p>
         <p><a href="/manual/">Read the field manual</a></p>
       </div>
       ${photo("column", "Three Allied tanks roll towards a village while a fighter crosses above them.")}
       ${photo("dogfight", "A Lightning chases a Messerschmitt over a desert town.")}
+    </section>
+    <section class="friends">
+      ${photo("choice", "The choice before a battle: a map of the desert, and cards with pictures of a tank, three aircraft and their strengths.")}
+      <div>
+        <h2>No two tanks alike</h2>
+        <p>A Tiger has the thickest front and the best gun, and turns like a house. A Sherman fires twice before it can answer. A T-34 is gone before either of them has aimed.</p>
+        <p>Every nation built its machines in its own way, and you feel it as soon as you drive off. <a href="/manual/choose-a-tank/">Which tank to choose</a></p>
+      </div>
     </section>
     <section class="turntable">
       <div>
@@ -136,7 +145,7 @@ function sideOf(team: Team): Html {
   ];
   return html`<section>
       ${soldier === undefined ? null : portrait(SectionId.classes, soldier)}
-      <h3 class="${classOf(team)}">${teamName(team)}</h3>
+      <h3>${sideName(team)}</h3>
       <p>${TEAM_STORIES[team]}</p>
       <ul>${machines.map(([section, entry]) => html`<li><a href="${pathOf(section, entry.id)}">${portrait(section, entry)}${entry.name}</a></li>`)}</ul>
     </section>`;

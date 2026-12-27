@@ -1,11 +1,11 @@
 import { CATALOGUE, SECTION_IDS } from "@rookmarch/client/armoury/catalogue";
+import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { Showcase } from "@rookmarch/client/armoury/showcase";
-import { colorOf } from "@rookmarch/client/scene/chunks/block-textures";
+import { reliefAt } from "@rookmarch/client/map/relief";
 import type { Area } from "@rookmarch/shared/maps/game-map";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
-import { Material } from "@rookmarch/shared/world/material";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { pictureOf, planOf } from "../src/addresses.ts";
@@ -15,25 +15,35 @@ import { plannedArea } from "../src/plan-area.ts";
 export type Studio = {
   /** The name of every picture, without its ending. */
   names: readonly string[];
+  /** Those of vehicles, of which there are cards. */
+  cards: readonly string[];
   /** Takes one and gives it as the address of a WebP. */
   take: (name: string) => Promise<string>;
+  /** The same for the cards in the game from which players choose a vehicle. */
+  takeCard: (name: string) => Promise<string>;
 };
 
 /** How much is left empty around an exhibit, in pixels. */
 const MARGIN = 4;
-/** How much lighter or darker the ground gets with every block that it rises. */
-const LIGHT = { perBlock: 0.022, slope: 0.09, level: 40, most: 1.2 } as const;
-const HIGHEST_BLOCK = 127;
 
 const canvas = document.querySelector("canvas");
 if (canvas === null) {
   throw new Error("There is no canvas to take pictures on.");
 }
+/** Pixels across a card in the game. */
+const CARD_WIDTH = 240;
+const CARD_QUALITY = 0.8;
+
+const cards = new Map<string, () => Promise<string>>();
 const shots = new Map<string, () => Promise<string>>();
 const showcase = openShowcase(canvas);
 for (const id of SECTION_IDS) {
   for (const entry of CATALOGUE[id]) {
-    shots.set(nameOf(pictureOf(id, entry.id)), () => trimmed(showcase.still(entry.exhibit)));
+    const name = nameOf(pictureOf(id, entry.id));
+    shots.set(name, () => trimmed(showcase.still(entry.exhibit)));
+    if (entry.exhibit.type === ExhibitType.tank || entry.exhibit.type === ExhibitType.plane) {
+      cards.set(name, () => trimmed(showcase.still(entry.exhibit), CARD_WIDTH));
+    }
   }
 }
 for (const id of MAP_IDS) {
@@ -42,7 +52,9 @@ for (const id of MAP_IDS) {
 
 const studio: Studio = {
   names: Array.from(shots.keys()),
+  cards: Array.from(cards.keys()),
   take: (name) => shots.get(name)?.() ?? Promise.reject(new Error(`There is no picture called ${name}.`)),
+  takeCard: (name) => cards.get(name)?.() ?? Promise.reject(new Error(`There is no card called ${name}.`)),
 };
 Object.assign(window, { studio });
 
@@ -59,8 +71,8 @@ function openShowcase(stage: HTMLCanvasElement): Showcase {
   return new Showcase(stage, first.exhibit);
 }
 
-/** Cuts off whatever is empty around an exhibit. */
-async function trimmed(address: string): Promise<string> {
+/** Cuts off whatever is empty around an exhibit, and makes it at most so many pixels wide. */
+async function trimmed(address: string, widest = Number.POSITIVE_INFINITY): Promise<string> {
   const picture = new Image();
   picture.src = address;
   await picture.decode();
@@ -75,9 +87,12 @@ async function trimmed(address: string): Promise<string> {
   const rows = filled.map((pixel) => Math.floor(pixel / width));
   const [left, right] = rangeOf(columns);
   const [top, bottom] = rangeOf(rows);
-  const cut = sheet(right - left + 1 + MARGIN * 2, bottom - top + 1 + MARGIN * 2);
+  const [across, down] = [right - left + 1 + MARGIN * 2, bottom - top + 1 + MARGIN * 2];
+  const scale = Math.min(1, widest / across);
+  const cut = sheet(Math.round(across * scale), Math.round(down * scale));
+  cut.scale(scale, scale);
   cut.drawImage(picture, MARGIN - left, MARGIN - top);
-  return cut.canvas.toDataURL("image/webp", 1);
+  return cut.canvas.toDataURL("image/webp", scale < 1 ? CARD_QUALITY : 1);
 }
 
 function rangeOf(values: readonly number[]): [least: number, most: number] {
@@ -93,27 +108,12 @@ function plan(world: VoxelWorld, area: Area): string {
   const [width, depth] = [area.width / BLOCK_METRES, area.depth / BLOCK_METRES];
   const context = sheet(width, depth);
   const image = context.createImageData(width, depth);
-  const tops = Array.from({ length: width * depth }, (_, place) =>
-    topOf(world, left + (place % width), north + Math.floor(place / width)),
-  );
-  for (const [place, top] of tops.entries()) {
-    const [x, z] = [place % width, Math.floor(place / width)];
-    const northWest = x === 0 || z === 0 ? top : (tops[place - width - 1] ?? top);
-    const rise = Math.max(-3, Math.min(3, top - northWest));
-    const light = Math.min(LIGHT.most, 1 + (top - LIGHT.level) * LIGHT.perBlock) + rise * LIGHT.slope;
-    const color = colorOf(world.materialAt(left + x, top, north + z)).map((channel) => Math.min(255, channel * light));
-    image.data.set([...color, 255], place * 4);
+  for (let pixel = 0; pixel < width * depth; pixel += 1) {
+    const [x, z] = [left + (pixel % width), north + Math.floor(pixel / width)];
+    image.data.set([...reliefAt(world, x, z), 255], pixel * 4);
   }
   context.putImageData(image, 0, 0);
   return context.canvas.toDataURL("image/webp", 0.92);
-}
-
-function topOf(world: VoxelWorld, x: number, z: number): number {
-  let y = HIGHEST_BLOCK;
-  while (y > 0 && world.materialAt(x, y, z) === Material.air) {
-    y -= 1;
-  }
-  return y;
 }
 
 function sheet(width: number, height: number): CanvasRenderingContext2D {

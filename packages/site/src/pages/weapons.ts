@@ -2,6 +2,7 @@ import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/cata
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { buttOf } from "@rookmarch/shared/combat/butts";
 import { damageAt, type Firearm } from "@rookmarch/shared/combat/firearm";
 import { BodyPart, DAMAGE_SHARE } from "@rookmarch/shared/combat/hit-boxes";
 import { gearOf, KITS, type Kit } from "@rookmarch/shared/combat/kits";
@@ -9,7 +10,6 @@ import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { OFFERS, OfferKind, priceOf, StoreKind } from "@rookmarch/shared/night/stores";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
-import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
 import { classPath, pathOf, pictureOf, scene } from "../addresses.ts";
 import { described, thingTitle, titled } from "../discovery/search-texts.ts";
@@ -18,7 +18,6 @@ import { WEAPON_HISTORIES } from "../histories/weapons.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
 import {
-  capitalized,
   card,
   classOf,
   entryOf,
@@ -34,6 +33,8 @@ import {
   traitList,
   viewer,
 } from "../pieces.ts";
+import { sideName } from "../signs.ts";
+import { hitsToStop } from "./vehicle-tables.ts";
 
 const DISTANCES = [10, 40, 80, 150] as const;
 
@@ -71,7 +72,16 @@ const GROUPS: readonly (readonly [name: string, text: string, roles: readonly st
 ];
 
 const PARENTS = [{ name: "Weapons", path: "/weapons/" }] as const;
-const COLUMNS = ["Weapon", "Side", "Damage", "Rounds a minute", "Magazine", "Reload, s", "Metres a second"] as const;
+const COLUMNS = [
+  "Weapon",
+  "Side",
+  "Damage",
+  "Rounds a minute",
+  "Magazine",
+  "Reload, s",
+  "Metres a second",
+  "Butt",
+] as const;
 
 const { weapons } = CATALOGUE;
 
@@ -98,7 +108,7 @@ function overview(): Page {
       "aurore-square",
       "Axis infantry on the cobbles of a village square.",
     )}
-    <div class="tools">${teamFilter()}<p>Click one to turn it around and see how many hits it takes.</p></div>
+    <div class="tools">${teamFilter()}<p>Click one to turn it around and see how many hits it takes. V strikes with the butt of whatever you hold.</p></div>
     ${GROUPS.map(
       ([name, text, roles]) => html`<section class="shelf">
         <header><h2>${name}</h2><p>${text}</p></header>
@@ -118,10 +128,11 @@ function row(entry: Entry): (Html | string | number)[] {
   const loading = arm.isBlade ? ["-", "-", "-"] : [arm.magazine, seconds(arm.reloadTicks), arm.muzzleSpeed];
   return [
     link(SectionId.weapons, entry),
-    html`<span class="${classOf(entry.team)}">${teamName(entry.team)}</span>`,
+    sideName(entry.team),
     damageOf(arm),
     arm.magazine === 1 ? "-" : roundsAMinute(arm),
     ...loading,
+    buttOf(weaponOf(entry))?.damage ?? "-",
   ];
 }
 
@@ -150,13 +161,13 @@ function weaponPage(entry: Entry): Page {
       ${trail(PARENTS, name)}
       ${viewer(SectionId.weapons, entry)}
       <div class="about">
-        <p class="${classOf(team)}">${role}, ${teamName(team)}</p>
+        <p class="role">${role}, ${sideName(team)}</p>
         <h1>${name}</h1>
         <p class="lead">${text}</p>
         ${traitList(traits)}
       </div>
       <div class="facts">
-        ${arm.isBlade ? null : effectOf(arm)}
+        ${arm.isBlade ? null : effectOf(weapon)}
         ${carriers(weapon)}
         ${atNight(weapon)}
         ${rivals(entry)}
@@ -167,8 +178,8 @@ function weaponPage(entry: Entry): Page {
   };
 }
 
-function effectOf(arm: Firearm): Html | null {
-  const { force, blast, pellets } = arm;
+function effectOf(weapon: HandWeapon): Html | null {
+  const { force, blast, pellets } = ARSENAL[weapon];
   if (force !== null) {
     const hits = (metres: number, part: BodyPart): number =>
       Math.ceil(FULL_HEALTH / (damageAt(force, metres) * pellets * DAMAGE_SHARE[part]) - 1e-6);
@@ -192,10 +203,9 @@ function effectOf(arm: Firearm): Html | null {
         <h2>Hits to stop a tank</h2>
         ${table(
           ["Tank", "Front", "Side", "Rear"],
-          Object.entries(TankKind).map(([kindName, kind]) => {
-            const { health } = TANK_TRAITS[kind];
-            const { front, side, rear } = blast.armour;
-            return [capitalized(kindName), ...[front, side, rear].map((harm) => Math.ceil(health / harm))];
+          CATALOGUE.tanks.map((entry) => {
+            const { front, side, rear } = hitsToStop(entry, weapon);
+            return [link(SectionId.tanks, entry), front, side, rear];
           }),
         )}
       </section>`;

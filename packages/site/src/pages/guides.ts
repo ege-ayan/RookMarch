@@ -9,7 +9,7 @@ import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
 import { counted, opening, photo, playLink } from "../pieces.ts";
-import { armour, sky } from "./vehicle-tables.ts";
+import { armour, ground, sky } from "./vehicle-tables.ts";
 
 /** Something that people want to know how to do, on a page of its own below the manual. */
 type Guide = {
@@ -42,7 +42,7 @@ const GUIDES: readonly Guide[] = [
       ],
       [
         "Get behind it",
-        html`<p>Front armour is there to be shot at. From behind, every hit counts at least twice. So let the tank drive past before you do anything.</p>
+        html`<p>Front armour is there to be shot at. From behind, a hit does about twice as much. So let the tank drive past before you do anything.</p>
         <ul class="advice">
           <li>Wait inside a house beside the road, away from the window. Tank crews look at windows.</li>
           <li>Fire, then change your place before you reload. The smoke of a rocket points straight at you.</li>
@@ -57,11 +57,45 @@ const GUIDES: readonly Guide[] = [
       ],
       [
         "Ask from above",
-        html`<p>A <a href="${pathOf(SectionId.aircraft, "stuka")}">dive bomber</a> carries a single heavy bomb, and one is enough for any tank. Come in steeply, put the square mark on the tank, press Space, and pull up at once.</p>
+        html`<p>A <a href="${pathOf(SectionId.aircraft, "stuka")}">Stuka</a> carries a single heavy bomb, and one is enough for any tank. Come in steeply, put the square mark on the tank, press Space, and pull up at once.</p>
         ${photo("dogfight", "A Lightning chases a Messerschmitt over a desert town.")}`,
       ],
     ],
     farewell: "There is always another tank. Go and find it.",
+  },
+  {
+    slug: "choose-a-tank",
+    name: "Which tank to choose",
+    title: "Tiger, Sherman or T-34: which WW2 tank to choose",
+    description:
+      "What sets American, German and Soviet tanks apart: armour, speed, turret and reload time compared, and how to fight in each of the nine.",
+    text: "Every nation had its own idea of a good tank. You feel it in the first corner that you take.",
+    picture: ["column", "Three Allied tanks roll towards a village while a fighter crosses above them."],
+    chapters: [
+      [
+        "Three ways to build a tank",
+        html`<ul class="advice">
+          <li>American tanks turn their turrets quickly and are loaded first. The armour is ordinary, and when one burns, the next is there within a minute.</li>
+          <li>German tanks have the best guns and the thickest fronts. They crawl, their turrets crawl more, and a lost one is missed for long.</li>
+          <li>Soviet tanks are fast, and their plates lean, so that shells glance off. Their guns load slowly and hardly look down: a hill is no place for them.</li>
+        </ul>
+        ${ground()}`,
+      ],
+      [
+        "For your first drive",
+        html`<p>Take the <a href="${pathOf(SectionId.tanks, "sherman")}">Sherman</a>. It forgives a miss, because the next shell is loaded in about three seconds, and it forgives being surprised, because its turret is there before theirs. With the Soviets take the <a href="${pathOf(SectionId.tanks, "t-34")}">T-34</a>, and do not stop.</p>`,
+      ],
+      [
+        "In a heavy one",
+        html`<p>A <a href="${pathOf(SectionId.tanks, "tiger")}">Tiger</a> wins every duel from ahead and loses every one from behind. Find a place with a wall on each side, show your front, and let them come. The <a href="${pathOf(SectionId.tanks, "is-2")}">IS-2</a> hits hardest of all and then loads for nearly ten seconds: fire, drive back behind the corner, and come out when the ring is full. The <a href="${pathOf(SectionId.tanks, "pershing")}">Pershing</a> is the one that can keep up with an attack.</p>
+        ${armour()}`,
+      ],
+      [
+        "Against aircraft",
+        html`<p>Flak tanks have thin walls and quick turrets. The <a href="${pathOf(SectionId.tanks, "wirbelwind")}">Wirbelwind</a> fills the sky for a few seconds, the <a href="${pathOf(SectionId.tanks, "skink")}">Skink</a> does so for longer, and the <a href="${pathOf(SectionId.tanks, "zsu-37")}">ZSU-37</a> needs only a few hits. All of them clear a street, and none of them should meet another tank.</p>`,
+      ],
+    ],
+    farewell: "The best tank is the one that saw the other first.",
   },
   {
     slug: "fly",
@@ -74,7 +108,7 @@ const GUIDES: readonly Guide[] = [
     chapters: [
       [
         "Taking off",
-        html`<p>Aircraft wait at the airfield behind your team's start. Press E beside one, and you are in the air already. Nobody has ever crashed on the runway here, because nobody uses it.</p>
+        html`<p>Choose an aircraft in the list that opens before you go into battle, and you are in the air already. Nobody has ever crashed on the runway here, because nobody uses it.</p>
         <p>W gives more throttle and S less. The mouse does everything else: the aircraft turns towards the point that you look at, and leans into the turn by itself. It turns tighter when it is slower.</p>`,
       ],
       [

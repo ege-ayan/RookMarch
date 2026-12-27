@@ -1,4 +1,8 @@
+import { vehicleName } from "@rookmarch/client/hud/vehicle-names";
+import { EVERY_VEHICLE, vehicleOutline } from "@rookmarch/client/icons/vehicle-outlines";
+import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
 import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
+import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Difficulty } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
 import { POINTS_TO_WIN, WRECK_POINTS } from "@rookmarch/shared/standings";
@@ -9,6 +13,7 @@ import { answersTo } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
 import { opening, photo, playLink, table } from "../pieces.ts";
+import { icon } from "../signs.ts";
 import { GUIDE_LINKS } from "./guides.ts";
 
 const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, aircraft: string])[] = [
@@ -21,9 +26,11 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["C", "Crouch", "-", "-"],
   ["E", "Get in, take a gun, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
   ["R", "Reload", "Reload", "-"],
+  ["V", "Strike with the butt or the blade", "-", "-"],
   ["G", "Hold a grenade, let go to throw", "-", "-"],
   ["F", "Put up sandbags, as Support", "-", "-"],
   ["1 and 2", "Change weapon", "Change seat", "-"],
+  ["M", "The whole map. At your base, another choice", "The whole map", "The whole map"],
   ["Tab", "Scoreboard", "Scoreboard", "Scoreboard"],
 ];
 
@@ -63,13 +70,20 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
     "The things are, more or less. What happens with them is not, and one of the maps lies in a war that never took place.",
   ],
   ["Why has my tank gone?", "You left it alone. Somebody took it, or it went home after a minute."],
+  [
+    "Where do I find a tank or an aircraft?",
+    "In the list that opens before you go into battle. Press its number, and you start in it. None stand about on the maps.",
+  ],
 ];
 
 const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])[] = [
   ["start", "Getting in", start],
+  ["choice", "Going into battle", choice],
   ["controls", "Controls", controls],
   ["moving", "Moving", moving],
   ["shooting", "Shooting", shooting],
+  ["map", "The map", battleMap],
+  ["signs", "Who killed whom", signs],
   ["points", "Winning", points],
   ["walls", "Breaking things", walls],
   ["rooms", "Your own room", rooms],
@@ -118,6 +132,16 @@ function start(): Html {
     <p>There is no account and nothing to download. After a match nothing is kept, so nobody is ahead of you.</p>`;
 }
 
+function choice(): Html {
+  return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Press the number of one and you begin in it.</p>
+    ${photo("choice", "The choice before a battle: a map of the desert, and cards with pictures of a tank, three aircraft and their strengths.", "Bright bars show what each of them is good at.")}
+    <ul class="advice">
+      <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
+      <li>If you do not choose at the start, you go on foot after twelve seconds.</li>
+      <li>Changed your mind? Press M while you are still at your base.</li>
+    </ul>`;
+}
+
 function controls(): Html {
   return html`${table(["Key", "On foot", "In a tank", "In the air"], KEYS)}
     <p>Esc frees the mouse and shows the room. From there you change your class or your side, even in the middle of a match.</p>`;
@@ -139,8 +163,36 @@ function shooting(): Html {
       <li>A head counts double. Arms and legs count three quarters.</li>
       <li>Bullets take time to arrive. Aim ahead of whoever runs, and further ahead of whatever flies.</li>
       <li>Machine guns are steady only when you crouch and aim.</li>
+      <li>A bar shows how long a reload still takes. It cannot be hurried, but sprinting or a blow with the butt breaks it off.</li>
+      <li>Somebody right in front of you and nothing in the magazine? V. A heavy rifle hits harder than a pistol, and takes longer to come back.</li>
       <li>How many hits each weapon takes at which distance is on <a href="/weapons/">its page</a>.</li>
     </ul>`;
+}
+
+function battleMap(): Html {
+  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
+    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and two Shermans ahead.")}
+    <p>So looking at an enemy helps everybody on your side, even if you miss.</p>`;
+}
+
+/** What each sign at the top right of the screen means. */
+const SIGNS: readonly (readonly [KillMeans, string])[] = [
+  [KillMeans.headshot, "Shot in the head"],
+  [KillMeans.blade, "Stabbed, or hit with a spade"],
+  [KillMeans.struck, "Struck down with the butt of a weapon"],
+  [KillMeans.blast, "Blown up"],
+  [KillMeans.crush, "Under the tracks of a tank"],
+  [KillMeans.downed, "Shot down in an aircraft"],
+  [KillMeans.crash, "Flew into something"],
+  [KillMeans.fall, "Fell too far"],
+  [KillMeans.mauled, "Torn apart by the dead"],
+];
+
+function signs(): Html {
+  return html`<p>The top right of the screen tells who killed whom. Between the two names stands what did it: every weapon, tank and aircraft has a sign of its own, and so has every way to die.</p>
+    <ul class="signs">${SIGNS.map(([means, text]) => html`<li>${icon(MEANS_OUTLINES[means])}${text}</li>`)}</ul>
+    <p>And these are the tanks and aircraft:</p>
+    <ul class="signs">${EVERY_VEHICLE.map((model) => html`<li>${icon(vehicleOutline(model))}${vehicleName(model)}</li>`)}</ul>`;
 }
 
 function points(): Html {

@@ -51,7 +51,7 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ],
       ["The rail yard", "Wagons, a grain silo and long lines of rails. The only place where a tank can see something."],
     ],
-    moment: "The last T-34 on the line is finished. It belongs to whoever climbs in first.",
+    moment: "Somebody drives a T-34 through the rolling door of the hall, and everybody inside needs a new plan.",
     pictures: [
       ["foundry", "Soviet infantry and a tank come up the railway beside a long brick factory."],
       ["foundry-hall", "Two Soviet soldiers run between the machines of the assembly hall."],
@@ -105,7 +105,7 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
         "The river carries tanks. A burst barge, snowdrifts and a fallen railway bridge are all the cover there is.",
       ],
     ],
-    moment: "The engine of the abandoned Tiger on the island starts, and both armies run out onto the ice.",
+    moment: "An IS-2 rolls down onto the ice, and everybody on the other bank looks for something that can stop it.",
     pictures: [
       ["eisbruck-river", "The frozen river, its island with the gate tower, and two tanks on the ice."],
       ["eisbruck-bridge", "Allied infantry run over the snowy bridge towards the gate tower."],

@@ -1,0 +1,33 @@
+.emblem {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.35em;
+  vertical-align: -0.2em;
+}
+
+.icon {
+  width: 3.5em;
+  height: 1.6em;
+  fill: currentcolor;
+}
+
+.icon .dim {
+  opacity: 0.55;
+}
+
+.signs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem 2rem;
+  margin: 1.5rem 0;
+}
+
+.signs li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.signs .icon {
+  flex: none;
+}

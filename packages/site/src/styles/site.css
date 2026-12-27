@@ -13,6 +13,7 @@
 @import "./pieces/advice.css" layer(site);
 @import "./pieces/neighbours.css" layer(site);
 @import "./pieces/moment.css" layer(site);
+@import "./pieces/signs.css" layer(site);
 @import "./home/hero.css" layer(site);
 @import "./home/counts.css" layer(site);
 @import "./home/battle.css" layer(site);

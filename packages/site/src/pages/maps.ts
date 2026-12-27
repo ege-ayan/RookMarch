@@ -2,7 +2,6 @@ import { CATALOGUE, type Entry, SECTION_IDS, type SectionId } from "@rookmarch/c
 import type { GameMap, MapId } from "@rookmarch/shared/maps/game-map";
 import { BATTLE_MAP_IDS, MAP_IDS, mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
-import type { Team } from "@rookmarch/shared/team";
 
 import { mapPath, pathOf, planOf, scene } from "../addresses.ts";
 import { described, titled } from "../discovery/search-texts.ts";
@@ -13,6 +12,7 @@ import type { Page } from "../page.ts";
 import { sizeOf } from "../picture-size.ts";
 import { capitalized, classOf, counted, opening, photo, playLink, portrait, teamName, trail } from "../pieces.ts";
 import { plannedArea } from "../plan-area.ts";
+import { sideName } from "../signs.ts";
 import { isOn } from "./vehicles.ts";
 
 const PARENTS = [{ name: "Maps", path: "/maps/" }] as const;
@@ -65,7 +65,7 @@ function overview(): Page {
           <p class="role">${setting}</p>
           <h2><a href="${mapPath(id)}">${mapOf(id).name}</a></h2>
           <p>${text}</p>
-          <p>${BATTLE_MAP_IDS.includes(id) ? html`${side(west)} from the west, ${side(east)} from the east` : "The dead, from everywhere"}</p>
+          <p>${BATTLE_MAP_IDS.includes(id) ? html`${sideName(west)} from the west, ${sideName(east)} from the east` : "The dead, from everywhere"}</p>
         </div>
       </section>`;
     })}`,
@@ -117,11 +117,13 @@ function plan(map: GameMap): Html {
   const [stores, doors] = [night?.stores ?? [], night?.doors ?? []].map((sites) =>
     sites.map(({ at }) => ({ at, team: null })),
   );
-  const marked = [starts, tanks, planes, guns, stores ?? [], doors ?? []] as const;
+  const [owned, open] = [[...tanks], [...planes]].map((stands) => stands.map(({ at, make }) => ({ at, team: make })));
+  const emplaced = guns.map(({ at, make }) => ({ at, team: make }));
+  const marked = [starts, owned ?? [], open ?? [], emplaced, stores ?? [], doors ?? []] as const;
   const found = MARKS.filter((_, kind) => (marked[kind] ?? []).length > 0);
   return html`<section class="plan">
       <h2>From above</h2>
-      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft start further out." : "You start in the south."}</p>
+      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft arrive further out." : "You start in the south."}</p>
       <div class="sheet">
         <img src="${planOf(id)}" width="${area.width * 2}" height="${area.depth * 2}" loading="lazy" alt="Plan of ${name}" />
         ${MARKS.flatMap(([what, letter], kind) =>
@@ -133,27 +135,23 @@ function plan(map: GameMap): Html {
       </div>
       <ul class="legend">${found.map(([what, letter]) => html`<li><span class="mark">${letter}</span>${what}</li>`)}${(
         BATTLE_MAP_IDS.includes(id) ? sides : []
-      ).map(({ team }) => html`<li><span class="mark ${classOf(team)}"></span>${teamName(team)}</li>`)}</ul>
+      ).map(({ team }) => html`<li>${sideName(team)}</li>`)}</ul>
     </section>`;
 }
 
-/** Everything with an engine or a mount that stands on a map. */
+/** Everything with an engine or a mount that fights on a map. */
 function machines(id: MapId): Html {
   const found = SECTION_IDS.flatMap((section) =>
     CATALOGUE[section].filter(({ exhibit }) => isOn(exhibit, id)).map((entry) => [section, entry] as const),
   );
   return html`<section class="shelf">
-      <header><h2>What you find there</h2></header>
+      <header><h2>What each side brings</h2></header>
       <ul class="people wide">${found.map(([section, entry]) => machine(section, entry))}</ul>
     </section>`;
 }
 
 function machine(section: SectionId, entry: Entry): Html {
   return html`<li><a href="${pathOf(section, entry.id)}">${portrait(section, entry)}${entry.name}<small class="${classOf(entry.team)}">${entry.role}</small></a></li>`;
-}
-
-function side(team: Team): Html {
-  return html`<span class="${classOf(team)}">${teamName(team)}</span>`;
 }
 
 /** For the middle of a sentence, unless it begins with a name. */
