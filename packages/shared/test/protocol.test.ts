@@ -20,6 +20,7 @@ import {
   encodeHello,
   encodeLoadout,
   encodePing,
+  encodePurchase,
 } from "../src/protocol/client-message.ts";
 import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
 import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
@@ -471,13 +472,20 @@ describe("a night", () => {
     expect(zombie?.yaw).toBeCloseTo(-1.5, 1);
   });
 
+  it("takes what somebody wants to buy", () => {
+    const purchase = { store: 4, offer: 8 };
+    const message = decodeClientMessage(encodePurchase(purchase));
+    expect(message).toEqual({ type: ClientMessageType.purchase, ...purchase });
+  });
+
   it("tells who of the dead has fallen", () => {
     const news = { tick: 9, zombieId: 3, means: FallMeans.headshot, yaw: 0 };
     expect(decodeServerMessage(encodeFall(news))).toEqual({ type: ServerMessageType.fall, ...news });
   });
 
   it("tells how it stands with everybody", () => {
-    const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1 };
+    const bought = { hasHope: true, tuning: 3, saltsBought: 2 };
+    const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1, ...bought };
     const state = { phase: NightPhase.wave, wave: 12, endsAt: 0, left: 300, survivors: [survivor] };
     expect(decodeServerMessage(encodeNight(state))).toEqual({ type: ServerMessageType.night, ...state });
   });

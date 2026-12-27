@@ -25,6 +25,12 @@ export type Survivor = {
   until: number;
   /** How far they have been helped up, from 0 to 1. */
   revival: number;
+  /** Down, but sure to get up by themselves, or able to by a kill. */
+  hasHope: boolean;
+  /** How often the armourer has worked for them. */
+  tuning: number;
+  /** How often they have bought smelling salts. */
+  saltsBought: number;
 };
 
 export type NightState = {

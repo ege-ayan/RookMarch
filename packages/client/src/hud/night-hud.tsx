@@ -2,6 +2,7 @@ import { Fate, NightPhase } from "@rookmarch/shared/night/night-state";
 import type { JSX } from "preact";
 
 import type { HudNight, HudSurvivor } from "./night-hud-state.ts";
+import { StorePanel } from "./store-panel.tsx";
 
 /** How the night stands, and how everyone in it is doing. */
 export function NightHud({ night }: { night: HudNight }): JSX.Element {
@@ -20,7 +21,20 @@ export function NightHud({ night }: { night: HudNight }): JSX.Element {
         </p>
       )}
       <Survivors survivors={night.survivors} />
-      {self !== undefined && self.fate === Fate.down && <Bleeding self={self} />}
+      {night.boosts.length > 0 && (
+        <ul class="boosts" aria-label="What makes you stronger">
+          {night.boosts.map((boost) => (
+            <li key={boost}>{boost}</li>
+          ))}
+        </ul>
+      )}
+      {night.isAstray && (
+        <p class="warning" role="alert">
+          The fields belong to the dead. Go back to the village!
+        </p>
+      )}
+      {night.store !== null && night.patient === null && <StorePanel store={night.store} />}
+      {self !== undefined && self.fate === Fate.down && <Bleeding self={self} hasSalts={night.hasSalts} />}
     </>
   );
 }
@@ -56,17 +70,29 @@ function Survivors({ survivors }: { survivors: readonly HudSurvivor[] }): JSX.El
   );
 }
 
-function Bleeding({ self: { seconds, revival } }: { self: HudSurvivor }): JSX.Element {
+type BleedingProps = { self: HudSurvivor; hasSalts: boolean };
+
+function Bleeding({ self, hasSalts }: BleedingProps): JSX.Element {
+  const { seconds, revival } = self;
   return (
     <div class="bleeding" role="status">
       <p>You are down</p>
       {revival > 0 ? (
         <progress value={revival} aria-label="Getting up" />
       ) : (
-        <p class="countdown">Hold out until somebody helps you: {seconds}</p>
+        <p class="countdown">
+          {wayUp(self, hasSalts)}: {seconds}
+        </p>
       )}
     </div>
   );
+}
+
+function wayUp({ hasHope }: HudSurvivor, hasSalts: boolean): string {
+  if (!hasHope) {
+    return "Hold out until somebody helps you";
+  }
+  return hasSalts ? "The smelling salts are working" : "Kill one of the dead to get up again";
 }
 
 type NightResultProps = { night: HudNight; secondsLeft: number };

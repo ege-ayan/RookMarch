@@ -17,6 +17,7 @@ export const ClientMessageType = {
   chunkRequest: 5,
   loadout: 6,
   arrival: 7,
+  purchase: 8,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -31,7 +32,11 @@ export type ClientMessage =
   /** The player wants this kit, at once if they are at their base and else from their next life on. */
   | { type: typeof ClientMessageType.loadout; kit: Kit }
   /** The player wants to come back in this vehicle, once. */
-  | { type: typeof ClientMessageType.arrival; arrival: Arrival };
+  | { type: typeof ClientMessageType.arrival; arrival: Arrival }
+  | ({ type: typeof ClientMessageType.purchase } & Purchase);
+
+/** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
+export type Purchase = { store: number; offer: number };
 
 export type PlayedCommands = {
   /** The tick at which the player saw the others while playing, with a fraction. */
@@ -94,6 +99,10 @@ export function encodeArrival(arrival: Arrival): Uint8Array<ArrayBuffer> {
     .finish();
 }
 
+export function encodePurchase({ store, offer }: Purchase): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(3).uint8(ClientMessageType.purchase).uint8(store).uint8(offer).finish();
+}
+
 export function encodeChunkRequest(chunk: number): Uint8Array<ArrayBuffer> {
   return new ByteWriter(3).uint8(ClientMessageType.chunkRequest).uint16(chunk).finish();
 }
@@ -142,6 +151,11 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const vehicle = readMember(reader, VEHICLE_KINDS);
       reader.end();
       return { type, arrival: id === ON_FOOT ? null : { type: vehicle, id } };
+    }
+    case ClientMessageType.purchase: {
+      const [store, offer] = [reader.uint8(), reader.uint8()];
+      reader.end();
+      return { type, store, offer };
     }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);

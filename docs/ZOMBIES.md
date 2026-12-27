@@ -352,7 +352,7 @@ They need objectives (reach, hold, destroy, escort), bot spawns by trigger, and 
 
 Each step can be played, and each ends with friends in a room.
 
-**Where it stands:** steps 0 to 2 are built, and of step 3 going down, helping up and the ending. The night takes place on Crossroads, without vehicles but with its fixed guns, until Vauclair Mill is built. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
+**Where it stands:** steps 0 to 3 are built, and the director and the floors of step 4. The night takes place on Crossroads, without vehicles but with its fixed guns, until Vauclair Mill is built. Its stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
 
 What turned out different from the plan above:
 
@@ -360,6 +360,11 @@ What turned out different from the plan above:
 - Every zombie is sent 15 times a second, near or far, with 10 bytes. There is no message for its rise.
 - The breather is 25 s, and the first one 12 s. There is no ready key yet.
 - Blood and the turnips instead of it are not a setting yet.
+- Packs grow with the people and the waves: 3 to 8 are too few for a team, which then never saw more than half of what may be up at once.
+- Someone out in the fields for more than 5 s is hurt twice a second, because the dead cannot follow there.
+- Whoever comes later gets 300 points for each wave missed. Every wave gives two magazines and what the class throws.
+- Rations stack to four, and salts work after 4 s, before a friend could help.
+- Balance by script with simulated people who shop but do not think: alone they fall in waves 8 to 10, weak teams in 7 or 8, and good teams see the dawn after about 12 minutes.
 
 | Step | What | Fun test |
 |---|---|---|

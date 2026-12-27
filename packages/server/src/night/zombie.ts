@@ -39,7 +39,8 @@ export type Zombie = {
   next: number;
   /** Whom it strikes at. */
   preyId: number | null;
-  /** How long it has not got anywhere. */
+  /** Where it was when it last got on, and how long ago that was. */
+  gotTo: Position;
   stuckTicks: number;
 };
 
@@ -69,6 +70,7 @@ export function risen(
     legDamage: 0,
     next: NOWHERE,
     preyId: null,
+    gotTo: feet,
     stuckTicks: 0,
   };
 }

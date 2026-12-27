@@ -176,6 +176,15 @@ export class Sounds {
     }
   }
 
+  /** Coins fall into a till. */
+  till(): void {
+    for (const [index, pitch] of [1320, 1760, 2640].entries()) {
+      const delay = index * 0.055;
+      this.#tone(this.#own, { from: pitch, to: pitch * 0.99, seconds: 0.22, volume: 0.1, delay });
+      this.#hiss(this.#own, { from: 6000, to: 3000, seconds: 0.03, volume: 0.08, delay });
+    }
+  }
+
   /** Lets exactly these engines run. */
   engines(engines: readonly RunningEngine[]): void {
     this.#engines.run(engines);

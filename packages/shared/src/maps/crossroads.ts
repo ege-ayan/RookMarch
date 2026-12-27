@@ -1,3 +1,4 @@
+import { StoreKind } from "../night/stores.ts";
 import { Team } from "../team.ts";
 import { GunKind } from "../vehicles/fixed-gun.ts";
 import { PlaneKind } from "../vehicles/plane-kinds.ts";
@@ -6,7 +7,15 @@ import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "../world/dimensions.t
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "./buildings.ts";
-import { Climate, type FlatPlace, type GameMap, MapId, type SpawnArea, type VehicleStand } from "./game-map.ts";
+import {
+  Climate,
+  type FlatPlace,
+  type GameMap,
+  MapId,
+  type SpawnArea,
+  type StoreSite,
+  type VehicleStand,
+} from "./game-map.ts";
 import { buildPit, layGround, PIT_BLOCKS, pave } from "./groundwork.ts";
 import { growBush, growTree } from "./plants.ts";
 import { groundHeight, scatter } from "./terrain.ts";
@@ -109,6 +118,16 @@ const HOTSPOTS: readonly FlatPlace[] = [
   [66, 34],
 ];
 
+const [NORTH, SOUTH] = [0, Math.PI];
+/** For the night: ammunition where everybody starts, and the rest against the houses all around. */
+const STORES: readonly StoreSite[] = [
+  { kind: StoreKind.ammunition, at: [9, -8], yaw: SOUTH },
+  { kind: StoreKind.ammunition, at: [-30, 8], yaw: NORTH },
+  { kind: StoreKind.guns, at: [-15, -22.5], yaw: SOUTH },
+  { kind: StoreKind.rations, at: [60.5, 12.5], yaw: NORTH },
+  { kind: StoreKind.armourer, at: [-52, 12.5], yaw: NORTH },
+];
+
 /** Along both roads and in the fields. */
 const TANK_POSTS: readonly FlatPlace[] = [
   [-34, -3],
@@ -142,6 +161,7 @@ export const CROSSROADS: GameMap = {
   night: {
     area: { x: 204, z: 108, width: 104, depth: 104 },
     start: { yaw: 0, places: [inMetres([-3, 3]), inMetres([3, 3]), inMetres([-3, -3]), inMetres([3, -3])] },
+    stores: STORES.map(({ at, ...store }) => ({ ...store, at: inMetres(at) })),
   },
 };
 

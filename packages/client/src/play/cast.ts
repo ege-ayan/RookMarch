@@ -6,14 +6,17 @@ import { Team } from "@rookmarch/shared/team";
 import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 
+import { STORE_NAMES } from "../hud/store-names.ts";
 import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
+import type { ShownStore } from "../scene/stores/stores-view.ts";
 import type { ShownTank } from "../scene/tanks/tanks-view.ts";
 import type { Look } from "./follow-view.ts";
 import { planeOf, type Scenery, tankOf } from "./scenery.ts";
 
 /** Names are written so far above heads and vehicles, and seen from so far away, in metres. */
 const NAME_TAG = { aboveHead: 0.25, overTank: 3.3, overPlane: 2.6, visible: 60, visibleInTheAir: 450 } as const;
+const STORE_SIGN = { above: 2.5, visible: 32 } as const;
 
 export type Roster = ReadonlyMap<number, RosterEntry>;
 
@@ -75,6 +78,16 @@ export function marksOnEnemies({ poses, tanks, planes }: Scenery): Tagged[] {
       const above = (isCrouched ? CROUCHED : STANDING).height + NAME_TAG.aboveHead;
       return { id, name: "", place: [x, y + above, z], isEnemy: true };
     });
+}
+
+/** What each store that is near enough sells, over its roof. */
+export function storeSigns(stores: readonly ShownStore[], eyes: Position): Tagged[] {
+  return stores.flatMap(({ kind, place: [x, y, z] }, index) => {
+    const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < STORE_SIGN.visible;
+    const place: Position = [x, y + STORE_SIGN.above, z];
+    // No player has a number below 0.
+    return isNear ? [{ id: -1 - index, name: STORE_NAMES[kind], place, isEnemy: false }] : [];
+  });
 }
 
 /** Where the name of each friend belongs. Enemies must be found without them. */

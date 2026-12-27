@@ -10,6 +10,7 @@ import { type Firearm, type FirearmState, loaded, NO_FIREARM, stepFirearm } from
 import { gearOf, type Outfit } from "./kits.ts";
 
 export const FULL_HEALTH = 100;
+const IRON_HEALTH = 150;
 
 /** How long it takes until a weapon just taken up can be fired. */
 export const DRAW_TICKS = 24;
@@ -74,6 +75,11 @@ export function freshSoldier(feet: Position, outfit: Outfit): Soldier {
 
 const UNHURT = { isDown: false, slowTicks: 0, rations: NO_RATIONS } as const;
 
+/** The health of someone who is unhurt. */
+export function fullHealth({ rations }: Pick<Soldier, "rations">): number {
+  return hasRation(rations, Ration.iron) ? IRON_HEALTH : FULL_HEALTH;
+}
+
 /** Hands a soldier the whole gear of an outfit, loaded. */
 export function rearmed(soldier: Soldier, outfit: Outfit): Soldier {
   return { ...soldier, arms: fullArms(outfit) };
@@ -81,22 +87,59 @@ export function rearmed(soldier: Soldier, outfit: Outfit): Soldier {
 
 /** Replaces what a soldier has used up. What they are doing with their weapons goes on. */
 export function resupplied(soldier: Soldier): Soldier {
-  const { arms } = soldier;
-  const full = fullArms(arms.outfit, arms);
-  const thrownLeft = canRefill(arms.outfit) ? full.thrownLeft : arms.thrownLeft;
-  const first = { ...arms.first, spares: full.first.spares };
-  const second = { ...arms.second, spares: full.second.spares };
-  return { ...soldier, arms: { ...arms, thrownLeft, first, second } };
+  return withSpares(lacksThrown(soldier) ? withThrown(soldier) : soldier);
 }
 
 /** Whether `resupplied` would give this soldier anything. */
-export function needsSupplies({ arms }: Soldier): boolean {
-  const full = fullArms(arms.outfit, arms);
-  return (
-    (canRefill(arms.outfit) && arms.thrownLeft < full.thrownLeft) ||
-    arms.first.spares !== full.first.spares ||
-    arms.second.spares !== full.second.spares
-  );
+export function needsSupplies(soldier: Soldier): boolean {
+  return lacksThrown(soldier) || lacksSpares(soldier);
+}
+
+/** Gives a soldier so many magazines for each weapon, but no more than they can carry. */
+export function withSpares(soldier: Soldier, magazines: number = Number.POSITIVE_INFINITY): Soldier {
+  const { arms } = soldier;
+  const full = fullOf(soldier);
+  const more = (now: FirearmState, most: FirearmState): FirearmState => ({
+    ...now,
+    spares: now.spares === null || most.spares === null ? most.spares : Math.min(most.spares, now.spares + magazines),
+  });
+  return { ...soldier, arms: { ...arms, first: more(arms.first, full.first), second: more(arms.second, full.second) } };
+}
+
+export function lacksSpares(soldier: Soldier): boolean {
+  const { arms } = soldier;
+  const full = fullOf(soldier);
+  return arms.first.spares !== full.first.spares || arms.second.spares !== full.second.spares;
+}
+
+/** Gives a soldier all the grenades of their kit, or whatever else belongs to it. */
+export function withThrown(soldier: Soldier): Soldier {
+  const { thrownLeft } = fullOf(soldier);
+  return { ...soldier, arms: { ...soldier.arms, thrownLeft } };
+}
+
+/** Never true for boxes of ammunition, as none holds further ones. */
+export function lacksThrown(soldier: Soldier): boolean {
+  const { arms } = soldier;
+  return canRefill(arms.outfit) && arms.thrownLeft < fullOf(soldier).thrownLeft;
+}
+
+/** Puts a weapon into a soldier's hands, instead of the one that is there if they already have two. */
+export function takenUp(soldier: Soldier, weapon: HandWeapon): Soldier {
+  const { arms, rations } = soldier;
+  const isSecond = arms.holdsSecond || arms.weapons.second === null;
+  const state = stocked(weapon, arms.isRationed, rations);
+  const changed = isSecond
+    ? { weapons: { ...arms.weapons, second: weapon }, second: state }
+    : { weapons: { ...arms.weapons, first: weapon }, first: state };
+  return {
+    ...soldier,
+    arms: { ...arms, ...changed, holdsSecond: isSecond, drawTicks: DRAW_TICKS, throwTicks: 0 },
+  };
+}
+
+function fullOf({ arms, rations }: Soldier): Arms {
+  return fullArms(arms.outfit, { ...arms, rations });
 }
 
 /** A box of ammunition holds no further boxes. */
@@ -105,19 +148,20 @@ function canRefill(outfit: Outfit): boolean {
 }
 
 /** Everything that belongs to an outfit, or to one whose weapons are not the usual ones. */
-function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed">): Arms {
+function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed"> & Pick<Soldier, "rations">): Arms {
   const { thrown, ...usual } = gearOf(outfit);
   const { first, second } = changed?.weapons ?? usual;
   const isRationed = changed?.isRationed ?? false;
+  const rations = changed?.rations ?? NO_RATIONS;
   return {
     outfit,
     weapons: { first, second },
     isRationed,
     holdsSecond: false,
     drawTicks: 0,
-    first: stocked(first, isRationed),
-    second: second === null ? NO_FIREARM : stocked(second, isRationed),
-    thrownLeft: thrown?.count ?? 0,
+    first: stocked(first, isRationed, rations),
+    second: second === null ? NO_FIREARM : stocked(second, isRationed, rations),
+    thrownLeft: thrown === null ? 0 : thrown.count + (hasRation(rations, Ration.pockets) ? 1 : 0),
     throwTicks: 0,
     raiseTicks: 0,
     unrest: 0,
@@ -125,14 +169,15 @@ function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed">
 }
 
 /** A loaded weapon and all the ammunition that belongs to it. */
-export function stocked(weapon: HandWeapon, isRationed: boolean): FirearmState {
+export function stocked(weapon: HandWeapon, isRationed: boolean, rations: Rations): FirearmState {
   const firearm = ARSENAL[weapon];
-  return { ...loaded(firearm), spares: isRationed ? nightSpares(firearm) : firearm.spares };
+  return { ...loaded(firearm), spares: isRationed ? nightSpares(firearm, rations) : firearm.spares };
 }
 
 /** The same soldier for a night, with only so much ammunition. */
 export function rationed(soldier: Soldier): Soldier {
-  return { ...soldier, arms: fullArms(soldier.arms.outfit, { weapons: soldier.arms.weapons, isRationed: true }) };
+  const { arms, rations } = soldier;
+  return { ...soldier, arms: fullArms(arms.outfit, { weapons: arms.weapons, isRationed: true, rations }) };
 }
 
 /** The weapon in a soldier's hands. */

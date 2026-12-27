@@ -9,6 +9,7 @@ export const HudNewsKind = {
   kill: "kill",
   wreck: "wreck",
   prize: "prize",
+  points: "points",
   left: "left",
 } as const;
 export type HudNewsKind = (typeof HudNewsKind)[keyof typeof HudNewsKind];
@@ -28,6 +29,8 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.wreck } & Wreck)
   /** A vehicle that comes only once in a match is ready for whoever gets there first. */
   | ({ kind: typeof HudNewsKind.prize } & Prize)
+  /** Points that the player has earned at night. */
+  | { kind: typeof HudNewsKind.points; amount: number }
   /** The player has left the match, so its news are old. */
   | { kind: typeof HudNewsKind.left };
 
@@ -39,12 +42,13 @@ export type FeedEntry = Extract<HudNews, Kill | Wreck | Prize>;
 export type RecentNews = {
   hit: Numbered<HitNews> | null;
   hurt: Numbered<{ angle: number }> | null;
+  points: Numbered<{ amount: number }> | null;
   /** Deaths, and vehicles that were destroyed or are ready, the newest last. */
   feed: readonly Numbered<FeedEntry>[];
   count: number;
 };
 
-const NOTHING: RecentNews = { hit: null, hurt: null, feed: [], count: 0 };
+const NOTHING: RecentNews = { hit: null, hurt: null, points: null, feed: [], count: 0 };
 const SHOWN_ENTRIES = 5;
 
 export function useHudNews(): [RecentNews, (news: HudNews) => void] {
@@ -58,6 +62,8 @@ function withNews(recent: RecentNews, news: HudNews): RecentNews {
       return { ...recent, count: number, hit: { ...news, number } };
     case HudNewsKind.hurt:
       return { ...recent, count: number, hurt: { ...news, number } };
+    case HudNewsKind.points:
+      return { ...recent, count: number, points: { ...news, number } };
     case HudNewsKind.kill:
     case HudNewsKind.wreck:
     case HudNewsKind.prize:

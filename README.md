@@ -34,8 +34,8 @@ To play with yourself, open an invite link in a second browser window.
 | W A S D | Walk, climb a ladder | Drive and turn | Faster, slower, turn the view |
 | Mouse, left button | Aim, fire | Aim, fire | Fly there, fire |
 | Right button | Look along the sights | Gun sight | Look closer |
-| 1, 2 | First and second weapon | Driver's seat, machine gun | |
-| E | Get into a tank or plane, or man a gun; hold to help someone up at night | Get out; hold to blow it up | Bail out |
+| 1, 2 | First and second weapon; what to buy at an open store | Driver's seat, machine gun | |
+| E | Get into a tank or plane, or man a gun; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
 | R | Reload | | Reload |
 | G | Hold to ready a grenade, let go to throw; set down an ammo box | | |
 | F | Put up sandbags | | |

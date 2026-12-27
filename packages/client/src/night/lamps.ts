@@ -33,14 +33,15 @@ export class Lamps {
     this.#blocks = blocks;
   }
 
-  /** The light of those that matter to someone's eyes, the nearest first. */
-  lights(eyes: Position): Light[] {
-    return this.#blocks
+  /** The light of those that matter to someone's eyes and of `others`, the nearest first. */
+  lights(eyes: Position, others: readonly Light[]): Light[] {
+    const burning = this.#blocks
       .filter(([x, y, z]) => this.#world.materialAt(x, y, z) === Material.lamp)
       .map(([x, y, z]): Light => {
         const place: Position = [(x + 0.5) * BLOCK_METRES, (y + 0.5) * BLOCK_METRES, (z + 0.5) * BLOCK_METRES];
         return { place, metres: REACH_METRES, color: LAMPLIGHT };
-      })
+      });
+    return [...burning, ...others]
       .map((light) => {
         const [x, y, z] = light.place;
         return { light, metres: Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) };

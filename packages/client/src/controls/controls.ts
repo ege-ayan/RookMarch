@@ -43,12 +43,15 @@ export class Controls {
   sensitivity: number;
   /** How much the view is magnified. The mouse turns it that much slower. */
   zoom = 1;
+  /** The number keys mean something else than weapons. */
+  isChoosing = false;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
   /** What was pressed since `taken`, even if it was let go at once. */
   readonly #pressed = new Set<string>();
   /** The last number that was pressed and not asked for yet. */
   #number: number | null = null;
+  #hasUsed = false;
   /** Radians that the view still sinks after shots. */
   #recovery = 0;
   readonly #ended = new AbortController();
@@ -78,6 +81,7 @@ export class Controls {
       (event) => {
         if (this.isLocked && GAME_KEYS.has(event.code)) {
           event.preventDefault();
+          this.#hasUsed ||= event.code === Key.use && !event.repeat;
           this.#press(event.code);
         }
         const digit = DIGIT.exec(event.code)?.[1];
@@ -158,6 +162,13 @@ export class Controls {
     return number;
   }
 
+  /** Whether the key to use something was pressed since this was last asked. */
+  takeUse(): boolean {
+    const hasUsed = this.#hasUsed;
+    this.#hasUsed = false;
+    return hasUsed;
+  }
+
   /** Looks that way from now on. */
   face(yaw: number, pitch: number): void {
     this.yaw = yaw;
@@ -210,6 +221,9 @@ export class Controls {
   }
 
   #slot(): Slot {
+    if (this.isChoosing) {
+      return Slot.none;
+    }
     if (this.#isAsked(Key.firstSlot)) {
       return Slot.first;
     }

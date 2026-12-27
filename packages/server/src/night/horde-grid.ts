@@ -13,6 +13,9 @@ const HEADROOM = 4;
 /** More room than this makes no difference: nobody falls or climbs further in one go. */
 const MOST_ROOM = 40;
 
+/** So many cells around a person are looked at for ground. */
+const NEAR_CELLS = 2;
+
 /** Blocks that are walked up, vaulted, and climbed, one on the shoulders of the other. */
 const STEP = 1;
 const VAULT = 3;
@@ -119,6 +122,34 @@ export class HordeGrid {
     return node;
   }
 
+  /**
+   * The node from which someone at a place can be got at. A person fits beside a wall where the dead have no
+   * room, and then the only floor of that very cell may be a roof far above.
+   */
+  nodeNear(place: Position): number {
+    const [x, y, z] = this.within(place);
+    let [best, least] = [NOWHERE, Number.POSITIVE_INFINITY];
+    for (let byZ = -NEAR_CELLS; byZ <= NEAR_CELLS; byZ += 1) {
+      for (let byX = -NEAR_CELLS; byX <= NEAR_CELLS; byX += 1) {
+        const node = this.nodeAt([x + byX, y, z + byZ]);
+        const [nodeX, floor, nodeZ] = this.placeOf(node);
+        const isAbove = floor > y + BLOCK_METRES;
+        const metres = Math.hypot(nodeX - x, nodeZ - z) + Math.abs(floor - y);
+        if (node !== NOWHERE && !isAbove && metres < least) {
+          [best, least] = [node, metres];
+        }
+      }
+    }
+    return best === NOWHERE ? this.nodeAt([x, y, z]) : best;
+  }
+
+  /** The place itself, or the nearest one inside of the area. */
+  within([x, y, z]: Position): Position {
+    const { area } = this;
+    const [lastX, lastZ] = [area.x + area.width - 0.5, area.z + area.depth - 0.5];
+    return [Math.min(lastX, Math.max(area.x + 0.5, x)), y, Math.min(lastZ, Math.max(area.z + 0.5, z))];
+  }
+
   /** Metres. */
   heightOf(node: number): number {
     return (this.#floors[node] ?? 0) * BLOCK_METRES;
@@ -187,18 +218,18 @@ export class HordeGrid {
     return Math.abs((this.#floors[to] ?? 0) - (this.#floors[from] ?? 0)) <= STEP;
   }
 
-  /** Whether someone can walk straight from a node to a place, without climbing. */
-  isStraight(from: number, [x, , z]: Position, [toX, , toZ]: Position): boolean {
+  /** The node that someone gets to who walks straight from one to a place, `NOWHERE` if they would have to climb. */
+  walkedTo(from: number, [x, , z]: Position, [toX, , toZ]: Position): number {
     const samples = Math.ceil(Math.hypot(toX - x, toZ - z) * 3);
     let node = from;
     for (let sample = 1; sample <= samples; sample += 1) {
       const share = sample / samples;
       node = this.stepTo(node, x + (toX - x) * share, z + (toZ - z) * share);
       if (node === NOWHERE) {
-        return false;
+        return NOWHERE;
       }
     }
-    return true;
+    return node;
   }
 
   #cellAt(x: number, z: number): number {

@@ -10,7 +10,9 @@ import {
   encodeHello,
   encodeLoadout,
   encodePing,
+  encodePurchase,
   type PlayedCommands,
+  type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import {
@@ -145,6 +147,10 @@ export class RoomConnection {
   /** Asks to come back in a vehicle. */
   book(arrival: Arrival): void {
     this.#send(encodeArrival(arrival));
+  }
+
+  buy(purchase: Purchase): void {
+    this.#send(encodePurchase(purchase));
   }
 
   leave(): void {

@@ -39,9 +39,9 @@ const GRAVITY = 20;
 /** Whoever falls deeper than this may lose their legs. */
 const LEG_BREAKING_FALL = 4;
 
-/** Whoever has got nowhere for so long is taken away, to come back elsewhere. */
+/** Whoever has not got this far for so long is taken away, to come back elsewhere. */
 const STUCK_TICKS = TICKS_PER_SECOND * 9;
-const STUCK_METRES_PER_SECOND = 0.3;
+const STUCK_METRES = 0.8;
 
 /** The share of its health that the legs of one can take before they are gone. */
 const LEGS_SHARE = 0.4;
@@ -161,7 +161,10 @@ export class Horde {
   #goalsAt(prey: readonly Prey[]): { node: number; handicap: number }[] {
     return prey.map(({ feet }) => {
       const near = Array.from(this.#zombies.values()).filter((zombie) => distance(zombie.feet, feet) < CROWD.metres);
-      return { node: this.#grid.nodeAt(feet), handicap: Math.min(CROWD.most, near.length * CROWD.handicap) };
+      return {
+        node: this.#grid.nodeNear(feet),
+        handicap: Math.min(CROWD.most, near.length * CROWD.handicap),
+      };
     });
   }
 
@@ -237,22 +240,27 @@ export class Horde {
       flatDistance(feet, nearest.feet) < CHASE.from &&
       Math.abs(feet[1] - nearest.feet[1]) < CHASE.height &&
       node !== NOWHERE &&
-      this.#grid.isStraight(node, feet, nearest.feet);
-    if (isChasing) {
+      this.#grid.walkedTo(node, feet, nearest.feet) !== NOWHERE;
+    const isFalling =
+      node !== NOWHERE && zombie.action === ZombieAction.walk && feet[1] - this.#grid.heightOf(node) > STEP_METRES;
+    if (isFalling) {
+      // Away from the edge, or it would go back to where it fell from.
+      this.#approach(zombie, node, this.#grid.placeOf(node), 0);
+    } else if (isChasing) {
       zombie.next = NOWHERE;
       this.#approach(zombie, node, nearest.feet, CHASE.to);
     } else {
       this.#follow(zombie, node);
     }
     this.#settle(zombie);
-    const metres = Math.hypot(zombie.feet[0] - feet[0], zombie.feet[1] - feet[1], zombie.feet[2] - feet[2]);
-    const isStuck = metres < STUCK_METRES_PER_SECOND * TICK_SECONDS && !isChasing;
-    zombie.stuckTicks = isStuck ? zombie.stuckTicks + 1 : 0;
+    const hasGotOn = isChasing || distance(zombie.feet, zombie.gotTo) > STUCK_METRES;
+    zombie.stuckTicks = hasGotOn ? 0 : zombie.stuckTicks + 1;
+    zombie.gotTo = hasGotOn ? zombie.feet : zombie.gotTo;
   }
 
   /** Goes on along the way to the nearest prey. */
   #follow(zombie: Zombie, node: number): void {
-    const isClimbing = zombie.action === ZombieAction.climb;
+    const isClimbing = zombie.action === ZombieAction.climb && zombie.next !== node;
     if (!(isClimbing && this.#grid.isFloor(zombie.next)) || zombie.stuckTicks > TICKS_PER_SECOND) {
       begin(zombie, ZombieAction.walk);
       zombie.next = this.#flow.nextFrom(node);
@@ -262,7 +270,9 @@ export class Horde {
       return;
     }
     const rise = this.#grid.heightOf(next) - zombie.feet[1];
-    if (rise > STEP_METRES && zombie.action !== ZombieAction.climb) {
+    // One that has slid down a little has less to climb, but still cannot walk there.
+    const isTooHigh = Math.max(rise, this.#grid.heightOf(next) - this.#grid.heightOf(node)) > STEP_METRES;
+    if (isTooHigh && zombie.action !== ZombieAction.climb) {
       begin(zombie, ZombieAction.climb);
     }
     if (rise > 0 && zombie.action === ZombieAction.climb) {
@@ -280,7 +290,8 @@ export class Horde {
     for (let steps = 0; steps < 3; steps += 1) {
       const further = this.#flow.nextFrom(goal);
       const place = further === NOWHERE ? null : this.#grid.placeOf(further);
-      if (place === null || !this.#grid.isStraight(node, this.#grid.placeOf(node), place)) {
+      // What lies on another floor may still be straight ahead.
+      if (place === null || this.#grid.walkedTo(node, this.#grid.placeOf(node), place) !== further) {
         break;
       }
       goal = further;

@@ -13,7 +13,8 @@ import { type HordeGrid, LEVELS, NOWHERE } from "./horde-grid.ts";
 const Mood = { buildUp: 0, peak: 1, fade: 2, rest: 3 } as const;
 type Mood = (typeof Mood)[keyof typeof Mood];
 
-const PACK = { least: 3, most: 8, everyTicks: TICKS_PER_SECOND * 4 } as const;
+/** How many come at a time for someone alone. Each further person and each wave lets them grow by a share of that. */
+const PACK = { least: 3, most: 8, perPerson: 0.4, perWave: 0.05, everyTicks: TICKS_PER_SECOND * 4 } as const;
 /** While the pressure is off, one walks in now and then. */
 const TRICKLE_TICKS = TICKS_PER_SECOND * 3;
 const PEAK_TICKS = TICKS_PER_SECOND * 4;
@@ -111,7 +112,8 @@ export class Director {
     }
     const isCalm = this.#mood === Mood.rest;
     const room = mostAtOnce(this.#wave, this.#people) - this.#horde.size;
-    const pack = PACK.least + Math.floor(this.#random() * (PACK.most - PACK.least + 1));
+    const growth = 1 + PACK.perPerson * (this.#people - 1) + PACK.perWave * (this.#wave - 1);
+    const pack = Math.round((PACK.least + this.#random() * (PACK.most - PACK.least)) * growth);
     this.#nextPackIn = isCalm ? TRICKLE_TICKS : PACK.everyTicks;
     this.#raise(Math.min(room, isCalm ? 1 : pack), prey, commonHealth);
   }

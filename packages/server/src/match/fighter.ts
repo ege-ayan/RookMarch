@@ -6,6 +6,7 @@ import {
   DRAW_TICKS,
   FULL_HEALTH,
   freshSoldier,
+  fullHealth,
   heldWeapon,
   needsSupplies,
   rationed,
@@ -14,9 +15,13 @@ import {
   SLOW_TICKS,
   type Soldier,
   stocked,
+  takenUp,
+  withSpares,
+  withThrown,
 } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player";
+import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
@@ -28,8 +33,8 @@ import type { Spawn } from "./spawns.ts";
 
 const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
 
-/** Health comes back after this long without a hit. */
-const RECOVERY_DELAY_TICKS = TICKS_PER_SECOND * 5;
+/** Health comes back after this long without a hit, and sooner with a medic's flask. */
+const RECOVERY_DELAY_TICKS = { usual: TICKS_PER_SECOND * 5, short: TICKS_PER_SECOND * 3 } as const;
 const TICKS_PER_RECOVERED_HEALTH = 3;
 
 /** Whoever gets out of their tank and holds the key for so long sets a charge in it. */
@@ -192,6 +197,44 @@ export class Fighter {
     this.#soldier = rationed(this.#soldier);
   }
 
+  /** Gives them so many magazines for each weapon, all that they can carry by default. */
+  loadUp(magazines?: number): void {
+    this.#soldier = withSpares(this.#soldier, magazines);
+  }
+
+  takeThrown(): void {
+    this.#soldier = withThrown(this.#soldier);
+  }
+
+  takeUp(weapon: HandWeapon): void {
+    this.#soldier = takenUp(this.#soldier, weapon);
+  }
+
+  eat(ration: Ration): void {
+    const before = this.#fullHealth;
+    this.#soldier = { ...this.#soldier, rations: this.#soldier.rations | ration };
+    this.#health += this.#fullHealth - before;
+  }
+
+  /** Takes the good of a ration away again. */
+  useUp(ration: Ration): void {
+    this.#soldier = { ...this.#soldier, rations: this.#soldier.rations & ~ration };
+  }
+
+  /** Something that would have killed them leaves them with hardly any health. */
+  cling(): void {
+    this.#health = 1;
+    this.#ticksSinceHit = 0;
+  }
+
+  get #fullHealth(): number {
+    return fullHealth(this.#soldier);
+  }
+
+  get #recoveryDelay(): number {
+    return hasRation(this.#soldier.rations, Ration.flask) ? RECOVERY_DELAY_TICKS.short : RECOVERY_DELAY_TICKS.usual;
+  }
+
   /** Lets a blow slow them down. */
   slow(): void {
     this.#soldier = { ...this.#soldier, slowTicks: SLOW_TICKS };
@@ -208,7 +251,7 @@ export class Fighter {
       arms: {
         ...arms,
         weapons: { first: pistol, second: null },
-        first: { ...stocked(pistol, false), spares: null },
+        first: { ...stocked(pistol, false, NO_RATIONS), spares: null },
         second: NO_FIREARM,
         holdsSecond: false,
         throwTicks: 0,
@@ -220,7 +263,7 @@ export class Fighter {
   getUp(health: number): void {
     const arms = this.#putAway ?? this.#soldier.arms;
     this.#putAway = null;
-    this.#health = health;
+    this.#health = Math.min(health, this.#fullHealth);
     this.#ticksSinceHit = 0;
     this.#soldier = { ...this.#soldier, isDown: false, arms: { ...arms, throwTicks: 0, drawTicks: DRAW_TICKS } };
   }
@@ -238,8 +281,8 @@ export class Fighter {
     }
     this.#ticksSinceHit += this.isDown ? 0 : 1;
     const isHealing =
-      this.#ticksSinceHit > RECOVERY_DELAY_TICKS && this.#ticksSinceHit % TICKS_PER_RECOVERED_HEALTH === 0;
-    if (isHealing && this.#health < FULL_HEALTH) {
+      this.#ticksSinceHit > this.#recoveryDelay && this.#ticksSinceHit % TICKS_PER_RECOVERED_HEALTH === 0;
+    if (isHealing && this.#health < this.#fullHealth) {
       this.#health += 1;
     }
     return false;

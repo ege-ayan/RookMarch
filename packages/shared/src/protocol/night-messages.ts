@@ -1,5 +1,5 @@
 import type { Position } from "../movement/collision.ts";
-import { FATES, NIGHT_PHASES, type NightState } from "../night/night-state.ts";
+import { FATES, NIGHT_PHASES, type NightState, type Survivor } from "../night/night-state.ts";
 import { ZOMBIE_ACTIONS, ZOMBIE_KINDS, type ZombieAction, type ZombieKind } from "../night/zombie-kinds.ts";
 import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
@@ -26,7 +26,7 @@ export type FallNews = { tick: number; zombieId: number; means: FallMeans; yaw: 
 
 export const ZOMBIE_POSE_BYTES = 10;
 export const FALL_BYTES = 7;
-export const SURVIVOR_BYTES = 11;
+export const SURVIVOR_BYTES = 13;
 export const NIGHT_STATE_BYTES = 9;
 
 /** Kind and action share a byte, and so do the flags. */
@@ -38,6 +38,7 @@ const TURN = Math.PI * 2;
 /** A turn in 256 steps is enough for a crowd. */
 const YAW_STEPS = 0x1_00;
 const REVIVAL_STEPS = 0xff;
+const MOST_COUNTED = 0xff;
 
 export function writeZombiePose(writer: ByteWriter, pose: ZombiePose): void {
   writer.uint8(pose.id).uint8(pose.kind | (pose.action << ACTION_SHIFT));
@@ -77,13 +78,15 @@ export function readFall(reader: ByteReader): FallNews {
 
 export function writeNightState(writer: ByteWriter, { phase, wave, endsAt, left, survivors }: NightState): void {
   writer.uint8(phase).uint8(wave).uint32(endsAt).uint16(left).uint8(survivors.length);
-  for (const { playerId, points, fate, until, revival } of survivors) {
+  for (const { playerId, points, fate, until, revival, hasHope, tuning, saltsBought } of survivors) {
     writer
       .uint8(playerId)
       .uint32(points)
       .uint8(fate)
       .uint32(until)
-      .uint8(Math.round(revival * REVIVAL_STEPS));
+      .uint8(Math.round(revival * REVIVAL_STEPS))
+      .uint8(tuning * 2 + (hasHope ? 1 : 0))
+      .uint8(Math.min(MOST_COUNTED, saltsBought));
   }
 }
 
@@ -93,14 +96,15 @@ export function readNightState(reader: ByteReader): NightState {
     wave: reader.uint8(),
     endsAt: reader.uint32(),
     left: reader.uint16(),
-    survivors: Array.from({ length: reader.uint8() }, () => ({
-      playerId: reader.uint8(),
-      points: reader.uint32(),
-      fate: readMember(reader, FATES),
-      until: reader.uint32(),
-      revival: reader.uint8() / REVIVAL_STEPS,
-    })),
+    survivors: Array.from({ length: reader.uint8() }, () => readSurvivor(reader)),
   };
+}
+
+function readSurvivor(reader: ByteReader): Survivor {
+  const [playerId, points, fate] = [reader.uint8(), reader.uint32(), readMember(reader, FATES)];
+  const [until, revival] = [reader.uint32(), reader.uint8() / REVIVAL_STEPS];
+  const [bits, saltsBought] = [reader.uint8(), reader.uint8()];
+  return { playerId, points, fate, until, revival, hasHope: bits % 2 === 1, tuning: Math.floor(bits / 2), saltsBought };
 }
 
 function writeRoughYaw(writer: ByteWriter, yaw: number): void {

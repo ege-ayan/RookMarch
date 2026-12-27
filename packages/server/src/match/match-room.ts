@@ -153,7 +153,7 @@ export class MatchRoom {
     if (map.night === null) {
       throw new RangeError(`There is no night on ${map.name}.`);
     }
-    return new Night(battle, map.night.area, this.#setup.random, {
+    return new Night(battle, map.night, this.#setup.random, {
       fell: (news) => {
         this.#sendTo(() => true, encodeFall(news));
       },
@@ -271,6 +271,13 @@ export class MatchRoom {
       case ClientMessageType.arrival:
         this.#book(connection, message.arrival);
         break;
+      case ClientMessageType.purchase: {
+        const fighter = this.#players.get(connection)?.fighter;
+        if (fighter !== undefined) {
+          this.#night?.sell(fighter, message);
+        }
+        break;
+      }
     }
   }
 

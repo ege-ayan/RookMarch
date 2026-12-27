@@ -7,7 +7,7 @@ import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
+import { NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { DEAD_OF_THE_NIGHT, HitPart, type KillNews, type WreckNews } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -40,12 +40,13 @@ import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
 import { berthName, boardingHint } from "../hud/vehicle-names.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { NightScene } from "../night/night-scene.ts";
+import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround } from "../scene/chunks/stale-chunks.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings.ts";
 import { Battlefield } from "./battlefield.ts";
-import { friendsNames, marksOnEnemies, shownGuns, shownSoldiers, shownTanks } from "./cast.ts";
+import { friendsNames, marksOnEnemies, shownGuns, shownSoldiers, shownTanks, storeSigns } from "./cast.ts";
 import { Crosshair } from "./crosshair.ts";
 import { along, type Look } from "./follow-view.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
@@ -129,6 +130,9 @@ export class Game {
   #match: Match | null = null;
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
+  #shopper = new Shopper([]);
+  /** The store in front of the player. */
+  #store: HudStore | null = null;
   /** The match as the last frame showed it. */
   #shown: Scenery = NOTHING_SHOWN;
   readonly #lastVehicle = new LastVehicle();
@@ -192,7 +196,7 @@ export class Game {
         }
       },
       nightChanged: (state, before) => {
-        this.#night ??= new NightScene(this.#world, this.#battlefield.map);
+        this.#beginNight();
         this.#tellNight(state, before);
       },
       restarted: () => {
@@ -242,6 +246,7 @@ export class Game {
     this.#match?.leave();
     this.#match = null;
     this.#night = null;
+    this.#shopper = new Shopper([]);
     this.#shown = NOTHING_SHOWN;
     this.#events.newsArrived({ kind: HudNewsKind.left });
     this.#events.standingsChanged(null);
@@ -293,12 +298,15 @@ export class Game {
     this.#controls.zoom = this.#view.zoom;
     const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
     this.#nameTags.show(
-      [...names, ...marksOnEnemies(this.#shown)].flatMap(({ place, ...tagged }) => {
-        const inPicture = this.#view.inPicture(place);
-        return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
-      }),
+      [...names, ...marksOnEnemies(this.#shown), ...storeSigns(this.#night?.stores ?? [], viewpoint.eyes)].flatMap(
+        ({ place, ...tagged }) => {
+          const inPicture = this.#view.inPicture(place);
+          return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
+        },
+      ),
     );
     this.#showMarks();
+    this.#shop();
     this.#showHud(now);
     const report = this.#meter.count(now, cost);
     if (report !== null) {
@@ -468,6 +476,32 @@ export class Game {
     }
   }
 
+  /** Once at the first word of a night. */
+  #beginNight(): void {
+    if (this.#night === null) {
+      const { map } = this.#battlefield;
+      this.#night = new NightScene(this.#world, map);
+      this.#shopper = new Shopper(map.night?.stores ?? []);
+    }
+  }
+
+  /** Lets the player buy with the number keys while a store is open. */
+  #shop(): void {
+    const soldier = this.#walkingPlayer()?.soldier ?? null;
+    const use = this.#controls.takeUse();
+    const number = this.#controls.isChoosing ? this.#controls.takeNumber() : null;
+    const { hud, purchase } = this.#shopper.visit(soldier, this.#self(this.#match?.night ?? null), { use, number });
+    this.#store = hud;
+    this.#controls.isChoosing = this.#shopper.isOpen;
+    if (purchase !== null) {
+      this.#match?.buy(purchase);
+    }
+  }
+
+  #self(night: NightState | null): Survivor | undefined {
+    return night?.survivors.find(({ playerId }) => playerId === this.#match?.room?.playerId);
+  }
+
   /** What there is to see of a night, null by day. */
   #showNight(now: number, seconds: number, eyes: Position): ShownNight | null {
     if (this.#night === null || this.#match === null) {
@@ -485,7 +519,9 @@ export class Game {
   }
 
   /** The bell tolls when a wave comes, and when the sun rises. */
-  #tellNight({ phase }: NightState, before: NightState | null): void {
+  #tellNight(night: NightState, before: NightState | null): void {
+    const { phase } = night;
+    this.#tellPoints(this.#self(before), this.#self(night));
     if (before === null || before.phase === phase) {
       return;
     }
@@ -493,6 +529,16 @@ export class Game {
       this.#sounds?.toll(1);
     } else if (phase === NightPhase.dawn) {
       this.#sounds?.toll(4);
+    }
+  }
+
+  /** Says what the player has earned, and lets the till ring when they have bought something. */
+  #tellPoints(before: Survivor | undefined, now: Survivor | undefined): void {
+    const amount = (now?.points ?? 0) - (before?.points ?? now?.points ?? 0);
+    if (amount > 0) {
+      this.#events.newsArrived({ kind: HudNewsKind.points, amount });
+    } else if (amount < 0) {
+      this.#sounds?.till();
     }
   }
 
@@ -594,10 +640,15 @@ export class Game {
 
   #hudNight(match: Match, now: number): HudNight | null {
     const walker = this.#walkingPlayer();
-    return match.night === null
+    const { night } = this.#battlefield.map;
+    const soldier = match.player?.soldier;
+    return match.night === null || night === null || soldier === undefined
       ? null
       : hudNight(match.night, {
           playerId: match.room?.playerId ?? -1,
+          soldier,
+          area: night.area,
+          store: this.#store,
           feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
           poses: this.#shown.poses,
           roster: match.roster,

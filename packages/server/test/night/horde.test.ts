@@ -55,6 +55,30 @@ describe("one of the dead", () => {
     expect(chase(worldWith(wall), placed(5.5, 5.5), { id: 1, feet: placed(20.5, 5.5) })).toBeGreaterThan(9);
   });
 
+  it("gets at somebody who leans on a wall under high eaves", () => {
+    const wall = [
+      [21, 0, 0],
+      [22, 14, 60],
+    ] as const;
+    const eaves = [
+      [20, 14, 0],
+      [40, 15, 60],
+    ] as const;
+    expect(chase(worldWith(wall, eaves), placed(5.5, 5.5), { id: 1, feet: placed(10.25, 15.5) })).not.toBeNull();
+  });
+
+  it("comes down from an upper floor, whatever lies beneath it", () => {
+    const loft = [
+      [20, 6, 10],
+      [40, 7, 20],
+    ] as const;
+    const step = [
+      [40, 0, 10],
+      [42, 1, 20],
+    ] as const;
+    expect(chase(worldWith(loft, step), placed(15.5, 7.5, 7), { id: 1, feet: placed(30.5, 7.5) })).toBeLessThan(9);
+  });
+
   it("climbs onto a roof that no ladder leads to", () => {
     const house = [
       [30, 0, 30],

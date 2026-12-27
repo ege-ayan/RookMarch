@@ -6,6 +6,7 @@ import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { NightState } from "@rookmarch/shared/night/night-state";
+import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookmarch/shared/protocol/server-message";
@@ -289,6 +290,11 @@ export class Match {
   /** All vehicles by the newest word of the server. */
   get vehicles(): VehiclePoses {
     return this.#vehicles;
+  }
+
+  /** Asks for something in a store. What comes of it shows in the next snapshot. */
+  buy(purchase: Purchase): void {
+    this.#connection.buy(purchase);
   }
 
   /** Asks for another kit, which comes at the base or with the next life. */

@@ -69,6 +69,11 @@ export function Hud({ state, news, teams, players, playerId, standings }: HudPro
         ))}
       </ol>
       {night !== null && !isOver && <NightHud night={night} />}
+      {night !== null && news.points !== null && (
+        <p key={`points ${news.points.number}`} class="earned">
+          +{news.points.amount}
+        </p>
+      )}
       {night === null && standings !== null && !isOver && (
         <ScoreBar standings={standings} teams={teams} secondsLeft={secondsLeft} />
       )}
@@ -184,6 +189,15 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
   );
 }
 
+function WalkersHint({ state: { boarding, mustCrouch } }: { state: HudState }): JSX.Element | null {
+  return boarding === null && !mustCrouch ? null : (
+    <p class="hint">
+      {boarding !== null && <Key name="E" does={boarding} />}
+      {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
+    </p>
+  );
+}
+
 function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Element {
   return (
     <p class="hint">
@@ -197,18 +211,15 @@ function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Ele
 }
 
 /** What the player could do now with a key that is easily forgotten. */
-function Hint({ state: { vehicle, flight, boarding, mustCrouch, night } }: { state: HudState }): JSX.Element | null {
+function Hint({ state }: { state: HudState }): JSX.Element | null {
+  const { vehicle, flight, night } = state;
   const patient = night?.patient ?? null;
   if (patient !== null) {
     return <HelpHint {...patient} />;
   }
   if (vehicle === null) {
-    return boarding === null && !mustCrouch ? null : (
-      <p class="hint">
-        {boarding !== null && <Key name="E" does={boarding} />}
-        {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
-      </p>
-    );
+    // A store says for itself what the key does.
+    return (night?.store ?? null) === null ? <WalkersHint state={state} /> : null;
   }
   switch (vehicle.seat) {
     case Seat.driver:

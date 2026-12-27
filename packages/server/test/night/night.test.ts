@@ -5,6 +5,8 @@ import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { atNight, buildStage } from "@rookmarch/shared/maps/stage";
 import { BLEEDING_SECONDS, Fate, NightPhase } from "@rookmarch/shared/night/night-state";
+import { hasRation, Ration } from "@rookmarch/shared/night/rations";
+import { OFFERS, OfferKind, StoreKind } from "@rookmarch/shared/night/stores";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -41,7 +43,7 @@ function nightWith(count: number): Scene {
   }
   const battle = new Battle(stage, DEAF);
   const falls: FallNews[] = [];
-  const night = new Night(battle, plan.area, seeded(7), { fell: (news) => falls.push(news) });
+  const night = new Night(battle, plan, seeded(7), { fell: (news) => falls.push(news) });
   const people = Array.from({ length: count }, (_, id) => {
     return battle.enlist(id, { team: Team.allies, kit: Kit.rifleman }).fighter;
   });
@@ -135,8 +137,11 @@ describe("a night", () => {
   });
 
   it("is lost when nobody is left standing, and then another one begins", () => {
-    const { battle, night } = nightWith(1);
+    const { battle, night } = nightWith(2);
     strike(battle, 0, FULL_HEALTH);
+    pass(battle, 0.1);
+    expect(night.state.phase).toBe(NightPhase.rest);
+    strike(battle, 1, FULL_HEALTH);
     pass(battle, 0.1);
     expect(night.state.phase).toBe(NightPhase.lost);
     expect(battle.standings.isOver).toBe(true);
@@ -159,5 +164,144 @@ describe("a night", () => {
     }
     const after = people[0]?.soldier.body.feet ?? [0, 0, 0];
     expect(Math.hypot(after[0] - before[0], after[2] - before[2])).toBeLessThan(1);
+  });
+});
+
+describe("someone alone in a night", () => {
+  it("gets up by a kill, but only once", () => {
+    const scene = nightWith(1);
+    const { battle, night, people } = scene;
+    pass(battle, 14);
+    strike(battle, 0, FULL_HEALTH);
+    pass(battle, 1);
+    expect(night.state).toMatchObject({ phase: NightPhase.wave, survivors: [{ fate: Fate.down, hasHope: true }] });
+    const [{ id } = { id: 0 }] = night.targets;
+    const shooter = { id: 0, team: Team.allies, tankId: null };
+    battle.injure({ shooter, from: [0, 0, 0], victimId: id, damage: 999, means: KillMeans.shot, part: BodyPart.chest });
+    expect(people[0]?.isDown).toBe(false);
+    strike(battle, 0, FULL_HEALTH);
+    pass(battle, 0.1);
+    expect(night.state.phase).toBe(NightPhase.lost);
+  });
+
+  it("loses the night without one", () => {
+    const { battle, night } = nightWith(1);
+    strike(battle, 0, FULL_HEALTH);
+    pass(battle, 14);
+    expect(night.state.phase).not.toBe(NightPhase.lost);
+    pass(battle, 1.5);
+    expect(night.state.phase).toBe(NightPhase.lost);
+  });
+
+  it("does not get away through the fields", () => {
+    const { battle, people } = nightWith(1);
+    const [person] = people;
+    person?.place({ ...person.soldier.body, feet: [150, 40, 150] });
+    pass(battle, 5);
+    expect(person?.health).toBe(FULL_HEALTH);
+    pass(battle, 6);
+    expect(person?.isDown).toBe(true);
+  });
+});
+
+/** Puts someone in front of a store. Returns its number. */
+function goTo({ battle }: Scene, fighter: Fighter | undefined, kind: StoreKind): number {
+  const stores = CROSSROADS.night?.stores ?? [];
+  const store = stores.findIndex((one) => one.kind === kind);
+  const [x, z] = stores[store]?.at ?? [0, 0];
+  fighter?.place({ ...fighter.soldier.body, feet: [x + 1, battle.stage.map.ground(x * 2, z * 2) / 2, z] });
+  return store;
+}
+
+/** Shoots so many of the dead in the head. */
+function earn(scene: Scene, points: number): void {
+  while ((scene.night.state.survivors[0]?.points ?? points) < points) {
+    mowDown(scene);
+    pass(scene.battle, 1);
+  }
+}
+
+describe("the points of a night", () => {
+  it("come from the dead, more of them for whoever does the work", () => {
+    const scene = nightWith(2);
+    const { battle, night } = scene;
+    pass(battle, 14);
+    const [{ id } = { id: 0 }] = night.targets;
+    const shooter = { id: 0, team: Team.allies, tankId: null };
+    battle.injure({
+      shooter,
+      from: [0, 0, 0],
+      victimId: id,
+      damage: 999,
+      means: KillMeans.headshot,
+      part: BodyPart.head,
+    });
+    // A pot of 45: one half for the damage, a quarter for each of both, and 20 for the head.
+    expect(night.state.survivors.map(({ points }) => points)).toEqual([553, 511]);
+  });
+
+  it("buy a weapon, which takes the place of the one in the hands", () => {
+    const scene = nightWith(1);
+    const { night, people } = scene;
+    const [person] = people;
+    const store = goTo(scene, person, StoreKind.guns);
+    const offer = OFFERS[StoreKind.guns].findIndex(
+      (one) => one.kind === OfferKind.weapon && one.weapon === Weapon.trenchGun,
+    );
+    if (person === undefined) {
+      throw new Error("There is nobody.");
+    }
+    night.sell(person, { store, offer });
+    expect(person.soldier.arms.weapons.first).toBe(Weapon.garand);
+    earn(scene, 700);
+    goTo(scene, person, StoreKind.guns);
+    const before = night.state.survivors[0]?.points ?? 0;
+    night.sell(person, { store, offer });
+    expect(person.soldier.arms.weapons).toEqual({ first: Weapon.trenchGun, second: Weapon.spade });
+    expect(night.state.survivors[0]?.points).toBe(before - 600);
+  });
+
+  it("buy nothing from afar", () => {
+    const scene = nightWith(1);
+    const { night, people } = scene;
+    const [person] = people;
+    earn(scene, 2000);
+    const store = goTo(scene, person, StoreKind.armourer);
+    person?.place({ ...person.soldier.body, feet: [256, 20, 160] });
+    if (person !== undefined) {
+      night.sell(person, { store, offer: 0 });
+    }
+    expect(night.state.survivors[0]?.tuning).toBe(0);
+  });
+
+  it("buy rations, which save someone and are lost with a life", () => {
+    const scene = nightWith(2);
+    const { battle, night, people } = scene;
+    const [person] = people;
+    earn(scene, 5500);
+    if (person === undefined) {
+      throw new Error("There is nobody.");
+    }
+    const store = goTo(scene, person, StoreKind.rations);
+    const buy = (ration: Ration): void => {
+      const offer = OFFERS[StoreKind.rations].findIndex(
+        (one) => one.kind === OfferKind.ration && one.ration === ration,
+      );
+      night.sell(person, { store, offer });
+    };
+    buy(Ration.iron);
+    buy(Ration.salts);
+    expect(person.health).toBe(150);
+    strike(battle, 0, 150);
+    expect(night.state.survivors[0]).toMatchObject({ fate: Fate.down, hasHope: true });
+    pass(battle, 4.5);
+    expect(person.isDown).toBe(false);
+    expect(hasRation(person.soldier.rations, Ration.salts)).toBe(false);
+    expect(hasRation(person.soldier.rations, Ration.iron)).toBe(true);
+    battle.giveUp(person);
+    person.wait(1);
+    pass(battle, 0.1);
+    expect(person.isAlive).toBe(true);
+    expect(person.soldier.rations).toBe(0);
   });
 });

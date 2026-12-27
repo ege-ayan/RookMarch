@@ -1,4 +1,5 @@
 import type { Position } from "../movement/collision.ts";
+import type { StoreKind } from "../night/stores.ts";
 import type { Team } from "../team.ts";
 import type { GunKind } from "../vehicles/fixed-gun.ts";
 import type { PlaneKind } from "../vehicles/plane-kinds.ts";
@@ -17,7 +18,12 @@ export type NightPlan = {
   area: Area;
   /** Where the people start. */
   start: SpawnArea;
+  /** Where people spend what they earn. */
+  stores: readonly StoreSite[];
 };
+
+/** A store and which way its front looks. */
+export type StoreSite = { kind: StoreKind; at: FlatPlace; yaw: number };
 
 /** A few places to start beside each other, and which way to look then: towards the battle. */
 export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
