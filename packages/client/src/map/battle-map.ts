@@ -12,6 +12,7 @@ import { planeOf, type Scenery, tankOf } from "../play/scenery.ts";
 import { enemiesOf, friendsOf, type Self, seenEnemies, selfOn, watchersOf } from "./blips.ts";
 import { Lookout } from "./lookout.ts";
 import { type Framing, MapPen } from "./map-pen.ts";
+import { Surroundings } from "./surroundings.ts";
 import { Terrain } from "./terrain.ts";
 
 /** How the map is shown, which is also the class of its canvas. */
@@ -47,6 +48,7 @@ const SIGN_COLOR = "#e8dcb5";
 export class BattleMap {
   readonly #canvas: HTMLCanvasElement;
   readonly #terrain: Terrain;
+  readonly #surroundings: Surroundings;
   readonly #lookout: Lookout;
   readonly #resizes: ResizeObserver;
   #range: number = RANGE.onFoot;
@@ -57,6 +59,7 @@ export class BattleMap {
   constructor(canvas: HTMLCanvasElement, world: VoxelWorld) {
     this.#canvas = canvas;
     this.#terrain = new Terrain(world);
+    this.#surroundings = new Surroundings(world);
     this.#lookout = new Lookout(world);
     this.#resizes = new ResizeObserver(() => {
       this.#fit();
@@ -67,6 +70,7 @@ export class BattleMap {
   /** The battle moves to another place, or begins anew. */
   forget(): void {
     this.#terrain.forget();
+    this.#surroundings.forget();
     this.#lookout.forget();
   }
 
@@ -78,6 +82,7 @@ export class BattleMap {
   show(frame: MapFrame): void {
     const { mode, scenery, roster, self, smoke, now } = frame;
     this.#terrain.refresh();
+    this.#surroundings.refresh();
     const enemies = enemiesOf(scenery, roster, self.team);
     const quarries = enemies.map(({ quarry }) => quarry);
     this.#lookout.watch({ now, watchers: watchersOf(scenery, roster, self), quarries, smoke });
@@ -87,7 +92,7 @@ export class BattleMap {
       return;
     }
     const pen = new MapPen(context, this.#framing(mode, frame), this.#ratio);
-    pen.terrain(this.#terrain.picture);
+    pen.terrain(this.#terrain.picture, this.#surroundings);
     this.#showPlaces(pen, frame);
     const player = selfOn(scenery, self);
     if (player !== null) {

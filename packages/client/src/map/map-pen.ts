@@ -7,6 +7,7 @@ import type { Outline } from "../icons/outline.ts";
 import { vehiclePlan } from "../icons/vehicle-outlines.ts";
 import { TANK_VOXEL_METRES } from "../scene/tanks/tank-parts.ts";
 import { type Blip, Side } from "./blips.ts";
+import { SURROUNDINGS_METRES, SURROUNDINGS_STEP, type Surroundings } from "./surroundings.ts";
 
 /** What part of the world the paper shows. `turn` is how far it is turned clockwise, in radians. */
 export type Framing = { middle: readonly [x: number, z: number]; pixelsPerMetre: number; turn: number };
@@ -19,7 +20,6 @@ const COLORS: Readonly<Record<Side, string>> = {
   [Side.nobody]: "#b9b39c",
 };
 const EDGE = "#15170f";
-const GROUND = "#171a12";
 
 /** An arrowhead that points to the top. */
 const ARROW = new Path2D("M0 -7L5.4 6L0 3L-5.4 6z");
@@ -48,17 +48,23 @@ export class MapPen {
     this.#ratio = ratio;
   }
 
-  terrain(picture: HTMLCanvasElement): void {
+  /** The world of blocks, and the land around it. */
+  terrain(picture: HTMLCanvasElement, around: Surroundings): void {
     const { width, height } = this.#context.canvas;
     const { middle, pixelsPerMetre, turn } = this.#framing;
     const scale = pixelsPerMetre * BLOCK_METRES;
-    this.#context.fillStyle = GROUND;
+    this.#context.fillStyle = around.ground;
     this.#context.fillRect(0, 0, width, height);
     this.#context.save();
     this.#context.translate(width / 2, height / 2);
     this.#context.rotate(turn);
     this.#context.scale(scale, scale);
     this.#context.translate(-middle[0] / BLOCK_METRES, -middle[1] / BLOCK_METRES);
+    // The land around is drawn more coarsely, which must not show.
+    this.#context.imageSmoothingEnabled = true;
+    const [corner, size] = [-SURROUNDINGS_METRES / BLOCK_METRES, SURROUNDINGS_STEP / BLOCK_METRES];
+    const { width: columns, height: rows } = around.picture;
+    this.#context.drawImage(around.picture, corner, corner, columns * size, rows * size);
     this.#context.imageSmoothingEnabled = scale < 1;
     this.#context.drawImage(picture, 0, 0);
     this.#context.restore();

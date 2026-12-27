@@ -10,8 +10,16 @@ const STEEPEST = 3;
 export function reliefAt(world: VoxelWorld, x: number, z: number): [red: number, green: number, blue: number] {
   const top = world.topAt(x, z);
   const northWest = x === 0 || z === 0 ? top : world.topAt(x - 1, z - 1);
-  const rise = Math.max(-STEEPEST, Math.min(STEEPEST, top - northWest));
-  const light = Math.min(LIGHT.most, 1 + (top - LIGHT.level) * LIGHT.perBlock) + rise * LIGHT.slope;
-  const [red, green, blue] = colorOf(world.materialAt(x, top - 1, z));
+  return litBy(colorOf(world.materialAt(x, top - 1, z)), top, top - northWest);
+}
+
+/** A colour at a height, on ground that rises so much towards the south-east. Both are in blocks. */
+export function litBy(
+  [red, green, blue]: readonly [red: number, green: number, blue: number],
+  top: number,
+  rise: number,
+): [red: number, green: number, blue: number] {
+  const slope = Math.max(-STEEPEST, Math.min(STEEPEST, rise)) * LIGHT.slope;
+  const light = Math.min(LIGHT.most, 1 + (top - LIGHT.level) * LIGHT.perBlock) + slope;
   return [Math.min(255, red * light), Math.min(255, green * light), Math.min(255, blue * light)];
 }
