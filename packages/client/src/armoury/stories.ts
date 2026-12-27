@@ -3,8 +3,6 @@ import { Kit } from "@rookmarch/shared/combat/kits";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
-import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
-import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
 /** What something is for, in a word or two, and what there is to know about it. */
 export type Story = { role: string; text: string };
@@ -118,36 +116,6 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   [Weapon.tokarev]: { role: "Pistol", text: "A fast little round. It carries further than you would think." },
   [Weapon.spade]: { role: "Blade", text: "Digs, chops and settles quarrels in two blows. Never needs to be loaded." },
   [Weapon.knife]: { role: "Blade", text: "One stab in the chest is enough, if you get that close." },
-};
-
-export const TANK_STORIES: Readonly<Record<TankKind, Story>> = {
-  [TankKind.medium]: {
-    role: "Medium tank",
-    text: "Good at everything, best at nothing. The one to take when you do not know what is around the corner.",
-  },
-  [TankKind.heavy]: {
-    role: "Heavy tank",
-    text: "Slow to come, slow to aim, and hard to stop. Keep its front to the enemy and bring friends.",
-  },
-  [TankKind.flak]: {
-    role: "Anti-aircraft tank",
-    text: "Clears the sky and the streets, but has nothing against another tank.",
-  },
-};
-
-export const PLANE_STORIES: Readonly<Record<PlaneKind, Story>> = {
-  [PlaneKind.fighter]: {
-    role: "Fighter",
-    text: "Machine guns, bombs and enough speed to get away. Strafes whatever is below, and holds its own in the air.",
-  },
-  [PlaneKind.interceptor]: {
-    role: "Interceptor",
-    text: "Made to catch other aircraft: the fastest of all, with cannons, and with fuel to wait for them. No bombs.",
-  },
-  [PlaneKind.diveBomber]: {
-    role: "Dive bomber",
-    text: "Slow and steady. Its one heavy bomb breaks a tank or a whole house.",
-  },
 };
 
 export const GUN_STORIES: Readonly<Record<GunKind, Story>> = {

@@ -4,14 +4,16 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { standingAt } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
+import type { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
-import { berthFor, waitingVehicles } from "@rookmarch/shared/vehicles/arrival";
+import type { Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { gunCrewFeet, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 
 import { Battery } from "./battery.ts";
+import { stocksOf } from "./depot.ts";
 import type { Fighter } from "./fighter.ts";
 import { Garage } from "./garage.ts";
 import { bailedOut, Hangar } from "./hangar.ts";
@@ -22,10 +24,7 @@ export class MotorPool {
   readonly hangar: Hangar;
   readonly #battery: Battery;
 
-  readonly #stage: Stage;
-
   constructor(stage: Stage) {
-    this.#stage = stage;
     this.garage = new Garage(stage);
     this.hangar = new Hangar(stage);
     this.#battery = new Battery(stage);
@@ -35,15 +34,19 @@ export class MotorPool {
     return { tanks: this.garage.poses, planes: this.hangar.poses, guns: this.#battery.poses };
   }
 
+  /** What a team can come back in, now or later. */
+  stocksOf(team: Team, tick: number): Stock[] {
+    return stocksOf([...this.garage.keptBy(team), ...this.hangar.keptBy(team)], tick);
+  }
+
   /** Lets what stands still sink to the ground, wherever that is after a blast. */
   settle(): void {
-    this.hangar.settle();
     this.#battery.settle();
   }
 
   /** The room that everything on the ground takes up, just as players are told it. */
   get hulls(): Hull[] {
-    return hullsAsSent(this.poses);
+    return hullsAsSent(this.garage.poses);
   }
 
   /** What a player works from their seat, null on foot. */
@@ -108,24 +111,34 @@ export class MotorPool {
       return;
     }
     const berth = seatInReach(fighter.team, fighter.soldier.body.feet, this.poses);
-    if (berth !== null) {
-      fighter.berth = berth;
-      this.#take(berth, fighter);
-    }
-  }
-
-  /** Puts a player who comes back into the vehicle that they asked for. Returns which way it looks, null if it is gone. */
-  arrive(fighter: Fighter): number | null {
-    const berth = berthFor(fighter.arrival, waitingVehicles(this.#stage.map, fighter.team, this.poses));
-    fighter.arrival = null;
-    if (berth === null) {
-      return null;
+    switch (berth?.seat) {
+      case Seat.driver:
+      case Seat.gunner:
+        this.garage.tankOf(berth).seat(berth.seat, fighter);
+        break;
+      case Seat.gun:
+        this.#battery.gunOf(berth.gunId).gunnerId = fighter.id;
+        break;
+      // Nobody gets into an aircraft in the air.
+      case Seat.pilot:
+      case undefined:
+        return;
     }
     fighter.berth = berth;
-    this.#take(berth, fighter);
-    return berth.seat === Seat.pilot
-      ? this.hangar.planeOf(berth.planeId).state.yaw
-      : this.garage.tankOf(berth).state.yaw;
+  }
+
+  /** Puts a player into the vehicle that they asked for. Returns which way it looks, null if there is none. */
+  arrive(fighter: Fighter): number | null {
+    const { arrival } = fighter;
+    fighter.arrival = null;
+    const tank = this.garage.deploy(arrival, fighter);
+    if (tank !== null) {
+      fighter.berth = tank;
+      return this.garage.tankOf(tank).state.yaw;
+    }
+    const plane = this.hangar.deploy(arrival, fighter);
+    fighter.berth = plane;
+    return plane === null ? null : this.hangar.planeOf(plane.planeId).state.yaw;
   }
 
   /** Sets a charge in the tank that a player has just left, unless somebody is still in it. */
@@ -173,20 +186,5 @@ export class MotorPool {
   /** Beyond the map nobody could land. */
   #canLeave(berth: Berth): boolean {
     return berth.seat !== Seat.pilot || isOverGround(this.hangar.planeOf(berth.planeId).state.place);
-  }
-
-  #take(berth: Berth, fighter: Fighter): void {
-    switch (berth.seat) {
-      case Seat.driver:
-      case Seat.gunner:
-        this.garage.tankOf(berth).seat(berth.seat, fighter);
-        break;
-      case Seat.pilot:
-        this.hangar.planeOf(berth.planeId).launch(fighter);
-        break;
-      case Seat.gun:
-        this.#battery.gunOf(berth.gunId).gunnerId = fighter.id;
-        break;
-    }
   }
 }

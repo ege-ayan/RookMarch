@@ -40,10 +40,10 @@ const HOUSES: readonly HousePlan[] = [
   { x: 556, z: 334, width: 20, depth: 18, storeys: 2, walls: Material.stone, door: Side.north },
 ];
 
-type Parked<Kind> = readonly { kind: Kind; at: FlatPlace }[];
-type OnBothSides<Kind> = readonly [west: Parked<Kind>, east: Parked<Kind>];
+type Stands<Kind> = readonly { kind: Kind; at: FlatPlace }[];
+type OnBothSides<Kind> = readonly [west: Stands<Kind>, east: Stands<Kind>];
 
-/** All places from here on are blocks east and south of the middle. Two tanks stand beside the road, which stays free. */
+/** All places from here on are blocks east and south of the middle. Tanks come beside the road, which stays free. */
 const TANKS_AT: OnBothSides<TankKind> = [
   [
     { kind: TankKind.medium, at: [-70, -9] },
@@ -56,7 +56,7 @@ const TANKS_AT: OnBothSides<TankKind> = [
     { kind: TankKind.flak, at: [55, -48] },
   ],
 ];
-/** One beside the tanks, the others on a field at one end of the village. */
+/** High above these places. */
 const PLANES_AT: OnBothSides<PlaneKind> = [
   [
     { kind: PlaneKind.fighter, at: [-84, 22] },
@@ -177,8 +177,8 @@ function spawnsAt(x: number): SpawnArea[] {
 
 /** Those of the first team first. All face the village. */
 function standsOf<Kind>([west, east]: OnBothSides<Kind>): VehicleStand<Kind>[] {
-  const standsFor = (team: Team, parked: Parked<Kind>): VehicleStand<Kind>[] =>
-    parked.map(({ kind, at }) => ({ kind, make: team, team, at: inMetres(at), yaw: westOrEast(at[0]) }));
+  const standsFor = (team: Team, stands: Stands<Kind>): VehicleStand<Kind>[] =>
+    stands.map(({ kind, at }) => ({ kind, make: team, at: inMetres(at), yaw: westOrEast(at[0]) }));
   return [...standsFor(Team.allies, west), ...standsFor(Team.axis, east)];
 }
 

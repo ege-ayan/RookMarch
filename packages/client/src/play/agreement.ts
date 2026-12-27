@@ -84,6 +84,7 @@ function areSameArms(one: Arms, other: Arms): boolean {
     one.raiseTicks === other.raiseTicks &&
     one.thrownLeft === other.thrownLeft &&
     one.throwTicks === other.throwTicks &&
+    one.blowTicks === other.blowTicks &&
     Math.abs(one.unrest - other.unrest) <= UNREST_TOLERANCE &&
     isSameFirearm(one.first, other.first) &&
     isSameFirearm(one.second, other.second)

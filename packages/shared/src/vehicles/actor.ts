@@ -7,12 +7,12 @@ import type { PlayerInput } from "../movement/player.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { GUN_TRAITS, type GunKind } from "./fixed-gun.ts";
 import type { PlaneState } from "./plane.ts";
-import { PLANE_TRAITS } from "./plane-kinds.ts";
+import { planeTraits } from "./plane-traits.ts";
 import { type GunBerth, type PlaneBerth, Seat } from "./seats.ts";
 import { stepPlane } from "./step-plane.ts";
 import { stepTank } from "./step-tank.ts";
 import type { TankState } from "./tank.ts";
-import { TANK_TRAITS } from "./tank-kinds.ts";
+import { tankTraits } from "./tank-traits.ts";
 
 /** Whoever sits in a vehicle, with the part of it that is theirs to work. */
 export type Ride =
@@ -43,7 +43,7 @@ export function stepActor(world: VoxelWorld, actor: Actor, input: PlayerInput, h
       const orders = { forward: input.forward, right: input.right, trigger: input, aim: input };
       const others = hulls.filter(({ tankId }) => tankId !== ride.tankId);
       const { tank, hasFired } = stepTank(world, ride.tank, orders, others);
-      return deed({ soldier, ride: { ...ride, tank } }, hasFired ? [TANK_TRAITS[tank.kind].gun] : []);
+      return deed({ soldier, ride: { ...ride, tank } }, hasFired ? [tankTraits(tank).gun] : []);
     }
     case Seat.gunner: {
       const { state: machineGun, hasFired } = stepFirearm(ARSENAL[Weapon.machineGun], ride.machineGun, input);
@@ -57,7 +57,7 @@ export function stepActor(world: VoxelWorld, actor: Actor, input: PlayerInput, h
         bombs: { fire: input.jump, reload: false },
       };
       const { plane, hasFired, hasBombed, hasCrashed } = stepPlane(world, ride.plane, orders, hulls);
-      const { guns, bombs } = PLANE_TRAITS[plane.kind];
+      const { guns, bombs } = planeTraits(plane);
       const fired = [...(hasFired ? [guns] : []), ...(hasBombed && bombs !== null ? [bombs] : [])];
       return { actor: { soldier, ride: { ...ride, plane } }, fired, hasCrashed };
     }

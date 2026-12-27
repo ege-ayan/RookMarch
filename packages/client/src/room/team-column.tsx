@@ -7,6 +7,7 @@ import { useState } from "preact/hooks";
 
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
 import { KIT_NAMES } from "../hud/weapon-names.ts";
+import { EmblemIcon } from "../icons/icon.tsx";
 import { BotRow } from "./bot-row.tsx";
 import { DIFFICULTY_NAMES } from "./plan-names.ts";
 
@@ -36,7 +37,9 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   return (
     <section class="team" aria-label={TEAM_NAMES[team]}>
       <header>
-        <h2 class={TEAM_CLASSES[team]}>{TEAM_NAMES[team]}</h2>
+        <h2 class={TEAM_CLASSES[team]}>
+          <EmblemIcon team={team} /> {TEAM_NAMES[team]}
+        </h2>
         <span>
           {count}/{places}
         </span>

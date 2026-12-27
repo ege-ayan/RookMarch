@@ -6,6 +6,7 @@ import { nightSpares } from "../night/ammunition.ts";
 import { hasRation, NO_RATIONS, Ration, type Rations } from "../night/rations.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { ARSENAL, type HandWeapon, Weapon } from "./arsenal.ts";
+import { type Butt, buttOf, landingTicks } from "./butts.ts";
 import { type Firearm, type FirearmState, loaded, NO_FIREARM, stepFirearm } from "./firearm.ts";
 import { gearOf, type Outfit } from "./kits.ts";
 
@@ -51,6 +52,8 @@ export type Arms = {
   thrownLeft: number;
   /** Ticks until a throw is over, 0 when there is none. Stands still while a grenade is held ready. */
   throwTicks: number;
+  /** Ticks until a blow with the butt is over, 0 when there is none. */
+  blowTicks: number;
   /** Ticks until the weapon is up again after a sprint. */
   raiseTicks: number;
   /** How unsteady the last steps have made the hands, from 0 to `MOST_UNREST`. */
@@ -136,7 +139,7 @@ export function takenUp(soldier: Soldier, weapon: HandWeapon): Soldier {
     : { weapons: { ...arms.weapons, first: weapon }, first: state };
   return {
     ...soldier,
-    arms: { ...arms, ...changed, holdsSecond: isSecond, drawTicks: DRAW_TICKS, throwTicks: 0 },
+    arms: { ...arms, ...changed, holdsSecond: isSecond, drawTicks: DRAW_TICKS, throwTicks: 0, blowTicks: 0 },
   };
 }
 
@@ -165,6 +168,7 @@ function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed">
     second: second === null ? NO_FIREARM : stocked(second, isRationed, rations),
     thrownLeft: thrown === null ? 0 : thrown.count + (hasRation(rations, Ration.pockets) ? 1 : 0),
     throwTicks: 0,
+    blowTicks: 0,
     raiseTicks: 0,
     unrest: 0,
   };
@@ -232,7 +236,16 @@ function wishOf({ body, isDown, isPinned }: Soldier, wish: PlayerInput): PlayerI
 
 /** Whoever is down can only drag themselves along and fire. */
 function crawling(input: PlayerInput): PlayerInput {
-  return { ...input, crouch: true, jump: false, sprint: false, grenade: false, build: false, slot: Slot.none };
+  return {
+    ...input,
+    crouch: true,
+    jump: false,
+    sprint: false,
+    grenade: false,
+    melee: false,
+    build: false,
+    slot: Slot.none,
+  };
 }
 
 /** How fast someone moves, as a share of what is usual. */
@@ -260,9 +273,7 @@ function unrestAfter(unrest: number, { velocity, isGrounded }: PlayerState): num
 function stepArms(arms: Arms, input: PlayerInput, share: number): ArmsStep {
   const holdsSecond = slotAfter(arms, input) === Slot.second;
   if (holdsSecond !== arms.holdsSecond) {
-    // Whoever puts a weapon away while reloading starts that over.
-    const put = withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
-    const changed = { ...put, holdsSecond, drawTicks: Math.round(DRAW_TICKS * share) };
+    const changed = { ...unloading(arms), blowTicks: 0, holdsSecond, drawTicks: Math.round(DRAW_TICKS * share) };
     return changed.throwTicks > 0 ? stepThrow(changed, input) : { arms: changed, fired: null };
   }
   if (arms.throwTicks > 0) {
@@ -271,16 +282,33 @@ function stepArms(arms: Arms, input: PlayerInput, share: number): ArmsStep {
   if (arms.drawTicks > 0) {
     return { arms: { ...arms, drawTicks: arms.drawTicks - 1 }, fired: null };
   }
-  if (input.grenade && arms.thrownLeft > 0) {
-    const put = withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
-    return { arms: { ...put, throwTicks: THROW_TICKS.all }, fired: null };
-  }
   const held = heldWeapon(arms);
+  const butt = buttOf(held);
+  if (butt !== null && (arms.blowTicks > 0 || input.melee)) {
+    return stepBlow(arms, butt);
+  }
+  if (input.grenade && arms.thrownLeft > 0) {
+    return { arms: { ...unloading(arms), throwTicks: THROW_TICKS.all }, fired: null };
+  }
   // Nobody fires on the run, but a blade is always at hand.
   const isUp = arms.raiseTicks === 0 || ARSENAL[held].isBlade;
-  const trigger = { fire: input.fire && isUp, reload: input.reload };
+  const isPulled = input.fire || (input.melee && butt === null);
+  const trigger = { fire: isPulled && isUp, reload: input.reload };
   const { state, hasFired } = stepFirearm(quickened(ARSENAL[held], share), heldFirearm(arms), trigger);
   return { arms: withHeld(arms, state), fired: hasFired ? held : null };
+}
+
+/** A blow goes on whatever its holder does. It costs them what they have loaded so far. */
+function stepBlow(arms: Arms, butt: Butt): ArmsStep {
+  const blowTicks = (arms.blowTicks > 0 ? arms.blowTicks : butt.ticks) - 1;
+  const firearm = heldFirearm(arms);
+  const next = withHeld(arms, { ...firearm, reloadTicks: 0, waitTicks: Math.max(0, firearm.waitTicks - 1) });
+  return { arms: { ...next, blowTicks }, fired: blowTicks === landingTicks(butt) ? Weapon.butt : null };
+}
+
+/** Whoever stops loading starts that over. */
+function unloading(arms: Arms): Arms {
+  return withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
 }
 
 function quickened(firearm: Firearm, share: number): Firearm {
@@ -325,6 +353,7 @@ export function idle(
     aim: false,
     reload: false,
     grenade: false,
+    melee: false,
     use: false,
     build: false,
     slot: Slot.none,

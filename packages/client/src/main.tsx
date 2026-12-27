@@ -1,6 +1,11 @@
 import "@fontsource/jersey-10/latin-400.css";
 import "@fontsource/jersey-10/latin-ext-400.css";
 import "./styles.css";
+import "./icons/icons.css";
+import "./map/map.css";
+import "./hud/kill-feed.css";
+import "./hud/deployment-screen.css";
+import "./play/loading.css";
 import "./menu/menu.css";
 import "./play/class-stage.css";
 import "./room/room.css";

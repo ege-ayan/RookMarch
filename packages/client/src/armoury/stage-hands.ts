@@ -4,10 +4,11 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZOMBIE_TRAITS, ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
-import { parkedPlane } from "@rookmarch/shared/vehicles/plane";
-import { PLANE_TRAITS, type PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
+import type { PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
+import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
-import { TANK_TRAITS, type TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import type { TankType } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { Group, type Object3D } from "three";
 
 import type { Haze } from "../scene/finish.ts";
@@ -53,7 +54,14 @@ export function soldierHand(haze: Haze): StageHand<Outfit> {
     group: view.group,
     show: (outfit, seconds) => {
       const weapon = mainWeapon(outfit);
-      const flags = { isCrouched: false, isAiming: false, isAlive: true, isParachuting: false, isMarked: false };
+      const flags = {
+        isCrouched: false,
+        isAiming: false,
+        isAlive: true,
+        isReloading: false,
+        isParachuting: false,
+        isMarked: false,
+      };
       const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, isDown: false, ...flags };
       view.show([{ pose, team: outfit.team, weapon }], seconds);
       return { middle: [0, 0.98, 0], radius: 1.12, height: 1.12, floor: 0.6 };
@@ -94,17 +102,18 @@ export function weaponHand(haze: Haze): StageHand<HandWeapon> {
   };
 }
 
-export function tankHand(haze: Haze): StageHand<{ kind: TankKind; make: Team }> {
+export function tankHand(haze: Haze): StageHand<TankType> {
   const view = new TanksView(haze);
   return {
     group: view.group,
-    show: ({ kind, make }, seconds, age) => {
-      const parked = parkedTank(HERE, 0, kind);
+    show: (type, seconds, age) => {
+      const { make } = type;
+      const parked = parkedTank(HERE, 0, type);
       const crew = { team: make, driverId: null, gunnerId: null, isFused: false };
       const turretYaw = Math.sin(age * 0.5) * 0.5;
-      const pose = { ...parked, ...crew, id: 0, make, turretYaw, health: TANK_TRAITS[kind].health };
+      const pose = { ...parked, ...crew, id: 0, turretYaw, health: tankTraits(type).health };
       view.show([{ pose, gunner: null }], seconds);
-      return { middle: [0, 1.25, -0.4], radius: 3.9, height: 3.9, floor: 3.7 };
+      return { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
     },
     dispose: () => {
       view.dispose();
@@ -113,15 +122,14 @@ export function tankHand(haze: Haze): StageHand<{ kind: TankKind; make: Team }> 
 }
 
 /** Aircraft fly, or their propellers would stand still. */
-export function planeHand(haze: Haze): StageHand<{ kind: PlaneKind; make: Team }> {
+export function planeHand(haze: Haze): StageHand<PlaneType> {
   const view = new PlanesView(haze);
   return {
     group: view.group,
-    show: ({ kind, make }, seconds, age) => {
-      const { yaw } = parkedPlane(HERE, 0, kind);
-      const attitude = { yaw, pitch: Math.sin(age * 0.7) * 0.04, roll: Math.sin(age * 0.45) * 0.12 };
-      const crew = { team: make, pilotId: 0, isParked: false };
-      view.show([{ id: 0, kind, make, place: HERE, ...attitude, ...crew, health: PLANE_TRAITS[kind].health }], seconds);
+    show: (type, seconds, age) => {
+      const attitude = { yaw: 0, pitch: Math.sin(age * 0.7) * 0.04, roll: Math.sin(age * 0.45) * 0.12 };
+      const crew = { team: type.make, pilotId: 0, health: planeTraits(type).health };
+      view.show([{ id: 0, ...type, place: HERE, ...attitude, ...crew }], seconds);
       return { middle: [0, 0.3, 0], radius: 5.6, height: 1.9, floor: 0 };
     },
     dispose: () => {

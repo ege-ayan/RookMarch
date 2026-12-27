@@ -1,3 +1,4 @@
+import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -8,7 +9,6 @@ export const HudNewsKind = {
   hurt: "hurt",
   kill: "kill",
   wreck: "wreck",
-  prize: "prize",
   points: "points",
   door: "door",
   left: "left",
@@ -17,9 +17,16 @@ export type HudNewsKind = (typeof HudNewsKind)[keyof typeof HudNewsKind];
 
 /** The dead of a night are in no team. */
 export type KillParty = { name: string; team: Team | null; isSelf: boolean };
-export type Kill = { killer: KillParty; victim: KillParty; means: KillMeans };
-export type Wreck = { killer: KillParty; vehicle: VehicleModel };
-export type Prize = { vehicle: VehicleModel };
+export type Kill = {
+  killer: KillParty;
+  victim: KillParty;
+  means: KillMeans;
+  /** Null when it was none. */
+  weapon: Weapon | null;
+  /** What the killer sits in, null on foot. */
+  ridden: VehicleModel | null;
+};
+export type Wreck = { killer: KillParty; vehicle: VehicleModel; weapon: Weapon | null };
 export type OpenDoor = { name: string };
 
 /** Something that is shown for a moment. */
@@ -29,8 +36,6 @@ export type HudNews =
   | { kind: typeof HudNewsKind.hurt; angle: number }
   | ({ kind: typeof HudNewsKind.kill } & Kill)
   | ({ kind: typeof HudNewsKind.wreck } & Wreck)
-  /** A vehicle that comes only once in a match is ready for whoever gets there first. */
-  | ({ kind: typeof HudNewsKind.prize } & Prize)
   /** People have opened a door at night. */
   | ({ kind: typeof HudNewsKind.door } & OpenDoor)
   /** Points that the player has earned at night. */
@@ -41,18 +46,20 @@ export type HudNews =
 /** The number tells one piece of news from the next one like it. */
 type Numbered<News> = News & { number: number };
 
-export type FeedEntry = Extract<HudNews, Kill | Wreck | Prize | OpenDoor>;
+export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor>;
 
 export type RecentNews = {
   hit: Numbered<HitNews> | null;
   hurt: Numbered<{ angle: number }> | null;
   points: Numbered<{ amount: number }> | null;
-  /** Deaths, vehicles that were destroyed or are ready, and doors that were opened, the newest last. */
+  /** Deaths, vehicles that were destroyed, and doors that were opened, the newest last. */
   feed: readonly Numbered<FeedEntry>[];
+  /** How the player died last. */
+  fate: Kill | null;
   count: number;
 };
 
-const NOTHING: RecentNews = { hit: null, hurt: null, points: null, feed: [], count: 0 };
+const NOTHING: RecentNews = { hit: null, hurt: null, points: null, feed: [], fate: null, count: 0 };
 const SHOWN_ENTRIES = 5;
 
 export function useHudNews(): [RecentNews, (news: HudNews) => void] {
@@ -69,11 +76,16 @@ function withNews(recent: RecentNews, news: HudNews): RecentNews {
     case HudNewsKind.points:
       return { ...recent, count: number, points: { ...news, number } };
     case HudNewsKind.kill:
+      return { ...withEntry(recent, news), fate: news.victim.isSelf ? news : recent.fate };
     case HudNewsKind.wreck:
-    case HudNewsKind.prize:
     case HudNewsKind.door:
-      return { ...recent, count: number, feed: [...recent.feed, { ...news, number }].slice(-SHOWN_ENTRIES) };
+      return withEntry(recent, news);
     case HudNewsKind.left:
       return NOTHING;
   }
+}
+
+function withEntry(recent: RecentNews, entry: FeedEntry): RecentNews {
+  const number = recent.count + 1;
+  return { ...recent, count: number, feed: [...recent.feed, { ...entry, number }].slice(-SHOWN_ENTRIES) };
 }

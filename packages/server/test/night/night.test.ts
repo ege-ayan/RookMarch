@@ -60,7 +60,7 @@ function pass(battle: Battle, seconds: number): void {
 
 function strike(battle: Battle, victimId: number, damage: number): void {
   const shooter = { id: FIRST_FOE_ID, team: null, tankId: null };
-  battle.injure({ shooter, from: [0, 0, 0], victimId, damage, means: KillMeans.mauled, part: null });
+  battle.injure({ shooter, from: [0, 0, 0], victimId, damage, means: KillMeans.mauled, weapon: null, part: null });
 }
 
 /** Shoots everyone in the head who is up, until the wave is over. */
@@ -69,7 +69,7 @@ function mowDown({ battle, night }: Scene): void {
   for (let tick = 0; tick < 90 * TICKS_PER_SECOND && night.state.phase === NightPhase.wave; tick += 1) {
     for (const { id } of night.targets) {
       const injury = { shooter, from: [0, 0, 0], victimId: id, damage: 9999, part: BodyPart.head } as const;
-      battle.injure({ ...injury, means: KillMeans.headshot });
+      battle.injure({ ...injury, means: KillMeans.headshot, weapon: null });
     }
     battle.step();
   }
@@ -179,7 +179,15 @@ describe("someone alone in a night", () => {
     expect(night.state).toMatchObject({ phase: NightPhase.wave, survivors: [{ fate: Fate.down, hasHope: true }] });
     const [{ id } = { id: 0 }] = night.targets;
     const shooter = { id: 0, team: Team.allies, tankId: null };
-    battle.injure({ shooter, from: [0, 0, 0], victimId: id, damage: 999, means: KillMeans.shot, part: BodyPart.chest });
+    battle.injure({
+      shooter,
+      from: [0, 0, 0],
+      victimId: id,
+      damage: 999,
+      means: KillMeans.shot,
+      weapon: null,
+      part: BodyPart.chest,
+    });
     expect(people[0]?.isDown).toBe(false);
     strike(battle, 0, FULL_HEALTH);
     pass(battle, 0.1);
@@ -236,6 +244,7 @@ describe("the points of a night", () => {
       victimId: id,
       damage: 999,
       means: KillMeans.headshot,
+      weapon: null,
       part: BodyPart.head,
     });
     // A pot of 45: one half for the damage, a quarter for each of both, and 20 for the head.

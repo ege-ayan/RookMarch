@@ -4,7 +4,7 @@ import { eyesOf } from "@rookmarch/shared/combat/soldier";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
-import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { gunMount, gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 import { firedShell } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -56,7 +56,7 @@ export function aimFrom(
   const [x, y, z] = firstMet(world, scenery, driverId, { from: start, to: end })?.place ?? end;
   const way: Position = [x - mount[0], y - mount[1], z - mount[2]];
   const aim = lookAlong(way);
-  const { muzzleSpeed } = ARSENAL[TANK_TRAITS[tank.kind].gun];
+  const { muzzleSpeed } = ARSENAL[tankTraits(tank).gun];
   return { yaw: aim.yaw, pitch: aim.pitch + (Math.hypot(...way) * GRAVITY) / (2 * muzzleSpeed ** 2) };
 }
 

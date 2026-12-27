@@ -1,10 +1,16 @@
-import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, HAND_WEAPONS, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { buttOf } from "@rookmarch/shared/combat/butts";
 import type { Firearm } from "@rookmarch/shared/combat/firearm";
 import { ZOMBIE_TRAITS, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { TEAMS } from "@rookmarch/shared/team";
 import { GUN_TRAITS, type GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
-import { PLANE_TRAITS, type PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
-import { TANK_TRAITS, type TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { PLANE_KINDS, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
+import { type PlaneTraits, planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
+import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { TANK_KINDS, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
+import { type TankTraits, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
+import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 
@@ -13,8 +19,21 @@ export type Trait = { label: string; value: string; share: number | null };
 
 /** The best of all, for the length of the bars. */
 const BEST = { damage: 135, roundsPerMinute: 1200, magazine: 71, metres: 360, armour: 700 } as const;
-const BEST_TANK = { health: 1600, speed: 9.6, turret: 2, armour: 540 } as const;
-const BEST_PLANE = { health: 520, speed: 72, seconds: 220, agility: 1.05 } as const;
+const ALL_TANKS = TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make })));
+const ALL_PLANES = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => planeTraits({ kind, make })));
+const BEST_TANK = {
+  health: bestOf(ALL_TANKS, frontOf),
+  speed: bestOf(ALL_TANKS, ({ speed }) => speed),
+  turret: bestOf(ALL_TANKS, ({ turretRate }) => turretRate),
+  againstTanks: bestOf(ALL_TANKS, ({ gun }) => ARSENAL[gun].blast?.armour.side ?? 0),
+};
+const BEST_PLANE = {
+  health: bestOf(ALL_PLANES, ({ health }) => health),
+  speed: bestOf(ALL_PLANES, ({ speed }) => speed.fast),
+  ticks: bestOf(ALL_PLANES, ({ flightTicks }) => flightTicks),
+  agility: bestOf(ALL_PLANES, ({ agility }) => agility),
+  firepower: bestOf(ALL_PLANES, firepowerOf),
+};
 const BEST_DEAD = { health: 16, speed: 6, force: 2.4 } as const;
 
 /** The longest reload that anything in the hands takes, and the widest spread that is still worth a bar. */
@@ -23,41 +42,75 @@ const KILOMETRES_PER_HOUR = 3.6;
 
 export function weaponTraits(weapon: Weapon): Trait[] {
   const arm = ARSENAL[weapon];
-  return (arm.isBlade ? bladeTraits(arm) : [...harm(arm), ...handling(arm)]).map(bounded);
+  return (arm.isBlade ? bladeTraits(arm) : [...harm(arm), ...handling(arm), ...strike(weapon)]).map(bounded);
 }
 
-export function tankTraits(kind: TankKind): Trait[] {
-  const { health, gun, speed, turretRate } = TANK_TRAITS[kind];
-  const { blast, reloadTicks, isAutomatic } = ARSENAL[gun];
+export function traitsOfVehicle(model: VehicleModel): Trait[] {
+  return model.type === VehicleKind.tank ? traitsOfTank(model) : traitsOfPlane(model);
+}
+
+export function traitsOfTank(type: TankType): Trait[] {
+  const traits = tankTraits(type);
+  const { health, armour, gun, speed, turretRate, replacementTicks } = traits;
+  const { blast, reloadTicks, isAutomatic, muzzleSpeed } = ARSENAL[gun];
   const side = blast?.armour.side ?? 0;
+  const [front, rear] = [frontOf(traits), Math.round(health / armour.rear)];
   return [
-    { label: "Armour", value: String(health), share: health / BEST_TANK.health },
+    { label: "Armour", value: `${front} in front, ${rear} behind`, share: front / BEST_TANK.health },
     { label: "Speed", value: kilometresPerHour(speed), share: speed / BEST_TANK.speed },
     { label: "Turret", value: `${degrees(turretRate)}° a second`, share: turretRate / BEST_TANK.turret },
-    { label: "Against tanks", value: side === 0 ? "Nothing" : `${side} from the side`, share: side / BEST_TANK.armour },
+    {
+      label: "Anti-tank",
+      value: side === 0 ? "Nothing" : `${side} from the side`,
+      share: side / BEST_TANK.againstTanks,
+    },
     plain("Gun", WEAPON_NAMES[gun]),
+    plain("Shell", `${muzzleSpeed} m a second`),
     plain(
       isAutomatic ? "Fires" : "Reload",
       isAutomatic ? `${roundsPerMinute(ARSENAL[gun])} a minute` : seconds(reloadTicks),
     ),
-    plain("Crew", "Driver and gunner"),
+    plain("Next one", `${replacementTicks / TICKS_PER_SECOND} s after a loss`),
   ];
 }
 
-export function planeTraits(kind: PlaneKind): Trait[] {
-  const { health, guns, bombs, speed, agility, flightTicks } = PLANE_TRAITS[kind];
-  const fuel = flightTicks / TICKS_PER_SECOND;
+export function traitsOfPlane(type: PlaneType): Trait[] {
+  const traits = planeTraits(type);
+  const { health, guns, bombs, speed, agility, flightTicks, replacementTicks } = traits;
   return [
     { label: "Health", value: String(health), share: health / BEST_PLANE.health },
     { label: "Top speed", value: kilometresPerHour(speed.fast), share: speed.fast / BEST_PLANE.speed },
-    { label: "Fuel", value: `${fuel} s`, share: fuel / BEST_PLANE.seconds },
     { label: "Turning", value: `${Math.round(agility * 100)}%`, share: agility / BEST_PLANE.agility },
+    {
+      label: "Firepower",
+      value: `${Math.round(firepowerOf(traits))} a second`,
+      share: firepowerOf(traits) / BEST_PLANE.firepower,
+    },
+    { label: "Fuel", value: `${flightTicks / TICKS_PER_SECOND} s`, share: flightTicks / BEST_PLANE.ticks },
     plain("Guns", `${WEAPON_NAMES[guns]}, ${roundsPerMinute(ARSENAL[guns])} a minute`),
     plain(
       "Bombs",
-      bombs === null ? "None" : `${ARSENAL[bombs].magazine}, ready again in ${seconds(ARSENAL[bombs].reloadTicks)}`,
+      bombs === null
+        ? "None"
+        : `${ARSENAL[bombs].magazine} × ${WEAPON_NAMES[bombs]}, again in ${seconds(ARSENAL[bombs].reloadTicks)}`,
     ),
+    plain("Next one", `${replacementTicks / TICKS_PER_SECOND} s after a loss`),
   ];
+}
+
+/** What it takes to destroy a tank from the front, where its armour stops a share of every hit. */
+function frontOf({ health, armour }: TankTraits): number {
+  return Math.round(health / armour.front);
+}
+
+/** What the guns of an aircraft do to another one in a second. */
+function firepowerOf({ guns }: PlaneTraits): number {
+  const { planeDamage, ticksPerShot } = ARSENAL[guns];
+  return (planeDamage * TICKS_PER_SECOND) / ticksPerShot;
+}
+
+function bestOf<Kind>(all: readonly Kind[], measure: (one: Kind) => number): number {
+  return Math.max(...all.map(measure));
 }
 
 export function gunTraits(kind: GunKind): Trait[] {
@@ -93,7 +146,7 @@ function harm({ force, blast, pellets }: Firearm): Trait[] {
     const { damage, metres, armour } = blast;
     return [
       { label: "Damage", value: `${damage} within ${metres} m`, share: damage / BEST.damage },
-      { label: "Against tanks", value: `${armour.front} to ${armour.rear}`, share: armour.rear / BEST.armour },
+      { label: "Anti-tank", value: `${armour.front} to ${armour.rear}`, share: armour.rear / BEST.armour },
     ];
   }
   const { damage, to } = force ?? { damage: 0, to: 0 };
@@ -121,6 +174,13 @@ function handling(arm: Firearm): Trait[] {
   const carried =
     spares === null ? [] : [plain("Carried", `${spares} more ${magazine === 1 ? "rockets" : "magazines"}`)];
   return [...fired, ...traits, ...carried, ...(needsRest ? [plain("Steady", "Only on one knee")] : [])];
+}
+
+/** What a blow with the butt does. Only what is carried about has one. */
+function strike(weapon: Weapon): Trait[] {
+  const carried = HAND_WEAPONS.find((one) => one === weapon);
+  const butt = carried === undefined ? null : buttOf(carried);
+  return butt === null ? [] : [plain("Butt", `${butt.damage}, in ${seconds(butt.ticks)}`)];
 }
 
 function plain(label: string, value: string): Trait {

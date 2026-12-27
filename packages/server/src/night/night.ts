@@ -276,7 +276,7 @@ export class Night implements Foes {
     if (person.strayTicks > STRAY.fromTicks && person.strayTicks % STRAY.everyTicks === 0) {
       const shooter = { id: FIRST_FOE_ID, team: null, tankId: null };
       const injury = { from: soldier.body.feet, victimId: id, damage: STRAY.damage, part: null };
-      this.#battle.injure({ shooter, ...injury, means: KillMeans.mauled });
+      this.#battle.injure({ shooter, ...injury, means: KillMeans.mauled, weapon: null });
     }
   }
 
@@ -323,6 +323,7 @@ export class Night implements Foes {
       victimId: preyId,
       damage,
       means: KillMeans.mauled,
+      weapon: null,
       part: null,
     });
     victim.slow();
@@ -417,6 +418,7 @@ function fallMeansOf(means: KillMeans): FallMeans {
     case KillMeans.headshot:
       return FallMeans.headshot;
     case KillMeans.blade:
+    case KillMeans.struck:
       return FallMeans.blade;
     case KillMeans.blast:
     case KillMeans.crush:

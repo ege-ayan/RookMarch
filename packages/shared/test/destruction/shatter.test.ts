@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { BAZOOKA } from "#/combat/hand-arms.ts";
-import { BOMB, CANNON } from "#/combat/mounted-arms.ts";
+import { MUSTANG_BOMB as BOMB } from "#/combat/plane-arms.ts";
+import { SHERMAN_GUN as CANNON } from "#/combat/tank-arms.ts";
 import { GRENADE } from "#/combat/thrown-arms.ts";
 import { shatter } from "#/destruction/shatter.ts";
 import { CROSSROADS } from "#/maps/crossroads.ts";

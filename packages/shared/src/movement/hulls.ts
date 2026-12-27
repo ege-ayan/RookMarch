@@ -8,11 +8,11 @@ import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerState, STANDING } from "./playe
 export type HullSize = { halfWidth: number; halfLength: number; height: number };
 
 /**
- * The room that a vehicle takes up. `place` is the middle of its underside, and `tankId` null for no tank.
+ * The room that a vehicle takes up. `place` is the middle of its underside.
  * `decks` are the boxes that people bump into and stand on, all of them upwards from `place`.
  */
 export type Hull = {
-  tankId: number | null;
+  tankId: number;
   place: Position;
   yaw: number;
   pitch: number;
@@ -31,8 +31,6 @@ export const TANK_DECKS: readonly HullSize[] = [
   { halfWidth: 1.4, halfLength: 2.8, height: 1.7 },
   { halfWidth: 0.9, halfLength: 1.1, height: 2.55 },
 ];
-/** Of an aircraft on the ground. People can walk under its wings. */
-export const FUSELAGE: HullSize = { halfWidth: 0.6, halfLength: 4.2, height: 2 };
 
 /** How far a body is moved out of a hull in one tick. More would look like a jump. */
 const PUSH_METRES = 0.2;

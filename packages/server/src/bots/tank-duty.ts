@@ -5,8 +5,9 @@ import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
-import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { gunDirection, gunMount } from "@rookmarch/shared/vehicles/turret";
 
 import { type Aim, lookToHit, type Random } from "./aim.ts";
@@ -94,7 +95,7 @@ export class TankDuty {
       aim.turnTo({ yaw: ahead, pitch: 0 }, TICKS_PER_SECOND);
       return false;
     }
-    const { gun } = TANK_TRAITS[tank.kind];
+    const { gun } = tankTraits(tank);
     const practice = scene.tick - prey.since;
     const wanted = lookToHit(gun, mount, prey.place, prey.velocity);
     aim.turnTo(wanted, practice);
@@ -186,7 +187,7 @@ function preyOf(scene: Scene, team: Team, tank: TankPose): Prey[] {
   const enemies = tanks.filter((other) => {
     return !isFlak && other.team !== team && other.health > 0 && (other.driverId !== null || other.gunnerId !== null);
   });
-  const raiders = planes.filter((plane) => isFlak && plane.team !== team && plane.health > 0 && !plane.isParked);
+  const raiders = planes.filter((plane) => isFlak && plane.team !== team && plane.health > 0);
   return [
     ...nearest(tank.place, SIGHT.planes, raiders.map(planeAsPrey)),
     ...nearest(tank.place, SIGHT.tank, enemies.map(tankAsPrey)),
@@ -203,8 +204,9 @@ function preyOf(scene: Scene, team: Team, tank: TankPose): Prey[] {
   ];
 }
 
-function planeAsPrey({ id, kind, place, yaw, pitch }: Scene["vehicles"]["planes"][number]): Prey {
-  const { cruise } = PLANE_TRAITS[kind].speed;
+function planeAsPrey(plane: Scene["vehicles"]["planes"][number]): Prey {
+  const { id, place, yaw, pitch } = plane;
+  const { cruise } = planeTraits(plane).speed;
   const [x, y, z] = directionOf(yaw, pitch);
   const velocity: Position = [x * cruise, y * cruise, z * cruise];
   return { id: `plane ${id}`, place, velocity, isTank: false, isPlane: true };

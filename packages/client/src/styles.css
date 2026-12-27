@@ -244,23 +244,6 @@ kbd {
   text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
 }
 
-/* Where the gun of a tank points while its turret still turns, or the nose of an aircraft. */
-.gun-mark {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 26px;
-  height: 26px;
-  border: 3px solid var(--paper);
-  border-radius: 50%;
-  outline: 1px solid rgb(0 0 0 / 0.4);
-  pointer-events: none;
-}
-
-.gun-mark.loading {
-  border-color: var(--signal);
-}
-
 /* Where a bomb would strike. */
 .bomb-mark {
   position: fixed;
@@ -318,28 +301,13 @@ kbd {
   animation: fade 1.2s ease-in forwards;
 }
 
-.kills {
-  position: fixed;
-  top: 1rem;
-  left: 1.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
-}
-
-.kills li {
-  height: 1.2em;
-  animation: vanish 1s 6s ease-in forwards;
-}
-
 .score-bar {
   position: fixed;
   inset: 0.75rem 0 auto;
   display: grid;
-  grid-template-columns: 5rem 5rem 5rem;
+  grid-template-columns: auto 5rem 5rem 5rem auto;
   justify-content: center;
-  align-items: baseline;
+  align-items: center;
   font-size: 2.25rem;
   line-height: 1;
   text-align: center;
@@ -425,21 +393,6 @@ kbd {
 }
 
 .countdown {
-  color: var(--faded);
-}
-
-.arrivals {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.3rem 1.2rem;
-  margin: 1rem 0 0;
-  padding: 0 2rem;
-  font-size: 1.3rem;
-  list-style: none;
-}
-
-.arrivals li {
   color: var(--faded);
 }
 
@@ -695,24 +648,6 @@ progress::-moz-progress-bar {
   width: min(28rem, 100% - 2rem);
 }
 
-.arrivals .chosen {
-  color: var(--paper);
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-
-@keyframes vanish {
-  99% {
-    height: 1.2em;
-    opacity: 0;
-  }
-
-  to {
-    height: 0;
-    opacity: 0;
-  }
-}
-
 @keyframes fade {
   to {
     opacity: 0;
@@ -721,7 +656,7 @@ progress::-moz-progress-bar {
 
 .statistics {
   position: fixed;
-  top: 1rem;
+  top: 50%;
   right: 1rem;
   display: grid;
   padding: 0.5rem 0.75rem;
@@ -729,7 +664,6 @@ progress::-moz-progress-bar {
   background: rgb(28 31 22 / 0.8);
 }
 
-/* Under the statistics that take its place. */
 .meters {
   position: fixed;
   top: 0.6rem;

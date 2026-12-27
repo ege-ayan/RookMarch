@@ -1,0 +1,176 @@
+.deployment-screen {
+  --map: min(54vw, (100vh - 10rem) * 1.6);
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto minmax(0, auto) auto 1fr;
+  gap: 0.75rem;
+  padding: 1rem 2rem 1rem calc(var(--map) + 4rem);
+  background: rgb(20 22 16 / 0.82);
+}
+
+.deployment-screen header {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.deployment-screen h1 {
+  font-size: 2.5rem;
+}
+
+.choices p {
+  color: var(--faded);
+}
+
+.deployment-screen header p {
+  grid-column: 1;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 1.3rem;
+}
+
+.deployment-screen .countdown {
+  grid-area: 1 / 2 / 3;
+  color: var(--signal);
+  font-size: 2rem;
+}
+
+.choices {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choices li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 0.6rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  background: rgb(47 51 37 / 0.94);
+  border: 4px solid var(--line);
+}
+
+.choices .chosen {
+  background: #474c31;
+  border-color: var(--signal);
+}
+
+.choices .away :is(img, dl, h2) {
+  opacity: 0.45;
+}
+
+.choices .foot {
+  grid-column: 1 / -1;
+}
+
+.choices h2 {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 1.4rem;
+}
+
+.choices h2 .icon {
+  margin-left: auto;
+  font-size: 1.2rem;
+}
+
+.choices .stock {
+  text-align: right;
+}
+
+.choices .role {
+  grid-row: 3;
+}
+
+.choices .stock {
+  grid-row: 3;
+}
+
+.choices img {
+  grid-row: 2;
+  width: 100%;
+  height: 5.4rem;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.choices dl {
+  grid-row: 2;
+  display: grid;
+  gap: 0.1rem;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.05;
+}
+
+.choices dl div {
+  display: grid;
+  grid-template-columns: 1fr 42%;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.choices dt {
+  color: var(--faded);
+  white-space: nowrap;
+}
+
+.choices dd {
+  display: flex;
+  margin: 0;
+}
+
+.choices meter {
+  width: 100%;
+  height: 0.45rem;
+  appearance: none;
+  background: var(--field);
+  border: 0;
+}
+
+.choices meter::-webkit-meter-bar {
+  height: 0.45rem;
+  background: var(--field);
+  border: 0;
+  border-radius: 0;
+}
+
+.choices meter::-webkit-meter-optimum-value {
+  background: var(--signal);
+  border-radius: 0;
+}
+
+.choices meter::-moz-meter-bar {
+  background: var(--signal);
+}
+
+.legend {
+  grid-row: 4;
+  display: flex;
+  gap: 1.5rem;
+  color: var(--faded);
+}
+
+.legend :is(.friend, .enemy)::before {
+  content: "";
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  background: #86cdf5;
+}
+
+.legend .enemy::before {
+  background: #ff4b2e;
+}

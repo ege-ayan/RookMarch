@@ -12,6 +12,9 @@ import { Climate, type FlatPlace, type GameMap, type VehicleSite, type VehicleSt
 /** A map and the world that is built after it. */
 export type Stage = { map: GameMap; world: VoxelWorld };
 
+/** So near to one of the places where a team starts is still its base, in metres. */
+const BASE_METRES = 9;
+
 export type SpawnSite = { feet: Position; yaw: number };
 
 /** Whether trees grow on the land around a map, and what covers it. */
@@ -34,7 +37,7 @@ export function copyOf({ map, world }: Stage): Stage {
   return { map, world: world.copy() };
 }
 
-/** A stage as it is against the dead: everyone starts at the same place, and no vehicle waits for them. */
+/** A stage as it is against the dead: everyone starts at the same place, and nobody has any vehicles. */
 export function atNight({ map, world }: Stage): Stage {
   const { night, sides } = map;
   if (night === null) {
@@ -60,7 +63,7 @@ export function teamsOf({ sides: [west, east] }: GameMap): readonly [west: Team,
   return [west.team, east.team];
 }
 
-/** Every tank of a match, on the ground as it is now. */
+/** Where every tank of a match comes, on the ground as it is now. */
 export function tankSites({ map, world }: Stage): VehicleSite<TankKind>[] {
   return map.tanks.map((stand) => siteOf(world, stand));
 }
@@ -77,6 +80,12 @@ export function gunSites({ map, world }: Stage): VehicleSite<GunKind>[] {
 export function spawnSites({ map, world }: Stage, team: Team): SpawnSite[] {
   const areas = map.sides.find((side) => side.team === team)?.spawns ?? [];
   return areas.flatMap(({ places, yaw }) => places.map((place) => ({ feet: groundedAt(world, place), yaw })));
+}
+
+/** Whether someone who stands there is where a team starts, and can have a vehicle. */
+export function isAtBase({ map }: Pick<Stage, "map">, team: Team, [x, , z]: Position): boolean {
+  const areas = map.sides.find((side) => side.team === team)?.spawns ?? [];
+  return areas.some(({ places }) => places.some((place) => Math.hypot(place[0] - x, place[1] - z) < BASE_METRES));
 }
 
 function siteOf<Kind>(world: VoxelWorld, { at, ...stand }: VehicleStand<Kind>): VehicleSite<Kind> {

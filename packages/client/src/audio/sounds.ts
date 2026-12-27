@@ -126,16 +126,6 @@ export class Sounds {
     this.#hiss(this.#outputAt(place, NEAR_METRES * 4), voice);
   }
 
-  /** A works siren howls twice, for all to hear. */
-  factorySiren(place: Position): void {
-    const output = this.#outputAt(place, NEAR_METRES * 8);
-    for (const delay of [0, 2.6]) {
-      for (const pitch of [1, 1.26]) {
-        this.#tone(output, { from: 170 * pitch, to: 430 * pitch, seconds: 2.4, volume: 0.5, delay });
-      }
-    }
-  }
-
   /** A siren that is cranked by hand, for as long as one of the dead needs for that. */
   handSiren(place: Position): void {
     const output = this.#outputAt(place, NEAR_METRES * 5);
@@ -229,9 +219,23 @@ export class Sounds {
     this.#tone(this.#own, { from: 190, to: 60, seconds: 0.14, volume: 0.5 });
   }
 
-  reload(seconds: number): void {
-    for (const delay of [0.1, seconds * 0.55, seconds - 0.18]) {
-      this.#hiss(this.#own, { from: 3400, to: 1500, seconds: 0.05, volume: 0.22, delay });
+  /** Something clicks at each of these shares of the time that loading takes. */
+  reload(seconds: number, clicks: readonly number[]): void {
+    for (const [index, share] of clicks.entries()) {
+      // One goes out, the next goes in, and that sounds deeper.
+      const [from, to, volume] = index % 2 === 0 ? [3600, 1700, 0.2] : [2300, 700, 0.3];
+      this.#hiss(this.#own, { from, to, seconds: 0.055, volume, delay: share * seconds });
+      this.#tone(this.#own, { from: 240, to: 110, seconds: 0.03, volume: volume * 0.4, delay: share * seconds });
+    }
+  }
+
+  /** The empty clip of a Garand rings as it flies out. */
+  ping(delay: number): void {
+    for (const [pitch, volume] of [
+      [3150, 0.16],
+      [4730, 0.09],
+    ] as const) {
+      this.#tone(this.#own, { from: pitch, to: pitch * 0.98, seconds: 0.42, volume, delay });
     }
   }
 

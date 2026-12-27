@@ -3,6 +3,7 @@ import { leaderOf, type Score, type Standings } from "@rookmarch/shared/standing
 import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 
+import { EmblemIcon } from "../icons/icon.tsx";
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 
 /** The one in the west first. */
@@ -14,6 +15,7 @@ type ScoreBarProps = { standings: Standings; teams: Opponents; secondsLeft: numb
 export function ScoreBar({ standings: { points }, teams: [west, east], secondsLeft }: ScoreBarProps): JSX.Element {
   return (
     <p class="score-bar">
+      <EmblemIcon team={west} />
       <output class={TEAM_CLASSES[west]} aria-label={`Points of the ${TEAM_NAMES[west]}`}>
         {points[west]}
       </output>
@@ -23,6 +25,7 @@ export function ScoreBar({ standings: { points }, teams: [west, east], secondsLe
       <output class={TEAM_CLASSES[east]} aria-label={`Points of the ${TEAM_NAMES[east]}`}>
         {points[east]}
       </output>
+      <EmblemIcon team={east} />
     </p>
   );
 }
@@ -70,7 +73,7 @@ function TeamTable({ team, points, rows, playerId }: TeamTableProps): JSX.Elemen
   return (
     <table>
       <caption class={TEAM_CLASSES[team]}>
-        {TEAM_NAMES[team]} {points}
+        <EmblemIcon team={team} /> {TEAM_NAMES[team]} {points}
       </caption>
       <thead>
         <tr>

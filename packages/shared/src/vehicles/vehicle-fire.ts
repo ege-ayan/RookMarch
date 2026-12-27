@@ -8,14 +8,22 @@ import type { Actor } from "./actor.ts";
 import { plus } from "./attitude.ts";
 import { gunCrewFeet, gunLook } from "./fixed-gun.ts";
 import type { PlaneState } from "./plane.ts";
-import { PLANE_TRAITS, type PlaneBombs } from "./plane-kinds.ts";
+import { type PlaneBombs, planeTraits } from "./plane-traits.ts";
 import { Seat } from "./seats.ts";
-import type { TankState } from "./tank.ts";
-import { TANK_TRAITS } from "./tank-kinds.ts";
+import { tankTraits } from "./tank-traits.ts";
 import { type Aimed, gunDirection, gunMount, gunnerFeet } from "./turret.ts";
 
 /** How far below its middle an aircraft carries bombs, in metres. */
 const BOMB_RACK = 1.1;
+
+const BOMBS: ReadonlySet<Weapon> = new Set<PlaneBombs>([
+  Weapon.mustangBomb,
+  Weapon.messerschmittBomb,
+  Weapon.yak9Bomb,
+  Weapon.dauntlessBomb,
+  Weapon.stukaBomb,
+  Weapon.il2Bomb,
+]);
 
 /**
  * What a player fires with this command, one of `weapon`, after it was played. Client and server get
@@ -29,7 +37,7 @@ export function firedWith(
   carrier: Aimed | null,
 ): Bullet[] {
   if (ride === null) {
-    return isThrown(weapon) ? [thrownBy(soldier, weapon, command)] : firedBullets(shooterId, soldier, command);
+    return isThrown(weapon) ? [thrownBy(soldier, weapon, command)] : firedBullets(weapon, shooterId, soldier, command);
   }
   switch (ride.seat) {
     case Seat.driver:
@@ -54,12 +62,12 @@ export function isThrown(weapon: Weapon): weapon is ThrownWeapon {
 }
 
 export function isBomb(weapon: Weapon): weapon is PlaneBombs {
-  return weapon === Weapon.bomb || weapon === Weapon.heavyBomb;
+  return BOMBS.has(weapon);
 }
 
 /** What a tank fires from its main gun. */
-export function firedShell(tank: Aimed & Pick<TankState, "kind">): Bullet {
-  return bulletAlong(TANK_TRAITS[tank.kind].gun, gunMount(tank), gunDirection(tank));
+export function firedShell(tank: Aimed): Bullet {
+  return bulletAlong(tankTraits(tank).gun, gunMount(tank), gunDirection(tank));
 }
 
 /** What an aircraft drops. It goes on as fast as the aircraft did, and falls. */
@@ -74,12 +82,9 @@ function firedByGunner(shooterId: number, tank: Aimed, command: PlayerCommand): 
 }
 
 /** The guns in both wings fire as one, from the nose. */
-function firedFromWings(
-  shooterId: number,
-  { kind, place, yaw, pitch }: PlaneState,
-  { sequence }: PlayerCommand,
-): Bullet {
-  const { guns } = PLANE_TRAITS[kind];
+function firedFromWings(shooterId: number, plane: PlaneState, { sequence }: PlayerCommand): Bullet {
+  const { place, yaw, pitch } = plane;
+  const { guns } = planeTraits(plane);
   const [x, y, z] = directionOf(yaw, pitch);
   const nose = plus(place, [x * 3, y * 3, z * 3]);
   const shot = { sequence, input: { yaw, pitch } };

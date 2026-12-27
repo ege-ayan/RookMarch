@@ -92,7 +92,7 @@ Overviews: one character is 8 x 16 m. Fight areas: one character is 4 x 8 m. Eve
 
 `A1-A3` / `X1-X3` infantry spawns, west and east · `T` tank depot · `P` airfield, `_` its strip · `F` flak · `M` machine-gun nest · `V` abandoned vehicle or gun · `#` building · `=` road · `~` trench, sunken lane or dry bed · `h` hedgerow · `:` rubble · `+` square · others per map.
 
-**Shared rules.** On the death screen the player picks *infantry*, *tank* or *aircraft*; the last two are offered while a vehicle waits, and start them 5 m from it. Per team: 2 tanks, 1 light vehicle, 1-2 aircraft, 2 flak guns. Nests have a 60° arc, low elevation and an open back. Abandoned vehicles are neutral, stand at half health and belong to whoever is inside; that needs a team that is not derived from the vehicle's number, as `teamOfTank` does now.
+**Shared rules.** The player picks how to go into battle: on foot, or in any vehicle that the team has ready. No vehicle stands about on any map; a depot is only where it arrives. Per team: 2 tanks, 1 light vehicle, 1-2 aircraft, 2 flak guns. Nests have a 60° arc, low elevation and an open back. The neutral vehicles `V` in the plans below were built and then taken out again: whoever wants one chooses it. Only the 88 mm gun is left of them.
 
 ---
 
@@ -407,7 +407,7 @@ Build pieces once as functions with a place, a turn and a variant. Rules: two or
 1. All maps are 512 x 320 m.
 2. The third map is the desert. The Elbe follows as the fourth, in winter: ice needs neither water nor bots that know two levels. Water exists since Vauclair Mill: a block that carries people and slows them down.
 3. Players choose infantry, tank or aircraft when they start.
-4. All three neutral prizes stay: the T-34, the 88 mm gun and the third fighter.
+4. Of the neutral prizes only the 88 mm gun stays. The T-34 and the third fighter went when players began to choose their vehicles before they come in.
 5. Stalingrad has one dive bomber per side.
 6. The tank brigade of three per team opens the battle in the desert. Normandy has two, the Foundry one.
 7. Bots learn to drive tanks before the large maps ship.

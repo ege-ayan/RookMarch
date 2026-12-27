@@ -3,10 +3,16 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerState, standingAt } from "@rookmarch/shared/movement/player";
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
+import type { Team } from "@rookmarch/shared/team";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
+import { type Arrival, isArrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { NO_PILOT, straightOn } from "@rookmarch/shared/vehicles/plane";
+import { type PlaneBerth, Seat } from "@rookmarch/shared/vehicles/seats";
 import { stepPlane } from "@rookmarch/shared/vehicles/step-plane";
+import { planeModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
+import type { Kept } from "./depot.ts";
 import { Plane } from "./plane.ts";
 
 /** Whoever bails out begins this far below the aircraft, in metres, and with this share of its speed. */
@@ -19,11 +25,11 @@ const WING_ROOM = 1.6;
 
 /** All aircraft of a match. */
 export class Hangar {
-  readonly #stage: Stage;
+  readonly #world: VoxelWorld;
   readonly #planes: readonly Plane[];
 
   constructor(stage: Stage) {
-    this.#stage = stage;
+    this.#world = stage.world;
     this.#planes = planeSites(stage).map((site, id) => new Plane(id, site));
   }
 
@@ -31,11 +37,18 @@ export class Hangar {
     return this.#planes.filter(({ isThere }) => isThere).map(({ pose }) => pose);
   }
 
-  /** Puts what is parked on the ground as it is now. */
-  settle(): void {
-    for (const [id, site] of planeSites(this.#stage).entries()) {
-      this.planeOf(id).moveHome(site);
-    }
+  /** What a team has in all, in the air or not. */
+  keptBy(team: Team): Kept[] {
+    return this.#planes.filter((plane) => plane.team === team).map(({ kept }) => kept);
+  }
+
+  /** Brings an aircraft with a player in it, in the air. Null when none is ready. */
+  deploy(arrival: Arrival, { id, team }: { id: number; team: Team }): PlaneBerth | null {
+    const plane = this.#planes.find(({ isReady, site }) => {
+      return isReady && site.make === team && isArrivalIn(planeModel(site), arrival);
+    });
+    plane?.launch(id);
+    return plane === undefined ? null : { planeId: plane.id, seat: Seat.pilot };
   }
 
   planeOf(planeId: number): Plane {
@@ -53,7 +66,7 @@ export class Hangar {
   step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): Plane[] {
     const before = new Map(this.#planes.map(({ id, state }) => [id, state.place]));
     const fallen = this.#planes.filter((plane) => this.#stepOne(plane, isFlown, hulls));
-    const flying = this.#planes.filter((plane) => plane.isAirborne && !fallen.includes(plane));
+    const flying = this.#planes.filter((plane) => plane.isThere && !fallen.includes(plane));
     const collided = flying.filter((plane) =>
       flying.some((other) => other !== plane && areTouching(plane, other, before.get(other.id) ?? other.state.place)),
     );
@@ -65,12 +78,12 @@ export class Hangar {
     plane.age();
     plane.serve();
     const { pilotId } = plane;
-    if (!plane.isAirborne || (pilotId !== null && isFlown(pilotId))) {
+    if (!plane.isThere || (pilotId !== null && isFlown(pilotId))) {
       return false;
     }
     // While nothing is heard from a pilot, their aircraft flies on.
     const orders = pilotId === null ? NO_PILOT : straightOn(plane.state);
-    const { plane: next, hasCrashed } = stepPlane(this.#stage.world, plane.state, orders, hulls);
+    const { plane: next, hasCrashed } = stepPlane(this.#world, plane.state, orders, hulls);
     plane.become(next);
     return hasCrashed;
   }

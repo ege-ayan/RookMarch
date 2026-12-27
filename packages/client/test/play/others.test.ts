@@ -20,6 +20,7 @@ function pose(x: number, yaw = 0): PlayerPose {
     isAlive: true,
     weapon: Weapon.garand,
     isParachuting: false,
+    isReloading: false,
     isMarked: false,
     isDown: false,
   };
@@ -85,19 +86,16 @@ describe("the other players", () => {
     expect(renewed.at(19 * TICK_MS + 40).tanks[0]?.place[0]).toBe(50);
   });
 
-  it("fly smoothly, but are in the air at once when they take off", () => {
+  it("fly smoothly, and are in the air at once when they arrive", () => {
     const planeAt = (tick: number): PlanePose => {
-      const isParked = tick < 14;
-      const place = isParked ? ([0, 6, 5] as const) : ([tick * 0.8, 50, 5] as const);
       const model = { kind: PlaneKind.fighter, make: Team.axis, team: Team.axis, yaw: 0, pitch: 0, roll: 0 };
-      return { id: 0, ...model, place, health: 400, pilotId: isParked ? null : 3, isParked };
+      return { id: 0, ...model, place: [tick * 0.8, 50, 5], health: 400, pilotId: 3 };
     };
-    const others = new Others();
     const none = () => [];
-    const takingOff = heard(none, none, (tick) => [planeAt(tick)]);
-    expect(others.at(0).planes).toEqual([]);
-    expect(takingOff.at(19 * TICK_MS + 40).planes[0]?.place[1]).toBe(50);
-    expect(takingOff.at(21 * TICK_MS + 40).planes[0]?.place[0]).toBeCloseTo(15 * 0.8, 5);
+    const arriving = heard(none, none, (tick) => (tick < 14 ? [] : [planeAt(tick)]));
+    expect(arriving.at(12 * TICK_MS + 40).planes).toEqual([]);
+    expect(arriving.at(19 * TICK_MS + 40).planes[0]?.place[1]).toBe(50);
+    expect(arriving.at(21 * TICK_MS + 40).planes[0]?.place[0]).toBeCloseTo(15 * 0.8, 5);
   });
 
   it("disappear once they have left", () => {

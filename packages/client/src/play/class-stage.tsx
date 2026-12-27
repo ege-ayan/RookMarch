@@ -8,6 +8,7 @@ import { ShowcaseCanvas } from "../armoury/showcase-canvas.tsx";
 import { TraitList } from "../armoury/trait-list.tsx";
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
 import { KIT_NAMES } from "../hud/weapon-names.ts";
+import { EmblemIcon } from "../icons/icon.tsx";
 
 type ClassStageProps = {
   team: Team;
@@ -27,7 +28,9 @@ export function ClassStage({ team, wanted, granted, onChange, children }: ClassS
     <section class="class-stage">
       <ShowcaseCanvas exhibit={exhibit} label={`${name} of the ${TEAM_NAMES[team]}`} />
       <div class="about">
-        <p class={TEAM_CLASSES[team]}>{role}</p>
+        <p class={TEAM_CLASSES[team]}>
+          <EmblemIcon team={team} /> {role}
+        </p>
         <h2>{name}</h2>
         <p>{text}</p>
         <TraitList traits={traits} />

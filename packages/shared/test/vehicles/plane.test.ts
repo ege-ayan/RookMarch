@@ -8,26 +8,22 @@ import { buildStage, planeSites } from "#/maps/stage.ts";
 import { shortestTurn } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, TANK_DECKS } from "#/movement/hulls.ts";
+import { TEAMS } from "#/team.ts";
 import { firstAirframe } from "#/vehicles/airframe.ts";
 import { BORDER_METRES, CEILING_METRES } from "#/vehicles/airspace.ts";
-import {
-  launchedPlane,
-  NO_PILOT,
-  type PlaneOrders,
-  type PlaneState,
-  parkedPlane,
-  straightOn,
-} from "#/vehicles/plane.ts";
-import { PLANE_KINDS, PLANE_TRAITS } from "#/vehicles/plane-kinds.ts";
+import { launchedPlane, NO_PILOT, type PlaneOrders, type PlaneState, straightOn } from "#/vehicles/plane.ts";
+import { PLANE_KINDS, type PlaneType } from "#/vehicles/plane-kinds.ts";
+import { planeTraits } from "#/vehicles/plane-traits.ts";
 import { stepPlane } from "#/vehicles/step-plane.ts";
 import { droppedBomb } from "#/vehicles/vehicle-fire.ts";
 import { WORLD_METRES } from "#/world/dimensions.ts";
 
 const stage = buildStage(CROSSROADS);
 const { world } = stage;
+const PLANES: readonly PlaneType[] = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => ({ kind, make })));
 const [site] = planeSites(stage);
 const { place: home, yaw: eastward } = site ?? { place: [0, 0, 0] as const, yaw: 0 };
-const launched = launchedPlane(parkedPlane(home, eastward));
+const launched = launchedPlane(home, eastward);
 
 /** The same numbers from 0 to 1 every time. */
 function repeatable(seed: number): () => number {
@@ -77,7 +73,7 @@ describe("a pilot", () => {
       }, 60 * 40);
       crashes += wild.hasCrashed ? 1 : 0;
       expect(wild.highest).toBeLessThan(CEILING_METRES + 5);
-      expect(wild.furthest).toBeLessThan(BORDER_METRES + 70);
+      expect(wild.furthest).toBeLessThan(BORDER_METRES + 150);
     }
     expect(crashes).toBeGreaterThan(0);
   });
@@ -104,9 +100,9 @@ describe("a pilot", () => {
     expect(crashesAmong([])).toBe(false);
   });
 
-  it.each(PLANE_KINDS)("has fuel for so long, and can only glide without it (kind %d)", (kind) => {
-    const plane = launchedPlane(parkedPlane(home, eastward, kind));
-    const { flightTicks, limits } = PLANE_TRAITS[kind];
+  it.each(PLANES)("has fuel for so long, and can only glide without it ($make, $kind)", (type) => {
+    const plane = launchedPlane(home, eastward, type);
+    const { flightTicks, limits, speed } = planeTraits(type);
     const [before, after] = [1, flightTicks + 1].map((ticks) => {
       return fly((_, { yaw }) => towards(yaw + 0.5, 0.4, 1), ticks, plane).plane;
     });
@@ -115,7 +111,7 @@ describe("a pilot", () => {
     const high = { ...plane, place: [256, 126, 160] as const, fuel: 0 };
     const gliding = fly((_, { yaw }) => towards(yaw + 0.5, 0.6, 1), 240, high).plane;
     expect(gliding.pitch).toBeLessThan(0);
-    expect(gliding.speed).toBeLessThan(PLANE_TRAITS[kind].speed.cruise);
+    expect(gliding.speed).toBeLessThan(speed.cruise);
     expect(gliding.speed).toBeGreaterThanOrEqual(limits.least);
   });
 
@@ -146,7 +142,7 @@ describe("a pilot", () => {
 
   it("flies faster or slower as they ask", () => {
     const speeds = [-1, 0, 1].map((throttle) => fly(() => towards(eastward, 0, throttle), 240).plane.speed);
-    expect(speeds.map(Math.round)).toEqual([35, 46, 62]);
+    expect(speeds.map(Math.round)).toEqual([36, 48, 66]);
   });
 
   it("is missed soon after leaving: the aircraft crashes", () => {
@@ -158,8 +154,8 @@ describe("a pilot", () => {
 
 describe("bombs", () => {
   it("keep the speed of the aircraft and fall ahead of where they were dropped", () => {
-    let bomb = droppedBomb(launched, Weapon.bomb);
-    expect(bomb.weapon).toBe(Weapon.bomb);
+    let bomb = droppedBomb(launched, Weapon.mustangBomb);
+    expect(bomb.weapon).toBe(Weapon.mustangBomb);
     let ticks = 0;
     for (; ticks < 600; ticks += 1) {
       const next = flown(bomb);

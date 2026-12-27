@@ -16,7 +16,12 @@ const ROCKET: StreakLook = { width: 0.13, length: 0.7, glow: Glow.warm };
 const BLADE: StreakLook = { width: 0, length: 0, glow: Glow.none };
 const THROWN: StreakLook = { width: 0.11, length: 0.15, glow: Glow.none };
 
+const HEAVY_BULLET: StreakLook = { width: 0.09, length: 7, glow: Glow.warm };
+const WING_SHELL: StreakLook = { width: 0.12, length: 6, glow: Glow.warm };
+const LIGHT_SHELL: StreakLook = { width: 0.05, length: 3, glow: Glow.warm };
+const SMALL_BOMB: StreakLook = { width: 0.28, length: 1.1, glow: Glow.none };
 const BOMB: StreakLook = { width: 0.36, length: 1.5, glow: Glow.none };
+const HEAVY_BOMB: StreakLook = { width: 0.55, length: 2.2, glow: Glow.none };
 const NOTHING: StreakLook = { width: 0, length: 0, glow: Glow.none };
 
 /** What each weapon sends through the air. */
@@ -47,17 +52,36 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.panzerschreck]: ROCKET,
   [Weapon.spade]: BLADE,
   [Weapon.knife]: BLADE,
+  [Weapon.butt]: BLADE,
   [Weapon.grenade]: THROWN,
   [Weapon.smokeGrenade]: THROWN,
   [Weapon.ammoBox]: { width: 0.3, length: 0.45, glow: Glow.none },
   [Weapon.machineGun]: { width: 0.045, length: 4, glow: Glow.warm },
-  [Weapon.cannon]: { width: 0.12, length: 5, glow: Glow.warm },
-  [Weapon.wingGuns]: { width: 0.09, length: 7, glow: Glow.warm },
   [Weapon.heavyCannon]: { width: 0.15, length: 6, glow: Glow.warm },
-  [Weapon.autocannon]: { width: 0.05, length: 3, glow: Glow.warm },
-  [Weapon.wingCannon]: { width: 0.12, length: 6, glow: Glow.warm },
-  [Weapon.bomb]: BOMB,
-  [Weapon.heavyBomb]: { width: 0.55, length: 2.2, glow: Glow.none },
+  [Weapon.shermanGun]: { width: 0.12, length: 5, glow: Glow.warm },
+  [Weapon.panzer4Gun]: { width: 0.12, length: 6, glow: Glow.warm },
+  [Weapon.t34Gun]: { width: 0.13, length: 5, glow: Glow.warm },
+  [Weapon.pershingGun]: { width: 0.15, length: 6, glow: Glow.warm },
+  [Weapon.tigerGun]: { width: 0.15, length: 8, glow: Glow.warm },
+  [Weapon.is2Gun]: { width: 0.22, length: 6, glow: Glow.warm },
+  [Weapon.skinkGuns]: LIGHT_SHELL,
+  [Weapon.wirbelwindGuns]: LIGHT_SHELL,
+  [Weapon.zsu37Gun]: { width: 0.11, length: 5, glow: Glow.warm },
+  [Weapon.mustangGuns]: HEAVY_BULLET,
+  [Weapon.lightningGuns]: HEAVY_BULLET,
+  [Weapon.dauntlessGuns]: HEAVY_BULLET,
+  [Weapon.messerschmittGuns]: WING_SHELL,
+  [Weapon.yak9Guns]: WING_SHELL,
+  [Weapon.fockeWulfGuns]: WING_SHELL,
+  [Weapon.la5Guns]: WING_SHELL,
+  [Weapon.stukaGuns]: { width: 0.06, length: 5, glow: Glow.warm },
+  [Weapon.il2Guns]: { width: 0.15, length: 7, glow: Glow.warm },
+  [Weapon.mustangBomb]: BOMB,
+  [Weapon.messerschmittBomb]: BOMB,
+  [Weapon.yak9Bomb]: SMALL_BOMB,
+  [Weapon.il2Bomb]: SMALL_BOMB,
+  [Weapon.dauntlessBomb]: HEAVY_BOMB,
+  [Weapon.stukaBomb]: HEAVY_BOMB,
   [Weapon.charge]: NOTHING,
   [Weapon.ram]: NOTHING,
   [Weapon.horns]: NOTHING,
@@ -68,10 +92,11 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
 
 /** Every second round of an anti-aircraft tank burns green, so that its gunner sees where they go. */
 const GREEN_TRACER: StreakLook = { width: 0.16, length: 8, glow: Glow.green };
+const GREEN_TRACED: ReadonlySet<Weapon> = new Set([Weapon.skinkGuns, Weapon.wirbelwindGuns, Weapon.zsu37Gun]);
 
 /** `number` counts the shots of someone. */
 export function streakOf(weapon: Weapon, number: number): StreakLook {
-  return weapon === Weapon.autocannon && number % 2 === 0 ? GREEN_TRACER : STREAKS[weapon];
+  return GREEN_TRACED.has(weapon) && number % 2 === 0 ? GREEN_TRACER : STREAKS[weapon];
 }
 
 /** Where the muzzle of a rifle is seen, in metres from the eyes. */

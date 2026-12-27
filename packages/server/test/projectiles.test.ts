@@ -2,13 +2,16 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
 import { BAZOOKA, GARAND } from "@rookmarch/shared/combat/hand-arms";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
-import { BOMB, FLAK } from "@rookmarch/shared/combat/mounted-arms";
+import { FLAK } from "@rookmarch/shared/combat/mounted-arms";
+import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -30,7 +33,14 @@ function enemyAt(x: number, z: number): Combatant {
 /** A tank with nobody in it, of the axis if nothing else is said. */
 function tankAt(place: Position, yaw: number, team: Team = Team.axis): TankPose {
   const crew = { driverId: null, gunnerId: null };
-  return { ...parkedTank(place, yaw), ...crew, id: 0, make: team, team, health: 1000, isFused: false };
+  return {
+    ...parkedTank(place, yaw, { kind: TankKind.medium, make: team }),
+    ...crew,
+    id: 0,
+    team,
+    health: 1000,
+    isFused: false,
+  };
 }
 
 function moment(tick: number, combatants: Combatant[], tanks: Moment["tanks"] = [], planes: PlanePose[] = []): Moment {
@@ -50,7 +60,15 @@ describe("bullets", () => {
   it("hit what their shooter saw, up to a quarter of a second ago", () => {
     const hits = runAcross((bullets, tick) => (tick === 29 ? bullets.fire(shooter, eastward, 20).injuries : []));
     const from = [10, 6.25, 100];
-    const hit = { victimId: 2, means: KillMeans.shot, damage: 50, part: BodyPart.chest, from, shooter };
+    const hit = {
+      victimId: 2,
+      means: KillMeans.shot,
+      weapon: Weapon.garand,
+      damage: 50,
+      part: BodyPart.chest,
+      from,
+      shooter,
+    };
     expect(hits).toEqual([hit]);
   });
 
@@ -119,12 +137,13 @@ describe("rockets", () => {
     expect(injuries.every(({ means }) => means === KillMeans.blast)).toBe(true);
   });
 
-  it("dent enemy tanks by the side they hit, and no friendly ones", () => {
+  it("dent enemy tanks by the side they hit and its plates, and no friendly ones", () => {
     const { front, side, rear } = BAZOOKA.blast.armour;
     const damageOf = (yaw: number) => harmTo([], [tankAt([30, 5, 100], yaw)]).dents.map(({ damage }) => damage);
-    expect(damageOf(Math.PI / 2)).toEqual([front]);
-    expect(damageOf(0)).toEqual([side]);
-    expect(damageOf(-Math.PI / 2)).toEqual([rear]);
+    const plates = tankTraits({ kind: TankKind.medium, make: Team.axis }).armour;
+    expect(damageOf(Math.PI / 2)).toEqual([front * plates.front]);
+    expect(damageOf(0)).toEqual([side * plates.side]);
+    expect(damageOf(-Math.PI / 2)).toEqual([rear * plates.rear]);
     expect(harmTo([], [tankAt([30, 5, 100], 0, Team.allies)]).dents).toEqual([]);
   });
 
@@ -136,7 +155,7 @@ describe("rockets", () => {
 describe("fire at aircraft", () => {
   function planeAt(team: Team, place: PlanePose["place"]): PlanePose {
     const model = { kind: PlaneKind.fighter, make: team, team };
-    return { id: 0, ...model, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null, isParked: false };
+    return { id: 0, ...model, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null };
   }
 
   /** Fires eastwards from the shooter's place and tells all damage done within a second. */
@@ -167,12 +186,12 @@ describe("bombs", () => {
       const bombs = new Projectiles(world);
       const tanks = [tankAt([60, 5, z], 0)];
       bombs.step(moment(0, [], tanks));
-      bombs.fire(shooter, { ...bulletTowards(Weapon.bomb, [60, 20, 100], 0, 0), velocity: [0, -30, 0] }, 0);
+      bombs.fire(shooter, { ...bulletTowards(Weapon.mustangBomb, [60, 20, 100], 0, 0), velocity: [0, -30, 0] }, 0);
       const harms = Array.from({ length: 90 }, (_, tick) => bombs.step(moment(tick + 1, [], tanks)));
       return harms.flatMap(({ dents }) => dents).reduce((sum, { damage }) => sum + damage, 0);
     };
     expect(damageAt(104)).toBeGreaterThan(damageAt(108));
-    expect(damageAt(104)).toBeLessThan(BOMB.blast.nearArmour);
+    expect(damageAt(104)).toBeLessThan(MUSTANG_BOMB.blast.nearArmour);
     expect(damageAt(130)).toBe(0);
   });
 });

@@ -7,6 +7,7 @@ import {
   FULL_HEALTH,
   freshSoldier,
   fullHealth,
+  heldFirearm,
   heldWeapon,
   needsSupplies,
   rationed,
@@ -32,6 +33,8 @@ import { CommandQueue } from "./command-queue.ts";
 import type { Spawn } from "./spawns.ts";
 
 const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
+/** Whoever does not choose what to come in begins on foot after this. */
+const CHOICE_TICKS = TICKS_PER_SECOND * 12;
 
 /** Health comes back after this long without a hit, and sooner with a medic's flask. */
 const RECOVERY_DELAY_TICKS = { usual: TICKS_PER_SECOND * 5, short: TICKS_PER_SECOND * 3 } as const;
@@ -57,6 +60,8 @@ export class Fighter {
   lastTankId: number | null = null;
   /** What they want to come back in next time. */
   arrival: Arrival = null;
+  /** Whether they are asked what to come in before a match begins for them. Bots are not. */
+  getsToChoose = false;
   /** How many walls of sandbags they can still put up. */
   sandbags: number;
   #soldier: Soldier;
@@ -66,6 +71,7 @@ export class Fighter {
   #isBuilding = false;
   #health = FULL_HEALTH;
   #respawnTicks = 0;
+  #isChoosing = false;
   #ticksSinceHit = 0;
   /** What they had in their hands before they went down. */
   #putAway: Arms | null = null;
@@ -108,6 +114,11 @@ export class Fighter {
     return this.#health > 0;
   }
 
+  /** Whether they have not come into the match yet, so that nobody sees them. */
+  get isChoosing(): boolean {
+    return this.#isChoosing;
+  }
+
   /** Whether they can neither stand nor heal until somebody helps them. */
   get isDown(): boolean {
     return this.#soldier.isDown;
@@ -130,6 +141,7 @@ export class Fighter {
       isCrouched: body.isCrouched,
       isAiming: aim,
       isAlive: this.isAlive,
+      isReloading: heldFirearm(arms).reloadTicks > 0,
       weapon: heldWeapon(arms),
       isParachuting: body.isParachuting,
       isDown: this.#soldier.isDown,
@@ -268,6 +280,7 @@ export class Fighter {
         second: NO_FIREARM,
         holdsSecond: false,
         throwTicks: 0,
+        blowTicks: 0,
         drawTicks: DRAW_TICKS,
       },
     };
@@ -284,6 +297,15 @@ export class Fighter {
   /** Lets them come back after so many ticks, once they are dead. */
   wait(ticks: number): void {
     this.#respawnTicks = this.isAlive ? 0 : ticks;
+  }
+
+  /** Lets them look at the map from their base, until they have chosen what to come in. */
+  letChoose(spawn: Spawn): void {
+    this.respawn(spawn);
+    this.#health = 0;
+    this.#soldier = { ...this.#soldier, isAlive: false };
+    this.#isChoosing = true;
+    this.#respawnTicks = CHOICE_TICKS;
   }
 
   /** Lets one tick pass. True when it is time to come back. */
@@ -316,6 +338,7 @@ export class Fighter {
 
   respawn({ feet, yaw }: Spawn): void {
     this.#health = FULL_HEALTH;
+    this.#isChoosing = false;
     this.#respawnTicks = 0;
     this.#ticksSinceHit = 0;
     this.#base = feet;

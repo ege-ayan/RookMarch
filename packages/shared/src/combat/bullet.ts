@@ -24,10 +24,14 @@ export type Bullet = {
   velocity: Position;
 };
 
-/** The bullets of a soldier who fires with this command. Client and server get the very same ones. */
-export function firedBullets(shooterId: number, soldier: Soldier, { sequence, input }: PlayerCommand): Bullet[] {
-  const weapon = heldWeapon(soldier.arms);
-  const spread = spreadOf(soldier, input);
+/** The bullets of a soldier who fires `weapon` with this command. Client and server get the very same ones. */
+export function firedBullets(
+  weapon: Weapon,
+  shooterId: number,
+  soldier: Soldier,
+  { sequence, input }: PlayerCommand,
+): Bullet[] {
+  const spread = ARSENAL[weapon].isBlade ? 0 : spreadOf(soldier, input);
   return Array.from({ length: ARSENAL[weapon].pellets }, (_, pellet) =>
     strayBullet(
       weapon,

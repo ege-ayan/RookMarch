@@ -28,6 +28,7 @@ const enemy: PlayerPose = {
   isAlive: true,
   weapon: Weapon.garand,
   isParachuting: false,
+  isReloading: false,
   isMarked: false,
   isDown: false,
 };
@@ -72,22 +73,22 @@ describe("bullets in flight", () => {
 
   it("strike aircraft, but not the one that they are fired from", () => {
     const model = { kind: PlaneKind.fighter, make: Team.axis, team: Team.axis, yaw: 0, pitch: 0, roll: 0 };
-    const plane = { ...model, id: 1, place: [30, 6, 20], health: 400, pilotId: 2, isParked: false } as const;
+    const plane = { ...model, id: 1, place: [30, 6, 20], health: 400, pilotId: 2 } as const;
     expect(fireAt([], [], [plane])).toMatchObject([{ surface: Surface.armour }]);
     expect(fireAt([], [], [{ ...plane, pilotId: 1 }])).toMatchObject([{ surface: Surface.block }]);
   });
 
   it("are numbered by who fires them, so that every second one can be a tracer", () => {
     const bullets = new BulletsInFlight(world);
-    const shot = bulletTowards(Weapon.autocannon, [10, 6, 20], east, 0.3);
+    const shot = bulletTowards(Weapon.zsu37Gun, [10, 6, 20], east, 0.3);
     for (const shooterId of [1, 2, 1, 2]) {
       bullets.add(shooterId, shot, [10, 6, 20]);
     }
     bullets.advance(1 / 30, NOTHING_SHOWN);
     expect(bullets.tracers().map(({ number }) => number)).toEqual([1, 1, 2, 2]);
-    expect(streakOf(Weapon.autocannon, 2).glow).toBe(Glow.green);
-    expect(streakOf(Weapon.autocannon, 1).glow).toBe(Glow.warm);
-    expect(streakOf(Weapon.wingGuns, 2).glow).toBe(Glow.warm);
+    expect(streakOf(Weapon.zsu37Gun, 2).glow).toBe(Glow.green);
+    expect(streakOf(Weapon.zsu37Gun, 1).glow).toBe(Glow.warm);
+    expect(streakOf(Weapon.mustangGuns, 2).glow).toBe(Glow.warm);
   });
 
   it("burst in the air at the end of their way, if they are flak shells", () => {

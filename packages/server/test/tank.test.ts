@@ -1,19 +1,18 @@
 import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
-import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
-import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { describe, expect, it } from "vitest";
 
 import { Tank } from "#/match/tank.ts";
 
-const { health, replacementTicks } = TANK_TRAITS[TankKind.medium];
 const site: VehicleSite<TankKind> = {
   kind: TankKind.medium,
   make: Team.comintern,
-  team: Team.comintern,
   place: [20, 14, 20],
   yaw: 0,
 };
+const { health, replacementTicks } = tankTraits(site);
 
 function age(tank: Tank, ticks: number): void {
   for (let tick = 0; tick < ticks; tick += 1) {
@@ -22,28 +21,17 @@ function age(tank: Tank, ticks: number): void {
 }
 
 describe("a tank", () => {
-  it("is replaced a while after it was destroyed", () => {
+  it("is nowhere until it is needed, and replaced a while after it was destroyed", () => {
     const tank = new Tank(0, site);
-    expect(tank.isThere).toBe(true);
-    tank.suffer(health);
-    expect(tank.isDue).toBe(false);
-    age(tank, replacementTicks);
-    expect(tank).toMatchObject({ isDue: true, isThere: false });
-    tank.renew();
-    expect(tank).toMatchObject({ isDue: false, isThere: true, isWhole: true });
-  });
-
-  it("that comes later is nobody's, and comes only once", () => {
-    const comesAfter = 60;
-    const tank = new Tank(0, { ...site, team: null, comesAfter });
-    age(tank, TICKS_PER_SECOND * comesAfter - 1);
-    expect(tank).toMatchObject({ isDue: false, isThere: false });
+    expect(tank).toMatchObject({ isReady: true, isThere: false });
+    tank.deploy(site);
+    expect(tank).toMatchObject({ isReady: false, isThere: true, isWhole: true });
+    expect(tank.kept.waitTicks).toBeNull();
+    expect(tank.suffer(health)).toBe(true);
+    expect(tank).toMatchObject({ isReady: false, isThere: true, isWhole: false });
+    age(tank, replacementTicks - 1);
+    expect(tank).toMatchObject({ isReady: false, isThere: false, kept: { waitTicks: 1 } });
     age(tank, 1);
-    expect(tank.isDue).toBe(true);
-    tank.renew();
-    expect(tank).toMatchObject({ isDue: false, isThere: true, isWhole: true, team: null });
-    tank.suffer(health);
-    age(tank, replacementTicks * 2);
-    expect(tank).toMatchObject({ isDue: false, isThere: false });
+    expect(tank.isReady).toBe(true);
   });
 });

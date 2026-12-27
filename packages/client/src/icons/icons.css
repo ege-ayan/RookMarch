@@ -1,0 +1,22 @@
+/* A drawing in the colour of the text, with a dark edge around each of its parts. */
+.icon {
+  overflow: visible;
+  fill: currentColor;
+  vertical-align: middle;
+}
+
+.icon .edge {
+  fill: #15170f;
+  stroke: #15170f;
+  stroke-linejoin: round;
+}
+
+.icon .dim {
+  opacity: 0.55;
+}
+
+.emblem {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.16em;
+}

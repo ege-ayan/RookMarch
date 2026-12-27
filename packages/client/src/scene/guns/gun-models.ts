@@ -1,7 +1,7 @@
 import { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 
-import type { ModelBox } from "../solid/box-model.ts";
+import type { ModelBox, Solid } from "../solid/box-model.ts";
 import type { Model, VehicleModels } from "../solid/fleet.ts";
 import { mirrored } from "../solid/mirrored.ts";
 
@@ -102,7 +102,7 @@ function legIn(color: string, foot: readonly [number, number], top: readonly [nu
 }
 
 /** A machine gun on three legs behind its sandbags. */
-function nestGunIn(legs: string, box: string, barrel: readonly ModelBox[]): Model<GunPart> {
+function nestGunIn(legs: string, box: string, barrel: readonly Solid[]): Model<GunPart> {
   return {
     base: [
       ...legIn(legs, [0, -8.4], [0, -1]),
@@ -137,7 +137,7 @@ const MG_42: readonly ModelBox[] = [
 ];
 
 /** The Maxim: its barrel boils in a jacket of water. */
-const MAXIM: readonly ModelBox[] = [
+const MAXIM: readonly Solid[] = [
   { from: [-0.8, -1.8, -2.4], to: [0.8, 0.6, 4.4], color: STEEL },
   { from: [-1.2, -1.7, -11.4], to: [1.2, 0.3, -2.4], color: "#4c5a3a" },
   { from: [-0.8, -2, -11.2], to: [0.8, 0.6, -2.6], color: "#4c5a3a" },

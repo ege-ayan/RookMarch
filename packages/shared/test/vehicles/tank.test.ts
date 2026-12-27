@@ -6,11 +6,14 @@ import { directionOf } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
 import { standingAt } from "#/movement/player.ts";
+import { TEAMS, Team } from "#/team.ts";
 import { firstArmour } from "#/vehicles/armour.ts";
 import { obstruction, overlaps } from "#/vehicles/footprint.ts";
 import { stepTank } from "#/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank, type TankOrders, type TankState } from "#/vehicles/tank.ts";
-import { TANK_KINDS, TANK_TRAITS, TankKind } from "#/vehicles/tank-kinds.ts";
+import { tankBuild } from "#/vehicles/tank-builds.ts";
+import { TANK_KINDS, TankKind, type TankType } from "#/vehicles/tank-kinds.ts";
+import { tankTraits } from "#/vehicles/tank-traits.ts";
 import { gunDirection } from "#/vehicles/turret.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
@@ -33,6 +36,8 @@ function repeatable(seed: number): () => number {
     return state / 2_147_483_647;
   };
 }
+
+const TANKS: readonly TankType[] = TEAMS.flatMap((make) => TANK_KINDS.map((kind) => ({ kind, make })));
 
 const FORWARD: TankOrders = { ...NO_ORDERS, forward: 1 };
 
@@ -67,10 +72,10 @@ describe("a tank on the move", () => {
     expect(last(drive(field(), parked, 300, () => NO_ORDERS)).place).toEqual([20, 5, 20]);
   });
 
-  it.each(TANK_KINDS)("reaches its speed within three seconds and brakes to a stop (kind %d)", (kind) => {
-    const parked = parkedTank([20, 5, 20], EAST, kind);
+  it.each(TANKS)("reaches its speed within three seconds and brakes to a stop ($make, $kind)", (type) => {
+    const parked = parkedTank([20, 5, 20], EAST, type);
     const states = drive(field(), parked, 300, (tick) => (tick < 180 ? FORWARD : NO_ORDERS));
-    expect(states[179]?.speed).toBeCloseTo(TANK_TRAITS[kind].speed, 5);
+    expect(states[179]?.speed).toBeCloseTo(tankTraits(type).speed, 5);
     expect(last(states).speed).toBe(0);
     expect(last(states).place[2]).toBeCloseTo(20, 3);
   });
@@ -160,15 +165,16 @@ describe("a turret", () => {
     // The gun cannot reach every height from a leaning hull.
     expect(Math.atan2(-pointed[0], -pointed[2])).toBeCloseTo(Math.atan2(-wanted[0], -wanted[2]), 0);
     const turns = states.slice(1).map((state, index) => Math.abs(state.turretYaw - (states[index]?.turretYaw ?? 0)));
-    expect(Math.max(...turns.filter((turn) => turn < Math.PI))).toBeLessThan(0.02);
+    expect(Math.max(...turns.filter((turn) => turn < Math.PI))).toBeLessThan(0.03);
   });
 
   it("is raised at aircraft only on an anti-aircraft tank", () => {
     const aim = { yaw: 0, pitch: 1.2 };
     const pitches = [TankKind.medium, TankKind.flak].map((kind) => {
-      return last(drive(field(), parkedTank([30, 5, 40], 0, kind), 240, () => ({ ...NO_ORDERS, aim }))).gunPitch;
+      const tank = parkedTank([30, 5, 40], 0, { kind, make: Team.allies });
+      return last(drive(field(), tank, 240, () => ({ ...NO_ORDERS, aim }))).gunPitch;
     });
-    expect(pitches[0]).toBeCloseTo(TANK_TRAITS[TankKind.medium].gunReach.up, 5);
+    expect(pitches[0]).toBeCloseTo(tankTraits({ kind: TankKind.medium, make: Team.allies }).gunReach.up, 5);
     expect(pitches[1]).toBeCloseTo(1.2, 2);
   });
 
@@ -230,6 +236,29 @@ describe("a player at a hull", () => {
   });
 });
 
+describe("the tanks of the three armies", () => {
+  const heavy = (make: Team) => tankTraits({ kind: TankKind.heavy, make });
+  const medium = (make: Team) => tankTraits({ kind: TankKind.medium, make });
+
+  it("have the strengths and weaknesses that they had", () => {
+    for (const other of [Team.allies, Team.comintern] as const) {
+      expect(heavy(Team.axis).armour.front).toBeLessThan(heavy(other).armour.front);
+      expect(heavy(Team.axis).health).toBeGreaterThan(heavy(other).health);
+      expect(heavy(Team.axis).speed).toBeLessThan(heavy(other).speed);
+      expect(heavy(Team.axis).replacementTicks).toBeGreaterThan(heavy(other).replacementTicks);
+    }
+    expect(medium(Team.comintern).speed).toBeGreaterThan(medium(Team.allies).speed);
+    expect(medium(Team.allies).turretRate).toBeGreaterThan(medium(Team.axis).turretRate);
+    expect(medium(Team.comintern).gunReach.down).toBeGreaterThan(medium(Team.allies).gunReach.down);
+  });
+
+  it.each(TANKS)("fire from beyond their own hull ($make, $kind)", (type) => {
+    const { ring, gun, hull } = tankBuild(type);
+    expect(ring[2] + gun.ahead + gun.length).toBeGreaterThan(hull.to[2] * 0.9);
+    expect(ring[1]).toBeCloseTo(hull.to[1], 5);
+  });
+});
+
 describe("driving through the village", () => {
   it("goes through hedges but not through trees", () => {
     const ends = [Material.foliage, Material.wood].map((material) => {
@@ -260,13 +289,15 @@ describe("driving through the village", () => {
     }
   });
 
-  it.each(teamsOf(stage.map))("starts with room for a tank of each kind of team %d", (team) => {
-    const sites = tankSites(stage).filter((site) => site.team === team);
+  it.each(teamsOf(stage.map))("has room for a tank of each kind where those of team %d come", (team) => {
+    const sites = tankSites(stage).filter((site) => site.make === team);
     expect(sites.map(({ kind }) => kind)).toEqual(TANK_KINDS);
-    for (const { kind, place, yaw } of sites) {
-      const parked = parkedTank(place, yaw, kind);
+    for (const site of sites) {
+      const { place, yaw } = site;
+      const parked = parkedTank(place, yaw, site);
       expect(last(drive(village, parked, 60, () => NO_ORDERS)).place).toEqual(place);
-      expect(last(drive(village, parked, 120, () => FORWARD)).speed).toBeGreaterThan(TANK_TRAITS[kind].speed * 0.8);
+      const speeds = drive(village, parked, 180, () => FORWARD).map(({ speed }) => speed);
+      expect(Math.max(...speeds)).toBeGreaterThan(tankTraits(site).speed * 0.8);
     }
   });
 

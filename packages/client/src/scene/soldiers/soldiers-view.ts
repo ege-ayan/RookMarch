@@ -3,7 +3,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
-import { Group, InstancedMesh, type Matrix4, type ShaderMaterial } from "three";
+import { Group, InstancedMesh, MathUtils, type Matrix4, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
@@ -24,9 +24,10 @@ const SPRINT_SPEED = 5.5;
 /** How quickly the swing follows a change of speed: this share is left after a second. */
 const EASING_LEFT_PER_SECOND = 1e-4;
 const FALL_SECONDS = 0.45;
-const BLOW_SECONDS = 0.35;
+const BLOW_SECONDS = 0.55;
+const LOAD_SECONDS = 0.2;
 
-const AT_REST: Motion = { stride: 0, effort: 0, sprint: 0, fall: 0, blow: 0 };
+const AT_REST: Motion = { stride: 0, effort: 0, sprint: 0, fall: 0, blow: 1, load: 0, loading: 0 };
 
 /** Draws all soldiers, each kind of body part of a team in one call. */
 export class SoldiersView {
@@ -48,11 +49,11 @@ export class SoldiersView {
     this.group.add(...TEAMS.map((team) => this.#squads[team].group), this.#armoury.group);
   }
 
-  /** Lets a soldier strike with the blade in their hands. */
+  /** Lets a soldier strike with what is in their hands. */
   strike(id: number): void {
     const seen = this.#seen.get(id);
     if (seen !== undefined) {
-      this.#seen.set(id, { ...seen, motion: { ...seen.motion, blow: 1 } });
+      this.#seen.set(id, { ...seen, motion: { ...seen.motion, blow: 0 } });
     }
   }
 
@@ -173,7 +174,12 @@ class Armoury {
   }
 }
 
-function nextMotion(motion: Motion, from: Position, { feet, isAlive }: PlayerPose, seconds: number): Motion {
+function nextMotion(
+  motion: Motion,
+  from: Position,
+  { feet, isAlive, isReloading }: PlayerPose,
+  seconds: number,
+): Motion {
   if (seconds <= 0) {
     return motion;
   }
@@ -187,6 +193,8 @@ function nextMotion(motion: Motion, from: Position, { feet, isAlive }: PlayerPos
     effort: motion.effort + (effort - motion.effort) * eased,
     sprint: motion.sprint + (sprint - motion.sprint) * eased,
     fall: isAlive ? 0 : Math.min(1, motion.fall + seconds / FALL_SECONDS),
-    blow: Math.max(0, motion.blow - seconds / BLOW_SECONDS),
+    blow: Math.min(1, motion.blow + seconds / BLOW_SECONDS),
+    load: MathUtils.clamp(motion.load + ((isReloading ? 1 : -1) * seconds) / LOAD_SECONDS, 0, 1),
+    loading: isReloading ? motion.loading + seconds : 0,
   };
 }

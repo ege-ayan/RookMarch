@@ -29,7 +29,7 @@ Last updated: 27 December 2026
    - **Quick play:** joins a public room with a free slot, or opens a new one.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
-3. They pick a class (2.4) and join the fight at the base. While they wait to come back they can choose a vehicle that stands at the base, by its number, and start in its seat.
+3. They pick a class (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has its number key, a picture, its strengths, and how many there are or how long until the next. Whoever does not choose goes on foot after 12 seconds.
 4. The first team to 150 points wins, or the leading team after 15 minutes. At 150 points each the fight goes on until one team leads; after 15 minutes equal points are a draw.
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
@@ -47,9 +47,13 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 
 **On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings. Alt+Enter or the settings fill the whole screen.
 
+**On the map:** a corner of the screen shows the surroundings, and M the whole map; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons.
+
+**Kills** are reported at the top right: who, with what, whom. Every weapon and vehicle has its own icon, and so has every way to die: a head shot, a blade, the butt of a weapon, an explosion, fire, a crash, a fall, being run over. The icons are pixel art made in code (`packages/client/src/icons`).
+
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
-**Respawn:** 5 seconds, in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+**Respawn:** 5 seconds, with the same choice as at the start. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 ### 2.2 Matchups and maps
 
@@ -69,7 +73,7 @@ These maps cover every pairing of the three factions. Another one, Crossroads, i
 - **Ground area:** 512 x 320 m on every map, full voxels, destructible. The fight on foot takes place in the middle of it, tanks start 160 m and aircraft 230 m from there.
 - **Air area:** 150 m beyond the ground area on every side and 140 m high. The land around the ground area is made of columns 4 m wide, drawn as far as the haze lets anyone see, and indestructible. Only aircraft get there: the ground area ends in an invisible wall, and an aircraft that flies too far turns back by itself.
 
-Aircraft fly at 27-86 m/s and turn at about 60°/s, so dogfights fit. An aircraft waits at the base like a tank. Whoever gets in starts in the air above it; v1 has no take-off or landing.
+Aircraft fly at 27-86 m/s and turn at about 60°/s, so dogfights fit. Whoever comes in one starts in the air above their base; v1 has no take-off or landing.
 
 ### 2.4 Classes
 
@@ -88,6 +92,8 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
 - **MG 42:** steady only for someone who aims and crouches.
 - **Blades:** the spade kills with two blows and the knife with one from up close; neither needs ammunition.
+- **Striking (V):** a blow with the butt of whatever is in the hands, or with the blade itself. A heavy rifle hits harder and takes longer: 62 damage in 0.8 s for a Garand, 40 in 0.6 s for an MP 40, 34 in 0.5 s for a Luger, 90 in 1.2 s for the PTRS-41. It lands a third of the way through, works on the run, and breaks off a reload. Bots strike whoever is within reach.
+- **Reloading** shows a bar with the seconds left, and a ring that fills around the mark for the guns of tanks and aircraft. Every weapon is loaded the way it was: clips, loose rounds, magazines, drums, belts, shells, rockets.
 - **Ammo box:** stands for 90 seconds and serves its team 10 times with rockets and grenades. Bullets never run out.
 - **Sandbags (F):** Support puts up 2 walls per life, 1.5 m wide and 1 m high: whoever crouches behind one shoots over it. Explosions break them. Nobody builds where vehicles and soldiers start.
 - **Smoke:** hides for 14 seconds, from bots too.
@@ -131,26 +137,49 @@ The PTRS-41 is a rifle, not a launcher: 15 rounds that arrive at once, each wort
 
 ### 2.6 Vehicles
 
-Every kind has a use and a counter.
+Every kind has a use and a counter, and every nation builds it in its own way.
 
-| Kind | Allies | Axis | Comintern | Health | Good for | Beaten by | Back after |
+- **American** tanks aim and load quickly, and there is soon another one. Aircraft are fast and stay up the longest.
+- **German** tanks have the best guns and the thickest plates, but crawl, turn their turrets slowly and are missed for long. Aircraft strike hard, but have to go home soon.
+- **Soviet** tanks are fast and well sloped, but their guns hardly look down and load slowly. Aircraft turn the tightest and are made for a fight low over the ground.
+
+| Tank | Health | Rocket from the front | Speed | Turret | Reload | Shell: front, side, rear | Back after |
 |---|---|---|---|---|---|---|---|
-| Medium tank | Sherman | Panzer IV | T-34 | 1000 | Everything, best at nothing | Rockets, heavy tanks, bombs | 90 s |
-| Heavy tank | Pershing | Tiger | IS-2 | 1600 | Holding a place against tanks | Rockets from behind, dive bombers | 150 s |
-| Flak tank | Skink | Wirbelwind | ZSU-37 | 650 | Aircraft and people | Any other tank | 90 s |
-| Fighter | P-51 Mustang | Bf 109 | Yak-9 | 400 | Strafing, 2 bombs | Interceptors, flak | 60 s |
-| Interceptor | P-38 Lightning | Fw 190 | La-5 | 360 | Hunting aircraft: cannons, no bombs | Flak, being outnumbered | 60 s |
-| Dive bomber | SBD Dauntless | Ju 87 Stuka | Il-2 | 520 | One heavy bomb that breaks any tank from above | Interceptors, flak | 60 s |
+| Sherman | 1000 | 350 | 8.8 m/s | 92°/s | 3.2 s | 240, 340, 480 | 55 s |
+| Panzer IV | 960 | 298 | 8 m/s | 52°/s | 4.2 s | 295, 400, 560 | 90 s |
+| T-34 | 980 | 315 | 10.6 m/s | 63°/s | 4.7 s | 285, 385, 545 | 60 s |
+| Pershing | 1450 | 308 | 7.4 m/s | 57°/s | 5 s | 380, 520, 760 | 110 s |
+| Tiger | 1600 | 252 | 5.6 m/s | 29°/s | 6 s | 430, 590, 860 | 170 s |
+| IS-2 | 1500 | 259 | 6.8 m/s | 38°/s | 9.5 s | 560, 760, 1000 | 140 s |
+| Skink, 4 x 20 mm | 820 | 350 | 8.8 m/s | 120°/s | 4 s | 120 rounds, 10 a second | 75 s |
+| Wirbelwind, 4 x 20 mm | 680 | 315 | 8 m/s | 97°/s | 4.5 s | 80 rounds, 15 a second | 90 s |
+| ZSU-37 | 540 | 350 | 10.2 m/s | 103°/s | 3 s | 30 heavy rounds, 3 a second | 60 s |
 
-On Crossroads each team has one of every kind, 2 flak guns and one machine-gun nest. In Sainte-Aurore it has no interceptor, but three nests.
+Medium tanks can do everything, heavy ones hold a place against tanks, and flak tanks are for aircraft and people. Rockets from behind and dive bombers beat them all.
+
+| Aircraft | Health | Full speed | Turning | Fuel | Guns: damage to aircraft each second | Bombs | Back after |
+|---|---|---|---|---|---|---|---|
+| Mustang | 390 | 66 m/s | 1 | 220 s | 240 | 2 x 500 lb | 55 s |
+| Messerschmitt | 360 | 63 m/s | 1.08 | 105 s | 253 | 1 x 250 kg | 60 s |
+| Yak-9 | 330 | 60 m/s | 1.24 | 130 s | 228 | 2 x 100 kg | 50 s |
+| Lightning | 480 | 72 m/s | 0.92 | 260 s | 285 | - | 65 s |
+| Focke-Wulf | 410 | 71 m/s | 1 | 150 s | 360 | - | 65 s |
+| La-5 | 370 | 68 m/s | 1.16 | 120 s | 291 | - | 55 s |
+| Dauntless | 480 | 52 m/s | 1.04 | 190 s | 168 | 1 x 1000 lb | 60 s |
+| Stuka | 440 | 47 m/s | 0.98 | 120 s | 120 | 1 x 500 kg, breaks any tank | 65 s |
+| Il-2 | 780 | 50 m/s | 0.84 | 120 s | 257 | 4 x 100 kg | 60 s |
+
+Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tanks from above. The numbers are in `vehicles/tank-traits.ts`, `vehicles/plane-traits.ts` and the arms beside them.
+
+**No vehicle stands about.** A map says what each team has and where it arrives, and it is there once somebody comes in it. A lost one can be chosen again after the time in the table.
 
 **Tanks**
 - **Seats:** seat 1 drives and fires the main gun, seat 2 uses the machine gun on top. Playable alone: E gets in and out, 1 and 2 change seats.
-- **Whose it is:** a tank at its base belongs to its team. One that was taken out and left belongs to whoever gets in first, enemies too. After 60 seconds alone it goes back to its base.
+- **Whose it is:** a tank belongs to whoever is in it. One that is left behind can be taken by the first to get in, enemies too. After 60 seconds alone it is gone, and its team can choose it again.
 - **Blowing it up:** holding E on the way out sets a charge that goes off 5 seconds later.
 - **Driving:** the driver sees the tank from behind and looks through the gun sight with the right mouse button. The turret follows the view at its own pace, and a round mark shows where the shell would land. Tanks climb one block, push through leaves and crush enemies.
 - **Against people:** the driver is safe inside, and the whole crew dies when the tank is destroyed. The gunner looks out of the hatch and can be shot, but explosions do not reach them there.
-- **Armour:** a rocket does 350 from the front, 500 from the side and 700 from the rear, the shell of a medium tank 250, 350 and 500, and that of a heavy one 400, 540 and 800. Bullets do nothing.
+- **Armour:** a rocket does 350 from the front, 500 from the side and 700 from the rear, before the plates of the tank take their share. Bullets do nothing.
 - **Tracers:** every second round of a flak tank is neon green.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds.
@@ -161,7 +190,7 @@ On Crossroads each team has one of every kind, 2 flak guns and one machine-gun n
 - **Nothing keeps an aircraft from the ground.** Strafing, diving and ramming are up to the pilot, who is told "Pull up!" when it gets close. A dive gains speed and a climb costs it.
 - **Ramming:** an aircraft that hits something goes off like a bomb. That destroys any tank but a heavy one, and the pilot dies with it.
 - **Collisions:** aircraft that touch each other are both lost.
-- **Fuel:** 130 seconds for a fighter, 220 for an interceptor, 110 for a dive bomber. An aircraft without fuel can only glide.
+- **Fuel:** an aircraft without it can only glide.
 - **Service:** flying low over their own base fills the tanks within 4 seconds and mends the aircraft within 12. There is no landing.
 - **Bailing out:** E leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
 - **Shot down:** whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. Small arms do a little and a tank shell destroys it.
@@ -179,7 +208,7 @@ After v1: jeeps, half-tracks, the United Kingdom, Italy and Japan.
 
 ### 2.7 Symbols
 
-No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the red star for the USSR and the white star for the USA are recognisable enough. The swastika is a legal risk in Germany and a problem on game platforms. The server refuses foul names and asks for another one: long words are found anywhere in a name, short ones only as words of their own, so that Scunthorpe and Sikorsky may play. The list is in `packages/server/src/match/bad-words.ts` and covers English and Turkish well, German and Russian barely. There is no chat.
+No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the red star for the USSR and the white star for the USA are recognisable enough. Each side wears its own everywhere: in the lobby, on the map, in the standings and on its vehicles. The swastika is a legal risk in Germany and a problem on game platforms. The server refuses foul names and asks for another one: long words are found anywhere in a name, short ones only as words of their own, so that Scunthorpe and Sikorsky may play. The list is in `packages/server/src/match/bad-words.ts` and covers English and Turkish well, German and Russian barely. There is no chat.
 
 ### 2.8 Moving about
 
@@ -197,8 +226,11 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 - **Colour:** a limited palette per map, light dithering, 16x16 block textures.
 - **Light:** one directional sun, ambient occlusion baked into block corners, distance fog.
 - **Voxel sizes:** world 0.5 m, vehicles 0.1 m, characters 0.06 m, held weapons 0.02 m.
-- **Animation:** no skeletons. Head, torso, arms and legs are separate rigid parts moved by code.
-- **Telling teams apart:** uniform colour and silhouette. Names show above friendly players.
+- **Animation:** no skeletons. Head, torso, arms and legs are separate rigid parts moved by code. Weapons have parts of their own, such as a magazine and a bolt.
+- **Hands:** a movement is a list of places, each with its share of the time. Both arms reach from the shoulder to wherever the hands are, with a bend at the elbow, so an arm never comes loose from the body.
+- **Telling teams apart:** uniform colour and silhouette: olive jackets and round helmets for the Americans, field grey for the Germans, long tan coats and grey fur hats for the Soviets.
+- **Telling vehicles apart:** each one is built after its original and known at first glance by its outline: the tall round Sherman, the flat box of the Tiger, the sloped T-34, the twin booms of the Lightning, the bent wings of the Stuka.
+- **Names** show above friendly players.
 
 ## 4. Technical architecture
 
@@ -271,7 +303,7 @@ Example: in a brick wall a rocket opens a hole of 1 m radius and a tank shell on
 - **Late joiners:** receive only what the damaged chunks have lost. After 400 explosions that is about 30 KB.
 - **Floating pieces:** after an explosion a search runs from the blocks around the hole. Pieces no longer connected to the ground are removed, and their rubble falls as a visual effect that hurts nobody.
 - **Craters:** at most 1.5 m deep, so the map stays playable, and they slope by one block every two blocks, so that tanks and people get out again in any direction.
-- **What stands on broken ground:** parked planes and flak guns sink with it. Tanks and people fall by themselves.
+- **What stands on broken ground:** flak guns sink with it. Tanks and people fall by themselves.
 - **Repair:** nothing is repaired during a match. A new match starts with a whole map: the server repairs its world and tells the clients to do the same.
 
 ### 4.5 Network model

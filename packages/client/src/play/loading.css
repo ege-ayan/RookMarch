@@ -1,0 +1,60 @@
+/* How far the weapon in the hands is loaded, and how many seconds are left. */
+.loading-bar {
+  position: fixed;
+  top: calc(50% + 58px);
+  left: 50%;
+  width: 168px;
+  height: 12px;
+  translate: -50%;
+  border: 2px solid rgb(0 0 0 / 0.75);
+  background:
+    linear-gradient(var(--signal), var(--signal)) left / calc(var(--loaded) * 100%) 100% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 19px, rgb(0 0 0 / 0.35) 19px 21px),
+    rgb(20 22 16 / 0.62);
+  outline: 1px solid rgb(255 255 255 / 0.3);
+  pointer-events: none;
+}
+
+.loading-bar::before,
+.loading-bar::after {
+  position: absolute;
+  top: 100%;
+  margin-top: 4px;
+  color: var(--paper);
+  font-size: 0.95rem;
+  line-height: 1;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.7);
+}
+
+.loading-bar::before {
+  left: 0;
+  content: "Reloading";
+}
+
+.loading-bar::after {
+  right: 0;
+  content: attr(data-left) " s";
+}
+
+/* Where the gun of a tank points while its turret still turns, or the nose of an aircraft. */
+.gun-mark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  outline: 1px solid rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+/* The ring closes while the gun is loaded. */
+.gun-mark.loading {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: conic-gradient(var(--signal) calc(var(--loaded) * 1turn), rgb(20 22 16 / 0.55) 0);
+  mask: radial-gradient(circle, transparent 15px, #000 16px);
+}

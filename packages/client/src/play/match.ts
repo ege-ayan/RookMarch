@@ -14,7 +14,7 @@ import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookm
 import { type Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
-import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
+import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -101,6 +101,9 @@ export class Match {
   /** How those shots end. */
   #comingEndings: (Ending & { tick: number })[] = [];
   #standings: Standings | null = null;
+  #stocks: readonly Stock[] = [];
+  /** Whether the player has been in the battle since it began for them. */
+  #hasLived = false;
   readonly #ruins: Ruins;
 
   constructor(
@@ -129,6 +132,7 @@ export class Match {
         events.mapEntered(map);
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, playerId, { feet, outfit });
+        this.#hasLived = false;
         events.spawned(yaw);
         this.#update({ lineup: { mode, map, playerId, players: [] } });
       },
@@ -140,11 +144,12 @@ export class Match {
       },
       snapshotArrived: ({ tick, lastCommand, self, others, vehicles, crates, ...condition }) => {
         if (this.#player !== null) {
-          this.#player.hulls = hullsAsSent(vehicles);
+          this.#player.hulls = hullsAsSent(vehicles.tanks);
           this.#player.reconcile(lastCommand, self);
         }
         this.#vehicles = vehicles;
         this.#condition = condition;
+        this.#hasLived ||= condition.respawnTicks === 0;
         this.#others.heard(tick, { ...vehicles, poses: others, crates }, performance.now());
       },
       othersFired: (shot) => {
@@ -183,6 +188,9 @@ export class Match {
         this.#night = state;
         events.nightChanged(state, before);
       },
+      stockChanged: (stocks) => {
+        this.#stocks = stocks;
+      },
       nextMapKnown: events.nextMapKnown,
       restarted: (map) => {
         events.restarted();
@@ -193,6 +201,7 @@ export class Match {
         // What was still to be shown belongs to the last match.
         this.#comingShots = [];
         this.#comingEndings = [];
+        this.#hasLived = false;
       },
       closed: events.closed,
     });
@@ -284,7 +293,7 @@ export class Match {
       };
     }
     if (ride?.seat === Seat.pilot) {
-      const flown = { ...this.#player?.plane(), isParked: false };
+      const flown = this.#player?.plane();
       return {
         ...scenery,
         planes: scenery.planes.map((plane) => (plane.id === ride.planeId ? { ...plane, ...flown } : plane)),
@@ -308,6 +317,21 @@ export class Match {
   /** All vehicles by the newest word of the server. */
   get vehicles(): VehiclePoses {
     return this.#vehicles;
+  }
+
+  /** What the player's team has of its vehicles. */
+  get stocks(): readonly Stock[] {
+    return this.#stocks;
+  }
+
+  /** Whether the result is shown, until the next match begins. */
+  get isOver(): boolean {
+    return this.#standings?.isOver === true;
+  }
+
+  /** Whether the player still has to choose how to begin. */
+  get isBeginning(): boolean {
+    return !this.#hasLived;
   }
 
   /** Asks for something in a store. What comes of it shows in the next snapshot. */
@@ -341,6 +365,7 @@ export class Match {
     this.#night = null;
     this.#standings = null;
     this.#vehicles = NO_VEHICLES;
+    this.#stocks = [];
     this.#others = new Others();
     this.#horde.forget();
     this.#comingShots = [];

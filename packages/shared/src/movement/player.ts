@@ -37,6 +37,8 @@ export type PlayerInput = {
   reload: boolean;
   /** Pulls out a grenade, and throws it once this is false again. */
   grenade: boolean;
+  /** Strikes with whatever is in the hands. */
+  melee: boolean;
   /** Gets into a vehicle or out of it. */
   use: boolean;
   /** Puts up a wall of sandbags. */

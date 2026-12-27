@@ -15,7 +15,7 @@ import type { ByteWriter } from "./byte-writer.ts";
 import { readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 102;
+export const MOST_ACTOR_BYTES = 104;
 
 const Flag = {
   grounded: 1,
@@ -127,6 +127,7 @@ function writeSoldier(
     .uint8(arms.drawTicks)
     .uint8(arms.thrownLeft)
     .uint8(arms.throwTicks)
+    .uint8(arms.blowTicks)
     .uint8(arms.raiseTicks)
     .uint8(arms.unrest);
   writeFirearm(writer, arms.first);
@@ -158,6 +159,7 @@ function readSoldier(reader: ByteReader): Soldier {
       drawTicks: reader.uint8(),
       thrownLeft: reader.uint8(),
       throwTicks: reader.uint8(),
+      blowTicks: reader.uint8(),
       raiseTicks: reader.uint8(),
       unrest: reader.uint8(),
       first: readFirearm(reader),
@@ -169,7 +171,7 @@ function readSoldier(reader: ByteReader): Soldier {
 }
 
 function writeTank(writer: ByteWriter, tank: TankState): void {
-  writer.uint8(tank.kind);
+  writer.uint8(tank.kind).uint8(tank.make);
   writeExact(writer, tank.place);
   for (const value of [tank.yaw, tank.pitch, tank.roll, tank.speed, tank.turn, tank.fall]) {
     writer.float32(value);
@@ -184,6 +186,7 @@ function writeTank(writer: ByteWriter, tank: TankState): void {
 function readTank(reader: ByteReader): TankState {
   return {
     kind: readMember(reader, TANK_KINDS),
+    make: readMember(reader, TEAMS),
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),
@@ -199,7 +202,7 @@ function readTank(reader: ByteReader): TankState {
 }
 
 function writePlane(writer: ByteWriter, plane: PlaneState): void {
-  writer.uint8(plane.kind).uint16(plane.fuel);
+  writer.uint8(plane.kind).uint8(plane.make).uint16(plane.fuel);
   writeExact(writer, plane.place);
   for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb]) {
     writer.float32(value);
@@ -211,6 +214,7 @@ function writePlane(writer: ByteWriter, plane: PlaneState): void {
 function readPlane(reader: ByteReader): PlaneState {
   return {
     kind: readMember(reader, PLANE_KINDS),
+    make: readMember(reader, TEAMS),
     fuel: reader.uint16(),
     place: readExact(reader),
     yaw: reader.float32(),

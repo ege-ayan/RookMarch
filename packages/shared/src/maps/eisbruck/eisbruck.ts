@@ -14,7 +14,7 @@ import { ground } from "./lie-of-the-land.ts";
 import { buildRiver, freezeRiver } from "./river.ts";
 import { buildTown } from "./town.ts";
 
-const { east, south, west } = Heading;
+const { east, west } = Heading;
 
 const NESTS: readonly Nest[] = [
   { kind: GunKind.flak, team: Team.allies, at: [138, 128], yaw: east, open: [-1, 0] },
@@ -288,9 +288,6 @@ const TANKS = {
   ],
 } as const;
 
-/** From when on somebody has got the engine of the tank on the island to start, in seconds. */
-const THAWED_SECONDS = 75;
-
 /** A town on the Elbe in a winter after the war, with the river frozen between two armies that were allies. */
 export const EISBRUCK: GameMap = {
   id: MapId.eisbruck,
@@ -302,19 +299,16 @@ export const EISBRUCK: GameMap = {
   ],
   ground,
   build,
-  tanks: [
-    ...standsOf(Team.allies, east, TANKS.west),
-    ...standsOf(Team.comintern, west, TANKS.east),
-    // Left behind by those who lost the war. It belongs to whoever climbs in first.
-    { kind: TankKind.heavy, make: Team.axis, team: null, at: [256, 143], yaw: south, comesAfter: THAWED_SECONDS },
-  ],
+  tanks: [...standsOf(Team.allies, east, TANKS.west), ...standsOf(Team.comintern, west, TANKS.east)],
   planes: [
     ...standsOf(Team.allies, east, [
       [PlaneKind.fighter, 26, 140],
+      [PlaneKind.interceptor, 26, 160],
       [PlaneKind.diveBomber, 26, 180],
     ]),
     ...standsOf(Team.comintern, west, [
       [PlaneKind.fighter, 486, 180],
+      [PlaneKind.interceptor, 486, 160],
       [PlaneKind.diveBomber, 486, 140],
     ]),
   ],

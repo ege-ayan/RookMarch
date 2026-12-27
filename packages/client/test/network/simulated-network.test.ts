@@ -1,14 +1,14 @@
 import { Arena } from "@rookmarch/server/match/arena";
 import { Room } from "@rookmarch/server/match/room";
 import { Kit } from "@rookmarch/shared/combat/kits";
-import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
+import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
-import { buildStage, planeSites, tankSites } from "@rookmarch/shared/maps/stage";
-import type { Position } from "@rookmarch/shared/movement/collision";
+import { buildStage } from "@rookmarch/shared/maps/stage";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
+  encodeArrival,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -17,7 +17,10 @@ import {
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { Mode } from "@rookmarch/shared/rules";
-import { Seat } from "@rookmarch/shared/vehicles/seats";
+import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
+import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
+import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
@@ -101,10 +104,12 @@ class RemotePlayer {
   };
   #now = 0;
 
-  constructor(conditions: NetworkConditions, seed: number) {
+  /** `arrival` is what they come into the battle in. */
+  constructor(conditions: NetworkConditions, seed: number, arrival: Arrival = null) {
     this.#up = new Wire(conditions, seed);
     this.#down = new Wire(conditions, seed + 1);
     this.#up.send(encodeHello("Ege", Kit.rifleman), 0);
+    this.#up.send(encodeArrival(arrival), 0);
   }
 
   deliverTo(room: Room, now: number): void {
@@ -129,7 +134,7 @@ class RemotePlayer {
         this.local = new LocalPlayer(this.world, message.playerId, { feet: message.feet, outfit: message.outfit });
       } else if (message.type === ServerMessageType.snapshot) {
         if (this.local !== null) {
-          this.local.hulls = hullsAsSent(message.vehicles);
+          this.local.hulls = hullsAsSent(message.vehicles.tanks);
           this.local.reconcile(message.lastCommand, message.self);
         }
         this.others.heard(message.tick, { ...message.vehicles, poses: message.others, crates: message.crates }, now);
@@ -207,17 +212,14 @@ function restless(now: number): PlayerInput {
     reload: seconds % 17 < 0.1,
     use: false,
     grenade: seconds % 9 < 0.4,
+    melee: seconds % 8 < 0.1,
     build: seconds % 6 < 0.1,
     slot: seconds % 23 < 0.1 ? Slot.second : Slot.first,
   };
 }
 
-/** Walks from the first allied start to the nearest tank, gets in, and then drives about without rest. */
-function driver(player: RemotePlayer, now: number): PlayerInput {
-  const { actor } = player.local ?? { actor: null };
-  if (actor?.ride === null) {
-    return onTheWayTo([tankPlace[0], tankPlace[1], tankPlace[2] + 2], actor.soldier.body.feet, now);
-  }
+/** Drives about without rest. */
+function driver(now: number): PlayerInput {
   const seconds = now / 1000;
   return {
     ...still,
@@ -229,14 +231,11 @@ function driver(player: RemotePlayer, now: number): PlayerInput {
   };
 }
 
-/** Runs to the parked aircraft, takes off, and then throws it about high up, shooting and bombing. */
+/** Throws an aircraft about high up, shooting and bombing. */
 function pilot(player: RemotePlayer, now: number): PlayerInput {
   const { actor } = player.local ?? { actor: null };
-  if (actor?.ride === null) {
-    return onTheWayTo(planePlace, actor.soldier.body.feet, now);
-  }
   const seconds = now / 1000;
-  const isLow = actor?.ride.seat === Seat.pilot && actor.ride.plane.place[1] < 91;
+  const isLow = actor?.ride?.seat === Seat.pilot && actor.ride.plane.place[1] < 91;
   return {
     ...still,
     forward: Math.round(Math.sin(seconds * 0.4)),
@@ -246,16 +245,6 @@ function pilot(player: RemotePlayer, now: number): PlayerInput {
     jump: seconds % 6 < 0.5,
   };
 }
-
-/** Gets into whatever stands there, and into nothing on the way. */
-function onTheWayTo(to: Position, feet: Position, now: number): PlayerInput {
-  const yaw = Math.atan2(feet[0] - to[0], feet[2] - to[2]);
-  const isNear = Math.hypot(feet[0] - to[0], feet[2] - to[2]) < 2.5;
-  return { ...still, yaw, forward: 1, use: isNear && now % 500 < 100 };
-}
-
-const [planePlace = [0, 0, 0]] = planeSites(stage).map(({ place }) => place);
-const [tankPlace = [0, 0, 0]] = tankSites(stage).map(({ place }) => place);
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 
@@ -321,12 +310,12 @@ describe("a match over a bad network", () => {
 
   it.each([11, 501, 9001])("drives a tank smoothly at 150 ms and 2%% loss (losses %d)", (seed) => {
     const conditions = { lag: 150, loss: 0.02 };
-    const crew = new RemotePlayer(conditions, seed);
+    const crew = new RemotePlayer(conditions, seed, { type: VehicleKind.tank, kind: TankKind.medium });
     const watcher = new RemotePlayer(conditions, seed + 66);
     const own = new Motion();
     const seen = new Motion();
     playMinute([crew, watcher], (now) => {
-      crew.frame(now, driver(crew, now));
+      crew.frame(now, driver(now));
       watcher.frame(now, still);
       own.add(crew.local?.tank()?.place ?? null);
       seen.add(watcher.others.at(now).tanks[0]?.place ?? null);
@@ -342,7 +331,7 @@ describe("a match over a bad network", () => {
 
   it.each([11, 501, 9001])("flies smoothly at 150 ms and 2%% loss (losses %d)", (seed) => {
     const conditions = { lag: 150, loss: 0.02 };
-    const flyer = new RemotePlayer(conditions, seed);
+    const flyer = new RemotePlayer(conditions, seed, { type: VehicleKind.plane, kind: PlaneKind.fighter });
     const watcher = new RemotePlayer(conditions, seed + 66);
     const own = new Motion();
     const seen = new Motion();
@@ -351,14 +340,15 @@ describe("a match over a bad network", () => {
       watcher.frame(now, still);
       own.add(flyer.local?.plane()?.place ?? null);
       const [plane] = watcher.others.at(now).planes;
-      seen.add(plane?.isParked === false ? plane.place : null);
+      seen.add(plane?.place ?? null);
     });
     expect(flyer.local?.corrections).toBe(0);
     expect(flyer.local?.actor.ride?.seat).toBe(Seat.pilot);
     expect(own.frames).toBeGreaterThan(7000);
     // No aircraft gets faster than 72 m/s.
     expect(own.fastest).toBeLessThan(80);
-    expect(own.frozenFrames).toBe(0);
+    // It hangs there for the one frame before its pilot's first command.
+    expect(own.frozenFrames).toBeLessThanOrEqual(1);
     // Whoever watches sees it skip by a few metres at most when packets are held up.
     expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(9);
   });
@@ -391,7 +381,7 @@ describe("a match over a bad network", () => {
     watchers.push(late);
     pass(1200, rocketeers);
     // In a chunk that the server has damaged too, as it compares no others.
-    shatter(astray.world, [264, 20, 152], BOMB.blast.power);
+    shatter(astray.world, [264, 20, 152], MUSTANG_BOMB.blast.power);
     pass(1500, rocketeers);
     // Until nothing is in the air any more, and every damaged chunk has been compared.
     pass(600 + world.changedChunks.length * 15, []);

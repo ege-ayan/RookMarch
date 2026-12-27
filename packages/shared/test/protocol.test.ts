@@ -48,6 +48,7 @@ import {
   encodeSnapshot,
   encodeSpawn,
   encodeStandings,
+  encodeStock,
   encodeWelcome,
   encodeWreck,
   HitPart,
@@ -60,7 +61,7 @@ import { Mode } from "../src/rules.ts";
 import { leaderOf } from "../src/standings.ts";
 import { Team } from "../src/team.ts";
 import { GunKind } from "../src/vehicles/fixed-gun.ts";
-import { launchedPlane, parkedPlane } from "../src/vehicles/plane.ts";
+import { launchedPlane } from "../src/vehicles/plane.ts";
 import { PlaneKind } from "../src/vehicles/plane-kinds.ts";
 import { Seat, VehicleKind } from "../src/vehicles/seats.ts";
 import { stepTank } from "../src/vehicles/step-tank.ts";
@@ -71,9 +72,8 @@ import { Material } from "../src/world/material.ts";
 import { VoxelWorld } from "../src/world/voxel-world.ts";
 
 const tankPose = {
-  ...parkedTank([93, 14, 121.5], -1.2, TankKind.heavy),
+  ...parkedTank([93, 14, 121.5], -1.2, { kind: TankKind.heavy, make: Team.axis }),
   id: 2,
-  make: Team.axis,
   team: null,
   isFused: true,
   health: 650,
@@ -84,13 +84,11 @@ const tankPose = {
 };
 
 const planePose = {
-  ...launchedPlane(parkedPlane([86, 14, 139], -1.2, PlaneKind.diveBomber)),
+  ...launchedPlane([86, 14, 139], -1.2, { kind: PlaneKind.diveBomber, make: Team.allies }),
   id: 1,
-  make: Team.allies,
   team: Team.allies,
   health: 220,
   pilotId: 5,
-  isParked: false,
 };
 
 const roster = [
@@ -127,6 +125,7 @@ const input: PlayerInput = {
   use: true,
   grenade: true,
   build: true,
+  melee: true,
   slot: Slot.second,
 };
 
@@ -147,6 +146,7 @@ const self: Soldier = {
     drawTicks: 20,
     thrownLeft: 1,
     throwTicks: 22,
+    blowTicks: 31,
     raiseTicks: 9,
     unrest: 60,
     first: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true, spares: null },
@@ -166,6 +166,7 @@ const stance = {
   isAlive: false,
   weapon: Weapon.mg42,
   isParachuting: true,
+  isReloading: true,
   isMarked: true,
   isDown: true,
 };
@@ -181,7 +182,11 @@ describe("messages arrive as they were sent", () => {
       type: ClientMessageType.hello,
       ...hello,
     });
-    for (const arrival of [null, { type: VehicleKind.plane, id: 4 }]) {
+    for (const arrival of [
+      null,
+      { type: VehicleKind.plane, kind: PlaneKind.diveBomber },
+      { type: VehicleKind.tank, kind: TankKind.flak },
+    ] as const) {
       expect(decodeClientMessage(encodeArrival(arrival))).toEqual({ type: ClientMessageType.arrival, arrival });
     }
     expect(decodeClientMessage(encodeLoadout(Kit.sniper))).toEqual({
@@ -252,7 +257,7 @@ describe("messages arrive as they were sent", () => {
     const shot = {
       tick: 77,
       shooterId: 5,
-      weapon: Weapon.cannon,
+      weapon: Weapon.tigerGun,
       from: [10, 15.62, 20] as const,
       yaw: 0,
       pitch: 0,
@@ -263,7 +268,7 @@ describe("messages arrive as they were sent", () => {
       type: ServerMessageType.shot,
       tick: 77,
       shooterId: 5,
-      weapon: Weapon.cannon,
+      weapon: Weapon.tigerGun,
       yaw: 0,
       pitch: 0,
       speed: 46.5,
@@ -271,11 +276,16 @@ describe("messages arrive as they were sent", () => {
     expect(arrived.type === ServerMessageType.shot && arrived.from[1]).toBeCloseTo(15.62, 1);
     const hit = { part: HitPart.armour, isKill: true };
     expect(decodeServerMessage(encodeHit(hit))).toEqual({ type: ServerMessageType.hit, ...hit });
-    const kill = { killerId: 1, victimId: 23, means: KillMeans.crush };
+    const kill = { killerId: 1, victimId: 23, means: KillMeans.crush, weapon: null };
     expect(decodeServerMessage(encodeKill(kill))).toEqual({ type: ServerMessageType.kill, ...kill });
     const vehicle = { type: VehicleKind.plane, kind: PlaneKind.interceptor, make: Team.axis } as const;
-    const wreck = { killerId: 4, vehicleId: 1, vehicle };
+    const wreck = { killerId: 4, vehicleId: 1, vehicle, weapon: Weapon.wirbelwindGuns };
     expect(decodeServerMessage(encodeWreck(wreck))).toEqual({ type: ServerMessageType.wreck, ...wreck });
+    const stocks = [
+      { model: vehicle, ready: 0, total: 1, nextAt: 4_000_000 },
+      { model: { type: VehicleKind.tank, kind: TankKind.heavy, make: Team.axis }, ready: 1, total: 2, nextAt: null },
+    ];
+    expect(decodeServerMessage(encodeStock(stocks))).toEqual({ type: ServerMessageType.stock, stocks });
     expect(decodeServerMessage(encodeHurt([0, 0, 0]))).toMatchObject({ type: ServerMessageType.hurt });
     expect(decodeServerMessage(encodeSpawn(0))).toEqual({ type: ServerMessageType.spawn, yaw: 0 });
   });
@@ -389,14 +399,18 @@ describe("snapshots", () => {
         isFused: true,
       });
       expect(pose?.yaw).toBeCloseTo(tankPose.yaw, 3);
-      expect(pose).toMatchObject(pick(hullsAsSent({ tanks: [tankPose], planes: [] })[0]));
+      expect(pose).toMatchObject(pick(hullsAsSent([tankPose])[0]));
     }
   });
 
   it("carry an aircraft and a fixed gun exactly to whoever works them", () => {
     const gun = { rounds: 12, waitTicks: 5, reloadTicks: 0, isTriggerFree: true, spares: null };
     const rides = [
-      { seat: Seat.pilot, planeId: 1, plane: launchedPlane(parkedPlane([86, 14, 139], 1, PlaneKind.interceptor)) },
+      {
+        seat: Seat.pilot,
+        planeId: 1,
+        plane: launchedPlane([86, 14, 139], 1, { kind: PlaneKind.interceptor, make: Team.allies }),
+      },
       { seat: Seat.gun, gunId: 3, kind: GunKind.machineGun, place: [81, 14, 126], yaw: Math.fround(-1.5), gun },
     ] as const;
     const nest = { id: 3, kind: GunKind.machineGun, make: Team.axis, gunnerId: 9 };
@@ -410,7 +424,7 @@ describe("snapshots", () => {
       expect(snapshot).toMatchObject({ self: actor });
       const { planes, guns: arrived } = snapshot.type === ServerMessageType.snapshot ? snapshot.vehicles : NO_VEHICLES;
       const { kind, make, team } = planePose;
-      expect(planes).toMatchObject([{ id: 1, health: 220, pilotId: 5, isParked: false, kind, make, team }]);
+      expect(planes).toMatchObject([{ id: 1, health: 220, pilotId: 5, kind, make, team }]);
       expect(planes[0]?.place[1]).toBeCloseTo(planePose.place[1], 1);
       expect(arrived).toMatchObject([nest]);
       expect(arrived[0]?.yaw).toBeCloseTo(-1.5, 3);

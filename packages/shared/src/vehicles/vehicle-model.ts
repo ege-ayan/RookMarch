@@ -8,6 +8,10 @@ export type VehicleModel =
   | { type: typeof VehicleKind.tank; kind: TankKind; make: Team }
   | { type: typeof VehicleKind.plane; kind: PlaneKind; make: Team };
 
+export function isSameModel(one: VehicleModel, other: VehicleModel): boolean {
+  return one.type === other.type && one.kind === other.kind && one.make === other.make;
+}
+
 export function tankModel({ kind, make }: { kind: TankKind; make: Team }): VehicleModel {
   return { type: VehicleKind.tank, kind, make };
 }

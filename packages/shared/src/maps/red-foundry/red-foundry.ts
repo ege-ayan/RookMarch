@@ -12,7 +12,7 @@ import { buildCity, growPlants, layLand } from "./city.ts";
 import { buildFactory } from "./factory.ts";
 import { ground } from "./lie-of-the-land.ts";
 
-const { north, east, south, west } = Heading;
+const { north, east, west } = Heading;
 
 const NESTS: readonly Nest[] = [
   { kind: GunKind.flak, team: Team.axis, at: [146, 146], yaw: east, open: [-1, 0] },
@@ -157,9 +157,6 @@ const PROPS: readonly Placed[] = [
   [Prop.drums, 466, 190],
 ];
 
-/** From when on the last tank of the assembly line is ready, in seconds. */
-const READY_SECONDS = 60;
-
 /** Stalingrad: a tank factory that still builds tanks while both armies fight over it. */
 export const RED_FOUNDRY: GameMap = {
   id: MapId.redFoundry,
@@ -172,13 +169,24 @@ export const RED_FOUNDRY: GameMap = {
   ground,
   build,
   tanks: [
-    ...standsOf(Team.axis, east, [[TankKind.medium, 104, 112]]),
-    ...standsOf(Team.comintern, west, [[TankKind.medium, 408, 112]]),
-    { kind: TankKind.medium, make: Team.comintern, team: null, at: [256, 171], yaw: south, comesAfter: READY_SECONDS },
+    ...standsOf(Team.axis, east, [
+      [TankKind.medium, 104, 112],
+      [TankKind.medium, 96, 112],
+    ]),
+    ...standsOf(Team.comintern, west, [
+      [TankKind.medium, 408, 112],
+      [TankKind.medium, 416, 112],
+    ]),
   ],
   planes: [
-    ...standsOf(Team.axis, east, [[PlaneKind.diveBomber, 26, 160]]),
-    ...standsOf(Team.comintern, west, [[PlaneKind.diveBomber, 486, 160]]),
+    ...standsOf(Team.axis, east, [
+      [PlaneKind.fighter, 26, 140],
+      [PlaneKind.diveBomber, 26, 160],
+    ]),
+    ...standsOf(Team.comintern, west, [
+      [PlaneKind.fighter, 486, 180],
+      [PlaneKind.diveBomber, 486, 160],
+    ]),
   ],
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,

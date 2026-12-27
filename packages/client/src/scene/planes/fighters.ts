@@ -1,90 +1,311 @@
+import { bandOn, onWing } from "../solid/bands.ts";
+import { redSideStar, redTopStar, roundSideStar, roundTopStar, sideCross, topCross } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
+import { box, ribs, tube, wing } from "../solid/shapes.ts";
 import {
-  airframe,
   BLACK,
-  blades,
+  canopy,
+  exhausts,
   FRAME,
-  GLASS,
-  GREEN,
-  GREY,
+  fin,
   invasionStripes,
-  OLIVE,
-  onNose,
   type PlaneModel,
-  redSideStar,
-  redWingStar,
-  sideCross,
+  STEEL,
   spinner,
-  WHEELS,
-  wingCross,
-  wingStar,
+  WHITE,
+  YELLOW,
 } from "./plane-parts.ts";
 
-/** The P-51: a bubble canopy, and a scoop for the radiator under its belly. */
+const SILVER = { top: "#b4b9b7", belly: "#979d9c", dark: "#8b9190", nose: "#33589c" } as const;
+
+const MUSTANG_BODY = ribs(
+  [
+    { z: -44, half: 3, y: [-3.2, 3], cut: 1.7 },
+    { z: -36, half: 3.9, y: [-5, 4], cut: 1.8 },
+    { z: -14, half: 4.2, y: [-5.6, 4.6], cut: 1.6 },
+    { z: 4, half: 4.2, y: [-5, 4.8], cut: 1.6 },
+    { z: 22, half: 3.1, y: [-3.2, 4.2], cut: 1.4 },
+    { z: 40, half: 1.5, y: [-1, 3.6], cut: 0.7 },
+    { z: 48, half: 0.6, y: [0.4, 3.2] },
+  ],
+  SILVER.top,
+  SILVER.belly,
+);
+const MUSTANG_WING = wing(
+  [
+    { x: 3, z: [-17, 11], y: -3.8, thick: 2.8 },
+    { x: 13, z: [-11.6, 10.4], y: -3.2, thick: 2.3 },
+    { x: 53, z: [-5, 6], y: -0.6, thick: 1.1 },
+    { x: 55, z: [-3.6, 5.4], y: -0.5, thick: 0.7 },
+  ],
+  SILVER.top,
+  SILVER.belly,
+);
+
+/** The P-51: bare metal, a bubble over the pilot, square wing tips, and a scoop under its belly. */
 export const MUSTANG: PlaneModel = {
   airframe: [
-    ...airframe(OLIVE, 4.6),
-    ...spinner(OLIVE.nose),
-    { from: [-2.8, -8.6, 0], to: [2.8, -5.4, 17], color: OLIVE.belly },
-    { from: [-2.2, -8.2, -0.4], to: [2.2, -5.8, 0], color: BLACK },
-    { from: [-2.8, 5, -7], to: [2.8, 8, 8], color: GLASS },
-    { from: [-2.2, 8, -4], to: [2.2, 9, 5], color: GLASS },
-    { from: [-3, 5, -4.4], to: [3, 8.4, -3.8], color: FRAME },
-    { from: [-2, 4.4, 8], to: [2, 5.4, 26], color: OLIVE.top },
-    ...invasionStripes(),
-    ...wingStar(35, -1.6, -1),
-    ...wingStar(-35, -1.6, -1),
+    MUSTANG_BODY,
+    bandOn(MUSTANG_BODY, [-44, -33], SILVER.nose),
+    ...spinner(-44, 3, SILVER.nose),
+    // Paint without a gleam in front of the pilot.
+    box([-2.4, 4.2, -33], [2.4, 4.75, -9], "#4b4d33"),
+    ribs(
+      [
+        { z: -3, half: 2.6, y: [-9, -5], cut: 0.8 },
+        { z: 8, half: 2.8, y: [-9.2, -4.4], cut: 0.8 },
+        { z: 25, half: 1.6, y: [-4.6, -2.6], cut: 0.4 },
+      ],
+      SILVER.top,
+      SILVER.belly,
+    ),
+    box([-2.2, -8.6, -3.2], [2.2, -5.6, -2.9], BLACK),
+    ...canopy(
+      [
+        { z: -10, half: 1.8, y: [4.2, 4.7] },
+        { z: -5, half: 2.4, y: [4.2, 8], cut: 0.9 },
+        { z: 2, half: 2.6, y: [4.2, 9], cut: 1.2 },
+        { z: 13, half: 1.4, y: [4.2, 5.4], cut: 0.5 },
+      ],
+      [-4.6],
+    ),
+    ...exhausts([-34, -22], 4.2, 1.8),
+    ...mirrored(MUSTANG_WING),
+    ...invasionStripes(MUSTANG_WING, 15, 2.2).flatMap(mirrored),
+    ...invasionStripes(MUSTANG_BODY, 23, 2.2),
+    ...mirrored(
+      wing(
+        [
+          { x: 1, z: [36.6, 47], y: 2.6, thick: 1.2 },
+          { x: 19, z: [40, 46.4], y: 2.6, thick: 0.8 },
+        ],
+        SILVER.top,
+        SILVER.belly,
+      ),
+    ),
+    fin(
+      [
+        { y: 3, z: [27, 49.6] },
+        { y: 5.6, z: [36.6, 50] },
+        { y: 15, z: [41.4, 48.6] },
+      ],
+      SILVER.top,
+    ),
+    fin(
+      [
+        { y: 1, z: [45.4, 50.2] },
+        { y: 15.2, z: [45.6, 48.9] },
+      ],
+      SILVER.nose,
+      1.1,
+    ),
+    ...[29, 31.4, 33.8].flatMap((x) => mirrored(tube([x, -2.1], [-10.4, -7.6], 0.45, BLACK))),
+    ...onWing(MUSTANG_WING, [42, 0], (at) => roundTopStar(at, 4)).flatMap(mirrored),
+    ...roundSideStar([3.5, 0.6, 17.6], 2.4).flatMap(mirrored),
   ],
-  propellers: onNose(16),
-  blades: blades(4, 16),
-  wheels: WHEELS,
+  propellers: [{ at: [0, 0, -45], reach: 17 }],
+  muzzles: [-33.8, -31.4, -29, 29, 31.4, 33.8].map((x) => [x, -2.1, -11]),
 };
 
-/** The Bf 109: narrow, with a small, angular canopy. */
+const LIGHT_GREY = { top: "#76807d", belly: "#aab4b2", dark: "#4c5650" } as const;
+
+const MESSERSCHMITT_BODY = ribs(
+  [
+    { z: -41, half: 2.7, y: [-3, 2.7], cut: 1.4 },
+    { z: -35, half: 3.2, y: [-5, 3.4], cut: 1.2 },
+    { z: -14, half: 3.4, y: [-5, 4], cut: 1 },
+    { z: 4, half: 3.2, y: [-4.4, 4.2], cut: 1 },
+    { z: 24, half: 2.1, y: [-2.4, 3.6], cut: 0.8 },
+    { z: 44, half: 0.7, y: [0, 3] },
+  ],
+  LIGHT_GREY.top,
+  LIGHT_GREY.belly,
+);
+const MESSERSCHMITT_WING = wing(
+  [
+    { x: 2.6, z: [-12.4, 8.6], y: -3.8, thick: 2.2 },
+    { x: 40, z: [-7.6, 4.4], y: -0.2, thick: 1.2 },
+    { x: 46, z: [-5.6, 3], y: 0.3, thick: 0.9 },
+    { x: 49, z: [-2.4, 0.8], y: 0.5, thick: 0.6 },
+  ],
+  LIGHT_GREY.top,
+  LIGHT_GREY.belly,
+);
+
+/** The Bf 109: small and narrow, with a yellow chin, a caged canopy and round wing tips. */
 export const MESSERSCHMITT: PlaneModel = {
   airframe: [
-    ...airframe(GREY, 3.8),
-    ...spinner(GREY.nose),
-    { from: [-3.4, -5.4, -38], to: [3.4, -4.4, -26], color: GREY.nose },
-    { from: [-2.4, 5, -6], to: [2.4, 8, 5], color: GLASS },
-    { from: [-2.6, 5, -2.6], to: [2.6, 8.2, -2], color: FRAME },
-    { from: [-2.6, 5, 1.4], to: [2.6, 8.2, 2], color: FRAME },
-    { from: [-2.4, 8, -4], to: [2.4, 8.3, 5], color: FRAME },
-    { from: [-2.2, 4.4, 5], to: [2.2, 7, 14], color: GREY.top },
-    { from: [-3.9, -4.5, 27], to: [3.9, 4.5, 30], color: GREY.nose },
-    // Dark patches over the light paint.
-    { from: [-16, -1.8, -10], to: [-10, -1.7, 8], color: GREY.dark },
-    { from: [16, -1.8, -10], to: [22, -1.7, 8], color: GREY.dark },
-    ...wingCross(35, -1.6, -1),
-    ...wingCross(-35, -1.6, -1),
-    ...sideCross(3.8, 0.4, 20).flatMap(mirrored),
+    MESSERSCHMITT_BODY,
+    ...spinner(-41, 2.7, BLACK, WHITE),
+    // The cannon looks out of the middle of the spinner.
+    tube([0, 0], [-48.4, -46.8], 0.5, BLACK),
+    ribs(
+      [
+        { z: -40.6, half: 2.8, y: [-3.4, -1.2], cut: 0.8 },
+        { z: -34, half: 3.3, y: [-6, -1.6], cut: 0.8 },
+        { z: -22, half: 3.3, y: [-6, -2], cut: 0.8 },
+        { z: -18, half: 3.2, y: [-5, -2.4], cut: 0.8 },
+      ],
+      YELLOW,
+    ),
+    ...exhausts([-34, -21], 3.6, 0.6),
+    // The bulges over its machine guns, and the intake on the left.
+    ...mirrored(tube([1.6, 3.2], [-26, -16], [0.6, 1.4], LIGHT_GREY.top)),
+    tube([-4.4, 0.6], [-20, -14], 1.1, LIGHT_GREY.dark),
+    ...canopy(
+      [
+        { z: -11, half: 1.7, y: [3.8, 4.1] },
+        { z: -7.6, half: 2.1, y: [3.8, 7.4] },
+        { z: 2.4, half: 2.1, y: [3.8, 7.4] },
+      ],
+      [-7.4, -3.4, 2.2],
+    ),
+    box([-2.2, 7.3, -7.6], [2.2, 7.7, 2.4], FRAME),
+    ribs(
+      [
+        { z: 2.4, half: 2.1, y: [3.4, 7.2], cut: 0.4 },
+        { z: 15, half: 1.5, y: [3, 4.4], cut: 0.4 },
+      ],
+      LIGHT_GREY.dark,
+    ),
+    ...mirrored(MESSERSCHMITT_WING),
+    // Splinters of dark green on its wings.
+    bandOn(MESSERSCHMITT_WING, [10, 17], LIGHT_GREY.dark),
+    ...mirrored(bandOn(MESSERSCHMITT_WING, [38, 44], LIGHT_GREY.dark)),
+    ...mirrored(bandOn(MESSERSCHMITT_WING, [21, 25], LIGHT_GREY.dark)),
+    // A radiator under each wing.
+    ...mirrored(box([8, -6, -2], [16, -4, 6], LIGHT_GREY.belly)),
+    ...mirrored(
+      wing(
+        [
+          { x: 0.8, z: [34, 42], y: 5, thick: 1 },
+          { x: 15, z: [36.6, 41.4], y: 5, thick: 0.7 },
+        ],
+        LIGHT_GREY.top,
+        LIGHT_GREY.belly,
+      ),
+    ),
+    fin(
+      [
+        { y: 2.6, z: [32, 45] },
+        { y: 9, z: [37, 46] },
+        { y: 12, z: [40, 45] },
+      ],
+      LIGHT_GREY.top,
+    ),
+    fin(
+      [
+        { y: 0.6, z: [41.6, 46.4] },
+        { y: 9, z: [42, 46.6] },
+        { y: 12.2, z: [42, 45.2] },
+      ],
+      YELLOW,
+      1.1,
+    ),
+    ...onWing(MESSERSCHMITT_WING, [32, -1], (at) => topCross(at, 4)).flatMap(mirrored),
+    ...sideCross([2.85, 0.6, 14], 2.6, 0).flatMap(mirrored),
+    bandOn(MESSERSCHMITT_BODY, [25, 28], YELLOW),
   ],
-  propellers: onNose(15),
-  blades: blades(2, 15),
-  wheels: WHEELS,
+  propellers: [{ at: [0, 0, -42], reach: 15 }],
+  muzzles: [
+    [0, 0, -49],
+    [-1.6, 4, -28],
+    [0, 0, -49],
+    [1.6, 4, -28],
+  ],
 };
 
-/** The Yak-9: slender, with its radiator under the pilot and a canopy that leaves the back free. */
+const MEADOW = { top: "#6a8a58", belly: "#93b8c8", dark: "#3f5638", nose: "#b5342b" } as const;
+
+const YAK_BODY = ribs(
+  [
+    { z: -40, half: 2.8, y: [-3, 2.8], cut: 1.6 },
+    { z: -34, half: 3.5, y: [-4.6, 3.6], cut: 1.7 },
+    { z: -12, half: 3.8, y: [-5, 4.2], cut: 1.7 },
+    { z: 6, half: 3.6, y: [-4.6, 4.4], cut: 1.7 },
+    { z: 24, half: 2.4, y: [-2.6, 3.8], cut: 1.2 },
+    { z: 42, half: 0.8, y: [0, 3.2], cut: 0.3 },
+  ],
+  MEADOW.top,
+  MEADOW.belly,
+);
+const YAK_WING = wing(
+  [
+    { x: 3, z: [-15, 10.4], y: -4, thick: 2.4 },
+    { x: 36, z: [-7.6, 6], y: -1.6, thick: 1.4 },
+    { x: 45, z: [-4.4, 4.4], y: -1, thick: 1 },
+    { x: 49, z: [-1, 2.4], y: -0.7, thick: 0.6 },
+  ],
+  MEADOW.top,
+  MEADOW.belly,
+);
+
+/** The Yak-9: slender and smooth, green over light blue, with a red nose and its radiator under the pilot. */
 export const YAK_9: PlaneModel = {
   airframe: [
-    ...airframe(GREEN, 4.1),
-    ...spinner(GREEN.nose),
-    { from: [-2, -5.6, -39], to: [2, -4.4, -30], color: GREEN.belly },
-    { from: [-2.6, -7.8, -4], to: [2.6, -5.4, 11], color: GREEN.belly },
-    { from: [-2, -7.4, -4.4], to: [2, -5.8, -4], color: BLACK },
-    { from: [-2.6, 5, -7], to: [2.6, 8.2, 9], color: GLASS },
-    { from: [-2.8, 5, -3.6], to: [2.8, 8.4, -3], color: FRAME },
-    { from: [-2.8, 5, 3.4], to: [2.8, 8.4, 4], color: FRAME },
-    { from: [-2, 4.4, 9], to: [2, 5.6, 24], color: GREEN.top },
-    // The rudder in the colour of its regiment.
-    { from: [-0.8, 0, 44.4], to: [0.8, 14.2, 49.2], color: GREEN.nose },
-    ...mirrored({ from: [11, -1.8, -10.6], to: [18, -1.7, 8.6], color: GREEN.dark }),
-    { from: [-4.2, -1.6, 13], to: [4.2, 4.5, 16], color: GREEN.dark },
-    ...redWingStar(36, -1.6, -1),
-    ...redWingStar(-36, -1.6, -1),
-    ...redSideStar(3.8, 0.6, 21).flatMap(mirrored),
+    YAK_BODY,
+    bandOn(YAK_BODY, [-40, -35], MEADOW.nose),
+    ...spinner(-40, 2.8, MEADOW.nose),
+    bandOn(YAK_BODY, [-24, -15], MEADOW.dark),
+    bandOn(YAK_BODY, [16, 22], MEADOW.dark),
+    ribs(
+      [
+        { z: -5, half: 2.2, y: [-7.6, -4.6], cut: 0.8 },
+        { z: 5, half: 2.4, y: [-7.6, -4], cut: 0.8 },
+        { z: 15, half: 1.6, y: [-4.8, -3], cut: 0.4 },
+      ],
+      MEADOW.belly,
+    ),
+    box([-1.8, -7.2, -5.2], [1.8, -5.2, -4.9], BLACK),
+    ...exhausts([-33, -22], 3.9, 1.4),
+    // Panes all the way back, where the 109 has none.
+    ...canopy(
+      [
+        { z: -10, half: 1.8, y: [3.9, 4.3] },
+        { z: -5, half: 2.3, y: [3.9, 7.8], cut: 0.9 },
+        { z: 4, half: 2.3, y: [3.9, 7.8], cut: 0.9 },
+        { z: 17, half: 1.4, y: [3.6, 4.6], cut: 0.4 },
+      ],
+      [-4.8, 3.8, 8],
+    ),
+    ...mirrored(YAK_WING),
+    ...mirrored(bandOn(YAK_WING, [9, 18], MEADOW.dark)),
+    ...mirrored(bandOn(YAK_WING, [40, 45], MEADOW.dark)),
+    ...mirrored(
+      wing(
+        [
+          { x: 0.8, z: [34, 43], y: 3, thick: 1 },
+          { x: 14, z: [36.4, 42.4], y: 3, thick: 0.8 },
+          { x: 17, z: [38.4, 41.6], y: 3, thick: 0.6 },
+        ],
+        MEADOW.top,
+        MEADOW.belly,
+      ),
+    ),
+    fin(
+      [
+        { y: 3, z: [30, 44.6] },
+        { y: 9, z: [35, 46] },
+        { y: 13, z: [38.6, 45] },
+      ],
+      MEADOW.top,
+    ),
+    fin(
+      [
+        { y: 9, z: [34.9, 46.1] },
+        { y: 13.2, z: [38.4, 45.2] },
+      ],
+      WHITE,
+      1,
+    ),
+    ...onWing(YAK_WING, [29, -0.6], (at) => redTopStar(at, 4)).flatMap(mirrored),
+    ...redSideStar([3.3, 0.6, 12], 2.2).flatMap(mirrored),
+    ...redSideStar([0.55, 6.6, 40.6], 2).flatMap(mirrored),
+    tube([0, 0], [-47.4, -46], 0.5, STEEL),
   ],
-  propellers: onNose(15),
-  blades: blades(4, 15),
-  wheels: WHEELS,
+  propellers: [{ at: [0, 0, -41], reach: 15 }],
+  muzzles: [
+    [0, 0, -48],
+    [-1.4, 4, -27],
+  ],
 };

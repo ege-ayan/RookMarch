@@ -1,36 +1,20 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
-import { HitPart, KillMeans, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
+import { HitPart, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { JSX } from "preact";
 
-import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews } from "./hud-news.ts";
-import {
-  Alarm,
-  type HudArrival,
-  type HudFlight,
-  type HudGear,
-  type HudState,
-  type HudVehicle,
-  type HudWeapon,
-} from "./hud-state.ts";
+import { Icon } from "../icons/icon.tsx";
+import { vehicleOutline } from "../icons/vehicle-outlines.ts";
+import { weaponOutline } from "../icons/weapon-outlines.ts";
+import { DeploymentScreen, Fate } from "./deployment-screen.tsx";
+import type { Kill, RecentNews } from "./hud-news.ts";
+import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
+import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
-import { TEAM_CLASSES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
-
-const DEEDS: Readonly<Record<KillMeans, string>> = {
-  [KillMeans.shot]: "shot",
-  [KillMeans.headshot]: "shot in the head",
-  [KillMeans.blast]: "blew up",
-  [KillMeans.crush]: "ran over",
-  [KillMeans.downed]: "shot down",
-  [KillMeans.crash]: "crashed",
-  [KillMeans.blade]: "cut down",
-  [KillMeans.fall]: "fell too far",
-  [KillMeans.mauled]: "got",
-};
 
 const ALARMS: Readonly<Record<Alarm, string>> = {
   [Alarm.lowFuel]: "Low fuel. Fly low over your airfield to fill up",
@@ -53,43 +37,19 @@ type HudProps = {
 /** Everything drawn over the picture while playing. */
 export function Hud({ state, news, teams, players, playerId, standings }: HudProps): JSX.Element {
   const isOver = standings?.isOver === true;
-  const secondsLeft = state.secondsLeft ?? 0;
-  const isAlive = state.respawnSeconds === null;
   const { night } = state;
   return (
     <>
-      {isAlive && state.isInScope && <div class="scope" />}
-      {news.hit !== null && <div key={`hit ${news.hit.number}`} class={markerClass(news.hit)} />}
-      {news.hurt !== null && (
-        <div key={`hurt ${news.hurt.number}`} class="hurt" style={{ rotate: `${news.hurt.angle}rad` }} />
-      )}
-      <ol class="kills">
-        {news.feed.map((entry) => (
-          <FeedLine key={entry.number} entry={entry} />
-        ))}
-      </ol>
-      {night !== null && !isOver && <NightHud night={night} />}
-      {night !== null && news.points !== null && (
-        <p key={`points ${news.points.number}`} class="earned">
-          +{news.points.amount}
-        </p>
-      )}
-      {night === null && standings !== null && !isOver && (
-        <ScoreBar standings={standings} teams={teams} secondsLeft={secondsLeft} />
-      )}
-      {isAlive && (
+      <Signs state={state} news={news} />
+      <KillFeed feed={news.feed} />
+      {isOver ? null : <Progress state={state} teams={teams} standings={standings} />}
+      {state.respawnSeconds === null && (
         <>
           <Vitals state={state} />
           <Hint state={state} />
         </>
       )}
-      {state.respawnSeconds !== null && !isOver && (
-        <Fallen seconds={night === null ? state.respawnSeconds : null} feed={news.feed} arrivals={state.arrivals} />
-      )}
-      {night !== null && isOver && <NightResult night={night} secondsLeft={secondsLeft} />}
-      {night === null && standings !== null && isOver && (
-        <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />
-      )}
+      {isOver ? <Outcome state={state} standings={standings} /> : <Waiting state={state} news={news} />}
       {standings !== null && (isOver || state.wantsScores) && (
         <Scoreboard
           standings={standings}
@@ -100,6 +60,52 @@ export function Hud({ state, news, teams, players, playerId, standings }: HudPro
       )}
     </>
   );
+}
+
+/** What flashes up around the middle: hits, wounds and money. */
+function Signs({ state, news: { hit, hurt, points } }: Pick<HudProps, "state" | "news">): JSX.Element {
+  return (
+    <>
+      {state.respawnSeconds === null && state.isInScope && <div class="scope" />}
+      {hit !== null && <div key={`hit ${hit.number}`} class={markerClass(hit)} />}
+      {hurt !== null && <div key={`hurt ${hurt.number}`} class="hurt" style={{ rotate: `${hurt.angle}rad` }} />}
+      {state.night !== null && points !== null && (
+        <p key={`points ${points.number}`} class="earned">
+          +{points.amount}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** How the match or the night stands. */
+function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" | "standings">): JSX.Element | null {
+  if (state.night !== null) {
+    return <NightHud night={state.night} />;
+  }
+  return standings === null ? null : (
+    <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
+  );
+}
+
+/** How the match or the night has ended. */
+function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): JSX.Element | null {
+  const secondsLeft = state.secondsLeft ?? 0;
+  if (state.night !== null) {
+    return <NightResult night={state.night} secondsLeft={secondsLeft} />;
+  }
+  return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
+}
+
+/** For whoever is dead, or chooses how to come into the battle. */
+function Waiting({ state, news: { fate } }: Pick<HudProps, "state" | "news">): JSX.Element | null {
+  const { night, deployment, respawnSeconds, team } = state;
+  if (deployment !== null) {
+    return state.wantsScores ? null : (
+      <DeploymentScreen deployment={deployment} team={team} seconds={respawnSeconds} fate={fate} />
+    );
+  }
+  return respawnSeconds === null ? null : <Fallen seconds={night === null ? respawnSeconds : null} fate={fate} />;
 }
 
 function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): string {
@@ -117,7 +123,9 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: H
       </output>
       <div class="gear">
         {gear !== null && <Gear gear={gear} />}
-        <span>{WEAPON_NAMES[weapon.weapon]}</span>
+        <span>
+          {WEAPON_NAMES[weapon.weapon]} <Icon outline={weaponOutline(weapon.weapon)} name="" />
+        </span>
       </div>
       <Rounds weapon={weapon} />
     </>
@@ -141,13 +149,13 @@ function Supply({ name, left }: { name: string; left: number }): JSX.Element {
   );
 }
 
-function VehicleHealth({ name, health, full }: NonNullable<HudVehicle["condition"]>): JSX.Element {
+function VehicleHealth({ model, health, full }: NonNullable<HudVehicle["condition"]>): JSX.Element {
   const share = health / full;
   return (
     <output class={share <= 0.4 ? "tank low" : "tank"} aria-label="Vehicle">
       <span class="bar" style={{ width: `${share * 100}%` }} />
       <span class="amount">
-        {name} {health}
+        <Icon outline={vehicleOutline(model)} name="" /> {vehicleName(model)} {health}
       </span>
     </output>
   );
@@ -189,9 +197,15 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
   );
 }
 
-function WalkersHint({ state: { boarding, mustCrouch } }: { state: HudState }): JSX.Element | null {
-  return boarding === null && !mustCrouch ? null : (
+function WalkersHint({
+  state: { boarding, mustCrouch, isAtBase, isMapOpen },
+}: {
+  state: HudState;
+}): JSX.Element | null {
+  const canTakeVehicle = isAtBase && !isMapOpen;
+  return boarding === null && !mustCrouch && !canTakeVehicle ? null : (
     <p class="hint">
+      {canTakeVehicle && <Key name="M" does="Map and vehicles" />}
       {boarding !== null && <Key name="E" does={boarding} />}
       {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
     </p>
@@ -262,77 +276,14 @@ function Key({ name, does }: { name: string; does: string }): JSX.Element {
   );
 }
 
-/** `seconds` is null for someone who comes back when the wave is over. */
-type FallenProps = { seconds: number | null; feed: readonly FeedEntry[]; arrivals: readonly HudArrival[] };
-
-function Fallen({ seconds, feed, arrivals }: FallenProps): JSX.Element {
-  const last = feed.filter((entry) => entry.kind === HudNewsKind.kill).findLast(({ victim }) => victim.isSelf);
+/** For someone who has nothing to choose while they wait. `seconds` is null for until the wave is over. */
+function Fallen({ seconds, fate }: { seconds: number | null; fate: Kill | null }): JSX.Element {
   return (
     <div class="fallen">
-      <p>{last === undefined ? "You fell" : fateOf(last)}</p>
+      <p>{fate === null ? "You fell" : <Fate kill={fate} />}</p>
       <p class="countdown">{seconds === null ? "Back when the wave is over" : `Back in ${seconds}`}</p>
-      {arrivals.length > 1 && (
-        <ol class="arrivals" aria-label="Come back">
-          {arrivals.map(({ name, isChosen }, index) => (
-            <li key={name} class={isChosen ? "chosen" : ""}>
-              <Key name={String(index + 1)} does={name} />
-            </li>
-          ))}
-        </ol>
-      )}
     </div>
   );
-}
-
-function fateOf({ killer, means }: Kill): string {
-  if (means === KillMeans.crash) {
-    return "You crashed";
-  }
-  if (means === KillMeans.fall) {
-    return "You fell too far";
-  }
-  return killer.isSelf ? "You blew yourself up" : `Killed by ${killer.name}`;
-}
-
-function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
-  if (entry.kind === HudNewsKind.prize) {
-    return (
-      <li>
-        The last <span class={TEAM_CLASSES[entry.vehicle.make]}>{vehicleName(entry.vehicle)}</span> of the foundry is
-        ready
-      </li>
-    );
-  }
-  if (entry.kind === HudNewsKind.door) {
-    return <li>The {entry.name} is open</li>;
-  }
-  if (entry.kind === HudNewsKind.wreck) {
-    return (
-      <li>
-        <Party party={entry.killer} self="You" /> destroyed a{" "}
-        <span class={TEAM_CLASSES[entry.vehicle.make]}>{vehicleName(entry.vehicle)}</span>
-      </li>
-    );
-  }
-  const { killer, victim, means } = entry;
-  if (means === KillMeans.crash || means === KillMeans.fall) {
-    return (
-      <li>
-        <Party party={victim} self="You" /> {DEEDS[means]}
-      </li>
-    );
-  }
-  const isOwnFault = killer.isSelf && victim.isSelf;
-  return (
-    <li>
-      <Party party={killer} self="You" /> {DEEDS[means]} <Party party={victim} self={isOwnFault ? "yourself" : "you"} />
-    </li>
-  );
-}
-
-/** `self` is what the player at this computer is called instead of their name. */
-function Party({ party: { name, team, isSelf }, self }: { party: KillParty; self: string }): JSX.Element {
-  return <span class={team === null ? "undead" : TEAM_CLASSES[team]}>{isSelf ? self : name}</span>;
 }
 
 /** Minutes and seconds. */

@@ -33,7 +33,7 @@ import {
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
-import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
+import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import { deliveredOver, type NetworkConditions } from "../network/simulated-network.ts";
@@ -65,6 +65,8 @@ export type RoomEvents = {
   hordeMoved: (news: HordeNews) => void;
   zombieFell: (news: FallNews) => void;
   nightChanged: (state: NightState) => void;
+  /** What the player's team has of its vehicles now. */
+  stockChanged: (stocks: readonly Stock[]) => void;
   /** The match is over, and the next one will be on this map. */
   nextMapKnown: (map: MapId) => void;
   /** The next match begins in a world that is whole again. */
@@ -233,6 +235,9 @@ export class RoomConnection {
         break;
       case ServerMessageType.night:
         this.#events.nightChanged(message);
+        break;
+      case ServerMessageType.stock:
+        this.#events.stockChanged(message.stocks);
         break;
       case ServerMessageType.nextMap:
         this.#events.nextMapKnown(message.map);

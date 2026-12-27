@@ -1,10 +1,10 @@
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 import { Color, Group, InstancedMesh, type Material, type Matrix4 } from "three";
 
-import { type ModelBox, modelGeometry } from "./box-model.ts";
+import { modelGeometry, type Solid } from "./box-model.ts";
 
 /** The boxes of each part. */
-export type Model<Part extends string> = Readonly<Record<Part, readonly ModelBox[]>>;
+export type Model<Part extends string> = Readonly<Record<Part, readonly Solid[]>>;
 
 /** Every kind of a vehicle, which looks different for each side that builds it. */
 export type VehicleModels<Kind extends number, Part extends string> = Readonly<

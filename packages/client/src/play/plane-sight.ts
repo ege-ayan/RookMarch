@@ -5,7 +5,7 @@ import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
-import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
+import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { droppedBomb } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -36,7 +36,7 @@ export function noseMark(world: VoxelWorld, scenery: Scenery, pilotId: number, p
 
 /** Where a bomb would strike if it was dropped now, or null when it would burst in the air or there is none. */
 export function bombMark(world: VoxelWorld, plane: PlaneState): Position | null {
-  const { bombs } = PLANE_TRAITS[plane.kind];
+  const { bombs } = planeTraits(plane);
   if (bombs === null) {
     return null;
   }

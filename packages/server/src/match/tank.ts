@@ -7,58 +7,59 @@ import type { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { Seat, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank, type TankState } from "@rookmarch/shared/vehicles/tank";
-import { TANK_TRAITS, type TankKind, type TankTraits } from "@rookmarch/shared/vehicles/tank-kinds";
+import type { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { type TankTraits, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
+import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
+
+import type { Kept } from "./depot.ts";
 
 /** For so long its wreck stays where it is. */
 const WRECK_TICKS = TICKS_PER_SECOND * 20;
-/** A tank that nobody has used for so long goes back to where it started, as good as new. */
+/** A tank that nobody has used for so long is fetched back, and is as good as new. */
 const ABANDONED_TICKS = TICKS_PER_SECOND * 60;
 /** From when a crew sets a charge until their tank blows up. */
 export const FUSE_TICKS = TICKS_PER_SECOND * 5;
-/** Nearer to where it first stood than this, a tank has not been taken out yet, in metres. */
-const HOME_METRES = 8;
+
+const Phase = { kept: 0, inField: 1, wreck: 2 } as const;
+type Phase = (typeof Phase)[keyof typeof Phase];
 
 type TankRide = Extract<Ride, { tankId: number }>;
 type Crew = Record<TankSeat, number | null>;
 
-/** One of the tanks of a match, from one replacement to the next. */
+/** One of the tanks of a match. It comes with a driver, and is replaced a while after it was destroyed. */
 export class Tank {
   readonly id: number;
   readonly site: VehicleSite<TankKind>;
+  #phase: Phase = Phase.kept;
   #state: TankState;
   #machineGun: FirearmState = loaded(MACHINE_GUN);
   #health: number;
   /** Whose crew has had it last. */
-  #team: Team | null;
+  #team: Team;
   /** Ticks until it blows up, and who has set the charge. Null for no charge. */
   #fuse: { ticks: number; setterId: number } | null = null;
   /** The players in its seats. */
   #crew: Crew = { [Seat.driver]: null, [Seat.gunner]: null };
   /** Since it was destroyed, or since anyone was last in it. */
   #idleTicks = 0;
-  /** Whether it is one that comes later, and has not come yet. */
-  #isAwaited: boolean;
+  /** Until its team has it again. */
+  #waitTicks = 0;
 
   constructor(id: number, site: VehicleSite<TankKind>) {
     this.id = id;
     this.site = site;
-    this.#state = parkedTank(site.place, site.yaw, site.kind);
+    this.#state = parkedTank(site.place, site.yaw, site);
     this.#health = this.traits.health;
-    this.#team = site.team;
-    this.#isAwaited = site.comesAfter !== undefined;
-    if (this.#isAwaited) {
-      this.#health = 0;
-      this.#idleTicks = WRECK_TICKS;
-    }
+    this.#team = site.make;
   }
 
   get traits(): TankTraits {
-    return TANK_TRAITS[this.site.kind];
+    return tankTraits(this.site);
   }
 
-  /** Whose it is. A tank that was taken out and left belongs to whoever comes first. */
+  /** Whose it is. One that was left belongs to whoever comes first. */
   get team(): Team | null {
-    return this.isCrewed || this.#metresFromHome() < HOME_METRES ? this.#team : null;
+    return this.isCrewed ? this.#team : null;
   }
 
   get isCrewed(): boolean {
@@ -75,12 +76,22 @@ export class Tank {
   }
 
   get isWhole(): boolean {
-    return this.#health > 0;
+    return this.#phase === Phase.inField;
   }
 
   /** Whether it takes up room: it does as a wreck, but not once that is cleared away. */
   get isThere(): boolean {
-    return this.isWhole || this.#idleTicks < WRECK_TICKS;
+    return this.#phase !== Phase.kept;
+  }
+
+  get isReady(): boolean {
+    return this.#phase === Phase.kept && this.#waitTicks === 0;
+  }
+
+  /** What its team is told of it. */
+  get kept(): Kept {
+    const waitTicks = this.isWhole ? null : this.#waitTicks;
+    return { model: tankModel(this.site), isReady: this.isReady, waitTicks };
   }
 
   get crew(): Readonly<Crew> {
@@ -95,19 +106,6 @@ export class Tank {
     const { kind, make } = this.site;
     const isFused = this.#fuse !== null && this.isWhole;
     return { id, kind, make, team, ...aimed, speed, turn, health: this.#health, driverId, gunnerId, isFused };
-  }
-
-  /** Whether it is time for a new one in its place. */
-  get isDue(): boolean {
-    const { comesAfter } = this.site;
-    if (this.#isAwaited) {
-      return this.#idleTicks >= WRECK_TICKS + (comesAfter ?? 0) * TICKS_PER_SECOND;
-    }
-    if (!this.isWhole) {
-      return comesAfter === undefined && this.#idleTicks >= this.traits.replacementTicks;
-    }
-    const isUsed = this.#health < this.traits.health || this.#metresFromHome() > 1;
-    return isUsed && this.#idleTicks >= ABANDONED_TICKS;
   }
 
   /** The part of the tank that is worked from a seat. */
@@ -156,36 +154,34 @@ export class Tank {
   /** True when it is destroyed by that. */
   suffer(damage: number): boolean {
     this.#health = Math.max(0, this.#health - Math.round(damage));
-    if (this.isWhole) {
+    if (this.#health > 0) {
       return false;
     }
+    this.#phase = Phase.wreck;
     this.#idleTicks = 0;
+    this.#waitTicks = this.traits.replacementTicks;
     return true;
   }
 
   /** Lets one tick pass. */
   age(): void {
     this.#idleTicks = this.isCrewed ? 0 : this.#idleTicks + 1;
+    this.#waitTicks = Math.max(0, this.#waitTicks - 1);
+    if (this.isThere && this.#idleTicks >= (this.isWhole ? ABANDONED_TICKS : WRECK_TICKS)) {
+      this.#phase = Phase.kept;
+    }
     if (this.#fuse !== null) {
       this.#fuse = { ...this.#fuse, ticks: this.#fuse.ticks - 1 };
     }
   }
 
-  /** Makes it a new tank where it first stood. */
-  renew(): void {
-    const { place, yaw, kind, team } = this.site;
-    this.#state = parkedTank(place, yaw, kind);
+  /** Brings it into the field at one of the places of its team, as good as new. */
+  deploy({ place, yaw }: Pick<VehicleSite<TankKind>, "place" | "yaw">): void {
+    this.#phase = Phase.inField;
+    this.#state = parkedTank(place, yaw, this.site);
     this.#machineGun = loaded(MACHINE_GUN);
     this.#health = this.traits.health;
-    this.#team = team;
     this.#fuse = null;
     this.#idleTicks = 0;
-    this.#isAwaited = false;
-  }
-
-  /** Its height does not count, as a blast may take the ground from under it. */
-  #metresFromHome(): number {
-    const [[x, , z], [homeX, , homeZ]] = [this.#state.place, this.site.place];
-    return Math.hypot(x - homeX, z - homeZ);
   }
 }

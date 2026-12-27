@@ -24,9 +24,8 @@ export class LastVehicle {
       : [this.#tank?.id ?? null, this.#plane?.id ?? null];
     this.#tank = tanks.find(({ id }) => id === tankId) ?? null;
     const plane = planes.find(({ id }) => id === planeId) ?? null;
-    // Nothing is left of an aircraft on the ground, but the place where it went down can still be seen.
-    const isStillThere = plane !== null && !(plane.isParked && !soldier.isAlive);
-    if (isStillThere || planeId === null) {
+    // Nothing is left of an aircraft that went down, but the place can still be seen.
+    if (plane !== null || planeId === null) {
       this.#plane = plane;
     }
   }

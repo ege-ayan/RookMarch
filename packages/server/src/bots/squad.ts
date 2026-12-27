@@ -1,6 +1,5 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
-import type { FlatPlace, VehicleSite } from "@rookmarch/shared/maps/game-map";
-import { gunSites, type Stage, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
+import { gunSites, isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
@@ -8,9 +7,10 @@ import type { ShotNews } from "@rookmarch/shared/protocol/server-message";
 import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
+import { arrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
-import { Seat } from "@rookmarch/shared/vehicles/seats";
-import type { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { BlockPlace } from "@rookmarch/shared/world/voxel-world";
 
 import type { Arena } from "../match/arena.ts";
@@ -22,34 +22,24 @@ import { raiders } from "./flak-duty.ts";
 import { freeName, isNameOf } from "./names.ts";
 import { Routes } from "./routes.ts";
 import { metresBetween, type Person, type Scene } from "./scene.ts";
-import { cellOf, type WalkGrid } from "./walk-grid.ts";
+import type { WalkGrid } from "./walk-grid.ts";
 
 /** Metres. */
 const EARSHOT = 40;
 const FLAK_CALL = 90;
-const TANK_CALL = 60;
-/** A tank that is there only once in a match is worth a longer way. */
-const PRIZE_CALL = 110;
 /** Every so many ticks someone is sent where nobody is yet. */
 const CALL_TICKS = 30;
-/** Further from where it first stood than this, a tank is no longer one to be sent to, in metres. */
-const PARKED_METRES = 3;
-/** Nobody can walk to where a tank stands, only so many metres to one side of its middle. */
-const BESIDE_TANK = 2.5;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
 
 /** What bots without a kit of their own choose from. They leave the scopes to people. */
 const BOT_KITS = [Kit.rifleman, Kit.shockTrooper, Kit.support, Kit.antiTank, Kit.shotgunner] as const;
 
-type TankSite = VehicleSite<TankKind>;
-
 /** What bots know of the ground that they fight on, which changes with every blast. */
 type Terrain = {
   stage: Stage;
-  tankSites: readonly TankSite[];
   grid: WalkGrid;
-  /** The ways to the hotspots, then to the guns, and then to the tanks. */
+  /** The ways to the hotspots, and then to the guns. */
   routes: Routes;
   driveGrid: DriveGrid;
   driveRoutes: Routes;
@@ -164,7 +154,7 @@ export class Squad {
       return;
     }
     const { grid, routes, driveRoutes } = this.#terrain;
-    if (tick % PARKING_TICKS === 0 && grid.parkOn(hullsAsSent(this.#battle.vehicles))) {
+    if (tick % PARKING_TICKS === 0 && grid.parkOn(hullsAsSent(this.#battle.vehicles.tanks))) {
       routes.spoil();
     }
     routes.step(tick);
@@ -172,7 +162,7 @@ export class Squad {
     const scene = this.#scene();
     if (tick % CALL_TICKS === 0) {
       this.#manFlaks(scene);
-      this.#manTanks(scene);
+      this.#manTanks();
     }
     for (const bot of this.#bots.values()) {
       const { commands } = bot.fighter;
@@ -226,27 +216,31 @@ export class Squad {
     }
   }
 
-  /** Sends drivers to the tanks that wait at the bases, but leaves one of them to the people in a team. Both teams race for what is nobody's. */
-  #manTanks({ vehicles, hotspots }: Scene): void {
-    const firstGoal = hotspots.length + vehicles.guns.length;
-    const left = new Set<Team>();
-    for (const [id, { team, place }] of this.#terrain.tankSites.entries()) {
-      const tank = vehicles.tanks.find((pose) => pose.id === id);
-      const isWaiting =
-        tank !== undefined &&
-        tank.driverId === null &&
-        tank.health > 0 &&
-        Math.hypot(tank.place[0] - place[0], tank.place[2] - place[2]) < PARKED_METRES;
-      const isLeft = isWaiting && team !== null && !left.has(team) && this.#hasPeople(team);
-      if (isLeft) {
-        left.add(team);
-      }
-      const post = { goal: firstGoal + id, berth: { seat: Seat.driver, tankId: id } };
-      const call = { isNeeded: isWaiting && !isLeft, place, reach: team === null ? PRIZE_CALL : TANK_CALL };
-      for (const called of team === null ? teamsOf(this.#terrain.stage.map) : [team]) {
-        this.#man(post, { team: called, ...call });
+  /** Lets bots come in the tanks of their team, but leaves one of them to the people in it: the heaviest. */
+  #manTanks(): void {
+    for (const team of teamsOf(this.#terrain.stage.map)) {
+      const ready = this.#battle.stocksOf(team).flatMap(({ model, ready: count }) => {
+        return model.type === VehicleKind.tank ? Array.from({ length: count }, () => model) : [];
+      });
+      const left = this.#hasPeople(team) ? (ready.find(({ kind }) => kind === TankKind.heavy) ?? ready.at(-1)) : null;
+      const [wanted] = ready.filter((model) => model !== left);
+      const driver = wanted === undefined ? undefined : this.#driverFor(team);
+      if (wanted !== undefined && driver !== undefined) {
+        this.#battle.book(driver.fighter, arrivalIn(wanted));
       }
     }
+  }
+
+  /** Someone who is still at the base, or else waits to come back. Nobody while another one is about to come in a tank. */
+  #driverFor(team: Team): Bot | undefined {
+    const members = this.bots.filter(({ fighter }) => fighter.team === team);
+    if (members.some(({ fighter }) => fighter.arrival !== null)) {
+      return undefined;
+    }
+    const { stage } = this.#terrain;
+    const isWaiting = ({ fighter }: Bot): boolean => !fighter.isAlive;
+    const isHome = (bot: Bot): boolean => bot.isFree && isAtBase(stage, team, bot.fighter.soldier.body.feet);
+    return members.find(isHome) ?? members.find(isWaiting);
   }
 
   #hasPeople(team: Team): boolean {
@@ -277,32 +271,14 @@ export class Squad {
 }
 
 function terrainOf(stage: Stage, arena: Arena): Terrain {
-  const sites = tankSites(stage);
   const grid = arena.walkGrid.over(stage.world);
   const driveGrid = arena.driveGrid.over(stage.world);
   const guns = gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const);
-  const tanks = sites.map((site) => besideTank(site, sites, grid));
   return {
     stage,
-    tankSites: sites,
     grid,
-    routes: new Routes(grid, [...stage.map.hotspots, ...guns, ...tanks]),
+    routes: new Routes(grid, [...stage.map.hotspots, ...guns]),
     driveGrid,
     driveRoutes: new Routes(driveGrid, stage.map.tankPosts),
   };
-}
-
-/** Where to get into a tank that waits at its base: beside it, where neither a wall nor another tank is in the way. */
-function besideTank({ place: [x, y, z], yaw }: TankSite, sites: readonly TankSite[], grid: WalkGrid): FlatPlace {
-  const besideAt = (side: number): FlatPlace => [
-    x + side * Math.abs(Math.cos(yaw)),
-    z + side * Math.abs(Math.sin(yaw)),
-  ];
-  const isOpen = (side: number): boolean => {
-    const [besideX, besideZ] = besideAt(side);
-    const cell = cellOf([besideX, y, besideZ]);
-    const isTaken = sites.some(({ place }) => Math.hypot(place[0] - besideX, place[2] - besideZ) < BESIDE_TANK);
-    return !isTaken && grid.placeOf(cell)[1] === y && grid.waysFrom(cell).length > 0;
-  };
-  return besideAt(isOpen(BESIDE_TANK) ? BESIDE_TANK : -BESIDE_TANK);
 }

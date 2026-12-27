@@ -7,6 +7,7 @@ import {
   type TankPose,
   type VehiclePoses,
 } from "@rookmarch/shared/protocol/poses";
+import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 /** Everyone and everything at one moment, as it is shown. */
 export type Scenery = LivingScenery & { zombies: readonly ZombiePose[] };
@@ -24,4 +25,13 @@ export function tankOf(playerId: number, tanks: readonly TankPose[]): TankPose |
 /** The aircraft that a player flies, or null. */
 export function planeOf(playerId: number, planes: readonly PlanePose[]): PlanePose | null {
   return planes.find(({ pilotId }) => pilotId === playerId) ?? null;
+}
+
+/** What a player drives or flies, or null. */
+export function riddenBy(playerId: number, { tanks, planes }: Scenery): VehicleModel | null {
+  const [tank, plane] = [tankOf(playerId, tanks), planeOf(playerId, planes)];
+  if (tank !== null) {
+    return tankModel(tank);
+  }
+  return plane === null ? null : planeModel(plane);
 }

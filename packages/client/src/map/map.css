@@ -1,0 +1,35 @@
+.map {
+  position: fixed;
+  box-sizing: content-box;
+  border: 4px solid var(--line);
+  pointer-events: none;
+}
+
+.map.corner {
+  top: 1rem;
+  left: 1rem;
+  width: 13rem;
+  height: 13rem;
+}
+
+/* As wide as the world is, and never higher than the screen. */
+.map.whole {
+  --width: min(100vw - 6rem, (100vh - 9rem) * 1.6);
+
+  top: 50%;
+  left: 50%;
+  width: var(--width);
+  height: calc(var(--width) / 1.6);
+  opacity: 0.94;
+  translate: -50% -50%;
+}
+
+.map.deployment {
+  --width: min(54vw, (100vh - 10rem) * 1.6);
+
+  top: 50%;
+  left: 2rem;
+  width: var(--width);
+  height: calc(var(--width) / 1.6);
+  translate: 0 -50%;
+}

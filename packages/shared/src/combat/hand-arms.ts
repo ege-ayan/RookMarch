@@ -88,6 +88,13 @@ const BLADE = {
   isBlade: true,
 } as const;
 
+/** Any weapon that is no blade, turned around. How hard it strikes is up to the weapon. */
+export const BUTT = {
+  ...BLADE,
+  ticksPerShot: 44,
+  force: { damage: 55, from: 3, to: 4, leastShare: 1 },
+} as const satisfies Firearm;
+
 /** A tube that a rocket leaves by its own force. Its holder carries only a few of them. */
 const LAUNCHER = {
   magazine: 1,

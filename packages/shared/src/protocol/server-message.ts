@@ -8,6 +8,7 @@ import { Mode } from "../rules.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
+import type { Stock } from "../vehicles/arrival.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { VehicleKind } from "../vehicles/seats.ts";
 import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
@@ -53,7 +54,16 @@ import {
   writePlayerPose,
   writeVehicles,
 } from "./poses.ts";
-import { readAngle, readExact, readMember, readPlace, writeAngle, writeExact, writePlace } from "./quantities.ts";
+import {
+  memberAt,
+  readAngle,
+  readExact,
+  readMember,
+  readPlace,
+  writeAngle,
+  writeExact,
+  writePlace,
+} from "./quantities.ts";
 import { type PlanNews, planBytes, readPlan, writePlan } from "./room-messages.ts";
 
 export const ServerMessageType = {
@@ -78,6 +88,7 @@ export const ServerMessageType = {
   fall: 19,
   night: 20,
   plan: 21,
+  stock: 22,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -128,16 +139,19 @@ export const KillMeans = {
   blade: 6,
   fall: 7,
   mauled: 8,
+  /** With the butt of the weapon that is named. */
+  struck: 9,
 } as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 
 /** Stands for all the dead of a night where someone is named who has killed. */
 export const DEAD_OF_THE_NIGHT = 0xff;
 
-export type KillNews = { killerId: number; victimId: number; means: KillMeans };
+/** `weapon` is what they were killed with, null for no weapon at all. */
+export type KillNews = { killerId: number; victimId: number; means: KillMeans; weapon: Weapon | null };
 
 /** A tank or an aircraft has been destroyed. */
-export type WreckNews = { killerId: number; vehicleId: number; vehicle: VehicleModel };
+export type WreckNews = { killerId: number; vehicleId: number; vehicle: VehicleModel; weapon: Weapon | null };
 
 /**
  * A rocket, shell, bomb or grenade has burst. Every world breaks by this alone, so it is worked out from
@@ -195,6 +209,8 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.fall } & FallNews)
   /** Sent whenever it changes. */
   | ({ type: typeof ServerMessageType.night } & NightState)
+  /** The vehicles of the receiver's team. Sent whenever they change. */
+  | { type: typeof ServerMessageType.stock; stocks: Stock[] }
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
@@ -211,6 +227,10 @@ const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 const SPEED_STEPS = 50;
 
 const SCORE_BYTES = 7;
+const STOCK_BYTES = 9;
+/** Stands for no weapon, and for no tick. */
+const NO_WEAPON = 0xff;
+const NEVER = 0xffff_ffff;
 const SNAPSHOT_BYTES = 16 + MOST_ACTOR_BYTES;
 
 export function encodeWelcome({ mode, map, playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
@@ -286,13 +306,27 @@ export function encodeHurt(from: Position): Uint8Array<ArrayBuffer> {
   return writer.finish();
 }
 
-export function encodeKill({ killerId, victimId, means }: KillNews): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(4).uint8(ServerMessageType.kill).uint8(killerId).uint8(victimId).uint8(means).finish();
+export function encodeKill({ killerId, victimId, means, weapon }: KillNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(5).uint8(ServerMessageType.kill).uint8(killerId).uint8(victimId).uint8(means);
+  return writer.uint8(weapon ?? NO_WEAPON).finish();
 }
 
-export function encodeWreck({ killerId, vehicleId, vehicle }: WreckNews): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(6).uint8(ServerMessageType.wreck).uint8(killerId).uint8(vehicleId);
-  return writer.uint8(vehicle.type).uint8(vehicle.kind).uint8(vehicle.make).finish();
+export function encodeWreck({ killerId, vehicleId, vehicle, weapon }: WreckNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(7).uint8(ServerMessageType.wreck).uint8(killerId).uint8(vehicleId);
+  writeModel(writer, vehicle);
+  return writer.uint8(weapon ?? NO_WEAPON).finish();
+}
+
+export function encodeStock(stocks: readonly Stock[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(2 + stocks.length * STOCK_BYTES).uint8(ServerMessageType.stock).uint8(stocks.length);
+  for (const { model, ready, total, nextAt } of stocks) {
+    writeModel(writer, model);
+    writer
+      .uint8(ready)
+      .uint8(total)
+      .uint32(nextAt ?? NEVER);
+  }
+  return writer.finish();
 }
 
 export function encodeBurst({ tick, shooterId, weapon, place }: BurstNews): Uint8Array<ArrayBuffer> {
@@ -439,9 +473,16 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         killerId: reader.uint8(),
         victimId: reader.uint8(),
         means: readMember(reader, KILL_MEANS),
+        weapon: readWeapon(reader),
       };
     case ServerMessageType.wreck:
-      return { type, killerId: reader.uint8(), vehicleId: reader.uint8(), vehicle: readModel(reader) };
+      return {
+        type,
+        killerId: reader.uint8(),
+        vehicleId: reader.uint8(),
+        vehicle: readModel(reader),
+        weapon: readWeapon(reader),
+      };
     case ServerMessageType.burst:
       return {
         type,
@@ -468,6 +509,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, ...readFall(reader) };
     case ServerMessageType.night:
       return { type, ...readNightState(reader) };
+    case ServerMessageType.stock:
+      return { type, stocks: Array.from({ length: reader.uint8() }, () => readStock(reader)) };
     case ServerMessageType.nextMap:
     case ServerMessageType.restart:
       return { type, map: readMember(reader, MAP_IDS) };
@@ -492,6 +535,21 @@ function readStandings(reader: ByteReader): Standings {
       deaths: reader.uint16(),
     })),
   };
+}
+
+function readStock(reader: ByteReader): Stock {
+  const stock = { model: readModel(reader), ready: reader.uint8(), total: reader.uint8() };
+  const nextAt = reader.uint32();
+  return { ...stock, nextAt: nextAt === NEVER ? null : nextAt };
+}
+
+function readWeapon(reader: ByteReader): Weapon | null {
+  const weapon = reader.uint8();
+  return weapon === NO_WEAPON ? null : memberAt(WEAPONS, weapon);
+}
+
+function writeModel(writer: ByteWriter, { type, kind, make }: VehicleModel): void {
+  writer.uint8(type).uint8(kind).uint8(make);
 }
 
 function readModel(reader: ByteReader): VehicleModel {

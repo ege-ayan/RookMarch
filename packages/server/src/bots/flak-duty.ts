@@ -15,9 +15,9 @@ const GOOD_ENOUGH = 0.035;
 /** A gunner without anything to shoot at stays this long. */
 const PATIENCE_TICKS = TICKS_PER_SECOND * 6;
 
-/** The enemy's aircraft in the air. */
+/** The enemy's aircraft. */
 export function raiders({ vehicles }: Scene, team: Team): PlanePose[] {
-  return vehicles.planes.filter((plane) => plane.team !== team && plane.health > 0 && !plane.isParked);
+  return vehicles.planes.filter((plane) => plane.team !== team && plane.health > 0);
 }
 
 /** A bot at a gun against aircraft. */

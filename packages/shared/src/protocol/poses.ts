@@ -1,9 +1,8 @@
 import { HAND_WEAPONS, type HandWeapon } from "../combat/arsenal.ts";
 import type { Position } from "../movement/collision.ts";
-import { FUSELAGE, HULL, type Hull, TANK_DECKS } from "../movement/hulls.ts";
+import { HULL, type Hull, TANK_DECKS } from "../movement/hulls.ts";
 import { TEAMS, type Team } from "../team.ts";
 import { GUN_KINDS, type GunKind } from "../vehicles/fixed-gun.ts";
-import { PARKED_HEIGHT } from "../vehicles/plane.ts";
 import { PLANE_KINDS, type PlaneKind } from "../vehicles/plane-kinds.ts";
 import { TANK_KINDS, type TankKind } from "../vehicles/tank-kinds.ts";
 import type { Aimed } from "../vehicles/turret.ts";
@@ -35,6 +34,7 @@ type PoseFlags = {
   isCrouched: boolean;
   isAiming: boolean;
   isAlive: boolean;
+  isReloading: boolean;
   isParachuting: boolean;
   /** An enemy whom a sniper of the receiver's team has marked. */
   isMarked: boolean;
@@ -70,8 +70,6 @@ export type PlanePose = Owned & {
   roll: number;
   health: number;
   pilotId: number | null;
-  /** Waits on the ground for a pilot. */
-  isParked: boolean;
 };
 
 /** A gun that stands where it is and points where its gunner looks. `place` is the ground under it, `yaw` its front. */
@@ -97,11 +95,11 @@ export const NO_VEHICLES: VehiclePoses = { tanks: [], planes: [], guns: [] };
 
 export const PLAYER_POSE_BYTES = 13;
 const TANK_POSE_BYTES = 26;
-const PLANE_POSE_BYTES = 18;
+const PLANE_POSE_BYTES = 17;
 const GUN_POSE_BYTES = 11;
 export const CRATE_POSE_BYTES = 8;
 
-const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8, marked: 16, down: 32 } as const;
+const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8, marked: 16, down: 32, reloading: 64 } as const;
 const NOBODY = 0xff;
 /** Where each part of a vehicle's model begins in its byte. */
 const ModelBit = { make: 3, team: 5, fused: 7 } as const;
@@ -120,7 +118,8 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isAlive ? Flag.alive : 0) |
       (pose.isParachuting ? Flag.parachuting : 0) |
       (pose.isMarked ? Flag.marked : 0) |
-      (pose.isDown ? Flag.down : 0),
+      (pose.isDown ? Flag.down : 0) |
+      (pose.isReloading ? Flag.reloading : 0),
   );
   writer.uint8(HAND_WEAPONS.indexOf(pose.weapon));
 }
@@ -137,6 +136,7 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
     isParachuting: (flags & Flag.parachuting) !== 0,
     isMarked: (flags & Flag.marked) !== 0,
     isDown: (flags & Flag.down) !== 0,
+    isReloading: (flags & Flag.reloading) !== 0,
   };
 }
 
@@ -193,7 +193,7 @@ function readTankPose(reader: ByteReader): TankPose {
 
 function writePlanePose(
   writer: ByteWriter,
-  { id, kind, make, team, place, yaw, pitch, roll, health, pilotId, isParked }: PlanePose,
+  { id, kind, make, team, place, yaw, pitch, roll, health, pilotId }: PlanePose,
 ): void {
   writer.uint8(id);
   writeModel(writer, { kind, make, team, isFused: false });
@@ -201,10 +201,7 @@ function writePlanePose(
   for (const angle of [yaw, pitch, roll]) {
     writeAngle(writer, angle);
   }
-  writer
-    .uint16(health)
-    .uint8(pilotId ?? NOBODY)
-    .uint8(isParked ? 1 : 0);
+  writer.uint16(health).uint8(pilotId ?? NOBODY);
 }
 
 function readPlanePose(reader: ByteReader): PlanePose {
@@ -221,7 +218,6 @@ function readPlanePose(reader: ByteReader): PlanePose {
     roll: readAngle(reader),
     health: reader.uint16(),
     pilotId: readCrew(reader),
-    isParked: reader.uint8() === 1,
   };
 }
 
@@ -271,31 +267,22 @@ export function readVehicles(reader: ByteReader): VehiclePoses {
 }
 
 /**
- * The room that vehicles on the ground take up, rounded as their poses are when they are sent. Both
+ * The room that tanks take up, rounded as their poses are when they are sent. Both
  * sides must keep bodies out of these very same hulls, or whoever leans on a tank would be corrected
  * all the time.
  */
-export function hullsAsSent({ tanks, planes }: Pick<VehiclePoses, "tanks" | "planes">): Hull[] {
-  const parked = planes.filter(({ isParked }) => isParked);
-  return [
-    ...tanks.map(({ id, place, yaw, pitch, roll, speed, turn }) => ({
-      tankId: id,
-      place: asSentPlace(place),
-      yaw: asSentAngle(yaw),
-      pitch: asSentAngle(pitch),
-      roll: asSentAngle(roll),
-      speed: asSentRate(speed),
-      turn: asSentRate(turn),
-      size: HULL,
-      decks: TANK_DECKS,
-    })),
-    ...parked.map(({ place: [x, y, z], yaw }) => {
-      const wheels: Position = [x, y - PARKED_HEIGHT, z];
-      const still = { pitch: 0, roll: 0, speed: 0, turn: 0 };
-      const [place, turned] = [asSentPlace(wheels), asSentAngle(yaw)];
-      return { tankId: null, place, yaw: turned, ...still, size: FUSELAGE, decks: [FUSELAGE] };
-    }),
-  ];
+export function hullsAsSent(tanks: readonly TankPose[]): Hull[] {
+  return tanks.map(({ id, place, yaw, pitch, roll, speed, turn }) => ({
+    tankId: id,
+    place: asSentPlace(place),
+    yaw: asSentAngle(yaw),
+    pitch: asSentAngle(pitch),
+    roll: asSentAngle(roll),
+    speed: asSentRate(speed),
+    turn: asSentRate(turn),
+    size: HULL,
+    decks: TANK_DECKS,
+  }));
 }
 
 function readCrew(reader: ByteReader): number | null {

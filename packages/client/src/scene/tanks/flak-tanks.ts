@@ -1,104 +1,231 @@
-import type { ModelBox } from "../solid/box-model.ts";
+import type { Solid } from "../solid/box-model.ts";
+import { PAPER_WHITE, redSideStar, sideCross, sideStar } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
-import { PANZER_4, SHERMAN } from "./medium-tanks.ts";
+import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
+import { PANZER_4_HULL, PATCHES } from "./panzer-4.ts";
+import { SHERMAN_HULL } from "./sherman.ts";
 import {
-  cross,
+  antenna,
+  GLASS,
   GREEN,
   MACHINE_GUN,
   OLIVE,
   runningGear,
   SAND,
   STEEL,
-  star,
   type TankModel,
   WOOD,
 } from "./tank-parts.ts";
 
-/** Four barrels side by side in pairs, one pair over the other, `aside` from the middle. */
-function quadGun(aside: number, cradle: string): ModelBox[] {
-  const barrels = [-1.7, 1.7].flatMap((y): ModelBox[] => [
-    { from: [aside - 0.5, y - 0.5, -26], to: [aside + 0.5, y + 0.5, -3], color: STEEL },
-    { from: [aside - 0.8, y - 0.8, -28.6], to: [aside + 0.8, y + 0.8, -26], color: STEEL },
-    { from: [aside - 1.1, y - 1.1, -5], to: [aside + 1.1, y + 1.1, 5], color: cradle },
-  ]);
+/** What can be seen of the inside from above. */
+const INSIDE = "#23241f";
+const BRASS = "#a5813a";
+
+/** One barrel of 20 millimetres with its funnel, `muzzle` long. */
+function lightBarrel(x: number, y: number, muzzle: number, cradle: string): Solid[] {
   return [
-    ...barrels.flatMap(mirrored),
-    { from: [-aside, -1, -1.4], to: [aside, 1, 1.6], color: cradle },
-    ...mirrored({ from: [aside + 1.1, -2.4, -1], to: [aside + 3, 1, 3.4], color: WOOD }),
+    tube([x, y], [-6, 5], 1.1, cradle),
+    tube([x, y], [-muzzle + 2.4, -6], 0.5, STEEL),
+    tube([x, y], [-muzzle, -muzzle + 2.4], [1, 0.55], STEEL),
   ];
 }
 
-/** The hull of a Sherman under four light guns. */
+/** The Skink: a turret of leaning plates on the hull of a Sherman, with four barrels side by side. */
 export const SKINK: TankModel = {
-  hull: SHERMAN.hull,
+  hull: SHERMAN_HULL,
   turret: [
-    { from: [-9.4, 0, -9], to: [9.4, 1.4, 11], color: OLIVE.dark },
-    ...mirrored({ from: [8, 1.4, -10], to: [9.8, 9, 11], color: OLIVE.body }),
-    ...mirrored({ from: [6.8, 1.4, -12], to: [8.6, 8, -9], color: OLIVE.light }),
-    { from: [-8, 1.4, 10], to: [8, 8, 12], color: OLIVE.body },
-    { from: [-6, 1.4, 12], to: [6, 6, 14.6], color: OLIVE.dark },
-    { from: [-7.4, 8, 10.6], to: [-7.1, 24, 10.9], color: STEEL },
-    ...star(9.8, 2, 1, OLIVE.mark).flatMap(mirrored),
-  ],
-  gun: quadGun(3.4, OLIVE.dark),
-  machineGun: MACHINE_GUN,
-};
-
-/** The whirlwind: a turret of leaning plates without a roof on the hull of a Panzer IV. */
-export const WIRBELWIND: TankModel = {
-  hull: PANZER_4.hull,
-  turret: [
-    { from: [-9, 0, -9], to: [9, 1.4, 9], color: SAND.dark },
-    // Wider at half its height than above and below.
-    ...mirrored({ from: [8.8, 0.6, -7], to: [10.4, 5, 7], color: SAND.body }),
-    ...mirrored({ from: [8.2, 5, -7], to: [9.8, 9.6, 7], color: SAND.light }),
-    ...mirrored({ from: [6.2, 0.6, 7], to: [9.4, 5, 10], color: SAND.body }),
-    ...mirrored({ from: [5.8, 5, 6.8], to: [8.8, 9.6, 9.4], color: "#5d6a3f" }),
-    { from: [-6.6, 0.6, 9], to: [6.6, 5, 11], color: SAND.body },
-    { from: [-6, 5, 8.6], to: [6, 9.6, 10.4], color: SAND.light },
-    ...mirrored({ from: [6.4, 0.6, -11], to: [9.4, 5, -7], color: SAND.body }),
-    ...mirrored({ from: [6, 5, -10.4], to: [8.8, 8.4, -7], color: "#5d6a3f" }),
-    ...cross(10.4, 0.2, 0).flatMap(mirrored),
-  ],
-  gun: quadGun(3, SAND.dark),
-  machineGun: MACHINE_GUN,
-};
-
-/** The ZSU-37: one quick gun in a wide box without a roof, on the tracks of a light tank. */
-export const ZSU_37: TankModel = {
-  hull: [
-    ...runningGear([-19, -11.6, -4.2, 3.2, 10.6, 18], 2.5, GREEN),
-    { from: [-9.6, 3, -27], to: [9.6, 10, 27], color: GREEN.dark },
-    { from: [-14, 9.8, -27], to: [14, 11, 28], color: GREEN.body },
-    { from: [-10, 6, -29], to: [10, 11, -26], color: GREEN.body },
-    { from: [-13, 11, -23], to: [13, 14, 27], color: GREEN.body },
-    { from: [-12.4, 14, -19], to: [12.4, 17, 25], color: GREEN.light },
-    { from: [-8, 12, -23.6], to: [-2.6, 15, -19], color: GREEN.dark },
-    { from: [-7, 13.4, -23.9], to: [-3.6, 14.2, -23.6], color: STEEL },
-    { from: [4, 14, -22], to: [9, 14.6, -19], color: STEEL },
-    ...mirrored({ from: [13, 11, -14], to: [14.6, 13, 6], color: WOOD }),
-    ...star(13, 11.2, 14, GREEN.mark).flatMap(mirrored),
-  ],
-  turret: [
-    { from: [-10, 0, -9], to: [10, 1.4, 11], color: GREEN.dark },
-    ...mirrored({ from: [9, 1.4, -8], to: [10.8, 8.4, 11], color: GREEN.body }),
-    ...mirrored({ from: [3.6, 1.4, -10], to: [10, 9.4, -8], color: GREEN.light }),
-    { from: [-9, 1.4, 10], to: [9, 7, 12], color: GREEN.body },
-    { from: [-3.6, 1.4, -10], to: [3.6, 2.6, -8], color: GREEN.light },
-    { from: [-8, 1.4, 4], to: [-4, 6, 9], color: WOOD },
-    { from: [8, 7, 10.4], to: [8.3, 23, 10.7], color: STEEL },
-    ...star(10.8, 2, 1, GREEN.mark).flatMap(mirrored),
+    tiers(
+      [
+        { y: 0, half: 10.6, z: [-10, 12], cut: 3 },
+        { y: 2.6, half: 11, z: [-10.6, 13], cut: 3.2 },
+        { y: 12, half: 8, z: [-4.6, 11], cut: 2.4 },
+      ],
+      OLIVE.body,
+    ),
+    tiers(
+      [
+        { y: 12, half: 7, z: [-3.6, 10], cut: 2 },
+        { y: 12.2, half: 7, z: [-3.6, 10], cut: 2 },
+      ],
+      INSIDE,
+    ),
+    // The gap that the guns look out of.
+    tiers(
+      [
+        { y: 3.4, half: 6.6, z: [-10.5, -4] },
+        { y: 11, half: 6.6, z: [-5.6, -2] },
+      ],
+      INSIDE,
+    ),
+    ribs(
+      [
+        { z: 11.4, half: 6, y: [2, 8], cut: 1 },
+        { z: 15.4, half: 5.4, y: [2.6, 7.4], cut: 1 },
+      ],
+      OLIVE.dark,
+    ),
+    antenna(-7, 9, 9),
+    ...mirrored(sideStar([10.1, 5.6, 1.6], 3.4, PAPER_WHITE, -0.319)),
   ],
   gun: [
-    { from: [-2, -2, -4], to: [2, 2, 6], color: GREEN.dark },
-    { from: [-1, -1, -14], to: [1, 1, -4], color: STEEL },
-    { from: [-0.7, -0.7, -27], to: [0.7, 0.7, -14], color: STEEL },
-    // Its flash hider is a funnel.
-    { from: [-1, -1, -28.4], to: [1, 1, -27], color: STEEL },
-    { from: [-1.5, -1.5, -30], to: [1.5, 1.5, -28.4], color: STEEL },
+    ...[-4.6, -1.6, 1.6, 4.6].flatMap((x) => lightBarrel(x, 0, 25, OLIVE.dark)),
+    box([-5.8, -1.6, -3], [5.8, -0.8, 3], OLIVE.light),
+    ...[-4.6, -1.6, 1.6, 4.6].map((x) => box([x - 0.5, 1, -1], [x + 0.5, 3.6, 2.4], WOOD)),
+  ],
+  machineGun: MACHINE_GUN,
+};
+
+/** The whirlwind: nine plates without a roof, widest at half their height, around barrels in two rows. */
+export const WIRBELWIND: TankModel = {
+  hull: PANZER_4_HULL,
+  turret: [
+    tiers(
+      [
+        { y: 0, half: 8.8, z: [-9, 9], cut: 4.8 },
+        { y: 5.6, half: 12, z: [-12, 12], cut: 6.4 },
+        { y: 12, half: 8.6, z: [-8.6, 8.6], cut: 4.6 },
+      ],
+      SAND.body,
+    ),
+    tiers(
+      [
+        { y: 5.2, half: 12.14, z: [-12.1, 12.1], cut: 6.4 },
+        { y: 6, half: 12.14, z: [-12.1, 12.1], cut: 6.4 },
+      ],
+      SAND.dark,
+    ),
+    tiers(
+      [
+        { y: 12, half: 7.8, z: [-7.8, 7.8], cut: 4 },
+        { y: 12.2, half: 7.8, z: [-7.8, 7.8], cut: 4 },
+      ],
+      INSIDE,
+    ),
+    // The slit that the guns look out of, from top to bottom.
+    tiers(
+      [
+        { y: 1.4, half: 4.6, z: [-9.9, -4] },
+        { y: 5.6, half: 4.6, z: [-12.2, -4] },
+        { y: 12, half: 4.6, z: [-8.8, -4] },
+      ],
+      INSIDE,
+    ),
+    // Green over the sand, on every second plate.
+    ...mirrored(
+      tiers(
+        [
+          { y: 6.2, x: 10.1, half: 1.85, z: [3, 5.6] },
+          { y: 11.8, x: 7.2, half: 1.65, z: [2, 3.8] },
+        ],
+        PATCHES[0],
+      ),
+    ),
+    ...mirrored(
+      tiers(
+        [
+          { y: 0.4, x: 7.4, half: 1.76, z: [-4, -1] },
+          { y: 5, x: 10, half: 1.76, z: [-5, -2] },
+        ],
+        PATCHES[1],
+      ),
+    ),
+    ...sideCross([10.34, 8.8, -0.6], 2.1, -0.53).flatMap(mirrored),
+  ],
+  gun: [
+    ...[-3, 3].flatMap((x) => [-2, 2].flatMap((y) => lightBarrel(x, y, 24, SAND.dark))),
+    box([-3.6, -1, -2], [3.6, 1, 2], SAND.dark),
+    ...mirrored(box([4, 1.4, -1], [6.4, 2.6, 3], BRASS)),
+    ...mirrored(box([4, -2.6, -1], [6.4, -1.4, 3], BRASS)),
+  ],
+  machineGun: MACHINE_GUN,
+};
+
+/** The ZSU-37: a small, light tank with a tall open box at its back, and one thin barrel. */
+export const ZSU_37: TankModel = {
+  hull: [
+    ...runningGear({
+      x: [9, 13],
+      z: [-26, 27],
+      top: 8.4,
+      cut: 3.8,
+      wheels: [-17.6, -10.6, -3.6, 3.4, 10.4, 17.4],
+      radius: 2.4,
+      rollers: [-9, 0, 9],
+      drivesAhead: true,
+      paint: GREEN,
+    }),
+    tiers(
+      [
+        { y: 3, half: 9, z: [-20, 25] },
+        { y: 8.4, half: 9, z: [-27.4, 27] },
+      ],
+      GREEN.dark,
+    ),
+    tiers(
+      [
+        { y: 8.4, half: 13.4, z: [-27, 28] },
+        { y: 9.2, half: 13.4, z: [-26, 28] },
+        { y: 13.4, half: 12, z: [-14, 27.6] },
+      ],
+      GREEN.body,
+    ),
+    tiers(
+      [
+        { y: 9.8, x: -3.6, half: 3, z: [-25.2, -20] },
+        { y: 13, x: -3.6, half: 3, z: [-16, -12] },
+      ],
+      GREEN.light,
+    ),
+    box([-5.4, 11.4, -21.4], [-1.8, 12, -20], GLASS),
+    ...mirrored(tube([10, 11.4], [-24, -22], 0.9, GREEN.light)),
+    ...[-12, -8.6, -5.2].map((z) => box([3, 13.4, z], [10, 13.8, z + 2.4], STEEL)),
+    tube([13, 11.6], [-10, 4], 0.9, STEEL),
+    tube([-13, 11.4], [-12, 8], 0.9, WOOD),
+  ],
+  turret: [
+    // Four high walls that lean in at the top.
+    tiers(
+      [
+        { y: 0, half: 11.6, z: [-12, 14], cut: 3 },
+        { y: 7, half: 12, z: [-12.6, 15], cut: 3.2 },
+        { y: 11.6, half: 10.6, z: [-10, 13.4], cut: 3 },
+      ],
+      GREEN.body,
+    ),
+    tiers(
+      [
+        { y: 11.6, half: 9.8, z: [-9.2, 12.6], cut: 2.6 },
+        { y: 11.8, half: 9.8, z: [-9.2, 12.6], cut: 2.6 },
+      ],
+      INSIDE,
+    ),
+    tiers(
+      [
+        { y: 4, half: 2.6, z: [-12.5, -8] },
+        { y: 7, half: 2.6, z: [-12.8, -8] },
+        { y: 11.8, half: 2.6, z: [-10.2, -8] },
+      ],
+      INSIDE,
+    ),
+    box([-9, 11.6, 6], [-4.6, 13, 12], WOOD),
+    drum([7, 11.6, 9.6], 1.4, 1.8, GREEN.dark),
+    antenna(9, 10, 12),
+    ...redSideStar([12, 3.6, 1.6], 3.2, 0.05).flatMap(mirrored),
+  ],
+  gun: [
+    ribs(
+      [
+        { z: -4, half: 1.8, y: [-2, 1.8], cut: 0.6 },
+        { z: 6, half: 2.2, y: [-2.4, 2.2], cut: 0.6 },
+      ],
+      GREEN.dark,
+    ),
+    tube([0, 0], [-16, -4], [0.9, 1.3], GREEN.light),
+    tube([0, 0], [-26, -16], 0.75, STEEL),
+    tube([0, 0], [-29, -26], [1.8, 0.8], STEEL),
     // A clip of rounds from above.
-    { from: [-0.8, 2, -1], to: [0.8, 5, 3], color: "#a5813a" },
-    ...mirrored({ from: [2, -1, 1], to: [4, 0.6, 3], color: STEEL }),
+    box([-0.7, 2, -1], [0.7, 5.6, 3.4], BRASS),
+    ...mirrored(box([2.2, -0.6, -3.4], [4.4, 1.6, -2.8], GREEN.light)),
   ],
   machineGun: MACHINE_GUN,
 };

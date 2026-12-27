@@ -1,6 +1,6 @@
 import { type Group, InstancedMesh, type ShaderMaterial } from "three";
 
-import { type ModelBox, modelGeometry } from "./box-model.ts";
+import { modelGeometry, type Solid } from "./box-model.ts";
 
 /** Models of which one at a time is shown at the same place. Each is built when it is first needed. */
 export class ModelShelf {
@@ -15,7 +15,7 @@ export class ModelShelf {
   }
 
   /** `build` is called only the first time that something is shown under this name. */
-  show(name: string, build: () => readonly ModelBox[]): void {
+  show(name: string, build: () => readonly Solid[]): void {
     const mesh = this.#meshes.get(name) ?? this.#add(name, build());
     if (mesh !== this.#shown) {
       this.hide();
@@ -38,7 +38,7 @@ export class ModelShelf {
     }
   }
 
-  #add(name: string, model: readonly ModelBox[]): InstancedMesh {
+  #add(name: string, model: readonly Solid[]): InstancedMesh {
     const mesh = new InstancedMesh(modelGeometry(model), this.#material, 1);
     mesh.setMatrixAt(0, mesh.matrix.identity());
     mesh.frustumCulled = false;

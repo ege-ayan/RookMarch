@@ -64,6 +64,8 @@ const REST_SECONDS = { least: 3, spread: 9 } as const;
 
 /** Whoever has less health than this gets out of sight, if they are brave enough only later. */
 const SHAKEN_HEALTH = { least: 25, spread: 35 } as const;
+/** Whoever is this near is struck down, which is quicker than to aim. */
+const BLOW_METRES = 1.8;
 /** How long someone stays behind cover to recover, and how long they need to reload there. */
 const HIDING_TICKS = { hurt: TICKS_PER_SECOND * 7, reloading: TICKS_PER_SECOND * 3 } as const;
 /** After hiding once, a bot fights on for so long. */
@@ -75,7 +77,7 @@ const THERE_METRES = 0.8;
 /** How long a bot goes after someone who got out of sight. */
 const PURSUIT_TICKS = TICKS_PER_SECOND * 5;
 
-/** On the way to a gun or a tank only enemies as near as this count. */
+/** On the way to a gun only enemies as near as this count. */
 const POSTING_METRES = 30;
 
 /** Out of sight of `threat` at `place`, until a tick. */
@@ -96,7 +98,7 @@ export class Bot {
   readonly fighter: Fighter;
   /** What was asked for when it was put on its side. */
   readonly plan: BotPlan;
-  /** The vehicle or gun that it has been sent to. */
+  /** The gun that it has been sent to. */
   post: Post | null = null;
   readonly #random: Random;
   readonly #skill: Skill;
@@ -257,7 +259,8 @@ export class Bot {
     const isReady = !arms.holdsSecond && arms.drawTicks === 0 && isClear;
     const aim = metres > SIGHTS_METRES;
     const fire = isReady && isOnTarget && this.#trigger.pull(weapon, metres, scene.tick);
-    const keys: Keys = { slot: Slot.first, aim, crouch: aim && ARSENAL[weapon].needsRest, fire };
+    const melee = metres < BLOW_METRES && isOnTarget;
+    const keys: Keys = { slot: Slot.first, aim, crouch: aim && ARSENAL[weapon].needsRest, fire, melee };
     const closesIn = metres > REACH[arms.outfit.kit] ? this.#approach(person.feet, scene) : null;
     if (closesIn !== null) {
       return { ...keys, ...closesIn };

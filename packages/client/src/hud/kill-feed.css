@@ -1,0 +1,45 @@
+.kills {
+  position: fixed;
+  top: 2.4rem;
+  right: 1rem;
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kills li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  height: 1.9rem;
+  margin-bottom: 0.2rem;
+  padding: 0 0.6rem;
+  overflow: hidden;
+  background: rgb(28 31 22 / 0.72);
+  animation: vanish 1s 7s ease-in forwards;
+}
+
+/* What the player has had a part in. */
+.kills .done {
+  background: rgb(89 95 60 / 0.92);
+}
+
+.kills .suffered {
+  background: rgb(120 38 22 / 0.88);
+}
+
+@keyframes vanish {
+  99% {
+    height: 1.9rem;
+    margin-bottom: 0.2rem;
+    opacity: 0;
+  }
+
+  to {
+    height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+  }
+}

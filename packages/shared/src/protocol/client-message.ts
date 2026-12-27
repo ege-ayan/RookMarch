@@ -1,7 +1,9 @@
 import { KITS, type Kit } from "../combat/kits.ts";
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import type { Arrival } from "../vehicles/arrival.ts";
+import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { VehicleKind } from "../vehicles/seats.ts";
+import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readChunkNumber } from "./chunk-changes.ts";
@@ -33,7 +35,7 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.chunkRequest; chunk: number }
   /** The player wants this kit, at once if they are at their base and else from their next life on. */
   | { type: typeof ClientMessageType.loadout; kit: Kit }
-  /** The player wants to come back in this vehicle, once. */
+  /** The player wants to come back in this vehicle, once. At their base they get it at once. */
   | { type: typeof ClientMessageType.arrival; arrival: Arrival }
   | ({ type: typeof ClientMessageType.purchase } & Purchase)
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
@@ -64,6 +66,7 @@ const Button = {
   secondSlot: 4096,
   grenade: 8192,
   build: 16_384,
+  melee: 32_768,
 } as const;
 
 const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
@@ -75,7 +78,6 @@ const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
 const COMMAND_BYTES = 6;
 
 const ON_FOOT = 0xff;
-const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 
 export function encodeHello(name: string, kit: Kit): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5 + name.length * 2)
@@ -97,8 +99,8 @@ export function encodeLoadout(kit: Kit): Uint8Array<ArrayBuffer> {
 export function encodeArrival(arrival: Arrival): Uint8Array<ArrayBuffer> {
   return new ByteWriter(3)
     .uint8(ClientMessageType.arrival)
-    .uint8(arrival?.id ?? ON_FOOT)
-    .uint8(arrival?.type ?? VehicleKind.tank)
+    .uint8(arrival?.type ?? ON_FOOT)
+    .uint8(arrival?.kind ?? 0)
     .finish();
 }
 
@@ -156,10 +158,9 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       return { type, kit };
     }
     case ClientMessageType.arrival: {
-      const id = reader.uint8();
-      const vehicle = readMember(reader, VEHICLE_KINDS);
+      const arrival = readArrival(reader);
       reader.end();
-      return { type, arrival: id === ON_FOOT ? null : { type: vehicle, id } };
+      return { type, arrival };
     }
     case ClientMessageType.purchase: {
       const [store, offer] = [reader.uint8(), reader.uint8()];
@@ -173,6 +174,21 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
     }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
+  }
+}
+
+function readArrival(reader: ByteReader): Arrival {
+  const type = reader.uint8();
+  switch (type) {
+    case VehicleKind.tank:
+      return { type, kind: readMember(reader, TANK_KINDS) };
+    case VehicleKind.plane:
+      return { type, kind: readMember(reader, PLANE_KINDS) };
+    case ON_FOOT:
+      reader.uint8();
+      return null;
+    default:
+      throw new MalformedPacketError(`Nobody comes back in a vehicle of type ${type}.`);
   }
 }
 
@@ -212,6 +228,7 @@ function buttonsOf(input: PlayerInput): number {
     (input.use ? Button.use : 0) |
     (input.grenade ? Button.grenade : 0) |
     (input.build ? Button.build : 0) |
+    (input.melee ? Button.melee : 0) |
     SLOT_BUTTONS[input.slot]
   );
 }
@@ -238,6 +255,7 @@ function readInput(reader: ByteReader): PlayerInput {
     use: isDown(Button.use),
     grenade: isDown(Button.grenade),
     build: isDown(Button.build),
+    melee: isDown(Button.melee),
     slot: slotOf(buttons),
     yaw: readAngle(reader),
     pitch: readAngle(reader),

@@ -3,6 +3,7 @@ import type { Firearm } from "./firearm.ts";
 import {
   BAR,
   BAZOOKA,
+  BUTT,
   COLT,
   DP_27,
   DRILLING,
@@ -28,19 +29,9 @@ import {
   TOZ_B,
   TRENCH_GUN,
 } from "./hand-arms.ts";
-import {
-  AUTOCANNON,
-  BOMB,
-  CANNON,
-  CHARGE,
-  FLAK,
-  HEAVY_BOMB,
-  HEAVY_CANNON,
-  MACHINE_GUN,
-  RAM,
-  WING_CANNON,
-  WING_GUNS,
-} from "./mounted-arms.ts";
+import { CHARGE, FLAK, HEAVY_CANNON, MACHINE_GUN, RAM } from "./mounted-arms.ts";
+import * as planes from "./plane-arms.ts";
+import * as tanks from "./tank-arms.ts";
 import { AMMO_BOX, GRENADE, SMOKE_GRENADE } from "./thrown-arms.ts";
 
 export const Weapon = {
@@ -68,34 +59,54 @@ export const Weapon = {
   ammoBox: 20,
   /** On top of a tank, for its second seat. */
   machineGun: 21,
-  cannon: 22,
-  wingGuns: 23,
-  bomb: 24,
-  flak: 25,
-  heavyCannon: 26,
-  /** Of an anti-aircraft tank. */
-  autocannon: 27,
-  /** In the wings of an interceptor. */
-  wingCannon: 28,
-  heavyBomb: 29,
+  /** Of an emplacement. */
+  heavyCannon: 22,
+  flak: 23,
+  /** Every vehicle has guns and bombs of its own. */
+  shermanGun: 24,
+  panzer4Gun: 25,
+  t34Gun: 26,
+  pershingGun: 27,
+  tigerGun: 28,
+  is2Gun: 29,
+  skinkGuns: 30,
+  wirbelwindGuns: 31,
+  zsu37Gun: 32,
+  mustangGuns: 33,
+  messerschmittGuns: 34,
+  yak9Guns: 35,
+  lightningGuns: 36,
+  fockeWulfGuns: 37,
+  la5Guns: 38,
+  dauntlessGuns: 39,
+  stukaGuns: 40,
+  il2Guns: 41,
+  mustangBomb: 42,
+  messerschmittBomb: 43,
+  yak9Bomb: 44,
+  dauntlessBomb: 45,
+  stukaBomb: 46,
+  il2Bomb: 47,
   /** With which a crew blows up its own tank. */
-  charge: 30,
+  charge: 48,
   /** An aircraft that is flown into something. */
-  ram: 31,
-  ppsh: 32,
-  svt40: 33,
-  mosin: 34,
-  dp27: 35,
-  ptrs: 36,
-  mosinScoped: 37,
-  tozB: 38,
-  tokarev: 39,
+  ram: 49,
+  ppsh: 50,
+  svt40: 51,
+  mosin: 52,
+  dp27: 53,
+  ptrs: 54,
+  mosinScoped: 55,
+  tozB: 56,
+  tokarev: 57,
   /** With which the largest of the dead go through walls. */
-  horns: 40,
+  horns: 58,
   /** What a drowned one bursts with. */
-  bile: 41,
+  bile: 59,
   /** The gun that Old Iron carries. */
-  ironGun: 42,
+  ironGun: 60,
+  /** Whatever is in someone's hands, when they strike with it instead of firing. */
+  butt: 61,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -156,14 +167,32 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.smokeGrenade]: SMOKE_GRENADE,
   [Weapon.ammoBox]: AMMO_BOX,
   [Weapon.machineGun]: MACHINE_GUN,
-  [Weapon.cannon]: CANNON,
-  [Weapon.wingGuns]: WING_GUNS,
-  [Weapon.bomb]: BOMB,
   [Weapon.flak]: FLAK,
   [Weapon.heavyCannon]: HEAVY_CANNON,
-  [Weapon.autocannon]: AUTOCANNON,
-  [Weapon.wingCannon]: WING_CANNON,
-  [Weapon.heavyBomb]: HEAVY_BOMB,
+  [Weapon.shermanGun]: tanks.SHERMAN_GUN,
+  [Weapon.panzer4Gun]: tanks.PANZER4_GUN,
+  [Weapon.t34Gun]: tanks.T34_GUN,
+  [Weapon.pershingGun]: tanks.PERSHING_GUN,
+  [Weapon.tigerGun]: tanks.TIGER_GUN,
+  [Weapon.is2Gun]: tanks.IS2_GUN,
+  [Weapon.skinkGuns]: tanks.SKINK_GUNS,
+  [Weapon.wirbelwindGuns]: tanks.WIRBELWIND_GUNS,
+  [Weapon.zsu37Gun]: tanks.ZSU37_GUN,
+  [Weapon.mustangGuns]: planes.MUSTANG_GUNS,
+  [Weapon.messerschmittGuns]: planes.MESSERSCHMITT_GUNS,
+  [Weapon.yak9Guns]: planes.YAK9_GUNS,
+  [Weapon.lightningGuns]: planes.LIGHTNING_GUNS,
+  [Weapon.fockeWulfGuns]: planes.FOCKE_WULF_GUNS,
+  [Weapon.la5Guns]: planes.LA5_GUNS,
+  [Weapon.dauntlessGuns]: planes.DAUNTLESS_GUNS,
+  [Weapon.stukaGuns]: planes.STUKA_GUNS,
+  [Weapon.il2Guns]: planes.IL2_GUNS,
+  [Weapon.mustangBomb]: planes.MUSTANG_BOMB,
+  [Weapon.messerschmittBomb]: planes.MESSERSCHMITT_BOMB,
+  [Weapon.yak9Bomb]: planes.YAK9_BOMB,
+  [Weapon.dauntlessBomb]: planes.DAUNTLESS_BOMB,
+  [Weapon.stukaBomb]: planes.STUKA_BOMB,
+  [Weapon.il2Bomb]: planes.IL2_BOMB,
   [Weapon.charge]: CHARGE,
   [Weapon.ram]: RAM,
   [Weapon.ppsh]: PPSH,
@@ -177,4 +206,5 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.horns]: HORNS,
   [Weapon.bile]: BILE,
   [Weapon.ironGun]: IRON_GUN,
+  [Weapon.butt]: BUTT,
 };

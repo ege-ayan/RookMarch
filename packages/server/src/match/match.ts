@@ -22,6 +22,7 @@ import {
   encodeSnapshot,
   encodeSpawn,
   encodeStandings,
+  encodeStock,
   encodeWelcome,
   encodeWreck,
   type RosterEntry,
@@ -48,7 +49,8 @@ export type Connection = {
   close(code: CloseCode): void;
 };
 
-type Player = { name: string; fighter: Fighter };
+/** `toldStock` is what they have heard last of the vehicles of their team. */
+type Player = { name: string; fighter: Fighter; toldStock: string };
 
 /** Someone who comes into a match. */
 export type Entrant = { name: string; kit: Kit; side: Side };
@@ -72,6 +74,7 @@ const TICKS_PER_STANDINGS = 12;
 /** The dead do not move as suddenly as people do. */
 const TICKS_PER_HORDE = 4;
 const TICKS_PER_NIGHT_NEWS = 6;
+const TICKS_PER_STOCK_NEWS = 6;
 
 /** By which rules matches are played one after the other. */
 export type MatchSetup = {
@@ -214,6 +217,22 @@ export class Match {
     }
     if (this.#night !== null) {
       this.#sendNight(this.#night);
+    } else if (this.#battle.tick % TICKS_PER_STOCK_NEWS === 0) {
+      this.#sendStocks();
+    }
+  }
+
+  /** Tells everyone what their team has got, if that has changed. */
+  #sendStocks(): void {
+    for (const team of teamsOf(this.#battle.stage.map)) {
+      const packet = encodeStock(this.#battle.stocksOf(team));
+      const news = packet.join();
+      for (const [connection, player] of this.#players) {
+        if (player.fighter.team === team && player.toldStock !== news) {
+          player.toldStock = news;
+          connection.send(packet);
+        }
+      }
     }
   }
 
@@ -234,7 +253,10 @@ export class Match {
     this.#squad?.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team) - 1, () => this.#freeId());
     const outfit = { team, kit };
     const { fighter, spawn } = this.#battle.enlist(this.#freeId(), outfit);
-    this.#players.set(connection, { name, fighter });
+    if (this.#night === null) {
+      this.#battle.askFirst(fighter);
+    }
+    this.#players.set(connection, { name, fighter, toldStock: "" });
     connection.send(
       encodeWelcome({
         mode: this.#setup.mode,
@@ -303,7 +325,7 @@ export class Match {
         this.#sendDamage(connection, message.chunk);
         return true;
       case ClientMessageType.arrival:
-        fighter.arrival = message.arrival;
+        this.#battle.book(fighter, message.arrival);
         return true;
       case ClientMessageType.purchase:
         this.#night?.sell(fighter, message);
@@ -388,7 +410,7 @@ export class Match {
   }
 
   #sendRoster(): void {
-    const entries = (members: Iterable<Player>, isBot: boolean): RosterEntry[] =>
+    const entries = (members: Iterable<Omit<Player, "toldStock">>, isBot: boolean): RosterEntry[] =>
       Array.from(members, ({ name, fighter: { id, team, kit } }) => ({ id, name, team, kit, isBot }));
     const roster = [...entries(this.#players.values(), false), ...entries(this.#squad?.bots ?? [], true)];
     this.#sendTo(() => true, encodeRoster(roster));

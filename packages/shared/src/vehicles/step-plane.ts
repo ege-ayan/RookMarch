@@ -9,7 +9,8 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { allowedHeading, type Heading } from "./airspace.ts";
 import { plus, turnedOut } from "./attitude.ts";
 import type { PlaneOrders, PlaneState } from "./plane.ts";
-import { PLANE_TRAITS } from "./plane-kinds.ts";
+import type { PlaneType } from "./plane-kinds.ts";
+import { planeTraits } from "./plane-traits.ts";
 import { turnRate } from "./turn-rate.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
@@ -53,7 +54,7 @@ export function stepPlane(
   orders: PlaneOrders,
   hulls: readonly Hull[] = [],
 ): { plane: PlaneState; hasFired: boolean; hasBombed: boolean; hasCrashed: boolean } {
-  const { guns: wing, bombs: rack } = PLANE_TRAITS[plane.kind];
+  const { guns: wing, bombs: rack } = planeTraits(plane);
   const turned = orders.aim === null ? fallen(plane) : steered(plane, allowedHeading(plane, orders.aim));
   const speed = speedAfter(turned, orders);
   const [x, y, z] = directionOf(turned.yaw, turned.pitch);
@@ -85,7 +86,7 @@ function edgeOf(plane: PlaneState, edge: Position): Position {
 }
 
 function steered(plane: PlaneState, { yaw, pitch }: Heading): PlaneState {
-  const most = turnRate(plane.speed) * PLANE_TRAITS[plane.kind].agility;
+  const most = turnRate(plane.speed) * planeTraits(plane).agility;
   // A steep aircraft needs less of a turn to point another way.
   const mostTurn = most / Math.max(0.35, Math.cos(plane.pitch));
   const turn = approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn), TURN_ACCELERATION);
@@ -106,16 +107,17 @@ function fallen(plane: PlaneState): PlaneState {
   return { ...plane, turn: 0, climb: 0, pitch, roll: wrapped(plane.roll + FALLING.roll * TICK_SECONDS) };
 }
 
-function speedAfter({ kind, speed, pitch, fuel }: PlaneState, { throttle }: PlaneOrders): number {
-  const { limits, enginePower } = PLANE_TRAITS[kind];
+function speedAfter(plane: PlaneState, { throttle }: PlaneOrders): number {
+  const { speed, pitch, fuel } = plane;
+  const { limits, enginePower } = planeTraits(plane);
   const pulled = speed - Math.sin(pitch) * PULL_OF_GRAVITY * TICK_SECONDS;
-  const wanted = fuel === 0 ? limits.least : speedAt(kind, throttle);
+  const wanted = fuel === 0 ? limits.least : speedAt(plane, throttle);
   const isGliding = fuel === 0 || (pulled > wanted && throttle >= 0);
   return Math.min(limits.most, Math.max(limits.least, approach(pulled, wanted, isGliding ? DRAG : enginePower)));
 }
 
-function speedAt(kind: PlaneState["kind"], throttle: number): number {
-  const { slow, cruise, fast } = PLANE_TRAITS[kind].speed;
+function speedAt(type: PlaneType, throttle: number): number {
+  const { slow, cruise, fast } = planeTraits(type).speed;
   if (throttle === 0) {
     return cruise;
   }

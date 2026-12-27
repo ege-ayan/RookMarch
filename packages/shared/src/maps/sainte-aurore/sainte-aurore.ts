@@ -29,10 +29,12 @@ const TANKS: OnBothSides<TankKind> = {
 const PLANES: OnBothSides<PlaneKind> = {
   west: [
     [PlaneKind.fighter, 26, 150],
+    [PlaneKind.interceptor, 26, 168],
     [PlaneKind.diveBomber, 26, 186],
   ],
   east: [
     [PlaneKind.fighter, 486, 156],
+    [PlaneKind.interceptor, 486, 138],
     [PlaneKind.diveBomber, 486, 120],
   ],
 };

@@ -6,10 +6,12 @@ import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { Team } from "@rookmarch/shared/team";
+import { TEAMS, Team } from "@rookmarch/shared/team";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
-import { PLANE_TRAITS, PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
-import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { PlaneKind, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
+import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
+import { TANK_KINDS, TankKind, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { gunMuzzle } from "@rookmarch/shared/vehicles/turret";
 import { isBomb, isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -22,6 +24,8 @@ import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Streak } from "../scene/effects/effects-view.ts";
 import type { SmokeCloud } from "../scene/effects/smoke-view.ts";
 import type { Light } from "../scene/night/night-light.ts";
+import { PLANE_MODELS } from "../scene/planes/plane-models.ts";
+import { PLANE_VOXEL_METRES } from "../scene/planes/plane-parts.ts";
 import type { WorldView } from "../scene/world-view.ts";
 import { breachBursts, COLLAPSE_BLOCKS, middleOf } from "./breach-looks.ts";
 import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
@@ -55,14 +59,12 @@ const PUFFS_PER_SECOND = 12;
 /** An aircraft leaves its puffs behind so quickly that it takes more of them for a trail. */
 const TRAIL_PUFFS_PER_SECOND = 40;
 
-/** Where the guns of an aircraft are, and where smoke leaves it, in metres from its middle. */
-const WING_GUNS = { aside: 2.2, up: -0.26, ahead: 1.6 } as const;
-const WING_CANNON = { aside: 0.5, up: -0.2, ahead: 3.6 } as const;
 /** Where the barrel of a flak gun ends, in metres from the eyes of its gunner. */
 const FLAK_MUZZLE = { below: 0.45, ahead: 2.6 } as const;
 const HEAVY_MUZZLE = { below: 0.2, ahead: 6 } as const;
 /** Where a grenade leaves the hand, in metres from the eyes. */
 const THROWING_HAND: Position = [0.3, 0.05, -0.4];
+/** Where smoke leaves an aircraft, in metres from its middle. */
 const ENGINE: Position = [0, 0.3, -2];
 
 /** How large the flash of a tank's main gun is, and how far it is thrown back, next to a cannon. */
@@ -79,6 +81,8 @@ const PLANE_PITCH: Readonly<Record<PlaneKind, number>> = {
   [PlaneKind.interceptor]: 1.12,
   [PlaneKind.diveBomber]: 0.84,
 };
+/** German engines sound deeper than American ones, and Soviet ones rattle higher. */
+const PITCH_BY_MAKE: Readonly<Record<Team, number>> = { [Team.allies]: 1, [Team.axis]: 0.92, [Team.comintern]: 1.08 };
 /** A Stuka howls when its nose points down further than this, and loudest at the second, in radians. */
 const HOWL = { from: 0.45, to: 1.1 } as const;
 
@@ -96,8 +100,8 @@ export class Spectacle {
   #before: Scenery = NOTHING_SHOWN;
   #untilPuff = 0;
   #untilTrailPuff = 0;
-  /** The guns in the left and right wing take turns. */
-  #wing: -1 | 1 = 1;
+  /** The guns of an aircraft take turns. */
+  #nextMuzzle = 0;
   #smoke: SmokeCloud[] = [];
   #flashes: (Light & { age: number; seconds: number })[] = [];
 
@@ -175,7 +179,7 @@ export class Spectacle {
       this.#trail(scenery.planes);
     }
     for (const plane of this.#before.planes) {
-      if (!(plane.isParked || scenery.planes.some(({ id }) => id === plane.id))) {
+      if (!scenery.planes.some(({ id }) => id === plane.id)) {
         this.wreck(plane.place, hearing);
       }
     }
@@ -280,7 +284,7 @@ export class Spectacle {
       }
     }
     for (const tank of tanks) {
-      if (tank.health < TANK_TRAITS[tank.kind].health * SMOKING.tank) {
+      if (tank.health < tankTraits(tank).health * SMOKING.tank) {
         for (const burst of burningPuffs(aboveTank(tank), tank.health === 0)) {
           this.#view.burst(burst);
         }
@@ -293,7 +297,7 @@ export class Spectacle {
 
   #trail(planes: readonly PlanePose[]): void {
     for (const plane of planes) {
-      if (plane.health < PLANE_TRAITS[plane.kind].health * SMOKING.plane && !plane.isParked) {
+      if (plane.health < planeTraits(plane).health * SMOKING.plane) {
         for (const burst of falteringPuffs(plus(plane.place, turnedOut(plane, ENGINE)), plane.health === 0)) {
           this.#view.burst(burst);
         }
@@ -306,19 +310,20 @@ export class Spectacle {
       return distance(place, before) / Math.max(seconds, 1e-3);
     };
     const driven = tanks.filter(({ health, driverId }) => health > 0 && driverId !== null);
-    const flown = planes.filter(({ isParked }) => !isParked);
     return [
-      ...driven.map(({ id, kind, place }) => {
-        const speed = speedOf(place, this.#before.tanks.find((tank) => tank.id === id)?.place);
-        const effort = Math.min(1, speed / TANK_TRAITS[kind].speed);
-        return { name: `tank ${id}`, kind: EngineKind.tank, place, effort, pitch: TANK_PITCH[kind] };
+      ...driven.map((tank) => {
+        const { id, place } = tank;
+        const speed = speedOf(place, this.#before.tanks.find((before) => before.id === id)?.place);
+        const effort = Math.min(1, speed / tankTraits(tank).speed);
+        return { name: `tank ${id}`, kind: EngineKind.tank, place, effort, pitch: pitchOfTank(tank) };
       }),
-      ...flown.map(({ id, kind, place }) => {
-        const speed = speedOf(place, this.#before.planes.find((plane) => plane.id === id)?.place);
-        const effort = Math.min(1, speed / PLANE_TRAITS[kind].speed.fast);
-        return { name: `plane ${id}`, kind: EngineKind.plane, place, effort, pitch: PLANE_PITCH[kind] };
+      ...planes.map((plane) => {
+        const { id, place } = plane;
+        const speed = speedOf(place, this.#before.planes.find((before) => before.id === id)?.place);
+        const effort = Math.min(1, speed / planeTraits(plane).speed.fast);
+        return { name: `plane ${id}`, kind: EngineKind.plane, place, effort, pitch: pitchOfPlane(plane) };
       }),
-      ...flown.filter(howls).map(({ id, place, pitch }) => {
+      ...planes.filter(howls).map(({ id, place, pitch }) => {
         const effort = Math.min(1, (-pitch - HOWL.from) / (HOWL.to - HOWL.from));
         return { name: `siren ${id}`, kind: EngineKind.siren, place, effort, pitch: 1 };
       }),
@@ -330,9 +335,11 @@ export class Spectacle {
     const { weapon, position, velocity } = bullet;
     const plane = planeOf(marksman.id, planes);
     if (plane !== null && !isBomb(weapon)) {
-      this.#wing = this.#wing === 1 ? -1 : 1;
-      const { aside, up, ahead } = weapon === Weapon.wingCannon ? WING_CANNON : WING_GUNS;
-      return plus(plane.place, turnedOut(plane, [aside * this.#wing, up, -ahead]));
+      const { muzzles } = PLANE_MODELS[plane.kind][plane.make];
+      this.#nextMuzzle = (this.#nextMuzzle + 1) % muzzles.length;
+      const [x, y, z] = muzzles[this.#nextMuzzle] ?? [0, 0, 0];
+      const inMetres: Position = [x * PLANE_VOXEL_METRES, y * PLANE_VOXEL_METRES, z * PLANE_VOXEL_METRES];
+      return plus(plane.place, turnedOut(plane, inMetres));
     }
     const { yaw, pitch } = lookAlong(velocity);
     if (weapon === Weapon.flak || weapon === Weapon.heavyCannon) {
@@ -349,8 +356,20 @@ export class Spectacle {
 /** `sounds` is null until the browser allows any. */
 export type Hearing = { sounds: Sounds | null; ears: Position };
 
+const TANK_GUNS: ReadonlySet<Weapon> = new Set(
+  TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make }).gun)),
+);
+
 function isTankGun(weapon: Weapon): boolean {
-  return Object.values(TANK_TRAITS).some(({ gun }) => gun === weapon);
+  return TANK_GUNS.has(weapon);
+}
+
+function pitchOfTank({ kind, make }: TankType): number {
+  return TANK_PITCH[kind] * PITCH_BY_MAKE[make];
+}
+
+function pitchOfPlane({ kind, make }: PlaneType): number {
+  return PLANE_PITCH[kind] * PITCH_BY_MAKE[make];
 }
 
 /** Whether an aircraft is a Stuka in its dive. */

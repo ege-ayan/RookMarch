@@ -7,8 +7,11 @@ export type Heading = Pick<PlayerInput, "yaw" | "pitch">;
 
 /** Aircraft are kept below this height, in metres. */
 export const CEILING_METRES = 140;
-/** So far beyond the edge of the world of blocks they are turned back. */
-export const BORDER_METRES = 150;
+/**
+ * So far beyond the edge of the world of blocks they are turned back. The fastest need 150 m more for that, and
+ * places are only sent up to 256 m from the edge.
+ */
+export const BORDER_METRES = 100;
 
 /** An aircraft is slow to begin a turn. What it loses to that counts as this many seconds. */
 const DELAY_SECONDS = 0.4;

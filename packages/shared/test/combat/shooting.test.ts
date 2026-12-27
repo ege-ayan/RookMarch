@@ -219,7 +219,7 @@ describe("a bullet", () => {
     const soldier = { ...fresh, body: { ...fresh.body, isGrounded: true } };
     const strayOf = (aim: boolean) =>
       Array.from({ length: 200 }, (_, sequence) => {
-        return strayed(firedBullets(3, soldier, { sequence, input: { ...still, aim } }));
+        return strayed(firedBullets(Weapon.garand, 3, soldier, { sequence, input: { ...still, aim } }));
       });
     expect(Math.max(...strayOf(true))).toBeLessThan(0.001);
     const fromHip = strayOf(false);
@@ -275,7 +275,7 @@ describe("someone on the move", () => {
 
 describe("a shotgun", () => {
   it("fires all its pellets with one round, each its own way", () => {
-    const pellets = firedBullets(1, freshSoldier([0, 5, 0], outfit(Kit.shotgunner)), {
+    const pellets = firedBullets(Weapon.trenchGun, 1, freshSoldier([0, 5, 0], outfit(Kit.shotgunner)), {
       sequence: 1,
       input: { ...still, aim: true },
     });
@@ -297,7 +297,7 @@ describe("the MG 42", () => {
       const fresh = freshSoldier([0, 0, 0], outfit(Kit.support, Team.axis));
       const soldier = { ...fresh, body: { ...fresh.body, isGrounded: true, isCrouched } };
       const strays = Array.from({ length: 200 }, (_, sequence) => {
-        return strayed(firedBullets(3, soldier, { sequence, input: { ...still, aim: true } }));
+        return strayed(firedBullets(Weapon.mg42, 3, soldier, { sequence, input: { ...still, aim: true } }));
       });
       return Math.max(...strays);
     };

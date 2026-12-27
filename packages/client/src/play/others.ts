@@ -8,7 +8,7 @@ import { PlaybackClock } from "../network/playback-clock.ts";
 import { type LivingScenery, NOTHING_SHOWN } from "./scenery.ts";
 
 /** Whoever or whatever is this much further on in the next report has not travelled there. */
-const REPLACED_METRES = { player: 12, tank: 3 } as const;
+const REPLACED_METRES = { player: 12, tank: 3, plane: 60 } as const;
 
 /** Everyone else in the match and all vehicles, shown a little in the past so that they move smoothly. */
 export class Others {
@@ -84,13 +84,15 @@ function tankBetween(from: TankPose | undefined, to: TankPose, share: number): T
 }
 
 function planeBetween(from: PlanePose | undefined, to: PlanePose, share: number): PlanePose {
-  const isNew = from === undefined || from.isParked !== to.isParked;
+  const isNew = from === undefined || distance(from.place, to.place) > REPLACED_METRES.plane;
   return isNew ? to : { ...to, ...planeOnWay(from, to, share) };
 }
 
 /** How a tank stands at a share of the way from one moment to another. */
 export function tankOnWay(from: Aimed, to: Aimed, share: number): Aimed {
   return {
+    kind: to.kind,
+    make: to.make,
     ...planeOnWay(from, to, share),
     turretYaw: turnedOnWay(from.turretYaw, to.turretYaw, share),
     gunPitch: turnedOnWay(from.gunPitch, to.gunPitch, share),

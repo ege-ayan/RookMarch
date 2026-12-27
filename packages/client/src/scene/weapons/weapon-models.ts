@@ -1,6 +1,5 @@
 import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 
-import type { ModelBox } from "../solid/box-model.ts";
 import { PTRS_MODEL } from "./anti-tank-rifle-model.ts";
 import { KNIFE_MODEL, SPADE_MODEL } from "./blade-model.ts";
 import {
@@ -17,11 +16,12 @@ import { COLT_MODEL, LUGER_MODEL, TOKAREV_MODEL } from "./pistol-model.ts";
 import { GARAND_MODEL, GEWEHR_43_MODEL, SVT_40_MODEL } from "./rifle-model.ts";
 import { DRILLING_MODEL, TOZ_B_MODEL, TRENCH_GUN_MODEL } from "./shotgun-model.ts";
 import { MP40_MODEL, PPSH_MODEL, THOMPSON_MODEL } from "./submachine-gun-model.ts";
+import type { WeaponBox } from "./weapon-part.ts";
 
 /** Everything that hands can hold. All are measured from where the right hand grips them, in these. */
 export const WEAPON_VOXEL_METRES = 0.02;
 
-export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly ModelBox[]>> = {
+export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> = {
   [Weapon.garand]: GARAND_MODEL,
   [Weapon.springfield]: SPRINGFIELD_MODEL,
   [Weapon.thompson]: THOMPSON_MODEL,

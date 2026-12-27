@@ -1,5 +1,5 @@
 import { sandbagWall } from "@rookmarch/shared/building/sandbags";
-import { gunSites, planeSites, type Stage, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
+import { gunSites, type Stage, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, type Hull } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
@@ -27,7 +27,7 @@ export class Fortifications {
 
   constructor(stage: Stage) {
     this.#world = stage.world;
-    const vehicles = [...tankSites(stage), ...planeSites(stage), ...gunSites(stage)];
+    const vehicles = [...tankSites(stage), ...gunSites(stage)];
     const spawns = teamsOf(stage.map).flatMap((team) => spawnSites(stage, team));
     this.#closed = [
       ...vehicles.map(({ place }) => ({ place, metres: CLEARANCE.vehicle })),

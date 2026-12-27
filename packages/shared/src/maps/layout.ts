@@ -30,9 +30,9 @@ export function spawnsAt(x: number, z: number, yaw: number): SpawnArea {
 
 export type Stand<Kind> = readonly [kind: Kind, x: number, z: number];
 
-/** Vehicles that a team starts with, all of which face the same way. */
+/** Vehicles of a team, all of which face the same way as they come. */
 export function standsOf<Kind>(team: Team, yaw: number, stands: readonly Stand<Kind>[]): VehicleStand<Kind>[] {
-  return stands.map(([kind, x, z]) => ({ kind, make: team, team, at: [x, z], yaw }));
+  return stands.map(([kind, x, z]) => ({ kind, make: team, at: [x, z], yaw }));
 }
 
 export type Nest = {
@@ -45,7 +45,7 @@ export type Nest = {
 };
 
 export function gunsIn(nests: readonly Nest[]): VehicleStand<GunKind>[] {
-  return nests.map(({ kind, team, at, yaw }) => ({ kind, make: team, team, at, yaw }));
+  return nests.map(({ kind, team, at, yaw }) => ({ kind, make: team, at, yaw }));
 }
 
 export function digPits(world: VoxelWorld, nests: readonly Nest[]): void {

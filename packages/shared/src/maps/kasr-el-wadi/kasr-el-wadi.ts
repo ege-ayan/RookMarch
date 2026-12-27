@@ -178,14 +178,14 @@ export const KASR_EL_WADI: GameMap = {
   planes: [
     ...standsOf(Team.allies, east, [
       [PlaneKind.fighter, 26, 130],
+      [PlaneKind.interceptor, 26, 155],
       [PlaneKind.diveBomber, 26, 180],
     ]),
     ...standsOf(Team.axis, west, [
       [PlaneKind.fighter, 486, 130],
+      [PlaneKind.interceptor, 486, 155],
       [PlaneKind.diveBomber, 486, 180],
     ]),
-    // By the hangar, for whoever gets there first.
-    { kind: PlaneKind.interceptor, make: Team.allies, team: null, at: [256, 196], yaw: south },
   ],
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,

@@ -1,6 +1,7 @@
-import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
+import { buttOf } from "@rookmarch/shared/combat/butts";
 import { type Blast, damageAt } from "@rookmarch/shared/combat/firearm";
 import { bounced } from "@rookmarch/shared/combat/grenade";
 import { BodyPart, DAMAGE_SHARE, firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
@@ -11,6 +12,7 @@ import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { type ArmourSide, firstArmour } from "@rookmarch/shared/vehicles/armour";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -20,8 +22,11 @@ const MAX_REWIND_TICKS = 15;
 /** Things burst this far in front of what they hit, so that the blast is not inside of it. */
 const BURST_METRES = 0.1;
 
-/** `tankId` is the tank that they sit in, null on foot. The dead of the night have no team. */
-export type Shooter = { id: number; team: Team | null; tankId: number | null };
+/**
+ * `tankId` is the tank that they sit in, null on foot. `held` is what they strike with when they turn their
+ * weapon around. The dead of the night have no team.
+ */
+export type Shooter = { id: number; team: Team | null; tankId: number | null; held?: HandWeapon };
 
 /** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */
 export type Combatant = Target & { id: number; team: Team | null; isSheltered: boolean };
@@ -36,19 +41,23 @@ export type Moment = {
   hasFriendlyFire: boolean;
 };
 
-/** Damage done to a player. `from` is where it came from. `part` is null when no part of them was hit alone. */
+/**
+ * Damage done to a player. `from` is where it came from. `part` is null when no part of them was hit alone, and
+ * `weapon` when it was none.
+ */
 export type Injury = {
   shooter: Shooter;
   from: Position;
   victimId: number;
   damage: number;
   means: KillMeans;
+  weapon: Weapon | null;
   part: BodyPart | null;
 };
 /** Damage done to a tank. */
-export type Dent = { shooter: Shooter; from: Position; tankId: number; damage: number };
+export type Dent = { shooter: Shooter; weapon: Weapon; from: Position; tankId: number; damage: number };
 /** Damage done to an aircraft. */
-export type Hole = { shooter: Shooter; planeId: number; damage: number };
+export type Hole = { shooter: Shooter; weapon: Weapon; planeId: number; damage: number };
 /** Something burst there, or came to rest that does not burst. */
 export type Burst = { shooter: Shooter; weapon: Weapon; place: Position };
 export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[]; bursts: Burst[] };
@@ -202,18 +211,19 @@ export class Projectiles {
   ): void {
     const { combatants, tanks, planes } = moment;
     harm.bursts.push({ shooter, weapon, place });
-    for (const { id: tankId, place: tankPlace } of tanks.filter(({ team }) => isFairGame(shooter, team, moment))) {
-      const isHit = armour?.tankId === tankId;
-      const near = blast.nearArmour * shareAt(blast, place, tankPlace, TANK_REACH);
-      const damage = isHit ? blast.armour[armour.side] : near;
+    for (const tank of tanks.filter(({ team }) => isFairGame(shooter, team, moment))) {
+      const { id: tankId, place: tankPlace } = tank;
+      const plates = tankTraits(tank).armour;
+      const near = blast.nearArmour * shareAt(blast, place, tankPlace, TANK_REACH) * plates.side;
+      const damage = armour?.tankId === tankId ? blast.armour[armour.side] * plates[armour.side] : near;
       if (damage > 0) {
-        harm.dents.push({ shooter, from: place, tankId, damage });
+        harm.dents.push({ shooter, weapon, from: place, tankId, damage });
       }
     }
     for (const { id: planeId, place: planePlace } of planes.filter(({ team }) => isFairGame(shooter, team, moment))) {
       const damage = ARSENAL[weapon].planeDamage * shareAt(blast, place, planePlace, PLANE_REACH);
       if (damage > 0) {
-        harm.holes.push({ shooter, planeId, damage });
+        harm.holes.push({ shooter, weapon, planeId, damage });
       }
     }
     for (const victim of combatants) {
@@ -221,7 +231,8 @@ export class Projectiles {
       const isSpared = victim.isSheltered || !isHurt;
       const damage = isSpared ? 0 : blastDamage(this.#world, blast, place, victim);
       if (damage > 0) {
-        harm.injuries.push({ shooter, from: place, victimId: victim.id, damage, means: KillMeans.blast, part: null });
+        const means = KillMeans.blast;
+        harm.injuries.push({ shooter, weapon, from: place, victimId: victim.id, damage, means, part: null });
       }
     }
   }
@@ -280,25 +291,37 @@ function shareAt({ metres }: Blast, from: Position, to: Position, reach: number)
 
 /** Bullets hurt people and aircraft, but do nothing to a tank. */
 function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body, planeId }: Meeting, harm: Harm): void {
-  const { force, planeDamage } = ARSENAL[bullet.weapon];
+  const { weapon } = bullet;
+  const { force, planeDamage } = ARSENAL[weapon];
   if (planeId !== null && planeDamage > 0) {
-    harm.holes.push({ shooter, planeId, damage: planeDamage });
+    harm.holes.push({ shooter, weapon, planeId, damage: planeDamage });
   }
   if (body === null || force === null) {
     return;
   }
   const metres = Math.hypot(place[0] - firedFrom[0], place[1] - firedFrom[1], place[2] - firedFrom[2]);
+  const blow = weapon === Weapon.butt ? blowWith(shooter.held) : null;
   harm.injuries.push({
     shooter,
+    weapon: blow?.weapon ?? weapon,
     from: firedFrom,
     victimId: body.victim.id,
-    damage: damageAt(force, metres) * DAMAGE_SHARE[body.part],
-    means: meansOf(bullet.weapon, body.part),
+    damage: (blow?.damage ?? damageAt(force, metres)) * DAMAGE_SHARE[body.part],
+    means: meansOf(weapon, body.part),
     part: body.part,
   });
 }
 
+/** How hard someone strikes with what they hold, null when that is not known. */
+function blowWith(held: HandWeapon | undefined): { weapon: HandWeapon; damage: number } | null {
+  const butt = held === undefined ? null : buttOf(held);
+  return held === undefined || butt === null ? null : { weapon: held, damage: butt.damage };
+}
+
 function meansOf(weapon: Weapon, part: BodyPart): KillMeans {
+  if (weapon === Weapon.butt) {
+    return KillMeans.struck;
+  }
   if (ARSENAL[weapon].isBlade) {
     return KillMeans.blade;
   }

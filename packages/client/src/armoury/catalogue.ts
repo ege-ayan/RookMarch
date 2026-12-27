@@ -6,14 +6,16 @@ import { GUN_KINDS } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TANK_KINDS } from "@rookmarch/shared/vehicles/tank-kinds";
+import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 import { TEAM_NAMES } from "../hud/team-names.ts";
 import { gunName, vehicleName } from "../hud/vehicle-names.ts";
 import { contentsOf, KIT_NAMES, WEAPON_NAMES } from "../hud/weapon-names.ts";
 import { type Exhibit, ExhibitType, mainWeapon } from "./exhibit.ts";
 import { slugOf } from "./slug.ts";
-import { DEAD_STORIES, GUN_STORIES, KIT_STORIES, PLANE_STORIES, TANK_STORIES, WEAPON_STORIES } from "./stories.ts";
-import { deadTraits, gunTraits, planeTraits, type Trait, tankTraits, weaponTraits } from "./traits.ts";
+import { DEAD_STORIES, GUN_STORIES, KIT_STORIES, WEAPON_STORIES } from "./stories.ts";
+import { deadTraits, gunTraits, type Trait, traitsOfVehicle, weaponTraits } from "./traits.ts";
+import { vehicleStory } from "./vehicle-stories.ts";
 
 /** Something to look at, with all that there is to say about it. */
 export type Entry = {
@@ -85,16 +87,12 @@ export const CATALOGUE: Readonly<Record<SectionId, readonly Entry[]>> = {
   [SectionId.weapons]: WEAPON_ORDER.map(weaponEntry),
   [SectionId.tanks]: TEAMS.flatMap((make) =>
     TANK_KINDS.map((kind) => {
-      const name = vehicleName({ type: VehicleKind.tank, kind, make });
-      const exhibit = { type: ExhibitType.tank, kind, make };
-      return { id: slugOf(name), name, team: make, ...TANK_STORIES[kind], traits: tankTraits(kind), exhibit };
+      return vehicleEntry({ type: VehicleKind.tank, kind, make }, { type: ExhibitType.tank, kind, make });
     }),
   ),
   [SectionId.aircraft]: TEAMS.flatMap((make) =>
     PLANE_KINDS.map((kind) => {
-      const name = vehicleName({ type: VehicleKind.plane, kind, make });
-      const exhibit = { type: ExhibitType.plane, kind, make };
-      return { id: slugOf(name), name, team: make, ...PLANE_STORIES[kind], traits: planeTraits(kind), exhibit };
+      return vehicleEntry({ type: VehicleKind.plane, kind, make }, { type: ExhibitType.plane, kind, make });
     }),
   ),
   [SectionId.guns]: TEAMS.flatMap((make) =>
@@ -123,6 +121,11 @@ export function classEntry(team: Team, kit: Kit): Entry {
     traits: [{ label: "Carries", value: contentsOf(gear), share: null }, ...weaponTraits(mainWeapon({ team, kit }))],
     exhibit: { type: ExhibitType.soldier, outfit: { team, kit } },
   };
+}
+
+function vehicleEntry(model: VehicleModel, exhibit: Exhibit): Entry {
+  const name = vehicleName(model);
+  return { id: slugOf(name), name, team: model.make, ...vehicleStory(model), traits: traitsOfVehicle(model), exhibit };
 }
 
 function weaponEntry(weapon: HandWeapon): Entry {

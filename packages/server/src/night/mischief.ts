@@ -100,7 +100,7 @@ export class Mischief {
       const damage = SPLASH.dead * splashAt(feet, near);
       if (damage > 0) {
         const injury = { shooter: culprit, from: feet, victimId: FIRST_FOE_ID + id, damage, part: null };
-        this.#battle.injure({ ...injury, means: KillMeans.blast });
+        this.#battle.injure({ ...injury, means: KillMeans.blast, weapon: Weapon.bile });
       }
     }
   }
@@ -108,7 +108,8 @@ export class Mischief {
   #maul(zombie: Zombie | null, victim: Fighter, damage: number): void {
     const from = zombie?.feet ?? victim.soldier.body.feet;
     const shooter = zombie === null ? { id: FIRST_FOE_ID, team: null, tankId: null } : shooterOf(zombie);
-    this.#battle.injure({ shooter, from, victimId: victim.id, damage, means: KillMeans.mauled, part: null });
+    const cause = { means: KillMeans.mauled, weapon: null, part: null };
+    this.#battle.injure({ shooter, from, victimId: victim.id, damage, ...cause });
   }
 
   /** Throws a shell so high that it comes down where somebody stood. */

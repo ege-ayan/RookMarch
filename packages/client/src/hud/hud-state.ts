@@ -10,13 +10,12 @@ import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
 import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
-import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
+import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
-import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
-import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
+import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 import type { HudNight } from "./night-hud-state.ts";
-import { vehicleName } from "./vehicle-names.ts";
 
 /** A weapon of the player and what is left in it. */
 export type HudWeapon = {
@@ -44,7 +43,7 @@ export type Alarm = (typeof Alarm)[keyof typeof Alarm];
 export type HudVehicle = {
   seat: Seat;
   /** Null for what does not break. */
-  condition: { name: string; health: number; full: number } | null;
+  condition: { model: VehicleModel; health: number; full: number } | null;
   /** Somebody else sits in it, too. */
   hasCompany: boolean;
 };
@@ -64,8 +63,24 @@ export type HudFlight = {
   canBailOut: boolean;
 };
 
-/** On foot, or in one of the vehicles that wait at the base. */
-export type HudArrival = { name: string; isChosen: boolean };
+/** On foot, or in one of the vehicles of the team. */
+export type HudChoice = {
+  /** Null on foot. */
+  model: VehicleModel | null;
+  isChosen: boolean;
+  /** How many the team could send now, and how many it has. */
+  ready: number;
+  total: number;
+  /** Seconds until there is another one. Null when it is not known, as all others are in the field. */
+  secondsToNext: number | null;
+};
+
+/** What the player can go into battle in, by the numbers of the keys for it. */
+export type HudDeployment = {
+  /** The player has not been in this battle yet. */
+  isBeginning: boolean;
+  choices: readonly HudChoice[];
+};
 
 /** What the player always sees of themselves. */
 export type HudState = {
@@ -88,8 +103,11 @@ export type HudState = {
   boarding: string | null;
   /** Seconds until the player is back in the match, null while they live. */
   respawnSeconds: number | null;
-  /** How the player can come back, by the numbers of the keys for it. Empty while they live. */
-  arrivals: readonly HudArrival[];
+  /** Null while the player has nothing to choose. */
+  deployment: HudDeployment | null;
+  /** The player stands where they could take a vehicle, and need only look at the map for that. */
+  isAtBase: boolean;
+  isMapOpen: boolean;
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
   /** Null in a match between two teams. */
@@ -113,11 +131,11 @@ export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: Fir
   }
   switch (ride.seat) {
     case Seat.driver:
-      return { weapon: TANK_TRAITS[ride.tank.kind].gun, state: ride.tank.gun };
+      return { weapon: tankTraits(ride.tank).gun, state: ride.tank.gun };
     case Seat.gunner:
       return { weapon: Weapon.machineGun, state: ride.machineGun };
     case Seat.pilot:
-      return { weapon: PLANE_TRAITS[ride.plane.kind].guns, state: ride.plane.guns };
+      return { weapon: planeTraits(ride.plane).guns, state: ride.plane.guns };
     case Seat.gun:
       return { weapon: GUN_TRAITS[ride.kind].weapon, state: ride.gun };
   }
@@ -147,16 +165,15 @@ export function hudVehicle(ride: Ride, { tanks, planes }: VehiclePoses): HudVehi
       if (tank === undefined) {
         return { seat, condition: null, hasCompany: false };
       }
-      const { health } = TANK_TRAITS[tank.kind];
+      const { health } = tankTraits(tank);
       const companion = seat === Seat.driver ? tank.gunnerId : tank.driverId;
-      const condition = { name: vehicleName(tankModel(tank)), health: tank.health, full: health };
+      const condition = { model: tankModel(tank), health: tank.health, full: health };
       return { seat, condition, hasCompany: companion !== null };
     }
     case Seat.pilot: {
       const plane = planes.find(({ id }) => id === ride.planeId);
-      const { health: full } = PLANE_TRAITS[ride.plane.kind];
-      const condition =
-        plane === undefined ? null : { name: vehicleName(planeModel(plane)), health: plane.health, full };
+      const { health: full } = planeTraits(ride.plane);
+      const condition = plane === undefined ? null : { model: planeModel(plane), health: plane.health, full };
       return { seat, condition, hasCompany: false };
     }
     case Seat.gun:
@@ -165,8 +182,9 @@ export function hudVehicle(ride: Ride, { tanks, planes }: VehiclePoses): HudVehi
 }
 
 /** `isDiving` is whether the aircraft would soon hit something if it went on like this. */
-export function hudFlight({ kind, place, speed, bombs, fuel }: PlaneState, isDiving: boolean): HudFlight {
-  const { bombs: weapon } = PLANE_TRAITS[kind];
+export function hudFlight(plane: PlaneState, isDiving: boolean): HudFlight {
+  const { place, speed, bombs, fuel } = plane;
+  const { bombs: weapon } = planeTraits(plane);
   const seconds = Math.ceil(fuel / TICKS_PER_SECOND);
   const alarms = [
     { alarm: Alarm.pullUp, isDue: isDiving },

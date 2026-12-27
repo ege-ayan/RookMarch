@@ -3,7 +3,7 @@ import { Kit } from "@rookmarch/shared/combat/kits";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { Team } from "@rookmarch/shared/team";
-import { launchedPlane, parkedPlane } from "@rookmarch/shared/vehicles/plane";
+import { launchedPlane } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { Material } from "@rookmarch/shared/world/material";
@@ -124,26 +124,26 @@ describe("the player at this computer", () => {
       lastX = x;
     }
     expect(lastX).toBeGreaterThan(17);
-    expect(player.advance(0.05, { ...walk, fire: true }).shots).toMatchObject([[{ weapon: Weapon.cannon }]]);
+    expect(player.advance(0.05, { ...walk, fire: true }).shots).toMatchObject([[{ weapon: Weapon.shermanGun }]]);
   });
 
   it("flies a plane that the server lets them into, and drops a bomb from it", () => {
     const player = new LocalPlayer(stairs(), 0, { feet: [10, 5, 80], outfit: RIFLEMAN });
     player.advance(0.1, still);
-    const plane = launchedPlane(parkedPlane([12, 5, 80], -Math.PI / 2));
+    const plane = launchedPlane([12, 60, 80], -Math.PI / 2);
     player.reconcile(3, { soldier: player.soldier, ride: { seat: Seat.pilot, planeId: 0, plane } });
     expect(player.corrections).toBe(0);
     let lastX = player.plane()?.place[0] ?? 0;
     for (let frame = 0; frame < 144; frame += 1) {
       player.advance(1 / 144, still);
       const x = player.plane()?.place[0] ?? 0;
-      // It cruises at 46 m/s.
-      expect((x - lastX) * 144).toBeCloseTo(46, 0);
+      // It cruises at 48 m/s.
+      expect((x - lastX) * 144).toBeCloseTo(48, 0);
       lastX = x;
     }
     const [[bomb] = []] = player.advance(0.05, { ...still, jump: true }).shots;
-    expect(bomb).toMatchObject({ weapon: Weapon.bomb });
-    expect(bomb?.velocity[0]).toBeCloseTo(46, 0);
+    expect(bomb).toMatchObject({ weapon: Weapon.mustangBomb });
+    expect(bomb?.velocity[0]).toBeCloseTo(48, 0);
   });
 
   it("eases a tank to where the server puts it", () => {

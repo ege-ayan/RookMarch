@@ -199,7 +199,7 @@ export class WorldView {
     this.#weapon.fire();
   }
 
-  /** Lets a soldier strike with the blade in their hands. */
+  /** Lets a soldier strike with what is in their hands. */
   strike(soldierId: number): void {
     this.#soldiers.strike(soldierId);
   }

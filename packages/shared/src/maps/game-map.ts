@@ -41,15 +41,12 @@ export type DoorSite = {
 /** A few places to start beside each other, and which way to look then: towards the battle. */
 export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
 
-/** Where a vehicle or a fixed gun stands at first. `make` is the side that built it, `team` whose it is, if anyone's. */
+/** Where a vehicle comes into the battle, an aircraft high above it, or where a fixed gun stands. `make` is the side that built it and starts with it. */
 export type VehicleSite<Kind> = {
   kind: Kind;
   make: Team;
-  team: Team | null;
   place: Position;
   yaw: number;
-  /** For a prize that comes only once in a match: so many seconds after its start. */
-  comesAfter?: number;
 };
 
 /** The same before it is known how high the ground is there. */

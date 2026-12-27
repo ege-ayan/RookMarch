@@ -1,0 +1,117 @@
+import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import type { Team } from "@rookmarch/shared/team";
+import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import type { ComponentChildren, JSX } from "preact";
+
+import { Icon } from "../icons/icon.tsx";
+import { EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
+import { vehicleOutline } from "../icons/vehicle-outlines.ts";
+import { meansOutline, vehicleArmedWith, weaponOutline } from "../icons/weapon-outlines.ts";
+import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews, type Wreck } from "./hud-news.ts";
+import { TEAM_CLASSES } from "./team-names.ts";
+import { vehicleName } from "./vehicle-names.ts";
+import { WEAPON_NAMES } from "./weapon-names.ts";
+
+const DEEDS: Readonly<Record<KillMeans, string>> = {
+  [KillMeans.shot]: "shot",
+  [KillMeans.headshot]: "shot in the head",
+  [KillMeans.blast]: "blew up",
+  [KillMeans.crush]: "ran over",
+  [KillMeans.downed]: "shot down",
+  [KillMeans.crash]: "crashed",
+  [KillMeans.blade]: "cut down",
+  [KillMeans.fall]: "fell too far",
+  [KillMeans.mauled]: "got",
+  [KillMeans.struck]: "struck down",
+};
+
+/** What has happened to everybody, the newest last. */
+export function KillFeed({ feed }: Pick<RecentNews, "feed">): JSX.Element {
+  return (
+    <ol class="kills">
+      {feed.map((entry) => (
+        <FeedLine key={entry.number} entry={entry} />
+      ))}
+    </ol>
+  );
+}
+
+function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
+  switch (entry.kind) {
+    case HudNewsKind.door:
+      return (
+        <li>
+          <Icon outline={OPEN_DOOR} name="Open" /> {entry.name}
+        </li>
+      );
+    case HudNewsKind.wreck:
+      return <WreckLine wreck={entry} />;
+    case HudNewsKind.kill:
+      return <KillLine kill={entry} />;
+  }
+}
+
+function KillLine({ kill }: { kill: Kill }): JSX.Element {
+  const { killer, victim } = kill;
+  return (
+    <Line isOwn={killer.isSelf} isAgainstSelf={victim.isSelf}>
+      {!isAlone(kill) && <Party party={killer} />}
+      <Manner kill={kill} />
+      <Party party={victim} />
+    </Line>
+  );
+}
+
+/** Nobody else had a part in it. */
+function isAlone({ killer, victim, means }: Kill): boolean {
+  return means === KillMeans.crash || means === KillMeans.fall || (killer.isSelf && victim.isSelf);
+}
+
+/** With what and how somebody was killed. */
+export function Manner({ kill: { means, weapon, ridden } }: { kill: Kill }): JSX.Element {
+  const sign = meansOutline(means, weapon);
+  const isRunOver = means === KillMeans.crush && ridden !== null;
+  return (
+    <>
+      {weapon !== null && <Icon outline={weaponOutline(weapon)} name={nameOfArms(weapon)} />}
+      {isRunOver && <Icon outline={vehicleOutline(ridden)} name={vehicleName(ridden)} />}
+      {sign !== null && <Icon outline={sign} name={DEEDS[means]} />}
+    </>
+  );
+}
+
+/** Those of a vehicle are known by that. */
+function nameOfArms(weapon: NonNullable<Kill["weapon"]>): string {
+  const vehicle = vehicleArmedWith(weapon);
+  return vehicle === null ? WEAPON_NAMES[weapon] : `${vehicleName(vehicle)}, ${WEAPON_NAMES[weapon]}`;
+}
+
+function WreckLine({ wreck: { killer, vehicle, weapon } }: { wreck: Wreck }): JSX.Element {
+  return (
+    <Line isOwn={killer.isSelf} isAgainstSelf={false}>
+      <Party party={killer} />
+      {weapon !== null && <Icon outline={weaponOutline(weapon)} name={nameOfArms(weapon)} />}
+      <Icon outline={EXPLOSION} name="destroyed" />
+      <Vehicle model={vehicle} team={vehicle.make} />
+    </Line>
+  );
+}
+
+function Vehicle({ model, team }: { model: VehicleModel; team: Team }): JSX.Element {
+  return (
+    <span class={TEAM_CLASSES[team]}>
+      <Icon outline={vehicleOutline(model)} name="" /> {vehicleName(model)}
+    </span>
+  );
+}
+
+type LineProps = { isOwn: boolean; isAgainstSelf: boolean; children: ComponentChildren };
+
+function Line({ isOwn, isAgainstSelf, children }: LineProps): JSX.Element {
+  const part = isAgainstSelf ? "suffered" : "done";
+  return <li class={isOwn || isAgainstSelf ? part : undefined}>{children}</li>;
+}
+
+function Party({ party: { name, team, isSelf } }: { party: KillParty }): JSX.Element {
+  return <span class={team === null ? "undead" : TEAM_CLASSES[team]}>{isSelf ? "You" : name}</span>;
+}

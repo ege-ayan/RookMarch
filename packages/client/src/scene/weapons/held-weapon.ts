@@ -1,14 +1,22 @@
 import { ARSENAL, type HandWeapon, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
-import { DRAW_TICKS, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
+import { DRAW_TICKS } from "@rookmarch/shared/combat/soldier";
 import { Team } from "@rookmarch/shared/team";
-import { Group, MathUtils, type Object3D, type ShaderMaterial } from "three";
+import { Group, MathUtils, type Object3D, Quaternion, type ShaderMaterial, Vector3 } from "three";
 
 import type { Haze } from "../finish.ts";
 import { ModelShelf } from "../solid/model-shelf.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
-import { heldModel, holdOf } from "./holds.ts";
-import { ThrowingArm } from "./throwing-arm.ts";
-import { WEAPON_VOXEL_METRES } from "./weapon-models.ts";
+import { Arm, LEFT, RIGHT } from "./arm.ts";
+import { blowOf, workOf } from "./blows.ts";
+import { Countdown } from "./countdown.ts";
+import { GUARD, gripsOf, holdOf } from "./holds.ts";
+import type { Move } from "./move.ts";
+import { reloadOf } from "./reloads.ts";
+import { throwingHand } from "./thrower.ts";
+import { thrownModel } from "./thrown-models.ts";
+import { NOWHERE, type Spot, shifted, spotAt, type Track } from "./track.ts";
+import { Carriage, carriageOf, WEAPON_VOXEL_METRES } from "./weapon-models.ts";
+import { WeaponRack } from "./weapon-rack.ts";
 
 /** What the player does with the weapon in their hands. */
 export type Handling = {
@@ -20,7 +28,9 @@ export type Handling = {
   reloadTicks: number;
   drawTicks: number;
   throwTicks: number;
-  /** Ticks until the next shot or blow. */
+  /** Ticks until a blow with the butt is over. */
+  blowTicks: number;
+  /** Ticks until the next shot, or the next blow with a blade. */
   waitTicks: number;
   /** Metres per second along the ground, 0 in the air. */
   speed: number;
@@ -35,38 +45,53 @@ const IDLE: Handling = {
   reloadTicks: 0,
   drawTicks: 0,
   throwTicks: 0,
+  blowTicks: 0,
   waitTicks: 0,
   speed: 0,
   isSprinting: false,
 };
 
 /** Carried across the chest, the muzzle to the left. Turns are in radians. */
-const SPRINTING = { x: 0.1, y: -0.2, z: -0.36, pitch: -0.12, yaw: 0.95, roll: 0.3 } as const;
-/** A blade points away from its holder. */
+const SPRINTING = { x: 0.12, y: -0.13, z: -0.4, pitch: -0.12, yaw: 0.95, roll: 0.3 } as const;
+/** A blade points up and away from its holder. */
 const BLADE_PITCH = -0.55;
-/** How far a blow reaches, in metres, and how far the blade turns, in radians. */
-const BLOW = { aside: -0.16, up: 0.1, ahead: -0.3, pitch: -1.05, roll: 0.5 } as const;
-/** Working the bolt or the pump turns the weapon and draws it back. */
-const WORKING = { back: 0.035, down: 0.018, roll: 0.16, pitch: 0.07 } as const;
-/** Slower weapons than this are loaded by hand for each shot. */
-const WORKED_TICKS = 40;
+/** How far a shot throws the slide or the bolt back, in voxels. */
+const KICKED_BOLT = 4;
 
 /** How quickly the weapon changes places, and rests after a shot: these shares are left after a second. */
 const AIM_LEFT_PER_SECOND = 1e-7;
 const SPRINT_LEFT_PER_SECOND = 1e-5;
 const KICK_LEFT_PER_SECOND = 1e-5;
+/** So quickly that nothing lags behind, but slowly enough that nothing jumps when a movement breaks off. */
+const POSE_LEFT_PER_SECOND = 1e-19;
 const STEPS_PER_METRE = 2.6;
 /** The telescope is at the eye once so much of the way to it is done. */
 const IN_SCOPE_AIM = 0.93;
+/** The free hand swings against the blade by this share of its way. */
+const COUNTERSWING = -0.3;
 
-/** The weapon as its holder sees it. */
+/** What of a movement is under way: how far it is, from 0 to 1. */
+type Moving = { move: Move; share: number };
+
+/** The weapon as its holder sees it, in their two hands. */
 export class HeldWeapon {
   /** Put this where the eyes are, turned the way they look. */
   readonly group = new Group();
-  readonly #hands = new Group();
   readonly #material: ShaderMaterial;
-  readonly #weapons: ModelShelf;
-  readonly #arm: ThrowingArm;
+  readonly #rack: WeaponRack;
+  readonly #arms: Readonly<Record<"left" | "right", Arm>>;
+  readonly #thrown: { group: Group; shelf: ModelShelf };
+  readonly #reload = new Countdown();
+  readonly #blow = new Countdown();
+  readonly #wait = new Countdown();
+  /** Where the hands are on the weapon, and how it is moved and turned, all a moment behind. */
+  readonly #left = new Vector3();
+  readonly #right = new Vector3();
+  readonly #shift = new Vector3();
+  readonly #turn = new Vector3();
+  /** How many blows there have been. */
+  #blows = 0;
+  #isStriking = false;
   #hasScope = false;
   #aim = 0;
   #sprint = 0;
@@ -75,10 +100,12 @@ export class HeldWeapon {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#weapons = new ModelShelf(this.#hands, this.#material);
-    this.#arm = new ThrowingArm(this.#material);
-    this.#hands.scale.setScalar(WEAPON_VOXEL_METRES);
-    this.group.add(this.#hands, this.#arm.group);
+    this.#rack = new WeaponRack(this.#material);
+    this.#arms = { left: new Arm(LEFT, this.#material), right: new Arm(RIGHT, this.#material) };
+    const group = new Group();
+    group.scale.setScalar(WEAPON_VOXEL_METRES);
+    this.#thrown = { group, shelf: new ModelShelf(group, this.#material) };
+    this.group.add(this.#rack.group, this.#arms.left.group, this.#arms.right.group, group);
     this.group.visible = false;
   }
 
@@ -113,25 +140,27 @@ export class HeldWeapon {
 
   /** Shows the weapon `seconds` after the last frame, or hides it for null. */
   show(handling: Handling | null, seconds: number): void {
-    const { team, weapon, thrown, throwTicks } = handling ?? IDLE;
-    this.#weapons.show(`${team} ${weapon}`, () => heldModel(weapon, team));
-    this.#arm.show({ weapon: thrown, team, ticksLeft: throwTicks });
-    this.#advance(handling ?? IDLE, seconds);
-    this.#place(handling ?? IDLE);
+    const shown = handling ?? IDLE;
+    this.#advance(shown, seconds);
+    const moving = this.#movement(shown, seconds);
+    this.#pose(shown, moving, seconds);
+    this.#place(shown, moving);
     this.group.visible = handling !== null && !this.isInScope;
   }
 
   dispose(): void {
-    this.#weapons.dispose();
-    this.#arm.dispose();
+    this.#rack.dispose();
+    this.#thrown.shelf.dispose();
+    this.#arms.left.dispose();
+    this.#arms.right.dispose();
     this.#material.dispose();
   }
 
   /** Lets everything move on that takes a while. */
   #advance(handling: Handling, seconds: number): void {
-    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, speed, isSprinting } = handling;
+    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, speed, isSprinting } = handling;
     this.#hasScope = ARSENAL[weapon].hasScope;
-    const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0;
+    const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0 && blowTicks === 0;
     const wantedAim = isAiming && isFree ? 1 : 0;
     this.#aim = wantedAim + (this.#aim - wantedAim) * AIM_LEFT_PER_SECOND ** seconds;
     const wantedSprint = isSprinting && isFree ? 1 : 0;
@@ -140,56 +169,114 @@ export class HeldWeapon {
     this.#stride += speed * seconds * STEPS_PER_METRE;
   }
 
-  #place(handling: Handling): void {
-    const { weapon, reloadTicks, drawTicks, throwTicks, waitTicks, speed } = handling;
-    const { isBlade, reloadTicks: allReloadTicks, ticksPerShot } = ARSENAL[weapon];
+  /** What the hands are doing now, null when they only hold the weapon. */
+  #movement({ weapon, reloadTicks, blowTicks, waitTicks }: Handling, seconds: number): Moving | null {
+    const [reload, struck, waited] = [
+      this.#reload.advance(reloadTicks, seconds),
+      this.#blow.advance(blowTicks, seconds),
+      this.#wait.advance(waitTicks, seconds),
+    ];
+    const blow = ARSENAL[weapon].isBlade ? waited : struck;
+    this.#countBlows(blow);
+    if (blow !== null) {
+      return { move: blowOf(weapon, this.#blows), share: blow };
+    }
+    if (reload !== null) {
+      return { move: reloadOf(weapon), share: reload };
+    }
+    const work = workOf(weapon);
+    return waited === null || work === null ? null : { move: work, share: waited };
+  }
+
+  #countBlows(blow: number | null): void {
+    if (blow !== null && !this.#isStriking) {
+      this.#blows += 1;
+    }
+    this.#isStriking = blow !== null;
+  }
+
+  /** Brings the hands, and the weapon between them, to where the movement has them. */
+  #pose({ weapon, drawTicks }: Handling, moving: Moving | null, seconds: number): void {
+    const grips = gripsOf(weapon);
+    const at = (track: Track | undefined, rest: Spot): Vector3 => {
+      return new Vector3(...(track === undefined || moving === null ? rest : spotAt(track, moving.share)));
+    };
+    // What has just been taken up is in the hands already when it comes into sight.
+    const left = drawTicks > 0 ? 0 : POSE_LEFT_PER_SECOND ** seconds;
+    this.#left.lerp(at(moving?.move.left, grips.left ?? NOWHERE), 1 - left);
+    this.#right.lerp(at(moving?.move.right, grips.right), 1 - left);
+    this.#shift.lerp(at(moving?.move.shift, NOWHERE), 1 - left);
+    this.#turn.lerp(at(moving?.move.turn, NOWHERE), 1 - left);
+  }
+
+  #place(handling: Handling, moving: Moving | null): void {
+    const { weapon, team } = handling;
+    this.#placeWeapon(handling);
+    const at = (track: Track | undefined): Spot => {
+      return track === undefined || moving === null ? NOWHERE : spotAt(track, moving.share);
+    };
+    const kicked: Spot = [0, 0, workOf(weapon) === null ? this.#kick * KICKED_BOLT : 0];
+    this.#rack.show(weapon, {
+      magazine: at(moving?.move.magazine),
+      bolt: shifted(at(moving?.move.bolt), kicked),
+      hinged: at(moving?.move.hinged),
+    });
+    this.#rack.pass(moving?.move.things ?? [], moving?.share ?? 0);
+    const { group } = this.#rack;
+    group.updateMatrix();
+    this.#arms.right.reach(team, this.#right.clone().applyMatrix4(group.matrix), group.quaternion);
+    this.#placeLeftHand(handling);
+  }
+
+  /** The left hand is on the weapon, throws something, or is raised beside a blade. */
+  #placeLeftHand({ team, weapon, thrown, throwTicks }: Handling): void {
+    const { group } = this.#rack;
+    const throwing = thrown === null ? null : throwingHand(throwTicks);
+    if (throwing !== null && thrown !== null) {
+      const turn = this.#thrown.group.quaternion;
+      this.#thrown.group.rotation.set(...throwing.turn);
+      this.#thrown.group.position.set(...throwing.at);
+      this.#arms.left.reach(team, this.#thrown.group.position, turn);
+    } else if (carriageOf(weapon) === Carriage.blade) {
+      const guard = new Vector3(...GUARD).addScaledVector(this.#shift, COUNTERSWING);
+      this.#arms.left.reach(team, guard, new Quaternion());
+    } else {
+      this.#arms.left.reach(team, this.#left.clone().applyMatrix4(group.matrix), group.quaternion);
+    }
+    if (throwing?.isFull === true && thrown !== null) {
+      this.#thrown.shelf.show(`${team} ${thrown}`, () => thrownModel(thrown, team));
+    } else {
+      this.#thrown.shelf.hide();
+    }
+  }
+
+  #placeWeapon({ weapon, drawTicks, throwTicks, speed }: Handling): void {
+    const { isBlade } = ARSENAL[weapon];
     const sway = Math.min(1, speed / 6) * (1 - this.#aim * 0.9) * (1 + this.#sprint * 1.6);
     const [side, bounce] = [Math.sin(this.#stride) * sway, Math.abs(Math.cos(this.#stride)) * sway];
-    // A weapon that is just being taken up comes from below.
-    const dip = lowered(reloadTicks, allReloadTicks) + (drawTicks / DRAW_TICKS) * 2 + raised(throwTicks) * 0.9;
-    const blow = isBlade ? blowAfter(1 - waitTicks / ticksPerShot) : 0;
-    const work = !isBlade && ticksPerShot >= WORKED_TICKS ? workAfter(1 - waitTicks / ticksPerShot) : 0;
+    // A weapon that is just being taken up comes from below. In one hand it sinks a little.
+    const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0);
     const { hip, aimed } = holdOf(weapon);
     const between = (axis: "x" | "y" | "z"): number =>
       MathUtils.lerp(MathUtils.lerp(hip[axis], SPRINTING[axis], this.#sprint), aimed[axis], this.#aim);
-    this.#hands.position.set(
-      between("x") + side * 0.012 + blow * BLOW.aside,
-      between("y") - bounce * 0.012 - dip * 0.12 + blow * BLOW.up - work * WORKING.down,
-      between("z") + this.#kick * 0.05 + blow * BLOW.ahead + work * WORKING.back,
+    // At the eye a movement must not hide what its holder aims at.
+    const free = 1 - this.#aim * 0.6;
+    const { group } = this.#rack;
+    group.position.set(
+      between("x") + side * 0.012 + this.#shift.x * free,
+      between("y") - bounce * 0.012 - dip * 0.12 + this.#shift.y * free,
+      between("z") + this.#kick * 0.05 + this.#shift.z * free,
     );
     // A blade is carried upright, whoever runs with it.
     const lowering = isBlade ? this.#sprint * 0.35 : this.#sprint;
-    this.#hands.rotation.set(
+    group.rotation.set(
       this.#kick * 0.05 * (1.3 - this.#aim) +
         dip * 0.5 +
         lowering * (SPRINTING.pitch - bounce * 0.03) +
         (isBlade ? BLADE_PITCH : 0) +
-        blow * BLOW.pitch +
-        work * WORKING.pitch,
-      dip * 0.35 + lowering * (SPRINTING.yaw + side * 0.04),
-      dip * 0.4 + lowering * (SPRINTING.roll + side * 0.03) + blow * BLOW.roll - work * WORKING.roll,
+        this.#turn.x * free,
+      dip * 0.35 + lowering * (SPRINTING.yaw + side * 0.04) + this.#turn.y * free,
+      dip * 0.4 + lowering * (SPRINTING.roll + side * 0.03) + this.#turn.z * free,
     );
   }
-}
-
-/** From 0 to 1: how far a throw keeps the other hand busy. */
-function raised(ticksLeft: number): number {
-  const { all, released } = THROW_TICKS;
-  return ticksLeft >= released ? (all - ticksLeft) / (all - released) : ticksLeft / released;
-}
-
-/** From 0 to 1: how far the weapon is lowered while reloading. It takes a moment at either end. */
-function lowered(ticksLeft: number, allTicks: number): number {
-  const done = 1 - ticksLeft / allTicks;
-  return ticksLeft === 0 ? 0 : MathUtils.smoothstep(Math.min(done, 1 - done), 0, 0.18);
-}
-
-/** From 0 to 1: how far a blow has gone. It strikes quickly and comes back slowly. */
-function blowAfter(share: number): number {
-  return MathUtils.smoothstep(share, 0, 0.18) * (1 - MathUtils.smoothstep(share, 0.25, 0.85));
-}
-
-/** From 0 to 1: how far the bolt or the pump is drawn back. */
-function workAfter(share: number): number {
-  return MathUtils.smoothstep(share, 0.22, 0.45) * (1 - MathUtils.smoothstep(share, 0.6, 0.85));
 }

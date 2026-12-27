@@ -8,7 +8,7 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { turnedIn } from "./attitude.ts";
 import { obstruction, overlaps, restOf } from "./footprint.ts";
 import type { TankOrders, TankState } from "./tank.ts";
-import { TANK_TRAITS } from "./tank-kinds.ts";
+import { tankTraits } from "./tank-traits.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -19,7 +19,7 @@ const FALL_SPEED_LIMIT = 40;
 /** The share of its speed that a tank would lose going straight up. */
 const LOST_UPHILL = 0.9;
 
-/** Radians per second of a medium tank, standing and at full speed. */
+/** Radians per second of a Sherman, standing and at full speed. */
 const TURN_RATE = { standing: 0.95, driving: 0.7 } as const;
 /** Radians per second, per second. */
 const TURN_ACCELERATION = 3.2;
@@ -44,7 +44,7 @@ export function stepTank(
 ): { tank: TankState; hasFired: boolean } {
   const site = new Site(world, others);
   const driven = drive(site, turned(site, tank, orders.right), orders.forward);
-  const { state: gun, hasFired } = stepFirearm(ARSENAL[TANK_TRAITS[tank.kind].gun], tank.gun, orders.trigger);
+  const { state: gun, hasFired } = stepFirearm(ARSENAL[tankTraits(tank).gun], tank.gun, orders.trigger);
   return { tank: rounded({ ...aimed(settled(world, driven), orders.aim), gun }), hasFired };
 }
 
@@ -74,7 +74,7 @@ function isLeaving(from: TankState, to: TankState, other: Hull): boolean {
 }
 
 function turned(site: Site, tank: TankState, right: number): TankState {
-  const { speed, agility } = TANK_TRAITS[tank.kind];
+  const { speed, agility } = tankTraits(tank);
   const haste = Math.min(1, Math.abs(tank.speed) / speed);
   const rate = agility * (TURN_RATE.standing + (TURN_RATE.driving - TURN_RATE.standing) * haste);
   const wanted = tank.isGrounded ? -right * rate : 0;
@@ -109,7 +109,7 @@ function drive(site: Site, tank: TankState, forward: number): TankState {
   }
   // Along a wall a tank slides on, as fast as its tracks still push it that way.
   const slowed = (share: number): number =>
-    Math.sign(speed) * Math.min(Math.abs(speed), TANK_TRAITS[tank.kind].speed * share);
+    Math.sign(speed) * Math.min(Math.abs(speed), tankTraits(tank).speed * share);
   const slides = [
     shifted({ ...tank, speed: slowed(Math.abs(aheadX)) }, aheadX * metres, 0),
     shifted({ ...tank, speed: slowed(Math.abs(aheadZ)) }, 0, aheadZ * metres),
@@ -119,8 +119,9 @@ function drive(site: Site, tank: TankState, forward: number): TankState {
   return byProgress.find((slide) => site.allows(tank, slide)) ?? { ...tank, speed: 0 };
 }
 
-function speedAfter({ kind, speed, pitch }: TankState, forward: number): number {
-  const traits = TANK_TRAITS[kind];
+function speedAfter(tank: TankState, forward: number): number {
+  const { speed, pitch } = tank;
+  const traits = tankTraits(tank);
   const uphill = Math.max(0, Math.sin(pitch) * Math.sign(forward));
   const wanted = forward * (forward > 0 ? traits.speed : traits.reverseSpeed) * (1 - LOST_UPHILL * uphill);
   const isSpeedingUp = Math.abs(wanted) > Math.abs(speed) && wanted * speed >= 0;
@@ -149,7 +150,7 @@ function aimed(tank: TankState, aim: TankOrders["aim"]): TankState {
   if (aim === null) {
     return tank;
   }
-  const { turretRate, gunRate, gunReach } = TANK_TRAITS[tank.kind];
+  const { turretRate, gunRate, gunReach } = tankTraits(tank);
   const wanted = lookAlong(turnedIn(tank, directionOf(aim.yaw, aim.pitch)));
   const yaw = tank.turretYaw + shortestTurn(tank.turretYaw, wanted.yaw);
   const pitch = Math.min(gunReach.up, Math.max(gunReach.down, wanted.pitch));

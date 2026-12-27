@@ -35,6 +35,8 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   const crosshair = useRef<HTMLDivElement>(null);
   const gunMark = useRef<HTMLDivElement>(null);
   const bombMark = useRef<HTMLDivElement>(null);
+  const loadingBar = useRef<HTMLDivElement>(null);
+  const map = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game | null>(null);
   const firstSettings = useRef(settings);
   // The game lasts longer than any of these.
@@ -58,6 +60,8 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       crosshair: crosshair.current,
       gunMark: gunMark.current,
       bombMark: bombMark.current,
+      loadingBar: loadingBar.current,
+      map: map.current,
     });
     if (surface === null) {
       return;
@@ -119,6 +123,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       <div ref={crosshair} class="crosshair" hidden />
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
+      <div ref={loadingBar} class="loading-bar" role="progressbar" aria-label="Reloading" hidden />
       {isLocked && hud !== null && lineup !== null && (
         <Hud
           state={hud}
@@ -129,6 +134,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           standings={standings}
         />
       )}
+      <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       {isLocked && !showsStatistics && (
         <Meters
           framesPerSecond={settings.showsFrameRate ? (report?.framesPerSecond ?? null) : null}
@@ -165,10 +171,15 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
 type Unmounted<Surface> = { [Part in keyof Surface]: Surface[Part] | null };
 
 /** Null until everything is on the page. */
-function surfaceOf({ canvas, nameTags, crosshair, gunMark, bombMark }: Unmounted<GameSurface>): GameSurface | null {
-  return canvas === null || nameTags === null || crosshair === null || gunMark === null || bombMark === null
-    ? null
-    : { canvas, nameTags, crosshair, gunMark, bombMark };
+function surfaceOf({ canvas, map, ...marks }: Unmounted<GameSurface>): GameSurface | null {
+  const { nameTags, crosshair, gunMark, bombMark, loadingBar } = marks;
+  if (canvas === null || map === null || nameTags === null || crosshair === null) {
+    return null;
+  }
+  if (gunMark === null || bombMark === null || loadingBar === null) {
+    return null;
+  }
+  return { canvas, map, nameTags, crosshair, gunMark, bombMark, loadingBar };
 }
 
 function Statistics({ report }: { report: GameReport }): JSX.Element {

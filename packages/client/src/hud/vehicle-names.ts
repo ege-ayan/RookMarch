@@ -4,7 +4,7 @@ import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { type Berth, Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
-import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import { tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 type Names<Kind extends number> = Readonly<Record<Kind, Readonly<Record<Team, string>>>>;
 
@@ -26,16 +26,6 @@ const GUNS: Names<GunKind> = {
 
 export function vehicleName(model: VehicleModel): string {
   return model.type === VehicleKind.tank ? TANKS[model.kind][model.make] : PLANES[model.kind][model.make];
-}
-
-/** The vehicle that somebody would get into. */
-export function berthName(berth: Berth, { tanks, planes }: VehiclePoses): string {
-  const tank = berth.seat === Seat.driver ? tanks.find(({ id }) => id === berth.tankId) : undefined;
-  const plane = berth.seat === Seat.pilot ? planes.find(({ id }) => id === berth.planeId) : undefined;
-  if (tank !== undefined) {
-    return vehicleName(tankModel(tank));
-  }
-  return plane === undefined ? "" : vehicleName(planeModel(plane));
 }
 
 /** What pressing the key does for someone who stands beside a free seat. Null while it is not known. */

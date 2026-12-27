@@ -1,4 +1,4 @@
-import type { ModelBox } from "../solid/box-model.ts";
+import type { WeaponBox } from "./weapon-part.ts";
 
 /**
  * Where the eye looks along the sights, to the left of the tube and over it, in voxels of 2 cm. Any
@@ -12,7 +12,7 @@ const STEEL = "#33363a";
 const WOOD = "#6b4527";
 
 /** A tube that rests on the right shoulder. Measured from its grip, in voxels of 2 cm. */
-export const BAZOOKA_MODEL: readonly ModelBox[] = [
+export const BAZOOKA_MODEL: readonly WeaponBox[] = [
   { from: [-2, 1, -36], to: [2, 5, 30], color: TUBE },
   { from: [-2.6, 0.4, -37], to: [2.6, 5.6, -34], color: DARK },
   { from: [-2.6, 0.4, 28], to: [2.6, 5.6, 31], color: DARK },
@@ -32,7 +32,7 @@ const STEEL_TUBE = "#5d5a48";
 const DARK_TUBE = "#45432f";
 
 /** Wider and longer, with a shield against its own flame. */
-export const PANZERSCHRECK_MODEL: readonly ModelBox[] = [
+export const PANZERSCHRECK_MODEL: readonly WeaponBox[] = [
   { from: [-2.4, 0.6, -40], to: [2.4, 5.4, 36], color: STEEL_TUBE },
   { from: [-3, 0, -41], to: [3, 6, -38], color: DARK_TUBE },
   { from: [-3, 0, 34], to: [3, 6, 37], color: DARK_TUBE },

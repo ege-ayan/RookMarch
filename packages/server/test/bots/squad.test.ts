@@ -1,6 +1,5 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
-import { RED_FOUNDRY } from "@rookmarch/shared/maps/red-foundry/red-foundry";
 import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { encodeHello } from "@rookmarch/shared/protocol/client-message";
@@ -14,7 +13,7 @@ import { type BotPlan, Difficulty, SIDES, Side } from "@rookmarch/shared/room-pl
 import { MAX_PLAYERS, Mode, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
-import { Seat } from "@rookmarch/shared/vehicles/seats";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { isNameOf } from "#/bots/names.ts";
@@ -137,29 +136,25 @@ describe("bots", () => {
     expect(squad.bots.every(({ name, fighter }) => isNameOf(fighter.team, name))).toBe(true);
   });
 
-  it("of both teams race for a tank that is nobody's", () => {
-    const tanks = RED_FOUNDRY.tanks.map((stand) => (stand.team === null ? { ...stand, comesAfter: 1 } : stand));
-    const foundry = new Arena(buildStage({ ...RED_FOUNDRY, tanks }));
-    const prize = tanks.findIndex(({ team }) => team === null);
-    const battle = new Battle(foundry.open(), DEAF);
-    const squad = new Squad(battle, foundry, seeded(44));
-    const teams = teamsOf(RED_FOUNDRY);
-    for (const [id, team] of [...teams, ...teams, ...teams].entries()) {
-      squad.recruit(id, team, plan(Side.west));
-    }
-    const racing = new Set<Team>();
-    const taken = (): boolean => battle.vehicles.tanks.some(({ id, driverId }) => id === prize && driverId !== null);
-    for (let tick = 0; tick < TICKS_PER_SECOND * 60 && !taken(); tick += 1) {
-      squad.think();
-      battle.step();
-      for (const { post, fighter } of squad.bots) {
-        if (post?.berth.seat === Seat.driver && post.berth.tankId === prize) {
-          racing.add(fighter.team);
-        }
+  it("come in the tanks of their team, but leave the heaviest to people", () => {
+    const [west] = TEAMS;
+    const kindsWith = (hasPerson: boolean): Set<TankKind> => {
+      const battle = new Battle(arena.open(), DEAF);
+      const squad = new Squad(battle, arena, seeded(44));
+      for (let id = 0; id < 6; id += 1) {
+        squad.recruit(id, west, plan(Side.west));
       }
-    }
-    expect(racing).toEqual(new Set(teams));
-    expect(taken()).toBe(true);
+      if (hasPerson) {
+        battle.enlist(6, { team: west, kit: Kit.rifleman });
+      }
+      for (let tick = 0; tick < TICKS_PER_SECOND * 4; tick += 1) {
+        squad.think();
+        battle.step();
+      }
+      return new Set(battle.vehicles.tanks.map(({ kind }) => kind));
+    };
+    expect(kindsWith(false)).toEqual(new Set([TankKind.medium, TankKind.heavy, TankKind.flak]));
+    expect(kindsWith(true)).toEqual(new Set([TankKind.medium, TankKind.flak]));
   });
 
   it("find each other and fight, so that both teams score", () => {

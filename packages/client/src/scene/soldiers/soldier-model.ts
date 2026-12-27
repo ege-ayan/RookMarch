@@ -1,6 +1,7 @@
 import { Team } from "@rookmarch/shared/team";
 
-import type { ModelBox } from "../solid/box-model.ts";
+import type { ModelBox, Solid } from "../solid/box-model.ts";
+import { tiers } from "../solid/shapes.ts";
 
 export const SOLDIER_VOXEL_METRES = 0.06;
 
@@ -16,15 +17,16 @@ export type SoldierPart = "head" | "torso" | "arm" | "thigh" | "shin" | "parachu
 
 type Uniform = { jacket: string; trousers: string; webbing: string; boots: string; helmet: string };
 
+/** Green, blue-grey and brown, so that all three can be told apart from across a field. */
 const UNIFORMS: Readonly<Record<Team, Uniform>> = {
-  [Team.allies]: { jacket: "#7d7349", trousers: "#6a6340", webbing: "#4a4429", boots: "#4a3018", helmet: "#4d5a2c" },
-  [Team.axis]: { jacket: "#5b6a66", trousers: "#4c5556", webbing: "#26231f", boots: "#1c1a19", helmet: "#3d4648" },
+  [Team.allies]: { jacket: "#68743f", trousers: "#566036", webbing: "#b0a677", boots: "#6b4526", helmet: "#465329" },
+  [Team.axis]: { jacket: "#5a6a70", trousers: "#49565c", webbing: "#22201e", boots: "#1c1a19", helmet: "#3a4449" },
   [Team.comintern]: {
-    jacket: "#9b8552",
-    trousers: "#84713f",
-    webbing: "#5c3a20",
+    jacket: "#9c7a48",
+    trousers: "#6f5533",
+    webbing: "#4c2f1a",
     boots: "#1f1b18",
-    helmet: "#4c5f38",
+    helmet: "#8d857a",
   },
 };
 const SKIN = "#c99a74";
@@ -48,64 +50,154 @@ const PARACHUTE: readonly ModelBox[] = [
   ]),
 ];
 
-/** The American helmet is round, the German one reaches down over the ears and neck, and the Soviet one bears a star. */
-function helmetOf(team: Team, color: string): ModelBox[] {
-  const crown: ModelBox = { from: [-2.3, 4.6, -2.3], to: [2.3, 6.8, 2.3], color };
+const NET = "#6d7a45";
+const FUR = "#b0a698";
+const RED = "#c0352b";
+const BRASS = "#d0a848";
+
+/** The American helmet is round under its net, and the German one reaches down over the ears and neck. */
+function headgearOf(team: Team, color: string): Solid[] {
   switch (team) {
     case Team.allies:
-      return [crown, { from: [-2.6, 4, -2.9], to: [2.6, 4.9, 2.6], color }];
+      return [
+        dome(color),
+        tiers(
+          [
+            { y: 4.1, half: 2.7, z: [-3.1, 2.7], cut: 1.2 },
+            { y: 4.7, half: 2.7, z: [-3.1, 2.7], cut: 1.2 },
+          ],
+          NET,
+        ),
+      ];
     case Team.axis:
       return [
-        crown,
+        dome(color),
         { from: [-2.7, 4, -3], to: [2.7, 4.8, 2.8], color },
         { from: [-2.8, 2.2, -0.6], to: [-2.1, 4.8, 2.9], color },
         { from: [2.1, 2.2, -0.6], to: [2.8, 4.8, 2.9], color },
         { from: [-2.8, 2.2, 2.1], to: [2.8, 4.8, 3.1], color },
       ];
     case Team.comintern:
+      return furHat(color);
+  }
+}
+
+function dome(color: string): Solid {
+  return tiers(
+    [
+      { y: 4.2, half: 2.5, z: [-2.6, 2.6], cut: 0.9 },
+      { y: 5.8, half: 2.4, z: [-2.4, 2.5], cut: 1 },
+      { y: 7, half: 1.5, z: [-1.5, 1.6], cut: 0.8 },
+    ],
+    color,
+  );
+}
+
+/** No helmet, but a hat of fur with a star and flaps over the ears. */
+function furHat(cloth: string): ModelBox[] {
+  return [
+    { from: [-2.2, 4.8, -2.2], to: [2.2, 7.4, 2.2], color: cloth },
+    { from: [-2.6, 4.2, -2.8], to: [2.6, 6.6, -2.1], color: FUR },
+    { from: [-2.6, 4.2, 2.1], to: [2.6, 6.2, 2.7], color: FUR },
+    ...[-1, 1].map(
+      (side): ModelBox => ({
+        from: [side < 0 ? -2.9 : 2.05, 1.4, -1.5],
+        to: [side < 0 ? -2.05 : 2.9, 6.2, 1.9],
+        color: FUR,
+      }),
+    ),
+    { from: [-0.75, 4.8, -3], to: [0.75, 6.2, -2.8], color: RED },
+  ];
+}
+
+/** A rolled cape from the left shoulder to the right hip. */
+const ROLLED_CAPE: readonly ModelBox[] = [0, 1, 2, 3, 4].map((step) => ({
+  from: [-3.4 + step * 1.3, 8 - step * 1.7, -2.8],
+  to: [-1.6 + step * 1.3, 10.3 - step * 1.7, 2.5],
+  color: "#6e6a5a",
+}));
+
+/** What each army wears over its jacket. */
+function kitOf(team: Team, { trousers, webbing }: Uniform): ModelBox[] {
+  const belt: ModelBox = { from: [-3.2, 1, -2.2], to: [3.2, 2.3, 2.2], color: webbing };
+  switch (team) {
+    case Team.allies:
       return [
-        crown,
-        { from: [-2.6, 3.6, -2.6], to: [2.6, 5, 2.7], color },
-        { from: [-1.7, 6.8, -1.7], to: [1.7, 7.4, 1.7], color },
-        { from: [-0.7, 5, -2.7], to: [0.7, 6.2, -2.2], color: "#b5342b" },
+        belt,
+        ...straps(webbing),
+        ...[-2.9, -1, 0.9].map((x): ModelBox => ({ from: [x, 1.1, -2.9], to: [x + 1.6, 2.9, -2.1], color: webbing })),
+        { from: [-2.4, 3.4, 2], to: [2.4, 9.4, 4.4], color: webbing },
+        { from: [-2.6, 7.6, 1.9], to: [2.6, 9.6, 4.6], color: trousers },
+      ];
+    case Team.axis:
+      return [
+        belt,
+        ...straps(webbing),
+        { from: [-0.6, 1.1, -2.4], to: [0.6, 2.3, -2.1], color: "#b9bcbc" },
+        ...[-2.9, 1].map((x): ModelBox => ({ from: [x, 1, -3], to: [x + 1.9, 3, -2.1], color: webbing })),
+        // The dark collar, and the tin of the gas mask.
+        { from: [-2, 9.2, -2.15], to: [2, 10.2, 2.1], color: "#2f3d38" },
+        { from: [-3, 1, 2.1], to: [2.6, 3.4, 4], color: "#4b564c" },
+      ];
+    case Team.comintern:
+      return [
+        belt,
+        ...ROLLED_CAPE,
+        { from: [-0.8, 0.9, -2.45], to: [0.8, 2.4, -2.1], color: BRASS },
+        ...[-2, 0.8].map((x): ModelBox => ({ from: [x, 9.1, -2.2], to: [x + 1.2, 10, -1.9], color: RED })),
+        // The seams of a quilted jacket.
+        ...[-2.2, 2].map((x): ModelBox => ({ from: [x, 2.3, -2.08], to: [x + 0.2, 9, 2.08], color: "#7f6136" })),
+        { from: [-2, 3, 2], to: [2, 8, 3.8], color: "#6e6a5a" },
       ];
   }
 }
 
-/** A rolled greatcoat from the left shoulder to the right hip. */
-const ROLLED_COAT: readonly ModelBox[] = [0, 1, 2, 3, 4].map((step) => ({
-  from: [-3.3 + step * 1.3, 8 - step * 1.7, -2.7],
-  to: [-1.5 + step * 1.3, 10.3 - step * 1.7, 2.4],
-  color: "#7a7059",
-}));
+function straps(color: string): ModelBox[] {
+  return [
+    { from: [-2.4, 2.3, -2.2], to: [-1.6, 10.1, 2.2], color },
+    { from: [1.6, 2.3, -2.2], to: [2.4, 10.1, 2.2], color },
+  ];
+}
 
-export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly ModelBox[]>> {
-  const { jacket, trousers, webbing, boots, helmet } = UNIFORMS[team];
+/** The skirts of a Soviet coat swing with the legs. */
+function thighOf(team: Team, { jacket, trousers }: Uniform): ModelBox[] {
+  const leg: ModelBox = { from: [-1.4, -7, -1.5], to: [1.4, 1, 1.5], color: trousers };
+  return team === Team.comintern ? [leg, { from: [-1.7, -5, -1.9], to: [1.7, 1, 1.9], color: jacket }] : [leg];
+}
+
+/** Americans wear leggings over low shoes, and the others boots up to the knee. */
+function shinOf(team: Team, { trousers, webbing, boots }: Uniform): ModelBox[] {
+  return team === Team.allies
+    ? [
+        { from: [-1.3, -1, -1.3], to: [1.3, 0.5, 1.3], color: trousers },
+        { from: [-1.35, -4.6, -1.35], to: [1.35, -1, 1.35], color: webbing },
+        { from: [-1.5, -6, -2.4], to: [1.5, -4.4, 1.5], color: boots },
+      ]
+    : [
+        { from: [-1.3, -1, -1.3], to: [1.3, 0.5, 1.3], color: trousers },
+        { from: [-1.45, -6, -1.5], to: [1.45, -0.6, 1.5], color: boots },
+        { from: [-1.5, -6, -2.4], to: [1.5, -4.6, 1.5], color: boots },
+      ];
+}
+
+export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly Solid[]>> {
+  const uniform = UNIFORMS[team];
+  const { jacket, helmet } = uniform;
   return {
     head: [
       { from: [-1, 0, -1], to: [1, 1, 1], color: SKIN },
       { from: [-2, 1, -2], to: [2, 5, 2], color: SKIN },
       { from: [-1.5, 2.5, -2.1], to: [-0.5, 3.5, -2], color: EYES },
       { from: [0.5, 2.5, -2.1], to: [1.5, 3.5, -2], color: EYES },
-      ...helmetOf(team, helmet),
+      ...headgearOf(team, helmet),
     ],
-    torso: [
-      { from: [-3, 0, -2], to: [3, 10, 2], color: jacket },
-      { from: [-3.2, 1, -2.2], to: [3.2, 2.5, 2.2], color: webbing },
-      { from: [-2.4, 2.5, -2.2], to: [-1.4, 10, 2.2], color: webbing },
-      { from: [1.4, 2.5, -2.2], to: [2.4, 10, 2.2], color: webbing },
-      { from: [-2.2, 4, 2], to: [2.2, 9, 4], color: trousers },
-      ...(team === Team.comintern ? ROLLED_COAT : []),
-    ],
+    torso: [{ from: [-3, 0, -2], to: [3, 10, 2], color: jacket }, ...kitOf(team, uniform)],
     arm: [
       { from: [-1, -7, -1], to: [1, 1, 1], color: jacket },
       { from: [-0.9, -9, -0.9], to: [0.9, -7, 0.9], color: SKIN },
     ],
-    thigh: [{ from: [-1.4, -7, -1.5], to: [1.4, 1, 1.5], color: trousers }],
-    shin: [
-      { from: [-1.3, -4, -1.3], to: [1.3, 0.5, 1.3], color: trousers },
-      { from: [-1.5, -6, -2.4], to: [1.5, -3, 1.5], color: boots },
-    ],
+    thigh: thighOf(team, uniform),
+    shin: shinOf(team, uniform),
     parachute: PARACHUTE,
   };
 }

@@ -1,8 +1,15 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
-import { encodeChunkRequest, encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import {
+  encodeArrival,
+  encodeChunkRequest,
+  encodeCommands,
+  encodeHello,
+  encodePing,
+} from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
   decodeServerMessage,
@@ -14,6 +21,9 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import type { Stock } from "@rookmarch/shared/vehicles/arrival";
+import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -80,6 +90,18 @@ function join(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnec
   return connection;
 }
 
+/** Joins without waiting for a choice of vehicles. The next tick puts them on their feet. */
+function joinOnFoot(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
+  const connection = join(room, name, kit);
+  room.receive(connection, encodeArrival(null));
+  return connection;
+}
+
+/** What a player has last been told of the vehicles that they could come in. */
+function lastStocks({ received }: RecordedConnection): readonly Stock[] {
+  return received.flatMap((message) => (message.type === ServerMessageType.stock ? [message.stocks] : [])).at(-1) ?? [];
+}
+
 function lastSnapshot({ received }: RecordedConnection): Snapshot {
   const snapshot = received.findLast((message) => message.type === ServerMessageType.snapshot);
   if (snapshot === undefined) {
@@ -125,7 +147,7 @@ describe("a room of quick play", () => {
 
   it("tells who joins later what is broken, and everyone what it adds up to", () => {
     const room = openRoom();
-    const first = join(room, "Ege", Kit.antiTank);
+    const first = joinOnFoot(room, "Ege", Kit.antiTank);
     for (let sequence = 1; sequence <= 200; sequence += 1) {
       const input = { ...still, pitch: -0.3, slot: Slot.second, fire: sequence % 2 === 0 };
       room.receive(first, encodeCommands({ seenTick: 0, commands: [{ sequence, input }] }));
@@ -173,8 +195,8 @@ describe("a room of quick play", () => {
 
   it("moves a player by their commands and shows it to them and to the others", () => {
     const room = openRoom();
-    const walker = join(room, "Ege");
-    const watcher = join(room, "Ada");
+    const walker = joinOnFoot(room, "Ege");
+    const watcher = joinOnFoot(room, "Ada");
     for (let sequence = 1; sequence <= 60; sequence += 1) {
       room.receive(walker, encodeCommands({ seenTick: 0, commands: [{ sequence, input: walk }] }));
       room.step();
@@ -190,8 +212,8 @@ describe("a room of quick play", () => {
 
   it("lets a player shoot another, who dies and comes back", () => {
     const room = openHillyRoom();
-    const shooter = join(room, "Ege");
-    const victim = join(room, "Ada");
+    const shooter = joinOnFoot(room, "Ege");
+    const victim = joinOnFoot(room, "Ada");
     room.step();
     room.step();
     shootAt(room, shooter, 1, 40);
@@ -199,7 +221,13 @@ describe("a room of quick play", () => {
     expect(victim.received.some(({ type }) => type === ServerMessageType.shot)).toBe(true);
     expect(victim.received.some(({ type }) => type === ServerMessageType.hurt)).toBe(true);
     shootAt(room, shooter, 41, 60);
-    const kill = { type: ServerMessageType.kill, killerId: 0, victimId: 1, means: KillMeans.shot };
+    const kill = {
+      type: ServerMessageType.kill,
+      killerId: 0,
+      victimId: 1,
+      means: KillMeans.shot,
+      weapon: Weapon.garand,
+    };
     expect(victim.received).toContainEqual(kill);
     expect(shooter.received).toContainEqual({ type: ServerMessageType.hit, part: HitPart.body, isKill: true });
     expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { soldier: { isAlive: false } } });
@@ -213,6 +241,24 @@ describe("a room of quick play", () => {
       respawnTicks: 0,
       self: { soldier: { isAlive: true } },
     });
+  });
+
+  it("lets people choose first what to come in, and tells them what there is", () => {
+    const room = openRoom();
+    const driver = join(room, "Ege");
+    const watcher = join(room, "Ada");
+    for (let tick = 0; tick < 6; tick += 1) {
+      room.step();
+    }
+    expect(lastSnapshot(watcher)).toMatchObject({ health: 0, others: [], vehicles: { tanks: [], planes: [] } });
+    const pershing = { type: VehicleKind.tank, kind: TankKind.heavy, make: Team.allies };
+    expect(lastStocks(driver)).toContainEqual({ model: pershing, ready: 1, total: 1, nextAt: null });
+    room.receive(driver, encodeArrival({ type: VehicleKind.tank, kind: TankKind.heavy }));
+    for (let tick = 0; tick < 6; tick += 1) {
+      room.step();
+    }
+    expect(lastSnapshot(watcher).vehicles.tanks).toMatchObject([{ driverId: 0, kind: TankKind.heavy }]);
+    expect(lastStocks(driver)).toContainEqual({ model: pershing, ready: 0, total: 1, nextAt: null });
   });
 
   it("turns away whoever sends commands before saying hello or out of order", () => {

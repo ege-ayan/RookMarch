@@ -4,13 +4,16 @@ import { alongHull, HULL, type Hull } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type TankPose } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
+import { type Arrival, isArrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { overlaps } from "@rookmarch/shared/vehicles/footprint";
 import { Seat, type TankBerth, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { stepTank } from "@rookmarch/shared/vehicles/step-tank";
 import { NO_ORDERS, type TankState } from "@rookmarch/shared/vehicles/tank";
+import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
+import type { Kept } from "./depot.ts";
 import { Tank } from "./tank.ts";
 
 /** Where to get out, in metres to the right of the tank's middle and behind it. The best first. */
@@ -45,6 +48,30 @@ export class Garage {
     return this.#present().map(({ pose }) => pose);
   }
 
+  /** What a team has in all, in the field or not. */
+  keptBy(team: Team): Kept[] {
+    return this.#ownedBy(team).map(({ kept }) => kept);
+  }
+
+  /** Brings a tank with a player at its wheel. Null when none is ready, or when there is no room for it. */
+  deploy(arrival: Arrival, player: { id: number; team: Team }): TankBerth | null {
+    const owned = this.#ownedBy(player.team);
+    const tank = owned.find((one) => one.isReady && isArrivalIn(tankModel(one.site), arrival));
+    if (tank === undefined) {
+      return null;
+    }
+    const hulls = this.#hullsBut(tank.id);
+    const site = [tank, ...owned]
+      .map((one) => one.site)
+      .find((place) => hulls.every((other) => !overlaps(place, other)));
+    if (site === undefined) {
+      return null;
+    }
+    tank.deploy(site);
+    tank.seat(Seat.driver, player);
+    return { tankId: tank.id, seat: Seat.driver };
+  }
+
   tankOf({ tankId }: Pick<TankBerth, "tankId">): Tank {
     const tank = this.#tanks.get(tankId);
     if (tank === undefined) {
@@ -72,19 +99,15 @@ export class Garage {
   }
 
   /**
-   * Lets one tick pass for every tank, among the hulls of other vehicles. Those that `isDriven` have
-   * already moved by their driver's commands. Returns those whose charge goes off.
+   * Lets one tick pass for every tank. Those that `isDriven` have already moved by their driver's commands.
+   * Returns those whose charge goes off.
    */
-  step(isDriven: (driverId: number) => boolean, hulls: readonly Hull[]): Tank[] {
+  step(isDriven: (driverId: number) => boolean): Tank[] {
     for (const tank of this.#tanks.values()) {
       tank.age();
       const driverId = tank.crew[Seat.driver];
       if (tank.isThere && (driverId === null || !isDriven(driverId))) {
-        const others = [...hulls, ...this.#hullsBut(tank.id)];
-        tank.roll(stepTank(this.#world, tank.state, NO_ORDERS, others).tank);
-      }
-      if (tank.isDue && this.#isHomeFree(tank)) {
-        tank.renew();
+        tank.roll(stepTank(this.#world, tank.state, NO_ORDERS, this.#hullsBut(tank.id)).tank);
       }
     }
     return this.#present().filter(({ blownUpBy, isWhole }) => blownUpBy !== null && isWhole);
@@ -96,16 +119,15 @@ export class Garage {
   }
 
   #hullsBut(id: number): Hull[] {
-    return hullsAsSent({ tanks: this.poses.filter((tank) => tank.id !== id), planes: [] });
+    return hullsAsSent(this.poses.filter((tank) => tank.id !== id));
   }
 
   #present(): Tank[] {
     return Array.from(this.#tanks.values()).filter(({ isThere }) => isThere);
   }
 
-  #isHomeFree({ id, site: { place, yaw } }: Tank): boolean {
-    const hull = { place, yaw };
-    return this.#hullsBut(id).every((other) => !overlaps(hull, other));
+  #ownedBy(team: Team): Tank[] {
+    return Array.from(this.#tanks.values()).filter(({ site }) => site.make === team);
   }
 
   #exitOf({ id, state }: Tank): Position {

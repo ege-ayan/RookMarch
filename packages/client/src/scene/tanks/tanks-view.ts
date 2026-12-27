@@ -1,7 +1,7 @@
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
-import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
-import { GUN, HATCH, TURRET_RING } from "@rookmarch/shared/vehicles/turret";
+import { tankBuild } from "@rookmarch/shared/vehicles/tank-builds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { Color, type Group, MathUtils, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
@@ -55,7 +55,7 @@ export class TanksView {
       const recoil = (this.#recoils.get(pose.id) ?? 0) * RECOIL.leftPerSecond ** seconds;
       this.#recoils.set(pose.id, recoil);
       const parts = this.#rig.pose(pose, gunner, recoil);
-      const damage = 1 - pose.health / TANK_TRAITS[pose.kind].health;
+      const damage = 1 - pose.health / tankTraits(pose).health;
       const tint = WHOLE.clone().lerp(BURNT, pose.health === 0 ? 1 : SOOT * damage);
       for (const part of PARTS) {
         this.#fleet.add(pose, part, parts[part].matrixWorld, tint);
@@ -83,25 +83,22 @@ class TankRig {
     this.#hull.scale.setScalar(TANK_VOXEL_METRES);
     this.#hull.add(this.#turret);
     this.#turret.add(this.#gun, this.#machineGun);
-    const inVoxels = (metres: number): number => metres / TANK_VOXEL_METRES;
-    this.#turret.position.set(...TURRET_RING).multiplyScalar(1 / TANK_VOXEL_METRES);
-    this.#gun.position.set(0, inVoxels(GUN.up), -inVoxels(GUN.ahead));
-    this.#machineGun.position.set(...HATCH).multiplyScalar(1 / TANK_VOXEL_METRES);
   }
 
   /** Every part as this tank holds it. They are only lent. */
-  pose(
-    { place, yaw, pitch, roll, turretYaw, gunPitch, health }: TankPose,
-    gunner: ShownTank["gunner"],
-    recoil: number,
-  ): Readonly<Record<TankPart, Object3D>> {
+  pose(tank: TankPose, gunner: ShownTank["gunner"], recoil: number): Readonly<Record<TankPart, Object3D>> {
+    const { place, yaw, pitch, roll, turretYaw, gunPitch, health } = tank;
+    const { ring, gun, hatch } = tankBuild(tank);
     const isWreck = health === 0;
     this.#hull.position.set(...place);
     this.#hull.rotation.set(pitch, yaw, roll);
     // The blast has thrown the turret of a wreck off its ring.
     this.#turret.rotation.set(0, turretYaw + (isWreck ? 0.4 : 0), isWreck ? 0.16 : 0);
     this.#gun.rotation.x = isWreck ? -0.2 : gunPitch;
-    this.#gun.position.z = -GUN.ahead / TANK_VOXEL_METRES + recoil * RECOIL.voxels;
+    this.#turret.position.set(...ring).multiplyScalar(1 / TANK_VOXEL_METRES);
+    this.#gun.position.set(0, gun.up, -gun.ahead).multiplyScalar(1 / TANK_VOXEL_METRES);
+    this.#gun.position.z += recoil * RECOIL.voxels;
+    this.#machineGun.position.set(...hatch).multiplyScalar(1 / TANK_VOXEL_METRES);
     const aside = gunner === null ? 0 : shortestTurn(yaw + turretYaw, gunner.yaw);
     this.#machineGun.rotation.set(gunner === null ? -0.1 : MathUtils.clamp(gunner.pitch, -0.6, 1), aside, 0);
     this.#hull.updateMatrixWorld();

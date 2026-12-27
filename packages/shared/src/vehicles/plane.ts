@@ -2,31 +2,31 @@ import { ARSENAL } from "../combat/arsenal.ts";
 import { type FirearmState, loaded, NO_FIREARM, type Trigger } from "../combat/firearm.ts";
 import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
+import { Team } from "../team.ts";
 import type { Attitude } from "./attitude.ts";
-import { PLANE_TRAITS, PlaneKind } from "./plane-kinds.ts";
+import { PlaneKind, type PlaneType } from "./plane-kinds.ts";
+import { planeTraits } from "./plane-traits.ts";
 
-/** How far the middle of an aircraft on the ground is above it, in metres. */
-export const PARKED_HEIGHT = 1.3;
-/** Whoever gets in begins in the air, this far above where the aircraft stood. */
-const LAUNCH_METRES = 45;
+/** An aircraft comes into the battle in the air, this far above its airfield. */
+const LAUNCH_METRES = 46;
 
 /** Everything about an aircraft that carries over from one tick to the next, but for its pilot and health. */
-export type PlaneState = Attitude & {
-  kind: PlaneKind;
-  /** Its middle. */
-  place: Position;
-  /** Metres per second, the way that it points. */
-  speed: number;
-  /** Radians per second, to the left. */
-  turn: number;
-  /** Radians per second, upwards. */
-  climb: number;
-  guns: FirearmState;
-  /** Stays empty in an aircraft without any. */
-  bombs: FirearmState;
-  /** Ticks that it can still fly under power. */
-  fuel: number;
-};
+export type PlaneState = Attitude &
+  PlaneType & {
+    /** Its middle. */
+    place: Position;
+    /** Metres per second, the way that it points. */
+    speed: number;
+    /** Radians per second, to the left. */
+    turn: number;
+    /** Radians per second, upwards. */
+    climb: number;
+    guns: FirearmState;
+    /** Stays empty in an aircraft without any. */
+    bombs: FirearmState;
+    /** Ticks that it can still fly under power. */
+    fuel: number;
+  };
 
 /** What a pilot asks for in one tick. Without an `aim` nobody holds the stick, and the aircraft falls. */
 export type PlaneOrders = {
@@ -47,26 +47,23 @@ export function straightOn({ yaw }: PlaneState): PlaneOrders {
   return { ...NO_PILOT, aim: { yaw, pitch: 0 } };
 }
 
-/** `place` is where its wheels stand. */
-export function parkedPlane([x, y, z]: Position, yaw: number, kind: PlaneKind = PlaneKind.fighter): PlaneState {
-  const { guns, bombs, flightTicks } = PLANE_TRAITS[kind];
+const MUSTANG: PlaneType = { kind: PlaneKind.fighter, make: Team.allies };
+
+/** An aircraft that has just come, over an airfield there. */
+export function launchedPlane([x, y, z]: Position, yaw: number, { kind, make }: PlaneType = MUSTANG): PlaneState {
+  const { guns, bombs, flightTicks, speed } = planeTraits({ kind, make });
   return {
     kind,
-    place: [x, Math.fround(y + PARKED_HEIGHT), z],
+    make,
+    place: [x, Math.fround(y + LAUNCH_METRES), z],
     yaw: Math.fround(yaw),
     pitch: 0,
     roll: 0,
-    speed: 0,
+    speed: speed.cruise,
     turn: 0,
     climb: 0,
     guns: loaded(ARSENAL[guns]),
     bombs: bombs === null ? NO_FIREARM : loaded(ARSENAL[bombs]),
     fuel: flightTicks,
   };
-}
-
-/** An aircraft that has just taken off from where it was parked. */
-export function launchedPlane(parked: PlaneState): PlaneState {
-  const [x, y, z] = parked.place;
-  return { ...parked, place: [x, Math.fround(y + LAUNCH_METRES), z], speed: PLANE_TRAITS[parked.kind].speed.cruise };
 }

@@ -1,46 +1,28 @@
-import type { GameMap } from "../maps/game-map.ts";
-import type { VehiclePoses } from "../protocol/poses.ts";
-import type { Team } from "../team.ts";
-import { Seat, type TankBerth, VehicleKind } from "./seats.ts";
+import type { PlaneKind } from "./plane-kinds.ts";
+import { VehicleKind } from "./seats.ts";
+import type { TankKind } from "./tank-kinds.ts";
+import type { VehicleModel } from "./vehicle-model.ts";
 
-/** A vehicle at its base that a player wants to come back in. Null for coming back on foot. */
-export type Arrival = { type: VehicleKind; id: number } | null;
+/** What a player wants to come back in. Null for coming back on foot. */
+export type Arrival =
+  { type: typeof VehicleKind.tank; kind: TankKind } | { type: typeof VehicleKind.plane; kind: PlaneKind } | null;
 
-/** The place in a vehicle that somebody takes who comes back in it. */
-type FirstBerth = (TankBerth & { seat: typeof Seat.driver }) | { seat: typeof Seat.pilot; planeId: number };
+/** What a team has of one of its vehicles. None of them stands about: they are there once somebody comes in one. */
+export type Stock = {
+  model: VehicleModel;
+  /** How many somebody could come in now. */
+  ready: number;
+  total: number;
+  /** The tick at which there is one more, null while all others are in the field. */
+  nextAt: number | null;
+};
 
-/** Further from where it first stood than this, a tank is no longer at its base, in metres. */
-const PARKED_METRES = 3;
-
-/** The vehicles that wait at the base of a team for somebody to take them. */
-export function waitingVehicles(map: GameMap, team: Team, { tanks, planes }: VehiclePoses): FirstBerth[] {
-  const isHome = (id: number, [x, , z]: readonly [number, number, number]): boolean => {
-    const [homeX, homeZ] = map.tanks[id]?.at ?? [Number.NaN, Number.NaN];
-    return Math.hypot(x - homeX, z - homeZ) < PARKED_METRES;
-  };
-  return [
-    ...tanks
-      .filter((tank) => tank.team === team && tank.driverId === null && tank.gunnerId === null)
-      .filter(({ id, place, health, isFused }) => health > 0 && !isFused && isHome(id, place))
-      .map(({ id }) => ({ seat: Seat.driver, tankId: id })),
-    ...planes
-      .filter((plane) => plane.team === team && plane.isParked)
-      .map(({ id }) => ({ seat: Seat.pilot, planeId: id })),
-  ];
+export function arrivalIn(model: VehicleModel): NonNullable<Arrival> {
+  return model.type === VehicleKind.tank
+    ? { type: model.type, kind: model.kind }
+    : { type: model.type, kind: model.kind };
 }
 
-export function arrivalIn(berth: FirstBerth): NonNullable<Arrival> {
-  return berth.seat === Seat.driver
-    ? { type: VehicleKind.tank, id: berth.tankId }
-    : { type: VehicleKind.plane, id: berth.planeId };
-}
-
-/** Where to sit in the vehicle that somebody wants, null when it is no longer to be had. */
-export function berthFor(arrival: Arrival, waiting: readonly FirstBerth[]): FirstBerth | null {
-  return (
-    waiting.find((berth) => {
-      const { type, id } = arrivalIn(berth);
-      return type === arrival?.type && id === arrival.id;
-    }) ?? null
-  );
+export function isArrivalIn({ type, kind }: VehicleModel, arrival: Arrival): boolean {
+  return arrival !== null && arrival.type === type && arrival.kind === kind;
 }

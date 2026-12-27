@@ -1,13 +1,31 @@
 import { KITS, Kit } from "@rookmarch/shared/combat/kits";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
-import { encodeCommands, encodeHello, encodeOrder, encodePing } from "@rookmarch/shared/protocol/client-message";
+import {
+  encodeArrival,
+  encodeCommands,
+  encodeHello,
+  encodeOrder,
+  encodePing,
+} from "@rookmarch/shared/protocol/client-message";
 import { OrderType } from "@rookmarch/shared/protocol/room-messages";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { Difficulty, SIDES } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { Seat } from "@rookmarch/shared/vehicles/seats";
+import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
+import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
+import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
 const PING_INTERVAL_MS = 500;
+
+/** What one after the other goes into battle in. Whoever finds none ready goes on foot. */
+const ARRIVALS: readonly Arrival[] = [
+  null,
+  { type: VehicleKind.tank, kind: TankKind.medium },
+  null,
+  { type: VehicleKind.plane, kind: PlaneKind.fighter },
+  null,
+];
 
 /** A browser shows the others 100 ms in the past. */
 const INTERPOLATION_TICKS = TICKS_PER_SECOND / 10;
@@ -42,6 +60,7 @@ export class FakePlayer {
     return new Promise((resolve, reject) => {
       socket.addEventListener("open", () => {
         socket.send(encodeHello(`Fake ${seed}`, KITS[seed % KITS.length] ?? Kit.rifleman));
+        socket.send(encodeArrival(ARRIVALS[seed % ARRIVALS.length] ?? null));
       });
       socket.addEventListener("message", ({ data }) => {
         if (data instanceof ArrayBuffer && player.#receive(new Uint8Array(data))) {
@@ -120,6 +139,7 @@ export class FakePlayer {
       case ServerMessageType.horde:
       case ServerMessageType.fall:
       case ServerMessageType.night:
+      case ServerMessageType.stock:
         return false;
     }
   }
@@ -168,9 +188,10 @@ export class FakePlayer {
       aim: false,
       reload: false,
       grenade: (seconds + this.#seed) % 15 < 0.5,
+      melee: (seconds + this.#seed) % 11 < 0.1,
       build: (seconds + this.#seed) % 25 < 0.1,
-      // Gets into a vehicle that happens to be near, and out of it again.
-      use: (seconds + this.#seed) % 12 < 0.1,
+      // Gets out of a vehicle now and then, and into whatever is near.
+      use: (seconds + this.#seed) % 40 > 39.9,
       slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,
     };
   }

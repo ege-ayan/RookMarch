@@ -14,9 +14,11 @@ const Key = {
   use: "KeyE",
   grenade: "KeyG",
   build: "KeyF",
+  melee: "KeyV",
   firstSlot: "Digit1",
   secondSlot: "Digit2",
   scores: "Tab",
+  map: "KeyM",
 } as const;
 
 /** Named like keys, so that both are held in one set. */
@@ -52,6 +54,7 @@ export class Controls {
   /** The last number that was pressed and not asked for yet. */
   #number: number | null = null;
   #hasUsed = false;
+  #hasTurnedToMap = false;
   /** Radians that the view still sinks after shots. */
   #recovery = 0;
   readonly #ended = new AbortController();
@@ -82,7 +85,12 @@ export class Controls {
         if (this.isLocked && GAME_KEYS.has(event.code)) {
           event.preventDefault();
           this.#hasUsed ||= event.code === Key.use && !event.repeat;
-          this.#press(event.code);
+          this.#hasTurnedToMap ||= event.code === Key.map && !event.repeat;
+          // A number that has chosen a vehicle is still held once its driver sits in it, and must not move them.
+          const isSpent = DIGIT.test(event.code) && (this.isChoosing || event.repeat);
+          if (!isSpent) {
+            this.#press(event.code);
+          }
         }
         const digit = DIGIT.exec(event.code)?.[1];
         if (this.isLocked && digit !== undefined) {
@@ -169,6 +177,13 @@ export class Controls {
     return hasUsed;
   }
 
+  /** Whether the key for the map was pressed since this was last asked. */
+  takeMap(): boolean {
+    const hasTurned = this.#hasTurnedToMap;
+    this.#hasTurnedToMap = false;
+    return hasTurned;
+  }
+
   /** Looks that way from now on. */
   face(yaw: number, pitch: number): void {
     this.yaw = yaw;
@@ -211,6 +226,7 @@ export class Controls {
       use: this.#isAsked(Key.use),
       grenade: this.#isAsked(Key.grenade),
       build: this.#isAsked(Key.build),
+      melee: this.#isAsked(Key.melee),
       slot: this.#slot(),
     };
   }
