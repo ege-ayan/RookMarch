@@ -2,9 +2,10 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { SMOKE } from "@rookmarch/shared/combat/smoke";
-import { idle } from "@rookmarch/shared/combat/soldier";
+import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
-import { villageGuns, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
+import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { gunSites, planeSites, tankSites } from "@rookmarch/shared/maps/stage";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot, standingAt } from "@rookmarch/shared/movement/player";
@@ -22,6 +23,7 @@ import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PLANE_TRAITS, PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { type Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -29,8 +31,11 @@ import { describe, expect, it } from "vitest";
 import { Battle } from "../src/match/battle.ts";
 import type { Fighter } from "../src/match/fighter.ts";
 
-const world = new VoxelWorld();
-world.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
+/** The vehicles of the village on nothing but level ground. */
+const map = { ...CROSSROADS, ground: () => 28 };
+const world = new VoxelWorld(map.ground);
+world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, 28, WORLD_BLOCKS.z] }, Material.soil);
+const field = { map, world };
 
 type Site = { kind: number; team: Team | null; place: Position; yaw: number };
 
@@ -44,14 +49,14 @@ function siteOf(sites: readonly Site[], wanted: { kind: number; team: Team }): S
   return { ...site, id };
 }
 
-const { place: alliedTank } = siteOf(villageTanks(world), { kind: TankKind.medium, team: Team.allies });
-const { place: axisTank, id: axisTankId } = siteOf(villageTanks(world), { kind: TankKind.medium, team: Team.axis });
-const { place: alliedPlane } = siteOf(villagePlanes(world), { kind: PlaneKind.fighter, team: Team.allies });
-const { place: axisPlane, id: axisPlaneId } = siteOf(villagePlanes(world), {
+const { place: alliedTank } = siteOf(tankSites(field), { kind: TankKind.medium, team: Team.allies });
+const { place: axisTank, id: axisTankId } = siteOf(tankSites(field), { kind: TankKind.medium, team: Team.axis });
+const { place: alliedPlane } = siteOf(planeSites(field), { kind: PlaneKind.fighter, team: Team.allies });
+const { place: axisPlane, id: axisPlaneId } = siteOf(planeSites(field), {
   kind: PlaneKind.fighter,
   team: Team.axis,
 });
-const { place: alliedFlak } = siteOf(villageGuns(world), { kind: GunKind.flak, team: Team.allies });
+const { place: alliedFlak } = siteOf(gunSites(field), { kind: GunKind.flak, team: Team.allies });
 
 const FULL_TANK_HEALTH = TANK_TRAITS[TankKind.medium].health;
 const FULL_PLANE_HEALTH = PLANE_TRAITS[PlaneKind.fighter].health;
@@ -74,19 +79,22 @@ class Stage {
   readonly hits: HitPart[] = [];
   readonly built: Block[] = [];
   restarts = 0;
-  readonly battle = new Battle(repaired(), {
-    fired: () => undefined,
-    hit: (_, { part }) => this.hits.push(part),
-    hurt: () => undefined,
-    killed: (news) => this.kills.push(news),
-    wrecked: (news) => this.wrecks.push(news),
-    burst: (news) => this.bursts.push(news),
-    built: (blocks) => this.built.push(...blocks),
-    respawned: () => undefined,
-    restarted: () => {
-      this.restarts += 1;
+  readonly battle = new Battle(
+    { map, world: repaired() },
+    {
+      fired: () => undefined,
+      hit: (_, { part }) => this.hits.push(part),
+      hurt: () => undefined,
+      killed: (news) => this.kills.push(news),
+      wrecked: (news) => this.wrecks.push(news),
+      burst: (news) => this.bursts.push(news),
+      built: (blocks) => this.built.push(...blocks),
+      respawned: () => undefined,
+      restarted: () => {
+        this.restarts += 1;
+      },
     },
-  });
+  );
   #count = 0;
 
   /** The first joins the Allies, the second the Axis, and so on. */
@@ -452,7 +460,7 @@ describe("planes in a battle", () => {
 
 describe("a machine-gun nest", () => {
   it("serves whoever steps up to it, but only against what is in front", () => {
-    const sites = villageGuns(world);
+    const sites = gunSites(field);
     const nest = siteOf(sites, { kind: GunKind.machineGun, team: Team.axis });
     const [x, y, z] = nest.place;
     const stage = new Stage();
@@ -593,6 +601,47 @@ describe("the kits in a battle", () => {
     expect(stage.kills).toHaveLength(2);
     expect(stage.kills[1]).toMatchObject({ victimId: enemy.id, means: KillMeans.shot });
     expect(stage.hits).toHaveLength(2);
+  });
+});
+
+describe("coming back in a vehicle", () => {
+  it("puts whoever asked for it into a tank or an aircraft that waits, once", () => {
+    const stage = new Stage();
+    const [driver, , pilot] = [stage.join(), stage.join(), stage.join()];
+    const tankId = tankSites(field).findIndex(({ team, kind }) => team === Team.allies && kind === TankKind.heavy);
+    const planeId = planeSites(field).findIndex(({ team }) => team === Team.allies);
+    driver.arrival = { type: VehicleKind.tank, id: tankId };
+    pilot.arrival = { type: VehicleKind.plane, id: planeId };
+    for (const fighter of [driver, pilot]) {
+      fighter.suffer(FULL_HEALTH);
+    }
+    stage.play(60 * 5 + 1);
+    expect(driver.berth).toEqual({ seat: Seat.driver, tankId });
+    expect(pilot.berth).toEqual({ seat: Seat.pilot, planeId });
+    expect(stage.tank(tankId).driverId).toBe(driver.id);
+    expect(stage.plane(planeId)?.isParked).toBe(false);
+    driver.suffer(FULL_HEALTH);
+    driver.berth = null;
+    stage.play(60 * 5 + 1);
+    expect(driver).toMatchObject({ isAlive: true, berth: null });
+  });
+
+  it("puts them on foot when it is taken, or when it is not theirs", () => {
+    const stage = new Stage();
+    const [first, , second] = [stage.join(), stage.join(), stage.join()];
+    const [own, foreign] = [Team.allies, Team.axis].map((side) =>
+      tankSites(field).findIndex(({ team }) => team === side),
+    );
+    first.arrival = { type: VehicleKind.tank, id: foreign ?? -1 };
+    first.suffer(FULL_HEALTH);
+    stage.play(60 * 5 + 1);
+    expect(first.berth).toBeNull();
+    for (const fighter of [first, second]) {
+      fighter.arrival = { type: VehicleKind.tank, id: own ?? -1 };
+      fighter.suffer(FULL_HEALTH);
+    }
+    stage.play(60 * 5 + 1);
+    expect([first, second].map(({ berth }) => berth)).toEqual([{ seat: Seat.driver, tankId: own }, null]);
   });
 });
 

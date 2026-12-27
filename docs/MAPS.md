@@ -1,6 +1,6 @@
 # Maps: design of three large maps for 12v12
 
-The plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8.
+The plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. Section 2 is done but for 4-bit blocks: with 22 materials a block takes a byte, and the maps stay within 900 mixed chunks instead.
 
 Written 2026-12-27. Status of every number: **[S]** comes from a source, **[C]** was read from or measured with the code, **[D]** is my own derivation and must be proven by playing. Coordinates are metres from the north-west corner, x east, z south.
 
@@ -161,6 +161,8 @@ z\x  120       160       200       240       280       320       360
 **Classes.** Rifleman: garden walls, 40-60 m. Shock trooper: houses, smoke across the square. Shotgunner: sunken lane and stairs. Support: café window and hedge corners. Anti-tank: sunken gates, first-floor windows above the 6 m streets. Sniper: belfry (110 m, but three ways up and every tank knows it), windmill. Pilots: bombs on the square.
 
 **Long lines.** Belfry to the south fields and along each piece of the tank road, 110 m each.
+
+**As built.** In `maps/sainte-aurore`, with 763 mixed chunks. 38 matches of bots alone: 9-14 minutes, 12-16 s from start to first shot, kills at 18-27 m (medians), and neither side of the map better than the other. Not built yet: the wine cellar, planks between the houses, the bell, and a tank to take over instead of a wreck.
 
 **The moment to remember.** The bell rings when a shell hits the tower, and the whole map hears that the sniper is gone.
 

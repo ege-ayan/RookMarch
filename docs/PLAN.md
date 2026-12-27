@@ -28,33 +28,33 @@ Last updated: 27 December 2026
    - **Quick play:** joins a public room with a free slot, or opens a new one.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
-3. They pick a class (2.4) and join the fight at the base. Choosing where to start comes with the larger maps (6.1).
+3. They pick a class (2.4) and join the fight at the base. While they wait to come back they can choose a vehicle that stands at the base, by its number, and start in its seat.
 4. The first team to 150 points wins, or the leading team after 15 minutes. At 150 points each the fight goes on until one team leads; after 15 minutes equal points are a draw.
-5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; there is one map until M11.
+5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
 Whoever creates a room can make it private: quick play never picks it, and only the code or link leads in. They also choose whether bots fill the teams (4.6). Every weapon and vehicle is available to everyone from the start.
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
-**Respawn:** 5 seconds, at the team's main base or a safe spawn area on the map. An area with enemies nearby is closed.
+**Respawn:** 5 seconds, in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 ### 2.2 Matchups and maps
 
 | Map | Sides | Character |
 |---|---|---|
-| Normandy village, 1944 | Allies vs Axis | Hedgerows, stone houses, a church tower. The balanced first map |
+| Sainte-Aurore, Normandy 1944 | Allies vs Axis | Hedgerows, stone houses, a church tower. The balanced first map |
 | Stalingrad factory, 1942 | Comintern vs Axis | Ruined factory, trenches, close quarters |
 | Elbe, 1945 | Allies vs Comintern | Alternate history ("Operation Unthinkable"). Open ground, a bridge, heavy on tanks and aircraft |
 
-The three maps cover every pairing of the three factions. Later candidates: North Africa, the Ardennes, Kursk.
+The three maps cover every pairing of the three factions. A fourth, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Later candidates: North Africa, the Ardennes, Kursk.
 
 ### 2.3 Map size and aircraft
 
-256 m is small for an aircraft: at 40 m/s it takes about 6 seconds to cross. So there are two layers:
+512 m is still small for an aircraft: at 40 m/s it takes about 13 seconds to cross. So there are two layers:
 
-- **Ground area:** 256 x 256 m, full voxels, destructible.
-- **Air area:** 290 m around the middle of the map and 130 m high. The land around the ground area is made of columns 4 m wide, drawn as far as the haze lets anyone see, and indestructible. Only aircraft get there: the ground area ends in an invisible wall, and an aircraft that flies too far turns back by itself.
+- **Ground area:** 512 x 320 m on every map, full voxels, destructible. The fight on foot takes place in the middle of it, tanks start 160 m and aircraft 230 m from there.
+- **Air area:** 150 m beyond the ground area on every side and 140 m high. The land around the ground area is made of columns 4 m wide, drawn as far as the haze lets anyone see, and indestructible. Only aircraft get there: the ground area ends in an invisible wall, and an aircraft that flies too far turns back by itself.
 
 Aircraft fly at 27-86 m/s and turn at about 60°/s, so dogfights fit. An aircraft waits at the base like a tank. Whoever gets in starts in the air above it; v1 has no take-off or landing.
 
@@ -127,7 +127,7 @@ Every kind has a use and a counter.
 | Interceptor | P-38 Lightning | Fw 190 | 360 | Hunting aircraft: cannons, no bombs | Flak, being outnumbered | 60 s |
 | Dive bomber | SBD Dauntless | Ju 87 Stuka | 520 | One heavy bomb that breaks any tank from above | Interceptors, flak | 60 s |
 
-In the village each team has one of every kind, 2 flak guns and one machine-gun nest. The Comintern gets its own with M11: T-34, IS-2, a ZSU, Yak-9, La-5 and Il-2.
+On Crossroads each team has one of every kind, 2 flak guns and one machine-gun nest. In Sainte-Aurore it has no interceptor, but three nests. The Comintern gets its own with M11: T-34, IS-2, a ZSU, Yak-9, La-5 and Il-2.
 
 **Tanks**
 - **Seats:** seat 1 drives and fires the main gun, seat 2 uses the machine gun on top. Playable alone: E gets in and out, 1 and 2 change seats.
@@ -353,7 +353,7 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** a height map, a list of building placements and spawn areas. The compiler produces a single binary file. Until M11 the only map is the village in `packages/shared/src/maps`, built in code.
+- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in about 0.3 seconds, so no map is ever downloaded. `packages/server/test/maps.test.ts` holds every map to the rules of [MAPS.md](MAPS.md).
 - **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 
 ## 6. Roadmap
@@ -390,7 +390,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. The world is 256 x 256 m today; its size decides memory, download, bots' routes and server time. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md).
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore. Next: the Comintern, Red Foundry, Kasr el-Wadi.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**

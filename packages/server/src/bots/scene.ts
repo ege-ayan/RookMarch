@@ -1,4 +1,4 @@
-import type { FlatPlace } from "@rookmarch/shared/maps/village";
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
 import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";

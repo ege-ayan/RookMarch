@@ -1,0 +1,41 @@
+import type { Position } from "../movement/collision.ts";
+import type { Team } from "../team.ts";
+import type { GunKind } from "../vehicles/fixed-gun.ts";
+import type { PlaneKind } from "../vehicles/plane-kinds.ts";
+import type { TankKind } from "../vehicles/tank-kinds.ts";
+import type { GroundHeight, VoxelWorld } from "../world/voxel-world.ts";
+
+/** In metres from the north-west corner of the world, or in blocks where that is said. */
+export type FlatPlace = readonly [x: number, z: number];
+
+/** A few places to start beside each other, and which way to look then: towards the battle. */
+export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
+
+/** Where a vehicle or a fixed gun stands at first. `make` is the side that built it, `team` whose it is, if anyone's. */
+export type VehicleSite<Kind> = { kind: Kind; make: Team; team: Team | null; place: Position; yaw: number };
+
+/** The same before it is known how high the ground is there. */
+export type VehicleStand<Kind> = Omit<VehicleSite<Kind>, "place"> & { at: FlatPlace };
+
+/** One of the two teams that fight on a map. It has places for everyone in it. */
+export type MapSide = { team: Team; spawns: readonly SpawnArea[] };
+
+export const MapId = { crossroads: 0, sainteAurore: 1 } as const;
+export type MapId = (typeof MapId)[keyof typeof MapId];
+
+/** All that makes one map differ from another. */
+export type GameMap = {
+  id: MapId;
+  name: string;
+  sides: readonly [west: MapSide, east: MapSide];
+  /** The ground before anything was dug or built, also beyond the world of blocks. */
+  ground: GroundHeight;
+  build: (world: VoxelWorld) => void;
+  tanks: readonly VehicleStand<TankKind>[];
+  planes: readonly VehicleStand<PlaneKind>[];
+  guns: readonly VehicleStand<GunKind>[];
+  /** Places worth holding, all of which can be walked to. */
+  hotspots: readonly FlatPlace[];
+  /** Where tanks have room to fight. */
+  tankPosts: readonly FlatPlace[];
+};

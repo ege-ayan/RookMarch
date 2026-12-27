@@ -135,7 +135,7 @@ function raiseRoof(world: VoxelWorld, { x, z, width, depth }: Footprint, bottom:
 }
 
 /** Stairs that wind up inside a tower to a floor at `top`. They start south of its north-east corner. */
-function climbTower(world: VoxelWorld, { x, z, width, depth }: Footprint, ground: number, top: number): void {
+export function climbTower(world: VoxelWorld, { x, z, width, depth }: Footprint, ground: number, top: number): void {
   const inside = { x: x + 1, z: z + 1, width: width - 2, depth: depth - 2 };
   const steps = stepsAround(inside);
   const first = inside.width - STAIR_WIDTH * 2 + 2;

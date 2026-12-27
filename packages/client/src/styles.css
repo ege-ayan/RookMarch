@@ -405,6 +405,27 @@ kbd {
   color: var(--faded);
 }
 
+.arrivals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem 1.2rem;
+  margin: 1rem 0 0;
+  padding: 0 2rem;
+  font-size: 1.3rem;
+  list-style: none;
+}
+
+.arrivals li {
+  color: var(--faded);
+}
+
+.arrivals .chosen {
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
 @keyframes vanish {
   99% {
     height: 1.2em;

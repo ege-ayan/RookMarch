@@ -5,7 +5,15 @@ import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { JSX } from "preact";
 
 import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews } from "./hud-news.ts";
-import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
+import {
+  Alarm,
+  type HudArrival,
+  type HudFlight,
+  type HudGear,
+  type HudState,
+  type HudVehicle,
+  type HudWeapon,
+} from "./hud-state.ts";
 import { Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { TEAM_CLASSES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
@@ -62,7 +70,9 @@ export function Hud({ state, news, players, playerId, standings }: HudProps): JS
           <Hint state={state} />
         </>
       )}
-      {state.respawnSeconds !== null && !isOver && <Fallen seconds={state.respawnSeconds} feed={news.feed} />}
+      {state.respawnSeconds !== null && !isOver && (
+        <Fallen seconds={state.respawnSeconds} feed={news.feed} arrivals={state.arrivals} />
+      )}
       {standings !== null && isOver && <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />}
       {standings !== null && (isOver || state.wantsScores) && (
         <Scoreboard standings={standings} players={players} playerId={playerId} />
@@ -209,12 +219,23 @@ function Key({ name, does }: { name: string; does: string }): JSX.Element {
   );
 }
 
-function Fallen({ seconds, feed }: { seconds: number; feed: readonly FeedEntry[] }): JSX.Element {
+type FallenProps = { seconds: number; feed: readonly FeedEntry[]; arrivals: readonly HudArrival[] };
+
+function Fallen({ seconds, feed, arrivals }: FallenProps): JSX.Element {
   const last = feed.filter((entry) => entry.kind === HudNewsKind.kill).findLast(({ victim }) => victim.isSelf);
   return (
     <div class="fallen">
       <p>{last === undefined ? "You fell" : fateOf(last)}</p>
       <p class="countdown">Back in {seconds}</p>
+      {arrivals.length > 1 && (
+        <ol class="arrivals" aria-label="Come back">
+          {arrivals.map(({ name, isChosen }, index) => (
+            <li key={name} class={isChosen ? "chosen" : ""}>
+              <Key name={String(index + 1)} does={name} />
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

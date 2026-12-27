@@ -1,5 +1,6 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
+import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import { encodeChunkRequest, encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
@@ -13,10 +14,12 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
+import { Arena } from "../src/match/arena.ts";
 import { type Connection, MatchRoom } from "../src/match/match-room.ts";
 
 class RecordedConnection implements Connection {
@@ -32,21 +35,32 @@ class RecordedConnection implements Connection {
   }
 }
 
-const world = new VoxelWorld();
-world.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
+const map = { ...CROSSROADS, ground: () => 28 };
 
-function openRoom(): MatchRoom {
-  return new MatchRoom(world);
+function levelGround(): VoxelWorld {
+  const world = new VoxelWorld(map.ground);
+  world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, 28, WORLD_BLOCKS.z] }, Material.soil);
+  return world;
+}
+
+function openRoom(world = levelGround()): MatchRoom {
+  const arena = new Arena({ map, world });
+  return new MatchRoom({
+    maps: [map.id],
+    arenaOf: () => arena,
+    hasBots: false,
+    hasFriendlyFire: false,
+    random: Math.random,
+  });
 }
 
 /** Both teams start on a rise, from which they see each other over the tanks in between. */
 function openHillyRoom(): MatchRoom {
-  const hills = new VoxelWorld();
-  hills.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
-  for (const x of [164, 325]) {
-    hills.fill({ from: [x, 28, 190], to: [x + 8, 35, 330] }, Material.soil);
+  const hills = levelGround();
+  for (const x of [420, 581]) {
+    hills.fill({ from: [x, 28, 240], to: [x + 8, 35, 394] }, Material.soil);
   }
-  return new MatchRoom(hills);
+  return openRoom(hills);
 }
 
 const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
@@ -102,7 +116,6 @@ describe("a match room", () => {
   });
 
   it("tells who joins later what is broken, and everyone what it adds up to", () => {
-    world.repair();
     const room = openRoom();
     const first = join(room, "Ege", Kit.antiTank);
     for (let sequence = 1; sequence <= 200; sequence += 1) {
@@ -111,18 +124,17 @@ describe("a match room", () => {
       room.step();
     }
     expect(first.received.some(({ type }) => type === ServerMessageType.burst)).toBe(true);
-    const [chunk = -1] = world.changedChunks;
-    const damage = { type: ServerMessageType.chunkChanges, chunk, changes: world.changesTo(chunk) };
+    const [chunk = -1] = room.world.changedChunks;
+    const damage = { type: ServerMessageType.chunkChanges, chunk, changes: room.world.changesTo(chunk) };
     const second = join(room, "Ada");
     expect(second.received[1]).toEqual(damage);
     expect(first.received).toContainEqual({
       type: ServerMessageType.chunkChecksum,
       chunk,
-      checksum: world.checksum(chunk),
+      checksum: room.world.checksum(chunk),
     });
     room.receive(first, encodeChunkRequest(chunk));
     expect(first.received.at(-1)).toEqual(damage);
-    world.repair();
   });
 
   it("has places for two snipers in a team, and gives a rifle to the third", () => {
@@ -161,7 +173,7 @@ describe("a match room", () => {
     }
     const [own, seen] = [lastSnapshot(walker), lastSnapshot(watcher)];
     expect(own).toMatchObject({ tick: 60, lastCommand: 60, self: { soldier: { body: { isGrounded: true } } } });
-    expect(own.self.soldier.body.feet[0]).toBeCloseTo(84 + 4.3, 0);
+    expect(own.self.soldier.body.feet[0]).toBeCloseTo(212 + 4.3, 0);
     expect(own.others.map(({ id }) => id)).toEqual([1]);
     expect(seen.others[0]?.id).toBe(0);
     expect(seen.others[0]?.feet[0]).toBeCloseTo(own.self.soldier.body.feet[0], 1);

@@ -55,6 +55,7 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     }
     const running = new Game(surface, loadSettings(), {
       lockChanged: setIsLocked,
+      loadedChanged: setIsLoaded,
       reported: setReport,
       roomChanged: (changed) => {
         setRoom(changed);
@@ -66,9 +67,6 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       closed: onClosed,
     });
     game.current = running;
-    void running.loaded().then(() => {
-      setIsLoaded(true);
-    });
     return () => {
       running.dispose();
       game.current = null;

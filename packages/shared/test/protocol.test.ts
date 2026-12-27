@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Weapon } from "../src/combat/arsenal.ts";
 import { Kit } from "../src/combat/kits.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
+import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
@@ -10,6 +11,7 @@ import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
   ClientMessageType,
   decodeClientMessage,
+  encodeArrival,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -27,6 +29,7 @@ import {
   encodeHit,
   encodeHurt,
   encodeKill,
+  encodeNextMap,
   encodePong,
   encodeRestart,
   encodeRoster,
@@ -50,6 +53,7 @@ import { Seat, VehicleKind } from "../src/vehicles/seats.ts";
 import { stepTank } from "../src/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank } from "../src/vehicles/tank.ts";
 import { TankKind } from "../src/vehicles/tank-kinds.ts";
+import { CHUNK_COUNT, WORLD_BLOCKS } from "../src/world/dimensions.ts";
 import { Material } from "../src/world/material.ts";
 import { VoxelWorld } from "../src/world/voxel-world.ts";
 
@@ -142,6 +146,9 @@ describe("messages arrive as they were sent", () => {
       type: ClientMessageType.hello,
       ...hello,
     });
+    for (const arrival of [null, { type: VehicleKind.plane, id: 4 }]) {
+      expect(decodeClientMessage(encodeArrival(arrival))).toEqual({ type: ClientMessageType.arrival, arrival });
+    }
     expect(decodeClientMessage(encodeLoadout(Kit.sniper))).toEqual({
       type: ClientMessageType.loadout,
       kit: Kit.sniper,
@@ -154,6 +161,7 @@ describe("messages arrive as they were sent", () => {
 
   it("from the server", () => {
     const welcome = {
+      map: MapId.crossroads,
       playerId: 7,
       tick: 123_456,
       outfit: { team: Team.axis, kit: Kit.support },
@@ -177,7 +185,9 @@ describe("messages arrive as they were sent", () => {
     };
     const arrived = decodeServerMessage(encodeStandings(standings));
     expect(arrived).toEqual({ type: ServerMessageType.standings, ...standings });
-    expect(decodeServerMessage(encodeRestart())).toEqual({ type: ServerMessageType.restart });
+    const map = MapId.crossroads;
+    expect(decodeServerMessage(encodeNextMap(map))).toEqual({ type: ServerMessageType.nextMap, map });
+    expect(decodeServerMessage(encodeRestart(map))).toEqual({ type: ServerMessageType.restart, map });
     expect(leaderOf(standings)).toBe(Team.allies);
     expect(leaderOf({ points: { [Team.allies]: 7, [Team.axis]: 7 } })).toBeNull();
   });
@@ -238,13 +248,13 @@ describe("news of destruction", () => {
   });
 
   it("are refused when no chunk could be like that", () => {
-    expect(() => decodeClientMessage(encodeChunkRequest(1024))).toThrow(MalformedPacketError);
+    expect(() => decodeClientMessage(encodeChunkRequest(CHUNK_COUNT))).toThrow(MalformedPacketError);
     const tooMuch = encodeChunkChanges({
       chunk: 1,
       changes: [{ skipped: 32_000, length: 769, material: Material.air }],
     });
     expect(() => decodeServerMessage(tooMuch)).toThrow(MalformedPacketError);
-    const outside = encodeBlocks([{ place: [512, 0, 0], material: Material.sandbag }]);
+    const outside = encodeBlocks([{ place: [WORLD_BLOCKS.x, 0, 0], material: Material.sandbag }]);
     expect(() => decodeServerMessage(outside)).toThrow(MalformedPacketError);
   });
 });
@@ -280,7 +290,7 @@ describe("snapshots", () => {
     expect(first).toMatchObject({ id: 23, ...stance });
     expect(second?.id).toBe(0);
     for (const [axis, metres] of pose.feet.entries()) {
-      expect(Math.abs((first?.feet[axis] ?? 0) - metres)).toBeLessThan(0.006);
+      expect(Math.abs((first?.feet[axis] ?? 0) - metres)).toBeLessThan(0.01);
     }
   });
 

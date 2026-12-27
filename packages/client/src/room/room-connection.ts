@@ -1,7 +1,9 @@
 import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
+  encodeArrival,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -24,6 +26,7 @@ import {
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
+import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import { deliveredOver, type NetworkConditions } from "../network/simulated-network.ts";
@@ -49,8 +52,10 @@ export type RoomEvents = {
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   standingsChanged: (standings: Standings) => void;
+  /** The match is over, and the next one will be on this map. */
+  nextMapKnown: (map: MapId) => void;
   /** The next match begins in a world that is whole again. */
-  restarted: () => void;
+  restarted: (map: MapId) => void;
   /** The time a packet takes to the server and back, in milliseconds. */
   latencyMeasured: (roundTrip: number) => void;
   /** The other side ended the connection, or it broke. Not called after `leave`. */
@@ -126,6 +131,11 @@ export class RoomConnection {
     this.#send(encodeLoadout(kit));
   }
 
+  /** Asks to come back in a vehicle. */
+  book(arrival: Arrival): void {
+    this.#send(encodeArrival(arrival));
+  }
+
   leave(): void {
     this.#end();
     this.#socket.close();
@@ -186,8 +196,11 @@ export class RoomConnection {
       case ServerMessageType.standings:
         this.#events.standingsChanged(message);
         break;
+      case ServerMessageType.nextMap:
+        this.#events.nextMapKnown(message.map);
+        break;
       case ServerMessageType.restart:
-        this.#events.restarted();
+        this.#events.restarted(message.map);
         break;
       case ServerMessageType.pong:
         this.#events.latencyMeasured(Math.max(0, Math.round(performance.now() - message.sentAt)));

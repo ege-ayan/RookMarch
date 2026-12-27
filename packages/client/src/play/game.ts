@@ -2,8 +2,8 @@ import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import { gearOf, type Kit } from "@rookmarch/shared/combat/kits";
 import { heldWeapon } from "@rookmarch/shared/combat/soldier";
+import { MapId } from "@rookmarch/shared/maps/game-map";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
-import { buildVillage } from "@rookmarch/shared/maps/village";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
@@ -14,22 +14,33 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
+import { type Arrival, arrivalIn, berthFor, waitingVehicles } from "@rookmarch/shared/vehicles/arrival";
 import { GUN_TRAITS, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
-import { BLOCK_METRES, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
-import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
 import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
-import { type HudState, hudFlight, hudGear, hudVehicle, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
-import { boardingHint } from "../hud/vehicle-names.ts";
+import {
+  type HudArrival,
+  type HudState,
+  hudFlight,
+  hudGear,
+  hudVehicle,
+  hudWeapon,
+  secondsLeft,
+  weaponOf,
+} from "../hud/hud-state.ts";
+import { berthName, boardingHint } from "../hud/vehicle-names.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { chunksAround } from "../scene/chunks/stale-chunks.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings.ts";
+import { Battlefield } from "./battlefield.ts";
 import { friendsNames, marksOnEnemies, shownGuns, shownSoldiers, shownTanks } from "./cast.ts";
 import { Crosshair } from "./crosshair.ts";
 import { along, type Look } from "./follow-view.ts";
@@ -54,6 +65,8 @@ export type GameReport = FrameReport & {
 export type GameEvents = {
   /** The mouse steers the player, or it is free again. */
   lockChanged: (isLocked: boolean) => void;
+  /** False while a map is still being built that nobody can see yet. */
+  loadedChanged: (isLoaded: boolean) => void;
   /** Called twice a second. */
   reported: (report: GameReport) => void;
   roomChanged: (room: RoomState) => void;
@@ -75,8 +88,9 @@ export type GameSurface = {
   bombMark: HTMLElement;
 };
 
-const CENTRE_METRES = (WORLD_BLOCKS.x * BLOCK_METRES) / 2;
-const FLIGHT = { radius: 62, height: 36, secondsAround: 150, pitch: -0.36 } as const;
+/** Shown until the player enters a room, which may be on another map. */
+const FIRST_MAP = MapId.crossroads;
+const FLIGHT = { radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
 
 /** Faster than anyone walks. */
 const SPRINT_METRES_PER_SECOND = 5;
@@ -93,7 +107,7 @@ const TURNING_BACK = 2.5;
 
 /** Runs on a surface from construction until `dispose`. Circles above the map while nobody plays. */
 export class Game {
-  readonly #world = new VoxelWorld();
+  readonly #battlefield = new Battlefield(FIRST_MAP);
   readonly #view: WorldView;
   readonly #nameTags: NameTags;
   readonly #crosshair: Crosshair;
@@ -115,12 +129,13 @@ export class Game {
   #station = "";
   #hud = "";
   #kit: Kit;
+  /** What the player wants to come back in. */
+  #arrival: Arrival = null;
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
   constructor(surface: GameSurface, settings: Settings, events: GameEvents) {
     const { canvas } = surface;
-    buildVillage(this.#world);
     this.#events = events;
     this.#kit = settings.kit;
     this.#volume = settings.volume;
@@ -133,11 +148,17 @@ export class Game {
     this.#bombMark = new Mark(surface.bombMark);
     this.#controls = new Controls(canvas, 0, settings.sensitivity, events.lockChanged);
     this.#nextFrame = requestAnimationFrame(this.#frame);
+    void this.#load();
   }
 
-  /** Settles once the whole map is shown. */
-  loaded(): Promise<void> {
-    return this.#view.complete();
+  get #world(): VoxelWorld {
+    return this.#battlefield.world;
+  }
+
+  async #load(): Promise<void> {
+    this.#events.loadedChanged(false);
+    await this.#view.complete();
+    this.#events.loadedChanged(true);
   }
 
   apply({ renderHeight, sensitivity, volume, kit }: Settings): void {
@@ -157,7 +178,16 @@ export class Game {
       roomChanged: this.#events.roomChanged,
       standingsChanged: this.#events.standingsChanged,
       closed: this.#events.closed,
+      mapEntered: (map) => {
+        if (this.#battlefield.enter(map, this.#view)) {
+          void this.#load();
+        }
+      },
+      nextMapKnown: (map) => {
+        this.#battlefield.expect(map, this.#view);
+      },
       spawned: (yaw) => {
+        this.#arrival = null;
         this.#controls.face(yaw, 0);
       },
       fired: (shooterId, bullets) => {
@@ -498,9 +528,30 @@ export class Game {
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane, this.#isDiving(ride.plane)) : null,
       boarding: berth === null ? null : boardingHint(berth, match.vehicles),
       respawnSeconds: secondsLeft(respawnTicks),
+      arrivals: this.#chooseArrival(match),
       secondsLeft: match.secondsLeft(now),
       wantsScores: this.#controls.wantsScores,
     };
+  }
+
+  /** Lets a player who waits choose what they come back in. */
+  #chooseArrival(match: Match): HudArrival[] {
+    const { vehicles } = match;
+    const waiting = waitingVehicles(this.#battlefield.map, match.team, vehicles);
+    const number = this.#controls.takeNumber();
+    if (match.condition.respawnTicks === 0) {
+      return [];
+    }
+    const berth = number === null ? undefined : waiting[number - 2];
+    if (number === 1 || berth !== undefined) {
+      this.#arrival = berth === undefined ? null : arrivalIn(berth);
+      match.book(this.#arrival);
+    }
+    const chosen = berthFor(this.#arrival, waiting);
+    return [
+      { name: "On foot", isChosen: chosen === null },
+      ...waiting.map((one) => ({ name: berthName(one, vehicles), isChosen: one === chosen })),
+    ];
   }
 
   /** Whether an aircraft would soon hit something if it went on like this. */
@@ -537,9 +588,9 @@ export class Game {
     }
     const angle = (now / 1000 / FLIGHT.secondsAround) * Math.PI * 2;
     const eyes: Position = [
-      CENTRE_METRES + Math.sin(angle) * FLIGHT.radius,
+      WORLD_METRES.x / 2 + Math.sin(angle) * FLIGHT.radius,
       FLIGHT.height,
-      CENTRE_METRES + Math.cos(angle) * FLIGHT.radius,
+      WORLD_METRES.z / 2 + Math.cos(angle) * FLIGHT.radius,
     ];
     return { eyes, yaw: angle, pitch: FLIGHT.pitch };
   }

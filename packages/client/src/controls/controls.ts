@@ -24,6 +24,8 @@ const Button = { fire: "Mouse0", aim: "Mouse2" } as const;
 
 const GAME_KEYS: ReadonlySet<string> = new Set(Object.values(Key));
 
+const DIGIT = /^Digit([1-9])$/;
+
 const RADIANS_PER_PIXEL = 0.0022;
 /** A shot throws the view up. This share of it comes back down by itself. */
 const RECOVERED_SHARE = 0.65;
@@ -45,6 +47,8 @@ export class Controls {
   readonly #held = new Set<string>();
   /** What was pressed since `taken`, even if it was let go at once. */
   readonly #pressed = new Set<string>();
+  /** The last number that was pressed and not asked for yet. */
+  #number: number | null = null;
   /** Radians that the view still sinks after shots. */
   #recovery = 0;
   readonly #ended = new AbortController();
@@ -75,6 +79,10 @@ export class Controls {
         if (this.isLocked && GAME_KEYS.has(event.code)) {
           event.preventDefault();
           this.#press(event.code);
+        }
+        const digit = DIGIT.exec(event.code)?.[1];
+        if (this.isLocked && digit !== undefined) {
+          this.#number = Number(digit);
         }
       },
       { signal },
@@ -141,6 +149,13 @@ export class Controls {
   /** Call when what was read has been played, so that short presses are played exactly once. */
   taken(): void {
     this.#pressed.clear();
+  }
+
+  /** The number key that was pressed since this was last asked, or null. */
+  takeNumber(): number | null {
+    const number = this.#number;
+    this.#number = null;
+    return number;
   }
 
   /** Looks that way from now on. */

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { idle } from "#/combat/soldier.ts";
-import { buildVillage, villageSpawns } from "#/maps/village.ts";
+import { CROSSROADS } from "#/maps/crossroads.ts";
+import { buildStage, spawnSites, teamsOf } from "#/maps/stage.ts";
 import { PLAYER_HALF_WIDTH, type PlayerInput, standingAt } from "#/movement/player.ts";
 import { stepPlayer } from "#/movement/step-player.ts";
 import { MAX_PLAYERS } from "#/rules.ts";
-import { TEAMS } from "#/team.ts";
 import { WORLD_CHUNKS } from "#/world/dimensions.ts";
-import { VoxelWorld } from "#/world/voxel-world.ts";
 
-const world = new VoxelWorld();
-buildVillage(world);
+const stage = buildStage(CROSSROADS);
+const { world } = stage;
+const teams = teamsOf(CROSSROADS);
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 const forward: PlayerInput = { ...still, forward: 1 };
@@ -37,8 +37,8 @@ const CLIMB = 2;
 function reachablePlaces(): ReadonlySet<string> {
   const isStandable = (x: number, y: number, z: number): boolean =>
     world.isSolidAt(x, y - 1, z) && [0, 1, 2, 3].every((height) => !world.isSolidAt(x, y + height, z));
-  const open: [number, number, number][] = [[256, 28, 256]];
-  const reached = new Set(["256 28 256"]);
+  const open: [number, number, number][] = [[512, 40, 320]];
+  const reached = new Set(["512 40 320"]);
   for (const [x, y, z] of open) {
     for (const [nextX, nextZ] of [
       [x + 1, z],
@@ -58,10 +58,10 @@ function reachablePlaces(): ReadonlySet<string> {
 }
 
 describe("the village", () => {
-  it.each(TEAMS)("has a place on the ground for everyone in team %d to start", (team) => {
-    const { places } = villageSpawns(world, team);
-    expect(new Set(places.map((place) => place.join(" "))).size).toBe(MAX_PLAYERS / TEAMS.length);
-    for (const place of places) {
+  it.each(teams)("has a place on the ground for everyone in team %d to start", (team) => {
+    const sites = spawnSites(stage, team);
+    expect(new Set(sites.map(({ feet }) => feet.join(" "))).size).toBe(MAX_PLAYERS / 2);
+    for (const { feet: place } of sites) {
       let state = standingAt(place);
       for (let tick = 0; tick < 30; tick += 1) {
         state = stepPlayer(world, state, still);
@@ -70,11 +70,11 @@ describe("the village", () => {
     }
   });
 
-  it.each(TEAMS)("can be reached from every start of team %d", (team) => {
+  it.each(teams)("can be reached from every start of team %d", (team) => {
     const reached = reachablePlaces();
     // Whoever stands across an edge is held up by the higher block.
     const sides = [-PLAYER_HALF_WIDTH, PLAYER_HALF_WIDTH];
-    const cutOff = villageSpawns(world, team).places.filter(([x, y, z]) => {
+    const cutOff = spawnSites(stage, team).filter(({ feet: [x, y, z] }) => {
       const columns = sides.flatMap((alongX) => sides.map((alongZ) => [x + alongX, z + alongZ] as const));
       return !columns.some(([columnX, columnZ]) =>
         reached.has(`${Math.floor(columnX * 2)} ${y * 2} ${Math.floor(columnZ * 2)}`),
@@ -83,9 +83,8 @@ describe("the village", () => {
     expect(cutOff).toEqual([]);
   });
 
-  it.each(TEAMS)("puts nobody of team %d in front of a wall", (team) => {
-    const { places, yaw } = villageSpawns(world, team);
-    for (const place of places) {
+  it.each(teams)("puts nobody of team %d in front of a wall", (team) => {
+    for (const { feet: place, yaw } of spawnSites(stage, team)) {
       let state = standingAt(place);
       for (let tick = 0; tick < 60 * 2; tick += 1) {
         state = stepPlayer(world, state, { ...forward, yaw });
@@ -96,19 +95,19 @@ describe("the village", () => {
 
   it("has a house whose upper floor can be reached by its door and stairs", () => {
     // In at the south door of the first house, to the foot of the stairs, then up.
-    const state = walkThrough([232, 28, 236], [232, 228], [232, 216], [239.5, 216], [239.5, 225]);
-    expect(state.feet[1]).toBe((28 + 6) / 2);
+    const state = walkThrough([488, 40, 300], [488, 292], [488, 280], [495.5, 280], [495.5, 289]);
+    expect(state.feet[1]).toBe((40 + 6) / 2);
   });
 
   it("has a church tower that can be climbed to the belfry", () => {
     const [ne, se, sw, nw] = [
-      [272, 274],
-      [272, 280],
-      [266, 280],
-      [266, 274],
+      [528, 338],
+      [528, 344],
+      [522, 344],
+      [522, 338],
     ] as const;
-    const state = walkThrough([269, 28, 268], [269, 274], ne, se, sw, nw, ne, se, [268, 279]);
-    expect(state.feet[1]).toBe((28 + 26) / 2);
+    const state = walkThrough([525, 40, 332], [525, 338], ne, se, sw, nw, ne, se, [524, 343]);
+    expect(state.feet[1]).toBe((40 + 26) / 2);
   });
 
   it("keeps most chunks to a single material, which is what makes it small", () => {
@@ -121,6 +120,6 @@ describe("the village", () => {
       }
     }
     // Each takes 32 KB. A match may take 40 MB in all.
-    expect(mixed).toBeLessThan(640);
+    expect(mixed).toBeLessThan(900);
   });
 });

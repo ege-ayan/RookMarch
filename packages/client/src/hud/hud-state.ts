@@ -63,6 +63,9 @@ export type HudFlight = {
   canBailOut: boolean;
 };
 
+/** On foot, or in one of the vehicles that wait at the base. */
+export type HudArrival = { name: string; isChosen: boolean };
+
 /** What the player always sees of themselves. */
 export type HudState = {
   team: Team;
@@ -84,6 +87,8 @@ export type HudState = {
   boarding: string | null;
   /** Seconds until the player is back in the match, null while they live. */
   respawnSeconds: number | null;
+  /** How the player can come back, by the numbers of the keys for it. Empty while they live. */
+  arrivals: readonly HudArrival[];
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
   /** The player asks for the scoreboard. */
@@ -95,8 +100,8 @@ const STEP = { speed: 5, altitude: 5 } as const;
 const KILOMETRES_PER_HOUR = 3.6;
 /** With less fuel than for so many seconds it is time to go home. */
 const LOW_FUEL_SECONDS = 25;
-/** Where the ground of the village lies, in metres. */
-const GROUND_METRES = 14;
+/** About where the ground of every map lies, in metres. */
+const GROUND_METRES = 20;
 
 /** The weapon that an actor's trigger fires, and its state. */
 export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: FirearmState } {

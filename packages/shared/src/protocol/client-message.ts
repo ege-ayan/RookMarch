@@ -1,5 +1,7 @@
 import { KITS, type Kit } from "../combat/kits.ts";
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
+import type { Arrival } from "../vehicles/arrival.ts";
+import { VehicleKind } from "../vehicles/seats.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readChunkNumber } from "./chunk-changes.ts";
@@ -14,6 +16,7 @@ export const ClientMessageType = {
   commands: 4,
   chunkRequest: 5,
   loadout: 6,
+  arrival: 7,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -26,7 +29,9 @@ export type ClientMessage =
   /** The blocks of this chunk are not what the server says they are. */
   | { type: typeof ClientMessageType.chunkRequest; chunk: number }
   /** The player wants this kit, at once if they are at their base and else from their next life on. */
-  | { type: typeof ClientMessageType.loadout; kit: Kit };
+  | { type: typeof ClientMessageType.loadout; kit: Kit }
+  /** The player wants to come back in this vehicle, once. */
+  | { type: typeof ClientMessageType.arrival; arrival: Arrival };
 
 export type PlayedCommands = {
   /** The tick at which the player saw the others while playing, with a fraction. */
@@ -61,6 +66,9 @@ const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
 
 const COMMAND_BYTES = 6;
 
+const ON_FOOT = 0xff;
+const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
+
 export function encodeHello(name: string, kit: Kit): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5 + name.length * 2)
     .uint8(ClientMessageType.hello)
@@ -76,6 +84,14 @@ export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
 
 export function encodeLoadout(kit: Kit): Uint8Array<ArrayBuffer> {
   return new ByteWriter(2).uint8(ClientMessageType.loadout).uint8(kit).finish();
+}
+
+export function encodeArrival(arrival: Arrival): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(3)
+    .uint8(ClientMessageType.arrival)
+    .uint8(arrival?.id ?? ON_FOOT)
+    .uint8(arrival?.type ?? VehicleKind.tank)
+    .finish();
 }
 
 export function encodeChunkRequest(chunk: number): Uint8Array<ArrayBuffer> {
@@ -120,6 +136,12 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const kit = readMember(reader, KITS);
       reader.end();
       return { type, kit };
+    }
+    case ClientMessageType.arrival: {
+      const id = reader.uint8();
+      const vehicle = readMember(reader, VEHICLE_KINDS);
+      reader.end();
+      return { type, arrival: id === ON_FOOT ? null : { type: vehicle, id } };
     }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);

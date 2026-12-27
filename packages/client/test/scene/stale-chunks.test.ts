@@ -1,3 +1,4 @@
+import { chunkNumber } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { describe, expect, it } from "vitest";
 
@@ -17,6 +18,6 @@ describe("the chunks to build anew", () => {
 
   it("are all around one that was replaced, but none outside of the world", () => {
     expect(chunksAround([0]).size).toBe(8);
-    expect(chunksAround([16 * 16 + 16 + 1]).size).toBe(27);
+    expect(chunksAround([chunkNumber([1, 1, 1])]).size).toBe(27);
   });
 });

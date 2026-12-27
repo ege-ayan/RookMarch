@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { buildVillage, villageTanks } from "#/maps/village.ts";
+import { CROSSROADS } from "#/maps/crossroads.ts";
+import { buildStage, tankSites } from "#/maps/stage.ts";
 import { directionOf } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
@@ -36,8 +37,8 @@ function repeatable(seed: number): () => number {
 
 const FORWARD: TankOrders = { ...NO_ORDERS, forward: 1 };
 
-const village = new VoxelWorld();
-buildVillage(village);
+const stage = buildStage(CROSSROADS);
+const village = stage.world;
 
 /** Every state of a tank over these ticks. */
 function drive(world: VoxelWorld, start: TankState, ticks: number, ordersAt: (tick: number) => TankOrders) {
@@ -244,7 +245,7 @@ describe("driving through the village", () => {
 
   it.each([1, 2])("never gets a tank stuck, wherever it goes (route %d)", (seed) => {
     const draw = repeatable(seed);
-    let [tank, idleLegs] = [parkedTank([93, 14, 121.5], EAST), 0];
+    let [tank, idleLegs] = [parkedTank([221, 20, 153.5], EAST), 0];
     for (let leg = 0; leg < 60; leg += 1) {
       const orders = { ...NO_ORDERS, forward: draw() < 0.8 ? 1 : -1, right: Math.floor(draw() * 3) - 1 };
       const turning = draw() * 90;
@@ -261,7 +262,7 @@ describe("driving through the village", () => {
   });
 
   it.each(TEAMS)("starts with room for a tank of each kind of team %d", (team) => {
-    const sites = villageTanks(village).filter((site) => site.team === team);
+    const sites = tankSites(stage).filter((site) => site.team === team);
     expect(sites.map(({ kind }) => kind)).toEqual(TANK_KINDS);
     for (const { kind, place, yaw } of sites) {
       const parked = parkedTank(place, yaw, kind);

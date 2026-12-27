@@ -1,4 +1,4 @@
-import { villagePlanes } from "@rookmarch/shared/maps/village";
+import { planeSites, type Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerState, standingAt } from "@rookmarch/shared/movement/player";
@@ -6,7 +6,6 @@ import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { NO_PILOT, straightOn } from "@rookmarch/shared/vehicles/plane";
 import { stepPlane } from "@rookmarch/shared/vehicles/step-plane";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Plane } from "./plane.ts";
 
@@ -20,12 +19,12 @@ const WING_ROOM = 1.6;
 
 /** All aircraft of a match. */
 export class Hangar {
-  readonly #world: VoxelWorld;
+  readonly #stage: Stage;
   readonly #planes: readonly Plane[];
 
-  constructor(world: VoxelWorld) {
-    this.#world = world;
-    this.#planes = villagePlanes(world).map((site, id) => new Plane(id, site));
+  constructor(stage: Stage) {
+    this.#stage = stage;
+    this.#planes = planeSites(stage).map((site, id) => new Plane(id, site));
   }
 
   get poses(): PlanePose[] {
@@ -34,7 +33,7 @@ export class Hangar {
 
   /** Puts what is parked on the ground as it is now. */
   settle(): void {
-    for (const [id, site] of villagePlanes(this.#world).entries()) {
+    for (const [id, site] of planeSites(this.#stage).entries()) {
       this.planeOf(id).moveHome(site);
     }
   }
@@ -71,7 +70,7 @@ export class Hangar {
     }
     // While nothing is heard from a pilot, their aircraft flies on.
     const orders = pilotId === null ? NO_PILOT : straightOn(plane.state);
-    const { plane: next, hasCrashed } = stepPlane(this.#world, plane.state, orders, hulls);
+    const { plane: next, hasCrashed } = stepPlane(this.#stage.world, plane.state, orders, hulls);
     plane.become(next);
     return hasCrashed;
   }

@@ -1,9 +1,8 @@
 import { sandbagWall } from "@rookmarch/shared/building/sandbags";
-import { villageGuns, villagePlanes, villageSpawns, villageTanks } from "@rookmarch/shared/maps/village";
+import { gunSites, planeSites, type Stage, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, type Hull } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
-import { TEAMS } from "@rookmarch/shared/team";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -26,13 +25,13 @@ export class Fortifications {
   /** By who built them, the oldest first. */
   readonly #walls = new Map<number, readonly Block[][]>();
 
-  constructor(world: VoxelWorld) {
-    this.#world = world;
-    const vehicles = [...villageTanks(world), ...villagePlanes(world), ...villageGuns(world)];
-    const spawns = TEAMS.flatMap((team) => villageSpawns(world, team).places);
+  constructor(stage: Stage) {
+    this.#world = stage.world;
+    const vehicles = [...tankSites(stage), ...planeSites(stage), ...gunSites(stage)];
+    const spawns = teamsOf(stage.map).flatMap((team) => spawnSites(stage, team));
     this.#closed = [
       ...vehicles.map(({ place }) => ({ place, metres: CLEARANCE.vehicle })),
-      ...spawns.map((place) => ({ place, metres: CLEARANCE.soldier })),
+      ...spawns.map(({ feet }) => ({ place: feet, metres: CLEARANCE.soldier })),
     ];
   }
 

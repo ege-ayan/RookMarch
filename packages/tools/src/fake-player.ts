@@ -100,6 +100,7 @@ export class FakePlayer {
       case ServerMessageType.spawn:
       case ServerMessageType.roster:
       case ServerMessageType.standings:
+      case ServerMessageType.nextMap:
       case ServerMessageType.restart:
         return false;
     }

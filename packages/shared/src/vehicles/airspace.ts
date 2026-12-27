@@ -1,14 +1,14 @@
-import { GROUND_MIDDLE } from "../maps/landscape.ts";
 import type { PlayerInput } from "../movement/player.ts";
+import { WORLD_METRES } from "../world/dimensions.ts";
 import type { PlaneState } from "./plane.ts";
 import { turnRate } from "./turn-rate.ts";
 
 export type Heading = Pick<PlayerInput, "yaw" | "pitch">;
 
 /** Aircraft are kept below this height, in metres. */
-export const CEILING_METRES = 130;
-/** Beyond this distance from the middle of the map they are turned back. */
-export const BORDER_METRES = 290;
+export const CEILING_METRES = 140;
+/** So far beyond the edge of the world of blocks they are turned back. */
+export const BORDER_METRES = 150;
 
 /** An aircraft is slow to begin a turn. What it loses to that counts as this many seconds. */
 const DELAY_SECONDS = 0.4;
@@ -23,14 +23,14 @@ const GLIDE = -0.2;
  */
 export function allowedHeading(plane: PlaneState, wanted: Heading): Heading {
   const [x, , z] = plane.place;
-  const yaw = isBeyondBorder(plane.place) ? Math.atan2(x - GROUND_MIDDLE, z - GROUND_MIDDLE) : wanted.yaw;
+  const yaw = isBeyondBorder(plane.place) ? Math.atan2(x - WORLD_METRES.x / 2, z - WORLD_METRES.z / 2) : wanted.yaw;
   const highest = plane.fuel === 0 ? GLIDE : highestPitch(plane);
   return { yaw, pitch: Math.min(highest, wanted.pitch) };
 }
 
 /** Whether an aircraft is being turned back. */
 export function isBeyondBorder([x, , z]: PlaneState["place"]): boolean {
-  return Math.hypot(x - GROUND_MIDDLE, z - GROUND_MIDDLE) > BORDER_METRES;
+  return Math.max(-x, x - WORLD_METRES.x, -z, z - WORLD_METRES.z) > BORDER_METRES;
 }
 
 /** How steep a climb may be if there are only so many metres left to level out in. */

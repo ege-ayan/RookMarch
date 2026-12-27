@@ -13,8 +13,8 @@ const RATE_STEPS = 1000;
 /** Stands for standing still, so that there is room on both sides of it. */
 const RATE_ZERO = 0x8000;
 
-/** About 1.2 cm. */
-const PLACE_STEP = 768 / 0xffff;
+/** About 1.6 cm. */
+const PLACE_STEP = 1024 / 0xffff;
 
 export function writeAngle(writer: ByteWriter, radians: number): void {
   writer.uint16(angleSteps(radians));

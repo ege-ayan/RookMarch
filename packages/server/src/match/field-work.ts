@@ -1,7 +1,8 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { CratePose } from "@rookmarch/shared/protocol/poses";
-import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import { Clouds } from "./clouds.ts";
 import { Crates } from "./crates.ts";
@@ -17,10 +18,10 @@ export class FieldWork {
   readonly #fortifications: Fortifications;
   readonly #lookouts: Lookouts;
 
-  constructor(world: VoxelWorld) {
-    this.#crates = new Crates(world);
-    this.#fortifications = new Fortifications(world);
-    this.#lookouts = new Lookouts(world, this.#clouds);
+  constructor(stage: Stage) {
+    this.#crates = new Crates(stage.world);
+    this.#fortifications = new Fortifications(stage);
+    this.#lookouts = new Lookouts(stage.world, this.#clouds);
   }
 
   get crates(): CratePose[] {

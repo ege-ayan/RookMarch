@@ -1,7 +1,6 @@
 import { scatter } from "../maps/terrain.ts";
-import { CRATER_BLOCKS, villageGround } from "../maps/village.ts";
 import type { Position } from "../movement/collision.ts";
-import { BLOCK_METRES, WORLD_BLOCKS } from "../world/dimensions.ts";
+import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { Block, VoxelWorld } from "../world/voxel-world.ts";
 import { looseBlocks } from "./loose.ts";
@@ -24,6 +23,16 @@ const RESISTANCE: Readonly<Record<Material, number>> = {
   [Material.concrete]: 5,
   [Material.sandbag]: 3,
   [Material.foliage]: 0.5,
+  [Material.hay]: 1,
+  [Material.slate]: 1.5,
+  [Material.metal]: 4.5,
+  [Material.rust]: 4,
+  [Material.rubble]: 3,
+  [Material.mud]: 3.5,
+  [Material.sand]: 3.5,
+  [Material.clay]: 2,
+  [Material.sootyBrick]: 3,
+  [Material.cloth]: 0.5,
 };
 const LEAST_RESISTANCE = RESISTANCE[Material.foliage];
 
@@ -40,12 +49,12 @@ const STEPS_PER_BLOCK = 16;
 export function shatter(world: VoxelWorld, from: Position, power: number): Breach {
   const broken = blocksWithin(from, reachOf(power, LEAST_RESISTANCE)).flatMap(([x, y, z]) => {
     const material = world.materialAt(x, y, z);
-    return material !== Material.air && isBroken(from, power, [x, y, z], material)
+    return material !== Material.air && isBroken(world, from, power, { place: [x, y, z], material })
       ? [{ place: [x, y, z] as const, material }]
       : [];
   });
   take(world, broken);
-  const fallen = looseBlocks(world, broken, isBedrock);
+  const fallen = looseBlocks(world, broken, (x, y, z) => isBedrock(world, x, y, z));
   take(world, fallen);
   return { broken, fallen };
 }
@@ -57,8 +66,8 @@ function take(world: VoxelWorld, blocks: readonly Block[]): void {
 }
 
 /** Whether nothing ever breaks this deep, so that everything stands on it in the end. */
-function isBedrock(x: number, y: number, z: number): boolean {
-  return y < villageGround(x, z) - CRATER_BLOCKS;
+function isBedrock(world: VoxelWorld, x: number, y: number, z: number): boolean {
+  return y < world.groundAt(x, z) - CRATER_BLOCKS;
 }
 
 /** In blocks. */
@@ -66,14 +75,14 @@ function reachOf(power: number, resistance: number): number {
   return Math.max(0, power - resistance) * BLOCKS_PER_POWER;
 }
 
-function isBroken(from: Position, power: number, place: Block["place"], material: Material): boolean {
+function isBroken(world: VoxelWorld, from: Position, power: number, { place, material }: Block): boolean {
   const reach = reachOf(power, RESISTANCE[material]) * STEPS_PER_BLOCK;
   if (reach === 0) {
     return false;
   }
   const [x, y, z] = place;
-  const ground = villageGround(x, z);
-  if (y < ground - CRATER_BLOCKS) {
+  const ground = world.groundAt(x, z);
+  if (isBedrock(world, x, y, z)) {
     return false;
   }
   const [awayX, awayY, awayZ] = [stepsAway(from[0], x), stepsAway(from[1], y), stepsAway(from[2], z)];

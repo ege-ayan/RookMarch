@@ -1,6 +1,6 @@
 import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
 import { MACHINE_GUN } from "@rookmarch/shared/combat/mounted-arms";
-import type { VehicleSite } from "@rookmarch/shared/maps/village";
+import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";

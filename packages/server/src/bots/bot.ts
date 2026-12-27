@@ -3,7 +3,7 @@ import { GRAVITY } from "@rookmarch/shared/combat/bullet";
 import { LIFT } from "@rookmarch/shared/combat/grenade";
 import { gearOf, Kit } from "@rookmarch/shared/combat/kits";
 import { eyesOf, heldFirearm, idle, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
-import type { FlatPlace } from "@rookmarch/shared/maps/village";
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";

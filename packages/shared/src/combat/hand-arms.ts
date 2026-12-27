@@ -157,8 +157,8 @@ export const MP40 = {
 export const BAR = {
   ...MACHINE_GUN,
   magazine: 20,
-  /** 514 rounds a minute. */
-  ticksPerShot: 7,
+  /** 600 rounds a minute. */
+  ticksPerShot: 6,
   reloadTicks: TICKS_PER_SECOND * 2.8,
   muzzleSpeed: 820,
   spread: { aimed: 0.0025, hip: 0.04 },
@@ -192,7 +192,7 @@ export const DRILLING = {
   ...SHOTGUN,
   magazine: 2,
   ticksPerShot: 16,
-  reloadTicks: TICKS_PER_SECOND * 2.2,
+  reloadTicks: TICKS_PER_SECOND * 1.9,
 } as const satisfies Firearm;
 
 /** Two blows kill. */

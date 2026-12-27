@@ -1,4 +1,4 @@
-import type { VehicleSite } from "@rookmarch/shared/maps/village";
+import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";

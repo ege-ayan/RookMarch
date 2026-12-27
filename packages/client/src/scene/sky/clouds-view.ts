@@ -1,5 +1,5 @@
-import { GROUND_MIDDLE } from "@rookmarch/shared/maps/landscape";
 import { CEILING_METRES } from "@rookmarch/shared/vehicles/airspace";
+import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import { Mesh, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
@@ -8,7 +8,8 @@ import { solidMaterial } from "../solid/solid-material.ts";
 
 /** There is about one cloud in every square this wide, in metres. */
 const SPACING = 190;
-const SQUARES = 7;
+/** How many of these squares there are eastwards and southwards. */
+const SQUARES = { x: 9, z: 7 } as const;
 /** No aircraft gets as high as the lowest cloud. */
 const LOWEST = CEILING_METRES + 22;
 const HEIGHTS = 45;
@@ -24,7 +25,7 @@ export class CloudsView {
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
     this.mesh = new Mesh(
-      modelGeometry(Array.from({ length: SQUARES ** 2 }, (_, index) => cloud(index)).flat()),
+      modelGeometry(Array.from({ length: SQUARES.x * SQUARES.z }, (_, index) => cloud(index)).flat()),
       this.#material,
     );
   }
@@ -38,10 +39,10 @@ export class CloudsView {
 /** A few flat boxes that overlap. The same number always gives the same cloud. */
 function cloud(index: number): ModelBox[] {
   const chance = (use: number): number => share(index * 64 + use);
-  const middle = (square: number, use: number): number => {
-    return GROUND_MIDDLE + (square + 0.15 + chance(use) * 0.7 - SQUARES / 2) * SPACING;
+  const middle = (axis: "x" | "z", square: number, use: number): number => {
+    return WORLD_METRES[axis] / 2 + (square + 0.15 + chance(use) * 0.7 - SQUARES[axis] / 2) * SPACING;
   };
-  const [x, z] = [middle(index % SQUARES, 0), middle(Math.floor(index / SQUARES), 1)];
+  const [x, z] = [middle("x", index % SQUARES.x, 0), middle("z", Math.floor(index / SQUARES.x), 1)];
   const y = LOWEST + chance(2) * HEIGHTS;
   return Array.from({ length: PUFFS }, (_, puff): ModelBox => {
     const use = 3 + puff * 6;

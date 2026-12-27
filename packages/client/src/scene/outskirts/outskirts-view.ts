@@ -1,5 +1,5 @@
-import { COLUMN_METRES, GROUND_MIDDLE } from "@rookmarch/shared/maps/landscape";
-import { BLOCK_METRES, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import { COLUMN_METRES } from "@rookmarch/shared/maps/landscape";
+import { BLOCK_METRES, WORLD_BLOCKS, WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, type ShaderMaterial } from "three";
 
@@ -7,12 +7,16 @@ import type { Haze } from "../finish.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
 import { addFace, type LandMesh, landMesh } from "./land-mesh.ts";
 
+/** So far beyond the world of blocks something reaches, in metres. */
+type Margin = { x: number; z: number };
+
 /**
  * How the land is drawn near and far: how many columns make a cell and how many cells a tile, and how
- * far it reaches from the middle of the map, in metres.
+ * far it reaches. Tiles must fill that without a remainder.
  */
-const NEAR = { columnsPerCell: 1, cells: 16, reach: 384 } as const;
-const FAR = { columnsPerCell: 4, cells: 13, reach: 832 } as const;
+const NEAR = { columnsPerCell: 1, cells: 32, beyond: { x: 192, z: 160 } } as const;
+const FAR = { columnsPerCell: 4, cells: 16, beyond: { x: 640, z: 608 } } as const;
+const NOTHING: Margin = { x: 0, z: 0 };
 
 const RIM_COLOR = "#70583c";
 /** The rim of the world of blocks is drawn from this far below its top, in metres. */
@@ -26,8 +30,8 @@ export class OutskirtsView {
 
   constructor(world: VoxelWorld, haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#addTiles(NEAR, WORLD_BLOCKS.x * BLOCK_METRES * 0.5);
-    this.#addTiles(FAR, NEAR.reach);
+    this.#addTiles(world, NEAR, NOTHING);
+    this.#addTiles(world, FAR, NEAR.beyond);
     this.#add(rimMesh(world));
   }
 
@@ -38,17 +42,20 @@ export class OutskirtsView {
     this.#material.dispose();
   }
 
-  /** Adds everything from `inner` to `reach` metres from the middle. */
-  #addTiles({ columnsPerCell, cells, reach }: typeof NEAR | typeof FAR, inner: number): void {
+  /** Adds everything that is not within `inner`. */
+  #addTiles(world: VoxelWorld, { columnsPerCell, cells, beyond }: typeof NEAR | typeof FAR, inner: Margin): void {
     const cellMetres = columnsPerCell * COLUMN_METRES;
-    const firstCell = Math.round((GROUND_MIDDLE - reach) / cellMetres);
-    const tiles = Math.round((reach * 2) / (cells * cellMetres));
+    const tilesAlong = (metres: number): number => Math.round(metres / (cells * cellMetres));
+    const [columns, rows] = [tilesAlong(WORLD_METRES.x + beyond.x * 2), tilesAlong(WORLD_METRES.z + beyond.z * 2)];
     const isLeftOut = (x: number, z: number): boolean =>
-      Math.max(Math.abs(x - GROUND_MIDDLE), Math.abs(z - GROUND_MIDDLE)) < inner;
-    for (let index = 0; index < tiles ** 2; index += 1) {
-      const [column, row] = [index % tiles, Math.floor(index / tiles)];
-      const first = [firstCell + column * cells, firstCell + row * cells] as const;
-      this.#add(landMesh({ first, cells, columnsPerCell }, isLeftOut));
+      x > -inner.x && x < WORLD_METRES.x + inner.x && z > -inner.z && z < WORLD_METRES.z + inner.z;
+    for (let index = 0; index < columns * rows; index += 1) {
+      const [column, row] = [index % columns, Math.floor(index / columns)];
+      const first = [
+        Math.round(-beyond.x / cellMetres) + column * cells,
+        Math.round(-beyond.z / cellMetres) + row * cells,
+      ] as const;
+      this.#add(landMesh(world, { first, cells, columnsPerCell }, isLeftOut));
     }
   }
 
@@ -70,22 +77,25 @@ export class OutskirtsView {
 /** The outer faces of the world of blocks, which its chunks leave out as nobody on foot can see them. */
 function rimMesh(world: VoxelWorld): LandMesh {
   const mesh: LandMesh = { positions: [], normals: [], colors: [], indices: [] };
-  const [width, depth] = [WORLD_BLOCKS.x * BLOCK_METRES, WORLD_BLOCKS.z * BLOCK_METRES];
+  const { x: width, z: depth } = WORLD_METRES;
+  const wall = (a: readonly [number, number], b: readonly [number, number], top: number) =>
+    [
+      [a[0], top, a[1]],
+      [a[0], top - RIM_DEPTH, a[1]],
+      [b[0], top - RIM_DEPTH, b[1]],
+      [b[0], top, b[1]],
+    ] as const;
   for (let block = 0; block < WORLD_BLOCKS.x; block += 1) {
     const [from, to] = [block * BLOCK_METRES, (block + 1) * BLOCK_METRES];
     const north = world.topAt(block, 0) * BLOCK_METRES;
     const south = world.topAt(block, WORLD_BLOCKS.z - 1) * BLOCK_METRES;
-    const west = world.topAt(0, block) * BLOCK_METRES;
-    const east = world.topAt(WORLD_BLOCKS.x - 1, block) * BLOCK_METRES;
-    const wall = (a: readonly [number, number], b: readonly [number, number], top: number) =>
-      [
-        [a[0], top, a[1]],
-        [a[0], top - RIM_DEPTH, a[1]],
-        [b[0], top - RIM_DEPTH, b[1]],
-        [b[0], top, b[1]],
-      ] as const;
     addFace(mesh, wall([to, 0], [from, 0], north), [0, 0, -1], RIM_COLOR);
     addFace(mesh, wall([from, depth], [to, depth], south), [0, 0, 1], RIM_COLOR);
+  }
+  for (let block = 0; block < WORLD_BLOCKS.z; block += 1) {
+    const [from, to] = [block * BLOCK_METRES, (block + 1) * BLOCK_METRES];
+    const west = world.topAt(0, block) * BLOCK_METRES;
+    const east = world.topAt(WORLD_BLOCKS.x - 1, block) * BLOCK_METRES;
     addFace(mesh, wall([0, from], [0, to], west), [-1, 0, 0], RIM_COLOR);
     addFace(mesh, wall([width, to], [width, from], east), [1, 0, 0], RIM_COLOR);
   }

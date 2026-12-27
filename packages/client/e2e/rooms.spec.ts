@@ -100,9 +100,9 @@ test("a player walks through the map, over a slow network too", async ({ browser
   await takeControl(page);
   await page.keyboard.press("F3");
   const position = page.getByText(/^at \d/);
-  await expect(position).toHaveText(/^at 8\d\.\d 14\.0 12\d\.\d$/);
+  await expect(position).toHaveText(/^at 21\d\.\d 20\.0 15\d\.\d$/);
   await page.keyboard.down("KeyW");
-  await expect(position).toHaveText(/^at (8[6-9]|9\d)\.\d 14\.0/);
+  await expect(position).toHaveText(/^at (21[4-9]|22\d)\.\d 20\.0/);
 });
 
 test("a player fires and reloads", async ({ browser }) => {
@@ -159,7 +159,7 @@ test("a player puts up sandbags, which stay for a friend", async ({ browser }) =
   await expect(sandbags).toHaveText("Sandbags 2");
   // Nobody can build right where others start.
   await page.keyboard.down("KeyW");
-  await expect(page.getByText(/^at \d/)).toHaveText(/^at (9[7-9]|1[0-2]\d)/);
+  await expect(page.getByText(/^at \d/)).toHaveText(/^at (22[5-9]|2[3-5]\d)/);
   await page.keyboard.up("KeyW");
   await tap(page, "KeyF");
   await expect(sandbags).toHaveText("Sandbags 1");
@@ -222,7 +222,7 @@ test("a player fires a rocket, then drives a tank and mans its machine gun", asy
   // The tank stands ahead and to the left of the start.
   const position = page.getByText(/^at \d/);
   await page.keyboard.down("KeyW");
-  await expect(position).toHaveText(/^at 9\d/);
+  await expect(position).toHaveText(/^at 22\d/);
   await page.keyboard.up("KeyW");
   await page.keyboard.down("KeyA");
   await expect(page.getByText("Get into the Sherman to drive")).toBeVisible();
@@ -230,7 +230,7 @@ test("a player fires a rocket, then drives a tank and mans its machine gun", asy
   await tap(page, "KeyE");
   await expect(page.getByText("Sherman 1000")).toBeVisible();
   await page.keyboard.down("KeyW");
-  await expect(position).toHaveText(/^at 1[01]\d/);
+  await expect(position).toHaveText(/^at (22[89]|2[34]\d)/);
   await page.keyboard.up("KeyW");
 
   await tap(page, "Digit2");

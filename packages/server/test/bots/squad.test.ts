@@ -1,5 +1,6 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
-import { buildVillage } from "@rookmarch/shared/maps/village";
+import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { buildStage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { encodeHello } from "@rookmarch/shared/protocol/client-message";
 import {
@@ -11,15 +12,12 @@ import {
 import { MAX_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { TEAMS, Team } from "@rookmarch/shared/team";
-import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { WalkGrid } from "#/bots/walk-grid.ts";
+import { Arena } from "#/match/arena.ts";
 import { type Connection, MatchRoom } from "#/match/match-room.ts";
 
-const world = new VoxelWorld();
-buildVillage(world);
-const grid = WalkGrid.over(world);
+const arena = new Arena(buildStage(CROSSROADS));
 
 /** The same numbers in every run. */
 function seeded(seed: number): () => number {
@@ -67,8 +65,8 @@ function join(name: string): Watcher {
 }
 
 beforeEach(() => {
-  room = new MatchRoom(world.copy());
-  room.fillWithBots(grid, seeded(44));
+  const maps = [CROSSROADS.id];
+  room = new MatchRoom({ maps, arenaOf: () => arena, hasBots: true, hasFriendlyFire: false, random: seeded(44) });
 });
 
 describe("bots", () => {

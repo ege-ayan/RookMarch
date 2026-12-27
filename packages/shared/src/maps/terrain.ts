@@ -5,9 +5,9 @@ export function scatter(x: number, z: number): number {
   return (mixed ^ (mixed >>> 13)) >>> 0;
 }
 
-/** Rolling hills: how many blocks of ground lie at a place. */
+/** Rolling hills: how many blocks of ground lie at a place, from 36 to 60. Below 32 every map is core throughout, which takes no memory. */
 export function groundHeight(x: number, z: number): number {
-  return 24 + rolling(x, z, 90) * 22 + rolling(x + 1000, z, 34) * 7;
+  return 36 + rolling(x, z, 90) * 18 + rolling(x + 1000, z, 34) * 6;
 }
 
 /** From 0 to 1: how thickly trees grow at a place. */
@@ -36,4 +36,26 @@ function ease(ratio: number): number {
 
 function blend(from: number, to: number, ratio: number): number {
   return from + (to - from) * ratio;
+}
+
+/** A rectangle of level ground, in blocks. */
+export type Pad = {
+  from: readonly [x: number, z: number];
+  to: readonly [x: number, z: number];
+  level: number;
+  /** Over how many blocks it blends into the land around it. */
+  blend: number;
+};
+
+/** The hills with level ground cut into them. Where two pads meet, the later one counts for more. */
+export function levelled(pads: readonly Pad[], x: number, z: number): number {
+  let height = groundHeight(x, z);
+  for (const { from, to, level, blend: reach } of pads) {
+    const [asideX, asideZ] = [Math.max(from[0] - x, 0, x - to[0]), Math.max(from[1] - z, 0, z - to[1])];
+    if (asideX < reach && asideZ < reach) {
+      const share = Math.max(0, 1 - Math.hypot(asideX, asideZ) / reach);
+      height = blend(height, level, ease(share));
+    }
+  }
+  return height;
 }

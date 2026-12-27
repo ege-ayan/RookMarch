@@ -1,9 +1,11 @@
+import { Arena } from "@rookmarch/server/match/arena";
 import { MatchRoom } from "@rookmarch/server/match/match-room";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
-import { buildVillage, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
+import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { buildStage, planeSites, tankSites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
@@ -15,7 +17,7 @@ import {
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
-import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
 import { ArrivalTimes, type NetworkConditions, networkConditions } from "#/network/simulated-network.ts";
@@ -26,13 +28,16 @@ import { Ruins } from "#/play/ruins.ts";
 const TICK_MS = 1000 / 60;
 const FRAME_MS = 1000 / 144;
 
-/** The server's. */
-const world = village();
+const stage = buildStage(CROSSROADS);
+const arena = new Arena(stage);
 
 function village(): VoxelWorld {
-  const built = new VoxelWorld();
-  buildVillage(built);
-  return built;
+  return arena.open().world;
+}
+
+function openRoom(): MatchRoom {
+  const maps = [CROSSROADS.id];
+  return new MatchRoom({ maps, arenaOf: () => arena, hasBots: false, hasFriendlyFire: false, random: Math.random });
 }
 
 /** The same numbers from 0 to 1 every time. */
@@ -169,7 +174,9 @@ class Rocketeer {
     const eastOrWest = this.#seed % 2 === 0 ? -Math.PI / 2 : Math.PI / 2;
     const yaw = eastOrWest + Math.sin(tick * 0.013 + this.#seed) * 0.7;
     const pitch = Math.sin(tick * 0.031 + this.#seed * 2) * 0.12;
-    const input = { ...still, yaw, pitch, slot: Slot.second, fire: tick % 2 === 0, grenade: tick % 40 < 2 };
+    // Nobody may build where soldiers start.
+    const forward = this.#kit === Kit.support ? 1 : 0;
+    const input = { ...still, forward, yaw, pitch, slot: Slot.second, fire: tick % 2 === 0, grenade: tick % 40 < 2 };
     const build = tick % 90 < 2;
     room.receive(
       this.#connection,
@@ -223,7 +230,7 @@ function pilot(player: RemotePlayer, now: number): PlayerInput {
     return onTheWayTo(planePlace, actor.soldier.body.feet, now);
   }
   const seconds = now / 1000;
-  const isLow = actor?.ride.seat === Seat.pilot && actor.ride.plane.place[1] < 85;
+  const isLow = actor?.ride.seat === Seat.pilot && actor.ride.plane.place[1] < 91;
   return {
     ...still,
     forward: Math.round(Math.sin(seconds * 0.4)),
@@ -241,8 +248,8 @@ function onTheWayTo(to: Position, feet: Position, now: number): PlayerInput {
   return { ...still, yaw, forward: 1, use: isNear && now % 500 < 100 };
 }
 
-const [planePlace = [0, 0, 0]] = villagePlanes(world).map(({ place }) => place);
-const [tankPlace = [0, 0, 0]] = villageTanks(world).map(({ place }) => place);
+const [planePlace = [0, 0, 0]] = planeSites(stage).map(({ place }) => place);
+const [tankPlace = [0, 0, 0]] = tankSites(stage).map(({ place }) => place);
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 
@@ -267,8 +274,7 @@ class Motion {
 
 /** Calls `frame` 144 times a second for a minute, with the ticks of the match in between. */
 function playMinute(players: readonly RemotePlayer[], frame: (now: number) => void): void {
-  world.repair();
-  const room = new MatchRoom(world);
+  const room = openRoom();
   let ticks = 0;
   for (let now = 0; now < 60_000; now += FRAME_MS) {
     for (; (ticks + 1) * TICK_MS <= now; ticks += 1) {
@@ -352,8 +358,8 @@ describe("a match over a bad network", () => {
   });
 
   it("leaves everyone with the same blocks after 200 bursts, even who joins late", () => {
-    world.repair();
-    const room = new MatchRoom(world);
+    const room = openRoom();
+    const { world } = room;
     const conditions = { lag: 150, loss: 0.02 };
     const early = new RemotePlayer(conditions, 11);
     const late = new RemotePlayer(conditions, 501);
@@ -378,13 +384,13 @@ describe("a match over a bad network", () => {
     watchers.push(late);
     pass(1200, rocketeers);
     // In a chunk that the server has damaged too, as it compares no others.
-    shatter(astray.world, [136, 14, 120], BOMB.blast.power);
+    shatter(astray.world, [264, 20, 152], BOMB.blast.power);
     pass(1500, rocketeers);
     // Until nothing is in the air any more, and every damaged chunk has been compared.
     pass(600 + world.changedChunks.length * 15, []);
     expect(early.bursts).toBeGreaterThanOrEqual(200);
     expect(late.bursts).toBeLessThan(early.bursts);
-    expect(early.built).toBeGreaterThan(50);
+    expect(early.built).toBeGreaterThan(20);
     for (const player of watchers) {
       expect(player.world.changedChunks.toSorted(byNumber)).toEqual(world.changedChunks.toSorted(byNumber));
       for (const chunk of world.changedChunks) {

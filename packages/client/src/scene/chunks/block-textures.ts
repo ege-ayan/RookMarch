@@ -24,6 +24,16 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.concrete]: { color: [142, 142, 134], contrast: 8, pattern: speckle },
   [Material.sandbag]: { color: [170, 148, 104], contrast: 26, pattern: bags },
   [Material.foliage]: { color: [70, 88, 44], contrast: 26, pattern: speckle },
+  [Material.hay]: { color: [178, 148, 78], contrast: 18, pattern: straw },
+  [Material.slate]: { color: [78, 82, 86], contrast: 16, pattern: tiles },
+  [Material.metal]: { color: [104, 108, 108], contrast: 12, pattern: plates },
+  [Material.rust]: { color: [118, 72, 48], contrast: 16, pattern: plates },
+  [Material.rubble]: { color: [130, 118, 104], contrast: 34, pattern: speckle },
+  [Material.mud]: { color: [88, 70, 48], contrast: 14, pattern: speckle },
+  [Material.sand]: { color: [196, 172, 122], contrast: 8, pattern: speckle },
+  [Material.clay]: { color: [186, 150, 104], contrast: 10, pattern: cobbles },
+  [Material.sootyBrick]: { color: [84, 66, 60], contrast: 20, pattern: bricks },
+  [Material.cloth]: { color: [150, 62, 52], contrast: 10, pattern: stripes },
 };
 
 export function blockTextures(): DataArrayTexture {
@@ -72,6 +82,23 @@ function cobbles(x: number, y: number): number {
 
 function planks(x: number, y: number): number {
   return y % 4 === 0 ? -1 : speckle(Math.floor(x / 6), y) * 0.4;
+}
+
+/** Stalks that lie across. */
+function straw(x: number, y: number): number {
+  return speckle(Math.floor((x + y * 5) / 5), y);
+}
+
+/** Sheets with a seam and rivets along it. */
+function plates(x: number, y: number): number {
+  if (y % 8 === 0) {
+    return -1;
+  }
+  return y % 8 === 2 && x % 4 === 1 ? 0.9 : speckle(x, y) * 0.3;
+}
+
+function stripes(x: number, y: number): number {
+  return x % 8 < 4 ? 1 : speckle(x, y) * 0.4 - 0.6;
 }
 
 function tiles(x: number, y: number): number {

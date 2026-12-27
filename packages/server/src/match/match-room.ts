@@ -1,4 +1,6 @@
 import { Kit, MOST_SNIPERS } from "@rookmarch/shared/combat/kits";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
+import type { Stage } from "@rookmarch/shared/maps/stage";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import {
@@ -16,6 +18,7 @@ import {
   encodeHit,
   encodeHurt,
   encodeKill,
+  encodeNextMap,
   encodePong,
   encodeRestart,
   encodeRoster,
@@ -30,12 +33,13 @@ import {
 import { MAX_PLAYERS, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { TEAMS, Team } from "@rookmarch/shared/team";
+import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Random } from "../bots/aim.ts";
 import { Squad } from "../bots/squad.ts";
-import type { WalkGrid } from "../bots/walk-grid.ts";
-import { Battle } from "./battle.ts";
+import type { Arena } from "./arena.ts";
+import { Battle, type BattleEvents } from "./battle.ts";
 import type { Fighter } from "./fighter.ts";
 
 type Packet = Uint8Array<ArrayBuffer>;
@@ -55,18 +59,37 @@ const TICKS_PER_STANDINGS = 12;
 
 const TEAM_SIZE = MAX_PLAYERS / TEAMS.length;
 
+/** What does not change about a room for as long as it is open. */
+export type RoomSetup = {
+  /** Matches take place on these in turns. */
+  maps: readonly MapId[];
+  arenaOf: (map: MapId) => Arena;
+  /** Whether bots take every place that no player has. */
+  hasBots: boolean;
+  /** Whether weapons and tanks hurt friends too. */
+  hasFriendlyFire: boolean;
+  random: Random;
+};
+
 /** One match and the players in it. Knows nothing of the platform it runs on. */
 export class MatchRoom {
-  readonly #world: VoxelWorld;
+  readonly #setup: RoomSetup;
+  /** How many matches have begun before this one. */
+  #round = 0;
+  /** Kept for as long as it is in use, so that no other room has to build it again. */
+  #arena: Arena;
+  /** That of the next match once this one is over. */
+  #nextArena: Arena | null = null;
   readonly #battle: Battle;
   readonly #players = new Map<Connection, Player>();
   /** Null in a room for people only. */
-  #squad: Squad | null = null;
+  readonly #squad: Squad | null;
   #toldStandings: Standings | null = null;
 
-  constructor(world: VoxelWorld) {
-    this.#world = world;
-    this.#battle = new Battle(world, {
+  constructor(setup: RoomSetup) {
+    this.#setup = setup;
+    this.#arena = setup.arenaOf(this.#mapIn(0));
+    const events: BattleEvents = {
       fired: (shot) => {
         this.#sendTo((id) => id !== shot.shooterId, encodeShot(shot));
         this.#squad?.heard(shot);
@@ -96,11 +119,14 @@ export class MatchRoom {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
       },
       restarted: () => {
-        this.#squad?.restart();
-        this.#sendTo(() => true, encodeRestart());
+        this.#squad?.restart(this.#arena);
+        this.#sendTo(() => true, encodeRestart(this.#battle.stage.map.id));
         this.#sendStandings();
       },
-    });
+    };
+    this.#battle = new Battle(this.#arena.open(), events, (last) => this.#nextStage(last));
+    this.#battle.hasFriendlyFire = setup.hasFriendlyFire;
+    this.#squad = setup.hasBots ? new Squad(this.#battle, this.#arena, setup.random) : null;
   }
 
   /** How many people are here. Bots make room for them. */
@@ -108,14 +134,31 @@ export class MatchRoom {
     return this.#players.size;
   }
 
-  /** Whether weapons and tanks hurt friends too. */
-  set hasFriendlyFire(isOn: boolean) {
-    this.#battle.hasFriendlyFire = isOn;
+  /** That of the match which is played now. */
+  get world(): VoxelWorld {
+    return this.#battle.stage.world;
   }
 
-  /** From now on bots take every place that no player has. `grid` is that of the world as it was built. */
-  fillWithBots(grid: WalkGrid, random: Random): void {
-    this.#squad ??= new Squad(this.#battle, this.#world, grid, random);
+  /** The map of the match after so many others. */
+  #mapIn(rounds: number): MapId {
+    const { maps } = this.#setup;
+    const map = maps[(this.#round + rounds) % maps.length];
+    if (map === undefined) {
+      throw new RangeError("A room needs a map.");
+    }
+    return map;
+  }
+
+  #nextStage(last: Stage): Stage {
+    this.#round += 1;
+    const map = this.#mapIn(0);
+    if (map === last.map.id) {
+      last.world.repair();
+      return last;
+    }
+    this.#arena = this.#nextArena ?? this.#setup.arenaOf(map);
+    this.#nextArena = null;
+    return this.#arena.open();
   }
 
   /** Runs one tick. Call it `TICKS_PER_SECOND` times a second. */
@@ -180,6 +223,9 @@ export class MatchRoom {
       case ClientMessageType.loadout:
         this.#equip(connection, message.kit);
         break;
+      case ClientMessageType.arrival:
+        this.#book(connection, message.arrival);
+        break;
     }
   }
 
@@ -200,8 +246,16 @@ export class MatchRoom {
     const outfit = { team, kit: this.#kitFor(team, wanted) };
     const { fighter, spawn } = this.#battle.enlist(this.#freeId(), outfit);
     this.#players.set(connection, { name, fighter });
-    connection.send(encodeWelcome({ playerId: fighter.id, tick: this.#battle.tick, outfit, ...spawn }));
-    for (const chunk of this.#world.changedChunks) {
+    connection.send(
+      encodeWelcome({
+        map: this.#battle.stage.map.id,
+        playerId: fighter.id,
+        tick: this.#battle.tick,
+        outfit,
+        ...spawn,
+      }),
+    );
+    for (const chunk of this.world.changedChunks) {
       this.#sendDamage(connection, chunk);
     }
     this.#fillUp();
@@ -214,6 +268,13 @@ export class MatchRoom {
     if (fighter !== undefined && fighter.kit !== wanted) {
       fighter.choose(this.#kitFor(fighter.team, wanted));
       this.#sendRoster();
+    }
+  }
+
+  #book(connection: Connection, arrival: Arrival): void {
+    const fighter = this.#players.get(connection)?.fighter;
+    if (fighter !== undefined) {
+      fighter.arrival = arrival;
     }
   }
 
@@ -274,14 +335,14 @@ export class MatchRoom {
   }
 
   #sendDamage(connection: Connection, chunk: number): void {
-    connection.send(encodeChunkChanges({ chunk, changes: this.#world.changesTo(chunk) }));
+    connection.send(encodeChunkChanges({ chunk, changes: this.world.changesTo(chunk) }));
   }
 
   #sendChecksum(): void {
-    const { changedChunks } = this.#world;
+    const { changedChunks } = this.world;
     const chunk = changedChunks[(this.#battle.tick / TICKS_PER_CHECKSUM) % changedChunks.length];
     if (chunk !== undefined) {
-      this.#sendTo(() => true, encodeChunkChecksum({ chunk, checksum: this.#world.checksum(chunk) }));
+      this.#sendTo(() => true, encodeChunkChecksum({ chunk, checksum: this.world.checksum(chunk) }));
     }
   }
 
@@ -308,7 +369,14 @@ export class MatchRoom {
   }
 
   #sendStandings(): void {
+    const wasOver = this.#toldStandings?.isOver === true;
     this.#toldStandings = this.#battle.standings;
     this.#sendTo(() => true, encodeStandings(this.#toldStandings));
+    if (this.#toldStandings.isOver && !wasOver) {
+      // Everyone builds it while the result is shown, and so does this machine.
+      const map = this.#mapIn(1);
+      this.#nextArena = this.#setup.arenaOf(map);
+      this.#sendTo(() => true, encodeNextMap(map));
+    }
   }
 }

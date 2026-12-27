@@ -13,6 +13,7 @@ import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
+import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import type { Berth } from "@rookmarch/shared/vehicles/seats";
 
 import { CommandQueue } from "./command-queue.ts";
@@ -41,6 +42,8 @@ export class Fighter {
   berth: Berth | null = null;
   /** The tank that they got out of with the key that they still hold. */
   lastTankId: number | null = null;
+  /** What they want to come back in next time. */
+  arrival: Arrival = null;
   /** How many walls of sandbags they can still put up. */
   sandbags: number;
   #soldier: Soldier;

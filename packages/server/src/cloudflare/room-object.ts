@@ -1,14 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { RoomAvailability, type RoomStatistics, RoomVisibility } from "@rookmarch/shared/lobby";
-import { buildVillage } from "@rookmarch/shared/maps/village";
+import { MapId } from "@rookmarch/shared/maps/game-map";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
-import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { z } from "zod";
 
-import { WalkGrid } from "../bots/walk-grid.ts";
 import { MatchRoom } from "../match/match-room.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
+import { arenaOf } from "./arenas.ts";
 import { lobbyStub } from "./stubs.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
@@ -26,7 +25,8 @@ type RoomRecord = z.infer<typeof roomRecord>;
 
 /** Runs one room's match and closes the room once nobody is connected to it. */
 export class RoomObject extends DurableObject<Env> {
-  readonly #match = new MatchRoom(village().world.copy());
+  /** Null until somebody comes. */
+  #match: MatchRoom | null = null;
   // One stub for every report, as calls on the same stub arrive in order.
   readonly #lobby = lobbyStub(this.env);
   readonly #connections = new Set<WebSocketConnection>();
@@ -46,13 +46,13 @@ export class RoomObject extends DurableObject<Env> {
     if ((await this.#record()) === null) {
       return RoomAvailability.missing;
     }
-    return this.#match.playerCount < MAX_PLAYERS ? RoomAvailability.open : RoomAvailability.full;
+    return this.#playerCount < MAX_PLAYERS ? RoomAvailability.open : RoomAvailability.full;
   }
 
   statistics(): RoomStatistics {
     const lateness = this.#loop?.schedule.lateness;
     return {
-      players: this.#match.playerCount,
+      players: this.#playerCount,
       ticks: lateness?.count ?? 0,
       lateness: lateness?.report() ?? { median: 0, p99: 0, worst: 0 },
     };
@@ -86,11 +86,13 @@ export class RoomObject extends DurableObject<Env> {
     }
   }
 
+  get #playerCount(): number {
+    return this.#match?.playerCount ?? 0;
+  }
+
   #serve(socket: WebSocket, record: RoomRecord): void {
-    if (record.hasBots) {
-      this.#match.fillWithBots(village().grid, Math.random);
-    }
-    this.#match.hasFriendlyFire = record.hasFriendlyFire;
+    this.#match ??= roomFor(record);
+    const match = this.#match;
     const connection = new WebSocketConnection(socket);
     socket.binaryType = "arraybuffer";
     socket.accept();
@@ -99,12 +101,12 @@ export class RoomObject extends DurableObject<Env> {
       // Text is no packet of ours; an empty one is refused as malformed.
       const packet = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array();
       this.#tracked(record, () => {
-        this.#match.receive(connection, packet);
+        match.receive(connection, packet);
       });
     });
     const leave = (): void => {
       this.#tracked(record, () => {
-        this.#match.leave(connection);
+        match.leave(connection);
       });
       if (this.#connections.delete(connection) && this.#connections.size === 0) {
         this.ctx.waitUntil(this.#closeLater());
@@ -116,9 +118,9 @@ export class RoomObject extends DurableObject<Env> {
 
   /** Runs a change to the match, then follows up if it changed how many players there are. */
   #tracked(record: RoomRecord, change: () => void): void {
-    const before = this.#match.playerCount;
+    const before = this.#playerCount;
     change();
-    const after = this.#match.playerCount;
+    const after = this.#playerCount;
     if (after === before) {
       return;
     }
@@ -143,7 +145,7 @@ export class RoomObject extends DurableObject<Env> {
         const owed = schedule.take(Date.now());
         this.#awaitTick(schedule);
         for (let step = 0; step < owed; step += 1) {
-          this.#match.step();
+          this.#match?.step();
         }
       },
       Math.ceil(schedule.untilNext(Date.now())),
@@ -165,7 +167,7 @@ export class RoomObject extends DurableObject<Env> {
 
   async #report({ code, visibility }: RoomRecord): Promise<void> {
     if (visibility === RoomVisibility.public) {
-      await this.#lobby.report(code, this.#match.playerCount);
+      await this.#lobby.report(code, this.#playerCount);
     }
   }
 
@@ -174,16 +176,12 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-type Village = { world: VoxelWorld; grid: WalkGrid };
-
-/** Building the map holds up every other room on this machine, so it is done once for all of them. */
-let built: Village | null = null;
-
-function village(): Village {
-  if (built === null) {
-    const world = new VoxelWorld();
-    buildVillage(world);
-    built = { world, grid: WalkGrid.over(world) };
-  }
-  return built;
+function roomFor({ hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
+  return new MatchRoom({
+    maps: [hasBots ? MapId.sainteAurore : MapId.crossroads],
+    arenaOf,
+    hasBots,
+    hasFriendlyFire,
+    random: Math.random,
+  });
 }

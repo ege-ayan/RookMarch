@@ -1,12 +1,6 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
-import {
-  type FlatPlace,
-  type VehicleSite,
-  villageGuns,
-  villageHotspots,
-  villageTankPosts,
-  villageTanks,
-} from "@rookmarch/shared/maps/village";
+import type { FlatPlace, VehicleSite } from "@rookmarch/shared/maps/game-map";
+import { gunSites, type Stage, tankSites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
@@ -16,12 +10,13 @@ import type { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
-import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block } from "@rookmarch/shared/world/voxel-world";
 
+import type { Arena } from "../match/arena.ts";
 import type { Battle } from "../match/battle.ts";
 import type { Random } from "./aim.ts";
 import { Bot, type Post } from "./bot.ts";
-import { DriveGrid } from "./drive-grid.ts";
+import type { DriveGrid } from "./drive-grid.ts";
 import { raiders } from "./flak-duty.ts";
 import { freeName } from "./names.ts";
 import { Routes } from "./routes.ts";
@@ -46,34 +41,28 @@ const BOT_KITS = [Kit.rifleman, Kit.shockTrooper, Kit.support, Kit.antiTank, Kit
 
 type TankSite = VehicleSite<TankKind>;
 
+/** What bots know of the ground that they fight on, which changes with every blast. */
+type Terrain = {
+  stage: Stage;
+  tankSites: readonly TankSite[];
+  grid: WalkGrid;
+  /** The ways to the hotspots, then to the guns, and then to the tanks. */
+  routes: Routes;
+  driveGrid: DriveGrid;
+  driveRoutes: Routes;
+};
+
 /** The soldiers of both teams that nobody plays. */
 export class Squad {
   readonly #battle: Battle;
-  readonly #world: VoxelWorld;
-  readonly #intact: WalkGrid;
   readonly #random: Random;
-  readonly #hotspots = villageHotspots();
-  readonly #tankPosts = villageTankPosts();
-  readonly #tankSites: readonly TankSite[];
-  readonly #intactDrive: DriveGrid;
   readonly #bots = new Map<number, Bot>();
-  #grid: WalkGrid;
-  #routes: Routes;
-  #driveGrid: DriveGrid;
-  #driveRoutes: Routes;
+  #terrain: Terrain;
 
-  /** `grid` is that of the world as it was built. */
-  constructor(battle: Battle, world: VoxelWorld, grid: WalkGrid, random: Random) {
+  constructor(battle: Battle, arena: Arena, random: Random) {
     this.#battle = battle;
-    this.#world = world;
-    this.#intact = grid;
     this.#random = random;
-    this.#tankSites = villageTanks(world);
-    this.#grid = grid.over(world);
-    this.#routes = this.#routesOver(this.#grid);
-    this.#intactDrive = DriveGrid.over(world);
-    this.#driveGrid = this.#intactDrive.over(world);
-    this.#driveRoutes = new Routes(this.#driveGrid, this.#tankPosts);
+    this.#terrain = terrainOf(battle.stage, arena);
   }
 
   get bots(): Bot[] {
@@ -124,19 +113,17 @@ export class Squad {
 
   /** The ground has changed. */
   changed(blocks: readonly Block[]): void {
+    const { grid, routes, driveGrid, driveRoutes } = this.#terrain;
     const places = blocks.map(({ place }) => place);
-    this.#grid.resurvey(places);
-    this.#routes.spoil();
-    this.#driveGrid.resurvey(places);
-    this.#driveRoutes.spoil();
+    grid.resurvey(places);
+    routes.spoil();
+    driveGrid.resurvey(places);
+    driveRoutes.spoil();
   }
 
-  /** The world is whole again. */
-  restart(): void {
-    this.#grid = this.#intact.over(this.#world);
-    this.#routes = this.#routesOver(this.#grid);
-    this.#driveGrid = this.#intactDrive.over(this.#world);
-    this.#driveRoutes = new Routes(this.#driveGrid, this.#tankPosts);
+  /** The next match begins, in a world that is whole. */
+  restart(arena: Arena): void {
+    this.#terrain = terrainOf(this.#battle.stage, arena);
   }
 
   /** Lets every bot give its command for the next tick. */
@@ -145,11 +132,12 @@ export class Squad {
     if (this.#bots.size === 0) {
       return;
     }
-    if (tick % PARKING_TICKS === 0 && this.#grid.parkOn(hullsAsSent(this.#battle.vehicles))) {
-      this.#routes.spoil();
+    const { grid, routes, driveRoutes } = this.#terrain;
+    if (tick % PARKING_TICKS === 0 && grid.parkOn(hullsAsSent(this.#battle.vehicles))) {
+      routes.spoil();
     }
-    this.#routes.step(tick);
-    this.#driveRoutes.step(tick);
+    routes.step(tick);
+    driveRoutes.step(tick);
     const scene = this.#scene();
     if (tick % CALL_TICKS === 0) {
       this.#manFlaks(scene);
@@ -181,13 +169,14 @@ export class Squad {
           ]
         : [];
     });
+    const { stage, grid, routes, driveRoutes } = this.#terrain;
     return {
       tick,
-      world: this.#world,
-      grid: this.#grid,
-      routes: this.#routes,
-      hotspots: this.#hotspots,
-      drives: { routes: this.#driveRoutes, goals: this.#tankPosts.length },
+      world: stage.world,
+      grid,
+      routes,
+      hotspots: stage.map.hotspots,
+      drives: { routes: driveRoutes, goals: stage.map.tankPosts.length },
       people,
       vehicles,
       isSmokeBetween: (from, to) => this.#battle.isSmokeBetween(from, to),
@@ -201,7 +190,7 @@ export class Squad {
       if (kind === GunKind.flak) {
         const isNeeded = gunnerId === null && raiders(scene, make).length > 0;
         this.#man(
-          { goal: this.#hotspots.length + id, berth: { seat: Seat.gun, gunId: id } },
+          { goal: scene.hotspots.length + id, berth: { seat: Seat.gun, gunId: id } },
           isNeeded ? make : null,
           place,
           FLAK_CALL,
@@ -211,10 +200,10 @@ export class Squad {
   }
 
   /** Sends drivers to the tanks that wait at the bases, but leaves one of them to the people in a team. */
-  #manTanks({ vehicles }: Scene): void {
-    const firstGoal = this.#hotspots.length + vehicles.guns.length;
+  #manTanks({ vehicles, hotspots }: Scene): void {
+    const firstGoal = hotspots.length + vehicles.guns.length;
     const left = new Set<Team>();
-    for (const [id, { team, place }] of this.#tankSites.entries()) {
+    for (const [id, { team, place }] of this.#terrain.tankSites.entries()) {
       const tank = vehicles.tanks.find((pose) => pose.id === id);
       const isWaiting =
         tank !== undefined &&
@@ -241,7 +230,8 @@ export class Squad {
   /** Lets somebody of `team` go to a post, or calls them back when it is null. */
   #man(post: Post, team: Team | null, place: Position, reach: number): void {
     const sent = this.bots.find((bot) => bot.post?.goal === post.goal);
-    const isWayTo = ({ fighter }: Bot): boolean => this.#routes.distance(fighter.soldier.body.feet, post.goal) !== null;
+    const isWayTo = ({ fighter }: Bot): boolean =>
+      this.#terrain.routes.distance(fighter.soldier.body.feet, post.goal) !== null;
     if (sent !== undefined) {
       sent.post = team !== null && isWayTo(sent) ? sent.post : null;
       return;
@@ -258,13 +248,22 @@ export class Squad {
       nearest.bot.post = post;
     }
   }
+}
 
-  /** The ways to the guns and then to the tanks come after those to the hotspots. */
-  #routesOver(grid: WalkGrid): Routes {
-    const guns = villageGuns(this.#world).map(({ place: [x, , z] }) => [x, z] as const);
-    const tanks = this.#tankSites.map((site) => besideTank(site, this.#tankSites, grid));
-    return new Routes(grid, [...this.#hotspots, ...guns, ...tanks]);
-  }
+function terrainOf(stage: Stage, arena: Arena): Terrain {
+  const sites = tankSites(stage);
+  const grid = arena.walkGrid.over(stage.world);
+  const driveGrid = arena.driveGrid.over(stage.world);
+  const guns = gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const);
+  const tanks = sites.map((site) => besideTank(site, sites, grid));
+  return {
+    stage,
+    tankSites: sites,
+    grid,
+    routes: new Routes(grid, [...stage.map.hotspots, ...guns, ...tanks]),
+    driveGrid,
+    driveRoutes: new Routes(driveGrid, stage.map.tankPosts),
+  };
 }
 
 /** Where to get into a tank that waits at its base: beside it, where neither a wall nor another tank is in the way. */

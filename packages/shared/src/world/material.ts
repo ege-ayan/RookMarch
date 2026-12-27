@@ -14,5 +14,20 @@ export const Material = {
   concrete: 10,
   sandbag: 11,
   foliage: 12,
+  /** Of straw: bales, thatch and ripe fields. */
+  hay: 13,
+  /** A dark roof. */
+  slate: 14,
+  metal: 15,
+  rust: 16,
+  /** What is left of walls. */
+  rubble: 17,
+  mud: 18,
+  sand: 19,
+  /** A wall of sun-dried bricks. */
+  clay: 20,
+  /** Brick that is black from smoke. */
+  sootyBrick: 21,
+  cloth: 22,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];

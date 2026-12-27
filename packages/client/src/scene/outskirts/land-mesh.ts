@@ -1,4 +1,5 @@
 import { COLUMN_METRES, isOverGround, type LandColumn, landColumn } from "@rookmarch/shared/maps/landscape";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
 
 /** A square piece of the land. Cells are counted from the corner of the world of blocks. */
@@ -37,7 +38,7 @@ const FIELD = { length: 76, width: 44, shift: 31 } as const;
 const COMMON_METRES = 14;
 
 /** The land in one tile, but for cells that `isLeftOut`. */
-export function landMesh(tile: LandTile, isLeftOut: (x: number, z: number) => boolean): LandMesh {
+export function landMesh(world: VoxelWorld, tile: LandTile, isLeftOut: (x: number, z: number) => boolean): LandMesh {
   const mesh: LandMesh = { positions: [], normals: [], colors: [], indices: [] };
   const size = tile.columnsPerCell * COLUMN_METRES;
   for (let index = 0; index < tile.cells ** 2; index += 1) {
@@ -45,16 +46,16 @@ export function landMesh(tile: LandTile, isLeftOut: (x: number, z: number) => bo
     const row = tile.first[1] + Math.floor(index / tile.cells);
     const [x, z] = [column * size, row * size];
     if (!isLeftOut(x + size / 2, z + size / 2)) {
-      addCell(mesh, tile.columnsPerCell, column, row);
+      addCell(world, mesh, tile.columnsPerCell, column, row);
     }
   }
   return mesh;
 }
 
-function addCell(mesh: LandMesh, columnsPerCell: number, column: number, row: number): void {
+function addCell(world: VoxelWorld, mesh: LandMesh, columnsPerCell: number, column: number, row: number): void {
   const size = columnsPerCell * COLUMN_METRES;
   const [x, z] = [column * size, row * size];
-  const { top, isWood } = cellAt(columnsPerCell, column, row);
+  const { top, isWood } = cellAt(world, columnsPerCell, column, row);
   const color = isWood ? pick(LEAVES, column, row) : fieldColor(x, z);
   const corners: Corner[] = [
     [x, top, z],
@@ -65,16 +66,16 @@ function addCell(mesh: LandMesh, columnsPerCell: number, column: number, row: nu
   addFace(mesh, corners, [0, 1, 0], color);
   for (const [east, south] of SIDES) {
     const isBesideBlocks = isOverGround([x + size / 2 + east * size, 0, z + size / 2 + south * size]);
-    const bottom = isBesideBlocks ? top - SKIRT_METRES : cellAt(columnsPerCell, column + east, row + south).top;
+    const bottom = isBesideBlocks ? top - SKIRT_METRES : cellAt(world, columnsPerCell, column + east, row + south).top;
     if (bottom < top) {
       addFace(mesh, sideOf([x, z], size, [east, south], [bottom, top]), [east, 0, south], color);
     }
   }
 }
 
-function cellAt(columnsPerCell: number, column: number, row: number): LandColumn {
+function cellAt(world: VoxelWorld, columnsPerCell: number, column: number, row: number): LandColumn {
   const middle = Math.floor(columnsPerCell / 2);
-  return landColumn(column * columnsPerCell + middle, row * columnsPerCell + middle);
+  return landColumn(world, column * columnsPerCell + middle, row * columnsPerCell + middle);
 }
 
 /** The corners of an upright face, the way round that it is seen from outside. */

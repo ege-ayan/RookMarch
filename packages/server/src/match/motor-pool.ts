@@ -1,14 +1,15 @@
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
+import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { standingAt } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
+import { berthFor, waitingVehicles } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { gunCrewFeet, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Battery } from "./battery.ts";
 import type { Fighter } from "./fighter.ts";
@@ -21,10 +22,13 @@ export class MotorPool {
   readonly hangar: Hangar;
   readonly #battery: Battery;
 
-  constructor(world: VoxelWorld) {
-    this.garage = new Garage(world);
-    this.hangar = new Hangar(world);
-    this.#battery = new Battery(world);
+  readonly #stage: Stage;
+
+  constructor(stage: Stage) {
+    this.#stage = stage;
+    this.garage = new Garage(stage);
+    this.hangar = new Hangar(stage);
+    this.#battery = new Battery(stage);
   }
 
   get poses(): VehiclePoses {
@@ -108,6 +112,20 @@ export class MotorPool {
       fighter.berth = berth;
       this.#take(berth, fighter);
     }
+  }
+
+  /** Puts a player who comes back into the vehicle that they asked for. Returns which way it looks, null if it is gone. */
+  arrive(fighter: Fighter): number | null {
+    const berth = berthFor(fighter.arrival, waitingVehicles(this.#stage.map, fighter.team, this.poses));
+    fighter.arrival = null;
+    if (berth === null) {
+      return null;
+    }
+    fighter.berth = berth;
+    this.#take(berth, fighter);
+    return berth.seat === Seat.pilot
+      ? this.hangar.planeOf(berth.planeId).state.yaw
+      : this.garage.tankOf(berth).state.yaw;
   }
 
   /** Sets a charge in the tank that a player has just left, unless somebody is still in it. */

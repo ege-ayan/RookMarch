@@ -1,5 +1,7 @@
 import { Weapon } from "../combat/arsenal.ts";
 import { KITS, type Kit, type Outfit } from "../combat/kits.ts";
+import type { MapId } from "../maps/game-map.ts";
+import { MAP_IDS } from "../maps/maps.ts";
 import type { Position } from "../movement/collision.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
@@ -55,6 +57,7 @@ export const ServerMessageType = {
   standings: 14,
   restart: 15,
   blocks: 16,
+  nextMap: 17,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -62,7 +65,7 @@ export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMe
 export type RosterEntry = { id: number; name: string; team: Team; kit: Kit; isBot: boolean };
 
 /** What a player is told when they join: who they are, what they carry, and where they start. */
-export type Welcome = { playerId: number; tick: number; outfit: Outfit; feet: Position; yaw: number };
+export type Welcome = { map: MapId; playerId: number; tick: number; outfit: Outfit; feet: Position; yaw: number };
 
 /** Someone else has fired. */
 export type ShotNews = {
@@ -138,8 +141,10 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.blocks; blocks: Block[] }
   /** Sent whenever it changes, but not for every kill. */
   | ({ type: typeof ServerMessageType.standings } & Standings)
+  /** The match is over, and the next one will be on this map. */
+  | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
-  | { type: typeof ServerMessageType.restart }
+  | { type: typeof ServerMessageType.restart; map: MapId }
   /** The receiver is back in the match and looks towards `yaw`. */
   | { type: typeof ServerMessageType.spawn; yaw: number };
 
@@ -154,8 +159,8 @@ const SPEED_STEPS = 50;
 const SCORE_BYTES = 7;
 const SNAPSHOT_BYTES = 16 + MOST_ACTOR_BYTES;
 
-export function encodeWelcome({ playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(22).uint8(ServerMessageType.welcome).uint8(playerId).uint32(tick);
+export function encodeWelcome({ map, playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(23).uint8(ServerMessageType.welcome).uint8(map).uint8(playerId).uint32(tick);
   writer.uint8(outfit.team).uint8(outfit.kit);
   writeExact(writer, feet);
   writeAngle(writer, yaw);
@@ -268,8 +273,12 @@ export function encodeStandings({ isOver, endsAt, points, scores }: Standings): 
   return writer.finish();
 }
 
-export function encodeRestart(): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(1).uint8(ServerMessageType.restart).finish();
+export function encodeNextMap(map: MapId): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ServerMessageType.nextMap).uint8(map).finish();
+}
+
+export function encodeRestart(map: MapId): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ServerMessageType.restart).uint8(map).finish();
 }
 
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
@@ -292,6 +301,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
     case ServerMessageType.welcome:
       return {
         type,
+        map: readMember(reader, MAP_IDS),
         playerId: reader.uint8(),
         tick: reader.uint32(),
         outfit: { team: readMember(reader, TEAMS), kit: readMember(reader, KITS) },
@@ -364,8 +374,9 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, blocks: Array.from({ length: reader.uint8() }, () => readBlock(reader)) };
     case ServerMessageType.standings:
       return { type, ...readStandings(reader) };
+    case ServerMessageType.nextMap:
     case ServerMessageType.restart:
-      return { type };
+      return { type, map: readMember(reader, MAP_IDS) };
     case ServerMessageType.spawn:
       return { type, yaw: readAngle(reader) };
     default:

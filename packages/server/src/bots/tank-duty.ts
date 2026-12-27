@@ -116,11 +116,14 @@ export class TankDuty {
       return {};
     }
     this.#navigate(scene, tank);
-    if (this.#leg === null) {
-      this.#from = null;
+    if (tick < this.#holdsUntil) {
       return {};
     }
+    // Without a way there is no progress either, and another goal may have one.
     this.#noticeProgress(tank.place, tick);
+    if (this.#leg === null) {
+      return {};
+    }
     const turn = shortestTurn(tank.yaw, yawTo(tank.place, this.#leg.place));
     const right = Math.abs(turn) < HEADING.good ? 0 : -Math.sign(turn);
     return { forward: Math.abs(turn) < HEADING.most ? 1 : 0, right };

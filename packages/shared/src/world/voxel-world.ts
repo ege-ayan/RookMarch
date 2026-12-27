@@ -19,6 +19,9 @@ export type Change = { skipped: number; length: number; material: Material };
 export const CHUNK_VOLUME = CHUNK_BLOCKS ** 3;
 const MATERIALS: readonly Material[] = Object.values(Material);
 
+/** How many blocks of ground lie at a place before anything was dug or built, also beyond the world. */
+export type GroundHeight = (x: number, z: number) => number;
+
 /** Every block of the map, by block coordinates. Starts as nothing but air. */
 export class VoxelWorld {
   readonly #chunks: Chunk[] = Array.from({ length: CHUNK_COUNT }, () => Material.air);
@@ -26,6 +29,15 @@ export class VoxelWorld {
   readonly #intact = new Map<number, Chunk>();
   #isShared = false;
   #ladders: readonly Ladder[] = [];
+  #ground: GroundHeight;
+
+  constructor(ground: GroundHeight = () => 0) {
+    this.#ground = ground;
+  }
+
+  groundAt(x: number, z: number): number {
+    return this.#ground(x, z);
+  }
 
   /** On its walls. A ladder has no blocks of its own and lasts as long as its wall. */
   get ladders(): readonly Ladder[] {
@@ -39,13 +51,20 @@ export class VoxelWorld {
   /** The same world as it was built, at next to no cost. From then on neither of the two can be filled. */
   copy(): VoxelWorld {
     const copy = new VoxelWorld();
-    for (const [index, chunk] of this.#chunks.entries()) {
-      copy.#chunks[index] = this.#intact.get(index) ?? chunk;
-    }
-    this.#isShared = true;
-    copy.#isShared = true;
-    copy.#ladders = this.#ladders;
+    copy.adopt(this);
     return copy;
+  }
+
+  /** Becomes what another world was built as, and no longer what it was itself. Neither can be filled from then on. */
+  adopt(other: VoxelWorld): void {
+    for (const [index, chunk] of other.#chunks.entries()) {
+      this.#chunks[index] = other.#intact.get(index) ?? chunk;
+    }
+    this.#intact.clear();
+    this.#ladders = other.#ladders;
+    this.#ground = other.#ground;
+    this.#isShared = true;
+    other.#isShared = true;
   }
 
   /** Above the world is air; beneath and around it is core of any height, which nobody passes. */

@@ -4,28 +4,31 @@ import { BAZOOKA } from "#/combat/hand-arms.ts";
 import { BOMB, CANNON } from "#/combat/mounted-arms.ts";
 import { GRENADE } from "#/combat/thrown-arms.ts";
 import { shatter } from "#/destruction/shatter.ts";
-import { buildVillage, CRATER_BLOCKS, villageGround } from "#/maps/village.ts";
+import { CROSSROADS } from "#/maps/crossroads.ts";
+import { buildStage, copyOf } from "#/maps/stage.ts";
 import type { Position } from "#/movement/collision.ts";
 import { asSentPlace } from "#/protocol/quantities.ts";
 import { stepTank } from "#/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank } from "#/vehicles/tank.ts";
-import { WORLD_BLOCKS } from "#/world/dimensions.ts";
+import { CRATER_BLOCKS, WORLD_BLOCKS } from "#/world/dimensions.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
 
-/** Level ground of the village, in blocks and metres. */
+/** Level ground, in blocks and metres. */
 const LEVEL = 28;
 const GROUND = LEVEL / 2;
+/** That of the village, in metres. */
+const VILLAGE_GROUND = 20;
+
+const intact = buildStage(CROSSROADS);
 
 function village(): VoxelWorld {
-  const world = new VoxelWorld();
-  buildVillage(world);
-  return world;
+  return copyOf(intact).world;
 }
 
-/** A field in the village with a wall of one material across it. */
+/** A field with a wall of one material across it. */
 function wallOf(material: Material): VoxelWorld {
-  const world = new VoxelWorld();
+  const world = new VoxelWorld(() => LEVEL);
   world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, LEVEL, WORLD_BLOCKS.z] }, Material.soil);
   world.fill({ from: [240, LEVEL, 256], to: [272, LEVEL + 24, 257] }, material);
   return world;
@@ -45,7 +48,7 @@ function bursts(): { place: Position; power: number }[] {
   const powers = [GRENADE, BAZOOKA, CANNON, BOMB].map(({ blast }) => blast.power);
   return Array.from({ length: 200 }, (_, index) => {
     const share = (step: number): number => (index * step) % 1;
-    const place = asSentPlace([95 + share(0.618) * 66, GROUND + share(0.377) * 9, 95 + share(0.755) * 66]);
+    const place = asSentPlace([223 + share(0.618) * 66, VILLAGE_GROUND + share(0.377) * 9, 127 + share(0.755) * 66]);
     return { place, power: powers[index % 4] ?? 0 };
   });
 }
@@ -135,9 +138,9 @@ describe("a blast", () => {
 
   it("never breaks what lies deep", () => {
     const world = village();
-    shatter(world, asSentPlace([100, 9, 100]), BOMB.blast.power);
-    expect(world.materialAt(200, 18, 200)).toBe(Material.soil);
-    expect(villageGround(200, 200) - CRATER_BLOCKS).toBeGreaterThan(18);
+    shatter(world, asSentPlace([228, 17, 132]), BOMB.blast.power);
+    expect(world.materialAt(456, 34, 264)).toBe(Material.soil);
+    expect(world.groundAt(456, 264) - CRATER_BLOCKS).toBeGreaterThan(34);
   });
 });
 
@@ -147,7 +150,7 @@ describe("the damage to a chunk", () => {
     for (const { place, power } of bursts()) {
       shatter(battered, place, power);
     }
-    shatter(astray, asSentPlace([128, GROUND + 1, 128]), BOMB.blast.power);
+    shatter(astray, asSentPlace([256, VILLAGE_GROUND + 1, 160]), BOMB.blast.power);
     const touched = new Set([...battered.changedChunks, ...astray.changedChunks]);
     for (const chunk of touched) {
       const runs = battered.changesTo(chunk);
@@ -160,12 +163,12 @@ describe("the damage to a chunk", () => {
   });
 
   it("is undone by a repair", () => {
-    const [world, intact] = [village(), village()];
-    shatter(world, asSentPlace([128, GROUND + 1, 128]), BOMB.blast.power);
+    const [world, untouched] = [village(), village()];
+    shatter(world, asSentPlace([256, VILLAGE_GROUND + 1, 160]), BOMB.blast.power);
     const [chunk = -1] = world.changedChunks;
-    expect(world.checksum(chunk)).not.toBe(intact.checksum(chunk));
+    expect(world.checksum(chunk)).not.toBe(untouched.checksum(chunk));
     expect(world.repair()).toContain(chunk);
-    expect(world.checksum(chunk)).toBe(intact.checksum(chunk));
+    expect(world.checksum(chunk)).toBe(untouched.checksum(chunk));
     expect(world.changedChunks).toEqual([]);
   });
 });

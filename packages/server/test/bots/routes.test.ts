@@ -1,13 +1,6 @@
-import {
-  buildVillage,
-  villageGuns,
-  villageHotspots,
-  villageSpawns,
-  villageTankPosts,
-  villageTanks,
-} from "@rookmarch/shared/maps/village";
+import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { buildStage, gunSites, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import { HULL } from "@rookmarch/shared/movement/hulls";
-import { TEAMS } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -37,17 +30,15 @@ function foundAll(routes: Routes, goals: number): Routes {
 
 describe("the ways of tanks", () => {
   it("lead from where each of them starts to every post, and not through houses", () => {
-    const world = new VoxelWorld();
-    buildVillage(world);
-    const posts = villageTankPosts();
-    const hotspots = villageHotspots();
+    const stage = buildStage(CROSSROADS);
+    const { tankPosts: posts, hotspots } = stage.map;
     const goals = [...posts, ...hotspots];
-    const routes = foundAll(new Routes(DriveGrid.over(world), goals), goals.length);
-    const lost = villageTanks(world).flatMap(({ place }, tankId) =>
+    const routes = foundAll(new Routes(DriveGrid.over(stage.world), goals), goals.length);
+    const lost = tankSites(stage).flatMap(({ place }, tankId) =>
       [...posts.keys()].filter((post) => routes.distance(place, post) === null).map((post) => ({ tankId, post })),
     );
     expect(lost).toEqual([]);
-    const [tank] = villageTanks(world);
+    const [tank] = tankSites(stage);
     const hasWay = (goal: number): boolean => routes.distance(tank?.place ?? [0, 0, 0], goal) !== null;
     expect(hotspots.every((_, hotspot) => hasWay(posts.length + hotspot))).toBe(false);
   });
@@ -55,18 +46,17 @@ describe("the ways of tanks", () => {
 
 describe("routes", () => {
   it("lead from every start to every place worth holding and every fixed gun", () => {
-    const world = new VoxelWorld();
-    buildVillage(world);
-    const spawns = TEAMS.flatMap((team) => villageSpawns(world, team).places);
-    const guns = villageGuns(world).map(({ place: [x, , z] }) => [x, z] as const);
-    const goals = [...villageHotspots(), ...guns];
-    const routes = foundAll(new Routes(WalkGrid.over(world), goals), goals.length);
-    const lost = goals.filter((_, goal) => spawns.some((spawn) => routes.distance(spawn, goal) === null));
+    const stage = buildStage(CROSSROADS);
+    const spawns = teamsOf(stage.map).flatMap((team) => spawnSites(stage, team));
+    const guns = gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const);
+    const goals = [...stage.map.hotspots, ...guns];
+    const routes = foundAll(new Routes(WalkGrid.over(stage.world), goals), goals.length);
+    const lost = goals.filter((_, goal) => spawns.some(({ feet }) => routes.distance(feet, goal) === null));
     expect(lost).toEqual([]);
   });
 
   it("go around a wall, through a new hole in it, and around a tank in the hole", () => {
-    const world = new VoxelWorld();
+    const world = new VoxelWorld(() => 28);
     world.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
     // From one edge of the map to 20 m past the straight way.
     world.fill({ from: [240, 28, 0], to: [242, 36, 280] }, Material.brick);

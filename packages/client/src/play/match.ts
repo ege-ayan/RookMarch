@@ -1,6 +1,7 @@
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
 import type { Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
@@ -9,6 +10,7 @@ import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookm
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
+import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -34,6 +36,9 @@ export type RoomState = {
 
 export type MatchEvents = {
   roomChanged: (room: RoomState) => void;
+  /** The match that begins now, or has begun already, is on this map. */
+  mapEntered: (map: MapId) => void;
+  nextMapKnown: (map: MapId) => void;
   /** This computer's player starts or comes back, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   /** Someone fires one shot, this computer's player included. */
@@ -89,7 +94,8 @@ export class Match {
       },
     });
     this.#connection = new RoomConnection(code, { name, kit }, conditions, {
-      welcomed: ({ playerId, outfit, feet, yaw }) => {
+      welcomed: ({ map, playerId, outfit, feet, yaw }) => {
+        events.mapEntered(map);
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, playerId, { feet, outfit });
         events.spawned(yaw);
@@ -135,7 +141,9 @@ export class Match {
         this.#standings = standings;
         events.standingsChanged(standings);
       },
-      restarted: () => {
+      nextMapKnown: events.nextMapKnown,
+      restarted: (map) => {
+        events.mapEntered(map);
         this.#ruins.rebuild();
         // What was still to be shown belongs to the last match.
         this.#comingShots = [];
@@ -248,6 +256,11 @@ export class Match {
   /** Asks for another kit, which comes at the base or with the next life. */
   choose(kit: Kit): void {
     this.#connection.choose(kit);
+  }
+
+  /** Asks to come back in a vehicle, or on foot. */
+  book(arrival: Arrival): void {
+    this.#connection.book(arrival);
   }
 
   leave(): void {

@@ -26,6 +26,16 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.concrete]: "#9a9d9e",
   [Material.sandbag]: "#b09a68",
   [Material.foliage]: "#4d6430",
+  [Material.hay]: "#b8964e",
+  [Material.slate]: "#5a5e62",
+  [Material.metal]: "#7c8080",
+  [Material.rust]: "#7a4a32",
+  [Material.rubble]: "#8a7c6c",
+  [Material.mud]: "#584630",
+  [Material.sand]: "#c8b07c",
+  [Material.clay]: "#bc9868",
+  [Material.sootyBrick]: "#5a463e",
+  [Material.cloth]: "#96483c",
 };
 
 /** What flies up where a bullet strikes. */

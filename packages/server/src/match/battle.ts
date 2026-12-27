@@ -3,6 +3,7 @@ import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { Outfit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { type Breach, shatter } from "@rookmarch/shared/destruction/shatter";
+import type { Stage } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { fallDamage } from "@rookmarch/shared/movement/falls";
@@ -73,9 +74,10 @@ type Shot = { fighter: Fighter; bullets: readonly Bullet[]; seenTick: number };
 export class Battle {
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire = false;
-  readonly #world: VoxelWorld;
   readonly #events: BattleEvents;
-  readonly #spawns: Spawns;
+  readonly #nextStage: (last: Stage) => Stage;
+  #stage: Stage;
+  #spawns: Spawns;
   #vehicles: MotorPool;
   #projectiles: Projectiles;
   #fieldWork: FieldWork;
@@ -83,13 +85,24 @@ export class Battle {
   readonly #fighters = new Map<number, Fighter>();
   #tick = 0;
 
-  constructor(world: VoxelWorld, events: BattleEvents) {
-    this.#world = world;
+  /** `nextStage` tells where the match after one on the last stage takes place, which must be as it was built. */
+  constructor(stage: Stage, events: BattleEvents, nextStage: (last: Stage) => Stage = repaired) {
+    this.#stage = stage;
     this.#events = events;
-    this.#spawns = new Spawns(world);
-    this.#vehicles = new MotorPool(world);
-    this.#projectiles = new Projectiles(world);
-    this.#fieldWork = new FieldWork(world);
+    this.#nextStage = nextStage;
+    this.#spawns = new Spawns(stage);
+    this.#vehicles = new MotorPool(stage);
+    this.#projectiles = new Projectiles(stage.world);
+    this.#fieldWork = new FieldWork(stage);
+  }
+
+  /** Where the match takes place. Another one after a restart. */
+  get stage(): Stage {
+    return this.#stage;
+  }
+
+  get #world(): VoxelWorld {
+    return this.#stage.world;
   }
 
   get tick(): number {
@@ -145,10 +158,11 @@ export class Battle {
 
   /** Begins the next match at once. */
   restart(): void {
-    this.#world.repair();
-    this.#vehicles = new MotorPool(this.#world);
+    this.#stage = this.#nextStage(this.#stage);
+    this.#spawns = new Spawns(this.#stage);
+    this.#vehicles = new MotorPool(this.#stage);
     this.#projectiles = new Projectiles(this.#world);
-    this.#fieldWork = new FieldWork(this.#world);
+    this.#fieldWork = new FieldWork(this.#stage);
     this.#scoreboard.restart(this.#tick);
     this.#events.restarted();
     for (const fighter of this.#fighters.values()) {
@@ -263,7 +277,8 @@ export class Battle {
   #respawn(fighter: Fighter): void {
     const spawn = this.#spawnFor(fighter.team);
     fighter.respawn(spawn);
-    this.#events.respawned(fighter.id, spawn);
+    const yaw = this.#vehicles.arrive(fighter) ?? spawn.yaw;
+    this.#events.respawned(fighter.id, { ...spawn, yaw });
   }
 
   #tankSeen(tankId: number, seenTick: number): Aimed {
@@ -475,12 +490,18 @@ export class Battle {
       Array.from(this.#fighters.values())
         .filter((fighter) => fighter.isAlive && isWanted(fighter))
         .map((fighter) => this.#vehicles.feetOf(fighter));
-    return this.#spawns.safest(
+    return this.#spawns.next(
       team,
       placesOf((fighter) => fighter.team === team),
       placesOf((fighter) => fighter.team !== team),
     );
   }
+}
+
+/** The same one again. */
+function repaired(stage: Stage): Stage {
+  stage.world.repair();
+  return stage;
 }
 
 const NOTHING_BROKEN: Breach = { broken: [], fallen: [] };

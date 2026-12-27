@@ -22,7 +22,7 @@ const PIECE: readonly ModelBox[] = [
 /** Draws all ladders of a world as far as their walls still stand. */
 export class LaddersView {
   readonly mesh: InstancedMesh;
-  readonly #world: VoxelWorld;
+  #world: VoxelWorld;
   readonly #material: ShaderMaterial;
   readonly #placed = new Object3D();
   #isStale = true;
@@ -34,6 +34,12 @@ export class LaddersView {
     this.mesh = new InstancedMesh(modelGeometry(PIECE), this.#material, Math.max(1, pieces));
     this.mesh.frustumCulled = false;
     this.#placed.scale.setScalar(BLOCK_METRES / VOXELS_PER_BLOCK);
+  }
+
+  /** From now on shows this world, which must have the same ladders as the one before. */
+  follow(world: VoxelWorld): void {
+    this.#world = world;
+    this.spoil();
   }
 
   /** The world has changed somewhere. */

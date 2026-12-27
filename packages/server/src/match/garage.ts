@@ -1,4 +1,4 @@
-import { villageTanks } from "@rookmarch/shared/maps/village";
+import { type Stage, tankSites } from "@rookmarch/shared/maps/stage";
 import { isFree, type Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, HULL, type Hull } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
@@ -36,9 +36,9 @@ export class Garage {
   readonly #world: VoxelWorld;
   readonly #tanks: ReadonlyMap<number, Tank>;
 
-  constructor(world: VoxelWorld) {
-    this.#world = world;
-    this.#tanks = new Map(villageTanks(world).map((site, id) => [id, new Tank(id, site)]));
+  constructor(stage: Stage) {
+    this.#world = stage.world;
+    this.#tanks = new Map(tankSites(stage).map((site, id) => [id, new Tank(id, site)]));
   }
 
   get poses(): TankPose[] {

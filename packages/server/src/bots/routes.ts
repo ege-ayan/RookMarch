@@ -1,4 +1,4 @@
-import type { FlatPlace } from "@rookmarch/shared/maps/village";
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 

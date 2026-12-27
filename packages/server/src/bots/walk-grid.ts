@@ -1,7 +1,6 @@
-import { CRATER_BLOCKS, villageGround } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, type Hull } from "@rookmarch/shared/movement/hulls";
-import { BLOCK_METRES, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 /** A cell is a square metre, which is a little more than a soldier takes up. */
@@ -144,7 +143,7 @@ export class WalkGrid {
   #survey(cell: number): void {
     const x = (cell % COLUMNS) * CELL_BLOCKS;
     const z = Math.floor(cell / COLUMNS) * CELL_BLOCKS;
-    let floor = Math.max(1, villageGround(x, z) - CRATER_BLOCKS - 1);
+    let floor = Math.max(1, this.#world.groundAt(x, z) - CRATER_BLOCKS - 1);
     let room = 0;
     while (room < HEADROOM && floor + room < WORLD_BLOCKS.y) {
       if (this.#isLayerFree(x, floor + room, z)) {
