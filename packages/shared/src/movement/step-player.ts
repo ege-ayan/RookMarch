@@ -5,6 +5,7 @@ import { type Body, isFree, moved, type Position, sweep } from "./collision.ts";
 import { deckUnder, type Hull, isInHull, motionAt } from "./hulls.ts";
 import { type Ladder, ladderAt, topOf } from "./ladders.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerInput, type PlayerState, STANDING } from "./player.ts";
+import { paceAt } from "./wading.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -68,7 +69,7 @@ export function stepPlayer(
     halfWidth: PLAYER_HALF_WIDTH,
     height: (isCrouched ? CROUCHED : STANDING).height,
   };
-  const wish = wantedVelocity(input, isCrouched, pace);
+  const wish = wantedVelocity(input, isCrouched, state.isGrounded ? pace * paceAt(world, state.feet) : pace);
   const ladder = input.jump || state.isParachuting || state.hasParachute ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
     return climbed(world, body, ladder, wish, isCrouched);

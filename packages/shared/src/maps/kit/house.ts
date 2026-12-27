@@ -51,6 +51,7 @@ export function buildHouse(plot: Plot, look: HouseLook): void {
     climb(plot);
   }
   raiseGable(plot, look, top);
+  raiseChimney(plot, top);
   if (look.state === State.holed) {
     hole(plot, top);
   }
@@ -137,8 +138,8 @@ export function climb(plot: Plot): void {
 
 /** A roof that hangs one block over the front and the back, hollow below its tiles. */
 export function raiseGable(plot: Plot, { walls, roof }: Pick<HouseLook, "walls" | "roof">, top: number): void {
-  const { width, depth, seed } = plot;
-  const layers = Math.ceil((depth + 2) / 2);
+  const { width, depth } = plot;
+  const layers = layersOf(plot);
   for (let layer = 0; layer < layers; layer += 1) {
     const [front, back] = [layer - 1, depth + 1 - layer];
     const up = top + layer;
@@ -150,9 +151,18 @@ export function raiseGable(plot: Plot, { walls, roof }: Pick<HouseLook, "walls" 
     plot.fill([-1, up, front], [width + 1, up + 1, Math.min(front + 2, back)], roof);
     plot.fill([-1, up, Math.max(back - 2, front)], [width + 1, up + 1, back], roof);
   }
-  const chimney = seed % 2 === 0 ? 2 : width - 4;
+}
+
+/** Through a gable, for those that people live under. */
+export function raiseChimney(plot: Plot, top: number): void {
+  const { width, depth, seed } = plot;
+  const along = seed % 2 === 0 ? 2 : width - 4;
   const behind = Math.floor(depth / 2) + 1;
-  plot.fill([chimney, top, behind], [chimney + 2, top + layers + 3, behind + 2], Material.brick);
+  plot.fill([along, top, behind], [along + 2, top + layersOf(plot) + 3, behind + 2], Material.brick);
+}
+
+function layersOf({ depth }: Plot): number {
+  return Math.ceil((depth + 2) / 2);
 }
 
 /** What a shell has torn out of a corner, and the heap below it. */

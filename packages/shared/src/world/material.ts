@@ -31,5 +31,7 @@ export const Material = {
   cloth: 22,
   /** Shines at night. */
   lamp: 23,
+  /** The surface of a stream, which carries whoever wades through it. */
+  water: 24,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];

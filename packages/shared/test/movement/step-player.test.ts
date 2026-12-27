@@ -48,6 +48,15 @@ function highest(world: VoxelWorld, input: PlayerInput, from = start): number {
   return top - FLOOR;
 }
 
+describe("wading", () => {
+  it("is slower than walking beside the stream", () => {
+    const world = floorWith();
+    world.fill({ from: [0, FLOOR * 2 - 1, 0], to: [200, FLOOR * 2, 60] }, Material.water);
+    const [dry, wet] = [20, 45].map((z) => run(world, sprint, 2, { ...start, feet: [20, FLOOR, z] }).feet[0] - 20);
+    expect((dry ?? 0) / (wet ?? 1)).toBeCloseTo(0.6, 1);
+  });
+});
+
 describe("walking on open ground", () => {
   const world = floorWith();
 

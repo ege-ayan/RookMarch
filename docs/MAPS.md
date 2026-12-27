@@ -1,6 +1,6 @@
 # Maps: design of three large maps for 12v12
 
-The plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. Section 2 is done but for 4-bit blocks: with 22 materials a block takes a byte, and the maps stay within 900 mixed chunks instead.
+The plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. The map of the night, Vauclair Mill, is designed in section 5 of [ZOMBIES.md](ZOMBIES.md). Section 2 is done but for 4-bit blocks: with 22 materials a block takes a byte, and the maps stay within 900 mixed chunks instead.
 
 Written 2026-12-27. Status of every number: **[S]** comes from a source, **[C]** was read from or measured with the code, **[D]** is my own derivation and must be proven by playing. Coordinates are metres from the north-west corner, x east, z south.
 
@@ -362,7 +362,7 @@ Build pieces once as functions with a place, a turn and a variant. Rules: two or
 ## 6. Decided on 2026-12-27
 
 1. All maps are 512 x 320 m.
-2. The third map is the desert. The Elbe follows once water exists and bots know two levels.
+2. The third map is the desert. The Elbe follows once bots know two levels. Water exists since Vauclair Mill: a block that carries people and slows them down.
 3. Players choose infantry, tank or aircraft when they start.
 4. All three neutral prizes stay: the T-34, the 88 mm gun and the third fighter.
 5. Stalingrad has one dive bomber per side.

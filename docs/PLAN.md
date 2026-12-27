@@ -48,7 +48,7 @@ Whoever creates a room can make it private: quick play never picks it, and only 
 | Stalingrad factory, 1942 | Comintern vs Axis | Ruined factory, trenches, close quarters |
 | Elbe, 1945 | Allies vs Comintern | Alternate history ("Operation Unthinkable"). Open ground, a bridge, heavy on tanks and aircraft |
 
-The three maps cover every pairing of the three factions. A fourth, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Later candidates: North Africa, the Ardennes, Kursk.
+The three maps cover every pairing of the three factions. A fourth, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill is for the night alone: it has no sides to hold, so teams are never sent there. Later candidates: North Africa, the Ardennes, Kursk.
 
 ### 2.3 Map size and aircraft
 
@@ -403,7 +403,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It has a map of its own, Vauclair Mill, whose quarters people open with their points.
 
 ## 7. Risks
 

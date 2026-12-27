@@ -35,6 +35,7 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.sootyBrick]: { color: [84, 66, 60], contrast: 20, pattern: bricks },
   [Material.cloth]: { color: [150, 62, 52], contrast: 10, pattern: stripes },
   [Material.lamp]: { color: [236, 196, 118], contrast: 60, pattern: panes },
+  [Material.water]: { color: [52, 78, 84], contrast: 20, pattern: ripples },
 };
 
 export function blockTextures(): DataArrayTexture {
@@ -103,6 +104,12 @@ function plates(x: number, y: number): number {
 function panes(x: number, y: number): number {
   const isFrame = x % 15 === 0 || y % 15 === 0 || x === 7 || x === 8;
   return isFrame ? -3 : 0.3 - Math.hypot(x - 7.5, y - 7.5) / 24;
+}
+
+/** Mostly dark, with a few long glints. */
+function ripples(x: number, y: number): number {
+  const isGlint = speckle(Math.floor((x + y * 3) / 4), y) > 0.9 && y % 3 === 0;
+  return isGlint ? 2.2 : speckle(Math.floor(x / 4), Math.floor(y / 2)) * 0.35;
 }
 
 function stripes(x: number, y: number): number {

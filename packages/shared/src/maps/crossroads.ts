@@ -162,6 +162,7 @@ export const CROSSROADS: GameMap = {
     area: { x: 204, z: 108, width: 104, depth: 104 },
     start: { yaw: 0, places: [inMetres([-3, 3]), inMetres([3, 3]), inMetres([-3, -3]), inMetres([3, -3])] },
     stores: STORES.map(({ at, ...store }) => ({ ...store, at: inMetres(at) })),
+    doors: [],
   },
 };
 

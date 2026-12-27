@@ -6,7 +6,7 @@ import { Mode, ROOM_FOR } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
 import { MatchRoom } from "../match/match-room.ts";
-import { mapsFor, NIGHT_MAPS } from "../match/rotation.ts";
+import { mapsFor, nightMapsFor } from "../match/rotation.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
 import { arenaOf } from "./arenas.ts";
 import { lobbyStub } from "./stubs.ts";
@@ -183,7 +183,7 @@ export class RoomObject extends DurableObject<Env> {
 function roomFor({ mode, map, hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
   return new MatchRoom({
     mode,
-    maps: mode === Mode.night ? NIGHT_MAPS : mapsFor(map, Math.random),
+    maps: mode === Mode.night ? nightMapsFor(map) : mapsFor(map, Math.random),
     arenaOf,
     hasBots,
     hasFriendlyFire,

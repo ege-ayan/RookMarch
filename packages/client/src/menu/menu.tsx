@@ -1,6 +1,6 @@
 import { type OpenRoomRequest, RoomVisibility } from "@rookmarch/shared/lobby";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
 import { Mode } from "@rookmarch/shared/rules";
@@ -202,11 +202,11 @@ function MapChoice({ map, onChange }: MapChoiceProps): JSX.Element {
       <select
         value={map === null ? "" : mapOf(map).name}
         onChange={(event) => {
-          onChange(MAP_IDS.find((id) => mapOf(id).name === event.currentTarget.value) ?? null);
+          onChange(BATTLE_MAP_IDS.find((id) => mapOf(id).name === event.currentTarget.value) ?? null);
         }}
       >
         <option value="">Large maps in turns</option>
-        {MAP_IDS.map((id) => (
+        {BATTLE_MAP_IDS.map((id) => (
           <option key={id} value={mapOf(id).name}>
             {mapOf(id).name}
           </option>

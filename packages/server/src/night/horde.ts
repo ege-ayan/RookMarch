@@ -1,5 +1,6 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { paceAt } from "@rookmarch/shared/movement/wading";
 import { isHeavy, isSpecial, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
@@ -423,7 +424,7 @@ export class Horde {
     const metres = Math.hypot(wayX, wayZ);
     this.#face(zombie, goal);
     if (metres > distanceLeft) {
-      const share = Math.min(1, (speedOf(zombie) * TICK_SECONDS) / metres);
+      const share = Math.min(1, (speedOf(zombie) * paceAt(this.#world, zombie.feet) * TICK_SECONDS) / metres);
       this.#shift(zombie, node, wayX * share, wayZ * share);
     }
   }
