@@ -11,10 +11,22 @@ export type Rotation = readonly [MapId, ...MapId[]];
 /** The maps that take turns, in this order. Crossroads is too small for full teams. */
 const TURNS = [MapId.sainteAurore, MapId.redFoundry, MapId.kasrElWadi, MapId.eisbruck] as const;
 
+/** The settings of a room after a change. Nights have maps of their own, so a map does not outlast a change to one or from one. */
+export function changedSettings(before: RoomSettings, change: Partial<RoomSettings>): RoomSettings {
+  const after = { ...before, ...change };
+  const isOtherKind = (before.mode === Mode.night) !== (after.mode === Mode.night);
+  const map = isOtherKind && change.map === undefined ? null : after.map;
+  return { ...after, map: map !== null && mapIdsFor(after.mode).includes(map) ? map : null };
+}
+
+function mapIdsFor(mode: Mode): readonly MapId[] {
+  return mode === Mode.night ? NIGHT_MAP_IDS : BATTLE_MAP_IDS;
+}
+
 /** The maps of a room: the one that was asked for again and again, else all in turns from any of them on. */
 export function mapsFor({ mode, map }: Pick<RoomSettings, "mode" | "map">, random: Random): Rotation {
   const isNight = mode === Mode.night;
-  if (map !== null && (isNight ? NIGHT_MAP_IDS : BATTLE_MAP_IDS).includes(map)) {
+  if (map !== null && mapIdsFor(mode).includes(map)) {
     return [map];
   }
   if (isNight) {

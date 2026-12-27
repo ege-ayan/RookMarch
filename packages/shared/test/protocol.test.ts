@@ -239,8 +239,12 @@ describe("messages arrive as they were sent", () => {
     }
     const orders: RoomOrder[] = [
       { order: OrderType.settle, settings },
+      { order: OrderType.settle, settings: { map: null } },
+      { order: OrderType.settle, settings: { isOpen: false } },
       { order: OrderType.addBot, bot },
       { order: OrderType.changeBot, id: 7, bot: { ...bot, kit: Kit.support } },
+      { order: OrderType.changeBot, id: 7, bot: { kit: null } },
+      { order: OrderType.changeBot, id: 7, bot: { difficulty: Difficulty.recruit } },
       { order: OrderType.remove, id: 7 },
       { order: OrderType.move, side: Side.east },
       { order: OrderType.start },

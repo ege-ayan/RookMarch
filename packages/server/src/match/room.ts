@@ -20,7 +20,7 @@ import type { Random } from "../bots/aim.ts";
 import type { Arena } from "./arena.ts";
 import { isDecentName } from "./decent-name.ts";
 import { type Connection, Match, type MatchMessage } from "./match.ts";
-import { mapsFor, type Rotation } from "./rotation.ts";
+import { changedSettings, mapsFor, type Rotation } from "./rotation.ts";
 
 type Person = {
   id: number;
@@ -240,8 +240,9 @@ export class Room {
   }
 
   /** The rules stay as they are during a match. */
-  #settle(settings: RoomSettings): void {
+  #settle(change: Partial<RoomSettings>): void {
     const { mode, map } = this.#settings;
+    const settings = changedSettings(this.#settings, change);
     if (this.#match !== null || this.#people.size > ROOM_FOR[settings.mode]) {
       return;
     }
@@ -251,10 +252,11 @@ export class Room {
     }
   }
 
-  #changeBot(id: number, bot: BotPlan): void {
+  #changeBot(id: number, change: Partial<BotPlan>): void {
     const before = this.#bots.get(id);
-    if (before !== undefined && (before.side === bot.side || this.#hasPlaceOn(bot.side))) {
-      this.#bots.set(id, bot);
+    const { side = before?.side } = change;
+    if (before !== undefined && side !== undefined && (before.side === side || this.#hasPlaceOn(side))) {
+      this.#bots.set(id, { ...before, ...change });
       this.#match?.employ(this.#botPlans);
     }
   }

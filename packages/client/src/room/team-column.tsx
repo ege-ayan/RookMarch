@@ -100,7 +100,7 @@ function MemberRow({ member, plan, order }: MemberRowProps): JSX.Element {
   };
   if (member.name === null) {
     const { side, kit, difficulty } = member;
-    const apply = (bot: BotPlan): void => {
+    const apply = (bot: Partial<BotPlan>): void => {
       order({ order: OrderType.changeBot, id, bot });
     };
     return <BotRow bot={{ side, kit, difficulty }} change={isHost ? { apply, remove } : null} />;

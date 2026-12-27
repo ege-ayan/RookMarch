@@ -133,6 +133,23 @@ describe("a room with a host", () => {
     expect(host.roster).toHaveLength(1);
   });
 
+  it("keeps both of two changes that were made at once", () => {
+    host.addBot(ace);
+    host.order({ order: OrderType.settle, settings: { mode: Mode.zones } });
+    host.order({ order: OrderType.settle, settings: { map: MapId.redFoundry } });
+    host.order({ order: OrderType.changeBot, id: 1, bot: { kit: null } });
+    host.order({ order: OrderType.changeBot, id: 1, bot: { difficulty: Difficulty.recruit } });
+    expect(host.plan.settings).toEqual({ ...settings, mode: Mode.zones, map: MapId.redFoundry });
+    expect(host.plan.members[1]).toMatchObject({ side: ace.side, kit: null, difficulty: Difficulty.recruit });
+  });
+
+  it("forgets the map of a battle for a night", () => {
+    host.order({ order: OrderType.settle, settings: { mode: Mode.night } });
+    expect(host.plan.settings.map).toBeNull();
+    host.order({ order: OrderType.settle, settings: { map: MapId.redFoundry } });
+    expect(host.plan.settings.map).toBeNull();
+  });
+
   it("lets people change sides during a match, and come back to the plan after it", () => {
     host.order({ order: OrderType.start });
     host.order({ order: OrderType.move, side: Side.east });

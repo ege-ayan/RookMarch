@@ -10,7 +10,7 @@ const ANY_CLASS = "Any class";
 type BotRowProps = {
   bot: BotPlan;
   /** Null for whoever may not change it. */
-  change: { apply: (bot: BotPlan) => void; remove: () => void } | null;
+  change: { apply: (change: Partial<BotPlan>) => void; remove: () => void } | null;
 };
 
 /** A bot in the list of a team, and for the host what to make of it. */
@@ -33,7 +33,7 @@ export function BotRow({ bot, change }: BotRowProps): JSX.Element {
         value={kit === null ? "" : KIT_NAMES[kit]}
         onChange={(event) => {
           const wanted = event.currentTarget.value;
-          change.apply({ ...bot, kit: KITS.find((one) => KIT_NAMES[one] === wanted) ?? null });
+          change.apply({ kit: KITS.find((one) => KIT_NAMES[one] === wanted) ?? null });
         }}
       >
         <option value="">{ANY_CLASS}</option>
@@ -48,7 +48,6 @@ export function BotRow({ bot, change }: BotRowProps): JSX.Element {
         onChange={(event) => {
           const wanted = event.currentTarget.value;
           change.apply({
-            ...bot,
             difficulty: DIFFICULTIES.find((one) => DIFFICULTY_NAMES[one] === wanted) ?? difficulty,
           });
         }}

@@ -26,11 +26,14 @@ export const OrderType = {
 export type OrderType = (typeof OrderType)[keyof typeof OrderType];
 const ORDER_TYPES: readonly OrderType[] = Object.values(OrderType);
 
-/** What someone wants to change about their room. Only the host may do most of it. */
+/**
+ * What someone wants to change about their room. Only the host may do most of it. A change names nothing
+ * but what is new, or two quick ones would undo each other.
+ */
 export type RoomOrder =
-  | { order: typeof OrderType.settle; settings: RoomSettings }
+  | { order: typeof OrderType.settle; settings: Partial<RoomSettings> }
   | { order: typeof OrderType.addBot; bot: BotPlan }
-  | { order: typeof OrderType.changeBot; id: number; bot: BotPlan }
+  | { order: typeof OrderType.changeBot; id: number; bot: Partial<BotPlan> }
   /** Takes out a bot, or sends a person away. */
   | { order: typeof OrderType.remove; id: number }
   /** Whoever sends this wants to play on that side. */
@@ -43,6 +46,8 @@ export const MOST_ORDER_BYTES = 8;
 
 /** Stands for no map, no kit, no host, and for a person where a bot has its difficulty. */
 const NONE = 0xff;
+/** Stands for whatever a change leaves as it is. */
+const SAME = 0xfe;
 
 const PLAN_BYTES = 10;
 const MEMBER_BYTES = 5;
@@ -75,11 +80,11 @@ export function readOrder(reader: ByteReader): RoomOrder {
   const order = readMember(reader, ORDER_TYPES);
   switch (order) {
     case OrderType.settle:
-      return { order, settings: readSettings(reader) };
+      return { order, settings: readSettingsChange(reader) };
     case OrderType.addBot:
       return { order, bot: readBot(reader) };
     case OrderType.changeBot:
-      return { order, id: reader.uint8(), bot: readBot(reader) };
+      return { order, id: reader.uint8(), bot: readBotChange(reader) };
     case OrderType.remove:
       return { order, id: reader.uint8() };
     case OrderType.move:
@@ -131,12 +136,12 @@ export function readPlan(reader: ByteReader): PlanNews {
   };
 }
 
-function writeSettings(writer: ByteWriter, { mode, map, hasFriendlyFire, isOpen }: RoomSettings): void {
+function writeSettings(writer: ByteWriter, { mode, map, hasFriendlyFire, isOpen }: Partial<RoomSettings>): void {
   writer
-    .uint8(MODES.indexOf(mode))
-    .uint8(map ?? NONE)
-    .uint8(hasFriendlyFire ? 1 : 0)
-    .uint8(isOpen ? 1 : 0);
+    .uint8(mode === undefined ? SAME : MODES.indexOf(mode))
+    .uint8(map === undefined ? SAME : (map ?? NONE))
+    .uint8(Number(hasFriendlyFire ?? SAME))
+    .uint8(Number(isOpen ?? SAME));
 }
 
 function readSettings(reader: ByteReader): RoomSettings {
@@ -148,11 +153,30 @@ function readSettings(reader: ByteReader): RoomSettings {
   };
 }
 
-function writeBot(writer: ByteWriter, { side, kit, difficulty }: BotPlan): void {
+function readSettingsChange(reader: ByteReader): Partial<RoomSettings> {
+  const [mode, map, hasFriendlyFire, isOpen] = [reader.uint8(), reader.uint8(), reader.uint8(), reader.uint8()];
+  return {
+    ...(mode === SAME ? {} : { mode: memberAt(MODES, mode) }),
+    ...(map === SAME ? {} : { map: optional(MAP_IDS, map) }),
+    ...(hasFriendlyFire === SAME ? {} : { hasFriendlyFire: hasFriendlyFire === 1 }),
+    ...(isOpen === SAME ? {} : { isOpen: isOpen === 1 }),
+  };
+}
+
+function writeBot(writer: ByteWriter, { side, kit, difficulty }: Partial<BotPlan>): void {
   writer
-    .uint8(side)
-    .uint8(kit ?? NONE)
-    .uint8(difficulty);
+    .uint8(side ?? SAME)
+    .uint8(kit === undefined ? SAME : (kit ?? NONE))
+    .uint8(difficulty ?? SAME);
+}
+
+function readBotChange(reader: ByteReader): Partial<BotPlan> {
+  const [side, kit, difficulty] = [reader.uint8(), reader.uint8(), reader.uint8()];
+  return {
+    ...(side === SAME ? {} : { side: memberAt(SIDES, side) }),
+    ...(kit === SAME ? {} : { kit: optional(KITS, kit) }),
+    ...(difficulty === SAME ? {} : { difficulty: memberAt(DIFFICULTIES, difficulty) }),
+  };
 }
 
 function readBot(reader: ByteReader): BotPlan {

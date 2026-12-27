@@ -79,8 +79,8 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
         <RulesForm
           settings={plan.settings}
           isDisabled={!isHost || plan.isPlaying}
-          onChange={(changed) => {
-            order({ order: OrderType.settle, settings: changed });
+          onChange={(change) => {
+            order({ order: OrderType.settle, settings: change });
           }}
         />
       )}
