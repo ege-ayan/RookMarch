@@ -5,6 +5,7 @@ import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
+  encodeAutoRespawn,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -12,6 +13,7 @@ import {
   encodeOrder,
   encodePing,
   encodePurchase,
+  encodeRespawn,
   type PlayedCommands,
   type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
@@ -77,8 +79,8 @@ export type RoomEvents = {
   closed: (code: number) => void;
 };
 
-/** Who enters a room, and what they want to carry. */
-export type Entrant = { name: string; kit: Kit };
+/** Who enters a room, what they want to carry, and whether they come back as soon as they may. */
+export type Entrant = { name: string; kit: Kit; respawnsAutomatically: boolean };
 
 /** The line to one room, open from construction until `leave`. */
 export class RoomConnection {
@@ -87,11 +89,13 @@ export class RoomConnection {
   readonly #ended = new AbortController();
   readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
   #kit: Kit;
+  #respawnsAutomatically: boolean;
   #pinging: number | null = null;
 
-  constructor(code: string, { name, kit }: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
+  constructor(code: string, entrant: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
-    this.#kit = kit;
+    this.#kit = entrant.kit;
+    this.#respawnsAutomatically = entrant.respawnsAutomatically;
     this.#socket = new WebSocket(`/api/rooms/${code}/socket`);
     this.#socket.binaryType = "arraybuffer";
     this.#send = deliveredOver(conditions, (packet) => {
@@ -106,7 +110,8 @@ export class RoomConnection {
     this.#socket.addEventListener(
       "open",
       () => {
-        this.#send(encodeHello(name, this.#kit));
+        this.#send(encodeHello(entrant.name, this.#kit));
+        this.#send(encodeAutoRespawn(this.#respawnsAutomatically));
         this.#ping();
         this.#pinging = window.setInterval(() => {
           this.#ping();
@@ -149,6 +154,19 @@ export class RoomConnection {
     if (this.#socket.readyState === WebSocket.OPEN) {
       this.#send(encodeLoadout(kit));
     }
+  }
+
+  /** Asks to come back as soon as possible, or only after `respawn`. */
+  setAutoRespawn(isOn: boolean): void {
+    this.#respawnsAutomatically = isOn;
+    if (this.#socket.readyState === WebSocket.OPEN) {
+      this.#send(encodeAutoRespawn(isOn));
+    }
+  }
+
+  /** Asks to come in now. */
+  respawn(): void {
+    this.#send(encodeRespawn());
   }
 
   /** Asks to come back in a vehicle. */

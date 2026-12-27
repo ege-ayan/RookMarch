@@ -789,6 +789,26 @@ button {
   cursor: pointer;
 }
 
+/* What the mouse points at while it is locked to the picture. */
+.pointer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 1.7rem;
+  height: 2.5rem;
+  filter: drop-shadow(0 0 1px #15170f) drop-shadow(0 0 1px #15170f) drop-shadow(2px 3px 0 rgb(0 0 0 / 0.6));
+  pointer-events: none;
+}
+
+.pointer::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 62%, 56% 62%, 80% 94%, 56% 100%, 34% 70%, 0 92%);
+}
+
 button:hover {
   border-color: var(--paper);
 }

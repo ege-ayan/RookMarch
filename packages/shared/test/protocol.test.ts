@@ -15,6 +15,7 @@ import {
   ClientMessageType,
   decodeClientMessage,
   encodeArrival,
+  encodeAutoRespawn,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -22,6 +23,7 @@ import {
   encodeOrder,
   encodePing,
   encodePurchase,
+  encodeRespawn,
 } from "../src/protocol/client-message.ts";
 import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
 import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
@@ -189,6 +191,10 @@ describe("messages arrive as they were sent", () => {
     ] as const) {
       expect(decodeClientMessage(encodeArrival(arrival))).toEqual({ type: ClientMessageType.arrival, arrival });
     }
+    for (const isOn of [true, false]) {
+      expect(decodeClientMessage(encodeAutoRespawn(isOn))).toEqual({ type: ClientMessageType.autoRespawn, isOn });
+    }
+    expect(decodeClientMessage(encodeRespawn())).toEqual({ type: ClientMessageType.respawn });
     expect(decodeClientMessage(encodeLoadout(Kit.sniper))).toEqual({
       type: ClientMessageType.loadout,
       kit: Kit.sniper,

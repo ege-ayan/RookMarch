@@ -698,6 +698,9 @@ describe("coming in a vehicle", () => {
     expect(stage.battle.poses).toEqual([]);
     stage.battle.book(quick, IN_TANK);
     stage.play(1);
+    expect(quick.isAlive).toBe(false);
+    quick.ask();
+    stage.play(1);
     expect(quick).toMatchObject({ isAlive: true, berth: { seat: Seat.driver } });
     expect(slow.isAlive).toBe(false);
     stage.play(60 * 12);
@@ -705,6 +708,39 @@ describe("coming in a vehicle", () => {
     expect(stage.battle.standings.scores.every(({ deaths }) => deaths === 0)).toBe(true);
     stage.battle.restart();
     expect([quick, slow].map(({ isChoosing }) => isChoosing)).toEqual([true, true]);
+  });
+});
+
+describe("coming back only when asked to", () => {
+  it("takes as long as the player likes, but never less than for the others", () => {
+    const stage = new Stage();
+    const fighter = stage.join();
+    fighter.respawnsByItself = false;
+    fighter.suffer(FULL_HEALTH);
+    stage.play(60 * 20);
+    expect(fighter).toMatchObject({ isAlive: false, respawnTicks: 0 });
+    fighter.choose(Kit.support);
+    fighter.ask();
+    stage.play(1);
+    expect(fighter.isAlive).toBe(true);
+    expect(fighter.pose.weapon).toBe(Weapon.bar);
+    fighter.suffer(FULL_HEALTH);
+    fighter.ask();
+    stage.play(60 * 5 - 1);
+    expect(fighter.isAlive).toBe(false);
+    stage.play(1);
+    expect(fighter.isAlive).toBe(true);
+  });
+
+  it("ends when the player wants to come back by themselves again", () => {
+    const stage = new Stage();
+    const fighter = stage.join();
+    fighter.respawnsByItself = false;
+    fighter.suffer(FULL_HEALTH);
+    stage.play(60 * 6);
+    fighter.respawnsByItself = true;
+    stage.play(1);
+    expect(fighter.isAlive).toBe(true);
   });
 });
 

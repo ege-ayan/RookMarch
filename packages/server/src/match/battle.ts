@@ -202,9 +202,6 @@ export class Battle {
   /** Someone wants to come in this. At their base they get it at once, and else with their next life. */
   book(fighter: Fighter, arrival: Arrival): void {
     fighter.arrival = arrival;
-    if (fighter.isChoosing) {
-      fighter.wait(1);
-    }
     const { isAlive, isDown, berth, team, soldier } = fighter;
     const canBoard = isAlive && !isDown && berth === null && isAtBase(this.#stage, team, soldier.body.feet);
     const yaw = arrival !== null && canBoard ? this.#vehicles.arrive(fighter) : null;

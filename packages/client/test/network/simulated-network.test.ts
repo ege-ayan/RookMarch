@@ -13,6 +13,7 @@ import {
   encodeCommands,
   encodeHello,
   encodeLoadout,
+  encodeRespawn,
 } from "@rookmarch/shared/protocol/client-message";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
@@ -110,6 +111,7 @@ class RemotePlayer {
     this.#down = new Wire(conditions, seed + 1);
     this.#up.send(encodeHello("Ege", Kit.rifleman), 0);
     this.#up.send(encodeArrival(arrival), 0);
+    this.#up.send(encodeRespawn(), 0);
   }
 
   deliverTo(room: Room, now: number): void {

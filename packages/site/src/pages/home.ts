@@ -61,7 +61,7 @@ export function homePage(): Page {
       ${photo("dogfight", "A Lightning chases a Messerschmitt over a desert town.")}
     </section>
     <section class="friends">
-      ${photo("choice", "The choice before a battle: a map of the desert, and cards with pictures of a tank, three aircraft and their strengths.")}
+      ${photo("choice", "The choice before a battle: a map of the desert, the seven classes, and cards with pictures of tanks and aircraft and their strengths.")}
       <div>
         <h2>No two tanks alike</h2>
         <p>A Tiger has the thickest front and the best gun, and turns like a house. A Sherman fires twice before it can answer. A T-34 is gone before either of them has aimed.</p>

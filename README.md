@@ -60,7 +60,7 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | F | Put up sandbags | | |
 | Shift, C | Sprint, crouch | | |
 | Space | Jump, vault what is chest-high, let go of a ladder, open a parachute | | Drop a bomb |
-| 1 to 7 | At the base: what to go into battle in | | |
+| Mouse, or 1 to 7 | Before a life, and on the map at the base: what to go into battle in | | |
 | M | The whole map; at the base also another choice | The whole map | The whole map |
 | Tab | Scoreboard | Scoreboard | Scoreboard |
 | F3 | Statistics | Statistics | Statistics |

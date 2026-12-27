@@ -27,6 +27,8 @@ type Person = {
   name: string;
   side: Side;
   kit: Kit;
+  /** Whether they come back as soon as they may, and not only once they ask for it. */
+  respawnsByItself: boolean;
   /** Whether what they send may still be meant for a match that has ended. */
   isSettling: boolean;
 };
@@ -122,6 +124,9 @@ export class Room {
       case ClientMessageType.loadout:
         this.#equip(connection, message.kit);
         break;
+      case ClientMessageType.autoRespawn:
+        this.#pace(connection, message.isOn);
+        break;
       case ClientMessageType.order:
         this.#obey(connection, message);
         break;
@@ -129,6 +134,7 @@ export class Room {
       case ClientMessageType.chunkRequest:
       case ClientMessageType.arrival:
       case ClientMessageType.purchase:
+      case ClientMessageType.respawn:
         this.#play(connection, message);
         break;
     }
@@ -150,7 +156,7 @@ export class Room {
     }
     const side = this.#emptierSide();
     const kit = this.#kitFor(side, wanted);
-    const person = { id: this.#freeId(), name, side, kit, isSettling: false };
+    const person = { id: this.#freeId(), name, side, kit, respawnsByItself: true, isSettling: false };
     this.#people.set(connection, person);
     if (!this.#setup.hasHost) {
       this.#match ??= this.#newMatch();
@@ -181,6 +187,14 @@ export class Room {
       person.kit = this.#kitFor(this.#sideOf(person), wanted, person);
       this.#match?.equip(connection, person.kit);
       this.#announce();
+    }
+  }
+
+  #pace(connection: Connection, respawnsByItself: boolean): void {
+    const person = this.#people.get(connection);
+    if (person !== undefined) {
+      person.respawnsByItself = respawnsByItself;
+      this.#match?.pace(connection, respawnsByItself);
     }
   }
 

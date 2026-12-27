@@ -72,7 +72,7 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
   ["Why has my tank gone?", "You left it alone. Somebody took it, or it went home after a minute."],
   [
     "Where do I find a tank or an aircraft?",
-    "In the list that opens before you go into battle. Press its number, and you start in it. None stand about on the maps.",
+    "In the list that opens before you go into battle. Click one, and you start in it. None stand about on the maps.",
   ],
 ];
 
@@ -133,11 +133,12 @@ function start(): Html {
 }
 
 function choice(): Html {
-  return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Press the number of one and you begin in it.</p>
-    ${photo("choice", "The choice before a battle: a map of the desert, and cards with pictures of a tank, three aircraft and their strengths.", "Bright bars show what each of them is good at.")}
+  return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet with any <a href="/classes/">class</a>, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Click what you want, then go into battle.</p>
+    ${photo("choice", "The choice before a battle: a map of the desert, the seven classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
-      <li>If you do not choose at the start, you go on foot after twelve seconds.</li>
+      <li>A new match waits twelve seconds for you. Then you go in with whatever is chosen.</li>
+      <li>Want to study the map in peace? Switch off "Respawn automatically when ready", and you come back when you click Respawn.</li>
       <li>Changed your mind? Press M while you are still at your base.</li>
     </ul>`;
 }

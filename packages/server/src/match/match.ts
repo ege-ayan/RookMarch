@@ -53,7 +53,7 @@ export type Connection = {
 type Player = { name: string; fighter: Fighter; toldStock: string };
 
 /** Someone who comes into a match. */
-export type Entrant = { name: string; kit: Kit; side: Side };
+export type Entrant = { name: string; kit: Kit; side: Side; respawnsByItself: boolean };
 
 /** What the players of a match send while it lasts. */
 export type MatchMessage = Extract<
@@ -63,7 +63,8 @@ export type MatchMessage = Extract<
       | typeof ClientMessageType.commands
       | typeof ClientMessageType.chunkRequest
       | typeof ClientMessageType.arrival
-      | typeof ClientMessageType.purchase;
+      | typeof ClientMessageType.purchase
+      | typeof ClientMessageType.respawn;
   }
 >;
 
@@ -248,12 +249,13 @@ export class Match {
   }
 
   /** Lets someone in, who starts at the base of their team. */
-  admit(connection: Connection, { name, kit, side }: Entrant): void {
+  admit(connection: Connection, { name, kit, side, respawnsByItself }: Entrant): void {
     const team = this.#teamOn(side);
     this.#squad?.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team) - 1, () => this.#freeId());
     const outfit = { team, kit };
     const { fighter, spawn } = this.#battle.enlist(this.#freeId(), outfit);
     if (this.#night === null) {
+      fighter.respawnsByItself = respawnsByItself;
       this.#battle.askFirst(fighter);
     }
     this.#players.set(connection, { name, fighter, toldStock: "" });
@@ -287,7 +289,7 @@ export class Match {
   }
 
   /** Lets someone go on for the other team. */
-  move(connection: Connection, { side, kit }: Omit<Entrant, "name">): void {
+  move(connection: Connection, { side, kit }: Pick<Entrant, "side" | "kit">): void {
     const fighter = this.#players.get(connection)?.fighter;
     if (fighter !== undefined) {
       this.#battle.transfer(fighter, this.#teamOn(side));
@@ -302,6 +304,14 @@ export class Match {
     if (fighter !== undefined && fighter.kit !== kit) {
       fighter.choose(kit);
       this.#sendRoster();
+    }
+  }
+
+  /** Lets someone come back by themselves from now on, or only when they ask. At night the waves decide that. */
+  pace(connection: Connection, respawnsByItself: boolean): void {
+    const fighter = this.#players.get(connection)?.fighter;
+    if (fighter !== undefined && this.#night === null) {
+      fighter.respawnsByItself = respawnsByItself;
     }
   }
 
@@ -329,6 +339,9 @@ export class Match {
         return true;
       case ClientMessageType.purchase:
         this.#night?.sell(fighter, message);
+        return true;
+      case ClientMessageType.respawn:
+        fighter.ask();
         return true;
     }
   }

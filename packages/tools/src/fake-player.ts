@@ -6,6 +6,7 @@ import {
   encodeHello,
   encodeOrder,
   encodePing,
+  encodeRespawn,
 } from "@rookmarch/shared/protocol/client-message";
 import { OrderType } from "@rookmarch/shared/protocol/room-messages";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
@@ -61,6 +62,7 @@ export class FakePlayer {
       socket.addEventListener("open", () => {
         socket.send(encodeHello(`Fake ${seed}`, KITS[seed % KITS.length] ?? Kit.rifleman));
         socket.send(encodeArrival(ARRIVALS[seed % ARRIVALS.length] ?? null));
+        socket.send(encodeRespawn());
       });
       socket.addEventListener("message", ({ data }) => {
         if (data instanceof ArrayBuffer && player.#receive(new Uint8Array(data))) {

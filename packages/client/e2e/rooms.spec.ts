@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 
 // Whoever stays goes on playing, and takes the time that the next test needs.
 test.afterEach(async ({ browser }) => {
@@ -120,16 +120,30 @@ async function takeControl(page: Page, choice: string | null = "On foot"): Promi
     }
     if (choice !== null && (await page.getByRole("list", { name: "Go into battle" }).isVisible())) {
       await choose(page, choice);
+      await point(page, page.getByRole("button", { name: "Go into battle" }));
     }
     await expect(page.getByLabel("Health")).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20_000 });
 }
 
-/** Presses the number of something in the list of what there is to go into battle in. */
+/** Clicks something in the list of what there is to go into battle in. */
 async function choose(page: Page, name: string): Promise<void> {
-  const item = page.getByRole("list", { name: "Go into battle" }).getByRole("listitem").filter({ hasText: name });
-  const number = await item.locator("kbd").innerText({ timeout: 1000 });
-  await tap(page, `Digit${number}`);
+  await point(page, page.getByRole("list", { name: "Go into battle" }).getByRole("button", { name, exact: true }));
+}
+
+/** Clicks with the pointer that the game draws while it has locked the one of the browser. */
+async function point(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox({ timeout: 1000 });
+  const size = page.viewportSize();
+  if (box === null || size === null) {
+    throw new Error("There is nothing to point at.");
+  }
+  // All the way into the corner, from where it moves along with the mouse.
+  await page.mouse.move(size.width - 1, size.height - 1);
+  await page.mouse.move(0, 0);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
 }
 
 /** Back to the room, as with Escape. */
@@ -341,6 +355,26 @@ test("a player goes into battle in a tank, mans its machine gun and gets out", a
   await tap(page, "KeyE");
   await expect(page.getByText("Sherman 1000")).toBeHidden();
   await expect(rounds).toHaveText("8/8");
+});
+
+test("a player looks around before they come back as another class", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await createRoom(page);
+  await takeControl(page, "Sherman");
+  // It takes whoever stays beside it along.
+  await page.keyboard.down("KeyE");
+  const automatic = page.getByLabel("Respawn automatically when ready");
+  await expect(automatic).toBeChecked({ timeout: 15_000 });
+  await page.keyboard.up("KeyE");
+  await point(page, automatic);
+  const respawn = page.getByRole("button", { name: "Respawn" });
+  await expect(respawn).toBeDisabled();
+  await point(page, page.getByRole("button", { name: "Shock trooper" }));
+  await expect(respawn).toBeEnabled({ timeout: 10_000 });
+  await page.waitForTimeout(1000);
+  await expect(page.getByLabel("Health")).toBeHidden();
+  await point(page, respawn);
+  await expect(page.getByLabel("Rounds")).toHaveText("30/30");
 });
 
 test("a player goes into battle in a plane, drops a bomb and bails out", async ({ browser }) => {

@@ -20,7 +20,7 @@ import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
 import { HordePlayback } from "../night/horde-playback.ts";
-import { RoomConnection } from "../room/room-connection.ts";
+import { type Entrant, RoomConnection } from "../room/room-connection.ts";
 import type { Ending } from "./bullets-in-flight.ts";
 import { LocalPlayer } from "./local-player.ts";
 import { Others } from "./others.ts";
@@ -108,7 +108,7 @@ export class Match {
 
   constructor(
     world: VoxelWorld,
-    { code, name, kit }: Visit & { kit: Kit },
+    { code, ...entrant }: Visit & Entrant,
     conditions: NetworkConditions | null,
     events: MatchEvents,
   ) {
@@ -119,7 +119,7 @@ export class Match {
         this.#connection.requestChunk(chunk);
       },
     });
-    this.#connection = new RoomConnection(code, { name, kit }, conditions, {
+    this.#connection = new RoomConnection(code, entrant, conditions, {
       planChanged: (plan) => {
         if (!plan.isPlaying) {
           this.#gather(plan.firstMap);
@@ -149,7 +149,7 @@ export class Match {
         }
         this.#vehicles = vehicles;
         this.#condition = condition;
-        this.#hasLived ||= condition.respawnTicks === 0;
+        this.#hasLived ||= condition.health > 0;
         this.#others.heard(tick, { ...vehicles, poses: others, crates }, performance.now());
       },
       othersFired: (shot) => {
@@ -324,6 +324,11 @@ export class Match {
     return this.#stocks;
   }
 
+  /** Whether the player is not in the battle, but on the way into it. */
+  get isWaiting(): boolean {
+    return this.#night === null && this.#condition?.health === 0;
+  }
+
   /** Whether the result is shown, until the next match begins. */
   get isOver(): boolean {
     return this.#standings?.isOver === true;
@@ -342,6 +347,16 @@ export class Match {
   /** Asks for another kit, which comes at the base or with the next life. */
   choose(kit: Kit): void {
     this.#connection.choose(kit);
+  }
+
+  /** Asks to come back as soon as possible, or only after `respawn`. */
+  setAutoRespawn(isOn: boolean): void {
+    this.#connection.setAutoRespawn(isOn);
+  }
+
+  /** Asks to come in now. */
+  respawn(): void {
+    this.#connection.respawn();
   }
 
   /** Asks to come back in a vehicle, or on foot. */

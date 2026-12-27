@@ -1,4 +1,5 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
+import type { Kit } from "@rookmarch/shared/combat/kits";
 import { HitPart, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
@@ -7,7 +8,7 @@ import type { JSX } from "preact";
 import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
-import { DeploymentScreen, Fate } from "./deployment-screen.tsx";
+import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
 import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
@@ -26,6 +27,8 @@ const ALARMS: Readonly<Record<Alarm, string>> = {
 type HudProps = {
   state: HudState;
   news: RecentNews;
+  /** Takes what the player chooses before a life. */
+  desk: DeploymentDesk;
   /** Who fights whom. */
   teams: Opponents;
   players: readonly RosterEntry[];
@@ -35,7 +38,8 @@ type HudProps = {
 };
 
 /** Everything drawn over the picture while playing. */
-export function Hud({ state, news, teams, players, playerId, standings }: HudProps): JSX.Element {
+export function Hud({ state, news, desk, teams, players, playerId, standings }: HudProps): JSX.Element {
+  const granted = players.find(({ id }) => id === playerId)?.kit ?? desk.settings.kit;
   const isOver = standings?.isOver === true;
   const { night } = state;
   return (
@@ -49,7 +53,11 @@ export function Hud({ state, news, teams, players, playerId, standings }: HudPro
           <Hint state={state} />
         </>
       )}
-      {isOver ? <Outcome state={state} standings={standings} /> : <Waiting state={state} news={news} />}
+      {isOver ? (
+        <Outcome state={state} standings={standings} />
+      ) : (
+        <Waiting state={state} news={news} desk={desk} granted={granted} />
+      )}
       {standings !== null && (isOver || state.wantsScores) && (
         <Scoreboard
           standings={standings}
@@ -97,12 +105,21 @@ function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): J
   return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
 }
 
+type WaitingProps = Pick<HudProps, "state" | "news" | "desk"> & { granted: Kit };
+
 /** For whoever is dead, or chooses how to come into the battle. */
-function Waiting({ state, news: { fate } }: Pick<HudProps, "state" | "news">): JSX.Element | null {
+function Waiting({ state, news: { fate }, desk, granted }: WaitingProps): JSX.Element | null {
   const { night, deployment, respawnSeconds, team } = state;
   if (deployment !== null) {
     return state.wantsScores ? null : (
-      <DeploymentScreen deployment={deployment} team={team} seconds={respawnSeconds} fate={fate} />
+      <DeploymentScreen
+        deployment={deployment}
+        desk={desk}
+        granted={granted}
+        team={team}
+        seconds={respawnSeconds}
+        fate={fate}
+      />
     );
   }
   return respawnSeconds === null ? null : <Fallen seconds={night === null ? respawnSeconds : null} fate={fate} />;

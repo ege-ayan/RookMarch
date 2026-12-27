@@ -22,6 +22,8 @@ export const ClientMessageType = {
   arrival: 7,
   purchase: 8,
   order: 9,
+  autoRespawn: 10,
+  respawn: 11,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -38,6 +40,10 @@ export type ClientMessage =
   /** The player wants to come back in this vehicle, once. At their base they get it at once. */
   | { type: typeof ClientMessageType.arrival; arrival: Arrival }
   | ({ type: typeof ClientMessageType.purchase } & Purchase)
+  /** Whether the player comes back as soon as they may, or only once they ask for it. They do until they say no. */
+  | { type: typeof ClientMessageType.autoRespawn; isOn: boolean }
+  /** The player has seen enough, and wants to come in as soon as they may. */
+  | { type: typeof ClientMessageType.respawn }
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
 
 /** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
@@ -108,6 +114,14 @@ export function encodePurchase({ store, offer }: Purchase): Uint8Array<ArrayBuff
   return new ByteWriter(3).uint8(ClientMessageType.purchase).uint8(store).uint8(offer).finish();
 }
 
+export function encodeAutoRespawn(isOn: boolean): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ClientMessageType.autoRespawn).uint8(Number(isOn)).finish();
+}
+
+export function encodeRespawn(): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(1).uint8(ClientMessageType.respawn).finish();
+}
+
 export function encodeOrder(order: RoomOrder): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(MOST_ORDER_BYTES).uint8(ClientMessageType.order);
   writeOrder(writer, order);
@@ -172,6 +186,14 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       reader.end();
       return { type, ...order };
     }
+    case ClientMessageType.autoRespawn: {
+      const isOn = readMember(reader, [false, true]);
+      reader.end();
+      return { type, isOn };
+    }
+    case ClientMessageType.respawn:
+      reader.end();
+      return { type };
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
   }

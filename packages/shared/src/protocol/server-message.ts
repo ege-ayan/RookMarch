@@ -172,7 +172,7 @@ export type Snapshot = {
   lastCommand: number;
   self: Actor;
   health: number;
-  /** Ticks until the receiver is back in the match, 0 while they live. */
+  /** Ticks until the receiver may be back in the match. 0 while they live, and while it is theirs to ask for it. */
   respawnTicks: number;
   /** How many walls of sandbags the receiver can still put up. */
   sandbags: number;

@@ -1,5 +1,7 @@
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 
+import type { Pointer } from "./pointer.ts";
+
 /** Physical keys, so that they stay in place on every keyboard layout. */
 const Key = {
   forward: "KeyW",
@@ -39,7 +41,7 @@ const MAX_PITCH = Math.PI / 2 - 0.01;
 
 /** Keyboard and mouse. They steer only while the pointer is locked to the canvas. */
 export class Controls {
-  yaw: number;
+  yaw = 0;
   pitch = 0;
   /** Multiplies how far the view turns with the mouse. */
   sensitivity: number;
@@ -47,6 +49,7 @@ export class Controls {
   zoom = 1;
   /** The number keys mean something else than weapons. */
   isChoosing = false;
+  readonly #pointer: Pointer;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
   /** What was pressed since `taken`, even if it was let go at once. */
@@ -59,9 +62,13 @@ export class Controls {
   #recovery = 0;
   readonly #ended = new AbortController();
 
-  constructor(canvas: HTMLCanvasElement, yaw: number, sensitivity: number, onLockChange: (isLocked: boolean) => void) {
+  constructor(
+    { canvas, pointer }: { canvas: HTMLCanvasElement; pointer: Pointer },
+    sensitivity: number,
+    onLockChange: (isLocked: boolean) => void,
+  ) {
     this.#canvas = canvas;
-    this.yaw = yaw;
+    this.#pointer = pointer;
     this.sensitivity = sensitivity;
     const { signal } = this.#ended;
     document.addEventListener(
@@ -102,7 +109,9 @@ export class Controls {
     document.addEventListener(
       "mousedown",
       ({ button }) => {
-        if (this.isLocked) {
+        if (this.#pointer.isShown) {
+          this.#click(button);
+        } else if (this.isLocked) {
           this.#press(`Mouse${button}`);
         }
       },
@@ -250,9 +259,19 @@ export class Controls {
     if (!this.isLocked) {
       return;
     }
+    if (this.#pointer.isShown) {
+      this.#pointer.move(movementX, movementY);
+      return;
+    }
     const scale = (RADIANS_PER_PIXEL * this.sensitivity) / this.zoom;
     this.yaw -= movementX * scale;
     this.pitch = withinReach(this.pitch - movementY * scale);
+  }
+
+  #click(button: number): void {
+    if (`Mouse${button}` === Button.fire) {
+      this.#pointer.click();
+    }
   }
 
   #press(key: string): void {

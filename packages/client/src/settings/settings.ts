@@ -11,6 +11,8 @@ export type Settings = {
   sensitivity: number;
   volume: number;
   kit: Kit;
+  /** Whether the player comes back as soon as they may, or only when they say so. */
+  respawnsAutomatically: boolean;
   showsFrameRate: boolean;
   showsPing: boolean;
 };
@@ -20,6 +22,7 @@ const Key = {
   sensitivity: "rookmarch.sensitivity",
   volume: "rookmarch.volume",
   kit: "rookmarch.kit",
+  autoRespawn: "rookmarch.respawnsAutomatically",
   frameRate: "rookmarch.showsFrameRate",
   ping: "rookmarch.showsPing",
 } as const;
@@ -38,17 +41,19 @@ export function loadSettings(): Settings {
     sensitivity: sensitivity >= SENSITIVITY.min && sensitivity <= SENSITIVITY.max ? sensitivity : 1,
     volume: volume >= VOLUME.min && volume <= VOLUME.max ? volume : 0.8,
     kit: KITS.find((known) => String(known) === kit) ?? Kit.rifleman,
+    respawnsAutomatically: localStorage.getItem(Key.autoRespawn) !== OFF,
     showsFrameRate: localStorage.getItem(Key.frameRate) !== OFF,
     showsPing: localStorage.getItem(Key.ping) !== OFF,
   };
 }
 
 export function saveSettings(settings: Settings): void {
-  const { renderHeight, sensitivity, volume, kit, showsFrameRate, showsPing } = settings;
+  const { renderHeight, sensitivity, volume, kit, respawnsAutomatically, showsFrameRate, showsPing } = settings;
   localStorage.setItem(Key.renderHeight, String(renderHeight));
   localStorage.setItem(Key.sensitivity, String(sensitivity));
   localStorage.setItem(Key.volume, String(volume));
   localStorage.setItem(Key.kit, String(kit));
+  localStorage.setItem(Key.autoRespawn, respawnsAutomatically ? ON : OFF);
   localStorage.setItem(Key.frameRate, showsFrameRate ? ON : OFF);
   localStorage.setItem(Key.ping, showsPing ? ON : OFF);
 }

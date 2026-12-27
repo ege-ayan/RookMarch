@@ -101,7 +101,7 @@ export type HudState = {
   flight: HudFlight | null;
   /** What the key for it does with the seat that the player could take now. */
   boarding: string | null;
-  /** Seconds until the player is back in the match, null while they live. */
+  /** Seconds until the player may be back in the match, null while they live. */
   respawnSeconds: number | null;
   /** Null while the player has nothing to choose. */
   deployment: HudDeployment | null;
@@ -202,8 +202,8 @@ export function hudFlight(plane: PlaneState, isDiving: boolean): HudFlight {
   };
 }
 
-export function secondsLeft(ticks: number): number | null {
-  return ticks === 0 ? null : Math.ceil(ticks / TICKS_PER_SECOND);
+export function secondsLeft(ticks: number): number {
+  return Math.ceil(ticks / TICKS_PER_SECOND);
 }
 
 function inSteps(value: number, step: number): number {

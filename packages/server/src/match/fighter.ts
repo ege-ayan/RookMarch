@@ -62,6 +62,8 @@ export class Fighter {
   arrival: Arrival = null;
   /** Whether they are asked what to come in before a match begins for them. Bots are not. */
   getsToChoose = false;
+  /** Whether they come back as soon as they may, and not only once they ask for it. */
+  respawnsByItself = true;
   /** How many walls of sandbags they can still put up. */
   sandbags: number;
   #soldier: Soldier;
@@ -72,6 +74,8 @@ export class Fighter {
   #health = FULL_HEALTH;
   #respawnTicks = 0;
   #isChoosing = false;
+  /** They want to come in, however they come back otherwise. */
+  #hasAsked = false;
   #ticksSinceHit = 0;
   /** What they had in their hands before they went down. */
   #putAway: Arms | null = null;
@@ -105,7 +109,7 @@ export class Fighter {
     return this.#health;
   }
 
-  /** Ticks until the soldier may come back, 0 while they live. */
+  /** Ticks until the soldier may come back, 0 while they live or could come at any time. */
   get respawnTicks(): number {
     return this.#respawnTicks;
   }
@@ -308,11 +312,19 @@ export class Fighter {
     this.#respawnTicks = CHOICE_TICKS;
   }
 
+  /** They want to come in, at once if they have not been in the match yet and else as soon as they may. */
+  ask(): void {
+    this.#hasAsked = !this.isAlive;
+    if (this.#isChoosing) {
+      this.wait(0);
+    }
+  }
+
   /** Lets one tick pass. True when it is time to come back. */
   recover(): boolean {
     if (!this.isAlive) {
-      this.#respawnTicks -= 1;
-      return this.#respawnTicks <= 0;
+      this.#respawnTicks = Math.max(0, this.#respawnTicks - 1);
+      return this.#respawnTicks === 0 && (this.respawnsByItself || this.#hasAsked);
     }
     this.#ticksSinceHit += this.isDown ? 0 : 1;
     const isHealing =
@@ -339,6 +351,7 @@ export class Fighter {
   respawn({ feet, yaw }: Spawn): void {
     this.#health = FULL_HEALTH;
     this.#isChoosing = false;
+    this.#hasAsked = false;
     this.#respawnTicks = 0;
     this.#ticksSinceHit = 0;
     this.#base = feet;

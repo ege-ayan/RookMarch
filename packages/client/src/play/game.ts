@@ -25,6 +25,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
+import { Pointer } from "../controls/pointer.ts";
 import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
 import { type HudState, hudFlight, hudGear, hudVehicle, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
@@ -95,7 +96,7 @@ export type GameEvents = {
 
 /**
  * What the game draws to: the scene, and over it the names, how far a shot may stray, where a vehicle's guns and
- * bombs would strike, and the map.
+ * bombs would strike, the map, and the pointer to choose with.
  */
 export type GameSurface = {
   canvas: HTMLCanvasElement;
@@ -105,6 +106,7 @@ export type GameSurface = {
   bombMark: HTMLElement;
   loadingBar: HTMLElement;
   map: HTMLCanvasElement;
+  pointer: HTMLElement;
 };
 
 /** Shown until the player enters a room, which may be on another map. */
@@ -140,6 +142,7 @@ export class Game {
   readonly #loading = new Countdown();
   #loaded: number | null = null;
   readonly #controls: Controls;
+  readonly #pointer: Pointer;
   readonly #events: GameEvents;
   readonly #meter = new FrameMeter();
   readonly #conditions: NetworkConditions | null;
@@ -164,6 +167,7 @@ export class Game {
   #station = "";
   #hud = "";
   #kit: Kit;
+  #respawnsAutomatically: boolean;
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
@@ -171,6 +175,7 @@ export class Game {
     const { canvas } = surface;
     this.#events = events;
     this.#kit = settings.kit;
+    this.#respawnsAutomatically = settings.respawnsAutomatically;
     this.#volume = settings.volume;
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#battlefield.stage, settings.renderHeight);
@@ -181,7 +186,8 @@ export class Game {
     this.#bombMark = new Mark(surface.bombMark);
     this.#loadingBar = new LoadingBar(surface.loadingBar);
     this.#map = new BattleMap(surface.map, this.#world);
-    this.#controls = new Controls(canvas, 0, settings.sensitivity, events.lockChanged);
+    this.#pointer = new Pointer(surface.pointer);
+    this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.lockChanged);
     this.#nextFrame = requestAnimationFrame(this.#frame);
     void this.#load();
   }
@@ -196,7 +202,7 @@ export class Game {
     this.#events.loadedChanged(true);
   }
 
-  apply({ renderHeight, sensitivity, volume, kit }: Settings): void {
+  apply({ renderHeight, sensitivity, volume, kit, respawnsAutomatically }: Settings): void {
     this.#volume = volume;
     this.#sounds?.setVolume(volume);
     this.#view.setRenderHeight(renderHeight);
@@ -205,11 +211,16 @@ export class Game {
       this.#kit = kit;
       this.#match?.choose(kit);
     }
+    if (respawnsAutomatically !== this.#respawnsAutomatically) {
+      this.#respawnsAutomatically = respawnsAutomatically;
+      this.#match?.setAutoRespawn(respawnsAutomatically);
+    }
   }
 
   /** Joins the match in a room. */
   enter(visit: Visit): void {
-    this.#match = new Match(this.#world, { ...visit, kit: this.#kit }, this.#conditions, {
+    const entrant = { ...visit, kit: this.#kit, respawnsAutomatically: this.#respawnsAutomatically };
+    this.#match = new Match(this.#world, entrant, this.#conditions, {
       roomChanged: this.#events.roomChanged,
       standingsChanged: this.#events.standingsChanged,
       closed: this.#events.closed,
@@ -278,6 +289,19 @@ export class Game {
   /** Asks for a change to the room. */
   order(order: RoomOrder): void {
     this.#match?.order(order);
+  }
+
+  /** Chooses what to go into battle in, by its number in the list. */
+  deploy(number: number): void {
+    const isInBattle = this.#match?.isWaiting === false;
+    if (this.#deployment.choose(number) && isInBattle && this.#deployment.isOnFoot) {
+      this.#isMapOpen = false;
+    }
+  }
+
+  /** Lets the player come in who has seen enough of the map. */
+  respawn(): void {
+    this.#match?.respawn();
   }
 
   /** Leaves nothing of a match on the screen. */
@@ -572,16 +596,17 @@ export class Game {
   /** Lets the player turn to the map, and choose with the number keys what to go into battle in. */
   #deploy(): void {
     const match = this.#match;
-    const isWaiting = match !== null && match.night === null && (match.condition?.respawnTicks ?? 0) > 0;
+    const isWaiting = match?.isWaiting === true;
     if (this.#controls.takeMap()) {
       this.#isMapOpen = !(this.#isMapOpen || isWaiting);
     }
     const canChoose = isWaiting || (this.#isMapOpen && this.#isAtBase());
     this.#controls.isChoosing = this.#shopper.isOpen || canChoose;
     this.#deployment.offer(canChoose ? match : null);
+    this.#pointer.show(this.#mapMode() === MapMode.deployment);
     const number = this.#shopper.isOpen ? null : this.#controls.takeNumber();
-    if (number !== null && this.#deployment.choose(number) && !isWaiting && this.#deployment.isOnFoot) {
-      this.#isMapOpen = false;
+    if (number !== null) {
+      this.deploy(number);
     }
   }
 
@@ -762,7 +787,7 @@ export class Game {
       vehicle: ride === null ? null : hudVehicle(ride, match.vehicles),
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane, this.#isDiving(ride.plane)) : null,
       boarding: berth === null ? null : boardingHint(berth, match.vehicles),
-      respawnSeconds: secondsLeft(respawnTicks),
+      respawnSeconds: health > 0 ? null : secondsLeft(respawnTicks),
       deployment: this.#deployment.hud((tick) => match.secondsUntil(tick, now)),
       isAtBase: this.#isAtBase(),
       isMapOpen: this.#isMapOpen,

@@ -5,10 +5,12 @@ import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
   encodeArrival,
+  encodeAutoRespawn,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
   encodePing,
+  encodeRespawn,
 } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
@@ -90,10 +92,10 @@ function join(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnec
   return connection;
 }
 
-/** Joins without waiting for a choice of vehicles. The next tick puts them on their feet. */
+/** Joins without waiting until the time to choose is over. The next tick puts them on their feet. */
 function joinOnFoot(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
   const connection = join(room, name, kit);
-  room.receive(connection, encodeArrival(null));
+  room.receive(connection, encodeRespawn());
   return connection;
 }
 
@@ -254,11 +256,27 @@ describe("a room of quick play", () => {
     const pershing = { type: VehicleKind.tank, kind: TankKind.heavy, make: Team.allies };
     expect(lastStocks(driver)).toContainEqual({ model: pershing, ready: 1, total: 1, nextAt: null });
     room.receive(driver, encodeArrival({ type: VehicleKind.tank, kind: TankKind.heavy }));
+    room.receive(driver, encodeRespawn());
     for (let tick = 0; tick < 6; tick += 1) {
       room.step();
     }
     expect(lastSnapshot(watcher).vehicles.tanks).toMatchObject([{ driverId: 0, kind: TankKind.heavy }]);
     expect(lastStocks(driver)).toContainEqual({ model: pershing, ready: 0, total: 1, nextAt: null });
+  });
+
+  it("lets whoever wants to look around first take their time, now and in every match", () => {
+    const room = openRoom();
+    const patient = join(room, "Ege");
+    room.receive(patient, encodeAutoRespawn(false));
+    for (let tick = 0; tick < 60 * 13; tick += 1) {
+      room.step();
+    }
+    expect(lastSnapshot(patient)).toMatchObject({ health: 0, respawnTicks: 0 });
+    room.receive(patient, encodeRespawn());
+    for (let tick = 0; tick < 6; tick += 1) {
+      room.step();
+    }
+    expect(lastSnapshot(patient)).toMatchObject({ health: FULL_HEALTH, respawnTicks: 0 });
   });
 
   it("turns away whoever sends commands before saying hello or out of order", () => {

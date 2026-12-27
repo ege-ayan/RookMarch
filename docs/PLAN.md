@@ -29,7 +29,7 @@ Last updated: 27 December 2026
    - **Quick play:** joins a public room with a free slot, or opens a new one.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
-3. They pick a class (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has its number key, a picture, its strengths, and how many there are or how long until the next. Whoever does not choose goes on foot after 12 seconds.
+3. They pick a class (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has a picture, its strengths, and how many there are or how long until the next. On foot, the class can still be changed there. A pointer chooses; the number keys do the same for the vehicles. "Go into battle" lets the player in at once, and else they come in with what is chosen after 12 seconds.
 4. The first team to 150 points wins, or the leading team after 15 minutes. At 150 points each the fight goes on until one team leads; after 15 minutes equal points are a draw.
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
@@ -53,7 +53,7 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
-**Respawn:** 5 seconds, with the same choice as at the start. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+**Respawn:** 5 seconds, with the same choice as at the start. "Respawn automatically when ready" is on at first, and the browser remembers it. Whoever switches it off can study the map for as long as they like, before a first life too, and comes in with a button. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 ### 2.2 Matchups and maps
 
