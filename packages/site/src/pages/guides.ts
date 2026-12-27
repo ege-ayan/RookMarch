@@ -109,7 +109,8 @@ const GUIDES: readonly Guide[] = [
       [
         "Taking off",
         html`<p>Choose an aircraft in the list that opens before you go into battle, and you are in the air already. Nobody has ever crashed on the runway here, because nobody uses it.</p>
-        <p>W gives more throttle and S less. The mouse does everything else: the aircraft turns towards the point that you look at, and leans into the turn by itself. It turns tighter when it is slower.</p>`,
+        <p>W gives more throttle and S less. The mouse does everything else: the aircraft turns towards the point that you look at, and leans into the turn by itself. It turns tighter when it is slower.</p>
+        ${photo("cockpit", "Behind a Mustang above a desert town, with a Lightning on the right and two enemy aircraft ahead.")}`,
       ],
       [
         "Hitting something",

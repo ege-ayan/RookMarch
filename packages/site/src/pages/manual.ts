@@ -134,7 +134,7 @@ function start(): Html {
 
 function choice(): Html {
   return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet with any <a href="/classes/">class</a>, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Click what you want, then go into battle.</p>
-    ${photo("choice", "The choice before a battle: a map of the desert, the seven classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
+    ${photo("choice", "The choice before a battle: a map of the village and its fields, the seven classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
       <li>A new match waits twelve seconds for you. Then you go in with whatever is chosen.</li>
@@ -172,7 +172,7 @@ function shooting(): Html {
 
 function battleMap(): Html {
   return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
-    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and two Shermans ahead.")}
+    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a gunner in its hatch, a small map in the corner and four aircraft fighting ahead.")}
     <p>So looking at an enemy helps everybody on your side, even if you miss.</p>`;
 }
 
@@ -237,6 +237,7 @@ function rooms(): Html {
 
 function bots(): Html {
   return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and ride along in them, man the guns that stand about, fly, bomb and fight each other in the air. If you are in their team, they leave the fighter and the heavy tank to you. In quick play they fill both sides up to ${TEAM_SIZE}.</p>
+    ${photo("winter-sky", "A Mustang above a snowy town, a Lightning beside it and two enemy aircraft ahead.", "Everybody else in this sky is a bot.")}
     <dl class="terms">${Object.values(Difficulty).map(
       (difficulty) => html`<div><dt>${DIFFICULTY_NAMES[difficulty]}</dt><dd>${DIFFICULTY_TEXTS[difficulty]}</dd></div>`,
     )}</dl>`;
