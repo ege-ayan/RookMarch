@@ -111,6 +111,16 @@ export class Sounds {
     this.#hiss(this.#outputAt(place, NEAR_METRES * 4), voice);
   }
 
+  /** A works siren howls twice, for all to hear. */
+  factorySiren(place: Position): void {
+    const output = this.#outputAt(place, NEAR_METRES * 8);
+    for (const delay of [0, 2.6]) {
+      for (const pitch of [1, 1.26]) {
+        this.#tone(output, { from: 170 * pitch, to: 430 * pitch, seconds: 2.4, volume: 0.5, delay });
+      }
+    }
+  }
+
   /** Something bounces off armour. */
   ricochet(place: Position): void {
     this.#tone(this.#outputAt(place), { from: 2900, to: 1300, seconds: 0.16, volume: 0.22 });

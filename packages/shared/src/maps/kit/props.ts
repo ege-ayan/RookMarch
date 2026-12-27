@@ -19,6 +19,13 @@ export const Prop = {
   drums: 10,
   rubble: 11,
   tent: 12,
+  wagon: 13,
+  flatWagon: 14,
+  tram: 15,
+  lathe: 16,
+  tankHull: 17,
+  girders: 18,
+  coal: 19,
 } as const;
 export type Prop = (typeof Prop)[keyof typeof Prop];
 
@@ -54,6 +61,25 @@ const PROPS: Readonly<Record<Prop, { size: Size; build: (plot: Plot) => void }>>
     },
   },
   [Prop.tent]: { size: [10, 10], build: pitchTent },
+  [Prop.wagon]: { size: [14, 6], build: buildWagon },
+  [Prop.flatWagon]: {
+    size: [14, 6],
+    build: (plot) => {
+      layBogies(plot);
+      plot.fill([5, 2, 1], [9, 4, 5], Material.wood);
+    },
+  },
+  [Prop.tram]: { size: [18, 5], build: buildTram },
+  [Prop.lathe]: { size: [7, 3], build: buildLathe },
+  [Prop.tankHull]: { size: [12, 6], build: buildTankHull },
+  [Prop.girders]: {
+    size: [12, 3],
+    build: (plot) => {
+      plot.fill([0, 0, 0], [12, 1, 3], Material.rust);
+      plot.fill([1, 1, 0], [11, 2, 2], Material.metal);
+    },
+  },
+  [Prop.coal]: { size: [10, 10], build: heapCoal },
 };
 
 /** `x` and `z` are its middle, in blocks. */
@@ -161,4 +187,59 @@ function pitchTent(plot: Plot): void {
   }
   plot.fill([0, 0, 0], [1, 1, 10], Material.cloth);
   plot.fill([9, 0, 0], [10, 1, 10], Material.cloth);
+}
+
+/** What a wagon stands on. It stays as cover when the rest has burnt. */
+function layBogies(plot: Plot): void {
+  for (const along of [1, 10]) {
+    plot.fill([along, 0, 1], [along + 3, 1, 5], Material.metal);
+  }
+  plot.fill([0, 1, 0], [14, 2, 6], Material.metal);
+}
+
+/** A goods wagon. The doors of some stand open on both sides. */
+function buildWagon(plot: Plot): void {
+  const planks = plot.seed % 3 === 0 ? Material.rust : Material.wood;
+  layBogies(plot);
+  plot.fill([0, 2, 0], [14, 7, 6], planks);
+  plot.fill([1, 2, 1], [13, 6, 5], Material.air);
+  plot.fill([0, 7, 1], [14, 8, 5], Material.slate);
+  if (plot.seed % 2 === 0) {
+    plot.fill([5, 2, 0], [9, 6, 6], Material.air);
+  }
+}
+
+/** Burnt out, with every window gone. */
+function buildTram(plot: Plot): void {
+  plot.fill([2, 0, 1], [5, 1, 4], Material.metal);
+  plot.fill([13, 0, 1], [16, 1, 4], Material.metal);
+  plot.fill([0, 1, 0], [18, 3, 5], Material.rust);
+  plot.fill([0, 3, 0], [18, 5, 5], Material.air);
+  for (const along of [0, 4, 8, 13, 17]) {
+    plot.column(along, 0, [3, 5], Material.rust);
+    plot.column(along, 4, [3, 5], Material.rust);
+  }
+  plot.fill([0, 5, 0], [18, 6, 5], Material.metal);
+}
+
+function buildLathe(plot: Plot): void {
+  plot.fill([0, 0, 0], [7, 2, 2], Material.metal);
+  plot.fill([0, 2, 0], [2, 3, 2], Material.rust);
+  plot.fill([5, 2, 0], [6, 3, 2], Material.metal);
+  plot.fill([2, 0, 2], [4, 1, 3], Material.wood);
+}
+
+/** A tank that was never finished, without its turret. */
+function buildTankHull(plot: Plot): void {
+  plot.fill([0, 0, 0], [12, 2, 1], Material.metal);
+  plot.fill([0, 0, 5], [12, 2, 6], Material.metal);
+  plot.fill([0, 1, 1], [12, 2, 5], Material.rust);
+  plot.fill([1, 2, 0], [11, 3, 6], Material.rust);
+  plot.fill([3, 3, 1], [8, 4, 5], plot.seed % 2 === 0 ? Material.metal : Material.air);
+}
+
+function heapCoal(plot: Plot): void {
+  for (let layer = 0; layer < 4; layer += 1) {
+    plot.fill([layer, layer, layer], [10 - layer, layer + 1, 10 - layer], Material.slate);
+  }
 }

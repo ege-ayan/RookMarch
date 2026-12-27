@@ -258,8 +258,8 @@ export const PPSH = {
   ticksPerShot: 4,
   reloadTicks: TICKS_PER_SECOND * 3.6,
   muzzleSpeed: 490,
-  spread: { aimed: 0.0085, hip: 0.018 },
-  force: { damage: 20, from: 15, to: 65, leastShare: 0.5 },
+  spread: { aimed: 0.007, hip: 0.018 },
+  force: { damage: 22, from: 15, to: 65, leastShare: 0.5 },
 } as const satisfies Firearm;
 
 /** As slow as it is steady. */

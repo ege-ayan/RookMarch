@@ -1,5 +1,5 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
+import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -13,6 +13,8 @@ const COVERED = [-2, -1, 0, 1, 2].flatMap((x) =>
 );
 /** Blocks between the highest and the lowest ground under a tank. More is a wall or a ditch. */
 const MOST_UNEVEN = 2;
+/** What has so many free blocks below it is a roof to drive under. Doors for people are lower. */
+const HEADROOM = 10;
 /** Blocks that a tank climbs at once. Sandbags are higher. */
 const STEP = 1;
 const BLOCKS_PER_CELL = 2;
@@ -150,13 +152,19 @@ export class DriveGrid implements Ground {
     this.#isOpen[cell] = !isSteep && highest - lowest <= MOST_UNEVEN ? 1 : 0;
   }
 
-  /** How many blocks high the ground is at a place, or whatever stands on it but leaves. */
+  /** How many blocks high the ground is at a place, or whatever stands on it but leaves and high roofs. */
   #firmTop(x: number, z: number): number {
-    let y = this.#world.topAt(x, z);
-    while (y > 0 && this.#isLoose(x, y - 1, z)) {
-      y -= 1;
+    let floor = Math.max(1, this.#world.groundAt(x, z) - CRATER_BLOCKS - 1);
+    let room = 0;
+    while (room < HEADROOM && floor + room < WORLD_BLOCKS.y) {
+      if (this.#isLoose(x, floor + room, z)) {
+        room += 1;
+      } else {
+        floor += room + 1;
+        room = 0;
+      }
     }
-    return y;
+    return floor;
   }
 
   #isLoose(x: number, y: number, z: number): boolean {

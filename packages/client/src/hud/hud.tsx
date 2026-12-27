@@ -253,6 +253,14 @@ function fateOf({ killer, means }: Kill): string {
 }
 
 function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
+  if (entry.kind === HudNewsKind.prize) {
+    return (
+      <li>
+        The last <span class={TEAM_CLASSES[entry.vehicle.make]}>{vehicleName(entry.vehicle)}</span> of the foundry is
+        ready
+      </li>
+    );
+  }
   if (entry.kind === HudNewsKind.wreck) {
     return (
       <li>

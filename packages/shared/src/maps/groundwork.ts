@@ -2,6 +2,7 @@ import { WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import type { FlatPlace } from "./game-map.ts";
+import { wayTo } from "./terrain.ts";
 
 /** Everything below is core on every map: a chunk of a single material takes no memory. */
 const CORE_BLOCKS = 32;
@@ -72,15 +73,6 @@ function paveStraight(world: VoxelWorld, ends: readonly [FlatPlace, FlatPlace], 
       }
     }
   }
-}
-
-/** How far a place is from the straight line between two others. */
-export function wayTo([from, to]: readonly [FlatPlace, FlatPlace], x: number, z: number): number {
-  const [alongX, alongZ] = [to[0] - from[0], to[1] - from[1]];
-  const length = alongX ** 2 + alongZ ** 2;
-  const share = length === 0 ? 0 : ((x - from[0]) * alongX + (z - from[1]) * alongZ) / length;
-  const nearest = Math.min(1, Math.max(0, share));
-  return Math.hypot(x - from[0] - alongX * nearest, z - from[1] - alongZ * nearest);
 }
 
 export function paveArea(world: VoxelWorld, from: FlatPlace, to: FlatPlace, cover: Cover): void {

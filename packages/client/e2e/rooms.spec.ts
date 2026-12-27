@@ -167,6 +167,7 @@ test("a player puts up sandbags, which stay for a friend", async ({ browser }) =
 });
 
 test("a player alone in a room fights among bots", async ({ browser }) => {
+  test.slow();
   const page = await visitor(browser, "/", "Ege");
   await page.getByRole("button", { name: "Create room" }).click();
   await expect(page.getByText(/^1[12] bots$/)).toHaveCount(2);
@@ -178,9 +179,9 @@ test("a player alone in a room fights among bots", async ({ browser }) => {
   await expect(page.getByRole("row")).toHaveCount(24 + 2);
   await page.keyboard.up("Tab");
   await expect(page.getByRole("table")).toHaveCount(0);
-  // Sooner or later they find each other.
+  // They have a long way to each other: it takes them up to 35 seconds of a server that keeps up.
   const points = page.getByLabel(/^Points of/);
-  await expect(points.filter({ hasNotText: /^0$/ })).not.toHaveCount(0, { timeout: 40_000 });
+  await expect(points.filter({ hasNotText: /^0$/ })).not.toHaveCount(0, { timeout: 75_000 });
 });
 
 test("a player throws a grenade, and a friend finds the same blocks", async ({ browser }) => {

@@ -1,9 +1,6 @@
 import type { FlatPlace } from "../game-map.ts";
-import { wayTo } from "../groundwork.ts";
-import { levelled, type Pad } from "../terrain.ts";
-
-/** Everything on this map is laid out in metres, and built in blocks of half a metre. */
-export const BLOCKS = 2;
+import { BLOCKS, inBlocks } from "../layout.ts";
+import { type Ditch, dugOut, levelled, type Pad } from "../terrain.ts";
 
 /** The level of the village, in blocks. */
 export const LEVEL = 40;
@@ -32,9 +29,19 @@ export const LANE: readonly FlatPlace[] = [
   [352, 100],
   [378, 97],
 ];
-/** Along the lane, in metres: where its banks have slid and are easy to walk up. */
-const RAMPS = [160, 198, 228, 256, 284, 314, 352] as const;
-const LANE_DEPTH = 4;
+const SUNKEN_LANE: Ditch = {
+  places: LANE,
+  ramps: [
+    [160, 98],
+    [198, 98],
+    [228, 98],
+    [256, 98],
+    [284, 98],
+    [314, 98],
+    [352, 98],
+  ],
+  depth: 4,
+};
 
 /** The rise in the southern fields that hides the depots from each other. */
 const RISE = { middle: [256, 226], reach: [44, 22], blocks: 6 } as const;
@@ -43,39 +50,13 @@ function padOf(from: FlatPlace, to: FlatPlace, blend: number): Pad {
   return { from: inBlocks(from), to: inBlocks(to), level: LEVEL, blend: blend * BLOCKS };
 }
 
-export function inBlocks([x, z]: FlatPlace): FlatPlace {
-  return [x * BLOCKS, z * BLOCKS];
-}
-
 export function ground(x: number, z: number): number {
   const height = levelled(PADS, x, z) + riseAt(x / BLOCKS, z / BLOCKS);
-  return Math.floor(height) - laneDepth(x / BLOCKS, z / BLOCKS);
+  return Math.floor(height) - dugOut(SUNKEN_LANE, x / BLOCKS, z / BLOCKS);
 }
 
 function riseAt(x: number, z: number): number {
   const { middle, reach, blocks } = RISE;
   const away = Math.hypot((x - middle[0]) / reach[0], (z - middle[1]) / reach[1]);
   return away >= 1 ? 0 : blocks * (1 - away ** 2) ** 2;
-}
-
-function laneDepth(x: number, z: number): number {
-  const [first, last] = [LANE[0], LANE.at(-1)];
-  if (first === undefined || last === undefined || z < 88 || z > 108 || x < first[0] - 6 || x > last[0] + 6) {
-    return 0;
-  }
-  const away = wayToLane(x, z);
-  const toRamp = Math.min(...RAMPS.map((ramp) => Math.abs(ramp - x)));
-  const bank = toRamp < 4 ? 4 : 1;
-  return Math.round(LANE_DEPTH * Math.min(1, Math.max(0, (1.6 + bank - away) / bank)));
-}
-
-function wayToLane(x: number, z: number): number {
-  let least = Number.POSITIVE_INFINITY;
-  for (const [index, to] of LANE.entries()) {
-    const from = LANE[index - 1];
-    if (from !== undefined) {
-      least = Math.min(least, wayTo([from, to], x, z));
-    }
-  }
-  return least;
 }

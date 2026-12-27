@@ -12,7 +12,15 @@ export type FlatPlace = readonly [x: number, z: number];
 export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
 
 /** Where a vehicle or a fixed gun stands at first. `make` is the side that built it, `team` whose it is, if anyone's. */
-export type VehicleSite<Kind> = { kind: Kind; make: Team; team: Team | null; place: Position; yaw: number };
+export type VehicleSite<Kind> = {
+  kind: Kind;
+  make: Team;
+  team: Team | null;
+  place: Position;
+  yaw: number;
+  /** For a prize that comes only once in a match: so many seconds after its start. */
+  comesAfter?: number;
+};
 
 /** The same before it is known how high the ground is there. */
 export type VehicleStand<Kind> = Omit<VehicleSite<Kind>, "place"> & { at: FlatPlace };
@@ -20,7 +28,7 @@ export type VehicleStand<Kind> = Omit<VehicleSite<Kind>, "place"> & { at: FlatPl
 /** One of the two teams that fight on a map. It has places for everyone in it. */
 export type MapSide = { team: Team; spawns: readonly SpawnArea[] };
 
-export const MapId = { crossroads: 0, sainteAurore: 1 } as const;
+export const MapId = { crossroads: 0, sainteAurore: 1, redFoundry: 2 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 
 /** All that makes one map differ from another. */

@@ -1,3 +1,5 @@
+import type { FlatPlace } from "./game-map.ts";
+
 /** Scatters a pair of whole numbers into a whole number that looks random but never changes. */
 export function scatter(x: number, z: number): number {
   let mixed = Math.imul(x, 0x9e3779b1) ^ Math.imul(z, 0x85ebca6b);
@@ -16,7 +18,7 @@ export function woodland(x: number, z: number): number {
 }
 
 /** From 0 to 1, changing smoothly over about `size` blocks. */
-function rolling(x: number, z: number, size: number): number {
+export function rolling(x: number, z: number, size: number): number {
   const column = Math.floor(x / size);
   const row = Math.floor(z / size);
   const alongX = ease(x / size - column);
@@ -58,4 +60,48 @@ export function levelled(pads: readonly Pad[], x: number, z: number): number {
     }
   }
   return height;
+}
+
+/** A ditch that people walk along unseen. All places are in metres. */
+export type Ditch = {
+  places: readonly FlatPlace[];
+  /** Where its banks have slid and are easy to walk up. */
+  ramps: readonly FlatPlace[];
+  /** In blocks. */
+  depth: number;
+};
+
+/** From the middle of a ditch to the foot of its banks, in metres. */
+const DITCH_REACH = 1.6;
+const SLOPE = { steep: 1, easy: 4 } as const;
+
+/** How deep the ground is dug out at a place, in blocks. */
+export function dugOut({ places, ramps, depth }: Ditch, x: number, z: number): number {
+  const margin = DITCH_REACH + SLOPE.easy;
+  let away = Number.POSITIVE_INFINITY;
+  for (const [index, to] of places.entries()) {
+    const from = places[index - 1];
+    const isNear =
+      from !== undefined &&
+      x > Math.min(from[0], to[0]) - margin &&
+      x < Math.max(from[0], to[0]) + margin &&
+      z > Math.min(from[1], to[1]) - margin &&
+      z < Math.max(from[1], to[1]) + margin;
+    away = isNear ? Math.min(away, wayTo([from, to], x, z)) : away;
+  }
+  if (away > margin) {
+    return 0;
+  }
+  const isRamp = ramps.some((ramp) => Math.abs(ramp[0] - x) < 4 && Math.abs(ramp[1] - z) < 8);
+  const bank = isRamp ? SLOPE.easy : SLOPE.steep;
+  return Math.round(depth * Math.min(1, Math.max(0, (DITCH_REACH + bank - away) / bank)));
+}
+
+/** How far a place is from the straight line between two others. */
+export function wayTo([from, to]: readonly [FlatPlace, FlatPlace], x: number, z: number): number {
+  const [alongX, alongZ] = [to[0] - from[0], to[1] - from[1]];
+  const length = alongX ** 2 + alongZ ** 2;
+  const share = length === 0 ? 0 : ((x - from[0]) * alongX + (z - from[1]) * alongZ) / length;
+  const nearest = Math.min(1, Math.max(0, share));
+  return Math.hypot(x - from[0] - alongX * nearest, z - from[1] - alongZ * nearest);
 }

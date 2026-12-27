@@ -36,6 +36,8 @@ export class Tank {
   #crew: Crew = { [Seat.driver]: null, [Seat.gunner]: null };
   /** Since it was destroyed, or since anyone was last in it. */
   #idleTicks = 0;
+  /** Whether it is one that comes later, and has not come yet. */
+  #isAwaited: boolean;
 
   constructor(id: number, site: VehicleSite<TankKind>) {
     this.id = id;
@@ -43,6 +45,11 @@ export class Tank {
     this.#state = parkedTank(site.place, site.yaw, site.kind);
     this.#health = this.traits.health;
     this.#team = site.team;
+    this.#isAwaited = site.comesAfter !== undefined;
+    if (this.#isAwaited) {
+      this.#health = 0;
+      this.#idleTicks = WRECK_TICKS;
+    }
   }
 
   get traits(): TankTraits {
@@ -92,8 +99,12 @@ export class Tank {
 
   /** Whether it is time for a new one in its place. */
   get isDue(): boolean {
+    const { comesAfter } = this.site;
+    if (this.#isAwaited) {
+      return this.#idleTicks >= WRECK_TICKS + (comesAfter ?? 0) * TICKS_PER_SECOND;
+    }
     if (!this.isWhole) {
-      return this.#idleTicks >= this.traits.replacementTicks;
+      return comesAfter === undefined && this.#idleTicks >= this.traits.replacementTicks;
     }
     const isUsed = this.#health < this.traits.health || this.#metresFromHome() > 1;
     return isUsed && this.#idleTicks >= ABANDONED_TICKS;
@@ -169,6 +180,7 @@ export class Tank {
     this.#team = team;
     this.#fuse = null;
     this.#idleTicks = 0;
+    this.#isAwaited = false;
   }
 
   /** Its height does not count, as a blast may take the ground from under it. */

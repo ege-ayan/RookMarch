@@ -61,7 +61,10 @@ describe.each(named(MAP_IDS))("%s", (_, id) => {
     const roads = DriveGrid.over(stage.world);
     for (const { place } of tankSites(stage)) {
       const distances = waysFrom(roads, place);
-      const cutOff = stage.map.tankPosts.filter(([x, z]) => distances[cellOf([x, 0, z])] === UNREACHABLE);
+      const cutOff = stage.map.tankPosts.filter(([x, z]) => {
+        const post = cellOf([x, 0, z]);
+        return distances[post] === UNREACHABLE || roads.costOf(post, post) === 0;
+      });
       expect(cutOff).toEqual([]);
     }
   });

@@ -164,7 +164,7 @@ function hole(plot: Plot, top: number): void {
 }
 
 /** Removes what is within so many blocks of a place, with a ragged edge. */
-function bite(plot: Plot, [along, up, back]: readonly [number, number, number], reach: number): void {
+export function bite(plot: Plot, [along, up, back]: readonly [number, number, number], reach: number): void {
   for (let a = along - reach; a <= along + reach; a += 1) {
     for (let b = back - reach; b <= back + reach; b += 1) {
       const aside = Math.hypot(a - along, b - back);

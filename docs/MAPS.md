@@ -232,6 +232,8 @@ z\x  144       184       224       264       304       344
 
 **Classes.** Shock trooper and shotgunner own hall, sewer and trenches. Rifleman: yard and window to window over the boulevard (40-60 m). Support: crane walk, signal box. Anti-tank: first floors on the boulevard; tanks have few escapes. Sniper: silo or third floor of House 41, about 100 m each, both reached in under 10 s by an enemy who knows the ladder.
 
+**As built.** In `maps/red-foundry`, with 730 mixed chunks. The boulevard lies at z 110-118, the hall at z 136-184, the tracks at z 194, 202 and 210. The chimneys stand against the east workshop, so that tanks can pass on both sides of the hall, and the sewer lies 2.5 m under the hall behind a lid of core. A roof with 5 m of room below it counts as open sky for the ways of tanks, so bots drive the T-34 out by themselves; one bot of each team runs for it. 8 matches of bots alone: 12-13 minutes, one side of the map won as often as the other, and the Axis beat the Comintern 1191 to 1127 after the PPSh-41 was made stronger. The T-34 was taken 4-42 s after the siren, by either team, and then driven for 28-382 s. Not built yet: smoke columns.
+
 **The moment to remember.** The siren, the engine, and everybody running for the tank.
 
 ---

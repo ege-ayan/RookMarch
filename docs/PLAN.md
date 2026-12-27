@@ -102,7 +102,7 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 |---|---|---|---|---|---|
 | Thompson | 26 | 700 | 30 | 4 | 257 ms |
 | MP 40 | 34 | 500 | 32 | 3 | 240 ms |
-| PPSh-41 | 20 | 900 | 71 | 5 | 267 ms |
+| PPSh-41 | 22 | 900 | 71 | 5 | 267 ms |
 | BAR | 34 | 600 | 20 | 3 | 200 ms |
 | MG 42 | 20 | 1200 | 50 | 5 | 200 ms |
 | DP-27 | 34 | 514 | 47 | 3 | 233 ms |
@@ -393,7 +393,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern. Next: Red Foundry, Kasr el-Wadi.
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern, Red Foundry. Next: Kasr el-Wadi, and maps that take turns.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**

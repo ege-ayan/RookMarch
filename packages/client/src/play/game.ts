@@ -18,6 +18,7 @@ import { type Arrival, arrivalIn, berthFor, waitingVehicles } from "@rookmarch/s
 import { GUN_TRAITS, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -52,6 +53,7 @@ import { Mark } from "./mark.ts";
 import { Match, type RoomState, type Visit } from "./match.ts";
 import { NameTags } from "./name-tags.ts";
 import { bombMark, noseMark } from "./plane-sight.ts";
+import { PrizeWatch } from "./prize-watch.ts";
 import { NOTHING_SHOWN, type Scenery } from "./scenery.ts";
 import { seatViewpoint } from "./seat-view.ts";
 import { aboveTank, type Hearing, Spectacle } from "./spectacle.ts";
@@ -125,6 +127,7 @@ export class Game {
   /** The match as the last frame showed it. */
   #shown: Scenery = NOTHING_SHOWN;
   readonly #lastVehicle = new LastVehicle();
+  readonly #prizeWatch = new PrizeWatch();
   /** The aircraft or the gun that the player had a frame ago. */
   #station = "";
   #hud = "";
@@ -259,6 +262,7 @@ export class Game {
     const soldiers = shownSoldiers(this.#shown, roster);
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
     this.#spectacle.advance(seconds, this.#shown, this.#hearing());
+    this.#tellPrizes();
     const cost = this.#view.draw({
       viewpoint,
       soldiers,
@@ -446,6 +450,13 @@ export class Game {
       if (tank !== undefined) {
         this.#spectacle.wreck(aboveTank(tank), this.#hearing());
       }
+    }
+  }
+
+  #tellPrizes(): void {
+    for (const tank of this.#prizeWatch.arrivals(this.#shown.tanks, this.#battlefield.map)) {
+      this.#sounds?.factorySiren(tank.place);
+      this.#events.newsArrived({ kind: HudNewsKind.prize, vehicle: tankModel(tank) });
     }
   }
 

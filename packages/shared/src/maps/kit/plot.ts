@@ -1,6 +1,8 @@
 import type { Material } from "#/world/material.ts";
 import type { VoxelWorld } from "#/world/voxel-world.ts";
 
+import { BLOCKS } from "../layout.ts";
+
 /** Which way the front of something looks. */
 export const Front = { north: 0, east: 1, south: 2, west: 3 } as const;
 export type Front = (typeof Front)[keyof typeof Front];
@@ -106,4 +108,13 @@ function unit(way: number): -1 | 0 | 1 {
 function groundUnder(world: VoxelWorld, { x, z, width, depth }: PlotPlan): number {
   const half = Math.floor(Math.min(width, depth) / 2);
   return world.groundAt(x + half, z + half);
+}
+
+/** In metres: the north-western corner, and how far it reaches east and south. */
+export type Lot = readonly [x: number, z: number, east: number, south: number];
+
+export function plotOf(world: VoxelWorld, [x, z, spanX, spanZ]: Lot, front: Front): Plot {
+  const isTurned = front === Front.east || front === Front.west;
+  const [width, depth] = isTurned ? [spanZ, spanX] : [spanX, spanZ];
+  return new Plot(world, { x: x * BLOCKS, z: z * BLOCKS, width: width * BLOCKS, depth: depth * BLOCKS, front });
 }

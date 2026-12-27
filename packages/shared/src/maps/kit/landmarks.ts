@@ -144,7 +144,7 @@ export function buildWaterTower(world: VoxelWorld, x: number, z: number): void {
 }
 
 /** Everything within so many blocks of an axis, between two heights. */
-function disc(
+export function disc(
   world: VoxelWorld,
   [x, z]: readonly [number, number],
   reach: number,

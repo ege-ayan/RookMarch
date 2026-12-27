@@ -3,11 +3,8 @@ import type { VoxelWorld } from "#/world/voxel-world.ts";
 
 import { buildHouse, type HouseLook, State } from "../kit/house.ts";
 import { buildBarn, buildGreatChurch, buildWaterTower, buildWindmill } from "../kit/landmarks.ts";
-import { Front, Plot } from "../kit/plot.ts";
-import { BLOCKS } from "./lie-of-the-land.ts";
-
-/** In metres: the north-western corner, and how far it reaches east and south. */
-type Lot = readonly [x: number, z: number, east: number, south: number];
+import { Front, type Lot, plotOf } from "../kit/plot.ts";
+import { BLOCKS } from "../layout.ts";
 
 type House = { lot: Lot; front: Front; look: HouseLook };
 
@@ -99,10 +96,4 @@ export function buildVillage(world: VoxelWorld): void {
   buildGreatChurch(world, plotOf(world, nave, north), { x: tower[0] * BLOCKS, z: tower[1] * BLOCKS });
   buildWindmill(world, WINDMILL[0] * BLOCKS, WINDMILL[1] * BLOCKS);
   buildWaterTower(world, WATER_TOWER[0] * BLOCKS, WATER_TOWER[1] * BLOCKS);
-}
-
-export function plotOf(world: VoxelWorld, [x, z, spanX, spanZ]: Lot, front: Front): Plot {
-  const isTurned = front === east || front === west;
-  const [width, depth] = isTurned ? [spanZ, spanX] : [spanX, spanZ];
-  return new Plot(world, { x: x * BLOCKS, z: z * BLOCKS, width: width * BLOCKS, depth: depth * BLOCKS, front });
 }

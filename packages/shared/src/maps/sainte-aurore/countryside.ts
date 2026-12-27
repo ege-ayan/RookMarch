@@ -6,9 +6,10 @@ import type { FlatPlace } from "../game-map.ts";
 import { type Cover, layGround, paveArea, paveWay } from "../groundwork.ts";
 import { Front } from "../kit/plot.ts";
 import { Prop, placeProp } from "../kit/props.ts";
+import { BLOCKS, inBlocks } from "../layout.ts";
 import { growFruitTree, growHedge, growTree } from "../plants.ts";
 import { scatter, woodland } from "../terrain.ts";
-import { BLOCKS, inBlocks, LANE } from "./lie-of-the-land.ts";
+import { LANE } from "./lie-of-the-land.ts";
 
 type Way = { places: readonly FlatPlace[]; width: number; cover: Cover };
 
