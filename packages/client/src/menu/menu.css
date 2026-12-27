@@ -1,0 +1,50 @@
+.menu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: min(25rem, 100%) 1fr;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+
+.menu .ways {
+  align-content: start;
+  overflow-y: auto;
+}
+
+.menu h1 {
+  font-size: 5rem;
+}
+
+.menu form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.menu .primary {
+  font-size: 1.75rem;
+}
+
+.menu .row {
+  grid-template-columns: 1fr 6rem;
+  align-items: end;
+}
+
+.menu nav {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding-top: 1.25rem;
+  border-top: 4px solid var(--line);
+}
+
+.menu nav a {
+  margin-left: auto;
+}
+
+@media (max-width: 60rem) {
+  .menu {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,19 +1,24 @@
 import { RoomAvailability } from "@rookmarch/shared/lobby";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
+import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
-import { useCallback, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 
+import { ArmouryScreen } from "./armoury/armoury-screen.tsx";
+import { toggleFullscreen } from "./fullscreen.ts";
 import { invitedRoom, invitePath } from "./invite.ts";
 import { openRoom, quickPlay, roomAvailability } from "./lobby-api.ts";
 import { type Destination, DestinationKind, Menu } from "./menu/menu.tsx";
 import { GameScreen } from "./play/game-screen.tsx";
-import type { RoomState, Visit } from "./play/match.ts";
-import { Room } from "./room/room.tsx";
+import type { Visit } from "./play/match.ts";
+import { loadSettings, type Settings, saveSettings } from "./settings/settings.ts";
+import { SettingsDialog } from "./settings/settings-dialog.tsx";
 
 const CLOSE_NOTICES: Readonly<Record<number, string>> = {
   [CloseCode.outdatedClient]: "The game was updated. Refresh the page to play.",
   [CloseCode.roomFull]: "That room is full.",
   [CloseCode.nameRefused]: "Pick another name.",
+  [CloseCode.sentAway]: "The host sent you away.",
 };
 
 const AVAILABILITY_NOTICES = {
@@ -22,12 +27,38 @@ const AVAILABILITY_NOTICES = {
   [RoomAvailability.missing]: "That room does not exist or has closed.",
 } as const;
 
+/** Together with Alt. */
+const FULLSCREEN_KEY = "Enter";
+
 export function App(): JSX.Element {
   const [visit, setVisit] = useState<Visit | null>(null);
-  const [room, setRoom] = useState<RoomState | null>(null);
+  const [settings, setSettings] = useState(loadSettings);
+  const [isSetting, setIsSetting] = useState(false);
+  const [isInArmoury, setIsInArmoury] = useState(false);
   const [invitedTo, setInvitedTo] = useState(() => invitedRoom(location.pathname));
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const listen = (event: KeyboardEvent): void => {
+      if (event.altKey && event.key === FULLSCREEN_KEY) {
+        event.preventDefault();
+        void toggleFullscreen();
+      }
+    };
+    window.addEventListener("keydown", listen);
+    return () => {
+      window.removeEventListener("keydown", listen);
+    };
+  }, []);
+
+  const change = (changed: Settings): void => {
+    setSettings(changed);
+    saveSettings(changed);
+  };
+  const openSettings = (): void => {
+    setIsSetting(true);
+  };
 
   const enter = async (name: string, destination: Destination): Promise<void> => {
     setBusy(true);
@@ -53,7 +84,6 @@ export function App(): JSX.Element {
     showAddress(invitation === null ? "/" : invitePath(invitation));
     setInvitedTo(invitation);
     setVisit(null);
-    setRoom(null);
     setNotice(reason);
   }, []);
 
@@ -67,26 +97,50 @@ export function App(): JSX.Element {
   );
 
   return (
-    <GameScreen visit={visit} onRoomChange={setRoom} onClosed={closed}>
-      {visit === null ? (
+    <>
+      <GameScreen
+        visit={visit}
+        settings={settings}
+        onSettingsChange={change}
+        onOpenSettings={openSettings}
+        onLeave={() => {
+          backToMenu(null);
+        }}
+        onClosed={closed}
+      />
+      {visit === null && !isInArmoury && (
         <Menu
           invitedTo={invitedTo}
           notice={notice}
           busy={busy}
+          settings={settings}
+          onSettingsChange={change}
           onPlay={(name, destination) => {
             void enter(name, destination);
           }}
+          onOpenArmoury={() => {
+            setIsInArmoury(true);
+          }}
+          onOpenSettings={openSettings}
         />
-      ) : (
-        <Room
-          code={visit.code}
-          room={room}
-          onLeave={() => {
-            backToMenu(null);
+      )}
+      {visit === null && isInArmoury && (
+        <ArmouryScreen
+          onClose={() => {
+            setIsInArmoury(false);
           }}
         />
       )}
-    </GameScreen>
+      {isSetting && (
+        <SettingsDialog
+          settings={settings}
+          onChange={change}
+          onClose={() => {
+            setIsSetting(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -100,7 +154,7 @@ function roomFor(destination: Destination): Promise<string> | string {
     case DestinationKind.quickPlay:
       return quickPlay(destination.mode);
     case DestinationKind.newRoom:
-      return openRoom(destination.request);
+      return openRoom(Mode.battle);
     case DestinationKind.room:
       return destination.code;
   }

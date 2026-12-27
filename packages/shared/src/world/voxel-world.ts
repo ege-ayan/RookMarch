@@ -11,7 +11,9 @@ export type BlockBox = {
   to: readonly [x: number, y: number, z: number];
 };
 
-export type Block = { place: readonly [x: number, y: number, z: number]; material: Material };
+export type BlockPlace = readonly [x: number, y: number, z: number];
+
+export type Block = { place: BlockPlace; material: Material };
 
 /** So many blocks of a chunk in a row are of a material that they were not built of, after others that are. */
 export type Change = { skipped: number; length: number; material: Material };

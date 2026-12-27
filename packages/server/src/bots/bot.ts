@@ -8,6 +8,7 @@ import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { type Berth, isSameBerth, Seat } from "@rookmarch/shared/vehicles/seats";
@@ -18,6 +19,7 @@ import { Attention, middleOf, type Target } from "./attention.ts";
 import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
 import { chestOf, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
+import { between, SKILLS, type Skill } from "./skill.ts";
 import { TankDuty } from "./tank-duty.ts";
 import { Trigger } from "./trigger.ts";
 import { keysTowards, Walker } from "./walker.ts";
@@ -47,7 +49,6 @@ const ROCKET_METRES = 25;
 const ROCKET_RADIANS = 0.03;
 
 const THROW_METRES = { least: 11, most: 25 } as const;
-const THROW_CHANCE = 0.3;
 /** A box of ammunition is set down this far ahead. */
 const BOX_METRES = 1.2;
 /** A throw that has not worked out by then is let go anyway. */
@@ -93,9 +94,12 @@ type Keys = Partial<Omit<PlayerInput, "yaw" | "pitch">>;
 export class Bot {
   name: string;
   readonly fighter: Fighter;
+  /** What was asked for when it was put on its side. */
+  readonly plan: BotPlan;
   /** The vehicle or gun that it has been sent to. */
   post: Post | null = null;
   readonly #random: Random;
+  readonly #skill: Skill;
   readonly #aim: Aim;
   readonly #attention: Attention;
   readonly #trigger: Trigger;
@@ -117,15 +121,22 @@ export class Bot {
   #pursuit: { place: Position; until: number } | null = null;
   readonly #shakenHealth: number;
 
-  constructor(name: string, fighter: Fighter, random: Random) {
-    const skill = random();
+  constructor(name: string, fighter: Fighter, { plan, random }: { plan: BotPlan; random: Random }) {
+    const skill = SKILLS[plan.difficulty];
+    const talent = random();
     this.name = name;
     this.fighter = fighter;
+    this.plan = plan;
     this.#random = random;
-    this.#reactionTicks = 48 - skill * 22;
-    this.#aim = new Aim(fighter.look, 0.14 - skill * 0.065, random);
-    this.#attention = new Attention();
-    this.#trigger = new Trigger(random);
+    this.#skill = skill;
+    this.#reactionTicks = between(skill.reactionTicks, talent);
+    this.#aim = new Aim(
+      fighter.look,
+      { unsteadiness: between(skill.unsteadiness, talent), turning: skill.turning },
+      random,
+    );
+    this.#attention = new Attention(skill.sight);
+    this.#trigger = new Trigger(skill.pause, random);
     this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
   }
 
@@ -174,7 +185,7 @@ export class Bot {
     this.post = null;
     if (berth?.seat === Seat.driver) {
       const tank = scene.vehicles.tanks.find((pose) => pose.id === berth.tankId);
-      this.#driving ??= new TankDuty(this.#random);
+      this.#driving ??= new TankDuty(this.#reactionTicks, this.#random);
       return tank === undefined ? {} : this.#driving.serve(scene, { id, team }, tank, this.#aim);
     }
     if (berth?.seat !== Seat.gun) {
@@ -352,7 +363,7 @@ export class Bot {
   #considerThrow(before: Target | null, eyes: Position, tick: number): void {
     const { target } = this.#attention;
     const isLost = before?.isVisible === true && target?.isVisible === false;
-    if (!isLost || this.#thrownLeft !== Weapon.grenade || this.#random() > THROW_CHANCE) {
+    if (!isLost || this.#thrownLeft !== Weapon.grenade || this.#random() > this.#skill.throwChance) {
       return;
     }
     const metres = metresBetween(eyes, before.person.feet);

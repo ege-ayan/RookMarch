@@ -58,6 +58,6 @@ export function boardingHint(berth: Berth, { tanks, planes, guns }: VehiclePoses
   }
 }
 
-function gunName({ kind, make }: GunPose): string {
+export function gunName({ kind, make }: Pick<GunPose, "kind" | "make">): string {
   return GUNS[kind][make];
 }

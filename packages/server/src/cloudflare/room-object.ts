@@ -1,14 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 
-import { RoomAvailability, type RoomStatistics, RoomVisibility } from "@rookmarch/shared/lobby";
-import { MapId } from "@rookmarch/shared/maps/game-map";
-import { Mode, ROOM_FOR } from "@rookmarch/shared/rules";
+import { RoomAvailability, type RoomStatistics } from "@rookmarch/shared/lobby";
+import { type BotPlan, Difficulty, SIDES } from "@rookmarch/shared/room-plan";
+import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
-import { MatchRoom } from "../match/match-room.ts";
-import { mapsFor, NIGHT_MAPS } from "../match/rotation.ts";
+import { Room } from "../match/room.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
 import { arenaOf } from "./arenas.ts";
+import type { OpenRoom } from "./lobby-object.ts";
 import { lobbyStub } from "./stubs.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
@@ -19,17 +19,20 @@ const RECORD_KEY = "room";
 const roomRecord = z.object({
   code: z.string(),
   mode: z.enum(Mode).default(Mode.battle),
-  visibility: z.enum(RoomVisibility),
-  hasBots: z.boolean().default(true),
-  hasFriendlyFire: z.boolean().default(false),
-  map: z.enum(MapId).nullable().default(null),
+  /** Whether whoever opened it prepares its matches, or quick play sends people here. */
+  hasHost: z.boolean().default(false),
 });
 type RoomRecord = z.infer<typeof roomRecord>;
 
-/** Runs one room's match and closes the room once nobody is connected to it. */
+/** Quick play finds a full battle, whoever is there. */
+const REGULARS: readonly BotPlan[] = SIDES.flatMap((side) =>
+  Array.from({ length: TEAM_SIZE }, () => ({ side, kit: null, difficulty: Difficulty.regular })),
+);
+
+/** Runs one room and closes it once nobody is connected to it. */
 export class RoomObject extends DurableObject<Env> {
   /** Null until somebody comes. */
-  #match: MatchRoom | null = null;
+  #room: Room | null = null;
   // One stub for every report, as calls on the same stub arrive in order.
   readonly #lobby = lobbyStub(this.env);
   readonly #connections = new Set<WebSocketConnection>();
@@ -50,7 +53,9 @@ export class RoomObject extends DurableObject<Env> {
     if (record === null) {
       return RoomAvailability.missing;
     }
-    return this.#playerCount < ROOM_FOR[record.mode] ? RoomAvailability.open : RoomAvailability.full;
+    return this.#playerCount < ROOM_FOR[this.#room?.mode ?? record.mode]
+      ? RoomAvailability.open
+      : RoomAvailability.full;
   }
 
   statistics(): RoomStatistics {
@@ -85,18 +90,16 @@ export class RoomObject extends DurableObject<Env> {
     }
     // Deleted before anything else is awaited, so nobody can connect to a room that is closing.
     await this.ctx.storage.deleteAll();
-    if (record.visibility === RoomVisibility.public) {
-      await this.#lobby.forget(record.code);
-    }
+    await this.#lobby.forget(record.code);
   }
 
   get #playerCount(): number {
-    return this.#match?.playerCount ?? 0;
+    return this.#room?.playerCount ?? 0;
   }
 
   #serve(socket: WebSocket, record: RoomRecord): void {
-    this.#match ??= roomFor(record);
-    const match = this.#match;
+    this.#room ??= roomFor(record);
+    const room = this.#room;
     const connection = new WebSocketConnection(socket);
     socket.binaryType = "arraybuffer";
     socket.accept();
@@ -105,12 +108,12 @@ export class RoomObject extends DurableObject<Env> {
       // Text is no packet of ours; an empty one is refused as malformed.
       const packet = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array();
       this.#tracked(record, () => {
-        match.receive(connection, packet);
+        room.receive(connection, packet);
       });
     });
     const leave = (): void => {
       this.#tracked(record, () => {
-        match.leave(connection);
+        room.leave(connection);
       });
       if (this.#connections.delete(connection) && this.#connections.size === 0) {
         this.ctx.waitUntil(this.#closeLater());
@@ -120,20 +123,19 @@ export class RoomObject extends DurableObject<Env> {
     socket.addEventListener("error", leave);
   }
 
-  /** Runs a change to the match, then follows up if it changed how many players there are. */
+  /** Runs a change to the room, which lives while somebody is there, and tells quick play what it has to know. */
   #tracked(record: RoomRecord, change: () => void): void {
-    const before = this.#playerCount;
+    const before = this.#entry;
     change();
-    const after = this.#playerCount;
-    if (after === before) {
-      return;
-    }
-    if (after === 0) {
+    if (this.#playerCount === 0) {
       this.#stopLoop();
     } else {
       this.#startLoop();
     }
-    this.ctx.waitUntil(this.#report(record));
+    const after = this.#entry;
+    if (after?.players !== before?.players || after?.mode !== before?.mode) {
+      this.ctx.waitUntil(this.#report(record));
+    }
   }
 
   #startLoop(): void {
@@ -149,7 +151,7 @@ export class RoomObject extends DurableObject<Env> {
         const owed = schedule.take(Date.now());
         this.#awaitTick(schedule);
         for (let step = 0; step < owed; step += 1) {
-          this.#match?.step();
+          this.#room?.step();
         }
       },
       Math.ceil(schedule.untilNext(Date.now())),
@@ -169,10 +171,15 @@ export class RoomObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + EMPTY_ROOM_LIFETIME_MS);
   }
 
-  async #report({ code, mode, visibility }: RoomRecord): Promise<void> {
-    if (visibility === RoomVisibility.public) {
-      await this.#lobby.report(code, { mode, players: this.#playerCount });
-    }
+  /** What quick play has to know of this room, null while it sends nobody here. */
+  get #entry(): OpenRoom | null {
+    const room = this.#room;
+    return room?.isOpen === true ? { mode: room.mode, players: room.playerCount } : null;
+  }
+
+  async #report({ code }: RoomRecord): Promise<void> {
+    const entry = this.#entry;
+    await (entry === null ? this.#lobby.forget(code) : this.#lobby.report(code, entry));
   }
 
   async #record(): Promise<RoomRecord | null> {
@@ -180,13 +187,12 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-function roomFor({ mode, map, hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
-  return new MatchRoom({
-    mode,
-    maps: mode === Mode.night ? NIGHT_MAPS : mapsFor(map, Math.random),
+function roomFor({ mode, hasHost }: RoomRecord): Room {
+  return new Room({
+    hasHost,
+    settings: { mode, map: null, hasFriendlyFire: false, isOpen: false },
+    bots: hasHost ? [] : REGULARS,
     arenaOf,
-    hasBots,
-    hasFriendlyFire,
     random: Math.random,
   });
 }

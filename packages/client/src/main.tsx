@@ -1,6 +1,10 @@
 import "@fontsource/jersey-10/latin-400.css";
 import "@fontsource/jersey-10/latin-ext-400.css";
 import "./styles.css";
+import "./menu/menu.css";
+import "./play/class-stage.css";
+import "./room/room.css";
+import "./armoury/armoury.css";
 
 import { render } from "preact";
 

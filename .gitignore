@@ -7,3 +7,6 @@ playwright-report/
 .dev.vars*
 .DS_Store
 *.tsbuildinfo
+
+# Copies of the repository that helpers work in
+.claude/worktrees/

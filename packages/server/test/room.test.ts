@@ -20,7 +20,8 @@ import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
 import { Arena } from "../src/match/arena.ts";
-import { type Connection, MatchRoom } from "../src/match/match-room.ts";
+import type { Connection } from "../src/match/match.ts";
+import { Room } from "../src/match/room.ts";
 
 class RecordedConnection implements Connection {
   readonly received: ServerMessage[] = [];
@@ -43,20 +44,19 @@ function levelGround(): VoxelWorld {
   return world;
 }
 
-function openRoom(world = levelGround()): MatchRoom {
+function openRoom(world = levelGround()): Room {
   const arena = new Arena({ map, world });
-  return new MatchRoom({
-    mode: Mode.battle,
-    maps: [map.id],
+  return new Room({
+    hasHost: false,
+    settings: { mode: Mode.battle, map: map.id, hasFriendlyFire: false, isOpen: false },
+    bots: [],
     arenaOf: () => arena,
-    hasBots: false,
-    hasFriendlyFire: false,
     random: Math.random,
   });
 }
 
 /** Both teams start on a rise, from which they see each other over the tanks in between. */
-function openHillyRoom(): MatchRoom {
+function openHillyRoom(): Room {
   const hills = levelGround();
   for (const x of [420, 581]) {
     hills.fill({ from: [x, 28, 240], to: [x + 8, 35, 394] }, Material.soil);
@@ -64,10 +64,17 @@ function openHillyRoom(): MatchRoom {
   return openRoom(hills);
 }
 
+function worldOf({ match }: Room): VoxelWorld {
+  if (match === null) {
+    throw new Error("Nobody plays here.");
+  }
+  return match.world;
+}
+
 const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
 const walk: PlayerInput = { ...still, forward: 1 };
 
-function join(room: MatchRoom, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
+function join(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
   const connection = new RecordedConnection();
   room.receive(connection, encodeHello(name, kit));
   return connection;
@@ -86,7 +93,7 @@ function lastRoster({ received }: RecordedConnection): ServerMessage | undefined
 }
 
 /** Looks at the chest of the only other player and fires every half a second, for this many ticks. */
-function shootAt(room: MatchRoom, shooter: RecordedConnection, first: number, ticks: number): void {
+function shootAt(room: Room, shooter: RecordedConnection, first: number, ticks: number): void {
   for (let sequence = first; sequence < first + ticks; sequence += 1) {
     const { self, others, tick } = lastSnapshot(shooter);
     const [from, to] = [self.soldier.body.feet, others[0]?.feet ?? [0, 0, 0]];
@@ -98,12 +105,12 @@ function shootAt(room: MatchRoom, shooter: RecordedConnection, first: number, ti
   }
 }
 
-describe("a match room", () => {
+describe("a room of quick play", () => {
   it("welcomes a player and tells everyone who is there", () => {
     const room = openRoom();
     const first = join(room, "Ege");
     const second = join(room, "Ada");
-    expect(second.received[0]).toMatchObject({ type: ServerMessageType.welcome, playerId: 1, tick: 0 });
+    expect(second.received[1]).toMatchObject({ type: ServerMessageType.welcome, playerId: 1, tick: 0 });
     const everyone = {
       type: ServerMessageType.roster,
       players: [
@@ -125,14 +132,14 @@ describe("a match room", () => {
       room.step();
     }
     expect(first.received.some(({ type }) => type === ServerMessageType.burst)).toBe(true);
-    const [chunk = -1] = room.world.changedChunks;
-    const damage = { type: ServerMessageType.chunkChanges, chunk, changes: room.world.changesTo(chunk) };
+    const [chunk = -1] = worldOf(room).changedChunks;
+    const damage = { type: ServerMessageType.chunkChanges, chunk, changes: worldOf(room).changesTo(chunk) };
     const second = join(room, "Ada");
-    expect(second.received[1]).toEqual(damage);
+    expect(second.received[2]).toEqual(damage);
     expect(first.received).toContainEqual({
       type: ServerMessageType.chunkChecksum,
       chunk,
-      checksum: room.world.checksum(chunk),
+      checksum: worldOf(room).checksum(chunk),
     });
     room.receive(first, encodeChunkRequest(chunk));
     expect(first.received.at(-1)).toEqual(damage);
@@ -151,7 +158,7 @@ describe("a match room", () => {
     const first = join(room, "Ege");
     join(room, "Ada");
     room.leave(first);
-    expect(join(room, "Can").received[0]).toMatchObject({ playerId: 0 });
+    expect(join(room, "Can").received[1]).toMatchObject({ playerId: 0 });
     expect(room.playerCount).toBe(2);
   });
 

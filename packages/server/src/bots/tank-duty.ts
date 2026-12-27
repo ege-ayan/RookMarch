@@ -19,8 +19,8 @@ const SIGHT = { tank: 120, people: 75, planes: 230 } as const;
 /** Every so many ticks a driver looks for somebody to shoot at, and for the way. */
 const LOOK_TICKS = 12;
 const LEG_TICKS = 6;
-/** How long it takes them to fire at something new. */
-const REACTION_TICKS = 40;
+/** It takes them so much longer to fire at something new than on foot, as the gun has to be laid. */
+const LAYING_TICKS = 4;
 /** A shell is worth it within so many metres of a target, and a burst within so many radians of an aircraft. */
 const MISS_METRES = 1.1;
 const BURST_RADIANS = 0.05;
@@ -48,6 +48,7 @@ type Driver = { id: number; team: Team };
 
 /** A bot at the wheel of a tank. */
 export class TankDuty {
+  readonly #reactionTicks: number;
   readonly #random: Random;
   #prey: (Prey & { since: number }) | null = null;
   #goal: number | null = null;
@@ -60,7 +61,8 @@ export class TankDuty {
   /** Where it was a second ago, and whether it has tried to drive on ever since. */
   #from: { place: Position; tick: number } | null = null;
 
-  constructor(random: Random) {
+  constructor(reactionTicks: number, random: Random) {
+    this.#reactionTicks = reactionTicks;
     this.#random = random;
   }
 
@@ -103,7 +105,7 @@ export class TankDuty {
     const isAutomatic = ARSENAL[gun].isAutomatic;
     // Each shell takes a pull of its own.
     const isPulled = isAutomatic || scene.tick % 2 === 0;
-    return practice > REACTION_TICKS && miss < allowed && isClear && isPulled;
+    return practice > this.#reactionTicks + LAYING_TICKS && miss < allowed && isClear && isPulled;
   }
 
   #drive(scene: Scene, tank: TankPose): Keys {

@@ -6,6 +6,7 @@ import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readChunkNumber } from "./chunk-changes.ts";
 import { readAngle, readMember, readMoment, writeAngle, writeMoment } from "./quantities.ts";
+import { MOST_ORDER_BYTES, type RoomOrder, readOrder, writeOrder } from "./room-messages.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
 
 export const ClientMessageType = {
@@ -18,6 +19,7 @@ export const ClientMessageType = {
   loadout: 6,
   arrival: 7,
   purchase: 8,
+  order: 9,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -33,7 +35,8 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.loadout; kit: Kit }
   /** The player wants to come back in this vehicle, once. */
   | { type: typeof ClientMessageType.arrival; arrival: Arrival }
-  | ({ type: typeof ClientMessageType.purchase } & Purchase);
+  | ({ type: typeof ClientMessageType.purchase } & Purchase)
+  | ({ type: typeof ClientMessageType.order } & RoomOrder);
 
 /** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
 export type Purchase = { store: number; offer: number };
@@ -103,6 +106,12 @@ export function encodePurchase({ store, offer }: Purchase): Uint8Array<ArrayBuff
   return new ByteWriter(3).uint8(ClientMessageType.purchase).uint8(store).uint8(offer).finish();
 }
 
+export function encodeOrder(order: RoomOrder): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(MOST_ORDER_BYTES).uint8(ClientMessageType.order);
+  writeOrder(writer, order);
+  return writer.finish();
+}
+
 export function encodeChunkRequest(chunk: number): Uint8Array<ArrayBuffer> {
   return new ByteWriter(3).uint8(ClientMessageType.chunkRequest).uint16(chunk).finish();
 }
@@ -156,6 +165,11 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const [store, offer] = [reader.uint8(), reader.uint8()];
       reader.end();
       return { type, store, offer };
+    }
+    case ClientMessageType.order: {
+      const order = readOrder(reader);
+      reader.end();
+      return { type, ...order };
     }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);

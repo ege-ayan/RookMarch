@@ -9,12 +9,14 @@ import {
   encodeCommands,
   encodeHello,
   encodeLoadout,
+  encodeOrder,
   encodePing,
   encodePurchase,
   type PlayedCommands,
   type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
+import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import {
   type BurstNews,
   type ChunkChecksum,
@@ -39,6 +41,9 @@ import { deliveredOver, type NetworkConditions } from "../network/simulated-netw
 const PING_INTERVAL_MS = 1000;
 
 export type RoomEvents = {
+  /** Comes first, and whenever something about the room changes. */
+  planChanged: (plan: PlanNews) => void;
+  /** The player is in a match from now on. */
   welcomed: (welcome: Welcome) => void;
   rosterChanged: (players: RosterEntry[]) => void;
   snapshotArrived: (snapshot: Snapshot) => void;
@@ -149,6 +154,10 @@ export class RoomConnection {
     this.#send(encodeArrival(arrival));
   }
 
+  order(order: RoomOrder): void {
+    this.#send(encodeOrder(order));
+  }
+
   buy(purchase: Purchase): void {
     this.#send(encodePurchase(purchase));
   }
@@ -171,6 +180,9 @@ export class RoomConnection {
 
   #receive(message: ServerMessage): void {
     switch (message.type) {
+      case ServerMessageType.plan:
+        this.#events.planChanged(message);
+        break;
       case ServerMessageType.welcome:
         this.#events.welcomed(message);
         break;

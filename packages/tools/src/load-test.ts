@@ -1,4 +1,4 @@
-import { type RoomStatistics, RoomVisibility, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
+import { type RoomStatistics, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
 import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 
 import { FakePlayer } from "./fake-player.ts";
@@ -15,8 +15,11 @@ await measure(origin, Number(seconds), Number(players));
 /** Lets fake players, and bots in the places they leave free, play in a private room for a while and prints how well the server kept up. */
 async function measure(server: string, duration: number, playerCount: number): Promise<void> {
   const code = await openRoom(server);
-  const seeds = Array.from({ length: playerCount }, (_, index) => index);
-  const fakes = await Promise.all(seeds.map((seed) => FakePlayer.join(server, code, seed)));
+  // Whoever comes first prepares the match.
+  const host = await FakePlayer.join(server, code, 0);
+  const guests = Array.from({ length: playerCount - 1 }, (_, index) => FakePlayer.join(server, code, index + 1));
+  const fakes = [host, ...(await Promise.all(guests))];
+  host.startMatch();
   await passed(WARM_UP_SECONDS);
   for (const fake of fakes) {
     fake.forget();
@@ -57,13 +60,7 @@ async function openRoom(server: string): Promise<string> {
   const response = await fetch(`${server}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      mode: Mode.battle,
-      visibility: RoomVisibility.private,
-      hasBots: true,
-      hasFriendlyFire: false,
-      map: null,
-    }),
+    body: JSON.stringify({ mode: Mode.battle }),
   });
   return roomTicket.parse(await response.json()).code;
 }

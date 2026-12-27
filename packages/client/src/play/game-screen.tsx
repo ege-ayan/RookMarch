@@ -1,39 +1,47 @@
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
+import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { Standings } from "@rookmarch/shared/standings";
-import { Team } from "@rookmarch/shared/team";
-import type { ComponentChildren, JSX } from "preact";
+import type { JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
 import { Hud } from "../hud/hud.tsx";
 import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
-import { loadSettings, type Settings, saveSettings } from "../settings.ts";
+import { RoomScreen } from "../room/room-screen.tsx";
+import type { Settings } from "../settings/settings.ts";
 import { Game, type GameReport, type GameSurface } from "./game.ts";
-import { KitPicker } from "./kit-picker.tsx";
 import type { RoomState, Visit } from "./match.ts";
-import { SettingsForm } from "./settings-form.tsx";
+import { Meters } from "./meters.tsx";
 
 const STATISTICS_KEY = "F3";
 
 type GameScreenProps = {
   /** The room to play in, or null for only a view of the map. */
   visit: Visit | null;
-  onRoomChange: (room: RoomState) => void;
+  settings: Settings;
+  onSettingsChange: (settings: Settings) => void;
+  onOpenSettings: () => void;
+  onLeave: () => void;
   /** The connection to the room was lost or refused. */
   onClosed: (closeCode: number) => void;
-  /** Shown over the map whenever the mouse is free. */
-  children: ComponentChildren;
 };
 
-/** The map with everything drawn over it. */
-export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScreenProps): JSX.Element {
+/** The map with everything drawn over it that belongs to a room. */
+export function GameScreen(props: GameScreenProps): JSX.Element {
+  const { visit, settings, onSettingsChange, onClosed } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const nameTags = useRef<HTMLDivElement>(null);
   const crosshair = useRef<HTMLDivElement>(null);
   const gunMark = useRef<HTMLDivElement>(null);
   const bombMark = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
+  const firstSettings = useRef(settings);
+  // The game lasts longer than any of these.
+  const whenClosed = useRef(onClosed);
+  whenClosed.current = onClosed;
+  /** Whoever starts a match goes right into it. */
+  const isEager = useRef(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [report, setReport] = useState<GameReport | null>(null);
@@ -41,7 +49,6 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
   const [news, tellNews] = useHudNews();
   const [room, setRoom] = useState<RoomState | null>(null);
   const [standings, setStandings] = useState<Standings | null>(null);
-  const [settings, setSettings] = useState(loadSettings);
   const showsStatistics = useToggle(STATISTICS_KEY);
 
   useEffect(() => {
@@ -55,25 +62,24 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     if (surface === null) {
       return;
     }
-    const running = new Game(surface, loadSettings(), {
+    const running = new Game(surface, firstSettings.current, {
       lockChanged: setIsLocked,
       loadedChanged: setIsLoaded,
       reported: setReport,
-      roomChanged: (changed) => {
-        setRoom(changed);
-        onRoomChange(changed);
-      },
+      roomChanged: setRoom,
       hudChanged: setHud,
       newsArrived: tellNews,
       standingsChanged: setStandings,
-      closed: onClosed,
+      closed: (closeCode) => {
+        whenClosed.current(closeCode);
+      },
     });
     game.current = running;
     return () => {
       running.dispose();
       game.current = null;
     };
-  }, [onRoomChange, onClosed, tellNews]);
+  }, [tellNews]);
 
   useEffect(() => {
     if (visit === null) {
@@ -82,16 +88,30 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
     game.current?.enter(visit);
     return () => {
       game.current?.leave();
+      setRoom(null);
     };
   }, [visit]);
 
-  const change = useCallback((changed: Settings) => {
-    setSettings(changed);
-    saveSettings(changed);
-    game.current?.apply(changed);
+  useEffect(() => {
+    game.current?.apply(settings);
+  }, [settings]);
+
+  const lineup = room?.lineup ?? null;
+  const isReady = isLoaded && lineup !== null;
+  useEffect(() => {
+    if (isReady && isEager.current) {
+      isEager.current = false;
+      game.current?.takeControl().catch((error: unknown) => {
+        // The click is too long ago. There is a button for another one.
+        console.warn(error);
+      });
+    }
+  }, [isReady]);
+
+  const order = useCallback((wanted: RoomOrder) => {
+    game.current?.order(wanted);
   }, []);
 
-  const self = room?.players.find(({ id }) => id === room.playerId);
   return (
     <>
       <canvas ref={canvas} class="arena" />
@@ -99,37 +119,44 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       <div ref={crosshair} class="crosshair" hidden />
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
-      {isLocked && hud !== null && room !== null && (
+      {isLocked && hud !== null && lineup !== null && (
         <Hud
           state={hud}
           news={news}
-          teams={teamsOf(mapOf(room.map))}
-          players={room.players}
-          playerId={room.playerId}
+          teams={teamsOf(mapOf(lineup.map))}
+          players={lineup.players}
+          playerId={lineup.playerId}
           standings={standings}
         />
       )}
+      {isLocked && !showsStatistics && (
+        <Meters
+          framesPerSecond={settings.showsFrameRate ? (report?.framesPerSecond ?? null) : null}
+          ping={settings.showsPing ? (room?.latency ?? null) : null}
+        />
+      )}
       {showsStatistics && report !== null && <Statistics report={report} />}
-      {!isLocked && children}
-      {visit !== null && !isLocked && (
-        <section class="panel pause">
-          <PlayButton
-            isLoaded={isLoaded}
-            onPlay={async () => {
-              await game.current?.takeControl();
-            }}
-          />
-          <KitPicker
-            team={self?.team ?? Team.allies}
-            wanted={settings.kit}
-            granted={self?.kit ?? null}
-            onChange={(kit) => {
-              change({ ...settings, kit });
-            }}
-          />
-          <SettingsForm settings={settings} onChange={change} />
-          <Keys />
-        </section>
+      {visit !== null && room === null && <p class="panel joining">Joining {visit.code}…</p>}
+      {visit !== null && room !== null && !isLocked && (
+        <RoomScreen
+          code={visit.code}
+          room={room}
+          settings={settings}
+          isLoaded={isLoaded}
+          order={order}
+          onKitChange={(kit) => {
+            onSettingsChange({ ...settings, kit });
+          }}
+          onPlay={async () => {
+            await game.current?.takeControl();
+          }}
+          onStart={() => {
+            isEager.current = true;
+            order({ order: OrderType.start });
+          }}
+          onOpenSettings={props.onOpenSettings}
+          onLeave={props.onLeave}
+        />
       )}
     </>
   );
@@ -142,74 +169,6 @@ function surfaceOf({ canvas, nameTags, crosshair, gunMark, bombMark }: Unmounted
   return canvas === null || nameTags === null || crosshair === null || gunMark === null || bombMark === null
     ? null
     : { canvas, nameTags, crosshair, gunMark, bombMark };
-}
-
-function PlayButton({ isLoaded, onPlay }: { isLoaded: boolean; onPlay: () => Promise<void> }): JSX.Element {
-  const [isRefused, setIsRefused] = useState(false);
-  const play = async (): Promise<void> => {
-    try {
-      await onPlay();
-    } catch (error) {
-      // Chrome refuses for about a second after Escape was pressed.
-      console.warn(error);
-      setIsRefused(true);
-    }
-  };
-  return (
-    <>
-      <button
-        type="button"
-        class="primary"
-        disabled={!isLoaded}
-        onClick={() => {
-          setIsRefused(false);
-          void play();
-        }}
-      >
-        {isLoaded ? "Play" : "Loading map"}
-      </button>
-      {isRefused && (
-        <p role="alert" class="notice">
-          The browser is not ready yet. Try again.
-        </p>
-      )}
-    </>
-  );
-}
-
-function Keys(): JSX.Element {
-  return (
-    <dl class="keys">
-      <dt>W A S D</dt>
-      <dd>Move, drive, or fly faster and slower</dd>
-      <dt>Shift</dt>
-      <dd>Sprint. Nobody can fire on the run</dd>
-      <dt>Space</dt>
-      <dd>Jump, or drop a bomb</dd>
-      <dt>C</dt>
-      <dd>Crouch</dd>
-      <dt>Left click</dt>
-      <dd>Fire</dd>
-      <dt>Right click</dt>
-      <dd>Aim</dd>
-      <dt>R</dt>
-      <dd>Reload</dd>
-      <dt>G</dt>
-      <dd>Ready a grenade, smoke or ammo box, let go to throw</dd>
-      <dt>F</dt>
-      <dd>Put up sandbags</dd>
-      <dt>1 2</dt>
-      <dd>Your two weapons, or seats</dd>
-      <dt>E</dt>
-      <dd>Get in or out, or bail out</dd>
-      <dt>Tab</dt>
-      <dd>Scoreboard</dd>
-      <dt>Esc</dt>
-      <dd>Free the mouse</dd>
-      <dt>F3</dt>
-      <dd>Statistics</dd>
-    </dl>
-  );
 }
 
 function Statistics({ report }: { report: GameReport }): JSX.Element {

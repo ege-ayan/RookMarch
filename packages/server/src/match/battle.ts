@@ -190,6 +190,16 @@ export class Battle {
     this.#scoreboard.remove(fighter.id);
   }
 
+  /** Lets somebody go on for another team, from its base and with the next life. */
+  transfer(fighter: Fighter, team: Team): void {
+    this.#vehicles.leave(fighter);
+    fighter.team = team;
+    fighter.arrival = null;
+    if (fighter.isAlive) {
+      fighter.suffer(FULL_HEALTH);
+    }
+  }
+
   /** Begins the next match at once. */
   restart(): void {
     const [formerWest] = teamsOf(this.#stage.map);

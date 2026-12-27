@@ -1,0 +1,189 @@
+import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { gearOf, type Outfit } from "@rookmarch/shared/combat/kits";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import { ZOMBIE_TRAITS, ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import type { Team } from "@rookmarch/shared/team";
+import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { parkedPlane } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_TRAITS, type PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
+import { parkedTank } from "@rookmarch/shared/vehicles/tank";
+import { TANK_TRAITS, type TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { Group, type Object3D } from "three";
+
+import type { Haze } from "../scene/finish.ts";
+import { GunsView } from "../scene/guns/guns-view.ts";
+import { PlanesView } from "../scene/planes/planes-view.ts";
+import { SoldiersView } from "../scene/soldiers/soldiers-view.ts";
+import { ModelShelf } from "../scene/solid/model-shelf.ts";
+import { solidMaterial } from "../scene/solid/solid-material.ts";
+import { TanksView } from "../scene/tanks/tanks-view.ts";
+import { WEAPON_MODELS, WEAPON_VOXEL_METRES } from "../scene/weapons/weapon-models.ts";
+import { ZombiesView } from "../scene/zombies/zombies-view.ts";
+
+/**
+ * What a camera has to keep in the picture: a ball around the middle of an exhibit, in metres. `floor` is
+ * the radius of what it stands on, 0 for whatever hangs in the air.
+ */
+export type Framing = { middle: Position; radius: number; floor: number };
+
+/** Puts exhibits of one type on the stage. */
+export type StageHand<Shown> = {
+  readonly group: Object3D;
+  /** Called for every frame, `seconds` after the last one and `age` after the first. */
+  show: (shown: Shown, seconds: number, age: number) => Framing;
+  dispose: () => void;
+};
+
+const HERE: Position = [0, 0, 0];
+const WALK_RADIANS_PER_SECOND = 3.4;
+
+const GUN_RADIUS: Readonly<Record<GunKind, number>> = {
+  [GunKind.flak]: 2.1,
+  [GunKind.machineGun]: 1.15,
+  [GunKind.heavy]: 3.3,
+};
+
+const SOLDIER_METRES = 1.85;
+
+export function soldierHand(haze: Haze): StageHand<Outfit> {
+  const view = new SoldiersView(haze);
+  return {
+    group: view.group,
+    show: (outfit, seconds) => {
+      const weapon = gearOf(outfit).first;
+      const flags = { isCrouched: false, isAiming: false, isAlive: true, isParachuting: false, isMarked: false };
+      const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, isDown: false, ...flags };
+      view.show([{ pose, team: outfit.team, weapon }], seconds);
+      return { middle: [0, 0.98, 0], radius: 1.12, floor: 0.6 };
+    },
+    dispose: () => {
+      view.dispose();
+    },
+  };
+}
+
+export function weaponHand(haze: Haze): StageHand<HandWeapon> {
+  const group = new Group();
+  const material = solidMaterial(haze);
+  const shelf = new ModelShelf(group, material);
+  group.scale.setScalar(WEAPON_VOXEL_METRES);
+  return {
+    group,
+    show: (weapon) => {
+      const model = WEAPON_MODELS[weapon];
+      shelf.show(String(weapon), () => model);
+      const [x, y, z] = ([0, 1, 2] as const).map((axis) => {
+        const least = Math.min(...model.map(({ from }) => from[axis])) * WEAPON_VOXEL_METRES;
+        const most = Math.max(...model.map(({ to }) => to[axis])) * WEAPON_VOXEL_METRES;
+        return { middle: (least + most) / 2, half: (most - least) / 2 };
+      });
+      const middle: Position = [x?.middle ?? 0, y?.middle ?? 0, z?.middle ?? 0];
+      return { middle, radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * 1.05, floor: 0 };
+    },
+    dispose: () => {
+      shelf.dispose();
+      material.dispose();
+    },
+  };
+}
+
+export function tankHand(haze: Haze): StageHand<{ kind: TankKind; make: Team }> {
+  const view = new TanksView(haze);
+  return {
+    group: view.group,
+    show: ({ kind, make }, seconds, age) => {
+      const parked = parkedTank(HERE, 0, kind);
+      const crew = { team: make, driverId: null, gunnerId: null, isFused: false };
+      const turretYaw = Math.sin(age * 0.5) * 0.5;
+      const pose = { ...parked, ...crew, id: 0, make, turretYaw, health: TANK_TRAITS[kind].health };
+      view.show([{ pose, gunner: null }], seconds);
+      return { middle: [0, 1.25, -0.4], radius: 3.9, floor: 3.7 };
+    },
+    dispose: () => {
+      view.dispose();
+    },
+  };
+}
+
+/** Aircraft fly, or their propellers would stand still. */
+export function planeHand(haze: Haze): StageHand<{ kind: PlaneKind; make: Team }> {
+  const view = new PlanesView(haze);
+  return {
+    group: view.group,
+    show: ({ kind, make }, seconds, age) => {
+      const { yaw } = parkedPlane(HERE, 0, kind);
+      const attitude = { yaw, pitch: Math.sin(age * 0.7) * 0.04, roll: Math.sin(age * 0.45) * 0.12 };
+      const crew = { team: make, pilotId: 0, isParked: false };
+      view.show([{ id: 0, kind, make, place: HERE, ...attitude, ...crew, health: PLANE_TRAITS[kind].health }], seconds);
+      return { middle: [0, 0.3, 0], radius: 5.6, floor: 0 };
+    },
+    dispose: () => {
+      view.dispose();
+    },
+  };
+}
+
+export function gunHand(haze: Haze): StageHand<{ kind: GunKind; make: Team }> {
+  const view = new GunsView(haze);
+  return {
+    group: view.group,
+    show: ({ kind, make }) => {
+      // Each kind has a number of its own, or it would point where the last one did.
+      view.show([{ pose: { id: kind, kind, make, place: HERE, yaw: 0, gunnerId: null }, gunner: null }]);
+      const radius = GUN_RADIUS[kind];
+      return { middle: [0, radius * 0.55, 0], radius, floor: radius * 0.9 };
+    },
+    dispose: () => {
+      view.dispose();
+    },
+  };
+}
+
+export function zombieHand(haze: Haze): StageHand<ZombieKind> {
+  const view = new ZombiesView(haze);
+  const body = { hasHead: true, hasLeftArm: true, hasRightArm: true, hasLegs: true };
+  return {
+    group: view.group,
+    show: (kind, _seconds, age) => {
+      const stride = age * WALK_RADIANS_PER_SECOND;
+      const gait = { action: ZombieAction.walk, age, stride, effort: 0.35, fall: 0, luck: 0.3, isArmoured: true };
+      view.show([{ stance: { feet: HERE, yaw: 0, kind, ...gait }, body, hasHelmet: true }], []);
+      const height = ZOMBIE_TRAITS[kind].size * SOLDIER_METRES;
+      return { middle: [0, height / 2, 0], radius: height * 0.62, floor: height * 0.4 };
+    },
+    dispose: () => {
+      view.dispose();
+    },
+  };
+}
+
+/** A stage hand who is called only when there is something to show. */
+export class OnCall<Shown> {
+  readonly #call: () => StageHand<Shown>;
+  readonly #stage: Object3D;
+  #hand: StageHand<Shown> | null = null;
+
+  constructor(stage: Object3D, call: () => StageHand<Shown>) {
+    this.#stage = stage;
+    this.#call = call;
+  }
+
+  show(shown: Shown, seconds: number, age: number): Framing {
+    if (this.#hand === null) {
+      this.#hand = this.#call();
+      this.#stage.add(this.#hand.group);
+    }
+    this.#hand.group.visible = true;
+    return this.#hand.show(shown, seconds, age);
+  }
+
+  hide(): void {
+    if (this.#hand !== null) {
+      this.#hand.group.visible = false;
+    }
+  }
+
+  dispose(): void {
+    this.#hand?.dispose();
+  }
+}

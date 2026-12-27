@@ -19,12 +19,14 @@ import {
   encodeCommands,
   encodeHello,
   encodeLoadout,
+  encodeOrder,
   encodePing,
   encodePurchase,
 } from "../src/protocol/client-message.ts";
 import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
 import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
 import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
+import { OrderType, type PlanNews, type RoomOrder } from "../src/protocol/room-messages.ts";
 import {
   decodeServerMessage,
   encodeBlocks,
@@ -38,6 +40,7 @@ import {
   encodeKill,
   encodeNextMap,
   encodeNight,
+  encodePlan,
   encodePong,
   encodeRestart,
   encodeRoster,
@@ -52,6 +55,7 @@ import {
   ServerMessageType,
 } from "../src/protocol/server-message.ts";
 import { PROTOCOL_VERSION } from "../src/protocol/version.ts";
+import { Difficulty, Side } from "../src/room-plan.ts";
 import { Mode } from "../src/rules.ts";
 import { leaderOf } from "../src/standings.ts";
 import { Team } from "../src/team.ts";
@@ -93,6 +97,21 @@ const roster = [
   { id: 0, name: "Şükrü", team: Team.allies, kit: Kit.sniper, isBot: false },
   { id: 23, name: "🎖️ Ace", team: Team.axis, kit: Kit.support, isBot: true },
 ];
+
+const settings = { mode: Mode.battle, map: MapId.redFoundry, hasFriendlyFire: true, isOpen: false };
+const bot = { side: Side.east, kit: null, difficulty: Difficulty.ace };
+const plan: PlanNews = {
+  selfId: 0,
+  hostId: 0,
+  isPlaying: false,
+  settings,
+  firstMap: MapId.redFoundry,
+  members: [
+    { id: 0, side: Side.west, kit: Kit.sniper, name: "Şükrü", difficulty: null },
+    { id: 7, ...bot, name: null },
+    { id: 8, ...bot, kit: Kit.support, difficulty: Difficulty.recruit, name: null },
+  ],
+};
 
 const input: PlayerInput = {
   forward: -1,
@@ -188,6 +207,25 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodeWelcome(welcome))).toEqual({ type: ServerMessageType.welcome, ...welcome });
     expect(decodeServerMessage(encodeRoster(roster))).toEqual({ type: ServerMessageType.roster, players: roster });
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
+  });
+
+  it("about what people plan in a room", () => {
+    const type = ServerMessageType.plan;
+    for (const news of [plan, { ...plan, hostId: null, settings: { ...settings, mode: Mode.night, map: null } }]) {
+      expect(decodeServerMessage(encodePlan(news))).toEqual({ type, ...news });
+    }
+    const orders: RoomOrder[] = [
+      { order: OrderType.settle, settings },
+      { order: OrderType.addBot, bot },
+      { order: OrderType.changeBot, id: 7, bot: { ...bot, kit: Kit.support } },
+      { order: OrderType.remove, id: 7 },
+      { order: OrderType.move, side: Side.east },
+      { order: OrderType.start },
+      { order: OrderType.gather },
+    ];
+    for (const order of orders) {
+      expect(decodeClientMessage(encodeOrder(order))).toEqual({ type: ClientMessageType.order, ...order });
+    }
   });
 
   it("about how the match stands", () => {
@@ -429,15 +467,17 @@ describe("packets that are not of this protocol", () => {
     for (const packet of [
       encodeHello("Ege", Kit.rifleman),
       encodePing(1),
+      encodeOrder({ order: OrderType.settle, settings }),
       encodeCommands({ seenTick: 1, commands: [{ sequence: 1, input }] }),
     ]) {
       for (let length = 0; length < packet.length; length += 1) {
         expect(() => decodeClientMessage(packet.subarray(0, length))).toThrow(MalformedPacketError);
       }
     }
-    const packet = encodeRoster(roster);
-    for (let length = 0; length < packet.length; length += 1) {
-      expect(() => decodeServerMessage(packet.subarray(0, length))).toThrow(MalformedPacketError);
+    for (const packet of [encodeRoster(roster), encodePlan(plan)]) {
+      for (let length = 0; length < packet.length; length += 1) {
+        expect(() => decodeServerMessage(packet.subarray(0, length))).toThrow(MalformedPacketError);
+      }
     }
   });
 

@@ -1,8 +1,10 @@
 import { KITS, Kit } from "@rookmarch/shared/combat/kits";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
-import { encodeCommands, encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
+import { encodeCommands, encodeHello, encodeOrder, encodePing } from "@rookmarch/shared/protocol/client-message";
+import { OrderType } from "@rookmarch/shared/protocol/room-messages";
 import { decodeServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
-import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { Difficulty, SIDES } from "@rookmarch/shared/room-plan";
+import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 
 const PING_INTERVAL_MS = 500;
@@ -55,6 +57,17 @@ export class FakePlayer {
     });
   }
 
+  /** Lets bots take every free place, then begins. Only a host is obeyed. */
+  startMatch(): void {
+    for (const side of SIDES) {
+      const order = { order: OrderType.addBot, bot: { side, kit: null, difficulty: Difficulty.regular } };
+      for (let place = 0; place < TEAM_SIZE; place += 1) {
+        this.#socket.send(encodeOrder(order));
+      }
+    }
+    this.#socket.send(encodeOrder({ order: OrderType.start }));
+  }
+
   /** Starts the measurements over. */
   forget(): void {
     this.roundTrips = [];
@@ -74,9 +87,11 @@ export class FakePlayer {
     this.bytesReceived += packet.byteLength;
     const message = decodeServerMessage(packet);
     switch (message.type) {
+      case ServerMessageType.plan:
+        return true;
       case ServerMessageType.welcome:
         this.#start(now);
-        return true;
+        return false;
       case ServerMessageType.pong:
         this.roundTrips.push(now - message.sentAt);
         return false;

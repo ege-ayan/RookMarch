@@ -9,6 +9,7 @@ import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
+import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookmarch/shared/protocol/server-message";
 import { type Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
@@ -30,13 +31,20 @@ import type { Scenery } from "./scenery.ts";
 /** A room and the name to play under in it. */
 export type Visit = { code: string; name: string };
 
-/** What a player inside a room knows of it. */
-export type RoomState = {
+/** Who takes part in a match, and where. */
+export type Lineup = {
   mode: Mode;
-  /** Where the match takes place, which also tells who fights whom. */
+  /** Where it takes place, which also tells who fights whom. */
   map: MapId;
   playerId: number;
   players: readonly RosterEntry[];
+};
+
+/** What a player inside a room knows of it. */
+export type RoomState = {
+  plan: PlanNews;
+  /** Null until the host starts a match, or while it is still on its way. */
+  lineup: Lineup | null;
   /** Milliseconds to the server and back, null until measured. */
   latency: number | null;
 };
@@ -45,6 +53,8 @@ export type MatchEvents = {
   roomChanged: (room: RoomState) => void;
   /** The match that begins now, or has begun already, is on this map. */
   mapEntered: (map: MapId) => void;
+  /** The host has ended the match, or none has begun yet. */
+  gathered: () => void;
   nextMapKnown: (map: MapId) => void;
   /** This computer's player starts or comes back, looking towards `yaw`. */
   spawned: (yaw: number) => void;
@@ -78,7 +88,7 @@ export type Condition = { health: number; respawnTicks: number; sandbags: number
 export class Match {
   readonly #connection: RoomConnection;
   readonly #events: MatchEvents;
-  readonly #others = new Others();
+  #others = new Others();
   readonly #horde = new HordePlayback();
   #night: NightState | null = null;
   #player: LocalPlayer | null = null;
@@ -107,15 +117,23 @@ export class Match {
       },
     });
     this.#connection = new RoomConnection(code, { name, kit }, conditions, {
+      planChanged: (plan) => {
+        if (!plan.isPlaying) {
+          this.#gather(plan.firstMap);
+        }
+        const { lineup, latency } = this.#room ?? { lineup: null, latency: null };
+        this.#show({ plan, lineup: plan.isPlaying ? lineup : null, latency });
+      },
       welcomed: ({ mode, map, playerId, outfit, feet, yaw }) => {
+        this.#others = new Others();
         events.mapEntered(map);
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, playerId, { feet, outfit });
         events.spawned(yaw);
-        this.#show({ mode, map, playerId, players: [], latency: null });
+        this.#update({ lineup: { mode, map, playerId, players: [] } });
       },
       rosterChanged: (players) => {
-        this.#update({ players });
+        this.#line({ players });
       },
       latencyMeasured: (latency) => {
         this.#update({ latency });
@@ -171,7 +189,7 @@ export class Match {
         this.#horde.forget();
         events.mapEntered(map);
         this.#ruins.rebuild();
-        this.#update({ map });
+        this.#line({ map });
         // What was still to be shown belongs to the last match.
         this.#comingShots = [];
         this.#comingEndings = [];
@@ -194,9 +212,9 @@ export class Match {
     return this.#condition;
   }
 
-  /** Null until the room has let the player in. */
-  get room(): RoomState | null {
-    return this.#room;
+  /** By which the others know the player in this match, null outside of one. */
+  get playerId(): number | null {
+    return this.#room?.lineup?.playerId ?? null;
   }
 
   /** How the night stands, null in a match between two teams. */
@@ -211,12 +229,12 @@ export class Match {
 
   /** Everyone in the room by their ids. */
   get roster(): ReadonlyMap<number, RosterEntry> {
-    return new Map(this.#room?.players.map((entry) => [entry.id, entry]));
+    return new Map(this.#room?.lineup?.players.map((entry) => [entry.id, entry]));
   }
 
   /** The side that the player is on. */
   get team(): Team {
-    return this.roster.get(this.#room?.playerId ?? -1)?.team ?? Team.allies;
+    return this.roster.get(this.playerId ?? -1)?.team ?? Team.allies;
   }
 
   /** Seconds until the match ends, or until the next one once it is over. Null before the first word of it. */
@@ -249,7 +267,7 @@ export class Match {
       this.#connection.play({ seenTick: shownTick, commands });
     }
     for (const bullets of shots) {
-      this.#events.fired(this.#room?.playerId ?? 0, bullets);
+      this.#events.fired(this.playerId ?? 0, bullets);
     }
     return commands.length > 0;
   }
@@ -307,13 +325,33 @@ export class Match {
     this.#connection.book(arrival);
   }
 
+  /** Asks for a change to the room, which comes as a new plan. */
+  order(order: RoomOrder): void {
+    this.#connection.order(order);
+  }
+
   leave(): void {
     this.#connection.leave();
   }
 
+  /** Forgets the last match and shows where the next one will be. */
+  #gather(map: MapId): void {
+    this.#ruins.rebuild();
+    this.#player = null;
+    this.#night = null;
+    this.#standings = null;
+    this.#vehicles = NO_VEHICLES;
+    this.#others = new Others();
+    this.#horde.forget();
+    this.#comingShots = [];
+    this.#comingEndings = [];
+    this.#events.gathered();
+    this.#events.mapEntered(map);
+  }
+
   /** What the player fired is shown in the present already, unlike the shots of others. */
   #end(ending: Ending & { tick: number }): void {
-    if (ending.shooterId === this.#room?.playerId) {
+    if (ending.shooterId === this.playerId) {
       this.#events.burst(ending);
     } else {
       this.#comingEndings.push(ending);
@@ -326,7 +364,14 @@ export class Match {
     return ride?.seat === Seat.gunner ? (this.shownAt(now).tanks.find(({ id }) => id === ride.tankId) ?? null) : null;
   }
 
-  /** The server says nothing about the room before its welcome. */
+  #line(change: Partial<Lineup>): void {
+    const lineup = this.#room?.lineup ?? null;
+    if (lineup !== null) {
+      this.#update({ lineup: { ...lineup, ...change } });
+    }
+  }
+
+  /** The server says nothing about the room before its plan. */
   #update(change: Partial<RoomState>): void {
     if (this.#room !== null) {
       this.#show({ ...this.#room, ...change });

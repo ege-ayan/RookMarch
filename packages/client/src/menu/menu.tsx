@@ -1,32 +1,41 @@
-import { type OpenRoomRequest, RoomVisibility } from "@rookmarch/shared/lobby";
-import type { MapId } from "@rookmarch/shared/maps/game-map";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
 import { Mode } from "@rookmarch/shared/rules";
+import { TEAMS, Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
+import { ClassStage } from "../play/class-stage.tsx";
 import { rememberedName, rememberName } from "../remembered-name.ts";
+import type { Settings } from "../settings/settings.ts";
 
 export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", room: "room" } as const;
 
 export type Destination =
   | { kind: typeof DestinationKind.quickPlay; mode: Mode }
-  | { kind: typeof DestinationKind.newRoom; request: OpenRoomRequest }
+  | { kind: typeof DestinationKind.newRoom }
   | { kind: typeof DestinationKind.room; code: string };
+
+const WEBSITE = "https://rookmarch.party";
 
 type MenuProps = {
   /** The room of the invite link this page was opened with. */
   invitedTo: string | null;
   notice: string | null;
   busy: boolean;
+  settings: Settings;
+  onSettingsChange: (settings: Settings) => void;
   onPlay: (name: string, destination: Destination) => void;
+  onOpenArmoury: () => void;
+  onOpenSettings: () => void;
 };
 
-export function Menu({ invitedTo, notice, busy, onPlay }: MenuProps): JSX.Element {
+export function Menu(props: MenuProps): JSX.Element {
+  const { invitedTo, notice, busy, settings, onSettingsChange, onPlay } = props;
   const [name, setName] = useState(rememberedName);
   const [problem, setProblem] = useState<string | null>(null);
+  const [team, setTeam] = useState<Team>(Team.allies);
 
   const play = (destination: Destination): void => {
     const shown = parsePlayerName(name);
@@ -35,59 +44,70 @@ export function Menu({ invitedTo, notice, busy, onPlay }: MenuProps): JSX.Elemen
       return;
     }
     setProblem(null);
-    rememberName(shown);
     onPlay(shown, destination);
   };
 
-  const message = problem ?? notice;
   return (
-    <main class="menu panel">
-      <h1>Rookmarch</h1>
-      <p role="alert" class="notice">
-        {message}
-      </p>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          play(
-            invitedTo === null
-              ? { kind: DestinationKind.quickPlay, mode: Mode.battle }
-              : { kind: DestinationKind.room, code: invitedTo },
-          );
+    <main class="menu">
+      <section class="panel ways">
+        <h1>Rookmarch</h1>
+        <p role="alert" class="notice">
+          {problem ?? notice}
+        </p>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            play(
+              invitedTo === null
+                ? { kind: DestinationKind.quickPlay, mode: Mode.battle }
+                : { kind: DestinationKind.room, code: invitedTo },
+            );
+          }}
+        >
+          <label>
+            Your name
+            <input
+              type="text"
+              value={name}
+              maxLength={MAX_PLAYER_NAME_LENGTH}
+              autoComplete="off"
+              spellcheck={false}
+              onInput={(event) => {
+                setName(event.currentTarget.value);
+                // The menu goes away while somebody looks at the armoury.
+                rememberName(event.currentTarget.value);
+              }}
+            />
+          </label>
+          <button type="submit" class="primary" disabled={busy}>
+            {invitedTo === null ? "Quick play" : `Join room ${invitedTo}`}
+          </button>
+        </form>
+        {invitedTo === null ? (
+          <OtherWays busy={busy} play={play} setProblem={setProblem} />
+        ) : (
+          <a href="/">Play somewhere else</a>
+        )}
+        <nav aria-label="More">
+          <button type="button" onClick={props.onOpenArmoury}>
+            Armoury
+          </button>
+          <button type="button" onClick={props.onOpenSettings}>
+            Settings
+          </button>
+          <a href={WEBSITE}>Website</a>
+        </nav>
+      </section>
+      <ClassStage
+        team={team}
+        wanted={settings.kit}
+        granted={null}
+        onChange={(kit) => {
+          onSettingsChange({ ...settings, kit });
         }}
       >
-        <label>
-          Your name
-          <input
-            type="text"
-            value={name}
-            maxLength={MAX_PLAYER_NAME_LENGTH}
-            autoComplete="off"
-            spellcheck={false}
-            onInput={(event) => {
-              setName(event.currentTarget.value);
-            }}
-          />
-        </label>
-        <button type="submit" class="primary" disabled={busy}>
-          {invitedTo === null ? "Quick play" : `Join room ${invitedTo}`}
-        </button>
-        {invitedTo === null && (
-          <button
-            type="button"
-            class="night"
-            disabled={busy}
-            onClick={() => {
-              play({ kind: DestinationKind.quickPlay, mode: Mode.night });
-            }}
-          >
-            Night Shift
-            <small>Up to four against the dead</small>
-          </button>
-        )}
-      </form>
-      {invitedTo === null && <OtherWays busy={busy} play={play} setProblem={setProblem} />}
-      {invitedTo !== null && <a href="/">Play somewhere else</a>}
+        <UniformChoice team={team} onChange={setTeam} />
+      </ClassStage>
     </main>
   );
 }
@@ -100,13 +120,29 @@ type OtherWaysProps = {
 
 function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
   const [typedCode, setTypedCode] = useState("");
-  const [mode, setMode] = useState<Mode>(Mode.battle);
-  const [isPrivate, setIsPrivate] = useState(true);
-  const [hasBots, setHasBots] = useState(true);
-  const [hasFriendlyFire, setHasFriendlyFire] = useState(false);
-  const [map, setMap] = useState<MapId | null>(null);
   return (
     <>
+      <button
+        type="button"
+        class="night"
+        disabled={busy}
+        onClick={() => {
+          play({ kind: DestinationKind.quickPlay, mode: Mode.night });
+        }}
+      >
+        Night Shift
+        <small>Up to four against the dead</small>
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          play({ kind: DestinationKind.newRoom });
+        }}
+      >
+        Create a room
+        <small>Pick the map, the sides and every bot</small>
+      </button>
       <form
         class="row"
         onSubmit={(event) => {
@@ -137,98 +173,28 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
           Join
         </button>
       </form>
-      <div class="row own-room">
-        <div class="checks">
-          <ModeChoice mode={mode} onChange={setMode} />
-          {mode === Mode.battle && <MapChoice map={map} onChange={setMap} />}
-          <Check label="Private, by code or link only" isOn={isPrivate} onChange={setIsPrivate} />
-          {mode === Mode.battle && <Check label="Fill the teams with bots" isOn={hasBots} onChange={setHasBots} />}
-          <Check label="Friendly fire" isOn={hasFriendlyFire} onChange={setHasFriendlyFire} />
-        </div>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            play({
-              kind: DestinationKind.newRoom,
-              request: {
-                mode,
-                visibility: isPrivate ? RoomVisibility.private : RoomVisibility.public,
-                hasBots,
-                hasFriendlyFire,
-                map,
-              },
-            });
-          }}
-        >
-          Create room
-        </button>
-      </div>
     </>
   );
 }
 
-const MODE_NAMES: Readonly<Record<Mode, string>> = {
-  [Mode.battle]: "Team deathmatch",
-  [Mode.night]: "Night Shift",
-};
-
-function ModeChoice({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }): JSX.Element {
+/** Which side a match puts somebody on is not known yet, so this is only to look at. */
+function UniformChoice({ team, onChange }: { team: Team; onChange: (team: Team) => void }): JSX.Element {
   return (
-    <label>
-      Game
-      <select
-        value={mode}
-        onChange={(event) => {
-          onChange(event.currentTarget.value === Mode.night ? Mode.night : Mode.battle);
-        }}
-      >
-        {Object.values(Mode).map((one) => (
-          <option key={one} value={one}>
-            {MODE_NAMES[one]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-type MapChoiceProps = { map: MapId | null; onChange: (map: MapId | null) => void };
-
-function MapChoice({ map, onChange }: MapChoiceProps): JSX.Element {
-  return (
-    <label>
-      Map
-      <select
-        value={map === null ? "" : mapOf(map).name}
-        onChange={(event) => {
-          onChange(MAP_IDS.find((id) => mapOf(id).name === event.currentTarget.value) ?? null);
-        }}
-      >
-        <option value="">Large maps in turns</option>
-        {MAP_IDS.map((id) => (
-          <option key={id} value={mapOf(id).name}>
-            {mapOf(id).name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-type CheckProps = { label: string; isOn: boolean; onChange: (isOn: boolean) => void };
-
-function Check({ label, isOn, onChange }: CheckProps): JSX.Element {
-  return (
-    <label class="check">
-      <input
-        type="checkbox"
-        checked={isOn}
-        onChange={(event) => {
-          onChange(event.currentTarget.checked);
-        }}
-      />
-      {label}
-    </label>
+    <fieldset class="uniforms">
+      <legend>Uniform</legend>
+      {TEAMS.map((one) => (
+        <label key={one} class={TEAM_CLASSES[one]}>
+          <input
+            type="radio"
+            name="uniform"
+            checked={one === team}
+            onChange={() => {
+              onChange(one);
+            }}
+          />
+          {TEAM_NAMES[one]}
+        </label>
+      ))}
+    </fieldset>
   );
 }

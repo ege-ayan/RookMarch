@@ -9,6 +9,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { DEAD_OF_THE_NIGHT, HitPart, type KillNews, type WreckNews } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
@@ -44,7 +45,7 @@ import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround } from "../scene/chunks/stale-chunks.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
-import type { Settings } from "../settings.ts";
+import type { Settings } from "../settings/settings.ts";
 import { Battlefield } from "./battlefield.ts";
 import { friendsNames, marksOnEnemies, shownGuns, shownSoldiers, shownTanks, storeSigns } from "./cast.ts";
 import { Crosshair } from "./crosshair.ts";
@@ -195,6 +196,9 @@ export class Game {
           void this.#load();
         }
       },
+      gathered: () => {
+        this.#forget();
+      },
       nightChanged: (state, before) => {
         this.#beginNight();
         this.#tellNight(state, before);
@@ -242,9 +246,19 @@ export class Game {
   }
 
   leave(): void {
-    this.#controls.unlock();
     this.#match?.leave();
     this.#match = null;
+    this.#forget();
+  }
+
+  /** Asks for a change to the room. */
+  order(order: RoomOrder): void {
+    this.#match?.order(order);
+  }
+
+  /** Leaves nothing of a match on the screen. */
+  #forget(): void {
+    this.#controls.unlock();
     this.#night = null;
     this.#shopper = new Shopper([]);
     this.#shown = NOTHING_SHOWN;
@@ -276,7 +290,7 @@ export class Game {
     this.#board();
     const viewpoint = this.#viewpoint(now);
     const roster = this.#match?.roster ?? new Map();
-    const viewer = { id: this.#match?.room?.playerId ?? -1, look: this.#look };
+    const viewer = { id: this.#match?.playerId ?? -1, look: this.#look };
     const soldiers = shownSoldiers(this.#shown, roster);
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
     this.#spectacle.advance(seconds, this.#shown, this.#hearing());
@@ -446,7 +460,7 @@ export class Game {
   }
 
   #showShot(shooterId: number, bullets: readonly Bullet[]): void {
-    const isOwn = shooterId === this.#match?.room?.playerId;
+    const isOwn = shooterId === this.#match?.playerId;
     const input = this.#controls.read();
     this.#spectacle.fire({ id: shooterId, isOwn, isAiming: isOwn && input.aim }, bullets, this.#shown, this.#hearing());
     const weapon = bullets[0]?.weapon;
@@ -499,7 +513,7 @@ export class Game {
   }
 
   #self(night: NightState | null): Survivor | undefined {
-    return night?.survivors.find(({ playerId }) => playerId === this.#match?.room?.playerId);
+    return night?.survivors.find(({ playerId }) => playerId === this.#match?.playerId);
   }
 
   /** What there is to see of a night, null by day. */
@@ -556,7 +570,7 @@ export class Game {
       return { name: "The dead", team: null, isSelf: false };
     }
     const { name, team } = this.#match?.roster.get(id) ?? { name: "Someone", team: Team.allies };
-    return { name, team, isSelf: id === this.#match?.room?.playerId };
+    return { name, team, isSelf: id === this.#match?.playerId };
   }
 
   /** Radians to the right of where the player looks. */
@@ -647,7 +661,7 @@ export class Game {
     return match.night === null || night === null || soldier === undefined
       ? null
       : hudNight(match.night, {
-          playerId: match.room?.playerId ?? -1,
+          playerId: match.playerId ?? -1,
           soldier,
           area: night.area,
           store: this.#store,

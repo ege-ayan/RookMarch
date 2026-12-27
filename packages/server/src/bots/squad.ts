@@ -5,12 +5,13 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
 import type { ShotNews } from "@rookmarch/shared/protocol/server-message";
+import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
-import type { Block } from "@rookmarch/shared/world/voxel-world";
+import type { BlockPlace } from "@rookmarch/shared/world/voxel-world";
 
 import type { Arena } from "../match/arena.ts";
 import type { Battle } from "../match/battle.ts";
@@ -38,7 +39,7 @@ const BESIDE_TANK = 2.5;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
 
-/** Bots leave the scopes to people: nobody likes to be shot from afar by a machine. */
+/** What bots without a kit of their own choose from. They leave the scopes to people. */
 const BOT_KITS = [Kit.rifleman, Kit.shockTrooper, Kit.support, Kit.antiTank, Kit.shotgunner] as const;
 
 type TankSite = VehicleSite<TankKind>;
@@ -77,10 +78,27 @@ export class Squad {
     return this.bots.filter(({ fighter }) => fighter.team === team).length;
   }
 
-  recruit(id: number, team: Team): void {
-    const { fighter } = this.#battle.enlist(id, { team, kit: this.#missingKit(team) });
+  /** Lets the first of these play for a team, as many as there are places. */
+  staff(team: Team, plans: readonly BotPlan[], places: number, freeId: () => number): void {
+    const members = this.bots.filter(({ fighter }) => fighter.team === team);
+    for (const bot of members.filter(({ plan }) => !plans.includes(plan))) {
+      this.#discharge(bot);
+    }
+    const wanted = Math.min(places, plans.length);
+    while (this.sizeOf(team) > wanted) {
+      this.#dismiss(team);
+    }
+    const employed = new Set(this.bots.map(({ plan }) => plan));
+    const missing = plans.filter((plan) => !employed.has(plan));
+    for (const plan of missing.slice(0, wanted - this.sizeOf(team))) {
+      this.recruit(freeId(), team, plan);
+    }
+  }
+
+  recruit(id: number, team: Team, plan: BotPlan): void {
+    const { fighter } = this.#battle.enlist(id, { team, kit: plan.kit ?? this.#missingKit(team) });
     const taken = this.bots.map(({ name }) => name);
-    this.#bots.set(id, new Bot(freeName(team, taken), fighter, this.#random));
+    this.#bots.set(id, new Bot(freeName(team, taken), fighter, { plan, random: this.#random }));
   }
 
   /** The kit that the fewest bots of a team have. */
@@ -91,13 +109,17 @@ export class Squad {
   }
 
   /** Takes one bot out of a team, someone who waits to come back if there is one. */
-  dismiss(team: Team): void {
+  #dismiss(team: Team): void {
     const members = this.bots.filter(({ fighter }) => fighter.team === team);
     const leaver = members.find(({ fighter }) => !fighter.isAlive) ?? members.at(-1);
     if (leaver !== undefined) {
-      this.#bots.delete(leaver.fighter.id);
-      this.#battle.discharge(leaver.fighter);
+      this.#discharge(leaver);
     }
+  }
+
+  #discharge({ fighter }: Bot): void {
+    this.#bots.delete(fighter.id);
+    this.#battle.discharge(fighter);
   }
 
   /** Someone fires. */
@@ -115,10 +137,9 @@ export class Squad {
     this.#bots.get(victimId)?.alert(from, this.#battle.tick);
   }
 
-  /** The ground has changed. */
-  changed(blocks: readonly Block[]): void {
+  /** The ground at these blocks has changed. */
+  changed(places: readonly BlockPlace[]): void {
     const { grid, routes, driveGrid, driveRoutes } = this.#terrain;
-    const places = blocks.map(({ place }) => place);
     grid.resurvey(places);
     routes.spoil();
     driveGrid.resurvey(places);

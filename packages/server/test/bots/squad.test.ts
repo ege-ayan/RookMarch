@@ -10,7 +10,8 @@ import {
   type ServerMessage,
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS, Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { type BotPlan, Difficulty, SIDES, Side } from "@rookmarch/shared/room-plan";
+import { MAX_PLAYERS, Mode, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
@@ -20,10 +21,11 @@ import { isNameOf } from "#/bots/names.ts";
 import { Squad } from "#/bots/squad.ts";
 import { Arena } from "#/match/arena.ts";
 import { Battle, type BattleEvents } from "#/match/battle.ts";
-import { type Connection, MatchRoom } from "#/match/match-room.ts";
+import type { Connection } from "#/match/match.ts";
+import { Room } from "#/match/room.ts";
 
 const arena = new Arena(buildStage(CROSSROADS));
-const SIDES = teamsOf(CROSSROADS);
+const TEAMS = teamsOf(CROSSROADS);
 
 const nothing = (): void => undefined;
 /** For battles that nobody is told of. */
@@ -69,7 +71,10 @@ class Watcher implements Connection {
   }
 }
 
-let room: MatchRoom;
+const plan = (side: Side): BotPlan => ({ side, kit: null, difficulty: Difficulty.regular });
+const FULL_TEAMS = SIDES.flatMap((side) => Array.from({ length: TEAM_SIZE }, () => plan(side)));
+
+let room: Room;
 
 function join(name: string): Watcher {
   const watcher = new Watcher();
@@ -78,13 +83,11 @@ function join(name: string): Watcher {
 }
 
 beforeEach(() => {
-  const maps = [CROSSROADS.id];
-  room = new MatchRoom({
-    mode: Mode.battle,
-    maps,
+  room = new Room({
+    hasHost: false,
+    settings: { mode: Mode.battle, map: CROSSROADS.id, hasFriendlyFire: false, isOpen: false },
+    bots: FULL_TEAMS,
     arenaOf: () => arena,
-    hasBots: true,
-    hasFriendlyFire: false,
     random: seeded(44),
   });
 });
@@ -93,10 +96,10 @@ describe("bots", () => {
   it("take the places that people leave free, and only while somebody is there", () => {
     const first = join("Ege");
     const half = MAX_PLAYERS / 2;
-    expect(SIDES.map((team) => first.countOf(team, true))).toEqual([half - 1, half]);
+    expect(TEAMS.map((team) => first.countOf(team, true))).toEqual([half - 1, half]);
     const second = join("Ada");
-    expect(SIDES.map((team) => first.countOf(team, true))).toEqual([half - 1, half - 1]);
-    expect(SIDES.map((team) => first.countOf(team, false))).toEqual([1, 1]);
+    expect(TEAMS.map((team) => first.countOf(team, true))).toEqual([half - 1, half - 1]);
+    expect(TEAMS.map((team) => first.countOf(team, false))).toEqual([1, 1]);
     expect(new Set(first.roster.map(({ id }) => id)).size).toBe(MAX_PLAYERS);
     expect(new Set(first.roster.map(({ name }) => name)).size).toBe(MAX_PLAYERS);
     room.leave(first);
@@ -120,7 +123,7 @@ describe("bots", () => {
     const battle = new Battle(arena.open(), DEAF, () => stage);
     const squad = new Squad(battle, arena, seeded(44));
     for (const [id, team] of [Team.allies, Team.axis, Team.allies, Team.axis].entries()) {
-      squad.recruit(id, team);
+      squad.recruit(id, team, plan(Side.west));
     }
     battle.restart();
     squad.restart(arena);
@@ -142,7 +145,7 @@ describe("bots", () => {
     const squad = new Squad(battle, foundry, seeded(44));
     const teams = teamsOf(RED_FOUNDRY);
     for (const [id, team] of [...teams, ...teams, ...teams].entries()) {
-      squad.recruit(id, team);
+      squad.recruit(id, team, plan(Side.west));
     }
     const racing = new Set<Team>();
     const taken = (): boolean => battle.vehicles.tanks.some(({ id, driverId }) => id === prize && driverId !== null);

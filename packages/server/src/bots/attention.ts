@@ -8,7 +8,6 @@ import type { Look } from "./aim.ts";
 import { chestOf, isInSight, metresBetween, type Person, type Scene } from "./scene.ts";
 
 /** Metres. */
-const SIGHT = 85;
 const TANK_SIGHT = 70;
 /** Nobody comes this near unnoticed. */
 const PRESENCE = 5;
@@ -37,9 +36,15 @@ type Viewer = { team: Team; eyes: Position; look: Look };
 
 /** A bot's eyes and ears. */
 export class Attention {
+  /** How far it notices people, in metres. */
+  readonly #sight: number;
   #target: Target | null = null;
   #tank: TankPose | null = null;
   #alert: { place: Position; until: number } | null = null;
+
+  constructor(sight: number) {
+    this.#sight = sight;
+  }
 
   get target(): Target | null {
     return this.#target;
@@ -101,7 +106,7 @@ export class Attention {
       scene.people
         .filter((person) => person.team !== team)
         .map((person) => ({ person, metres: metresBetween(eyes, person.feet) }))
-        .filter(({ person, metres }) => metres < SIGHT && isNoticed(person, metres))
+        .filter(({ person, metres }) => metres < this.#sight && isNoticed(person, metres))
         .toSorted((one, other) => one.metres - other.metres)
         // The walls are looked at last, as that costs the most.
         .find(({ person }) => isInSight(scene, eyes, chestOf(person)))?.person ?? null

@@ -1,5 +1,5 @@
 import { Arena } from "@rookmarch/server/match/arena";
-import { MatchRoom } from "@rookmarch/server/match/match-room";
+import { Room } from "@rookmarch/server/match/room";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { idle } from "@rookmarch/shared/combat/soldier";
@@ -36,14 +36,12 @@ function village(): VoxelWorld {
   return arena.open().world;
 }
 
-function openRoom(): MatchRoom {
-  const maps = [CROSSROADS.id];
-  return new MatchRoom({
-    mode: Mode.battle,
-    maps,
+function openRoom(): Room {
+  return new Room({
+    hasHost: false,
+    settings: { mode: Mode.battle, map: CROSSROADS.id, hasFriendlyFire: false, isOpen: true },
+    bots: [],
     arenaOf: () => arena,
-    hasBots: false,
-    hasFriendlyFire: false,
     random: Math.random,
   });
 }
@@ -109,7 +107,7 @@ class RemotePlayer {
     this.#up.send(encodeHello("Ege", Kit.rifleman), 0);
   }
 
-  deliverTo(room: MatchRoom, now: number): void {
+  deliverTo(room: Room, now: number): void {
     this.#now = now;
     for (const packet of this.#up.arrived(now)) {
       room.receive(this.#connection, packet);
@@ -166,13 +164,13 @@ class Rocketeer {
   readonly #kit: Kit;
   #sequence = 0;
 
-  constructor(room: MatchRoom, seed: number) {
+  constructor(room: Room, seed: number) {
     this.#seed = seed;
     this.#kit = seed % 7 === 0 ? Kit.support : Kit.antiTank;
     room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`, this.#kit));
   }
 
-  play(room: MatchRoom, tick: number): void {
+  play(room: Room, tick: number): void {
     this.#sequence += 1;
     if (tick % REARMING_TICKS === 0) {
       // Whoever changes their kit at their base gets new rockets.
@@ -367,13 +365,14 @@ describe("a match over a bad network", () => {
 
   it("leaves everyone with the same blocks after 200 bursts, even who joins late", () => {
     const room = openRoom();
-    const { world } = room;
     const conditions = { lag: 150, loss: 0.02 };
     const early = new RemotePlayer(conditions, 11);
     const late = new RemotePlayer(conditions, 501);
     // Whoever has other blocks than the server, for whatever reason, is put right.
     const astray = new RemotePlayer(conditions, 9001);
     const rocketeers = Array.from({ length: 21 }, (_, seed) => new Rocketeer(room, seed));
+    // The first of them has started the match.
+    const world = room.match?.world ?? village();
     const watchers = [early, astray];
     let tick = 0;
     const pass = (ticks: number, shooting: readonly Rocketeer[]): void => {

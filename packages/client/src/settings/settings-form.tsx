@@ -1,10 +1,13 @@
 import type { JSX } from "preact";
 
-import { RENDER_HEIGHTS, SENSITIVITY, type Settings, VOLUME } from "../settings.ts";
+import { Check } from "../check.tsx";
+import { useFullscreen } from "../fullscreen.ts";
+import { RENDER_HEIGHTS, SENSITIVITY, type Settings, VOLUME } from "./settings.ts";
 
 type SettingsFormProps = { settings: Settings; onChange: (settings: Settings) => void };
 
 export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Element {
+  const { isFull, isPossible, toggle } = useFullscreen();
   return (
     <form class="settings">
       <label>
@@ -44,6 +47,27 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
           ))}
         </select>
       </label>
+      <Check
+        isOn={settings.showsFrameRate}
+        onChange={(showsFrameRate) => {
+          onChange({ ...settings, showsFrameRate });
+        }}
+      >
+        Show the frame rate
+      </Check>
+      <Check
+        isOn={settings.showsPing}
+        onChange={(showsPing) => {
+          onChange({ ...settings, showsPing });
+        }}
+      >
+        Show the ping
+      </Check>
+      {isPossible && (
+        <Check isOn={isFull} onChange={toggle}>
+          Full screen <kbd>Alt Enter</kbd>
+        </Check>
+      )}
     </form>
   );
 }

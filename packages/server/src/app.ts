@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { openRoomRequest, quickPlayRequest, type RoomTicket } from "@rookmarch/shared/lobby";
+import { type RoomTicket, roomRequest } from "@rookmarch/shared/lobby";
 import { parseRoomCode } from "@rookmarch/shared/room-code";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -21,12 +21,12 @@ const roomPath = z.object({
 
 export const app = new Hono<{ Bindings: Env }>()
   .basePath("/api")
-  .post("/quick-play", zValidator("json", quickPlayRequest), async (context) => {
+  .post("/quick-play", zValidator("json", roomRequest), async (context) => {
     const code = await lobbyStub(context.env).quickPlay(context.req.valid("json").mode);
     return context.json({ code } satisfies RoomTicket);
   })
-  .post("/rooms", zValidator("json", openRoomRequest), async (context) => {
-    const code = await lobbyStub(context.env).openRoom(context.req.valid("json"));
+  .post("/rooms", zValidator("json", roomRequest), async (context) => {
+    const code = await lobbyStub(context.env).openRoom(context.req.valid("json").mode);
     return context.json({ code } satisfies RoomTicket);
   })
   .get("/rooms/:code", zValidator("param", roomPath), async (context) => {

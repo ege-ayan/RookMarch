@@ -2,16 +2,16 @@ import { reset, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
 import { Kit } from "@rookmarch/shared/combat/kits";
-import {
-  RoomAvailability,
-  RoomVisibility,
-  roomAvailabilityAnswer,
-  roomStatistics,
-  roomTicket,
-} from "@rookmarch/shared/lobby";
+import { RoomAvailability, roomAvailabilityAnswer, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
 import { MapId } from "@rookmarch/shared/maps/game-map";
-import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
-import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { encodeHello, encodeOrder, encodePing } from "@rookmarch/shared/protocol/client-message";
+import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
+import {
+  decodeServerMessage,
+  type RosterEntry,
+  type ServerMessage,
+  ServerMessageType,
+} from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +37,7 @@ class TestPlayer {
   static async join(code: string, name: string): Promise<TestPlayer> {
     const player = await TestPlayer.connect(code);
     player.#socket.send(encodeHello(name, Kit.rifleman));
-    await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.roster));
+    await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.plan));
     return player;
   }
 
@@ -49,6 +49,18 @@ class TestPlayer {
       throw new Error(`No socket for ${code}: ${response.status}`);
     }
     return new TestPlayer(response.webSocket);
+  }
+
+  order(order: RoomOrder): void {
+    this.#socket.send(encodeOrder(order));
+  }
+
+  /** Settles once the match has begun for them. */
+  async roster(): Promise<readonly RosterEntry[]> {
+    const players = await vi.waitUntil(
+      () => this.received.findLast((message) => message.type === ServerMessageType.roster)?.players,
+    );
+    return players;
   }
 
   ping(): void {
@@ -69,11 +81,11 @@ async function quickPlay(mode: Mode = Mode.battle): Promise<string> {
   return roomTicket.parse(await response.json()).code;
 }
 
-async function openRoom(visibility: RoomVisibility): Promise<string> {
+async function openRoom(): Promise<string> {
   const response = await exports.default.fetch(`${ORIGIN}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility, hasBots: false, hasFriendlyFire: false, map: MapId.crossroads }),
+    body: JSON.stringify({ mode: Mode.battle }),
   });
   return roomTicket.parse(await response.json()).code;
 }
@@ -94,17 +106,20 @@ describe("finding a room", () => {
   });
 
   it("prefers the room with the most players", async () => {
-    await openRoom(RoomVisibility.public);
-    const busy = await openRoom(RoomVisibility.public);
-    await openRoom(RoomVisibility.public);
-    await TestPlayer.join(busy, "Ege");
+    await TestPlayer.join(await quickPlay(), "Can");
+    const busy = await openRoom();
+    const host = await TestPlayer.join(busy, "Ege");
+    await TestPlayer.join(busy, "Ada");
+    const settings = { mode: Mode.battle, map: MapId.crossroads, hasFriendlyFire: false, isOpen: true };
+    host.order({ order: OrderType.settle, settings });
+    host.order({ order: OrderType.start });
     await vi.waitFor(async () => {
       expect(await quickPlay()).toBe(busy);
     });
   });
 
-  it("never sends quick play to a private room", async () => {
-    const hidden = await openRoom(RoomVisibility.private);
+  it("never sends quick play to a room that its host has not opened", async () => {
+    const hidden = await openRoom();
     await TestPlayer.join(hidden, "Ege");
     expect(await quickPlay()).not.toBe(hidden);
     expect(await availability(hidden)).toBe(RoomAvailability.open);
@@ -119,8 +134,7 @@ describe("finding a room", () => {
     await vi.waitFor(() => {
       expect(player.received.some(({ type }) => type === ServerMessageType.night)).toBe(true);
     });
-    const roster = player.received.find((message) => message.type === ServerMessageType.roster);
-    expect(roster?.players).toMatchObject([{ name: "Ege" }]);
+    expect(await player.roster()).toMatchObject([{ name: "Ege" }]);
   });
 
   it("says when a room does not exist", async () => {
@@ -155,21 +169,21 @@ describe("inside a room", () => {
   });
 
   it("tells the others when a player leaves", async () => {
-    const code = await openRoom(RoomVisibility.private);
+    const code = await openRoom();
     const first = await TestPlayer.join(code, "Ege");
     const second = await TestPlayer.join(code, "Ada");
     second.leave();
     await vi.waitFor(() => {
-      const rosters = first.received.filter(({ type }) => type === ServerMessageType.roster);
-      expect(rosters.at(-1)).toMatchObject({ players: [{ id: 0, name: "Ege" }] });
+      const plans = first.received.filter(({ type }) => type === ServerMessageType.plan);
+      expect(plans.at(-1)).toMatchObject({ members: [{ id: 0, name: "Ege" }] });
     });
   });
 
   it("has bots after quick play", async () => {
     const player = await TestPlayer.join(await quickPlay(), "Ege");
-    const roster = player.received.find((message) => message.type === ServerMessageType.roster);
-    expect(roster?.players).toHaveLength(MAX_PLAYERS);
-    expect(roster?.players.filter(({ isBot }) => !isBot)).toMatchObject([{ name: "Ege" }]);
+    const roster = await player.roster();
+    expect(roster).toHaveLength(MAX_PLAYERS);
+    expect(roster.filter(({ isBot }) => !isBot)).toMatchObject([{ name: "Ege" }]);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { CloseCode } from "@rookmarch/shared/protocol/close-code";
 
-import type { Connection } from "../match/match-room.ts";
+import type { Connection } from "../match/match.ts";
 
 export class WebSocketConnection implements Connection {
   readonly #socket: WebSocket;

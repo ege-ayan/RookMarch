@@ -1,16 +1,9 @@
-import { Kit, MOST_SNIPERS } from "@rookmarch/shared/combat/kits";
+import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { NightState } from "@rookmarch/shared/night/night-state";
-import { parsePlayerName } from "@rookmarch/shared/player-name";
-import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
-import {
-  type ClientMessage,
-  ClientMessageType,
-  decodeClientMessage,
-  type PlayedCommands,
-} from "@rookmarch/shared/protocol/client-message";
-import { CloseCode } from "@rookmarch/shared/protocol/close-code";
+import { type ClientMessage, ClientMessageType } from "@rookmarch/shared/protocol/client-message";
+import type { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
   encodeBlocks,
   encodeBurst,
@@ -23,7 +16,6 @@ import {
   encodeKill,
   encodeNextMap,
   encodeNight,
-  encodePong,
   encodeRestart,
   encodeRoster,
   encodeShot,
@@ -34,18 +26,18 @@ import {
   encodeWreck,
   type RosterEntry,
 } from "@rookmarch/shared/protocol/server-message";
-import { Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
+import { type BotPlan, SIDES, type Side } from "@rookmarch/shared/room-plan";
+import { Mode, TEAM_SIZE, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import type { Team } from "@rookmarch/shared/team";
-import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { CHUNK_BLOCKS, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
+import type { BlockPlace, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Random } from "../bots/aim.ts";
 import { Squad } from "../bots/squad.ts";
 import { Night } from "../night/night.ts";
 import type { Arena } from "./arena.ts";
 import { Battle, type BattleEvents } from "./battle.ts";
-import { isDecentName } from "./decent-name.ts";
 import type { Fighter } from "./fighter.ts";
 
 type Packet = Uint8Array<ArrayBuffer>;
@@ -58,6 +50,21 @@ export type Connection = {
 
 type Player = { name: string; fighter: Fighter };
 
+/** Someone who comes into a match. */
+export type Entrant = { name: string; kit: Kit; side: Side };
+
+/** What the players of a match send while it lasts. */
+export type MatchMessage = Extract<
+  ClientMessage,
+  {
+    type:
+      | typeof ClientMessageType.commands
+      | typeof ClientMessageType.chunkRequest
+      | typeof ClientMessageType.arrival
+      | typeof ClientMessageType.purchase;
+  }
+>;
+
 /** Every so often everyone is told what one of the damaged chunks adds up to, each in its turn. */
 const TICKS_PER_CHECKSUM = 15;
 /** The score is told at most this often. */
@@ -66,22 +73,22 @@ const TICKS_PER_STANDINGS = 12;
 const TICKS_PER_HORDE = 4;
 const TICKS_PER_NIGHT_NEWS = 6;
 
-/** What does not change about a room for as long as it is open. */
-export type RoomSetup = {
+/** By which rules matches are played one after the other. */
+export type MatchSetup = {
   mode: Mode;
   /** Matches take place on these in turns. */
   maps: readonly MapId[];
   arenaOf: (map: MapId) => Arena;
-  /** Whether bots take every place that no player has. */
-  hasBots: boolean;
+  /** The bots at first. */
+  bots: readonly BotPlan[];
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire: boolean;
   random: Random;
 };
 
-/** One match and the players in it. Knows nothing of the platform it runs on. */
-export class MatchRoom {
-  readonly #setup: RoomSetup;
+/** Matches one after the other, and the people and bots in them. */
+export class Match {
+  readonly #setup: MatchSetup;
   /** How many matches have begun before this one. */
   #round = 0;
   /** Kept for as long as it is in use, so that no other room has to build it again. */
@@ -90,15 +97,17 @@ export class MatchRoom {
   #nextArena: Arena | null = null;
   readonly #battle: Battle;
   readonly #players = new Map<Connection, Player>();
-  /** Null in a room for people only. */
-  readonly #squad: Squad | null;
+  #bots: readonly BotPlan[];
+  /** Null until there is a bot. */
+  #squad: Squad | null = null;
   /** Null in a match between two teams. */
   readonly #night: Night | null;
   #toldNight: NightState | null = null;
   #toldStandings: Standings | null = null;
 
-  constructor(setup: RoomSetup) {
+  constructor(setup: MatchSetup) {
     this.#setup = setup;
+    this.#bots = setup.bots;
     this.#arena = setup.arenaOf(this.#mapIn(0));
     const events: BattleEvents = {
       fired: (shot) => {
@@ -120,11 +129,11 @@ export class MatchRoom {
       },
       burst: (news, breach) => {
         this.#sendTo(() => true, encodeBurst(news));
-        this.#squad?.changed([...breach.broken, ...breach.fallen]);
+        this.#squad?.changed([...breach.broken, ...breach.fallen].map(({ place }) => place));
       },
       built: (blocks) => {
         this.#sendTo(() => true, encodeBlocks(blocks));
-        this.#squad?.changed(blocks);
+        this.#squad?.changed(blocks.map(({ place }) => place));
       },
       respawned: (playerId, { yaw }) => {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
@@ -140,8 +149,6 @@ export class MatchRoom {
     this.#battle = new Battle(this.#open(), events, (last) => this.#nextStage(last));
     this.#battle.hasFriendlyFire = setup.hasFriendlyFire;
     this.#night = setup.mode === Mode.night ? this.#nightOn(this.#battle) : null;
-    this.#squad =
-      setup.hasBots && setup.mode === Mode.battle ? new Squad(this.#battle, this.#arena, setup.random) : null;
   }
 
   #open(): Stage {
@@ -161,9 +168,8 @@ export class MatchRoom {
     });
   }
 
-  /** How many people are here. Bots make room for them. */
-  get playerCount(): number {
-    return this.#players.size;
+  get tick(): number {
+    return this.#battle.tick;
   }
 
   /** That of the match which is played now. */
@@ -222,87 +228,11 @@ export class MatchRoom {
     }
   }
 
-  /** A packet that breaks the protocol ends its sender's connection and touches nobody else. */
-  receive(connection: Connection, packet: Uint8Array): void {
-    try {
-      this.#handle(connection, decodeClientMessage(packet));
-    } catch (error) {
-      if (!(error instanceof MalformedPacketError)) {
-        throw error;
-      }
-      this.#dismiss(connection, CloseCode.malformedPacket);
-    }
-  }
-
-  /** Safe to call for a connection that never joined or has already left. */
-  leave(connection: Connection): void {
-    const player = this.#players.get(connection);
-    if (player !== undefined) {
-      this.#players.delete(connection);
-      this.#battle.discharge(player.fighter);
-      this.#fillUp();
-      this.#sendRoster();
-      if (this.#players.size === 0) {
-        // Whoever comes next begins a match of their own.
-        this.#battle.restart();
-      }
-    }
-  }
-
-  #handle(connection: Connection, message: ClientMessage): void {
-    switch (message.type) {
-      case ClientMessageType.hello:
-        this.#join(connection, message.name, message.kit);
-        break;
-      case ClientMessageType.outdatedHello:
-        this.#dismiss(connection, CloseCode.outdatedClient);
-        break;
-      case ClientMessageType.ping:
-        connection.send(encodePong(message.sentAt, this.#battle.tick));
-        break;
-      case ClientMessageType.commands:
-        this.#queue(connection, message);
-        break;
-      case ClientMessageType.chunkRequest:
-        this.#sendDamage(connection, message.chunk);
-        break;
-      case ClientMessageType.loadout:
-        this.#equip(connection, message.kit);
-        break;
-      case ClientMessageType.arrival:
-        this.#book(connection, message.arrival);
-        break;
-      case ClientMessageType.purchase: {
-        const fighter = this.#players.get(connection)?.fighter;
-        if (fighter !== undefined) {
-          this.#night?.sell(fighter, message);
-        }
-        break;
-      }
-    }
-  }
-
-  #join(connection: Connection, typedName: string, wanted: Kit): void {
-    const name = parsePlayerName(typedName);
-    if (name === null || this.#players.has(connection)) {
-      this.#dismiss(connection, CloseCode.malformedPacket);
-      return;
-    }
-    if (!isDecentName(name)) {
-      this.#dismiss(connection, CloseCode.nameRefused);
-      return;
-    }
-    if (this.#players.size >= ROOM_FOR[this.#setup.mode]) {
-      this.#dismiss(connection, CloseCode.roomFull);
-      return;
-    }
-    const [west, east] = teamsOf(this.#battle.stage.map);
-    // Against the dead everybody is on the same side.
-    const team = this.#night !== null || this.#sizeOf(west) <= this.#sizeOf(east) ? west : east;
-    if (this.#sizeOf(team) + (this.#squad?.sizeOf(team) ?? 0) >= TEAM_SIZE) {
-      this.#squad?.dismiss(team);
-    }
-    const outfit = { team, kit: this.#kitFor(team, wanted) };
+  /** Lets someone in, who starts at the base of their team. */
+  admit(connection: Connection, { name, kit, side }: Entrant): void {
+    const team = this.#teamOn(side);
+    this.#squad?.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team) - 1, () => this.#freeId());
+    const outfit = { team, kit };
     const { fighter, spawn } = this.#battle.enlist(this.#freeId(), outfit);
     this.#players.set(connection, { name, fighter });
     connection.send(
@@ -324,58 +254,93 @@ export class MatchRoom {
     this.#toldNight = null;
   }
 
-  #equip(connection: Connection, wanted: Kit): void {
-    const fighter = this.#players.get(connection)?.fighter;
-    if (fighter !== undefined && fighter.kit !== wanted) {
-      fighter.choose(this.#kitFor(fighter.team, wanted));
+  leave(connection: Connection): void {
+    const player = this.#players.get(connection);
+    if (player !== undefined) {
+      this.#players.delete(connection);
+      this.#battle.discharge(player.fighter);
+      this.#fillUp();
       this.#sendRoster();
     }
   }
 
-  #book(connection: Connection, arrival: Arrival): void {
+  /** Lets someone go on for the other team. */
+  move(connection: Connection, { side, kit }: Omit<Entrant, "name">): void {
     const fighter = this.#players.get(connection)?.fighter;
     if (fighter !== undefined) {
-      fighter.arrival = arrival;
+      this.#battle.transfer(fighter, this.#teamOn(side));
+      fighter.choose(kit);
+      this.#fillUp();
+      this.#sendRoster();
     }
   }
 
-  /** What someone gets who wants this kit. Too many snipers would leave nobody to fight beside. */
-  #kitFor(team: Team, wanted: Kit): Kit {
-    const snipers = Array.from(this.#players.values()).filter(
-      ({ fighter }) => fighter.team === team && fighter.kit === Kit.sniper,
-    );
-    return wanted === Kit.sniper && snipers.length >= MOST_SNIPERS ? Kit.boltRifleman : wanted;
+  equip(connection: Connection, kit: Kit): void {
+    const fighter = this.#players.get(connection)?.fighter;
+    if (fighter !== undefined && fighter.kit !== kit) {
+      fighter.choose(kit);
+      this.#sendRoster();
+    }
   }
 
-  /** Lets bots take every place that is free while there is someone to play with. */
+  /** From now on these are the bots, as far as people leave them a place. */
+  employ(bots: readonly BotPlan[]): void {
+    this.#bots = bots;
+    this.#fillUp();
+    this.#sendRoster();
+  }
+
+  /** Does what one of the players asks for. False for what no honest client sends. */
+  handle(connection: Connection, message: MatchMessage): boolean {
+    const fighter = this.#players.get(connection)?.fighter;
+    if (fighter === undefined) {
+      return false;
+    }
+    switch (message.type) {
+      case ClientMessageType.commands:
+        return fighter.commands.add(message);
+      case ClientMessageType.chunkRequest:
+        this.#sendDamage(connection, message.chunk);
+        return true;
+      case ClientMessageType.arrival:
+        fighter.arrival = message.arrival;
+        return true;
+      case ClientMessageType.purchase:
+        this.#night?.sell(fighter, message);
+        return true;
+    }
+  }
+
+  #teamOn(side: Side): Team {
+    return teamsOf(this.#battle.stage.map)[side];
+  }
+
+  #botsOn(side: Side): BotPlan[] {
+    return this.#bots.filter((bot) => bot.side === side);
+  }
+
+  /** Lets bots take the places that people leave them. */
   #fillUp(): void {
-    const squad = this.#squad;
-    for (const team of squad === null ? [] : teamsOf(this.#battle.stage.map)) {
-      const wanted = this.#players.size === 0 ? 0 : TEAM_SIZE - this.#sizeOf(team);
-      while ((squad?.sizeOf(team) ?? wanted) > wanted) {
-        squad?.dismiss(team);
-      }
-      while ((squad?.sizeOf(team) ?? wanted) < wanted) {
-        squad?.recruit(this.#freeId(), team);
-      }
+    if (this.#setup.mode === Mode.night || (this.#squad === null && this.#bots.length === 0)) {
+      return;
     }
+    this.#squad ??= this.#newSquad();
+    for (const side of SIDES) {
+      const team = this.#teamOn(side);
+      this.#squad.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team), () => this.#freeId());
+    }
+  }
+
+  /** Bots that know the ground as it is by now. */
+  #newSquad(): Squad {
+    const squad = new Squad(this.#battle, this.#arena, this.#setup.random);
+    squad.changed(this.world.changedChunks.flatMap(columnsOf));
+    return squad;
   }
 
   /** How many people play for a team. */
   #sizeOf(team: Team): number {
     return Array.from(this.#players.values()).filter(({ fighter }) => fighter.team === team).length;
-  }
-
-  #queue(connection: Connection, commands: PlayedCommands): void {
-    const player = this.#players.get(connection);
-    if (player === undefined || !player.fighter.commands.add(commands)) {
-      this.#dismiss(connection, CloseCode.malformedPacket);
-    }
-  }
-
-  #dismiss(connection: Connection, code: CloseCode): void {
-    connection.close(code);
-    this.leave(connection);
   }
 
   #freeId(): number {
@@ -440,4 +405,14 @@ export class MatchRoom {
       this.#sendTo(() => true, encodeNextMap(map));
     }
   }
+}
+
+/** A block of every column of a chunk. */
+function columnsOf(chunk: number): BlockPlace[] {
+  const [chunkX, , chunkZ] = chunkPlaceOf(chunk);
+  return Array.from({ length: CHUNK_BLOCKS ** 2 }, (_, index) => [
+    chunkX * CHUNK_BLOCKS + (index % CHUNK_BLOCKS),
+    0,
+    chunkZ * CHUNK_BLOCKS + Math.floor(index / CHUNK_BLOCKS),
+  ]);
 }

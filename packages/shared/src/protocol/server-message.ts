@@ -54,6 +54,7 @@ import {
   writeVehicles,
 } from "./poses.ts";
 import { readAngle, readExact, readMember, readPlace, writeAngle, writeExact, writePlace } from "./quantities.ts";
+import { type PlanNews, planBytes, readPlan, writePlan } from "./room-messages.ts";
 
 export const ServerMessageType = {
   welcome: 1,
@@ -76,6 +77,7 @@ export const ServerMessageType = {
   horde: 18,
   fall: 19,
   night: 20,
+  plan: 21,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -184,6 +186,8 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.chunkChecksum } & ChunkChecksum)
   /** Someone has built with these blocks, or taken them away. */
   | { type: typeof ServerMessageType.blocks; blocks: Block[] }
+  /** Sent whenever it changes. The first word of a room to whoever has joined it. */
+  | ({ type: typeof ServerMessageType.plan } & PlanNews)
   /** Sent whenever it changes, but not for every kill. */
   | ({ type: typeof ServerMessageType.standings } & Standings)
   /** All of the dead that are up, several times a second. */
@@ -215,6 +219,12 @@ export function encodeWelcome({ mode, map, playerId, tick, outfit, feet, yaw }: 
   writer.uint8(outfit.team).uint8(outfit.kit);
   writeExact(writer, feet);
   writeAngle(writer, yaw);
+  return writer.finish();
+}
+
+export function encodePlan(news: PlanNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(planBytes(news)).uint8(ServerMessageType.plan);
+  writePlan(writer, news);
   return writer.finish();
 }
 
@@ -461,6 +471,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
     case ServerMessageType.nextMap:
     case ServerMessageType.restart:
       return { type, map: readMember(reader, MAP_IDS) };
+    case ServerMessageType.plan:
+      return { type, ...readPlan(reader) };
     case ServerMessageType.spawn:
       return { type, yaw: readAngle(reader) };
     default:

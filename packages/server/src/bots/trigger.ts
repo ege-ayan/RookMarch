@@ -10,12 +10,15 @@ const STEADYING_TICKS = 16;
 
 /** A bot's finger, which does not fire as fast as a weapon can. */
 export class Trigger {
+  /** How long it waits between two shots or bursts, against someone who is used to it. */
+  readonly #pause: number;
   readonly #random: Random;
   /** The burst goes on until the first tick, and the next one starts at the second. */
   #until = 0;
   #next = 0;
 
-  constructor(random: Random) {
+  constructor(pause: number, random: Random) {
+    this.#pause = pause;
     this.#random = random;
   }
 
@@ -36,12 +39,12 @@ export class Trigger {
     if (!isAutomatic) {
       // A tick to pull it, and time to come back to the target.
       this.#until = tick + 1;
-      this.#next = tick + ticksPerShot + 14 + this.#random() * 30;
+      this.#next = tick + ticksPerShot + (14 + this.#random() * 30) * this.#pause;
       return true;
     }
     const shots = metres < BURST_METRES ? 4 + this.#random() * 6 : 3 + this.#random() * 3;
     this.#until = tick + shots * ticksPerShot;
-    this.#next = this.#until + 20 + this.#random() * 34;
+    this.#next = this.#until + (20 + this.#random() * 34) * this.#pause;
     return true;
   }
 }

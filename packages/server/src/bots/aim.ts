@@ -20,19 +20,24 @@ const RISE_SHARE = 0.4;
 /** How much worse the first shots at someone are, and how soon that is halved, in ticks. */
 const FLURRY = { factor: 3, halvedIn: 24 } as const;
 
+/** How far a hand drifts, in radians, and how fast it turns against one that is used to it. */
+export type Hand = { unsteadiness: number; turning: number };
+
 /** Where a bot looks. It turns like a hand moves a mouse: not at once, and never quite to the point. */
 export class Aim {
   #look: Look;
   readonly #random: Random;
   /** Radians. */
   readonly #unsteadiness: number;
+  readonly #turning: number;
   #drift: Look = { yaw: 0, pitch: 0 };
   #driftsTo: Look = { yaw: 0, pitch: 0 };
   #ticks = 0;
 
-  constructor(look: Look, unsteadiness: number, random: Random) {
+  constructor(look: Look, { unsteadiness, turning }: Hand, random: Random) {
     this.#look = look;
     this.#unsteadiness = unsteadiness;
+    this.#turning = turning;
     this.#random = random;
   }
 
@@ -49,8 +54,8 @@ export class Aim {
   turnTo({ yaw, pitch }: Look, practice: number): void {
     this.#sway(practice);
     this.#look = {
-      yaw: wrapped(this.#look.yaw + turnOf(shortestTurn(this.#look.yaw, yaw + this.#drift.yaw))),
-      pitch: this.#look.pitch + turnOf(pitch + this.#drift.pitch - this.#look.pitch),
+      yaw: wrapped(this.#look.yaw + this.#turnOf(shortestTurn(this.#look.yaw, yaw + this.#drift.yaw))),
+      pitch: this.#look.pitch + this.#turnOf(pitch + this.#drift.pitch - this.#look.pitch),
     };
   }
 
@@ -70,6 +75,10 @@ export class Aim {
     };
   }
 
+  #turnOf(missing: number): number {
+    return Math.sign(missing) * Math.min(MOST_TURN, Math.abs(missing) * TURN_SHARE) * this.#turning;
+  }
+
   #aside(): number {
     return this.#random() * 2 - 1;
   }
@@ -84,8 +93,4 @@ export function lookToHit(weapon: Weapon, eyes: Position, target: Position, velo
     target[1] + velocity[1] * seconds + drop - eyes[1],
     target[2] + velocity[2] * seconds - eyes[2],
   ]);
-}
-
-function turnOf(missing: number): number {
-  return Math.sign(missing) * Math.min(MOST_TURN, Math.abs(missing) * TURN_SHARE);
 }

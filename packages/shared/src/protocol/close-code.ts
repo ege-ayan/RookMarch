@@ -5,5 +5,7 @@ export const CloseCode = {
   malformedPacket: 4002,
   /** The name is not one that everybody should have to read. */
   nameRefused: 4003,
+  /** The host of the room wants to play without them. */
+  sentAway: 4004,
 } as const;
 export type CloseCode = (typeof CloseCode)[keyof typeof CloseCode];

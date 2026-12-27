@@ -1,16 +1,7 @@
 import { z } from "zod";
 
-import { MapId } from "./maps/game-map.ts";
 import { parseRoomCode } from "./room-code.ts";
 import { Mode } from "./rules.ts";
-
-export const RoomVisibility = {
-  /** Quick play may send anyone here. */
-  public: "public",
-  /** Only the code or the link leads here. */
-  private: "private",
-} as const;
-export type RoomVisibility = (typeof RoomVisibility)[keyof typeof RoomVisibility];
 
 export const RoomAvailability = {
   open: "open",
@@ -19,19 +10,8 @@ export const RoomAvailability = {
 } as const;
 export type RoomAvailability = (typeof RoomAvailability)[keyof typeof RoomAvailability];
 
-export const openRoomRequest = z.object({
-  mode: z.enum(Mode).default(Mode.battle),
-  visibility: z.enum(RoomVisibility),
-  /** Whether bots fill the teams until people come. */
-  hasBots: z.boolean(),
-  /** Whether weapons and tanks hurt friends too. */
-  hasFriendlyFire: z.boolean(),
-  /** Null for the large maps in turns. */
-  map: z.enum(MapId).nullable().default(null),
-});
-export type OpenRoomRequest = z.infer<typeof openRoomRequest>;
-
-export const quickPlayRequest = z.object({ mode: z.enum(Mode) });
+/** For a room of quick play as well as for one of their own. */
+export const roomRequest = z.object({ mode: z.enum(Mode) });
 
 export const roomTicket = z.object({
   code: z.string().refine((code) => parseRoomCode(code) === code, "Not a room code."),

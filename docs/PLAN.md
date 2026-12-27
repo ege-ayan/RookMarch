@@ -34,7 +34,18 @@ Last updated: 27 December 2026
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
-Whoever creates a room can make it private: quick play never picks it, and only the code or link leads in. They also choose whether bots fill the teams (4.6). Every weapon and vehicle is available to everyone from the start.
+**A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, everyone's class and the player's own soldier in 3D. There
+
+- the host picks the game, the map, friendly fire, and whether strangers may join by quick play once a match runs,
+- the host adds bots one by one or fills a side, and gives each a class and a difficulty (4.6),
+- everybody picks their class and changes sides as long as there is a place,
+- the host starts the match, may end it and come back to the lobby, and may send people away.
+
+The lobby is also what everyone sees during a match while their mouse is free, so classes, sides and bots can be changed at any time. The rules stay as they are during a match. Quick play has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
+
+Every weapon and vehicle is available to everyone from the start. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
+
+**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings. Alt+Enter or the settings fill the whole screen.
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
@@ -289,7 +300,8 @@ The server is the only authority. The client sends nothing but input.
 Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry, drive tanks and man the fixed guns. They do not fly yet.
 
 - **Next match:** where the next map belongs to other countries, everybody changes to the one on their own side of the map. Friends stay together, and bots get new names.
-- **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has bots; whoever creates a room can leave them out.
+- **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has regular bots. In a room with a host there are only those the host has added, and they give way to people in the same manner.
+- **Difficulty:** recruit, regular, veteran and ace. They differ in how steadily and quickly a bot aims, how far it sees, how soon it notices and how long it hesitates, never in what its weapons do. In matches of 12 against 12, a team scores 60 to 70% of the kills against one that is a step below it.
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
 - **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding.
