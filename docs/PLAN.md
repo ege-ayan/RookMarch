@@ -7,6 +7,7 @@ Last updated: 27 December 2026
 
 | Topic | Decision |
 |---|---|
+| Name | Rookmarch |
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
@@ -217,6 +218,7 @@ packages/
   client/    rendering, input, audio, HUD, menus, prediction
   server/    match core (platform-independent), bots, lag compensation, lobby, Cloudflare adapter
   tools/     map compiler, model builder, load test
+  site/      the page on rookmarch.party
 content/
   maps/      height maps, building placement, spawn areas
   models/    voxel models defined in code
@@ -319,6 +321,8 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
+- **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show a page that tells what it is. That page is a Worker of its own without code (`packages/site`), so that changing it never disconnects a match. An invite link typed without `play.` is sent on to the game.
+- **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.
 - **Client:** a static build on Cloudflare.
 - **Lobby:** a Worker written with Hono. It opens rooms, finds one for quick play and passes the WebSocket on to the right room. Hono also runs on Node, so it survives a move to a VPS.
 - **Match:** one Durable Object per room, with a European location hint. No framework: plain WebSockets and our own loop. The loop stops when the room is empty.

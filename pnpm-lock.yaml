@@ -276,6 +276,19 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2))
 
+  packages/site:
+    dependencies:
+      '@fontsource/jersey-10':
+        specifier: ^6.0.0
+        version: 6.0.0
+    devDependencies:
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)
+      wrangler:
+        specifier: ^4.177.0
+        version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)))
+
   packages/tools:
     dependencies:
       '@rookmarch/shared':

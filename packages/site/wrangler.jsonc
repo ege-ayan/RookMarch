@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Apart from the game, so that a change of this page never disconnects a match.
+  "name": "rookmarch-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "dist" },
+  "routes": [
+    { "pattern": "rookmarch.party", "custom_domain": true },
+    { "pattern": "www.rookmarch.party", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

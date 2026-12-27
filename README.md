@@ -1,6 +1,6 @@
 # Rookmarch
 
-A WW2 team shooter made of voxels that runs in the browser. No accounts: type a name and play. The design and roadmap are in [docs/PLAN.md](docs/PLAN.md), the maps in [docs/MAPS.md](docs/MAPS.md) and the zombies in [docs/ZOMBIES.md](docs/ZOMBIES.md).
+A WW2 team shooter made of voxels that runs in the browser, on [play.rookmarch.party](https://play.rookmarch.party). No accounts: type a name and play. The design and roadmap are in [docs/PLAN.md](docs/PLAN.md), the maps in [docs/MAPS.md](docs/MAPS.md) and the zombies in [docs/ZOMBIES.md](docs/ZOMBIES.md).
 
 ## Development
 
@@ -26,6 +26,21 @@ To play with yourself, open an invite link in a second browser window.
 - `packages/shared`: game rules and protocol, run by both sides. No DOM, Node or three.js.
 - `packages/server`: the lobby API (Hono) and one Durable Object per room.
 - `packages/client`: the page, rendering and input.
+- `packages/site`: the page on rookmarch.party that tells what the game is. Static, and deployed apart from the game.
+
+## Deploying
+
+Everything runs in one Cloudflare account, the one that holds rookmarch.party. Sign in once, with a profile that only this folder uses:
+
+```sh
+pnpm --filter @rookmarch/server exec wrangler auth create rookmarch
+pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
+```
+
+| Command | What it does |
+|---|---|
+| `pnpm --filter @rookmarch/server run deploy` | Puts the game on play.rookmarch.party. Disconnects running matches |
+| `pnpm --filter @rookmarch/site run deploy` | Puts the page on rookmarch.party and www.rookmarch.party |
 
 ## Controls
 

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --recursive --parallel run dev",
-    "build": "pnpm --filter @rookmarch/client build",
+    "build": "pnpm --filter @rookmarch/client --filter @rookmarch/site build",
     "lint": "biome check --error-on-warnings . && lint/no-suppressions.sh && pnpm lint:types",
     "lint:fix": "biome check --write .",
     "lint:types": "oxlint --type-aware",
