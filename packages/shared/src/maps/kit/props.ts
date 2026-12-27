@@ -26,6 +26,12 @@ export const Prop = {
   tankHull: 17,
   girders: 18,
   coal: 19,
+  logs: 20,
+  brazier: 21,
+  snowman: 22,
+  sledge: 23,
+  locomotive: 24,
+  boulder: 25,
 } as const;
 export type Prop = (typeof Prop)[keyof typeof Prop];
 
@@ -80,6 +86,18 @@ const PROPS: Readonly<Record<Prop, { size: Size; build: (plot: Plot) => void }>>
     },
   },
   [Prop.coal]: { size: [10, 10], build: heapCoal },
+  [Prop.logs]: { size: [14, 5], build: stackLogs },
+  [Prop.brazier]: {
+    size: [2, 2],
+    build: (plot) => {
+      plot.fill([0, 0, 0], [2, 1, 2], Material.rust);
+      plot.fill([0, 1, 0], [2, 2, 2], Material.lamp);
+    },
+  },
+  [Prop.snowman]: { size: [3, 3], build: buildSnowman },
+  [Prop.sledge]: { size: [8, 4], build: buildSledge },
+  [Prop.locomotive]: { size: [34, 6], build: buildLocomotive },
+  [Prop.boulder]: { size: [6, 5], build: buildBoulder },
 };
 
 /** `x` and `z` are its middle, in blocks. */
@@ -242,4 +260,56 @@ function heapCoal(plot: Plot): void {
   for (let layer = 0; layer < 4; layer += 1) {
     plot.fill([layer, layer, layer], [10 - layer, layer + 1, 10 - layer], Material.slate);
   }
+}
+
+/** Felled trunks, stacked to a man's height. */
+function stackLogs(plot: Plot): void {
+  plot.fill([0, 0, 0], [14, 2, 5], Material.wood);
+  plot.fill([1, 2, 1], [13, 4, 4], Material.wood);
+  for (const along of [0, 13]) {
+    plot.fill([along, 0, 0], [along + 1, 1, 5], Material.hay);
+  }
+}
+
+/** Somebody has given it a helmet. */
+function buildSnowman(plot: Plot): void {
+  plot.fill([0, 0, 0], [3, 2, 3], Material.snow);
+  plot.fill([1, 2, 1], [2, 3, 2], Material.snow);
+  plot.column(1, 1, [3, 4], Material.metal);
+}
+
+function buildSledge(plot: Plot): void {
+  plot.fill([0, 0, 0], [8, 1, 1], Material.metal);
+  plot.fill([0, 0, 3], [8, 1, 4], Material.metal);
+  plot.fill([0, 1, 0], [7, 2, 4], Material.wood);
+  plot.fill([1, 2, 0], [4, 3, 3], Material.cloth);
+}
+
+/** An express engine and its tender, with their front to the left. */
+function buildLocomotive(plot: Plot): void {
+  for (const along of [2, 6, 10, 14, 22, 26, 30]) {
+    plot.fill([along, 0, 0], [along + 3, 3, 1], Material.rust);
+    plot.fill([along, 0, 5], [along + 3, 3, 6], Material.rust);
+  }
+  plot.fill([0, 1, 1], [34, 3, 5], Material.metal);
+  plot.fill([0, 1, 0], [1, 3, 6], Material.rust);
+  plot.fill([1, 3, 1], [14, 7, 5], Material.slate);
+  plot.fill([1, 4, 0], [13, 6, 6], Material.slate);
+  plot.fill([0, 4, 2], [1, 6, 4], Material.lamp);
+  plot.fill([2, 7, 2], [4, 10, 4], Material.metal);
+  plot.fill([7, 7, 2], [9, 8, 4], Material.metal);
+  // The cab, open at its sides.
+  plot.fill([14, 3, 0], [20, 9, 6], Material.metal);
+  plot.fill([15, 3, 1], [20, 8, 5], Material.air);
+  plot.fill([16, 5, 0], [19, 7, 6], Material.air);
+  plot.fill([13, 9, -1], [21, 10, 7], Material.slate);
+  plot.fill([21, 3, 0], [34, 7, 6], Material.metal);
+  plot.fill([22, 5, 1], [33, 8, 5], Material.slate);
+}
+
+/** As high as a man, and narrower at its top. */
+function buildBoulder(plot: Plot): void {
+  plot.fill([0, -1, 0], [6, 2, 5], Material.stone);
+  plot.fill([1, 0, 1], [6, 4, 5], Material.stone);
+  plot.fill([2, 4, 1], [5, 5, 4], Material.stone);
 }

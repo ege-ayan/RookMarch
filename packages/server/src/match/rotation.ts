@@ -3,7 +3,7 @@ import { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Random } from "../bots/aim.ts";
 
 /** The maps that take turns, in this order. Crossroads is too small for full teams. */
-const TURNS = [MapId.sainteAurore, MapId.redFoundry, MapId.kasrElWadi] as const;
+const TURNS = [MapId.sainteAurore, MapId.redFoundry, MapId.kasrElWadi, MapId.eisbruck] as const;
 
 /** Where the dead get up again. */
 export const NIGHT_MAPS = [MapId.crossroads] as const;

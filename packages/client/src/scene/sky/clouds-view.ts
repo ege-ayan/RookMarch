@@ -1,6 +1,6 @@
 import { CEILING_METRES } from "@rookmarch/shared/vehicles/airspace";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
-import { Mesh, type ShaderMaterial } from "three";
+import { Color, InstancedMesh, Matrix4, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { type ModelBox, modelGeometry } from "../solid/box-model.ts";
@@ -19,19 +19,31 @@ const COLORS = ["#e6e1c9", "#ddd7bd", "#d5cfb3"] as const;
 
 /** Clouds over the whole map. In the empty sky they are all that shows a pilot which way they turn. */
 export class CloudsView {
-  readonly mesh: Mesh;
+  readonly mesh: InstancedMesh;
   readonly #material: ShaderMaterial;
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.mesh = new Mesh(
+    this.mesh = new InstancedMesh(
       modelGeometry(Array.from({ length: SQUARES.x * SQUARES.z }, (_, index) => cloud(index)).flat()),
       this.#material,
+      1,
     );
+    this.mesh.setMatrixAt(0, new Matrix4());
+    this.dye("#ffffff");
+  }
+
+  /** Lets this colour shine through all of them. */
+  dye(color: string): void {
+    this.mesh.setColorAt(0, new Color(color));
+    if (this.mesh.instanceColor !== null) {
+      this.mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   dispose(): void {
     this.mesh.geometry.dispose();
+    this.mesh.dispose();
     this.#material.dispose();
   }
 }

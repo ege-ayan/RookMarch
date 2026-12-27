@@ -31,5 +31,8 @@ export const Material = {
   cloth: 22,
   /** Shines at night. */
   lamp: 23,
+  snow: 24,
+  /** Of a frozen river. */
+  ice: 25,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];

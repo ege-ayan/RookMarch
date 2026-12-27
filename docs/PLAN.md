@@ -46,9 +46,10 @@ Whoever creates a room can make it private: quick play never picks it, and only 
 |---|---|---|
 | Sainte-Aurore, Normandy 1944 | Allies vs Axis | Hedgerows, stone houses, a church tower. The balanced first map |
 | Stalingrad factory, 1942 | Comintern vs Axis | Ruined factory, trenches, close quarters |
-| Elbe, 1945 | Allies vs Comintern | Alternate history ("Operation Unthinkable"). Open ground, a bridge, heavy on tanks and aircraft |
+| Kasr el-Wadi, Tunisia 1943 | Allies vs Axis | A walled desert town, a dry river bed and a plain for tanks and aircraft |
+| Eisbrück, on the Elbe | Allies vs Comintern | Alternate history ("Operation Unthinkable"), in the winter after the war. A town on both banks of a frozen river: bridges, ice that carries tanks, a forest |
 
-The three maps cover every pairing of the three factions. A fourth, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Later candidates: North Africa, the Ardennes, Kursk.
+These maps cover every pairing of the three factions. Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Later candidates: the Ardennes, Kursk.
 
 ### 2.3 Map size and aircraft
 
@@ -244,9 +245,10 @@ Every explosion has a power and every material a resistance. Power drops by 0.5 
 | Foliage | 0.5 | | Grenade | 2 |
 | Wood | 1 | | Rocket | 4 |
 | Roof tile | 1.5 | | Tank shell | 5 |
-| Plaster | 2.5 | | Aircraft bomb | 8 |
+| Snow | 2 | | Aircraft bomb | 8 |
+| Plaster | 2.5 | | | |
 | Brick, stone, sandbags | 3 | | | |
-| Soil, grass, gravel | 3.5 | | | |
+| Soil, grass, gravel, ice | 3.5 | | | |
 | Concrete | 5 | | | |
 | Core | Unbreakable | | | |
 
@@ -361,7 +363,7 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in about 0.3 seconds, so no map is ever downloaded. `packages/server/test/maps.test.ts` holds every map to the rules of [MAPS.md](MAPS.md).
+- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 0.3 to 0.4 seconds, so no map is ever downloaded. `packages/server/test/maps.test.ts` holds every map to the rules of [MAPS.md](MAPS.md).
 - **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 
 ## 6. Roadmap
@@ -398,7 +400,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern, Red Foundry, Kasr el-Wadi. The three large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead, also Crossroads, which suits a few people without bots.
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern, Red Foundry, Kasr el-Wadi, Eisbrück. The large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead, also Crossroads, which suits a few people without bots.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**

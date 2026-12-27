@@ -5,6 +5,7 @@ import type { GunKind } from "../vehicles/fixed-gun.ts";
 import type { PlaneKind } from "../vehicles/plane-kinds.ts";
 import type { TankKind } from "../vehicles/tank-kinds.ts";
 import { BLOCK_METRES, CRATER_BLOCKS } from "../world/dimensions.ts";
+import { Material } from "../world/material.ts";
 import { VoxelWorld } from "../world/voxel-world.ts";
 import { Climate, type FlatPlace, type GameMap, type VehicleSite, type VehicleStand } from "./game-map.ts";
 
@@ -13,8 +14,17 @@ export type Stage = { map: GameMap; world: VoxelWorld };
 
 export type SpawnSite = { feet: Position; yaw: number };
 
+/** Whether trees grow on the land around a map, and what covers it. */
+const LANDS: Readonly<Record<Climate, { isWooded: boolean; surface: Material }>> = {
+  [Climate.summer]: { isWooded: true, surface: Material.grass },
+  [Climate.smoke]: { isWooded: true, surface: Material.grass },
+  [Climate.desert]: { isWooded: false, surface: Material.sand },
+  [Climate.winter]: { isWooded: true, surface: Material.snow },
+};
+
 export function buildStage(map: GameMap): Stage {
-  const world = new VoxelWorld(map.ground, map.climate !== Climate.desert);
+  const { isWooded, surface } = LANDS[map.climate];
+  const world = new VoxelWorld(map.ground, isWooded, surface);
   map.build(world);
   return { map, world };
 }

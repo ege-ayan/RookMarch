@@ -35,14 +35,20 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.sootyBrick]: { color: [84, 66, 60], contrast: 20, pattern: bricks },
   [Material.cloth]: { color: [150, 62, 52], contrast: 10, pattern: stripes },
   [Material.lamp]: { color: [236, 196, 118], contrast: 60, pattern: panes },
+  [Material.snow]: { color: [226, 232, 239], contrast: 5, pattern: speckle },
+  [Material.ice]: { color: [142, 178, 198], contrast: 16, pattern: cracks },
 };
 
-export function blockTextures(): DataArrayTexture {
+/** Other colours for some materials. */
+export type Repaint = ReadonlyMap<Material, Color>;
+
+export function blockTextures(repaint?: Repaint): DataArrayTexture {
   const materials = Object.values(Material);
   const layerBytes = SIZE * SIZE * 4;
   const pixels = new Uint8Array(layerBytes * materials.length);
   for (const material of materials) {
-    const { color, contrast, pattern } = LOOKS[material];
+    const { contrast, pattern, ...look } = LOOKS[material];
+    const color = repaint?.get(material) ?? look.color;
     for (let pixel = 0; pixel < SIZE * SIZE; pixel += 1) {
       const shift = pattern(pixel % SIZE, Math.floor(pixel / SIZE)) * contrast;
       const channels = color.map((channel) => Math.min(255, Math.max(0, channel + shift)));
@@ -97,6 +103,12 @@ function plates(x: number, y: number): number {
     return -1;
   }
   return y % 8 === 2 && x % 4 === 1 ? 0.9 : speckle(x, y) * 0.3;
+}
+
+/** Clear ice with a few white lines through it. */
+function cracks(x: number, y: number): number {
+  const isCrack = (x + Math.floor(y / 3)) % SIZE === 4 || (y * 2 + x) % 32 === 21;
+  return isCrack ? 1.8 : speckle(x >> 1, y >> 1) * 0.35;
 }
 
 /** Glass in an iron frame. */

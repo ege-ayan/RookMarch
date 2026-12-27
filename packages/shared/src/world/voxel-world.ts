@@ -30,11 +30,15 @@ export class VoxelWorld {
   #isShared = false;
   #ladders: readonly Ladder[] = [];
   #ground: GroundHeight;
+  /** What `#ground` says of each column of the world, 0 until it was asked. Hills take long to work out. */
+  #heights = new Uint8Array(WORLD_BLOCKS.x * WORLD_BLOCKS.z);
   #isWooded: boolean;
+  #surface: Material;
 
-  constructor(ground: GroundHeight = () => 0, isWooded = true) {
+  constructor(ground: GroundHeight = () => 0, isWooded = true, surface: Material = Material.grass) {
     this.#ground = ground;
     this.#isWooded = isWooded;
+    this.#surface = surface;
   }
 
   /** Whether trees grow on the land around it. */
@@ -42,8 +46,23 @@ export class VoxelWorld {
     return this.#isWooded;
   }
 
+  /** What covers the land around it, where no trees grow. */
+  get surface(): Material {
+    return this.#surface;
+  }
+
   groundAt(x: number, z: number): number {
-    return this.#ground(x, z);
+    if (!(isColumn(x, WORLD_BLOCKS.x) && isColumn(z, WORLD_BLOCKS.z))) {
+      return this.#ground(x, z);
+    }
+    const column = x + z * WORLD_BLOCKS.x;
+    const known = this.#heights[column] ?? 0;
+    if (known > 0) {
+      return known;
+    }
+    const height = this.#ground(x, z);
+    this.#heights[column] = height;
+    return height;
   }
 
   /** On its walls. A ladder has no blocks of its own and lasts as long as its wall. */
@@ -70,7 +89,9 @@ export class VoxelWorld {
     this.#intact.clear();
     this.#ladders = other.#ladders;
     this.#ground = other.#ground;
+    this.#heights = other.#heights;
     this.#isWooded = other.#isWooded;
+    this.#surface = other.#surface;
     this.#isShared = true;
     other.#isShared = true;
   }
@@ -249,6 +270,10 @@ export class VoxelWorld {
     this.#chunks[index] = blocks;
     return blocks;
   }
+}
+
+function isColumn(place: number, end: number): boolean {
+  return Number.isInteger(place) && place >= 0 && place < end;
 }
 
 function blockIn(chunk: Chunk, index: number): number {
