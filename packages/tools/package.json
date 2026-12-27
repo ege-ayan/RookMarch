@@ -5,6 +5,7 @@
   "scripts": {
     "crowd": "node src/crowd.ts",
     "load-test": "node src/load-test.ts",
+    "music": "node src/music/render.ts",
     "typecheck": "tsc --build"
   },
   "dependencies": {

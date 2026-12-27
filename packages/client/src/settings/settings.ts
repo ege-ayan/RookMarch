@@ -9,7 +9,9 @@ export const VOLUME = { min: 0, max: 1, step: 0.05 } as const;
 export type Settings = {
   renderHeight: number;
   sensitivity: number;
-  volume: number;
+  /** How loud everything but the music is, from 0 to 1, and how loud the music. */
+  effectsVolume: number;
+  musicVolume: number;
   kit: Kit;
   /** Whether the player comes back as soon as they may, or only when they say so. */
   respawnsAutomatically: boolean;
@@ -20,7 +22,8 @@ export type Settings = {
 const Key = {
   renderHeight: "rookmarch.renderHeight",
   sensitivity: "rookmarch.sensitivity",
-  volume: "rookmarch.volume",
+  effectsVolume: "rookmarch.volume",
+  musicVolume: "rookmarch.musicVolume",
   kit: "rookmarch.kit",
   autoRespawn: "rookmarch.respawnsAutomatically",
   frameRate: "rookmarch.showsFrameRate",
@@ -34,12 +37,12 @@ const OFF = "off";
 export function loadSettings(): Settings {
   const height = Number(localStorage.getItem(Key.renderHeight));
   const sensitivity = Number(localStorage.getItem(Key.sensitivity));
-  const volume = Number.parseFloat(localStorage.getItem(Key.volume) ?? "");
   const kit = localStorage.getItem(Key.kit);
   return {
     renderHeight: RENDER_HEIGHTS.find((known) => known === height) ?? 540,
     sensitivity: sensitivity >= SENSITIVITY.min && sensitivity <= SENSITIVITY.max ? sensitivity : 1,
-    volume: volume >= VOLUME.min && volume <= VOLUME.max ? volume : 0.8,
+    effectsVolume: storedVolume(Key.effectsVolume) ?? 0.8,
+    musicVolume: storedVolume(Key.musicVolume) ?? 0.6,
     kit: KITS.find((known) => String(known) === kit) ?? Kit.rifleman,
     respawnsAutomatically: localStorage.getItem(Key.autoRespawn) !== OFF,
     showsFrameRate: localStorage.getItem(Key.frameRate) !== OFF,
@@ -47,11 +50,18 @@ export function loadSettings(): Settings {
   };
 }
 
+function storedVolume(key: string): number | null {
+  const volume = Number.parseFloat(localStorage.getItem(key) ?? "");
+  return volume >= VOLUME.min && volume <= VOLUME.max ? volume : null;
+}
+
 export function saveSettings(settings: Settings): void {
-  const { renderHeight, sensitivity, volume, kit, respawnsAutomatically, showsFrameRate, showsPing } = settings;
+  const { renderHeight, sensitivity, effectsVolume, musicVolume, kit } = settings;
+  const { respawnsAutomatically, showsFrameRate, showsPing } = settings;
   localStorage.setItem(Key.renderHeight, String(renderHeight));
   localStorage.setItem(Key.sensitivity, String(sensitivity));
-  localStorage.setItem(Key.volume, String(volume));
+  localStorage.setItem(Key.effectsVolume, String(effectsVolume));
+  localStorage.setItem(Key.musicVolume, String(musicVolume));
   localStorage.setItem(Key.kit, String(kit));
   localStorage.setItem(Key.autoRespawn, respawnsAutomatically ? ON : OFF);
   localStorage.setItem(Key.frameRate, showsFrameRate ? ON : OFF);

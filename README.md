@@ -18,6 +18,7 @@ To play with yourself, open an invite link in a second browser window.
 | `pnpm check` | Everything CI runs |
 | `pnpm lint:fix` | Formats and applies safe fixes |
 | `pnpm --filter @rookmarch/tools load-test` | Fills a room with 24 fake players and measures the server. Takes an address, by default the server of `pnpm dev` |
+| `pnpm --filter @rookmarch/tools music` | Plays the music anew into `packages/client/src/audio/music`, for example after a change to the score. Takes the names of pieces, by default all of them. Needs `ffmpeg` |
 | `pnpm --filter @rookmarch/site pictures` | Takes the website's pictures of all models and map plans again. For after a change to any of them. `pictures tanks/` takes only those |
 | `pnpm --filter @rookmarch/site cards` | Makes the pictures that appear beside a shared link again. For after a new page, a new name or new pictures. `cards /weapons/` makes only those |
 | `pnpm --filter @rookmarch/site icons` | Draws all sizes of the icon from `packages/site/public/icon.svg`, for the website and the game |

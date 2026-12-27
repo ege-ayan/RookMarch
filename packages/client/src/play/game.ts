@@ -30,6 +30,8 @@ import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
+import { Music } from "../audio/music.ts";
+import { cueFor, Scene } from "../audio/programme.ts";
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
 import { Pointer } from "../controls/pointer.ts";
@@ -157,7 +159,8 @@ export class Game {
   readonly #spectacle: Spectacle;
   /** Browsers allow sound only once the player has clicked. */
   #sounds: Sounds | null = null;
-  #volume: number;
+  #effectsVolume: number;
+  readonly #music: Music;
   #match: Match | null = null;
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
@@ -187,7 +190,8 @@ export class Game {
     this.#events = events;
     this.#kit = settings.kit;
     this.#respawnsAutomatically = settings.respawnsAutomatically;
-    this.#volume = settings.volume;
+    this.#effectsVolume = settings.effectsVolume;
+    this.#music = new Music(settings.musicVolume);
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#battlefield.stage, settings.renderHeight);
     this.#spectacle = new Spectacle(this.#world, this.#view);
@@ -213,9 +217,11 @@ export class Game {
     this.#events.loadedChanged(true);
   }
 
-  apply({ renderHeight, sensitivity, volume, kit, respawnsAutomatically }: Settings): void {
-    this.#volume = volume;
-    this.#sounds?.setVolume(volume);
+  apply(settings: Settings): void {
+    const { renderHeight, sensitivity, effectsVolume, musicVolume, kit, respawnsAutomatically } = settings;
+    this.#effectsVolume = effectsVolume;
+    this.#sounds?.setVolume(effectsVolume);
+    this.#music.setVolume(musicVolume);
     this.#view.setRenderHeight(renderHeight);
     this.#controls.sensitivity = sensitivity;
     if (kit !== this.#kit) {
@@ -331,7 +337,7 @@ export class Game {
   /** Lets the mouse and keyboard steer. Must follow a click or a key press. */
   async takeControl(): Promise<void> {
     this.#sounds ??= new Sounds();
-    this.#sounds.setVolume(this.#volume);
+    this.#sounds.setVolume(this.#effectsVolume);
     // Whoever took too long to come is on foot by now, and still where the vehicles are.
     this.#isMapOpen ||= this.#isAtBase();
     await Promise.all([this.#sounds.start(), this.#controls.lock()]);
@@ -344,6 +350,7 @@ export class Game {
     this.#view.dispose();
     this.#map.dispose();
     void this.#sounds?.dispose();
+    void this.#music.dispose();
   }
 
   readonly #frame = (now: number): void => {
@@ -352,6 +359,7 @@ export class Game {
     this.#lastFrameAt = now;
     this.#play(now, seconds);
     this.#shown = this.#match?.shownAt(now) ?? NOTHING_SHOWN;
+    this.#music.play(cueFor(this.#match?.occasion(now) ?? { scene: Scene.menu }));
     this.#board();
     this.#remember(now, seconds);
     const viewpoint = this.#viewpoint(now);

@@ -21,17 +21,20 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
           }}
         />
       </label>
-      <label>
-        Volume {Math.round(settings.volume * 100)}%
-        <input
-          type="range"
-          {...VOLUME}
-          value={settings.volume}
-          onInput={(event) => {
-            onChange({ ...settings, volume: event.currentTarget.valueAsNumber });
-          }}
-        />
-      </label>
+      <VolumeRange
+        name="Effects volume"
+        volume={settings.effectsVolume}
+        onChange={(effectsVolume) => {
+          onChange({ ...settings, effectsVolume });
+        }}
+      />
+      <VolumeRange
+        name="Music volume"
+        volume={settings.musicVolume}
+        onChange={(musicVolume) => {
+          onChange({ ...settings, musicVolume });
+        }}
+      />
       <label>
         Resolution
         <select
@@ -77,5 +80,23 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
         </Check>
       )}
     </form>
+  );
+}
+
+type VolumeRangeProps = { name: string; volume: number; onChange: (volume: number) => void };
+
+function VolumeRange({ name, volume, onChange }: VolumeRangeProps): JSX.Element {
+  return (
+    <label>
+      {name} {volume === VOLUME.min ? "off" : `${Math.round(volume * 100)}%`}
+      <input
+        type="range"
+        {...VOLUME}
+        value={volume}
+        onInput={(event) => {
+          onChange(event.currentTarget.valueAsNumber);
+        }}
+      />
+    </label>
   );
 }

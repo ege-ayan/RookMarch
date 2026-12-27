@@ -263,7 +263,7 @@ packages/
   shared/    simulation, voxel world, protocol, weapon and vehicle data (no DOM, no Node)
   client/    rendering, input, audio, HUD, menus, prediction
   server/    match core (platform-independent), bots, lag compensation, lobby, Cloudflare adapter
-  tools/     map compiler, model builder, load test
+  tools/     map compiler, model builder, load test, music
   site/      the website on rookmarch.party
 content/
   maps/      height maps, building placement, spawn areas
@@ -417,6 +417,7 @@ Additions for the game:
 - **Model viewer:** a development page that shows any model on a turntable.
 - **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 0.3 to 0.4 seconds, so no map is ever downloaded. `packages/server/test/maps.test.ts` holds every map to the rules of [MAPS.md](MAPS.md).
 - **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
+- **Music:** all of it is our own. The scores are written as code in `packages/tools/src/music`, where a synthesiser plays them into MP3 files. No real anthem, march or song is quoted: several from that time are banned in Germany, and the rest would need a licence. Every faction has an anthem. It is heard in the lobby, at the start of a match, every few minutes during it, and without a break near its end. The winner's anthem is heard with the result. A night has one piece for the waves and one for the rest between them, and the menu has a theme. A file is loaded only when it is needed, and not at all while the music is turned off. Effects and music each have a volume of their own.
 
 ## 6. Roadmap
 
