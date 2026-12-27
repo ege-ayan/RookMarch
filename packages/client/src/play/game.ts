@@ -572,7 +572,7 @@ export class Game {
   /** Lets the player turn to the map, and choose with the number keys what to go into battle in. */
   #deploy(): void {
     const match = this.#match;
-    const isWaiting = match !== null && match.night === null && match.condition.respawnTicks > 0;
+    const isWaiting = match !== null && match.night === null && (match.condition?.respawnTicks ?? 0) > 0;
     if (this.#controls.takeMap()) {
       this.#isMapOpen = !(this.#isMapOpen || isWaiting);
     }
@@ -742,10 +742,11 @@ export class Game {
   #hudState(now: number): HudState | null {
     const match = this.#match;
     const actor = match?.player?.actor;
-    if (match === null || actor === undefined) {
+    const condition = match?.condition ?? null;
+    if (match === null || actor === undefined || condition === null) {
       return null;
     }
-    const { health, respawnTicks, sandbags } = match.condition;
+    const { health, respawnTicks, sandbags } = condition;
     const berth = match.seatInReach;
     const weapon = hudWeapon(weaponOf(actor));
     const { ride, soldier } = actor;

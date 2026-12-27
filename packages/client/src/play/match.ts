@@ -1,6 +1,5 @@
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
 import type { Kit } from "@rookmarch/shared/combat/kits";
-import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -94,7 +93,8 @@ export class Match {
   #player: LocalPlayer | null = null;
   /** All vehicles by the newest word of the server. */
   #vehicles: VehiclePoses = NO_VEHICLES;
-  #condition: Condition = { health: FULL_HEALTH, respawnTicks: 0, sandbags: 0 };
+  /** Null until the server has said how the player is. */
+  #condition: Condition | null = null;
   #room: RoomState | null = null;
   /** Shots of others, who are shown a little in the past and so have not fired yet. */
   #comingShots: ShotNews[] = [];
@@ -217,7 +217,7 @@ export class Match {
     return this.#ruins.replacements;
   }
 
-  get condition(): Condition {
+  get condition(): Condition | null {
     return this.#condition;
   }
 
@@ -365,6 +365,7 @@ export class Match {
     this.#night = null;
     this.#standings = null;
     this.#vehicles = NO_VEHICLES;
+    this.#condition = null;
     this.#stocks = [];
     this.#others = new Others();
     this.#horde.forget();
