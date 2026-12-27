@@ -49,6 +49,8 @@ export type NightState = {
   heavy: { kind: ZombieKind; share: number } | null;
   /** Where a drowned one has burst, which nobody should walk through. */
   pools: readonly Pool[];
+  /** The points still to be paid for each door of the map, 0 for those that are open. */
+  doors: readonly number[];
 };
 
 /** `until` is the tick at which it is dry. */

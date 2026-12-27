@@ -7,8 +7,8 @@
 
 .stores > div {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: 2.5rem clamp(1.5rem, 3vw, 3rem);
 }
 
 .stores li {

@@ -28,7 +28,8 @@ import { type Berth, Seat, type TankBerth } from "@rookmarch/shared/vehicles/sea
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
-import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { Material } from "@rookmarch/shared/world/material";
+import type { Block, BlockBox, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { SeenCommand } from "./command-queue.ts";
 import { FieldWork } from "./field-work.ts";
@@ -328,6 +329,18 @@ export class Battle {
     }
   }
 
+  /** Takes away everything in a box, such as a door that opens. */
+  clear(box: BlockBox): void {
+    const changes = solidIn(this.#world, box).map((place) => ({ place, material: Material.air }));
+    for (const change of changes) {
+      this.#world.setBlock(change);
+    }
+    this.#vehicles.settle();
+    this.#fieldWork.settle();
+    this.#foes?.groundChanged(changes);
+    this.#events.built(changes);
+  }
+
   #respawn(fighter: Fighter): void {
     const spawn = this.#spawnFor(fighter.team);
     fighter.respawn(spawn);
@@ -599,6 +612,20 @@ export class Battle {
 function repaired(stage: Stage): Stage {
   stage.world.repair();
   return stage;
+}
+
+function solidIn(world: VoxelWorld, { from, to }: BlockBox): Block["place"][] {
+  const places: Block["place"][] = [];
+  for (let x = from[0]; x < to[0]; x += 1) {
+    for (let y = from[1]; y < to[1]; y += 1) {
+      for (let z = from[2]; z < to[2]; z += 1) {
+        if (world.isSolidAt(x, y, z)) {
+          places.push([x, y, z]);
+        }
+      }
+    }
+  }
+  return places;
 }
 
 const NOTHING_BROKEN: Breach = { broken: [], fallen: [] };

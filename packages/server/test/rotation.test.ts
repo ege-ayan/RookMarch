@@ -15,4 +15,15 @@ describe("the maps of a room", () => {
     expect(mapsFor(large, () => 0)).toEqual([sainteAurore, redFoundry, kasrElWadi, eisbruck]);
     expect(mapsFor(large, () => 0.999)).toEqual([eisbruck, sainteAurore, redFoundry, kasrElWadi]);
   });
+
+  it("are never one without places for two teams", () => {
+    expect(mapsFor({ mode: Mode.battle, map: MapId.vauclairMill }, () => 0)).toHaveLength(4);
+  });
+
+  it("are the mill at night, or another one that has a night", () => {
+    const atNight = (map: MapId | null): readonly MapId[] => mapsFor({ mode: Mode.night, map }, () => 0);
+    expect(atNight(null)).toEqual([MapId.vauclairMill]);
+    expect(atNight(MapId.redFoundry)).toEqual([MapId.vauclairMill]);
+    expect(atNight(MapId.crossroads)).toEqual([MapId.crossroads]);
+  });
 });

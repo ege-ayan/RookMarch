@@ -7,6 +7,7 @@
 
 .sheet {
   position: relative;
+  max-width: 80rem;
   border: 4px solid var(--line);
 }
 
@@ -31,6 +32,11 @@
 .sheet .mark {
   position: absolute;
   translate: -50% -50%;
+}
+
+/* A square one would not fit on a screen. */
+.sheet:has(img[width="240"]) {
+  max-width: 52rem;
 }
 
 .mark.allies {

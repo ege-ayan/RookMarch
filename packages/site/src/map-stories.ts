@@ -98,9 +98,35 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["eisbruck-forest", "Soviet soldiers behind a log bunker in the snowed-in forest."],
     ],
   },
+  [MapId.vauclairMill]: {
+    setting: "In the north of France, at night",
+    text: "A walled village with a mill, a church and six closed doors. You start on the farm, and every door that you pay for makes it larger.",
+    lanes: [
+      ["The street", "A bakery with rations and an inn with a view. The cheapest way out of the farm."],
+      [
+        "The mill and its workshops",
+        "The armourer has his forge here. The stream behind it slows you down, and the dead too.",
+      ],
+      [
+        "The churchyard",
+        "Rations, graves and a tower that you can climb. There is one ladder, and Leapers do not need it.",
+      ],
+      [
+        "The flak hill",
+        "An orchard with a gun on top that was made for aircraft. The dead do not mind what it was made for.",
+      ],
+    ],
+    moment: "Everybody has put in their last points, the gate falls, and somebody has been waiting behind it.",
+    pictures: [
+      ["mill-wheel", "The dead wade along the stream past a large wooden mill wheel at night."],
+      ["mill-street", "The dead between a bakery and an inn, in the light of a lamp."],
+      ["mill-church", "The dead come out of a graveyard beside a stone church."],
+      ["mill-farm", "Two soldiers hold the yard of the farm against a crowd at its wall."],
+    ],
+  },
   [MapId.crossroads]: {
     setting: "Somewhere in France, any year",
-    text: "A few houses, a church and two roads. Small enough for four friends to find each other, and the place where the dead get up.",
+    text: "A few houses, a church and two roads. Small enough for four friends to find each other. The dead know the way too, if you ask for them.",
     lanes: [
       ["The gardens", "Hedges and low walls behind the northern houses."],
       ["The main street", "From one end to the other in twenty seconds, if nobody minds."],

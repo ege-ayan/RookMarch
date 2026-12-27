@@ -36,6 +36,7 @@ const RESISTANCE: Readonly<Record<Material, number>> = {
   [Material.lamp]: 0.4,
   [Material.snow]: 2,
   [Material.ice]: 3.5,
+  [Material.water]: 5,
 };
 const LEAST_RESISTANCE = RESISTANCE[Material.foliage];
 

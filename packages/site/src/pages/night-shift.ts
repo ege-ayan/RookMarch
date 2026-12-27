@@ -2,7 +2,7 @@ import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/cata
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { DEAD_STORIES } from "@rookmarch/client/armoury/stories";
 import { describedOffer, STORE_NAMES } from "@rookmarch/client/hud/store-names";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { mapOf, NIGHT_MAP, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { MOST_TUNING, OFFERS, type Offer, OfferKind, priceOf, StoreKind } from "@rookmarch/shared/night/stores";
 import {
   blowDamage,
@@ -70,7 +70,8 @@ export function nightPages(): Page[] {
 }
 
 function overview(): Page {
-  const maps = MAP_IDS.map(mapOf).filter(({ night }) => night !== null);
+  const others = NIGHT_MAP_IDS.filter((id) => id !== NIGHT_MAP).map(mapOf);
+  const doors = mapOf(NIGHT_MAP).night?.doors ?? [];
   return {
     path: "/night-shift/",
     title: "Night Shift: Rookmarch against the dead",
@@ -87,9 +88,10 @@ function overview(): Page {
         <li><h3>They come</h3><p>From the dark, from the side that you are not watching. Every wave has more of them, and nearly every wave has something new.</p></li>
         <li><h3>You are paid</h3><p>Half of what each is worth goes to whoever hurt it, and half to everybody who is still alive. So nobody has to steal a kill. A shot in the head pays extra.</p></li>
         <li><h3>You go shopping</h3><p>Between two waves there is half a minute for the gun rack, the rations and the armourer. The stores stay open during a wave, if you are brave.</p></li>
+        <li><h3>You open doors</h3><p>Behind them are better guns, more room, and new sides for the dead to come from. Everybody can put something in, from either side.</p></li>
         <li><h3>Somebody goes down</h3><p>Hold E beside them and they get up again. Nobody comes in time? They are back with the next wave, without what they had bought.</p></li>
       </ol>
-      <p>For now the dead get up in ${maps.map(({ id, name }) => html`<a href="${mapPath(id)}">${name}</a>`)}.</p>
+      <p>All of this happens at <a href="${mapPath(NIGHT_MAP)}">${mapOf(NIGHT_MAP).name}</a>, and at ${others.map(({ id, name }) => html`<a href="${mapPath(id)}">${name}</a>`)} if the host of a room picks it.</p>
     </section>
     <section class="shelf" id="dead">
       <header><h2>The dead</h2><p>Each of them punishes a habit: staying together, walking alone, standing still, not looking up.</p></header>
@@ -102,8 +104,8 @@ function overview(): Page {
     </section>
     <section class="stores" id="stores">
       <h2>What points can buy</h2>
-      <div>${Object.values(StoreKind).map(store)}</div>
-      <p>At most four rations work at a time. Going down does not cost you any of it. Dying does.</p>
+      <div>${Object.values(StoreKind).map(store)}<section><h3>Doors</h3><ul>${doors.map(({ name, price }) => html`<li><strong>${name}</strong><span class="price">${price}</span></li>`)}</ul></section></div>
+      <p>A door costs so much for four people, and a quarter of it for one. At most four rations work at a time. Going down does not cost you any of it. Dying does.</p>
     </section>
     <section class="moment"><p>Bring three friends, or go alone and see how far you get.</p>${playLink("Start the shift")}</section>`,
   };

@@ -4,7 +4,7 @@ import type { Team } from "../team.ts";
 import type { GunKind } from "../vehicles/fixed-gun.ts";
 import type { PlaneKind } from "../vehicles/plane-kinds.ts";
 import type { TankKind } from "../vehicles/tank-kinds.ts";
-import type { GroundHeight, VoxelWorld } from "../world/voxel-world.ts";
+import type { BlockBox, GroundHeight, VoxelWorld } from "../world/voxel-world.ts";
 
 /** In metres from the north-west corner of the world, or in blocks where that is said. */
 export type FlatPlace = readonly [x: number, z: number];
@@ -20,10 +20,23 @@ export type NightPlan = {
   start: SpawnArea;
   /** Where people spend what they earn. */
   stores: readonly StoreSite[];
+  /** What keeps them out of the rest of the map until they pay for it together. */
+  doors: readonly DoorSite[];
 };
 
 /** A store and which way its front looks. */
 export type StoreSite = { kind: StoreKind; at: FlatPlace; yaw: number };
+
+/** A door that somebody can pay for from both sides. It is gone for the rest of the night then. */
+export type DoorSite = {
+  name: string;
+  /** For four people. Fewer pay a quarter each. */
+  price: number;
+  /** Its middle. */
+  at: FlatPlace;
+  /** Everything in here goes away with it. */
+  box: BlockBox;
+};
 
 /** A few places to start beside each other, and which way to look then: towards the battle. */
 export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
@@ -45,7 +58,14 @@ export type VehicleStand<Kind> = Omit<VehicleSite<Kind>, "place"> & { at: FlatPl
 /** One of the two teams that fight on a map. It has places for everyone in it. */
 export type MapSide = { team: Team; spawns: readonly SpawnArea[] };
 
-export const MapId = { crossroads: 0, sainteAurore: 1, redFoundry: 2, kasrElWadi: 3, eisbruck: 4 } as const;
+export const MapId = {
+  crossroads: 0,
+  sainteAurore: 1,
+  redFoundry: 2,
+  kasrElWadi: 3,
+  eisbruck: 4,
+  vauclairMill: 5,
+} as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 
 /** What grows around a map, and what the air is like. */

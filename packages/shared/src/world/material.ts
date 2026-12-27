@@ -34,5 +34,7 @@ export const Material = {
   snow: 24,
   /** Of a frozen river. */
   ice: 25,
+  /** The surface of a stream, which carries whoever wades through it. */
+  water: 26,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];

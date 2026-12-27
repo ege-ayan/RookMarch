@@ -1,6 +1,6 @@
 import { CATALOGUE, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { TEAM_STORIES } from "@rookmarch/client/armoury/stories";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, MAP_IDS, mapOf, NIGHT_MAP } from "@rookmarch/shared/maps/maps";
 import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 
@@ -66,7 +66,7 @@ export function homePage(): Page {
     </section>
     <section class="atlas">
       <h2>Places to break</h2>
-      <div>${MAP_IDS.toReversed().map((id) => {
+      <div>${BATTLE_MAP_IDS.toReversed().map((id) => {
         const { pictures, setting } = MAP_STORIES[id];
         const [[picture, alt] = ["hero", ""]] = pictures;
         return html`<a href="${mapPath(id)}"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /><strong>${mapOf(id).name}</strong><span>${setting}</span></a>`;
@@ -76,7 +76,7 @@ export function homePage(): Page {
       <img src="${scene("night")}" width="1280" height="720" loading="lazy" alt="A crowd of the dead comes up a village street at night, one with a glowing belly, one with ox horns." />
       <div class="words">
         <h2>Night Shift</h2>
-        <p>One to four of you, a dark village, and the dead in waves. Earn points, spend them on guns and rations between the waves, and pick your friends up when they go down.</p>
+        <p>One to four of you, <a href="${mapPath(NIGHT_MAP)}">a dark mill village</a>, and the dead in waves. Earn points, spend them on guns, rations and doors, and pick your friends up when they go down.</p>
         <p>Something large comes in wave seven. Whoever still stands after wave ${DAWN_WAVE} sees the sun rise.</p>
         <p><a href="/night-shift/">Meet the dead</a></p>
       </div>

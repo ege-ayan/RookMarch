@@ -1,5 +1,5 @@
 import { MapId } from "@rookmarch/shared/maps/game-map";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage, gunSites, type Stage, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { STANDING } from "@rookmarch/shared/movement/player";
@@ -28,13 +28,13 @@ function eyesOver([x, y, z]: Position): Position {
 }
 
 /** For everyone at once. Crossroads is too small to hide one team from the other. */
-const LARGE_MAPS = MAP_IDS.filter((id) => id !== MapId.crossroads);
+const LARGE_MAPS = BATTLE_MAP_IDS.filter((id) => id !== MapId.crossroads);
 
 function named(ids: readonly MapId[]): [name: string, id: MapId][] {
   return ids.map((id) => [mapOf(id).name, id]);
 }
 
-describe.each(named(MAP_IDS))("%s", (_, id) => {
+describe.each(named(BATTLE_MAP_IDS))("%s", (_, id) => {
   let stage: Stage;
   let grid: WalkGrid;
 
@@ -68,13 +68,14 @@ describe.each(named(MAP_IDS))("%s", (_, id) => {
       expect(cutOff).toEqual([]);
     }
   });
+});
 
-  it("fits into a room's memory", () => {
-    const mixed = Array.from({ length: CHUNK_COUNT }, (_chunk, chunk) => chunkPlaceOf(chunk)).filter(
-      (place) => stage.world.uniformMaterial(...place) === null,
-    );
-    expect(mixed.length).toBeLessThanOrEqual(MOST_MIXED_CHUNKS);
-  });
+it.each(named(MAP_IDS))("%s fits into a room's memory", (_, id) => {
+  const { world } = buildStage(mapOf(id));
+  const mixed = Array.from({ length: CHUNK_COUNT }, (_chunk, chunk) => chunkPlaceOf(chunk)).filter(
+    (place) => world.uniformMaterial(...place) === null,
+  );
+  expect(mixed.length).toBeLessThanOrEqual(MOST_MIXED_CHUNKS);
 });
 
 describe.each(named(LARGE_MAPS))("%s, as a large map,", (_, id) => {

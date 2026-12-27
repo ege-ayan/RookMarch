@@ -1,12 +1,15 @@
 import { CATALOGUE, SECTION_IDS } from "@rookmarch/client/armoury/catalogue";
 import { Showcase } from "@rookmarch/client/armoury/showcase";
 import { colorOf } from "@rookmarch/client/scene/chunks/block-textures";
+import type { Area } from "@rookmarch/shared/maps/game-map";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { pictureOf, planOf } from "../src/addresses.ts";
+import { plannedArea } from "../src/plan-area.ts";
 
 /** Takes the pictures of the site in a browser, as `window.studio`. `shoot.ts` opens it and saves them. */
 export type Studio = {
@@ -34,7 +37,7 @@ for (const id of SECTION_IDS) {
   }
 }
 for (const id of MAP_IDS) {
-  shots.set(nameOf(planOf(id)), () => Promise.resolve(plan(buildStage(mapOf(id)).world)));
+  shots.set(nameOf(planOf(id)), () => Promise.resolve(plan(buildStage(mapOf(id)).world, plannedArea(mapOf(id)))));
 }
 
 const studio: Studio = {
@@ -85,19 +88,20 @@ function rangeOf(values: readonly number[]): [least: number, most: number] {
 }
 
 /** The world from straight above, a pixel for every block, lit from the north-west. */
-function plan(world: VoxelWorld): string {
-  const [width, depth] = [1024, 640];
+function plan(world: VoxelWorld, area: Area): string {
+  const [left, north] = [area.x / BLOCK_METRES, area.z / BLOCK_METRES];
+  const [width, depth] = [area.width / BLOCK_METRES, area.depth / BLOCK_METRES];
   const context = sheet(width, depth);
   const image = context.createImageData(width, depth);
   const tops = Array.from({ length: width * depth }, (_, place) =>
-    topOf(world, place % width, Math.floor(place / width)),
+    topOf(world, left + (place % width), north + Math.floor(place / width)),
   );
   for (const [place, top] of tops.entries()) {
     const [x, z] = [place % width, Math.floor(place / width)];
     const northWest = x === 0 || z === 0 ? top : (tops[place - width - 1] ?? top);
     const rise = Math.max(-3, Math.min(3, top - northWest));
     const light = Math.min(LIGHT.most, 1 + (top - LIGHT.level) * LIGHT.perBlock) + rise * LIGHT.slope;
-    const color = colorOf(world.materialAt(x, top, z)).map((channel) => Math.min(255, channel * light));
+    const color = colorOf(world.materialAt(left + x, top, north + z)).map((channel) => Math.min(255, channel * light));
     image.data.set([...color, 255], place * 4);
   }
   context.putImageData(image, 0, 0);

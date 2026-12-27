@@ -1,4 +1,4 @@
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, mapOf, NIGHT_MAP, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
@@ -16,6 +16,9 @@ type RulesFormProps = {
 /** What the matches of a room are like. */
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hasFriendlyFire, isOpen } = settings;
+  const isNight = mode === Mode.night;
+  const maps = isNight ? NIGHT_MAP_IDS : BATTLE_MAP_IDS;
+  const shown = map ?? (isNight ? NIGHT_MAP : null);
   return (
     <form class="rules" aria-label="Rules">
       <label>
@@ -24,7 +27,12 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           value={mode}
           disabled={isDisabled}
           onChange={(event) => {
-            onChange({ ...settings, mode: event.currentTarget.value === Mode.night ? Mode.night : Mode.battle });
+            // The other mode has other maps.
+            onChange({
+              ...settings,
+              mode: event.currentTarget.value === Mode.night ? Mode.night : Mode.battle,
+              map: null,
+            });
           }}
         >
           {Object.values(Mode).map((one) => (
@@ -34,26 +42,24 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           ))}
         </select>
       </label>
-      {mode === Mode.battle && (
-        <label>
-          Map
-          <select
-            value={map === null ? "" : mapOf(map).name}
-            disabled={isDisabled}
-            onChange={(event) => {
-              const wanted = event.currentTarget.value;
-              onChange({ ...settings, map: MAP_IDS.find((id) => mapOf(id).name === wanted) ?? null });
-            }}
-          >
-            <option value="">Large maps in turns</option>
-            {MAP_IDS.map((id) => (
-              <option key={id} value={mapOf(id).name}>
-                {mapOf(id).name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <label>
+        Map
+        <select
+          value={shown === null ? "" : mapOf(shown).name}
+          disabled={isDisabled}
+          onChange={(event) => {
+            const wanted = event.currentTarget.value;
+            onChange({ ...settings, map: maps.find((id) => mapOf(id).name === wanted) ?? null });
+          }}
+        >
+          {!isNight && <option value="">Large maps in turns</option>}
+          {maps.map((id) => (
+            <option key={id} value={mapOf(id).name}>
+              {mapOf(id).name}
+            </option>
+          ))}
+        </select>
+      </label>
       <Check
         isOn={hasFriendlyFire}
         isDisabled={isDisabled}

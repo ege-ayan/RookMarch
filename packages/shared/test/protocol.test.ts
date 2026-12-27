@@ -531,8 +531,8 @@ describe("a night", () => {
     const pools = [{ place: asSentPlace([12.5, 20, 200]), until: 700 }];
     const heavy = { kind: ZombieKind.ox, share: 0.2 };
     for (const news of [
-      { ...state, heavy: null, pools: [] },
-      { ...state, heavy, pools },
+      { ...state, heavy: null, pools: [], doors: [] },
+      { ...state, heavy, pools, doors: [0, 1500, 190] },
     ]) {
       expect(decodeServerMessage(encodeNight(news))).toEqual({ type: ServerMessageType.night, ...news });
     }

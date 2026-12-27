@@ -1,28 +1,27 @@
 import { CATALOGUE, type Entry, SECTION_IDS, type SectionId } from "@rookmarch/client/armoury/catalogue";
 import type { GameMap, MapId } from "@rookmarch/shared/maps/game-map";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, MAP_IDS, mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Team } from "@rookmarch/shared/team";
-import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 
 import { mapPath, pathOf, planOf, scene } from "../addresses.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
 import type { Page } from "../page.ts";
 import { classOf, opening, photo, playLink, portrait, teamName } from "../pieces.ts";
+import { plannedArea } from "../plan-area.ts";
 import { isOn } from "./vehicles.ts";
 
-/** The large ones first. Crossroads is for a few people, or for the night. */
-const SHOWN = [
-  ...MAP_IDS.filter((id) => mapOf(id).night === null),
-  ...MAP_IDS.filter((id) => mapOf(id).night !== null),
-];
+/** The large ones first, and those for the night last. */
+const SHOWN = [...MAP_IDS.filter((id) => !NIGHT_MAP_IDS.includes(id)), ...NIGHT_MAP_IDS];
 
 const MARKS = [
   ["Start", "S"],
   ["Tank", "T"],
   ["Aircraft", "A"],
   ["Gun", "G"],
+  ["Store", "$"],
+  ["Door", "D"],
 ] as const;
 
 export function mapPages(): Page[] {
@@ -33,10 +32,10 @@ function overview(): Page {
   return {
     path: "/maps/",
     title: "Maps of Rookmarch",
-    description: `${SHOWN.length} maps made of blocks that break: a Norman village, a factory in Stalingrad, a desert town, a frozen river. With plans of each.`,
+    description: `${SHOWN.length} maps made of blocks that break: a Norman village, a factory in Stalingrad, a desert town, a frozen river, a mill for the night. With plans of each.`,
     body: html`${opening(
       "Maps",
-      "Each is half a kilometre long and made of blocks half a metre wide. Nearly all of them break.",
+      "Most are half a kilometre long, and all are made of blocks half a metre wide. Nearly every one of those breaks.",
       "eisbruck-bridge",
       "Allied infantry cross a snowy bridge towards a gate tower.",
     )}
@@ -50,7 +49,7 @@ function overview(): Page {
           <p class="role">${setting}</p>
           <h2><a href="${mapPath(id)}">${mapOf(id).name}</a></h2>
           <p>${text}</p>
-          <p>${side(west)} from the west, ${side(east)} from the east</p>
+          <p>${BATTLE_MAP_IDS.includes(id) ? html`${side(west)} from the west, ${side(east)} from the east` : "The dead, from everywhere"}</p>
         </div>
       </section>`;
     })}`,
@@ -68,7 +67,7 @@ function mapPage(id: MapId): Page {
     description: text,
     body: html`${opening(map.name, `${setting}. ${text}`, first, alt)}
     <section class="lanes">
-      <h2>Three ways through</h2>
+      <h2>${BATTLE_MAP_IDS.includes(id) ? "Three ways through" : "What the doors open"}</h2>
       <ol>${lanes.map(([name, what]) => html`<li><h3>${name}</h3><p>${what}</p></li>`)}</ol>
     </section>
     ${plan(map)}
@@ -80,26 +79,32 @@ function mapPage(id: MapId): Page {
 }
 
 /** The map from above, with a mark for everything that can be used. */
-function plan({ id, name, sides, tanks, planes, guns }: GameMap): Html {
-  const starts = sides.flatMap(({ team, spawns }) =>
+function plan(map: GameMap): Html {
+  const { id, name, sides, tanks, planes, guns, night } = map;
+  const area = plannedArea(map);
+  const starts = (BATTLE_MAP_IDS.includes(id) ? sides : sides.slice(0, 1)).flatMap(({ team, spawns }) =>
     spawns.flatMap(({ places: [at] }) => (at === undefined ? [] : [{ at, team }])),
   );
-  const marked = [starts, tanks, planes, guns] as const;
+  const [stores, doors] = [night?.stores ?? [], night?.doors ?? []].map((sites) =>
+    sites.map(({ at }) => ({ at, team: null })),
+  );
+  const marked = [starts, tanks, planes, guns, stores ?? [], doors ?? []] as const;
+  const found = MARKS.filter((_, kind) => (marked[kind] ?? []).length > 0);
   return html`<section class="plan">
       <h2>From above</h2>
-      <p>A pixel for every block, north at the top. The fight is in the middle. Tanks and aircraft start further out.</p>
+      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft start further out." : "You start in the south."}</p>
       <div class="sheet">
-        <img src="${planOf(id)}" width="1024" height="640" loading="lazy" alt="Plan of ${name}" />
-        ${MARKS.flatMap(([what, letter], index) =>
-          (marked[index] ?? []).map(
+        <img src="${planOf(id)}" width="${area.width * 2}" height="${area.depth * 2}" loading="lazy" alt="Plan of ${name}" />
+        ${MARKS.flatMap(([what, letter], kind) =>
+          (marked[kind] ?? []).map(
             ({ at: [x, z], team }) =>
-              html`<span class="mark ${classOf(team)}" style="left: ${percent(x, WORLD_METRES.x)}; top: ${percent(z, WORLD_METRES.z)}" title="${what}, ${team === null ? "whoever comes first" : teamName(team)}">${letter}</span>`,
+              html`<span class="mark ${classOf(team)}" style="left: ${percent(x - area.x, area.width)}; top: ${percent(z - area.z, area.depth)}" title="${what}, ${team === null ? "whoever comes first" : teamName(team)}">${letter}</span>`,
           ),
         )}
       </div>
-      <ul class="legend">${MARKS.map(([what, letter]) => html`<li><span class="mark">${letter}</span>${what}</li>`)}${sides.map(
-        ({ team }) => html`<li><span class="mark ${classOf(team)}"></span>${teamName(team)}</li>`,
-      )}</ul>
+      <ul class="legend">${found.map(([what, letter]) => html`<li><span class="mark">${letter}</span>${what}</li>`)}${(
+        BATTLE_MAP_IDS.includes(id) ? sides : []
+      ).map(({ team }) => html`<li><span class="mark ${classOf(team)}"></span>${teamName(team)}</li>`)}</ul>
     </section>`;
 }
 

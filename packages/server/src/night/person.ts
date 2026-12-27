@@ -67,14 +67,20 @@ export class Person {
     this.#hasUsedCharm = false;
   }
 
+  /** Takes the points, if they have so many. */
+  pay(points: number): boolean {
+    const canPay = this.points >= points;
+    this.points -= canPay ? points : 0;
+    return canPay;
+  }
+
   /** Hands over what they want and takes the points. False if they cannot have it. */
   buy(fighter: Fighter, offer: Offer): boolean {
     const customer = { soldier: fighter.soldier, tuning: this.tuning, saltsBought: this.#saltsBought };
     const price = priceOf(offer, customer);
-    if (this.points < price || !isUseful(offer, customer)) {
+    if (!(isUseful(offer, customer) && this.pay(price))) {
       return false;
     }
-    this.points -= price;
     switch (offer.kind) {
       case OfferKind.spares:
         fighter.loadUp();

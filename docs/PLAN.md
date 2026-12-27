@@ -60,7 +60,7 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 | Kasr el-Wadi, Tunisia 1943 | Allies vs Axis | A walled desert town, a dry river bed and a plain for tanks and aircraft |
 | Eisbrück, on the Elbe | Allies vs Comintern | Alternate history ("Operation Unthinkable"), in the winter after the war. A town on both banks of a frozen river: bridges, ice that carries tanks, a forest |
 
-These maps cover every pairing of the three factions. Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Later candidates: the Ardennes, Kursk.
+These maps cover every pairing of the three factions. Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill is for the night alone: it has no sides to hold, so teams are never sent there. Later candidates: the Ardennes, Kursk.
 
 ### 2.3 Map size and aircraft
 
@@ -418,7 +418,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It has a map of its own, Vauclair Mill, whose quarters people open with their points.
 
 ## 7. Risks
 
