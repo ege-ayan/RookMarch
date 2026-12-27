@@ -4,7 +4,7 @@ import type { MapId } from "../maps/game-map.ts";
 import { MAP_IDS } from "../maps/maps.ts";
 import type { Position } from "../movement/collision.ts";
 import type { NightState } from "../night/night-state.ts";
-import { Mode } from "../rules.ts";
+import { MODES, type Mode } from "../rules.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
@@ -14,6 +14,7 @@ import { VehicleKind } from "../vehicles/seats.ts";
 import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { planeModel, tankModel, type VehicleModel } from "../vehicles/vehicle-model.ts";
 import type { Block } from "../world/voxel-world.ts";
+import type { ZoneState } from "../zones.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import {
@@ -89,6 +90,7 @@ export const ServerMessageType = {
   night: 20,
   plan: 21,
   stock: 22,
+  zones: 23,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -211,6 +213,8 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.night } & NightState)
   /** The vehicles of the receiver's team. Sent whenever they change. */
   | { type: typeof ServerMessageType.stock; stocks: Stock[] }
+  /** All zones of the map, in its order. Sent whenever one changes. */
+  | { type: typeof ServerMessageType.zones; zones: ZoneState[] }
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
@@ -231,10 +235,15 @@ const STOCK_BYTES = 9;
 /** Stands for no weapon, and for no tick. */
 const NO_WEAPON = 0xff;
 const NEVER = 0xffff_ffff;
+const ZONE_BYTES = 3;
+/** Stands for no flag. */
+const NO_TEAM = 0xff;
+/** A zone is held, and it is contested. */
+const ZONE_BITS = { held: 1, contested: 2 } as const;
 const SNAPSHOT_BYTES = 16 + MOST_ACTOR_BYTES;
 
 export function encodeWelcome({ mode, map, playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(24).uint8(ServerMessageType.welcome).uint8(mode === Mode.night ? 1 : 0);
+  const writer = new ByteWriter(24).uint8(ServerMessageType.welcome).uint8(MODES.indexOf(mode));
   writer.uint8(map).uint8(playerId).uint32(tick);
   writer.uint8(outfit.team).uint8(outfit.kit);
   writeExact(writer, feet);
@@ -329,6 +338,17 @@ export function encodeStock(stocks: readonly Stock[]): Uint8Array<ArrayBuffer> {
   return writer.finish();
 }
 
+export function encodeZones(zones: readonly ZoneState[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(2 + zones.length * ZONE_BYTES).uint8(ServerMessageType.zones).uint8(zones.length);
+  for (const { flag, raised, isHeld, isContested } of zones) {
+    writer
+      .uint8(flag ?? NO_TEAM)
+      .uint8(Math.round(raised * 0xff))
+      .uint8((isHeld ? ZONE_BITS.held : 0) + (isContested ? ZONE_BITS.contested : 0));
+  }
+  return writer.finish();
+}
+
 export function encodeBurst({ tick, shooterId, weapon, place }: BurstNews): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(13).uint8(ServerMessageType.burst).uint32(tick).uint8(shooterId).uint8(weapon);
   writePlace(writer, place);
@@ -418,7 +438,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
     case ServerMessageType.welcome:
       return {
         type,
-        mode: reader.uint8() === 1 ? Mode.night : Mode.battle,
+        mode: memberAt(MODES, reader.uint8()),
         map: readMember(reader, MAP_IDS),
         playerId: reader.uint8(),
         tick: reader.uint32(),
@@ -511,6 +531,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, ...readNightState(reader) };
     case ServerMessageType.stock:
       return { type, stocks: Array.from({ length: reader.uint8() }, () => readStock(reader)) };
+    case ServerMessageType.zones:
+      return { type, zones: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
     case ServerMessageType.nextMap:
     case ServerMessageType.restart:
       return { type, map: readMember(reader, MAP_IDS) };
@@ -534,6 +556,16 @@ function readStandings(reader: ByteReader): Standings {
       kills: reader.uint16(),
       deaths: reader.uint16(),
     })),
+  };
+}
+
+function readZone(reader: ByteReader): ZoneState {
+  const [flag, raised, bits] = [reader.uint8(), reader.uint8() / 0xff, reader.uint8()];
+  return {
+    flag: flag === NO_TEAM ? null : memberAt(TEAMS, flag),
+    raised,
+    isHeld: bits % ZONE_BITS.contested === ZONE_BITS.held,
+    isContested: bits >= ZONE_BITS.contested,
   };
 }
 

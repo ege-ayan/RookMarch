@@ -1,0 +1,70 @@
+/* Friends are blue and enemies red, as on the map. */
+.ours {
+  --side: #86cdf5;
+}
+
+.theirs {
+  --side: #ff4b2e;
+}
+
+.free {
+  --side: #e8dcb5;
+}
+
+.zones {
+  position: fixed;
+  top: 3.6rem;
+  left: 50%;
+  display: flex;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  translate: -50%;
+}
+
+.zones li {
+  position: relative;
+  width: 2.4rem;
+  padding: 0.1rem 0 0.4rem;
+  color: var(--side);
+  font-size: 1.6rem;
+  line-height: 1;
+  text-align: center;
+  background: rgb(28 31 22 / 0.8);
+  outline: 2px solid var(--side);
+}
+
+.zones .contested {
+  animation: contest 0.5s steps(2) infinite;
+}
+
+.zones i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 0.3rem;
+  background: var(--side);
+  transition: width 0.15s linear;
+}
+
+.zone-here {
+  position: fixed;
+  top: 6.4rem;
+  left: 50%;
+  margin: 0;
+  font-size: 1.4rem;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.7);
+  translate: -50%;
+}
+
+.name-tags .zone {
+  color: var(--side);
+  font-size: 1.3rem;
+}
+
+@keyframes contest {
+  to {
+    outline-color: var(--paper);
+  }
+}

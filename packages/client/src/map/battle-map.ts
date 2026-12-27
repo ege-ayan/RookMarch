@@ -4,11 +4,14 @@ import type { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { ZONE_METRES } from "@rookmarch/shared/zones";
 
 import { AMMO_BOX } from "../icons/pixel-icons.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import type { Roster } from "../play/cast.ts";
 import { planeOf, type Scenery, tankOf } from "../play/scenery.ts";
+import { HOLDER_COLORS } from "../scene/zones/holder.ts";
+import type { ShownZone } from "../scene/zones/zones-view.ts";
 import { enemiesOf, friendsOf, type Self, seenEnemies, selfOn, watchersOf } from "./blips.ts";
 import { Lookout } from "./lookout.ts";
 import { type Framing, MapPen } from "./map-pen.ts";
@@ -25,6 +28,8 @@ export type MapFrame = {
   map: GameMap;
   isNight: boolean;
   scenery: Scenery;
+  /** What the match is about, if it is about zones. */
+  zones: readonly ShownZone[];
   roster: Roster;
   self: Self;
   /** The middles of all clouds of smoke. */
@@ -80,7 +85,7 @@ export class BattleMap {
 
   /** Call once a frame. */
   show(frame: MapFrame): void {
-    const { mode, scenery, roster, self, smoke, now } = frame;
+    const { mode, scenery, zones, roster, self, smoke, now } = frame;
     this.#terrain.refresh();
     this.#surroundings.refresh();
     const enemies = enemiesOf(scenery, roster, self.team);
@@ -93,6 +98,9 @@ export class BattleMap {
     }
     const pen = new MapPen(context, this.#framing(mode, frame), this.#ratio);
     pen.terrain(this.#terrain.picture, this.#surroundings);
+    for (const { letter, place, holder } of zones) {
+      pen.zone(letter, place, ZONE_METRES.across, HOLDER_COLORS[holder]);
+    }
     this.#showPlaces(pen, frame);
     const player = selfOn(scenery, self);
     if (player !== null) {

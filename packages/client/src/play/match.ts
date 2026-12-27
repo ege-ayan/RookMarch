@@ -20,6 +20,7 @@ import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { ZoneState } from "@rookmarch/shared/zones";
 
 import { type Occasion, Scene } from "../audio/programme.ts";
 import type { NetworkConditions } from "../network/simulated-network.ts";
@@ -78,6 +79,7 @@ export type MatchEvents = {
   standingsChanged: (standings: Standings) => void;
   /** `before` is null at first. */
   nightChanged: (state: NightState, before: NightState | null) => void;
+  zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   /** Nothing is left of the last match. */
   restarted: () => void;
   /** The connection ended without `leave`. */
@@ -94,6 +96,8 @@ export class Match {
   #others = new Others();
   readonly #horde = new HordePlayback();
   #night: NightState | null = null;
+  /** None in a match that is not about them. */
+  #zones: readonly ZoneState[] = [];
   #player: LocalPlayer | null = null;
   /** All vehicles by the newest word of the server. */
   #vehicles: VehiclePoses = NO_VEHICLES;
@@ -192,6 +196,11 @@ export class Match {
         this.#night = state;
         events.nightChanged(state, before);
       },
+      zonesChanged: (zones) => {
+        const before = this.#zones;
+        this.#zones = zones;
+        events.zonesChanged(zones, before);
+      },
       stockChanged: (stocks) => {
         this.#stocks = stocks;
       },
@@ -231,6 +240,10 @@ export class Match {
   }
 
   /** How the night stands, null in a match between two teams. */
+  get zones(): readonly ZoneState[] {
+    return this.#zones;
+  }
+
   get night(): NightState | null {
     return this.#night;
   }
@@ -410,6 +423,7 @@ export class Match {
     this.#ruins.rebuild();
     this.#player = null;
     this.#night = null;
+    this.#zones = [];
     this.#standings = null;
     this.#vehicles = NO_VEHICLES;
     this.#condition = null;

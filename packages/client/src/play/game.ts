@@ -29,6 +29,7 @@ import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { holderOf, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
 
 import { Music } from "../audio/music.ts";
 import { cueFor, Scene } from "../audio/programme.ts";
@@ -39,6 +40,7 @@ import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
 import { type HudState, hudFlight, hudGear, hudVehicle, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
+import { hudZones } from "../hud/zone-hud-state.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { NightScene } from "../night/night-scene.ts";
@@ -48,6 +50,7 @@ import { Countdown } from "../scene/weapons/countdown.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { reloadOf } from "../scene/weapons/reloads.ts";
 import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
+import type { ShownZone } from "../scene/zones/zones-view.ts";
 import type { Settings } from "../settings/settings.ts";
 import { Aftermath } from "./aftermath.ts";
 import { Battlefield } from "./battlefield.ts";
@@ -77,6 +80,7 @@ import { NOTHING_SHOWN, riddenBy, type Scenery } from "./scenery.ts";
 import { seatViewpoint } from "./seat-view.ts";
 import { aboveTank, type Hearing, Spectacle } from "./spectacle.ts";
 import { aimFrom, driverViewpoint, gunMark } from "./tank-sight.ts";
+import { ZoneScene, zoneSigns } from "./zone-scene.ts";
 
 /** When the breech of a mounted gun is heard while it is loaded, and the clip of a Garand, in shares of the time. */
 const MOUNTED_CLICKS = [0.06, 0.55, 0.62, 0.93] as const;
@@ -165,6 +169,9 @@ export class Game {
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
   #shopper = new Shopper(NO_COUNTERS);
+  readonly #zoneScene = new ZoneScene();
+  /** Those of a match that is about them, as the last frame showed them. */
+  #zones: readonly ShownZone[] = [];
   /** The store in front of the player. */
   #store: HudStore | null = null;
   /** The match as the last frame showed it. */
@@ -254,8 +261,12 @@ export class Game {
         this.#beginNight();
         this.#tellNight(state, before);
       },
+      zonesChanged: (zones, before) => {
+        this.#tellZones(zones, before);
+      },
       restarted: () => {
         this.#night?.forget();
+        this.#zoneScene.forget();
       },
       nextMapKnown: (map) => {
         this.#battlefield.expect(map, this.#view);
@@ -328,6 +339,7 @@ export class Game {
     this.#night = null;
     this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
+    this.#zoneScene.forget();
     this.#aftermath.forget();
     this.#isMapOpen = false;
     this.#events.newsArrived({ kind: HudNewsKind.left });
@@ -369,6 +381,8 @@ export class Game {
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
     this.#spectacle.advance(seconds, this.#shown, this.#hearing());
     const night = this.#showNight(now, seconds, viewpoint.eyes);
+    const zones = this.#shownZones(seconds);
+    this.#zones = zones;
     const cost = this.#view.draw({
       viewpoint,
       soldiers,
@@ -376,6 +390,7 @@ export class Game {
       planes: this.#shown.planes,
       guns: shownGuns(this.#shown, viewer),
       crates: this.#shown.crates,
+      zones,
       smoke: this.#spectacle.smoke,
       bullets: this.#spectacle.streaks(),
       weapon: this.#handling(),
@@ -613,7 +628,28 @@ export class Game {
   #signs(eyes: Position): Tagged[] {
     const { night } = this.#battlefield.map;
     const missing = this.#match?.night?.doors ?? [];
-    return [...storeSigns(this.#night?.stores ?? [], eyes), ...doorSigns(night?.doors ?? [], missing, eyes)];
+    return [
+      ...storeSigns(this.#night?.stores ?? [], eyes),
+      ...doorSigns(night?.doors ?? [], missing, eyes),
+      ...zoneSigns(this.#zones, eyes),
+    ];
+  }
+
+  #shownZones(seconds: number): ShownZone[] {
+    const match = this.#match;
+    return match === null ? [] : this.#zoneScene.shown(this.#battlefield.stage, match.zones, match.team, seconds);
+  }
+
+  /** Whoever takes a zone is heard by all. */
+  #tellZones(zones: readonly ZoneState[], before: readonly ZoneState[]): void {
+    for (const [index, zone] of zones.entries()) {
+      const team = holderOf(zone);
+      const last = before[index];
+      if (team !== null && last !== undefined && holderOf(last) !== team) {
+        this.#sounds?.capture(team === this.#match?.team);
+        this.#events.newsArrived({ kind: HudNewsKind.zone, letter: ZONE_LETTERS[index] ?? "", team });
+      }
+    }
   }
 
   /** Lets the player buy with the number keys while a store is open. */
@@ -683,6 +719,7 @@ export class Game {
       map: this.#battlefield.map,
       isNight: match.night !== null,
       scenery: this.#shown,
+      zones: this.#zones,
       roster: match.roster,
       self: {
         id: match.playerId ?? -1,
@@ -845,6 +882,11 @@ export class Game {
       isMapOpen: this.#isMapOpen,
       secondsLeft: match.secondsLeft(now),
       night: this.#hudNight(match, now),
+      zones: hudZones(match.zones, {
+        team: match.team,
+        middles: this.#zones.map(({ place }) => place),
+        feet: soldier.isAlive && (ride === null || ride.seat === Seat.gun) ? soldier.body.feet : null,
+      }),
       wantsScores: this.#controls.wantsScores,
     };
   }

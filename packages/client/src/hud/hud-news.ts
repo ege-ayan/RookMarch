@@ -11,6 +11,7 @@ export const HudNewsKind = {
   wreck: "wreck",
   points: "points",
   door: "door",
+  zone: "zone",
   left: "left",
 } as const;
 export type HudNewsKind = (typeof HudNewsKind)[keyof typeof HudNewsKind];
@@ -28,6 +29,8 @@ export type Kill = {
 };
 export type Wreck = { killer: KillParty; vehicle: VehicleModel; weapon: Weapon | null };
 export type OpenDoor = { name: string };
+/** A team has taken a zone. */
+export type TakenZone = { letter: string; team: Team };
 
 /** Something that is shown for a moment. */
 export type HudNews =
@@ -38,6 +41,7 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.wreck } & Wreck)
   /** People have opened a door at night. */
   | ({ kind: typeof HudNewsKind.door } & OpenDoor)
+  | ({ kind: typeof HudNewsKind.zone } & TakenZone)
   /** Points that the player has earned at night. */
   | { kind: typeof HudNewsKind.points; amount: number }
   /** The player has left the match, so its news are old. */
@@ -46,13 +50,13 @@ export type HudNews =
 /** The number tells one piece of news from the next one like it. */
 type Numbered<News> = News & { number: number };
 
-export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor>;
+export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor | TakenZone>;
 
 export type RecentNews = {
   hit: Numbered<HitNews> | null;
   hurt: Numbered<{ angle: number }> | null;
   points: Numbered<{ amount: number }> | null;
-  /** Deaths, vehicles that were destroyed, and doors that were opened, the newest last. */
+  /** Deaths, vehicles that were destroyed, doors that were opened and zones that were taken, the newest last. */
   feed: readonly Numbered<FeedEntry>[];
   /** How the player died last. */
   fate: Kill | null;
@@ -79,6 +83,7 @@ function withNews(recent: RecentNews, news: HudNews): RecentNews {
       return { ...withEntry(recent, news), fate: news.victim.isSelf ? news : recent.fate };
     case HudNewsKind.wreck:
     case HudNewsKind.door:
+    case HudNewsKind.zone:
       return withEntry(recent, news);
     case HudNewsKind.left:
       return NOTHING;

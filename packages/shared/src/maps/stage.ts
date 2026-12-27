@@ -88,12 +88,20 @@ export function isAtBase({ map }: Pick<Stage, "map">, team: Team, [x, , z]: Posi
   return areas.some(({ places }) => places.some((place) => Math.hypot(place[0] - x, place[1] - z) < BASE_METRES));
 }
 
+/** The middle of each zone, on the ground as it was before anything was dug or built. */
+export function zoneSites({ map, world }: Stage): Position[] {
+  return map.zones.map(([x, z]) => {
+    const blocks = world.groundAt(Math.floor(x / BLOCK_METRES), Math.floor(z / BLOCK_METRES));
+    return [x, blocks * BLOCK_METRES, z];
+  });
+}
+
 function siteOf<Kind>(world: VoxelWorld, { at, ...stand }: VehicleStand<Kind>): VehicleSite<Kind> {
   return { ...stand, place: groundedAt(world, at) };
 }
 
 /** The lowest place there with room to stand, looking up from the bottom of the deepest crater. */
-function groundedAt(world: VoxelWorld, [x, z]: FlatPlace): Position {
+export function groundedAt(world: VoxelWorld, [x, z]: FlatPlace): Position {
   let y = (world.groundAt(Math.floor(x / BLOCK_METRES), Math.floor(z / BLOCK_METRES)) - CRATER_BLOCKS) * BLOCK_METRES;
   while (!isFree(world, { feet: [x, y, z], halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height })) {
     y += BLOCK_METRES;

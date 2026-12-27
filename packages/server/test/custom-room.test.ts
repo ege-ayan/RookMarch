@@ -15,6 +15,7 @@ import {
 import { type BotPlan, Difficulty, Side } from "@rookmarch/shared/room-plan";
 import { MAX_PLAYERS, Mode, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import { FREE_ZONE } from "@rookmarch/shared/zones";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { Arena } from "#/match/arena.ts";
@@ -168,6 +169,16 @@ describe("a room with a host", () => {
     host.order({ order: OrderType.settle, settings: night });
     expect(host.plan.settings.mode).toBe(Mode.night);
     expect(host.plan.members.map(({ side }) => side)).toEqual(Array.from({ length: 4 }, () => Side.west));
+  });
+
+  it("tells everybody how it stands with the zones, if it is about them", () => {
+    host.order({ order: OrderType.settle, settings: { ...settings, mode: Mode.zones } });
+    host.order({ order: OrderType.start });
+    for (let tick = 0; tick < 10; tick += 1) {
+      room.step();
+    }
+    const told = host.received.find((message) => message.type === ServerMessageType.zones);
+    expect(told?.zones).toEqual([FREE_ZONE, FREE_ZONE, FREE_ZONE]);
   });
 
   it("is open to strangers only during a match, and only if the host wants that", () => {

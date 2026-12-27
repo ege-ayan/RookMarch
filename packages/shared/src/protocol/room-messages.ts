@@ -9,7 +9,7 @@ import {
   SIDES,
   type Side,
 } from "../room-plan.ts";
-import { Mode } from "../rules.ts";
+import { MODES } from "../rules.ts";
 import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { memberAt, readMember } from "./quantities.ts";
@@ -133,7 +133,7 @@ export function readPlan(reader: ByteReader): PlanNews {
 
 function writeSettings(writer: ByteWriter, { mode, map, hasFriendlyFire, isOpen }: RoomSettings): void {
   writer
-    .uint8(mode === Mode.night ? 1 : 0)
+    .uint8(MODES.indexOf(mode))
     .uint8(map ?? NONE)
     .uint8(hasFriendlyFire ? 1 : 0)
     .uint8(isOpen ? 1 : 0);
@@ -141,7 +141,7 @@ function writeSettings(writer: ByteWriter, { mode, map, hasFriendlyFire, isOpen 
 
 function readSettings(reader: ByteReader): RoomSettings {
   return {
-    mode: reader.uint8() === 1 ? Mode.night : Mode.battle,
+    mode: memberAt(MODES, reader.uint8()),
     map: readOptional(reader, MAP_IDS),
     hasFriendlyFire: reader.uint8() === 1,
     isOpen: reader.uint8() === 1,

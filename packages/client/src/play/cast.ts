@@ -14,6 +14,7 @@ import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownStore } from "../scene/stores/stores-view.ts";
 import type { ShownTank } from "../scene/tanks/tanks-view.ts";
 import type { Look } from "./follow-view.ts";
+import { TagLook } from "./name-tags.ts";
 import { planeOf, type Scenery, tankOf } from "./scenery.ts";
 
 /** Names are written so far above heads and vehicles, and seen from so far away, in metres. */
@@ -74,8 +75,8 @@ function lookOfGunner(
   return gunnerId === viewer.id ? viewer.look : (poses.find(({ id }) => id === gunnerId) ?? null);
 }
 
-/** A name over someone, or only a sign over an enemy. */
-export type Tagged = { id: number; name: string; place: Position; isEnemy: boolean };
+/** Something written over the picture at a place in the world. */
+export type Tagged = { id: number; name: string; place: Position; look: TagLook };
 
 /** Where the sign over each enemy belongs whom a sniper has marked. */
 export function marksOnEnemies({ poses, tanks, planes }: Scenery): Tagged[] {
@@ -85,7 +86,7 @@ export function marksOnEnemies({ poses, tanks, planes }: Scenery): Tagged[] {
     })
     .map(({ id, feet: [x, y, z], isCrouched }) => {
       const above = (isCrouched ? CROUCHED : STANDING).height + NAME_TAG.aboveHead;
-      return { id, name: "", place: [x, y + above, z], isEnemy: true };
+      return { id, name: "", place: [x, y + above, z], look: TagLook.marked };
     });
 }
 
@@ -94,7 +95,7 @@ export function storeSigns(stores: readonly ShownStore[], eyes: Position): Tagge
   return stores.flatMap(({ kind, place: [x, y, z] }, index) => {
     const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < STORE_SIGN.visible;
     const place: Position = [x, y + STORE_SIGN.above, z];
-    return isNear ? [{ id: -1 - index, name: STORE_NAMES[kind], place, isEnemy: false }] : [];
+    return isNear ? [{ id: -1 - index, name: STORE_NAMES[kind], place, look: TagLook.plain }] : [];
   });
 }
 
@@ -105,7 +106,7 @@ export function doorSigns(doors: readonly DoorSite[], missing: readonly number[]
     const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < DOOR_SIGN.visible;
     const place: Position = [x, box.from[1] * BLOCK_METRES + DOOR_SIGN.above, z];
     return isNear && points > 0
-      ? [{ id: FIRST_DOOR_ID - index, name: doorSign(name, points), place, isEnemy: false }]
+      ? [{ id: FIRST_DOOR_ID - index, name: doorSign(name, points), place, look: TagLook.plain }]
       : [];
   });
 }
@@ -132,6 +133,6 @@ export function friendsNames(
     const isNear = Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) < metres;
     return friend === undefined || friend.team !== team || !isNear
       ? []
-      : [{ id: friend.id, name: friend.name, place: [x, y + above, z], isEnemy: false }];
+      : [{ id: friend.id, name: friend.name, place: [x, y + above, z], look: TagLook.plain }];
   });
 }

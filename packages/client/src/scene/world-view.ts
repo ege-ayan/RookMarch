@@ -20,6 +20,7 @@ import { type ShownStore, StoresView } from "./stores/stores-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
 import { type ShownPiece, type ShownZombie, ZombiesView } from "./zombies/zombies-view.ts";
+import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
 const NIGHT_HAZE = { color: new Color("#141a26"), metres: [14, 66] } as const;
@@ -60,6 +61,8 @@ export type Frame = {
   planes: readonly PlanePose[];
   guns: readonly ShownGun[];
   crates: readonly CratePose[];
+  /** None in a match that is not about them. */
+  zones: readonly ShownZone[];
   smoke: readonly SmokeCloud[];
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
@@ -113,6 +116,7 @@ export class WorldView {
   readonly #effects = new EffectsView(this.#skyHaze);
   readonly #smoke = new SmokeView(this.#skyHaze);
   readonly #crates = new CratesView(this.#haze);
+  readonly #zones = new ZonesView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
   readonly #resizes: ResizeObserver;
   #renderHeight: number;
@@ -130,7 +134,7 @@ export class WorldView {
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh);
     this.#dyeClouds();
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
-    this.#scene.add(this.#crates.group, this.#smoke.mesh);
+    this.#scene.add(this.#crates.group, this.#zones.group, this.#smoke.mesh);
     this.#foreground.add(this.#weapon.group);
     this.#camera.rotation.order = "YXZ";
     this.#resizes = new ResizeObserver(() => {
@@ -243,6 +247,7 @@ export class WorldView {
     this.#effects.dispose();
     this.#smoke.dispose();
     this.#crates.dispose();
+    this.#zones.dispose();
     this.#tanks.dispose();
     this.#planes.dispose();
     this.#guns.dispose();
@@ -261,7 +266,7 @@ export class WorldView {
     this.#clouds.dye(this.#land.look.clouds ?? "#ffffff");
   }
 
-  #show({ soldiers, tanks, planes, guns, crates, smoke, bullets, weapon, night, seconds }: Frame): void {
+  #show({ soldiers, tanks, planes, guns, crates, zones, smoke, bullets, weapon, night, seconds }: Frame): void {
     this.#land.refresh();
     this.#comingLand?.refresh();
     this.#soldiers.show(soldiers, seconds);
@@ -272,6 +277,7 @@ export class WorldView {
     this.#planes.show(planes, seconds);
     this.#guns.show(guns);
     this.#crates.show(crates);
+    this.#zones.show(zones, seconds);
     this.#smoke.show(smoke);
     this.#effects.show(bullets, seconds);
     this.#weapon.show(weapon, seconds);

@@ -17,6 +17,7 @@ import { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { holderOf } from "@rookmarch/shared/zones";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { isNameOf } from "#/bots/names.ts";
@@ -218,6 +219,25 @@ describe("bots", () => {
     const kinds = kindsWith(true);
     expect(kinds).not.toContain(PlaneKind.fighter);
     expect(kinds.size).toBeGreaterThan(0);
+  });
+
+  it("take the zones and hold them, where that is what counts", () => {
+    const battle = new Battle(arena.open(), DEAF);
+    battle.contestZones();
+    const squad = new Squad(battle, arena, seeded(44));
+    for (const [id, { side }] of FULL_TEAMS.entries()) {
+      squad.recruit(id, TEAMS[side], plan(side));
+    }
+    const holders = new Set<Team | null>();
+    for (let tick = 0; tick < TICKS_PER_SECOND * 20; tick += 1) {
+      squad.think();
+      battle.step();
+      for (const zone of battle.zones) {
+        holders.add(holderOf(zone));
+      }
+    }
+    expect(holders).toEqual(new Set([null, ...TEAMS]));
+    expect(TEAMS.every((team) => battle.standings.points[team] > 0)).toBe(true);
   });
 
   it("find each other and fight, so that both teams score", () => {

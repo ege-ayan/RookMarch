@@ -118,6 +118,13 @@ const HOTSPOTS: readonly FlatPlace[] = [
   [66, 34],
 ];
 
+/** What a match for zones is about. */
+const ZONES: readonly FlatPlace[] = [
+  [-44, -4],
+  [0, 0],
+  [46, 2],
+];
+
 const [NORTH, SOUTH] = [0, Math.PI];
 /** For the night: ammunition where everybody starts, and the rest against the houses all around. */
 const STORES: readonly StoreSite[] = [
@@ -157,6 +164,7 @@ export const CROSSROADS: GameMap = {
   planes: standsOf(PLANES_AT),
   guns: standsOf(GUNS_AT),
   hotspots: HOTSPOTS.map(inMetres),
+  zones: ZONES.map(inMetres),
   tankPosts: TANK_POSTS.map(inMetres),
   night: {
     area: { x: 204, z: 108, width: 104, depth: 104 },

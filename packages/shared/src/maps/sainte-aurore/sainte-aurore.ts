@@ -91,6 +91,13 @@ const HOTSPOTS: readonly FlatPlace[] = [
   [356, 212],
 ];
 
+/** What a match for zones is about. */
+const ZONES: readonly FlatPlace[] = [
+  [196, 168],
+  [256, 148],
+  [316, 138],
+];
+
 const TANK_POSTS: readonly FlatPlace[] = [
   [176, 220],
   [198, 220],
@@ -123,6 +130,7 @@ export const SAINTE_AURORE: GameMap = {
   planes: [...standsOf(Team.allies, east, PLANES.west), ...standsOf(Team.axis, west, PLANES.east)],
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
+  zones: ZONES,
   tankPosts: TANK_POSTS,
   night: null,
 };

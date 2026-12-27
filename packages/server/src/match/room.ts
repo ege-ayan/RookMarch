@@ -330,7 +330,7 @@ export class Room {
   }
 
   #hasPlaceOn(side: Side): boolean {
-    return this.mode === Mode.battle && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
+    return this.mode !== Mode.night && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
   }
 
   /** Where whoever comes next is needed most. */

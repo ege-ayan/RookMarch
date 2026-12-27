@@ -70,6 +70,13 @@ const HOTSPOTS: readonly FlatPlace[] = [
   [322, 215],
 ];
 
+/** What a match for zones is about. */
+const ZONES: readonly FlatPlace[] = [
+  [209, 158],
+  [256, 164],
+  [301, 158],
+];
+
 const TANK_POSTS: readonly FlatPlace[] = [
   [160, 112],
   [186, 111],
@@ -190,6 +197,7 @@ export const RED_FOUNDRY: GameMap = {
   ],
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
+  zones: ZONES,
   tankPosts: TANK_POSTS,
   night: null,
 };

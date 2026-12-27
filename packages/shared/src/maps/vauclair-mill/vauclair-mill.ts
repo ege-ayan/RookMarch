@@ -66,6 +66,7 @@ export const VAUCLAIR_MILL: GameMap = {
   planes: [],
   guns: gunsIn(NESTS),
   hotspots: [],
+  zones: [],
   tankPosts: [],
   night: {
     area: {

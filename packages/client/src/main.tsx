@@ -5,6 +5,7 @@ import "./icons/icons.css";
 import "./map/map.css";
 import "./hud/kill-feed.css";
 import "./hud/deployment-screen.css";
+import "./hud/zones.css";
 import "./play/loading.css";
 import "./menu/menu.css";
 import "./play/class-stage.css";

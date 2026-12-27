@@ -91,6 +91,13 @@ const HOTSPOTS: readonly FlatPlace[] = [
   [256, 240],
 ];
 
+/** What a match for zones is about. */
+const ZONES: readonly FlatPlace[] = [
+  [212, 153],
+  [256, 160],
+  [300, 167],
+];
+
 const TANK_POSTS: readonly FlatPlace[] = [
   [150, 214],
   [176, 215],
@@ -314,6 +321,7 @@ export const EISBRUCK: GameMap = {
   ],
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
+  zones: ZONES,
   tankPosts: TANK_POSTS,
   night: null,
 };

@@ -185,6 +185,20 @@ export class Sounds {
     }
   }
 
+  /** Somebody has taken a zone: a call that rises for friends, and falls for enemies. */
+  capture(isOurs: boolean): void {
+    for (const [index, pitch] of (isOurs ? [392, 523, 659] : [330, 262, 196]).entries()) {
+      for (const [height, volume] of [
+        [1, 0.16],
+        [2, 0.07],
+        [3, 0.04],
+      ] as const) {
+        const note = { from: pitch * height, to: pitch * height, seconds: index === 2 ? 0.55 : 0.2, volume };
+        this.#tone(this.#own, { ...note, delay: index * 0.14 });
+      }
+    }
+  }
+
   /** Coins fall into a till. */
   till(): void {
     for (const [index, pitch] of [1320, 1760, 2640].entries()) {

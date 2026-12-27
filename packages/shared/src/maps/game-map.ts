@@ -83,6 +83,8 @@ export type GameMap = {
   guns: readonly VehicleStand<GunKind>[];
   /** Places worth holding, all of which can be walked to. */
   hotspots: readonly FlatPlace[];
+  /** The three places that a match can be fought for, from the west to the east. Each is one of the hotspots. */
+  zones: readonly FlatPlace[];
   /** Where tanks have room to fight. */
   tankPosts: readonly FlatPlace[];
   /** Null for a map without a night. */

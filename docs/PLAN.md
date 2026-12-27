@@ -11,7 +11,7 @@ Last updated: 27 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Mode | Team Deathmatch |
+| Modes | Team deathmatch and zone capture, 12v12. Night Shift for one to four ([ZOMBIES.md](ZOMBIES.md)) |
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -52,6 +52,14 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 **Kills** are reported at the top right: who, with what, whom. Every weapon and vehicle has its own icon, and so has every way to die: a head shot, a blade, the butt of a weapon, an explosion, fire, a crash, a fall, being run over. The icons are pixel art made in code (`packages/client/src/icons`).
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
+
+**Zone capture** is the same battle for three flags instead of kills (`shared/src/zones.ts`). The menu has a button of its own for it, which finds or opens a public room, and a host can choose it for a room.
+
+- The zones A, B and C are circles 9 m in radius, on every battle map: one near each side and one in the middle, always where the bots fight anyway. The map, the edge of the screen and signs in the world show the way.
+- Whoever stands in one on foot takes down the enemy's flag and then raises their own. Each way takes one person 6 seconds, and every other person makes it half as much quicker again, up to five people. While both teams are there, nothing moves. With nobody there, the flag goes back to how it was.
+- The crews of tanks and aircraft count nowhere, so these help but cannot take a zone. Whoever mans a gun that stands in one does count.
+- Each zone gives its team 1 point every 5 seconds, and nothing else gives a team points. 150 points win here too, which takes 6 to 9 minutes with 24 bots. For themselves, people still get their kills, and 3 points for each zone that they help to take.
+- Bots choose a zone by how far it is, who holds it and how many friends are on their way. Tanks take posts from which they can fire into one. No more than 40 % of a team is busy with vehicles and guns, or nobody would be left to take anything.
 
 **After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Space skips to it. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
 
@@ -474,7 +482,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 ## 8. Out of scope for v1
 
-A three-sided mode, zone capture, mobile, gamepads, voice chat, cosmetics sales, naval vehicles, a map editor.
+A three-sided mode, mobile, gamepads, voice chat, cosmetics sales, naval vehicles, a map editor.
 
 Accounts, levels and progression are not postponed; they are left out on purpose.
 

@@ -7,7 +7,7 @@ import { SMOKE } from "@rookmarch/shared/combat/smoke";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
-import { gunSites, planeSites, tankSites } from "@rookmarch/shared/maps/stage";
+import { gunSites, planeSites, tankSites, zoneSites } from "@rookmarch/shared/maps/stage";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot, standingAt } from "@rookmarch/shared/movement/player";
@@ -31,6 +31,7 @@ import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { type Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { CAPTURE_POINTS, FREE_ZONE, holderOf, ZONE_POINT_TICKS } from "@rookmarch/shared/zones";
 import { describe, expect, it } from "vitest";
 
 import { Battle } from "../src/match/battle.ts";
@@ -782,6 +783,65 @@ describe("the score of a battle", () => {
     stage.play(1);
     expect(stage.restarts).toBe(1);
     expect(stage.battle.standings.isOver).toBe(false);
+  });
+});
+
+describe("a battle for zones", () => {
+  const [zoneA = [0, 0, 0]] = zoneSites(field);
+  /** Longer than one person needs for a flag. */
+  const CaptureTicks = 400;
+
+  function contested(): Stage {
+    const stage = new Stage();
+    stage.battle.contestZones();
+    return stage;
+  }
+
+  it("gives points to a team for what it holds, and to people for what they take", () => {
+    const stage = contested();
+    stage.join(zoneA);
+    expect(stage.battle.zones).toEqual([FREE_ZONE, FREE_ZONE, FREE_ZONE]);
+    stage.play(CaptureTicks);
+    expect(stage.battle.zones.map(holderOf)).toEqual([Team.allies, null, null]);
+    const before = stage.battle.standings.points[Team.allies];
+    stage.play(ZONE_POINT_TICKS * 3);
+    const { points, scores } = stage.battle.standings;
+    expect(points).toMatchObject({ [Team.allies]: before + 3, [Team.axis]: 0 });
+    expect(scores).toMatchObject([{ playerId: 0, points: CAPTURE_POINTS, kills: 0 }]);
+  });
+
+  it("gives a team nothing for a kill", () => {
+    const stage = contested();
+    const driver = stage.joinIn(IN_TANK);
+    stage.play(10, [driver, () => ({})]);
+    const [x, y, z] = alliedTank;
+    const victim = stage.join([x + 14, y, z]);
+    stage.play(240, [driver, () => ({ forward: 1 })]);
+    expect(victim.isAlive).toBe(false);
+    expect(stage.battle.standings).toMatchObject({
+      points: { [Team.allies]: 0, [Team.axis]: 0 },
+      scores: [{ kills: 1, points: 1 }, { deaths: 1 }],
+    });
+  });
+
+  it("leaves a flag alone while enemies are there, and does not count the crew of a tank", () => {
+    const stage = contested();
+    const [x, y, z] = zoneA;
+    const driver = stage.joinIn(IN_TANK);
+    stage.join([x + 3, y, z]);
+    stage.play(60, [driver, () => ({})]);
+    expect(stage.battle.zones[0]).toMatchObject({ flag: Team.axis, isContested: false });
+    stage.join([x - 3, y, z]);
+    stage.play(CaptureTicks, [driver, () => ({})]);
+    expect(stage.battle.zones[0]).toMatchObject({ isHeld: false, isContested: true });
+  });
+
+  it("starts over with bare poles", () => {
+    const stage = contested();
+    stage.join(zoneA);
+    stage.play(CaptureTicks);
+    stage.battle.restart();
+    expect(stage.battle.zones).toEqual([FREE_ZONE, FREE_ZONE, FREE_ZONE]);
   });
 });
 

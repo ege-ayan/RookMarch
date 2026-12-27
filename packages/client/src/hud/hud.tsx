@@ -17,6 +17,7 @@ import { NightHud, NightResult } from "./night-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
+import { ZoneBar } from "./zone-bar.tsx";
 
 const ALARMS: Readonly<Record<Alarm, string>> = {
   [Alarm.lowFuel]: "Low fuel. Fly low over your airfield to fill up",
@@ -93,7 +94,10 @@ function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" 
     return <NightHud night={state.night} />;
   }
   return standings === null ? null : (
-    <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
+    <>
+      <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
+      {state.zones !== null && state.deployment === null && <ZoneBar zones={state.zones} />}
+    </>
   );
 }
 

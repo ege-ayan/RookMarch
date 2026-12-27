@@ -1,6 +1,6 @@
 import { BATTLE_MAP_IDS, mapOf, NIGHT_MAP, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
+import { MODES, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
@@ -27,15 +27,16 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           value={mode}
           disabled={isDisabled}
           onChange={(event) => {
-            // The other mode has other maps.
+            const wanted = MODES.find((one) => one === event.currentTarget.value) ?? Mode.battle;
+            // Nights have maps of their own.
             onChange({
               ...settings,
-              mode: event.currentTarget.value === Mode.night ? Mode.night : Mode.battle,
-              map: null,
+              mode: wanted,
+              map: (wanted === Mode.night) === isNight ? map : null,
             });
           }}
         >
-          {Object.values(Mode).map((one) => (
+          {MODES.map((one) => (
             <option key={one} value={one}>
               {MODE_NAMES[one]}
             </option>

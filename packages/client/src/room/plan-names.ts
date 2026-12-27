@@ -21,10 +21,11 @@ export const DIFFICULTY_CLASSES: Readonly<Record<Difficulty, string>> = {
 export const MODE_NAMES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Team deathmatch",
   [Mode.night]: "Night Shift",
+  [Mode.zones]: "Zone capture",
 };
 
 /** Battles move on to another map unless the host has picked one. Nights stay where they are. */
 export function placeOf({ mode, map }: RoomSettings, firstMap: MapId): string {
   const { name } = mapOf(firstMap);
-  return map === null && mode === Mode.battle ? `${name}, then the others` : name;
+  return map === null && mode !== Mode.night ? `${name}, then the others` : name;
 }

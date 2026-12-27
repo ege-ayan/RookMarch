@@ -66,6 +66,13 @@ const HOTSPOTS: readonly FlatPlace[] = [
   [320, 224],
 ];
 
+/** What a match for zones is about. */
+const ZONES: readonly FlatPlace[] = [
+  [222, 93],
+  [256, 157],
+  [290, 93],
+];
+
 const TANK_POSTS: readonly FlatPlace[] = [
   [166, 93],
   [192, 93],
@@ -189,6 +196,7 @@ export const KASR_EL_WADI: GameMap = {
   ],
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
+  zones: ZONES,
   tankPosts: TANK_POSTS,
   night: null,
 };

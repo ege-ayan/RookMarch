@@ -13,6 +13,9 @@ import type { WalkGrid } from "./walk-grid.ts";
 /** Someone alive who can be seen: on foot, or looking out of a vehicle. */
 export type Person = { id: number; team: Team; feet: Position; velocity: Position; isCrouched: boolean };
 
+/** A zone, which of the hotspots it is, and which team holds it, null for none. */
+export type Objective = { goal: number; place: FlatPlace; holder: Team | null };
+
 /** Everything that bots know of a battle at one tick. */
 export type Scene = {
   tick: number;
@@ -21,8 +24,10 @@ export type Scene = {
   routes: Routes;
   /** The first goals of `routes`, in metres. */
   hotspots: readonly FlatPlace[];
-  /** The ways that tanks can take, and how many goals these have. */
-  drives: { routes: Routes; goals: number };
+  /** What the match is about, if it is about zones. */
+  zones: readonly Objective[];
+  /** The ways that tanks can take, and which goals of these are worth it. */
+  drives: { routes: Routes; goals: readonly number[] };
   people: readonly Person[];
   vehicles: VehiclePoses;
   /** What only their pilots know of the aircraft that bots fly, by the numbers of these. */
@@ -72,4 +77,8 @@ export function isFriendInTheWay(
 
 export function metresBetween(one: Position, other: Position): number {
   return Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2]);
+}
+
+export function flatMetres([x, z]: FlatPlace, [otherX, otherZ]: FlatPlace): number {
+  return Math.hypot(x - otherX, z - otherZ);
 }

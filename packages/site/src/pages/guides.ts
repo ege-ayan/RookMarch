@@ -197,6 +197,7 @@ const GUIDES: readonly Guide[] = [
         "Decide what you play",
         html`<ul class="advice">
           <li>A battle for up to ${TEAM_SIZE} on each side, on one of five <a href="/maps/">maps</a>.</li>
+          <li>The same as <a href="/manual/#zones">zone capture</a>, where three flags count instead of kills.</li>
           <li>The <a href="/night-shift/">Night Shift</a> for up to ${counted(NIGHT_PLAYERS)}, against the dead.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>
           <li>Friendly fire on, if you want to find out who your friends are.</li>

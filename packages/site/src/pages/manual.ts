@@ -4,8 +4,9 @@ import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
 import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Difficulty } from "@rookmarch/shared/room-plan";
-import { TEAM_SIZE } from "@rookmarch/shared/rules";
+import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { POINTS_TO_WIN, WRECK_POINTS } from "@rookmarch/shared/standings";
+import { CAPTURE_POINTS, ZONE_POINT_TICKS } from "@rookmarch/shared/zones";
 
 import { scene } from "../addresses.ts";
 import { titled } from "../discovery/search-texts.ts";
@@ -62,6 +63,10 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
   ["How many people fit into a match?", "24 in a battle, twelve on each side. The Night Shift is for one to four."],
   ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
   [
+    "Which game modes are there?",
+    "Three: team deathmatch and zone capture, both twelve against twelve, and the Night Shift, a co-op night against the dead.",
+  ],
+  [
     "Does it have zombies?",
     "Yes, in the Night Shift: ten waves, nine kinds of dead, and doors, guns and rations to buy.",
   ],
@@ -85,6 +90,7 @@ const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])
   ["map", "The map", battleMap],
   ["signs", "Who killed whom", signs],
   ["points", "Winning", points],
+  ["zones", "Zone capture", zones],
   ["walls", "Breaking things", walls],
   ["rooms", "Your own room", rooms],
   ["bots", "Bots", bots],
@@ -125,6 +131,7 @@ function start(): Html {
   return html`<p>Open the game, type a name, and choose how you want to get in.</p>
     <dl class="terms">
       <div><dt>Quick play</dt><dd>Puts you into a battle that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
+      <div><dt>Zone capture</dt><dd>The same battle for <a href="#zones">three flags</a>. Kills help, but they win nothing.</dd></div>
       <div><dt>Night Shift</dt><dd>The same for the night: up to four people against <a href="/night-shift/">the dead</a>.</dd></div>
       <div><dt>Create a room</dt><dd>A lobby of your own, where you pick the map, the sides and every bot.</dd></div>
       <div><dt>Room code</dt><dd>Five letters and digits from a friend. An invite link does the same without typing.</dd></div>
@@ -209,6 +216,18 @@ function points(): Html {
       ],
     )}
     <p>Then the result shows for a moment, everybody loads the next map, and it starts again. Friends stay on the same side.</p>`;
+}
+
+function zones(): Html {
+  return html`<p>Three zones lie between the two sides: A, B and C. Each has a pole in the middle and a line on the ground around it. Stand inside, on foot, and your flag goes up. If theirs hangs there, it has to come down first.</p>
+    ${photo("flag", "The green flag with a white star over a village street, and the zones A, B and C at the top of the screen.", "A is ours. B and C are up for grabs.")}
+    <ul class="advice">
+      <li>Every zone that you hold gives your side a point every ${ZONE_POINT_TICKS / TICKS_PER_SECOND} seconds. Kills give your side nothing.</li>
+      <li>With friends beside you the flag moves faster. With an enemy there it does not move at all.</li>
+      <li>Nobody takes a zone from inside a tank. Get out, or bring somebody who walks.</li>
+      <li>Helping to take one is worth ${CAPTURE_POINTS} points to you.</li>
+      <li>Two zones win a match. Whoever runs after the third usually loses the first.</li>
+    </ul>`;
 }
 
 function walls(): Html {

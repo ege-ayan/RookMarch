@@ -21,6 +21,8 @@ export class Scoreboard {
   #points = { ...POINTLESS };
   /** Goes on until `finish` ends it, whatever the time and the points. */
   isEndless = false;
+  /** Teams earn nothing by what their people do, but only what `grant` gives them. */
+  isByGrants = false;
   readonly #scores = new Map<number, Score>();
   #standings: Standings | null = null;
 
@@ -60,12 +62,20 @@ export class Scoreboard {
     this.#change(id, ({ kills, points }) => ({ kills: kills + 1, points: points + 1 }));
   }
 
+  /** For a deed. */
   award({ id, team }: Side, points: number): void {
-    if (this.#isOver) {
-      return;
+    if (!this.isByGrants) {
+      this.grant(team, points);
     }
-    this.#points = { ...this.#points, [team]: this.#points[team] + points };
     this.#change(id, (score) => ({ points: score.points + points }));
+  }
+
+  /** For a team as a whole. */
+  grant(team: Team, points: number): void {
+    if (!this.#isOver) {
+      this.#points = { ...this.#points, [team]: this.#points[team] + points };
+      this.#standings = null;
+    }
   }
 
   /** Ends the match when it is decided. True when the result has been shown for long enough. */

@@ -152,7 +152,7 @@ export class TankDuty {
   }
 
   #navigate({ tick, drives }: Scene, { place }: TankPose): void {
-    this.#goal ??= Math.floor(this.#random() * drives.goals);
+    this.#goal ??= drives.goals[Math.floor(this.#random() * drives.goals.length)] ?? 0;
     if (tick % LEG_TICKS === 0) {
       this.#leg = drives.routes.next(place, this.#goal);
     }

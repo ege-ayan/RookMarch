@@ -142,6 +142,7 @@ export class FakePlayer {
       case ServerMessageType.fall:
       case ServerMessageType.night:
       case ServerMessageType.stock:
+      case ServerMessageType.zones:
         return false;
     }
   }

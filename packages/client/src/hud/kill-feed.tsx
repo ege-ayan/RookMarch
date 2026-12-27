@@ -3,12 +3,12 @@ import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import type { ComponentChildren, JSX } from "preact";
 
-import { Icon } from "../icons/icon.tsx";
+import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { meansOutline, vehicleArmedWith, weaponOutline } from "../icons/weapon-outlines.ts";
 import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews, type Wreck } from "./hud-news.ts";
-import { TEAM_CLASSES } from "./team-names.ts";
+import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
 
@@ -42,6 +42,15 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
       return (
         <li>
           <Icon outline={OPEN_DOOR} name="Open" /> {entry.name}
+        </li>
+      );
+    case HudNewsKind.zone:
+      return (
+        <li>
+          <span class={TEAM_CLASSES[entry.team]}>
+            <EmblemIcon team={entry.team} /> {TEAM_NAMES[entry.team]}
+          </span>{" "}
+          took {entry.letter}
         </li>
       );
     case HudNewsKind.wreck:

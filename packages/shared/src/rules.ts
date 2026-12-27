@@ -11,8 +11,11 @@ export const Mode = {
   battle: "battle",
   /** Up to four people against the dead. */
   night: "night",
+  /** Two teams that earn their points by holding zones. */
+  zones: "zones",
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
+export const MODES: readonly Mode[] = Object.values(Mode);
 
 export const MAX_PLAYERS = 24;
 
@@ -20,4 +23,8 @@ export const MAX_PLAYERS = 24;
 export const TEAM_SIZE = MAX_PLAYERS / 2;
 
 /** How many people fit into a room. */
-export const ROOM_FOR: Readonly<Record<Mode, number>> = { [Mode.battle]: MAX_PLAYERS, [Mode.night]: NIGHT_PLAYERS };
+export const ROOM_FOR: Readonly<Record<Mode, number>> = {
+  [Mode.battle]: MAX_PLAYERS,
+  [Mode.night]: NIGHT_PLAYERS,
+  [Mode.zones]: MAX_PLAYERS,
+};

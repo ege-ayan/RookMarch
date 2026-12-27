@@ -13,6 +13,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, isSameBerth, Seat } from "@rookmarch/shared/vehicles/seats";
+import { ZONE_METRES } from "@rookmarch/shared/zones";
 
 import type { Fighter } from "../match/fighter.ts";
 import { Aim, type Hand, type Look, lookToHit, type Random } from "./aim.ts";
@@ -21,7 +22,7 @@ import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
 import { GunDuty } from "./gun-duty.ts";
 import { PlaneDuty } from "./plane-duty.ts";
-import { chestOf, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
+import { chestOf, flatMetres, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
 import { between, SKILLS, type Skill } from "./skill.ts";
 import { TankDuty } from "./tank-duty.ts";
 import { Trigger } from "./trigger.ts";
@@ -66,6 +67,12 @@ const ARRIVAL_STEPS = 3;
 const CROWD_METRES = 14;
 /** How often a bot goes to where an enemy is, and not just anywhere. */
 const CHASE_CHANCE = 0.35;
+/** How often a bot goes to a zone when the match is about these. */
+const ZONE_CHANCE = 0.85;
+/** By how many metres a zone seems further away that the team has already, or for each friend inside. */
+const ZONE_COSTS = { own: 110, friend: 12 } as const;
+/** The way to a zone seems longer by up to this share, for no reason. */
+const ZONE_WHIM = 1;
 /** A bot holds the place it came to for so long, which also makes for calmer matches. */
 const REST_SECONDS = { least: 3, spread: 9 } as const;
 
@@ -535,7 +542,11 @@ export class Bot {
   }
 
   /** Often near an enemy, or the teams would keep missing each other. */
-  #chooseGoal({ people, hotspots }: Scene): number {
+  #chooseGoal(scene: Scene): number {
+    const { people, hotspots, zones } = scene;
+    if (zones.length > 0 && this.#random() < ZONE_CHANCE) {
+      return this.#chooseZone(scene);
+    }
     const enemies = people.filter(({ team }) => team !== this.fighter.team);
     const enemy = this.#random() < CHASE_CHANCE ? enemies[Math.floor(this.#random() * enemies.length)] : undefined;
     if (enemy === undefined) {
@@ -548,12 +559,24 @@ export class Bot {
     const metres = hotspots.map((place) => Math.hypot(place[0] - x, place[1] - z));
     return metres.indexOf(Math.min(...metres));
   }
+
+  /** The nearest zone, unless another one needs somebody more. */
+  #chooseZone({ people, zones }: Scene): number {
+    const { id: self, team, soldier } = this.fighter;
+    const [x, , z] = soldier.body.feet;
+    const friends = people.filter((person) => person.team === team && person.id !== self);
+    const costs = zones.map(({ goal, place, holder }) => {
+      const spared = holder === team ? ZONE_COSTS.own : crowdAt(place, friends, ZONE_METRES.across) * ZONE_COSTS.friend;
+      return { goal, cost: flatMetres(place, [x, z]) * (1 + this.#random() * ZONE_WHIM) + spared };
+    });
+    return costs.reduce((best, one) => (one.cost < best.cost ? one : best)).goal;
+  }
 }
 
 /** How many people are around a place. */
-function crowdAt(place: FlatPlace | undefined, people: readonly Person[]): number {
+function crowdAt(place: FlatPlace | undefined, people: readonly Person[], within: number = CROWD_METRES): number {
   const [x, z] = place ?? [0, 0];
-  return people.filter(({ feet }) => Math.hypot(feet[0] - x, feet[2] - z) < CROWD_METRES).length;
+  return people.filter(({ feet }) => Math.hypot(feet[0] - x, feet[2] - z) < within).length;
 }
 
 function towards(eyes: Position, place: Position): Look {

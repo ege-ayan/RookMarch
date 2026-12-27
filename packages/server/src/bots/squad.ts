@@ -14,6 +14,7 @@ import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import type { BlockPlace } from "@rookmarch/shared/world/voxel-world";
+import { holderOf } from "@rookmarch/shared/zones";
 
 import type { Arena } from "../match/arena.ts";
 import type { Battle } from "../match/battle.ts";
@@ -26,7 +27,7 @@ import { freeName, isNameOf } from "./names.ts";
 import type { Flight } from "./plane-duty.ts";
 import { peopleAsPrey, tanksAsPrey } from "./prey.ts";
 import { Routes } from "./routes.ts";
-import { metresBetween, type Person, type Scene } from "./scene.ts";
+import { flatMetres, metresBetween, type Objective, type Person, type Scene } from "./scene.ts";
 import type { WalkGrid } from "./walk-grid.ts";
 
 /** Metres. */
@@ -42,6 +43,10 @@ const BOARDING_METRES = 45;
 const RUNWAY_METRES = 70;
 /** Every so many ticks someone is sent where nobody is yet. */
 const CALL_TICKS = 30;
+/** A tank helps to hold a zone from this near. */
+const SHELLING_METRES = 40;
+/** Where zones count, no more than this share of a team is busy with vehicles and guns, as only those on foot take one. */
+const CREW_SHARE = 0.4;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
 
@@ -56,6 +61,9 @@ type Terrain = {
   routes: Routes;
   driveGrid: DriveGrid;
   driveRoutes: Routes;
+  /** All goals of tanks, and those from which they reach a zone with their guns. */
+  posts: readonly number[];
+  postsAtZones: readonly number[];
   /** Where each tank comes and each aircraft is served, by their numbers. */
   tanksAt: readonly Position[];
   planesAt: readonly Position[];
@@ -208,7 +216,7 @@ export class Squad {
           ]
         : [];
     });
-    const { stage, grid, routes, driveRoutes, planesAt } = this.#terrain;
+    const { stage, grid, routes, driveRoutes, posts, postsAtZones, planesAt } = this.#terrain;
     const flights = new Map(
       this.bots.flatMap(({ fighter }): [number, Flight][] => {
         const { ride } = this.#battle.actorOf(fighter);
@@ -222,13 +230,23 @@ export class Squad {
       grid,
       routes,
       hotspots: stage.map.hotspots,
-      drives: { routes: driveRoutes, goals: stage.map.tankPosts.length },
+      zones: this.#objectives(),
+      drives: { routes: driveRoutes, goals: this.#battle.zones.length > 0 ? postsAtZones : posts },
       people,
       vehicles,
       flights,
       isSmokeBetween: (from, to) => this.#battle.isSmokeBetween(from, to),
       hasFriendlyFire: this.#battle.hasFriendlyFire,
     };
+  }
+
+  #objectives(): Objective[] {
+    const { hotspots, zones } = this.#terrain.stage.map;
+    return this.#battle.zones.flatMap((zone, index) => {
+      const place = zones[index];
+      const goal = place === undefined ? -1 : hotspots.findIndex((spot) => flatMetres(spot, place) === 0);
+      return place === undefined || goal < 0 ? [] : [{ goal, place, holder: holderOf(zone) }];
+    });
   }
 
   /** Sends the nearest bot to each free gun of a team with enemy aircraft above it. */
@@ -270,6 +288,18 @@ export class Squad {
     }
   }
 
+  /** Whether a team can do without another one of those who walk. */
+  #canSpare(team: Team): boolean {
+    if (this.#battle.zones.length === 0) {
+      return true;
+    }
+    const members = this.#battle.fighters.filter((fighter) => fighter.team === team);
+    const busy = members.filter(({ id, berth, arrival }) => {
+      return berth !== null || arrival !== null || (this.#bots.get(id)?.post ?? null) !== null;
+    });
+    return busy.length + 1 <= members.length * CREW_SHARE;
+  }
+
   /** One at a time. They leave one to the people in the team: the heaviest tank, and the fighter. */
   #manOne(team: Team, type: VehicleKind, ready: readonly VehicleModel[]): void {
     const left = this.#hasPeople(team) ? (ready.find(isBest) ?? ready.at(-1)) : null;
@@ -292,7 +322,7 @@ export class Squad {
   /** Someone who is still at the base, or else waits to come back. Nobody while another one is about to come. */
   #crewFor(team: Team, type: VehicleKind): Bot | undefined {
     const members = this.bots.filter(({ fighter }) => fighter.team === team);
-    if (members.some(({ fighter }) => fighter.arrival?.type === type)) {
+    if (!this.#canSpare(team) || members.some(({ fighter }) => fighter.arrival?.type === type)) {
       return undefined;
     }
     const isWaiting = ({ fighter }: Bot): boolean => !fighter.isAlive && fighter.arrival === null;
@@ -309,7 +339,7 @@ export class Squad {
     for (const { id, team, driverId, gunnerId, place, health } of vehicles.tanks) {
       const from = this.#terrain.tanksAt[id];
       const isNew = from !== undefined && metresBetween(place, from) < BOARDING_METRES;
-      if (team === null || driverId === null || gunnerId !== null || health === 0 || !isNew) {
+      if (team === null || driverId === null || gunnerId !== null || health === 0 || !isNew || !this.#canSpare(team)) {
         continue;
       }
       const isLeftToPeople = this.#battle.fighters.some((fighter) => {
@@ -335,7 +365,7 @@ export class Squad {
       sent.post = isNeeded && isWayTo(sent) ? sent.post : null;
       return;
     }
-    if (!isNeeded) {
+    if (!(isNeeded && this.#canSpare(team))) {
       return;
     }
     const [nearest] = this.bots
@@ -368,13 +398,19 @@ function isThreatened(scene: Scene, gun: GunPose, team: Team): boolean {
 function terrainOf(stage: Stage, arena: Arena): Terrain {
   const grid = arena.walkGrid.over(stage.world);
   const driveGrid = arena.driveGrid.over(stage.world);
+  const { hotspots, tankPosts, zones } = stage.map;
+  const posts = Array.from(tankPosts.keys());
   const guns = gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const);
   return {
     stage,
     grid,
-    routes: new Routes(grid, [...stage.map.hotspots, ...guns]),
+    routes: new Routes(grid, [...hotspots, ...guns]),
     driveGrid,
-    driveRoutes: new Routes(driveGrid, stage.map.tankPosts),
+    driveRoutes: new Routes(driveGrid, tankPosts),
+    posts,
+    postsAtZones: posts.filter((post) =>
+      zones.some((zone) => flatMetres(tankPosts[post] ?? zone, zone) < SHELLING_METRES),
+    ),
     tanksAt: tankSites(stage).map(({ place }) => place),
     planesAt: planeSites(stage).map(({ place }) => place),
   };

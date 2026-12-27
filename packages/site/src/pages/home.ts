@@ -54,6 +54,7 @@ export function homePage(): Page {
       <div>
         <h2>Twelve against twelve</h2>
         <p>The first side to 150 points wins. Go in on foot, in a tank or straight from the air: you choose before every life, with the map in front of you. Anyone can drive and anyone can fly.</p>
+        <p>Or fight for ground: in <a href="/manual/#zones">zone capture</a> three flags count, and kills do not.</p>
         <p>Shells open walls and bring houses down, so the corner you hid behind may be gone the next time you need it. Bots fill the empty places, and there is always somebody to shoot at.</p>
         <p><a href="/manual/">Read the field manual</a></p>
       </div>

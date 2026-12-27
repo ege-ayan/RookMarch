@@ -25,6 +25,7 @@ import {
   encodeStock,
   encodeWelcome,
   encodeWreck,
+  encodeZones,
   type RosterEntry,
 } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, SIDES, type Side } from "@rookmarch/shared/room-plan";
@@ -33,6 +34,7 @@ import type { Standings } from "@rookmarch/shared/standings";
 import type { Team } from "@rookmarch/shared/team";
 import { CHUNK_BLOCKS, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
 import type { BlockPlace, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { ZoneState } from "@rookmarch/shared/zones";
 
 import type { Random } from "../bots/aim.ts";
 import { Squad } from "../bots/squad.ts";
@@ -76,6 +78,7 @@ const TICKS_PER_STANDINGS = 12;
 const TICKS_PER_HORDE = 4;
 const TICKS_PER_NIGHT_NEWS = 6;
 const TICKS_PER_STOCK_NEWS = 6;
+const TICKS_PER_ZONE_NEWS = 6;
 
 /** By which rules matches are played one after the other. */
 export type MatchSetup = {
@@ -108,6 +111,7 @@ export class Match {
   readonly #night: Night | null;
   #toldNight: NightState | null = null;
   #toldStandings: Standings | null = null;
+  #toldZones: readonly ZoneState[] | null = null;
 
   constructor(setup: MatchSetup) {
     this.#setup = setup;
@@ -152,6 +156,9 @@ export class Match {
     };
     this.#battle = new Battle(this.#open(), events, (last) => this.#nextStage(last));
     this.#battle.hasFriendlyFire = setup.hasFriendlyFire;
+    if (setup.mode === Mode.zones) {
+      this.#battle.contestZones();
+    }
     this.#night = setup.mode === Mode.night ? this.#nightOn(this.#battle) : null;
   }
 
@@ -216,6 +223,9 @@ export class Match {
     if (this.#battle.tick % TICKS_PER_STANDINGS === 0 && this.#toldStandings !== this.#battle.standings) {
       this.#sendStandings();
     }
+    if (this.#battle.tick % TICKS_PER_ZONE_NEWS === 0 && this.#setup.mode === Mode.zones) {
+      this.#sendZones();
+    }
     if (this.#night !== null) {
       this.#sendNight(this.#night);
     } else if (this.#battle.tick % TICKS_PER_STOCK_NEWS === 0) {
@@ -234,6 +244,14 @@ export class Match {
           connection.send(packet);
         }
       }
+    }
+  }
+
+  #sendZones(): void {
+    const { zones } = this.#battle;
+    if (this.#toldZones !== zones) {
+      this.#toldZones = zones;
+      this.#sendTo(() => true, encodeZones(zones));
     }
   }
 
@@ -276,6 +294,7 @@ export class Match {
     this.#sendRoster();
     this.#sendStandings();
     this.#toldNight = null;
+    this.#toldZones = null;
   }
 
   leave(connection: Connection): void {

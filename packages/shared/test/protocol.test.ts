@@ -53,6 +53,7 @@ import {
   encodeStock,
   encodeWelcome,
   encodeWreck,
+  encodeZones,
   HitPart,
   KillMeans,
   ServerMessageType,
@@ -220,9 +221,20 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
   });
 
+  it("about the zones of a match", () => {
+    const zones = [
+      { flag: null, raised: 0, isHeld: false, isContested: false },
+      { flag: Team.allies, raised: 1, isHeld: true, isContested: true },
+      { flag: Team.comintern, raised: 0.2, isHeld: false, isContested: true },
+      { flag: Team.axis, raised: 0.6, isHeld: true, isContested: false },
+    ];
+    expect(decodeServerMessage(encodeZones(zones))).toEqual({ type: ServerMessageType.zones, zones });
+  });
+
   it("about what people plan in a room", () => {
     const type = ServerMessageType.plan;
-    for (const news of [plan, { ...plan, hostId: null, settings: { ...settings, mode: Mode.night, map: null } }]) {
+    const others = [Mode.night, Mode.zones].map((mode) => ({ ...plan, settings: { ...settings, mode, map: null } }));
+    for (const news of [plan, { ...plan, hostId: null }, ...others]) {
       expect(decodeServerMessage(encodePlan(news))).toEqual({ type, ...news });
     }
     const orders: RoomOrder[] = [

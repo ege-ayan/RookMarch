@@ -5,6 +5,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { STANDING } from "@rookmarch/shared/movement/player";
 import { CHUNK_COUNT, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
+import { ZONE_LETTERS, ZONE_METRES } from "@rookmarch/shared/zones";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { DriveGrid } from "#/bots/drive-grid.ts";
@@ -83,6 +84,18 @@ describe.each(named(LARGE_MAPS))("%s, as a large map,", (_, id) => {
 
   beforeAll(() => {
     stage = buildStage(mapOf(id));
+  });
+
+  it("has three zones among these places, as far apart as makes a match", () => {
+    const { hotspots, zones } = stage.map;
+    expect(zones).toHaveLength(ZONE_LETTERS.length);
+    for (const zone of zones) {
+      expect(hotspots).toContainEqual(zone);
+      const others = zones.filter((other) => other !== zone);
+      expect(Math.min(...others.map(([x, z]) => Math.hypot(x - zone[0], z - zone[1])))).toBeGreaterThan(
+        ZONE_METRES.across * 2,
+      );
+    }
   });
 
   it("is as far to its middle for one team as for the other", () => {

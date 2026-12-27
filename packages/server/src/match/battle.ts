@@ -31,6 +31,7 @@ import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { Material } from "@rookmarch/shared/world/material";
 import type { Block, BlockBox, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { CAPTURE_POINTS, type ZoneState } from "@rookmarch/shared/zones";
 
 import type { SeenCommand } from "./command-queue.ts";
 import { FieldWork } from "./field-work.ts";
@@ -51,6 +52,7 @@ import {
 import { Scoreboard } from "./scoreboard.ts";
 import { type Spawn, Spawns } from "./spawns.ts";
 import type { Tank } from "./tank.ts";
+import { Zones } from "./zones.ts";
 
 /** From the middle of an aircraft towards its nose. */
 const ENGINE_METRES = 3;
@@ -70,6 +72,8 @@ export type BattleEvents = {
   /** The next match begins, with everyone at their base and the world whole again. */
   restarted: () => void;
 };
+
+const NO_ZONES: readonly ZoneState[] = [];
 
 /** Ids from here on belong to enemies who are no fighters. */
 export const FIRST_FOE_ID = 0x1_00;
@@ -105,6 +109,8 @@ export class Battle {
   #vehicles: MotorPool;
   #projectiles: Projectiles;
   #fieldWork: FieldWork;
+  /** Null in a match that is not about them. */
+  #zones: Zones | null = null;
   readonly #scoreboard = new Scoreboard();
   readonly #fighters = new Map<number, Fighter>();
   #tick = 0;
@@ -131,6 +137,12 @@ export class Battle {
     this.#scoreboard.isEndless = true;
   }
 
+  /** From now on the teams earn their points by holding the zones of the map. */
+  contestZones(): void {
+    this.#zones = new Zones(this.#stage);
+    this.#scoreboard.isByGrants = true;
+  }
+
   /** Ends the fight. The next one begins after a while. */
   finish(): void {
     this.#scoreboard.finish(this.#tick);
@@ -146,6 +158,11 @@ export class Battle {
 
   get standings(): Standings {
     return this.#scoreboard.standings;
+  }
+
+  /** None in a match that is not about them. */
+  get zones(): readonly ZoneState[] {
+    return this.#zones?.states ?? NO_ZONES;
   }
 
   get fighters(): Fighter[] {
@@ -248,6 +265,7 @@ export class Battle {
     this.#vehicles = new MotorPool(this.#stage);
     this.#projectiles = new Projectiles(this.#world);
     this.#fieldWork = new FieldWork(this.#stage);
+    this.#zones = this.#zones === null ? null : new Zones(this.#stage);
     this.#scoreboard.restart(this.#tick);
     this.#events.restarted();
     for (const fighter of this.#fighters.values()) {
@@ -286,6 +304,7 @@ export class Battle {
       }
     }
     this.#foes?.step();
+    this.#holdZones();
     const soldiers = this.#combatants();
     this.#fieldWork.step(this.#tick, this.fighters, soldiers);
     const combatants = [...soldiers, ...(this.#foes?.targets ?? [])];
@@ -293,6 +312,19 @@ export class Battle {
     this.#settle(this.#projectiles.step(moment));
     for (const shot of shots) {
       this.#fire(shot);
+    }
+  }
+
+  #holdZones(): void {
+    if (this.#zones === null || this.standings.isOver) {
+      return;
+    }
+    const { captors, earners } = this.#zones.step(this.fighters, this.#tick);
+    for (const captor of captors) {
+      this.#scoreboard.award(captor, CAPTURE_POINTS);
+    }
+    for (const team of earners) {
+      this.#scoreboard.grant(team, 1);
     }
   }
 

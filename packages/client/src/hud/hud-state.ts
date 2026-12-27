@@ -16,6 +16,7 @@ import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 import type { HudNight } from "./night-hud-state.ts";
+import type { HudZones } from "./zone-hud-state.ts";
 
 /** A weapon of the player and what is left in it. */
 export type HudWeapon = {
@@ -122,6 +123,8 @@ export type HudState = {
   secondsLeft: number | null;
   /** Null in a match between two teams. */
   night: HudNight | null;
+  /** Null in a match that is not about them. */
+  zones: HudZones | null;
   /** The player asks for the scoreboard. */
   wantsScores: boolean;
 };

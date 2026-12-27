@@ -137,6 +137,37 @@ export class MapPen {
     });
   }
 
+  /** A place that both teams want. Its letter stays at the edge when it lies beyond it. */
+  zone(letter: string, place: Position, metres: number, color: string): void {
+    const { width, height } = this.#context.canvas;
+    const [x, y] = this.#onPaper(place);
+    const reach = metres * this.#framing.pixelsPerMetre;
+    this.#context.beginPath();
+    this.#context.arc(x, y, reach, 0, Math.PI * 2);
+    this.#context.fillStyle = color;
+    this.#context.globalAlpha = 0.3;
+    this.#context.fill();
+    this.#context.globalAlpha = 1;
+    this.#context.lineWidth = 2 * this.#ratio;
+    this.#context.strokeStyle = color;
+    this.#context.stroke();
+    const margin = 12 * this.#ratio;
+    const across = Math.min(width - margin, Math.max(margin, x));
+    const down = Math.min(height - margin, Math.max(margin, y));
+    this.#write(letter, across, down, { size: 22, color });
+  }
+
+  #write(text: string, x: number, y: number, { size, color }: { size: number; color: string }): void {
+    this.#context.font = `${size * this.#ratio}px "Jersey 10", sans-serif`;
+    this.#context.textAlign = "center";
+    this.#context.textBaseline = "middle";
+    this.#context.lineWidth = 3 * this.#ratio;
+    this.#context.strokeStyle = EDGE;
+    this.#context.fillStyle = color;
+    this.#context.strokeText(text, x, y);
+    this.#context.fillText(text, x, y);
+  }
+
   /** Which way north is, at the edge of a map that turns. */
   north(): void {
     const { width, height } = this.#context.canvas;
@@ -145,15 +176,7 @@ export class MapPen {
     const [aside, up] = [Math.sin(turn), Math.cos(turn)];
     // To the edge of a square and not of a circle.
     const stretch = reach / Math.max(Math.abs(aside), Math.abs(up));
-    this.#context.font = `${17 * this.#ratio}px "Jersey 10", sans-serif`;
-    this.#context.textAlign = "center";
-    this.#context.textBaseline = "middle";
-    this.#context.lineWidth = 3 * this.#ratio;
-    this.#context.strokeStyle = EDGE;
-    this.#context.fillStyle = COLORS[Side.self];
-    const [x, y] = [width / 2 + aside * stretch, height / 2 - up * stretch];
-    this.#context.strokeText("N", x, y);
-    this.#context.fillText("N", x, y);
+    this.#write("N", width / 2 + aside * stretch, height / 2 - up * stretch, { size: 17, color: COLORS[Side.self] });
   }
 
   /** `scale` is how many pixels of the canvas a unit of the outline takes. */

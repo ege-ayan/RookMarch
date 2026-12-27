@@ -1,7 +1,17 @@
 import type { PicturePlace } from "../scene/world-view.ts";
 
-/** `isEnemy` is for the sign over somebody whom a sniper has marked. */
-export type NameTag = { id: number; name: string; place: PicturePlace; isEnemy: boolean };
+/** What a tag looks like, which is also the class of its element. */
+export const TagLook = {
+  plain: "",
+  /** The sign over an enemy whom a sniper has marked. */
+  marked: "marked",
+  freeZone: "zone free",
+  ownZone: "zone ours",
+  enemyZone: "zone theirs",
+} as const;
+export type TagLook = (typeof TagLook)[keyof typeof TagLook];
+
+export type NameTag = { id: number; name: string; place: PicturePlace; look: TagLook };
 
 /** Names over the picture. They are moved every frame, so they are kept out of the page's components. */
 export class NameTags {
@@ -15,12 +25,14 @@ export class NameTags {
   /** Shows exactly these names. */
   show(tags: readonly NameTag[]): void {
     const { clientWidth, clientHeight } = this.#container;
-    for (const { id, name, place, isEnemy } of tags) {
+    for (const { id, name, place, look } of tags) {
       const element = this.#elements.get(id) ?? this.#add(id);
       if (element.textContent !== name) {
         element.textContent = name;
       }
-      element.classList.toggle("marked", isEnemy);
+      if (element.className !== look) {
+        element.className = look;
+      }
       const [x, y] = [Math.round(place.x * clientWidth), Math.round(place.y * clientHeight)];
       element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     }

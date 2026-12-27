@@ -420,12 +420,15 @@ test("friends see each other's names on the map", async ({ browser }) => {
     await page.getByRole("button", { name: `Join room ${code}` }).click();
     await roomCode(page);
   }
-  // They start side by side, so the host comes into the friend's view by running on.
   await takeControl(host);
   await Promise.all([takeControl(enemy), takeControl(friend)]);
-  await host.keyboard.down("ShiftLeft");
-  await host.keyboard.down("KeyW");
-  await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 10_000 });
+  // They may start anywhere at their base, so the friend looks around for the host.
+  await expect(async () => {
+    await friend.evaluate(() => {
+      document.dispatchEvent(new MouseEvent("mousemove", { movementX: 400 }));
+    });
+    await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 15_000, intervals: [50] });
   await expect(enemy.locator(".name-tags").getByText("Ege")).toBeHidden();
 });
 
@@ -440,6 +443,20 @@ test("a player holds out in a night of their own", async ({ browser }) => {
   await expect(dead).toHaveText(/^in \d+$/);
   await expect(page.getByText("Wave 1", { exact: true }).first()).toBeVisible();
   await expect(dead).toHaveText(/^\d+ left$/, { timeout: 30_000 });
+});
+
+test("a player fights for zones", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await createRoom(page);
+  await page.getByLabel(/^Game/).selectOption("Zone capture");
+  await expect(page.getByText("Zone capture on Crossroads")).toBeVisible();
+  await takeControl(page);
+  const zones = page.getByRole("list", { name: "Zones" }).getByRole("listitem");
+  await expect(zones).toHaveText(["A", "B", "C"]);
+  await page.keyboard.down("KeyW");
+  await expect(page.getByText("Raising our flag")).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.up("KeyW");
+  await expect(page.getByRole("listitem", { name: "A, ours" })).toBeVisible({ timeout: 15_000 });
 });
 
 test("search engines find the game, but no invitation", async ({ request }) => {

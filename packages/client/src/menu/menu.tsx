@@ -122,17 +122,29 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
   const [typedCode, setTypedCode] = useState("");
   return (
     <>
-      <button
-        type="button"
-        class="night"
-        disabled={busy}
-        onClick={() => {
-          play({ kind: DestinationKind.quickPlay, mode: Mode.night });
-        }}
-      >
-        Night Shift
-        <small>Up to four against the dead</small>
-      </button>
+      <div class="modes">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            play({ kind: DestinationKind.quickPlay, mode: Mode.zones });
+          }}
+        >
+          Zone capture
+          <small>Hold three flags</small>
+        </button>
+        <button
+          type="button"
+          class="night"
+          disabled={busy}
+          onClick={() => {
+            play({ kind: DestinationKind.quickPlay, mode: Mode.night });
+          }}
+        >
+          Night Shift
+          <small>Survive the dead</small>
+        </button>
+      </div>
       <button
         type="button"
         disabled={busy}
