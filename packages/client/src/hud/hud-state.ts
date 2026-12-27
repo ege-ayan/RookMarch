@@ -82,6 +82,14 @@ export type HudDeployment = {
   choices: readonly HudChoice[];
 };
 
+/** What the player sees right after their death. */
+export type HudAftermath = {
+  /** The camera has left the place where they fell. */
+  isOnKiller: boolean;
+  /** How far away the killer was, null for none. */
+  metres: number | null;
+};
+
 /** What the player always sees of themselves. */
 export type HudState = {
   team: Team;
@@ -103,6 +111,8 @@ export type HudState = {
   boarding: string | null;
   /** Seconds until the player may be back in the match, null while they live. */
   respawnSeconds: number | null;
+  /** Null while the player lives, and once they choose how to come back. */
+  aftermath: HudAftermath | null;
   /** Null while the player has nothing to choose. */
   deployment: HudDeployment | null;
   /** The player stands where they could take a vehicle, and need only look at the map for that. */

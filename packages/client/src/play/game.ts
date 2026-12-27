@@ -11,7 +11,13 @@ import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RoomOrder } from "@rookmarch/shared/protocol/room-messages";
-import { DEAD_OF_THE_NIGHT, HitPart, type KillNews, type WreckNews } from "@rookmarch/shared/protocol/server-message";
+import {
+  DEAD_OF_THE_NIGHT,
+  HitPart,
+  KillMeans,
+  type KillNews,
+  type WreckNews,
+} from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
@@ -41,6 +47,7 @@ import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { reloadOf } from "../scene/weapons/reloads.ts";
 import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings/settings.ts";
+import { Aftermath } from "./aftermath.ts";
 import { Battlefield } from "./battlefield.ts";
 import {
   doorSigns,
@@ -162,6 +169,7 @@ export class Game {
   readonly #lastVehicle = new LastVehicle();
   readonly #map: BattleMap;
   readonly #deployment = new Deployment();
+  readonly #aftermath = new Aftermath();
   /** The player has the whole map before them. */
   #isMapOpen = false;
   /** The aircraft or the gun that the player had a frame ago. */
@@ -169,6 +177,8 @@ export class Game {
   #hud = "";
   #kit: Kit;
   #respawnsAutomatically: boolean;
+  /** Whether the server knows that the player wants to come back as soon as possible. */
+  #isServerHasty = true;
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
@@ -214,13 +224,13 @@ export class Game {
     }
     if (respawnsAutomatically !== this.#respawnsAutomatically) {
       this.#respawnsAutomatically = respawnsAutomatically;
-      this.#match?.setAutoRespawn(respawnsAutomatically);
     }
   }
 
   /** Joins the match in a room. */
   enter(visit: Visit): void {
     const entrant = { ...visit, kit: this.#kit, respawnsAutomatically: this.#respawnsAutomatically };
+    this.#isServerHasty = this.#respawnsAutomatically;
     this.#match = new Match(this.#world, entrant, this.#conditions, {
       roomChanged: this.#events.roomChanged,
       standingsChanged: this.#events.standingsChanged,
@@ -246,6 +256,7 @@ export class Game {
       },
       spawned: (yaw) => {
         this.#deployment.forget();
+        this.#aftermath.forget();
         this.#isMapOpen = false;
         this.#controls.face(yaw, 0);
       },
@@ -311,6 +322,7 @@ export class Game {
     this.#night = null;
     this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
+    this.#aftermath.forget();
     this.#isMapOpen = false;
     this.#events.newsArrived({ kind: HudNewsKind.left });
     this.#events.standingsChanged(null);
@@ -341,6 +353,7 @@ export class Game {
     this.#play(now, seconds);
     this.#shown = this.#match?.shownAt(now) ?? NOTHING_SHOWN;
     this.#board();
+    this.#remember(now, seconds);
     const viewpoint = this.#viewpoint(now);
     const roster = this.#match?.roster ?? new Map();
     const viewer = { id: this.#match?.playerId ?? -1, look: this.#look };
@@ -371,7 +384,7 @@ export class Game {
     );
     this.#showMarks();
     this.#shop();
-    this.#deploy();
+    this.#deploy(now);
     this.#showMap(now, seconds, viewpoint.eyes);
     this.#showHud(now);
     const report = this.#meter.count(now, cost);
@@ -540,7 +553,30 @@ export class Game {
     }
   }
 
+  /** Shows a player who has died how that came, and holds them back until they have seen it and chosen. */
+  #remember(now: number, seconds: number): void {
+    const isSkipped = this.#controls.takeSkip();
+    if (this.#aftermath.isPlaying(now)) {
+      const place = this.#ownPlace();
+      this.#aftermath.watch(this.#shown, place);
+      const { yaw, pitch } = this.#aftermath.turned(this.#look, place, seconds, now);
+      this.#controls.hold(yaw, pitch);
+      if (isSkipped) {
+        this.#aftermath.skip(now);
+      }
+    }
+    const isHasty = this.#respawnsAutomatically && this.#aftermath.secondsLeft(now) === 0;
+    if (this.#match !== null && isHasty !== this.#isServerHasty) {
+      this.#isServerHasty = isHasty;
+      this.#match.setAutoRespawn(isHasty);
+    }
+  }
+
   #tellKill({ killerId, victimId, ...how }: KillNews): void {
+    if (victimId === this.#match?.playerId && this.#match.night === null) {
+      const isOwnFault = killerId === victimId || how.means === KillMeans.crash || how.means === KillMeans.fall;
+      this.#aftermath.begin(isOwnFault ? null : killerId, performance.now());
+    }
     const [killer, victim] = [this.#partyOf(killerId), this.#partyOf(victimId)];
     const ridden = riddenBy(killerId, this.#shown);
     this.#events.newsArrived({ kind: HudNewsKind.kill, killer, victim, ridden, ...how });
@@ -595,25 +631,31 @@ export class Game {
   }
 
   /** Lets the player turn to the map, and choose with the number keys what to go into battle in. */
-  #deploy(): void {
+  #deploy(now: number): void {
     const match = this.#match;
-    const isWaiting = match?.isWaiting === true;
+    const isWaiting = match?.isWaiting === true && !this.#aftermath.isPlaying(now);
     if (this.#controls.takeMap()) {
       this.#isMapOpen = !(this.#isMapOpen || isWaiting);
     }
     const canChoose = isWaiting || (this.#isMapOpen && this.#isAtBase());
     this.#controls.isChoosing = this.#shopper.isOpen || canChoose;
     this.#deployment.offer(canChoose ? match : null);
-    this.#pointer.show(this.#mapMode() === MapMode.deployment);
+    this.#pointer.show(this.#mapMode(now) === MapMode.deployment);
     const number = this.#shopper.isOpen ? null : this.#controls.takeNumber();
     if (number !== null) {
       this.deploy(number);
     }
   }
 
-  #mapMode(): MapMode | null {
+  #mapMode(now: number): MapMode | null {
     const [match, controls] = [this.#match, this.#controls];
-    if (match === null || match.player === null || !controls.isLocked || match.isOver) {
+    if (
+      match === null ||
+      match.player === null ||
+      !controls.isLocked ||
+      match.isOver ||
+      this.#aftermath.isPlaying(now)
+    ) {
       return null;
     }
     if (this.#deployment.isOffered || this.#isMapOpen) {
@@ -629,7 +671,7 @@ export class Game {
       return;
     }
     this.#map.show({
-      mode: this.#mapMode(),
+      mode: this.#mapMode(now),
       map: this.#battlefield.map,
       isNight: match.night !== null,
       scenery: this.#shown,
@@ -788,7 +830,8 @@ export class Game {
       vehicle: ride === null ? null : hudVehicle(ride, match.vehicles),
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane, this.#isDiving(ride.plane)) : null,
       boarding: berth === null ? null : boardingHint(berth, match.vehicles),
-      respawnSeconds: health > 0 ? null : secondsLeft(respawnTicks),
+      respawnSeconds: health > 0 ? null : Math.max(secondsLeft(respawnTicks), this.#secondsHeldBack(now)),
+      aftermath: match.isOver ? null : this.#aftermath.hud(now),
       deployment: this.#deployment.hud((tick) => match.secondsUntil(tick, now)),
       isAtBase: this.#isAtBase(),
       isMapOpen: this.#isMapOpen,
@@ -796,6 +839,11 @@ export class Game {
       night: this.#hudNight(match, now),
       wantsScores: this.#controls.wantsScores,
     };
+  }
+
+  /** Whoever comes back by a click of their own can do so as soon as the server lets them. */
+  #secondsHeldBack(now: number): number {
+    return this.#respawnsAutomatically ? this.#aftermath.secondsLeft(now) : 0;
   }
 
   #hudNight(match: Match, now: number): HudNight | null {
@@ -846,7 +894,9 @@ export class Game {
       const view = { look: this.#look, isAiming: this.#controls.read().aim };
       const seated = ride === null ? null : seatViewpoint(this.#world, ride, this.#shown, view);
       const watching = soldier.isAlive ? null : this.#lastVehicle.viewpoint(this.#world, this.#look);
-      return seated ?? watching ?? { eyes: player.eyes(), ...this.#look };
+      return (
+        this.#aftermath.viewpoint(this.#world, now) ?? seated ?? watching ?? { eyes: player.eyes(), ...this.#look }
+      );
     }
     const angle = (now / 1000 / FLIGHT.secondsAround) * Math.PI * 2;
     const eyes: Position = [

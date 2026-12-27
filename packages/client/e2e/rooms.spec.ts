@@ -364,7 +364,12 @@ test("a player looks around before they come back as another class", async ({ br
   // It takes whoever stays beside it along.
   await page.keyboard.down("KeyE");
   const automatic = page.getByLabel("Respawn automatically when ready");
-  await expect(automatic).toBeChecked({ timeout: 15_000 });
+  const fate = page.getByRole("status").filter({ hasText: "You blew yourself up" });
+  await expect(fate).toBeVisible({ timeout: 15_000 });
+  await expect(automatic).toBeHidden();
+  await tap(page, "Space");
+  await expect(fate).toBeHidden();
+  await expect(automatic).toBeChecked();
   await page.keyboard.up("KeyE");
   await point(page, automatic);
   const respawn = page.getByRole("button", { name: "Respawn" });

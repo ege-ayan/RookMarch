@@ -56,8 +56,8 @@ export class Controls {
   readonly #pressed = new Set<string>();
   /** The last number that was pressed and not asked for yet. */
   #number: number | null = null;
-  #hasUsed = false;
-  #hasTurnedToMap = false;
+  /** Keys that were pressed since they were last asked for, however long ago. */
+  readonly #tapped = new Set<string>();
   /** Radians that the view still sinks after shots. */
   #recovery = 0;
   readonly #ended = new AbortController();
@@ -91,8 +91,9 @@ export class Controls {
       (event) => {
         if (this.isLocked && GAME_KEYS.has(event.code)) {
           event.preventDefault();
-          this.#hasUsed ||= event.code === Key.use && !event.repeat;
-          this.#hasTurnedToMap ||= event.code === Key.map && !event.repeat;
+          if (!event.repeat) {
+            this.#tapped.add(event.code);
+          }
           // A number that has chosen a vehicle is still held once its driver sits in it, and must not move them.
           const isSpent = DIGIT.test(event.code) && (this.isChoosing || event.repeat);
           if (!isSpent) {
@@ -181,16 +182,17 @@ export class Controls {
 
   /** Whether the key to use something was pressed since this was last asked. */
   takeUse(): boolean {
-    const hasUsed = this.#hasUsed;
-    this.#hasUsed = false;
-    return hasUsed;
+    return this.#tapped.delete(Key.use);
   }
 
   /** Whether the key for the map was pressed since this was last asked. */
   takeMap(): boolean {
-    const hasTurned = this.#hasTurnedToMap;
-    this.#hasTurnedToMap = false;
-    return hasTurned;
+    return this.#tapped.delete(Key.map);
+  }
+
+  /** Whether the key to go on was pressed since this was last asked. */
+  takeSkip(): boolean {
+    return this.#tapped.delete(Key.jump);
   }
 
   /** Looks that way from now on. */

@@ -63,7 +63,7 @@ function KillLine({ kill }: { kill: Kill }): JSX.Element {
 }
 
 /** Nobody else had a part in it. */
-function isAlone({ killer, victim, means }: Kill): boolean {
+export function isAlone({ killer, victim, means }: Kill): boolean {
   return means === KillMeans.crash || means === KillMeans.fall || (killer.isSelf && victim.isSelf);
 }
 
@@ -81,7 +81,7 @@ export function Manner({ kill: { means, weapon, ridden } }: { kill: Kill }): JSX
 }
 
 /** Those of a vehicle are known by that. */
-function nameOfArms(weapon: NonNullable<Kill["weapon"]>): string {
+export function nameOfArms(weapon: NonNullable<Kill["weapon"]>): string {
   const vehicle = vehicleArmedWith(weapon);
   return vehicle === null ? WEAPON_NAMES[weapon] : `${vehicleName(vehicle)}, ${WEAPON_NAMES[weapon]}`;
 }

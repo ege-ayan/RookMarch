@@ -8,6 +8,7 @@ import type { JSX } from "preact";
 import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
+import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
 import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
@@ -109,7 +110,10 @@ type WaitingProps = Pick<HudProps, "state" | "news" | "desk"> & { granted: Kit }
 
 /** For whoever is dead, or chooses how to come into the battle. */
 function Waiting({ state, news: { fate }, desk, granted }: WaitingProps): JSX.Element | null {
-  const { night, deployment, respawnSeconds, team } = state;
+  const { night, aftermath, deployment, respawnSeconds, team } = state;
+  if (aftermath !== null) {
+    return fate === null || state.wantsScores ? null : <DeathCard kill={fate} aftermath={aftermath} />;
+  }
   if (deployment !== null) {
     return state.wantsScores ? null : (
       <DeploymentScreen

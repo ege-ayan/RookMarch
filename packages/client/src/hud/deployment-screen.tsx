@@ -1,5 +1,4 @@
 import type { Kit } from "@rookmarch/shared/combat/kits";
-import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
 import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -11,6 +10,7 @@ import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { ON_FOOT } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import type { Settings } from "../settings/settings.ts";
+import { fateOf } from "./death-card.tsx";
 import { Departure, waitingText } from "./departure.tsx";
 import type { Kill } from "./hud-news.ts";
 import type { HudChoice, HudDeployment } from "./hud-state.ts";
@@ -113,16 +113,6 @@ export function Fate({ kill }: { kill: Kill }): JSX.Element {
       {fateOf(kill)} <Manner kill={kill} />
     </>
   );
-}
-
-function fateOf({ killer, means }: Kill): string {
-  if (means === KillMeans.crash) {
-    return "You crashed";
-  }
-  if (means === KillMeans.fall) {
-    return "You fell too far";
-  }
-  return killer.isSelf ? "You blew yourself up" : `Killed by ${killer.name}`;
 }
 
 type ChoiceProps = {

@@ -53,7 +53,9 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
-**Respawn:** 5 seconds, with the same choice as at the start. "Respawn automatically when ready" is on at first, and the browser remembers it. Whoever switches it off can study the map for as long as they like, before a first life too, and comes in with a button. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+**After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Space skips to it. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
+
+**Respawn:** after 5 seconds at the earliest, and never less than 3 seconds after the choice has come up, which is the same as at the start. The client holds back whoever comes back by themselves until then (`play/aftermath.ts`); the server only knows the 5 seconds. "Respawn automatically when ready" is on at first, and the browser remembers it. Whoever switches it off can study the map for as long as they like, before a first life too, and comes in with a button. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 ### 2.2 Matchups and maps
 

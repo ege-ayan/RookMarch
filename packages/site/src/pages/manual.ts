@@ -138,6 +138,7 @@ function choice(): Html {
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
       <li>A new match waits twelve seconds for you. Then you go in with whatever is chosen.</li>
+      <li>After a death you see who it was, with what and from how far, and then the camera shows them to you. Space skips that.</li>
       <li>Want to study the map in peace? Switch off "Respawn automatically when ready", and you come back when you click Respawn.</li>
       <li>Changed your mind? Press M while you are still at your base.</li>
     </ul>`;
@@ -191,6 +192,7 @@ const SIGNS: readonly (readonly [KillMeans, string])[] = [
 
 function signs(): Html {
   return html`<p>The top right of the screen tells who killed whom. Between the two names stands what did it: every weapon, tank and aircraft has a sign of its own, and so has every way to die.</p>
+    ${photo("killer", "The camera shows a grey Tiger on a village road, and under it: killed by Vogel, Tiger, 88 mm KwK 36, 32 m.", "Now you know where to go next.")}
     <ul class="signs">${SIGNS.map(([means, text]) => html`<li>${icon(MEANS_OUTLINES[means])}${text}</li>`)}</ul>
     <p>And these are the tanks and aircraft:</p>
     <ul class="signs">${EVERY_VEHICLE.map((model) => html`<li>${icon(vehicleOutline(model))}${vehicleName(model)}</li>`)}</ul>`;

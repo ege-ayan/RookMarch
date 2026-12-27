@@ -392,6 +392,43 @@ kbd {
   text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
 }
 
+/* Over the place where the player fell, and below their killer. */
+.death-card {
+  position: fixed;
+  inset: 9vh 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  font-size: 1.6rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
+.death-card.on-killer {
+  inset: auto 0 3vh;
+  font-size: 1.3rem;
+}
+
+.death-card h1 {
+  font-size: 4rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.death-card.on-killer h1 {
+  font-size: 2.6rem;
+}
+
+.death-card .arms {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.death-card .skip {
+  margin-top: 0.6rem;
+  font-size: 1.2rem;
+}
+
 .countdown {
   color: var(--faded);
 }
