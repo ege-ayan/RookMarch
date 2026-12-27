@@ -37,6 +37,12 @@ const THROW: ShotVoice = {
   tone: { from: 120, to: 80, seconds: 0.05, volume: 0.06 },
 };
 
+/** Only the clank of letting go. */
+const RELEASE: ShotVoice = {
+  hiss: { from: 1300, to: 380, seconds: 0.12, volume: 0.4 },
+  tone: { from: 210, to: 85, seconds: 0.14, volume: 0.35 },
+};
+
 export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.garand]: RIFLE,
   [Weapon.gewehr43]: RIFLE,
@@ -84,11 +90,22 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 3600, to: 420, seconds: 0.1, volume: 0.45 },
     tone: { from: 118, to: 52, seconds: 0.08, volume: 0.5 },
   },
-  /** Only the clank of letting go. */
-  [Weapon.bomb]: {
-    hiss: { from: 1300, to: 380, seconds: 0.12, volume: 0.4 },
-    tone: { from: 210, to: 85, seconds: 0.14, volume: 0.35 },
+  [Weapon.heavyCannon]: {
+    hiss: { from: 2300, to: 70, seconds: 1.3, volume: 1.3 },
+    tone: { from: 74, to: 20, seconds: 0.8, volume: 1.5 },
   },
+  [Weapon.autocannon]: {
+    hiss: { from: 3000, to: 260, seconds: 0.13, volume: 0.6 },
+    tone: { from: 142, to: 46, seconds: 0.1, volume: 0.7 },
+  },
+  [Weapon.wingCannon]: {
+    hiss: { from: 2900, to: 280, seconds: 0.15, volume: 0.6 },
+    tone: { from: 104, to: 40, seconds: 0.12, volume: 0.7 },
+  },
+  [Weapon.bomb]: RELEASE,
+  [Weapon.heavyBomb]: RELEASE,
+  [Weapon.charge]: RELEASE,
+  [Weapon.ram]: RELEASE,
   [Weapon.flak]: {
     hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
     tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },

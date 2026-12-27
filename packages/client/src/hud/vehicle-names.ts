@@ -1,24 +1,52 @@
+import type { GunPose, VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import { Team } from "@rookmarch/shared/team";
-import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
+import { type Berth, Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
-const TANKS: Readonly<Record<Team, string>> = { [Team.allies]: "Sherman", [Team.axis]: "Panzer IV" };
-const PLANES: Readonly<Record<Team, string>> = { [Team.allies]: "Mustang", [Team.axis]: "Messerschmitt" };
-const FLAKS: Readonly<Record<Team, string>> = { [Team.allies]: "Bofors gun", [Team.axis]: "flak gun" };
+type Names<Kind extends number> = Readonly<Record<Kind, Readonly<Record<Team, string>>>>;
 
-export function vehicleName(kind: VehicleKind, team: Team): string {
-  return (kind === VehicleKind.tank ? TANKS : PLANES)[team];
+const TANKS: Names<TankKind> = {
+  [TankKind.medium]: { [Team.allies]: "Sherman", [Team.axis]: "Panzer IV" },
+  [TankKind.heavy]: { [Team.allies]: "Pershing", [Team.axis]: "Tiger" },
+  [TankKind.flak]: { [Team.allies]: "Skink", [Team.axis]: "Wirbelwind" },
+};
+const PLANES: Names<PlaneKind> = {
+  [PlaneKind.fighter]: { [Team.allies]: "Mustang", [Team.axis]: "Messerschmitt" },
+  [PlaneKind.interceptor]: { [Team.allies]: "Lightning", [Team.axis]: "Focke-Wulf" },
+  [PlaneKind.diveBomber]: { [Team.allies]: "Dauntless", [Team.axis]: "Stuka" },
+};
+const GUNS: Names<GunKind> = {
+  [GunKind.flak]: { [Team.allies]: "Bofors gun", [Team.axis]: "flak gun" },
+  [GunKind.machineGun]: { [Team.allies]: "Browning machine gun", [Team.axis]: "MG 42" },
+};
+
+export function vehicleName(model: VehicleModel): string {
+  return model.type === VehicleKind.tank ? TANKS[model.kind][model.make] : PLANES[model.kind][model.make];
 }
 
-/** What pressing the key does for someone who stands beside a free seat. */
-export function boardingHint(seat: Seat, team: Team): string {
-  switch (seat) {
+/** What pressing the key does for someone who stands beside a free seat. Null while it is not known. */
+export function boardingHint(berth: Berth, { tanks, planes, guns }: VehiclePoses): string | null {
+  switch (berth.seat) {
     case Seat.driver:
-      return `Get into the ${TANKS[team]} to drive`;
-    case Seat.gunner:
-      return `Get into the ${TANKS[team]} to man the machine gun`;
-    case Seat.pilot:
-      return `Take off in the ${PLANES[team]}`;
-    case Seat.flak:
-      return `Man the ${FLAKS[team]}`;
+    case Seat.gunner: {
+      const tank = tanks.find(({ id }) => id === berth.tankId);
+      const task = berth.seat === Seat.driver ? "drive" : "man the machine gun";
+      return tank === undefined ? null : `Get into the ${vehicleName(tankModel(tank))} to ${task}`;
+    }
+    case Seat.pilot: {
+      const plane = planes.find(({ id }) => id === berth.planeId);
+      return plane === undefined ? null : `Take off in the ${PLANES[plane.kind][plane.make]}`;
+    }
+    case Seat.gun: {
+      const gun = guns.find(({ id }) => id === berth.gunId);
+      return gun === undefined ? null : `Man the ${gunName(gun)}`;
+    }
   }
+}
+
+function gunName({ kind, make }: GunPose): string {
+  return GUNS[kind][make];
 }

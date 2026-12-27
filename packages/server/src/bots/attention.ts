@@ -3,7 +3,6 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import { teamOfTank } from "@rookmarch/shared/vehicles/tank";
 
 import type { Look } from "./aim.ts";
 import { chestOf, isInSight, metresBetween, type Person, type Scene } from "./scene.ts";
@@ -114,7 +113,7 @@ export class Attention {
   #nearestTank(scene: Scene, eyes: Position): TankPose | null {
     return (
       scene.vehicles.tanks
-        .filter(({ id, health }) => teamOfTank(id) !== this.#team && health > 0)
+        .filter(({ team, health }) => team !== this.#team && health > 0)
         .filter(({ driverId, gunnerId }) => driverId !== null || gunnerId !== null)
         .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT)
         .find((tank) => isInSight(scene, eyes, middleOf(tank))) ?? null

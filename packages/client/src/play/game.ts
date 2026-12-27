@@ -2,8 +2,9 @@ import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import { gearOf, type Kit } from "@rookmarch/shared/combat/kits";
 import { heldWeapon } from "@rookmarch/shared/combat/soldier";
+import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { buildVillage } from "@rookmarch/shared/maps/village";
-import { shortestTurn } from "@rookmarch/shared/movement/angles";
+import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
@@ -13,24 +14,25 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
-import { type PlaneState, teamOfPlane } from "@rookmarch/shared/vehicles/plane";
+import { GUN_TRAITS, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
+import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
-import { teamOfTank } from "@rookmarch/shared/vehicles/tank";
 import { BLOCK_METRES, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
 import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
-import { type HudState, hudFlight, hudGear, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
+import { type HudState, hudFlight, hudGear, hudVehicle, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
+import { boardingHint } from "../hud/vehicle-names.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { chunksAround } from "../scene/chunks/stale-chunks.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings.ts";
-import { friendsNames, marksOnEnemies, shownFlaks, shownSoldiers, shownTanks } from "./cast.ts";
+import { friendsNames, marksOnEnemies, shownGuns, shownSoldiers, shownTanks } from "./cast.ts";
 import { Crosshair } from "./crosshair.ts";
-import type { Look } from "./follow-view.ts";
+import { along, type Look } from "./follow-view.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
 import { KICKS } from "./kicks.ts";
 import { LastVehicle } from "./last-vehicle.ts";
@@ -84,6 +86,8 @@ const MOUNTED_SPREAD = 0.008;
 
 /** Radians per second that the keys for left and right turn an aircraft. */
 const RUDDER = 1.1;
+/** A pilot is warned so long before they would hit something. */
+const PULL_UP_SECONDS = 1.7;
 /** This share of the way to where their aircraft points a pilot is turned each second while it turns back. */
 const TURNING_BACK = 2.5;
 
@@ -107,8 +111,8 @@ export class Game {
   /** The match as the last frame showed it. */
   #shown: Scenery = NOTHING_SHOWN;
   readonly #lastVehicle = new LastVehicle();
-  /** The aircraft that the player flew a frame ago. */
-  #planeId: number | null = null;
+  /** The aircraft or the gun that the player had a frame ago. */
+  #station = "";
   #hud = "";
   #kit: Kit;
   #lastFrameAt = performance.now();
@@ -218,7 +222,7 @@ export class Game {
     this.#lastFrameAt = now;
     this.#play(now, seconds);
     this.#shown = this.#match?.shownAt(now) ?? NOTHING_SHOWN;
-    this.#boardPlane();
+    this.#board();
     const viewpoint = this.#viewpoint(now);
     const roster = this.#match?.roster ?? new Map();
     const viewer = { id: this.#match?.room?.playerId ?? -1, look: this.#look };
@@ -230,7 +234,7 @@ export class Game {
       soldiers,
       tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
       planes: this.#shown.planes,
-      flaks: shownFlaks(this.#shown, viewer),
+      guns: shownGuns(this.#shown, viewer),
       crates: this.#shown.crates,
       smoke: this.#spectacle.smoke,
       bullets: this.#spectacle.streaks(),
@@ -260,6 +264,10 @@ export class Game {
     const ride = this.#ride;
     if (ride?.seat === Seat.pilot) {
       this.#steer(ride.plane, seconds);
+    }
+    if (ride?.seat === Seat.gun) {
+      const { yaw, pitch } = gunLook(ride, this.#look);
+      this.#controls.hold(yaw, pitch);
     }
     if (this.#match?.advance(now, seconds, this.#input()) === true) {
       this.#controls.taken();
@@ -317,14 +325,29 @@ export class Game {
     return (this.#ownTank() ?? this.#ownPlane())?.place ?? this.#match?.player?.soldier.body.feet ?? null;
   }
 
-  /** Lets a new pilot look where their aircraft flies, or it would turn away at once. */
-  #boardPlane(): void {
-    const planeId = this.#ride?.seat === Seat.pilot ? this.#ride.planeId : null;
+  /**
+   * Lets a new pilot look where their aircraft flies, or it would turn away at once, and whoever steps up
+   * to a gun that turns only so far look where that points.
+   */
+  #board(): void {
+    const ride = this.#ride;
     const plane = this.#ownPlane();
-    if (planeId !== this.#planeId && plane !== null) {
-      this.#controls.face(plane.yaw, 0);
+    let station = "";
+    if (ride?.seat === Seat.pilot && plane !== null) {
+      station = `aircraft ${ride.planeId}`;
+      this.#faceOnce(station, plane.yaw);
     }
-    this.#planeId = planeId;
+    if (ride?.seat === Seat.gun && GUN_TRAITS[ride.kind].arc !== null) {
+      station = `gun ${ride.gunId}`;
+      this.#faceOnce(station, ride.yaw);
+    }
+    this.#station = station;
+  }
+
+  #faceOnce(station: string, yaw: number): void {
+    if (station !== this.#station) {
+      this.#controls.face(yaw, 0);
+    }
   }
 
   #hearing(): Hearing {
@@ -386,11 +409,9 @@ export class Game {
     this.#events.newsArrived({ kind: HudNewsKind.kill, killer, victim, means });
   }
 
-  #tellWreck({ killerId, kind, vehicleId }: WreckNews): void {
-    const killer = this.#partyOf(killerId);
-    const team = kind === VehicleKind.tank ? teamOfTank(vehicleId) : teamOfPlane(vehicleId);
-    this.#events.newsArrived({ kind: HudNewsKind.wreck, killer, vehicle: kind, team });
-    if (kind === VehicleKind.tank) {
+  #tellWreck({ killerId, vehicleId, vehicle }: WreckNews): void {
+    this.#events.newsArrived({ kind: HudNewsKind.wreck, killer: this.#partyOf(killerId), vehicle });
+    if (vehicle.type === VehicleKind.tank) {
       const tank = this.#shown.tanks.find(({ id }) => id === vehicleId);
       if (tank !== undefined) {
         this.#spectacle.wreck(aboveTank(tank), this.#hearing());
@@ -461,6 +482,7 @@ export class Game {
       return null;
     }
     const { health, respawnTicks, sandbags } = match.condition;
+    const berth = match.seatInReach;
     const weapon = hudWeapon(weaponOf(actor));
     const { ride, soldier } = actor;
     const isAiming = this.#controls.read().aim && !weapon.isReloading;
@@ -472,13 +494,19 @@ export class Game {
       isInScope: ride === null && this.#view.isInScope,
       mustCrouch: ride === null && isAiming && !soldier.body.isCrouched && ARSENAL[weapon.weapon].needsRest,
       gear: hudGear(actor, sandbags),
-      vehicle: ride === null ? null : { seat: ride.seat, health: match.ownVehicleHealth, hasCompany: match.hasCompany },
-      flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane) : null,
-      seatInReach: match.seatInReach?.seat ?? null,
+      vehicle: ride === null ? null : hudVehicle(ride, match.vehicles),
+      flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane, this.#isDiving(ride.plane)) : null,
+      boarding: berth === null ? null : boardingHint(berth, match.vehicles),
       respawnSeconds: secondsLeft(respawnTicks),
       secondsLeft: match.secondsLeft(now),
       wantsScores: this.#controls.wantsScores,
     };
+  }
+
+  /** Whether an aircraft would soon hit something if it went on like this. */
+  #isDiving({ place, yaw, pitch, speed }: PlaneState): boolean {
+    const ahead = along(place, directionOf(yaw, pitch), speed * PULL_UP_SECONDS);
+    return firstObstacle(this.#world, place, ahead) !== null;
   }
 
   #playerReport(): GameReport["player"] {

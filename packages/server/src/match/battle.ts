@@ -1,9 +1,9 @@
-import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { Outfit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { type Breach, shatter } from "@rookmarch/shared/destruction/shatter";
-import { lookAlong } from "@rookmarch/shared/movement/angles";
+import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { fallDamage } from "@rookmarch/shared/movement/falls";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
@@ -22,9 +22,10 @@ import {
 import { type Standings, WRECK_POINTS } from "@rookmarch/shared/standings";
 import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
-import { type Berth, Seat, type TankBerth, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { type Berth, Seat, type TankBerth } from "@rookmarch/shared/vehicles/seats";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
+import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { SeenCommand } from "./command-queue.ts";
@@ -45,6 +46,9 @@ import {
 import { Scoreboard } from "./scoreboard.ts";
 import { type Spawn, Spawns } from "./spawns.ts";
 import type { Tank } from "./tank.ts";
+
+/** From the middle of an aircraft towards its nose. */
+const ENGINE_METRES = 3;
 
 /** What happens in a battle, for those it concerns. */
 export type BattleEvents = {
@@ -167,8 +171,10 @@ export class Battle {
     const shots = Array.from(this.#fighters.values()).flatMap((fighter) => this.#act(fighter, hulls));
     const isHeard = (id: number): boolean => this.#fighters.get(id)?.commands.isSilent === false;
     const parked = hulls.filter(({ tankId }) => tankId === null);
-    this.#vehicles.garage.step(isHeard, parked);
-    for (const plane of this.#vehicles.hangar.step(isHeard)) {
+    for (const tank of this.#vehicles.garage.step(isHeard, parked)) {
+      this.#blowUp(tank);
+    }
+    for (const plane of this.#vehicles.hangar.step(isHeard, hulls)) {
       this.#crash(plane);
     }
     this.#crush();
@@ -238,6 +244,8 @@ export class Battle {
   #changePlaces(fighter: Fighter, input: PlayerInput): void {
     if (fighter.hasPressedUse(input)) {
       this.#vehicles.enterOrLeave(fighter);
+    } else if (fighter.wantsScuttling) {
+      this.#vehicles.scuttle(fighter);
     } else if (input.slot !== Slot.none) {
       this.#vehicles.changeSeat(fighter, input.slot === Slot.first ? Seat.driver : Seat.gunner);
     }
@@ -333,7 +341,7 @@ export class Battle {
       this.#events.hurt(id, from);
     }
     if (isKill) {
-      this.#events.wrecked({ killerId: shooter.id, kind: VehicleKind.tank, vehicleId: tankId });
+      this.#events.wrecked({ killerId: shooter.id, vehicleId: tankId, vehicle: tankModel(tank.site) });
       const crew = this.#crewOf(tank);
       if (crew.length > 0) {
         this.#scoreboard.award(shooter, WRECK_POINTS.tank);
@@ -357,19 +365,44 @@ export class Battle {
       this.#events.hurt(pilot.id, this.#placeOf(shooter.id) ?? plane.state.place);
     }
     if (isKill) {
-      this.#events.wrecked({ killerId: shooter.id, kind: VehicleKind.plane, vehicleId: planeId });
+      this.#events.wrecked({ killerId: shooter.id, vehicleId: planeId, vehicle: planeModel(plane.pose) });
       this.#awardPlane(shooter.id, pilot);
       this.#lose(pilot, shooter.id, KillMeans.downed);
     }
   }
 
-  /** An aircraft hits the ground. Whoever has just shot at it gets it. */
+  /** The charge in a tank goes off that its crew has left. */
+  #blowUp(tank: Tank): void {
+    const setter = this.#fighters.get(tank.blownUpBy ?? -1);
+    const { health } = tank.traits;
+    tank.suffer(health);
+    if (setter !== undefined) {
+      const [x, y, z] = tank.state.place;
+      this.#events.wrecked({ killerId: setter.id, vehicleId: tank.id, vehicle: tankModel(tank.site) });
+      this.#explode(setter, Weapon.charge, [x, y + 1, z]);
+    }
+  }
+
+  #explode({ id, team }: Fighter, weapon: Weapon, place: Position): void {
+    this.#settle(this.#projectiles.explode({ id, team, tankId: null }, weapon, place));
+  }
+
+  /**
+   * An aircraft hits something. Whoever has just shot at it gets it. One that was flown into its target
+   * takes everything around with it.
+   */
   #crash(plane: Plane): void {
     const { pilotId, isWhole, lastShooterId, id } = plane;
+    if (!plane.isThere) {
+      return;
+    }
     const pilot = this.#fighters.get(pilotId ?? -1);
     plane.end();
+    if (pilot !== undefined && isWhole) {
+      this.#explode(pilot, Weapon.ram, engineOf(plane));
+    }
     if (isWhole && lastShooterId !== null) {
-      this.#events.wrecked({ killerId: lastShooterId, kind: VehicleKind.plane, vehicleId: id });
+      this.#events.wrecked({ killerId: lastShooterId, vehicleId: id, vehicle: planeModel(plane.pose) });
       this.#awardPlane(lastShooterId, pilot);
     }
     this.#lose(pilot, lastShooterId ?? pilotId ?? -1, lastShooterId === null ? KillMeans.crash : KillMeans.downed);
@@ -454,4 +487,10 @@ const NOTHING_BROKEN: Breach = { broken: [], fallen: [] };
 
 function isInTank(berth: Berth | null): berth is TankBerth {
   return berth?.seat === Seat.driver || berth?.seat === Seat.gunner;
+}
+
+/** Where an aircraft goes off that is flown into something: nearer to its nose, which touches first, than to its middle. */
+function engineOf({ state: { place, yaw, pitch } }: Plane): Position {
+  const [[x, y, z], ahead] = [place, directionOf(yaw, pitch)];
+  return [x + ahead[0] * ENGINE_METRES, y + ahead[1] * ENGINE_METRES, z + ahead[2] * ENGINE_METRES];
 }

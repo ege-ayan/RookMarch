@@ -9,6 +9,8 @@ import { solidMaterial } from "../solid/solid-material.ts";
 import { crateModel } from "../weapons/thrown-models.ts";
 import { WEAPON_VOXEL_METRES } from "../weapons/weapon-models.ts";
 
+const ONLY_KIND = 0;
+
 /** Draws the boxes of ammunition that lie about. */
 export class CratesView {
   readonly #material: ShaderMaterial;
@@ -17,8 +19,8 @@ export class CratesView {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    const models = { [Team.allies]: { crate: crateModel(Team.allies) }, [Team.axis]: { crate: crateModel(Team.axis) } };
-    this.#fleet = new Fleet(models, this.#material, MAX_PLAYERS);
+    const crates = { [Team.allies]: { crate: crateModel(Team.allies) }, [Team.axis]: { crate: crateModel(Team.axis) } };
+    this.#fleet = new Fleet({ models: { [ONLY_KIND]: crates }, parts: ["crate"] }, this.#material, MAX_PLAYERS);
     this.#placed.scale.setScalar(WEAPON_VOXEL_METRES);
   }
 
@@ -34,7 +36,7 @@ export class CratesView {
       // Each lies another way round.
       this.#placed.rotation.y = id * 2.4;
       this.#placed.updateMatrix();
-      this.#fleet.add(team, "crate", this.#placed.matrix);
+      this.#fleet.add({ kind: ONLY_KIND, make: team }, "crate", this.#placed.matrix);
     }
     this.#fleet.commit();
   }

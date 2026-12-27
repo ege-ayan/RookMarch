@@ -4,7 +4,6 @@ import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import { teamOfPlane } from "@rookmarch/shared/vehicles/plane";
 
 import { type Aim, lookToHit } from "./aim.ts";
 import { isInSight, metresBetween, type Scene } from "./scene.ts";
@@ -18,7 +17,7 @@ const PATIENCE_TICKS = TICKS_PER_SECOND * 6;
 
 /** The enemy's aircraft in the air. */
 export function raiders({ vehicles }: Scene, team: Team): PlanePose[] {
-  return vehicles.planes.filter(({ id, health, isParked }) => teamOfPlane(id) !== team && health > 0 && !isParked);
+  return vehicles.planes.filter((plane) => plane.team !== team && plane.health > 0 && !plane.isParked);
 }
 
 /** A bot at a gun against aircraft. */

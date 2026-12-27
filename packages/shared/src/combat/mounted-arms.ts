@@ -40,6 +40,33 @@ export const CANNON = {
   ...PLAIN,
 } as const satisfies Firearm;
 
+/** Of a heavy tank. */
+export const HEAVY_CANNON = {
+  ...CANNON,
+  reloadTicks: TICKS_PER_SECOND * 6.5,
+  muzzleSpeed: 480,
+  blast: { damage: 170, metres: 6, armour: { front: 400, side: 540, rear: 800 }, nearArmour: 0, power: 6 },
+} as const satisfies Firearm;
+
+/** Four barrels on an anti-aircraft tank. Its shells burst beside aircraft. */
+export const AUTOCANNON = {
+  magazine: 96,
+  /** 600 rounds a minute. */
+  ticksPerShot: TICKS_PER_SECOND / 10,
+  reloadTicks: TICKS_PER_SECOND * 4,
+  isAutomatic: true,
+  loadsItself: true,
+  muzzleSpeed: 820,
+  lifetimeTicks: TICKS_PER_SECOND,
+  bounces: false,
+  spread: { aimed: 0.007, hip: 0.007 },
+  force: { damage: 32, from: 50, to: 160, leastShare: 0.5 },
+  blast: null,
+  planeDamage: 26,
+  fuseMetres: 1.2,
+  ...PLAIN,
+} as const satisfies Firearm;
+
 /** In the wings of a fighter. */
 export const WING_GUNS = {
   magazine: 160,
@@ -59,6 +86,17 @@ export const WING_GUNS = {
   ...PLAIN,
 } as const satisfies Firearm;
 
+/** In the wings of an interceptor: made for aircraft, too slow for people. */
+export const WING_CANNON = {
+  ...WING_GUNS,
+  magazine: 100,
+  /** 450 rounds a minute. */
+  ticksPerShot: 8,
+  muzzleSpeed: 780,
+  force: { damage: 48, from: 120, to: 400, leastShare: 0.6 },
+  planeDamage: 44,
+} as const satisfies Firearm;
+
 /** Two under a fighter. A bomb only falls, so that it has the speed of whoever drops it. */
 export const BOMB = {
   magazine: 2,
@@ -75,6 +113,29 @@ export const BOMB = {
   planeDamage: 400,
   fuseMetres: 0,
   ...PLAIN,
+} as const satisfies Firearm;
+
+/** The one under a dive bomber. */
+export const HEAVY_BOMB = {
+  ...BOMB,
+  magazine: 1,
+  reloadTicks: TICKS_PER_SECOND * 16,
+  blast: { damage: 240, metres: 13, armour: { front: 1100, side: 1300, rear: 1600 }, nearArmour: 900, power: 10 },
+} as const satisfies Firearm;
+
+/** Goes off in a tank that nobody else is to have. */
+export const CHARGE = {
+  ...BOMB,
+  magazine: 1,
+  blast: { damage: 140, metres: 7, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 250, power: 4 },
+} as const satisfies Firearm;
+
+/** What is left in an aircraft goes off with it. */
+export const RAM = {
+  ...BOMB,
+  magazine: 1,
+  /** Enough for anything but a heavy tank. */
+  blast: { damage: 190, metres: 8, armour: { front: 700, side: 900, rear: 1100 }, nearArmour: 1900, power: 7 },
 } as const satisfies Firearm;
 
 /** A fixed gun against aircraft, for one. */

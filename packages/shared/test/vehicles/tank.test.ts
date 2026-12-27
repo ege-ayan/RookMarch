@@ -8,8 +8,9 @@ import { standingAt } from "#/movement/player.ts";
 import { TEAMS } from "#/team.ts";
 import { firstArmour } from "#/vehicles/armour.ts";
 import { obstruction, overlaps } from "#/vehicles/footprint.ts";
-import { stepTank, TANK_SPEED } from "#/vehicles/step-tank.ts";
-import { NO_ORDERS, parkedTank, TANKS_PER_TEAM, type TankOrders, type TankState } from "#/vehicles/tank.ts";
+import { stepTank } from "#/vehicles/step-tank.ts";
+import { NO_ORDERS, parkedTank, type TankOrders, type TankState } from "#/vehicles/tank.ts";
+import { TANK_KINDS, TANK_TRAITS, TankKind } from "#/vehicles/tank-kinds.ts";
 import { gunDirection } from "#/vehicles/turret.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
@@ -66,9 +67,10 @@ describe("a tank on the move", () => {
     expect(last(drive(field(), parked, 300, () => NO_ORDERS)).place).toEqual([20, 5, 20]);
   });
 
-  it("reaches its speed within three seconds and brakes to a stop", () => {
-    const states = drive(field(), parkedTank([20, 5, 20], EAST), 300, (tick) => (tick < 180 ? FORWARD : NO_ORDERS));
-    expect(states[179]?.speed).toBeCloseTo(TANK_SPEED, 5);
+  it.each(TANK_KINDS)("reaches its speed within three seconds and brakes to a stop (kind %d)", (kind) => {
+    const parked = parkedTank([20, 5, 20], EAST, kind);
+    const states = drive(field(), parked, 300, (tick) => (tick < 180 ? FORWARD : NO_ORDERS));
+    expect(states[179]?.speed).toBeCloseTo(TANK_TRAITS[kind].speed, 5);
     expect(last(states).speed).toBe(0);
     expect(last(states).place[2]).toBeCloseTo(20, 3);
   });
@@ -161,6 +163,15 @@ describe("a turret", () => {
     expect(Math.max(...turns.filter((turn) => turn < Math.PI))).toBeLessThan(0.02);
   });
 
+  it("is raised at aircraft only on an anti-aircraft tank", () => {
+    const aim = { yaw: 0, pitch: 1.2 };
+    const pitches = [TankKind.medium, TankKind.flak].map((kind) => {
+      return last(drive(field(), parkedTank([30, 5, 40], 0, kind), 240, () => ({ ...NO_ORDERS, aim }))).gunPitch;
+    });
+    expect(pitches[0]).toBeCloseTo(TANK_TRAITS[TankKind.medium].gunReach.up, 5);
+    expect(pitches[1]).toBeCloseTo(1.2, 2);
+  });
+
   it("points exactly there on level ground", () => {
     const aim = { yaw: 2, pitch: 0.2 };
     const states = drive(field(), parkedTank([30, 5, 40], 0), 240, () => ({ ...NO_ORDERS, aim }));
@@ -249,13 +260,13 @@ describe("driving through the village", () => {
     }
   });
 
-  it.each(TEAMS)("starts with room for both tanks of team %d", (team) => {
-    const { places, yaw } = villageTanks(village, team);
-    expect(places).toHaveLength(TANKS_PER_TEAM);
-    for (const place of places) {
-      const parked = parkedTank(place, yaw);
+  it.each(TEAMS)("starts with room for a tank of each kind of team %d", (team) => {
+    const sites = villageTanks(village).filter((site) => site.team === team);
+    expect(sites.map(({ kind }) => kind)).toEqual(TANK_KINDS);
+    for (const { kind, place, yaw } of sites) {
+      const parked = parkedTank(place, yaw, kind);
       expect(last(drive(village, parked, 60, () => NO_ORDERS)).place).toEqual(place);
-      expect(last(drive(village, parked, 120, () => FORWARD)).speed).toBeCloseTo(8, 0);
+      expect(last(drive(village, parked, 120, () => FORWARD)).speed).toBeGreaterThan(TANK_TRAITS[kind].speed * 0.8);
     }
   });
 

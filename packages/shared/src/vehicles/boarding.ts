@@ -1,30 +1,28 @@
 import type { Position } from "../movement/collision.ts";
 import { alongHull, FUSELAGE, HULL, type HullSize } from "../movement/hulls.ts";
-import type { FlakPose, PlanePose, TankPose, VehiclePoses } from "../protocol/poses.ts";
+import type { GunPose, PlanePose, TankPose, VehiclePoses } from "../protocol/poses.ts";
 import type { Team } from "../team.ts";
-import { teamOfFlak } from "./flak.ts";
-import { PARKED_HEIGHT, teamOfPlane } from "./plane.ts";
+import { PARKED_HEIGHT } from "./plane.ts";
 import { type Berth, Seat, type TankSeat } from "./seats.ts";
-import { teamOfTank } from "./tank.ts";
 
 /** Metres from its hull. */
 const REACH_METRES = 2;
 /** Whoever stands under a wing is this much nearer to the aircraft than to its fuselage. */
 const WING_METRES = 1.8;
-/** From the middle of a flak gun, so that it can be reached over its sandbags. */
+/** From the middle of a fixed gun, so that it can be reached over its sandbags. */
 const PIT_METRES = 1.2;
 
 type Offer = { berth: Berth; metres: number };
 
 /**
  * The nearest free seat within reach of someone on foot, or null. In a tank the driver's comes first.
- * Nobody gets into anything of the enemy.
+ * Nobody gets into anything of the enemy, but what they have left behind belongs to whoever comes first.
  */
-export function seatInReach(team: Team, feet: Position, { tanks, planes, flaks }: VehiclePoses): Berth | null {
+export function seatInReach(team: Team, feet: Position, { tanks, planes, guns }: VehiclePoses): Berth | null {
   const offers: (Offer | null)[] = [
-    ...tanks.map((tank) => (teamOfTank(tank.id) === team ? tankOffer(tank, feet) : null)),
-    ...planes.map((plane) => (teamOfPlane(plane.id) === team ? planeOffer(plane, feet) : null)),
-    ...flaks.map((flak) => (teamOfFlak(flak.id) === team ? flakOffer(flak, feet) : null)),
+    ...tanks.map((tank) => (isOpenTo(team, tank) ? tankOffer(tank, feet) : null)),
+    ...planes.map((plane) => (isOpenTo(team, plane) ? planeOffer(plane, feet) : null)),
+    ...guns.map((gun) => gunOffer(gun, feet)),
   ];
   const [nearest] = offers
     .filter((offer) => offer !== null)
@@ -33,9 +31,13 @@ export function seatInReach(team: Team, feet: Position, { tanks, planes, flaks }
   return nearest?.berth ?? null;
 }
 
+function isOpenTo(team: Team, vehicle: Pick<TankPose, "team">): boolean {
+  return vehicle.team === null || vehicle.team === team;
+}
+
 function tankOffer(tank: TankPose, feet: Position): Offer | null {
   const seat = freeSeat(tank);
-  const isUsable = tank.health > 0 && seat !== null;
+  const isUsable = tank.health > 0 && !tank.isFused && seat !== null;
   return isUsable ? { berth: { seat, tankId: tank.id }, metres: metresTo(tank, HULL, feet) } : null;
 }
 
@@ -45,9 +47,9 @@ function planeOffer({ id, place: [x, y, z], yaw, isParked }: PlanePose, feet: Po
   return isParked ? { berth, metres: metresTo({ place: wheels, yaw }, FUSELAGE, feet) - WING_METRES } : null;
 }
 
-function flakOffer({ id, place, gunnerId }: FlakPose, feet: Position): Offer | null {
+function gunOffer({ id, place, gunnerId }: GunPose, feet: Position): Offer | null {
   const metres = Math.hypot(feet[0] - place[0], feet[1] - place[1], feet[2] - place[2]) - PIT_METRES;
-  return gunnerId === null ? { berth: { seat: Seat.flak, flakId: id }, metres } : null;
+  return gunnerId === null ? { berth: { seat: Seat.gun, gunId: id }, metres } : null;
 }
 
 function freeSeat({ driverId, gunnerId }: TankPose): TankSeat | null {

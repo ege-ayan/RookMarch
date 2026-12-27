@@ -1,5 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import { Team } from "@rookmarch/shared/team";
+import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { describe, expect, it } from "vitest";
 
@@ -32,7 +34,7 @@ function heard(
   for (let tick = 0; tick <= 20; tick += 2) {
     others.heard(
       tick,
-      { poses: poseAt(tick), tanks: tanksAt(tick), planes: planesAt(tick), flaks: [], crates: [] },
+      { poses: poseAt(tick), tanks: tanksAt(tick), planes: planesAt(tick), guns: [], crates: [] },
       tick * TICK_MS + 40,
     );
   }
@@ -59,7 +61,16 @@ describe("the other players", () => {
 
   it("drive smoothly in their tanks, which jump only when they are new", () => {
     const tankAt = (x: number): TankPose => {
-      return { ...parkedTank([x, 5, 5], 0), id: 1, health: 1000, driverId: 3, gunnerId: null };
+      const crew = { driverId: 3, gunnerId: null };
+      return {
+        ...parkedTank([x, 5, 5], 0),
+        ...crew,
+        id: 1,
+        make: Team.axis,
+        team: Team.axis,
+        health: 1000,
+        isFused: false,
+      };
     };
     const driven = heard(
       () => [],
@@ -77,7 +88,8 @@ describe("the other players", () => {
     const planeAt = (tick: number): PlanePose => {
       const isParked = tick < 14;
       const place = isParked ? ([0, 6, 5] as const) : ([tick * 0.8, 50, 5] as const);
-      return { id: 0, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: isParked ? null : 3, isParked };
+      const model = { kind: PlaneKind.fighter, make: Team.axis, team: Team.axis, yaw: 0, pitch: 0, roll: 0 };
+      return { id: 0, ...model, place, health: 400, pilotId: isParked ? null : 3, isParked };
     };
     const others = new Others();
     const none = () => [];

@@ -150,6 +150,12 @@ export class Controls {
     this.#recovery = 0;
   }
 
+  /** Keeps the view to what the player's gun allows. */
+  hold(yaw: number, pitch: number): void {
+    this.yaw = yaw;
+    this.pitch = pitch;
+  }
+
   /** Throws the view up and aside, in radians. */
   kick(up: number, aside: number): void {
     this.yaw += aside;

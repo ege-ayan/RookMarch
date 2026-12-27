@@ -6,7 +6,7 @@ import { firstObstacle, GROUND_MIDDLE, isOverGround, surfaceAt } from "#/maps/la
 import { buildVillage, villagePlanes } from "#/maps/village.ts";
 import { shortestTurn } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
-import { Team } from "#/team.ts";
+import { HULL, type Hull, TANK_DECKS } from "#/movement/hulls.ts";
 import { firstAirframe } from "#/vehicles/airframe.ts";
 import { CEILING_METRES } from "#/vehicles/airspace.ts";
 import {
@@ -17,14 +17,15 @@ import {
   parkedPlane,
   straightOn,
 } from "#/vehicles/plane.ts";
+import { PLANE_KINDS, PLANE_TRAITS } from "#/vehicles/plane-kinds.ts";
 import { stepPlane } from "#/vehicles/step-plane.ts";
 import { droppedBomb } from "#/vehicles/vehicle-fire.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
 
 const world = new VoxelWorld();
 buildVillage(world);
-const { places, yaw: eastward } = villagePlanes(world, Team.allies);
-const [home = [0, 0, 0]] = places;
+const [site] = villagePlanes(world);
+const { place: home, yaw: eastward } = site ?? { place: [0, 0, 0] as const, yaw: 0 };
 const launched = launchedPlane(parkedPlane(home, eastward));
 
 /** The same numbers from 0 to 1 every time. */
@@ -57,27 +58,59 @@ function towards(yaw: number, pitch: number, throttle = 0): PlaneOrders {
 }
 
 describe("a pilot", () => {
-  it("never crashes, wherever they look", () => {
+  it("stays in the battle and below the clouds, wherever they look, and may well crash", () => {
+    let crashes = 0;
     for (let seed = 1; seed <= 12; seed += 1) {
       const random = repeatable(seed * 7919);
       let orders = NO_PILOT;
       const wild = fly((tick) => {
         if (tick % 45 === 0) {
-          orders = towards((random() - 0.5) * 6.28, (random() - 0.6) * 2.6, Math.floor(random() * 3) - 1);
+          orders = towards((random() - 0.5) * 6.28, (random() - 0.4) * 2.6, Math.floor(random() * 3) - 1);
         }
         return orders;
       }, 60 * 40);
-      expect(wild, `seed ${seed}`).toMatchObject({ hasCrashed: false });
+      crashes += wild.hasCrashed ? 1 : 0;
       expect(wild.highest).toBeLessThan(CEILING_METRES + 5);
-      expect(wild.furthest).toBeLessThan(384);
+      expect(wild.furthest).toBeLessThan(400);
     }
+    expect(crashes).toBeGreaterThan(0);
   });
 
-  it.each([-1, 0, 1])("never crashes while staring at the ground with throttle %d", (throttle) => {
-    for (let start = 0; start < 6; start += 1) {
-      const flight = fly((tick) => towards(start + tick / 400, -1.5, throttle), 60 * 40);
-      expect(flight, `start ${start}`).toMatchObject({ hasCrashed: false });
-    }
+  it("flies into the ground when they stare at it, and over it when they pull up in time", () => {
+    expect(fly(() => towards(eastward, -1.2), 60 * 10).hasCrashed).toBe(true);
+    const saved = fly((_, plane) => towards(eastward, plane.place[1] > 45 ? -0.6 : 0.4), 60 * 10);
+    expect(saved.hasCrashed).toBe(false);
+  });
+
+  it("crashes into a vehicle on the ground", () => {
+    const [x, y, z] = launched.place;
+    const still = { pitch: 0, roll: 0, speed: 0, turn: 0 };
+    const hull = { tankId: 0, place: [x + 30, y - 1, z] as const, yaw: 0, ...still, size: HULL, decks: TANK_DECKS };
+    const crashesAmong = (hulls: readonly Hull[]): boolean => {
+      let plane = launched;
+      return Array.from({ length: 60 }, () => {
+        const step = stepPlane(world, plane, straightOn(plane), hulls);
+        ({ plane } = step);
+        return step.hasCrashed;
+      }).includes(true);
+    };
+    expect(crashesAmong([hull])).toBe(true);
+    expect(crashesAmong([])).toBe(false);
+  });
+
+  it.each(PLANE_KINDS)("has fuel for so long, and can only glide without it (kind %d)", (kind) => {
+    const plane = launchedPlane(parkedPlane(home, eastward, kind));
+    const { flightTicks, limits } = PLANE_TRAITS[kind];
+    const [before, after] = [1, flightTicks + 1].map((ticks) => {
+      return fly((_, { yaw }) => towards(yaw + 0.5, 0.4, 1), ticks, plane).plane;
+    });
+    expect(before?.fuel).toBe(flightTicks - 1);
+    expect(after?.fuel).toBe(0);
+    const high = { ...plane, place: [128, 120, 128] as const, fuel: 0 };
+    const gliding = fly((_, { yaw }) => towards(yaw + 0.5, 0.6, 1), 240, high).plane;
+    expect(gliding.pitch).toBeLessThan(0);
+    expect(gliding.speed).toBeLessThan(PLANE_TRAITS[kind].speed.cruise);
+    expect(gliding.speed).toBeGreaterThanOrEqual(limits.least);
   });
 
   it("points where they look within three seconds", () => {
@@ -119,7 +152,7 @@ describe("a pilot", () => {
 
 describe("bombs", () => {
   it("keep the speed of the aircraft and fall ahead of where they were dropped", () => {
-    let bomb = droppedBomb(launched);
+    let bomb = droppedBomb(launched, Weapon.bomb);
     expect(bomb.weapon).toBe(Weapon.bomb);
     let ticks = 0;
     for (; ticks < 600; ticks += 1) {

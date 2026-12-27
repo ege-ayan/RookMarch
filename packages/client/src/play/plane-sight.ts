@@ -1,10 +1,11 @@
+import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { flown } from "@rookmarch/shared/combat/bullet";
-import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { droppedBomb } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -33,10 +34,14 @@ export function noseMark(world: VoxelWorld, scenery: Scenery, pilotId: number, p
   return firstMet(world, scenery, pilotId, { from: plane.place, to: end })?.place ?? end;
 }
 
-/** Where a bomb would strike if it was dropped now, or null when it would burst in the air. */
+/** Where a bomb would strike if it was dropped now, or null when it would burst in the air or there is none. */
 export function bombMark(world: VoxelWorld, plane: PlaneState): Position | null {
-  let bomb = droppedBomb(plane);
-  for (let tick = 0; tick < BOMB.lifetimeTicks; tick += 1) {
+  const { bombs } = PLANE_TRAITS[plane.kind];
+  if (bombs === null) {
+    return null;
+  }
+  let bomb = droppedBomb(plane, bombs);
+  for (let tick = 0; tick < ARSENAL[bombs].lifetimeTicks; tick += 1) {
     const next = flown(bomb);
     const ground = firstObstacle(world, bomb.position, next.position);
     if (ground !== null) {

@@ -1,16 +1,14 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { HitPart, KillMeans, type RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import type { Standings } from "@rookmarch/shared/standings";
-import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
-import { FULL_TANK_HEALTH } from "@rookmarch/shared/vehicles/tank";
 import type { JSX } from "preact";
 
 import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews } from "./hud-news.ts";
-import type { HudFlight, HudGear, HudState, HudWeapon } from "./hud-state.ts";
+import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { TEAM_CLASSES } from "./team-names.ts";
-import { boardingHint, vehicleName } from "./vehicle-names.ts";
+import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
 
 const DEEDS: Readonly<Record<KillMeans, string>> = {
@@ -22,6 +20,13 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.crash]: "crashed",
   [KillMeans.blade]: "cut down",
   [KillMeans.fall]: "fell too far",
+};
+
+const ALARMS: Readonly<Record<Alarm, string>> = {
+  [Alarm.lowFuel]: "Low fuel. Fly low over your airfield to fill up",
+  [Alarm.noFuel]: "No fuel",
+  [Alarm.turningBack]: "Turning back to the battle",
+  [Alarm.pullUp]: "Pull up!",
 };
 
 type HudProps = {
@@ -75,7 +80,7 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: H
   return (
     <>
       {flight !== null && <Flight flight={flight} />}
-      {vehicle !== null && vehicle.health !== null && <VehicleHealth seat={vehicle.seat} health={vehicle.health} />}
+      {vehicle !== null && vehicle.condition !== null && <VehicleHealth {...vehicle.condition} />}
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
         {health}
       </output>
@@ -105,11 +110,10 @@ function Supply({ name, left }: { name: string; left: number }): JSX.Element {
   );
 }
 
-function VehicleHealth({ seat, health }: { seat: Seat; health: number }): JSX.Element {
-  const [name, full] = seat === Seat.pilot ? ["Plane", FULL_PLANE_HEALTH] : ["Tank", FULL_TANK_HEALTH];
+function VehicleHealth({ name, health, full }: NonNullable<HudVehicle["condition"]>): JSX.Element {
   const share = health / full;
   return (
-    <output class={share <= 0.4 ? "tank low" : "tank"} aria-label={name}>
+    <output class={share <= 0.4 ? "tank low" : "tank"} aria-label="Vehicle">
       <span class="bar" style={{ width: `${share * 100}%` }} />
       <span class="amount">
         {name} {health}
@@ -118,17 +122,22 @@ function VehicleHealth({ seat, health }: { seat: Seat; health: number }): JSX.El
   );
 }
 
-function Flight({ flight: { speed, altitude, bombs, isTurningBack } }: { flight: HudFlight }): JSX.Element {
+function Flight({ flight: { speed, altitude, fuel, bombs, alarm } }: { flight: HudFlight }): JSX.Element {
   return (
     <>
       <p class="flight">
         <output aria-label="Speed">{speed} km/h</output>
         <output aria-label="Altitude">{altitude} m</output>
-        <output aria-label="Bombs">{bombs.isReloading ? "Loading bombs" : `Bombs ${bombs.rounds}`}</output>
+        <output aria-label="Fuel">Fuel {clock(fuel)}</output>
+        {bombs !== null && (
+          <output aria-label="Bombs">
+            {bombs.isReloading ? "Loading bombs" : `${WEAPON_NAMES[bombs.weapon]} ${bombs.rounds}`}
+          </output>
+        )}
       </p>
-      {isTurningBack && (
+      {alarm !== null && (
         <p class="warning" role="alert">
-          Turning back to the battle
+          {ALARMS[alarm]}
         </p>
       )}
     </>
@@ -150,11 +159,11 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
 }
 
 /** What the player could do now with a key that is easily forgotten. */
-function Hint({ state: { team, vehicle, flight, seatInReach, mustCrouch } }: { state: HudState }): JSX.Element | null {
+function Hint({ state: { vehicle, flight, boarding, mustCrouch } }: { state: HudState }): JSX.Element | null {
   if (vehicle === null) {
-    return seatInReach === null && !mustCrouch ? null : (
+    return boarding === null && !mustCrouch ? null : (
       <p class="hint">
-        {seatInReach !== null && <Key name="E" does={boardingHint(seatInReach, team)} />}
+        {boarding !== null && <Key name="E" does={boarding} />}
         {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
       </p>
     );
@@ -166,19 +175,24 @@ function Hint({ state: { team, vehicle, flight, seatInReach, mustCrouch } }: { s
       return (
         <p class="hint">
           <Key name="E" does="Get out" />
-          {!vehicle.hasCompany && <Key name={key} does={does} />}
+          {!vehicle.hasCompany && (
+            <>
+              <Key name={key} does={does} />
+              <Key name="Hold E" does="Get out and blow it up" />
+            </>
+          )}
         </p>
       );
     }
     case Seat.pilot:
       return (
         <p class="hint">
-          <Key name="Space" does="Drop a bomb" />
+          {flight !== null && flight.bombs !== null && <Key name="Space" does="Drop a bomb" />}
           <Key name="W S" does="Faster, slower" />
           {flight?.canBailOut === true && <Key name="E" does="Bail out" />}
         </p>
       );
-    case Seat.flak:
+    case Seat.gun:
       return (
         <p class="hint">
           <Key name="E" does="Leave the gun" />
@@ -220,7 +234,7 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
     return (
       <li>
         <Party party={entry.killer} self="You" /> destroyed a{" "}
-        <span class={TEAM_CLASSES[entry.team]}>{vehicleName(entry.vehicle, entry.team)}</span>
+        <span class={TEAM_CLASSES[entry.vehicle.make]}>{vehicleName(entry.vehicle)}</span>
       </li>
     );
   }
@@ -243,4 +257,9 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
 /** `self` is what the player at this computer is called instead of their name. */
 function Party({ party: { name, team, isSelf }, self }: { party: KillParty; self: string }): JSX.Element {
   return <span class={TEAM_CLASSES[team]}>{isSelf ? self : name}</span>;
+}
+
+/** Minutes and seconds. */
+function clock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

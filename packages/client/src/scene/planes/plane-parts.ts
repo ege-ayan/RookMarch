@@ -1,7 +1,5 @@
-import { Team } from "@rookmarch/shared/team";
-
 import type { ModelBox } from "../solid/box-model.ts";
-import type { TeamModels } from "../solid/fleet.ts";
+import type { Model } from "../solid/fleet.ts";
 import { mirrored } from "../solid/mirrored.ts";
 
 export const PLANE_VOXEL_METRES = 0.1;
@@ -9,27 +7,36 @@ export const PLANE_VOXEL_METRES = 0.1;
 /** How far ahead of the middle the propeller turns, in voxels. */
 export const NOSE = 44;
 
-/** The parts of an aircraft that are shown or move on their own. The wheels are out only on the ground, and
- * there alone the blades stand still. */
+/**
+ * The parts of an aircraft that are shown or move on their own. The wheels are out only on the ground, and
+ * there alone the blades stand still.
+ */
 export type PlanePart = "airframe" | "blades" | "wheels";
 
-/** How long the blades of a propeller are, in voxels. */
-export const BLADE_VOXELS: Readonly<Record<Team, number>> = { [Team.allies]: 16, [Team.axis]: 15 };
+/** Where the middle of a propeller is, in voxels, and how long its blades are. */
+export type Propeller = { at: readonly [x: number, y: number, z: number]; reach: number };
 
-type Paint = { top: string; dark: string; belly: string; nose: string };
+export type PlaneModel = Model<PlanePart> & { propellers: readonly Propeller[] };
 
-const BLACK = "#1f1f1e";
-const WHITE = "#e2dfd0";
-const GLASS = "#8fb0b5";
-const FRAME = "#3a3d36";
-const RUBBER = "#1f1f1f";
-const STEEL = "#7b7f80";
+export type Paint = { top: string; dark: string; belly: string; nose: string };
 
-const OLIVE: Paint = { top: "#666a42", dark: "#525634", belly: "#a3a69a", nose: "#b0402e" };
-const GREY: Paint = { top: "#717a78", dark: "#525c56", belly: "#a7b2b0", nose: "#d8b23c" };
+export const BLACK = "#1f1f1e";
+export const WHITE = "#e2dfd0";
+export const GLASS = "#8fb0b5";
+export const FRAME = "#3a3d36";
+export const RUBBER = "#1f1f1f";
+export const STEEL = "#7b7f80";
+
+export const OLIVE: Paint = { top: "#666a42", dark: "#525634", belly: "#a3a69a", nose: "#b0402e" };
+export const GREY: Paint = { top: "#717a78", dark: "#525c56", belly: "#a7b2b0", nose: "#d8b23c" };
+
+/** One propeller on the nose. */
+export function onNose(reach: number): readonly Propeller[] {
+  return [{ at: [0, 0, -NOSE], reach }];
+}
 
 /** Fuselage, wings and tail, which the fighters of both sides have in common. */
-function airframe({ top, dark, belly, nose }: Paint, halfWidth: number): ModelBox[] {
+export function airframe({ top, dark, belly, nose }: Paint, halfWidth: number): ModelBox[] {
   return [
     { from: [-3.4, -3.4, -NOSE], to: [3.4, 3.4, -40], color: nose },
     { from: [-halfWidth, -4.4, -40], to: [halfWidth, 1, -14], color: belly },
@@ -67,7 +74,7 @@ function tripleOf([x = 0, y = 0, z = 0]: readonly number[]): [number, number, nu
 }
 
 /** Flat on top of the right wing, about eight voxels wide. */
-function wingStar(x: number, y: number, z: number): ModelBox[] {
+export function wingStar(x: number, y: number, z: number): ModelBox[] {
   return [
     { from: [x - 4.4, y, z - 4.4], to: [x + 4.4, y + 0.1, z + 4.4], color: "#34405c" },
     { from: [x - 3.6, y + 0.1, z - 1], to: [x + 3.6, y + 0.2, z + 0.8], color: WHITE },
@@ -77,7 +84,7 @@ function wingStar(x: number, y: number, z: number): ModelBox[] {
   ];
 }
 
-function wingCross(x: number, y: number, z: number): ModelBox[] {
+export function wingCross(x: number, y: number, z: number): ModelBox[] {
   return [
     { from: [x - 5, y, z - 1.8], to: [x + 5, y + 0.1, z + 1.8], color: WHITE },
     { from: [x - 1.8, y, z - 5], to: [x + 1.8, y + 0.1, z + 5], color: WHITE },
@@ -87,7 +94,7 @@ function wingCross(x: number, y: number, z: number): ModelBox[] {
 }
 
 /** Standing on the right side of the fuselage at `x`. */
-function sideCross(x: number, y: number, z: number): ModelBox[] {
+export function sideCross(x: number, y: number, z: number): ModelBox[] {
   return [
     { from: [x, y - 1.2, z - 3.2], to: [x + 0.1, y + 1.2, z + 3.2], color: WHITE },
     { from: [x, y - 3.2, z - 1.2], to: [x + 0.1, y + 3.2, z + 1.2], color: WHITE },
@@ -97,75 +104,31 @@ function sideCross(x: number, y: number, z: number): ModelBox[] {
 }
 
 /** The black and white bands that the Allies wore from June 1944 on. */
-function invasionStripes(): ModelBox[] {
+export function invasionStripes(): ModelBox[] {
   return [WHITE, BLACK, WHITE, BLACK, WHITE].flatMap((color, index): ModelBox[] => [
     { from: [-3.9, -4.5, 15 + index * 2], to: [3.9, 4.5, 17 + index * 2], color },
     ...mirrored({ from: [12 + index * 2.4, -4.1, -11.1], to: [14.4 + index * 2.4, -1.7, 9.1], color }),
   ]);
 }
 
-/** The cone in front of the nose. */
-function spinner(color: string): ModelBox[] {
+/** The cone in front of a propeller, `x` to the right of the middle. */
+export function spinner(color: string, x = 0): ModelBox[] {
   return [
-    { from: [-2.6, -2.6, -NOSE - 3], to: [2.6, 2.6, -NOSE], color },
-    { from: [-1.5, -1.5, -NOSE - 6], to: [1.5, 1.5, -NOSE - 3], color },
+    { from: [x - 2.6, -2.6, -NOSE - 3], to: [x + 2.6, 2.6, -NOSE], color },
+    { from: [x - 1.5, -1.5, -NOSE - 6], to: [x + 1.5, 1.5, -NOSE - 3], color },
   ];
 }
 
-/** They turn about the middle of the nose. */
-function blades(count: 2 | 4, reach: number): ModelBox[] {
+/** They turn about the middle of their propeller. */
+export function blades(count: 2 | 4, reach: number): ModelBox[] {
   const upright: ModelBox = { from: [-1.1, -reach, -2.2], to: [1.1, reach, -1.6], color: BLACK };
   const level: ModelBox = { from: [-reach, -1.1, -2.2], to: [reach, 1.1, -1.6], color: BLACK };
   return count === 4 ? [upright, level] : [upright];
 }
 
-const WHEELS: readonly ModelBox[] = [
+export const WHEELS: readonly ModelBox[] = [
   ...mirrored({ from: [15, -10, -9], to: [16, -3, -8], color: STEEL }),
   ...mirrored({ from: [14.4, -13, -12], to: [16.4, -7, -5], color: RUBBER }),
   { from: [-0.5, -11, 38], to: [0.5, -2, 39], color: STEEL },
   { from: [-0.8, -13, 37], to: [0.8, -10, 40], color: RUBBER },
 ];
-
-/** The P-51: a bubble canopy, and a scoop for the radiator under its belly. */
-const MUSTANG: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
-  airframe: [
-    ...airframe(OLIVE, 4.6),
-    ...spinner(OLIVE.nose),
-    { from: [-2.8, -8.6, 0], to: [2.8, -5.4, 17], color: OLIVE.belly },
-    { from: [-2.2, -8.2, -0.4], to: [2.2, -5.8, 0], color: BLACK },
-    { from: [-2.8, 5, -7], to: [2.8, 8, 8], color: GLASS },
-    { from: [-2.2, 8, -4], to: [2.2, 9, 5], color: GLASS },
-    { from: [-3, 5, -4.4], to: [3, 8.4, -3.8], color: FRAME },
-    { from: [-2, 4.4, 8], to: [2, 5.4, 26], color: OLIVE.top },
-    ...invasionStripes(),
-    ...wingStar(35, -1.6, -1),
-    ...wingStar(-35, -1.6, -1),
-  ],
-  blades: blades(4, BLADE_VOXELS[Team.allies]),
-  wheels: WHEELS,
-};
-
-/** The Bf 109: narrow, with a small, angular canopy. */
-const MESSERSCHMITT: Readonly<Record<PlanePart, readonly ModelBox[]>> = {
-  airframe: [
-    ...airframe(GREY, 3.8),
-    ...spinner(GREY.nose),
-    { from: [-3.4, -5.4, -38], to: [3.4, -4.4, -26], color: GREY.nose },
-    { from: [-2.4, 5, -6], to: [2.4, 8, 5], color: GLASS },
-    { from: [-2.6, 5, -2.6], to: [2.6, 8.2, -2], color: FRAME },
-    { from: [-2.6, 5, 1.4], to: [2.6, 8.2, 2], color: FRAME },
-    { from: [-2.4, 8, -4], to: [2.4, 8.3, 5], color: FRAME },
-    { from: [-2.2, 4.4, 5], to: [2.2, 7, 14], color: GREY.top },
-    { from: [-3.9, -4.5, 27], to: [3.9, 4.5, 30], color: GREY.nose },
-    // Dark patches over the light paint.
-    { from: [-16, -1.8, -10], to: [-10, -1.7, 8], color: GREY.dark },
-    { from: [16, -1.8, -10], to: [22, -1.7, 8], color: GREY.dark },
-    ...wingCross(35, -1.6, -1),
-    ...wingCross(-35, -1.6, -1),
-    ...sideCross(3.8, 0.4, 20).flatMap(mirrored),
-  ],
-  blades: blades(2, BLADE_VOXELS[Team.axis]),
-  wheels: WHEELS,
-};
-
-export const PLANE_MODELS: TeamModels<PlanePart> = { [Team.allies]: MUSTANG, [Team.axis]: MESSERSCHMITT };

@@ -1,16 +1,22 @@
 import { villagePlanes } from "@rookmarch/shared/maps/village";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerState, standingAt } from "@rookmarch/shared/movement/player";
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
-import { TEAMS } from "@rookmarch/shared/team";
+import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { NO_PILOT, straightOn } from "@rookmarch/shared/vehicles/plane";
 import { stepPlane } from "@rookmarch/shared/vehicles/step-plane";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Plane } from "./plane.ts";
-import type { Spawn } from "./spawns.ts";
 
 /** Whoever bails out begins this far below the aircraft, in metres, and with this share of its speed. */
 const BAIL_OUT = { below: 2.5, speedShare: 0.35 } as const;
+
+/** Two aircraft whose middles are further apart than this cannot touch, in metres. */
+const TOUCHING_METRES = 13;
+/** The wing tips of one reach into the other when their middles pass this near to its frame. */
+const WING_ROOM = 1.6;
 
 /** All aircraft of a match. */
 export class Hangar {
@@ -19,7 +25,7 @@ export class Hangar {
 
   constructor(world: VoxelWorld) {
     this.#world = world;
-    this.#planes = homesIn(world).map((home, id) => new Plane(id, home));
+    this.#planes = villagePlanes(world).map((site, id) => new Plane(id, site));
   }
 
   get poses(): PlanePose[] {
@@ -28,8 +34,8 @@ export class Hangar {
 
   /** Puts what is parked on the ground as it is now. */
   settle(): void {
-    for (const [id, home] of homesIn(this.#world).entries()) {
-      this.planeOf(id).moveHome(home);
+    for (const [id, site] of villagePlanes(this.#world).entries()) {
+      this.planeOf(id).moveHome(site);
     }
   }
 
@@ -43,32 +49,46 @@ export class Hangar {
 
   /**
    * Lets one tick pass for every aircraft. Those that `isFlown` have already moved by their pilot's
-   * commands. Returns those that hit the ground.
+   * commands. Returns those that hit the ground, a vehicle, or each other.
    */
-  step(isFlown: (pilotId: number) => boolean): Plane[] {
-    return this.#planes.filter((plane) => {
-      plane.age();
-      const { pilotId } = plane;
-      if (!plane.isAirborne || (pilotId !== null && isFlown(pilotId))) {
-        return false;
-      }
-      // While nothing is heard from a pilot, their aircraft flies on.
-      const orders = pilotId === null ? NO_PILOT : straightOn(plane.state);
-      const { plane: next, hasCrashed } = stepPlane(this.#world, plane.state, orders);
-      plane.become(next);
-      return hasCrashed;
-    });
+  step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): Plane[] {
+    const before = new Map(this.#planes.map(({ id, state }) => [id, state.place]));
+    const fallen = this.#planes.filter((plane) => this.#stepOne(plane, isFlown, hulls));
+    const flying = this.#planes.filter((plane) => plane.isAirborne && !fallen.includes(plane));
+    const collided = flying.filter((plane) =>
+      flying.some((other) => other !== plane && areTouching(plane, other, before.get(other.id) ?? other.state.place)),
+    );
+    return [...fallen, ...collided];
+  }
+
+  /** True when that aircraft hits something. */
+  #stepOne(plane: Plane, isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): boolean {
+    plane.age();
+    plane.serve();
+    const { pilotId } = plane;
+    if (!plane.isAirborne || (pilotId !== null && isFlown(pilotId))) {
+      return false;
+    }
+    // While nothing is heard from a pilot, their aircraft flies on.
+    const orders = pilotId === null ? NO_PILOT : straightOn(plane.state);
+    const { plane: next, hasCrashed } = stepPlane(this.#world, plane.state, orders, hulls);
+    plane.become(next);
+    return hasCrashed;
   }
 }
 
-function homesIn(world: VoxelWorld): Spawn[] {
-  return TEAMS.flatMap((team) => {
-    const { places, yaw } = villagePlanes(world, team);
-    return places.map((feet) => ({ feet, yaw }));
-  });
+/** Whether one aircraft is where another flies through, which was at `before` a tick ago. */
+function areTouching({ state }: Plane, { state: other }: Plane, before: Position): boolean {
+  const [[x, y, z], [otherX, otherY, otherZ]] = [state.place, other.place];
+  const isNear = Math.hypot(x - otherX, y - otherY, z - otherZ) < TOUCHING_METRES;
+  return (
+    isNear &&
+    (firstAirframe(state, before, other.place, WING_ROOM) !== null ||
+      firstAirframe(other, state.place, state.place, WING_ROOM) !== null)
+  );
 }
 
-/** Someone who has just left an aircraft in the air. */
+/** Someone who has just left an aircraft in the air. Their parachute is still closed. */
 export function bailedOut({ state }: Plane): PlayerState {
   const { place, yaw, pitch, speed } = state;
   const [x, y, z] = place;
@@ -76,6 +96,6 @@ export function bailedOut({ state }: Plane): PlayerState {
   return {
     ...standingAt([x, Math.fround(y - BAIL_OUT.below), z]),
     velocity: [Math.fround(-Math.sin(yaw) * pace), 0, Math.fround(-Math.cos(yaw) * pace)],
-    isParachuting: true,
+    hasParachute: true,
   };
 }

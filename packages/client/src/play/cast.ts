@@ -1,11 +1,12 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
-import type { FlakPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { GunPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
+import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 
-import type { ShownFlak } from "../scene/flaks/flaks-view.ts";
+import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownTank } from "../scene/tanks/tanks-view.ts";
 import type { Look } from "./follow-view.ts";
@@ -20,7 +21,7 @@ export type Roster = ReadonlyMap<number, RosterEntry>;
 export type Viewer = { id: number; look: Look };
 
 /** Everyone else who can be seen. Drivers and pilots are inside, and gunners look out of their hatch. */
-export function shownSoldiers({ poses, tanks, planes, flaks }: Scenery, roster: Roster): ShownSoldier[] {
+export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: Roster): ShownSoldier[] {
   return poses.flatMap((pose): ShownSoldier[] => {
     const { id } = pose;
     const team = roster.get(id)?.team ?? Team.allies;
@@ -31,8 +32,9 @@ export function shownSoldiers({ poses, tanks, planes, flaks }: Scenery, roster: 
     if (tank !== null) {
       return [{ pose: { ...pose, feet: gunnerFeet(tank), isCrouched: false, isAiming: true }, team, weapon: null }];
     }
-    if (flaks.some(({ gunnerId }) => gunnerId === id)) {
-      return [{ pose: { ...pose, isCrouched: false, isAiming: true }, team, weapon: null }];
+    const gun = guns.find(({ gunnerId }) => gunnerId === id);
+    if (gun !== undefined) {
+      return [{ pose: { ...pose, ...gunLook(gun, pose), isCrouched: false, isAiming: true }, team, weapon: null }];
     }
     return [{ pose, team, weapon: pose.weapon }];
   });
@@ -45,12 +47,15 @@ export function shownTanks(scenery: Scenery, viewer: Viewer, hiddenId: number | 
     .map((pose) => ({ pose, gunner: lookOfGunner(pose, scenery, viewer) }));
 }
 
-export function shownFlaks(scenery: Scenery, viewer: Viewer): ShownFlak[] {
-  return scenery.flaks.map((pose) => ({ pose, gunner: lookOfGunner(pose, scenery, viewer) }));
+export function shownGuns(scenery: Scenery, viewer: Viewer): ShownGun[] {
+  return scenery.guns.map((pose) => {
+    const look = lookOfGunner(pose, scenery, viewer);
+    return { pose, gunner: look === null ? null : gunLook(pose, look) };
+  });
 }
 
 function lookOfGunner(
-  { gunnerId }: Pick<TankPose | FlakPose, "gunnerId">,
+  { gunnerId }: Pick<TankPose | GunPose, "gunnerId">,
   { poses }: Scenery,
   viewer: Viewer,
 ): Look | null {

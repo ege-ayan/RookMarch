@@ -240,25 +240,9 @@ export class Match {
     return isOnFoot ? seatInReach(this.team, soldier.body.feet, this.#vehicles) : null;
   }
 
-  /** What is left of the vehicle that the player sits in, null if nothing can break it or they are on foot. */
-  get ownVehicleHealth(): number | null {
-    const ride = this.#player?.actor.ride ?? null;
-    if (ride === null || ride.seat === Seat.flak) {
-      return null;
-    }
-    return ride.seat === Seat.pilot
-      ? (this.#vehicles.planes.find(({ id }) => id === ride.planeId)?.health ?? null)
-      : (this.#vehicles.tanks.find(({ id }) => id === ride.tankId)?.health ?? null);
-  }
-
-  /** Whether somebody has the other seat of the tank that the player sits in. */
-  get hasCompany(): boolean {
-    const ride = this.#player?.actor.ride ?? null;
-    if (ride?.seat !== Seat.driver && ride?.seat !== Seat.gunner) {
-      return false;
-    }
-    const tank = this.#vehicles.tanks.find(({ id }) => id === ride.tankId);
-    return ((ride.seat === Seat.driver ? tank?.gunnerId : tank?.driverId) ?? null) !== null;
+  /** All vehicles by the newest word of the server. */
+  get vehicles(): VehiclePoses {
+    return this.#vehicles;
   }
 
   /** Asks for another kit, which comes at the base or with the next life. */

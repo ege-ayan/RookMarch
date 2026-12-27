@@ -43,7 +43,7 @@ export class Others {
       poses: allBetween(from.poses, to.poses, share, playerBetween),
       tanks: allBetween(from.tanks, to.tanks, share, tankBetween),
       planes: allBetween(from.planes, to.planes, share, planeBetween),
-      flaks: to.flaks,
+      guns: to.guns,
       crates: to.crates,
     };
   }

@@ -14,7 +14,6 @@ import {
 } from "@rookmarch/shared/protocol/client-message";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
-import { Team } from "@rookmarch/shared/team";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -217,18 +216,19 @@ function driver(player: RemotePlayer, now: number): PlayerInput {
   };
 }
 
-/** Runs to the parked aircraft, takes off, and then throws it about, shooting and bombing. */
+/** Runs to the parked aircraft, takes off, and then throws it about high up, shooting and bombing. */
 function pilot(player: RemotePlayer, now: number): PlayerInput {
   const { actor } = player.local ?? { actor: null };
   if (actor?.ride === null) {
     return onTheWayTo(planePlace, actor.soldier.body.feet, now);
   }
   const seconds = now / 1000;
+  const isLow = actor?.ride.seat === Seat.pilot && actor.ride.plane.place[1] < 85;
   return {
     ...still,
     forward: Math.round(Math.sin(seconds * 0.4)),
     yaw: Math.sin(seconds * 0.23) * 3,
-    pitch: Math.sin(seconds * 0.7) * 0.8,
+    pitch: isLow ? 0.6 : Math.sin(seconds * 0.7) * 0.8,
     fire: seconds % 3 < 1,
     jump: seconds % 6 < 0.5,
   };
@@ -241,8 +241,8 @@ function onTheWayTo(to: Position, feet: Position, now: number): PlayerInput {
   return { ...still, yaw, forward: 1, use: isNear && now % 500 < 100 };
 }
 
-const [planePlace = [0, 0, 0]] = villagePlanes(world, Team.allies).places;
-const [tankPlace = [0, 0, 0]] = villageTanks(world, Team.allies).places;
+const [planePlace = [0, 0, 0]] = villagePlanes(world).map(({ place }) => place);
+const [tankPlace = [0, 0, 0]] = villageTanks(world).map(({ place }) => place);
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 
@@ -291,8 +291,10 @@ describe("a match over a bad network", () => {
     playMinute([runner, watcher], (now) => {
       runner.frame(now, restless(now));
       watcher.frame(now, still);
-      eyes.add(runner.local?.eyes() ?? null);
-      seen.add(watcher.others.at(now).poses[0]?.feet ?? null);
+      // It may blow itself up, and starts again elsewhere.
+      eyes.add(runner.local?.soldier.isAlive === true ? runner.local.eyes() : null);
+      const [pose] = watcher.others.at(now).poses;
+      seen.add(pose?.isAlive === true ? pose.feet : null);
     });
     expect(runner.local?.corrections).toBe(0);
     // Sprinting downwards while standing up is quick, but nowhere near a jump of the view.
@@ -300,7 +302,8 @@ describe("a match over a bad network", () => {
     expect(eyes.frozenFrames / eyes.frames).toBeLessThan(0.1);
     // Another player may skip a little when two packets in a row are held up.
     expect(seen.fastest * (FRAME_MS / 1000)).toBeLessThan(1.3);
-    expect(seen.frames).toBeGreaterThan(8000);
+    // All of the minute but the start and the seconds that it may lie dead.
+    expect(seen.frames).toBeGreaterThan(7000);
     expect(seen.frozenFrames / seen.frames).toBeLessThan(0.3);
   });
 
@@ -374,7 +377,8 @@ describe("a match over a bad network", () => {
     pass(1200, rocketeers);
     watchers.push(late);
     pass(1200, rocketeers);
-    shatter(astray.world, [128, 14, 128], BOMB.blast.power);
+    // In a chunk that the server has damaged too, as it compares no others.
+    shatter(astray.world, [136, 14, 120], BOMB.blast.power);
     pass(1500, rocketeers);
     // Until nothing is in the air any more, and every damaged chunk has been compared.
     pass(600 + world.changedChunks.length * 15, []);

@@ -20,6 +20,8 @@ export type Scene = {
   routes: Routes;
   /** The first goals of `routes`, in metres. */
   hotspots: readonly FlatPlace[];
+  /** The ways that tanks can take, and how many goals these have. */
+  drives: { routes: Routes; goals: number };
   people: readonly Person[];
   vehicles: VehiclePoses;
   /** Whether smoke hides two places from each other. */

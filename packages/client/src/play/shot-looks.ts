@@ -2,20 +2,25 @@ import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, bulletTowards } from "@rookmarch/shared/combat/bullet";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
+import { isBomb, isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
+
+import { Glow } from "../scene/effects/effects-view.ts";
 
 /** Metres. */
-type StreakLook = { width: number; length: number; isGlowing: boolean };
+type StreakLook = { width: number; length: number; glow: Glow };
 
-const RIFLE: StreakLook = { width: 0.035, length: 5, isGlowing: true };
-const SMALL: StreakLook = { width: 0.03, length: 2.5, isGlowing: true };
-const PELLET: StreakLook = { width: 0.024, length: 1.1, isGlowing: true };
-const ROCKET: StreakLook = { width: 0.13, length: 0.7, isGlowing: true };
-const BLADE: StreakLook = { width: 0, length: 0, isGlowing: false };
-const THROWN: StreakLook = { width: 0.11, length: 0.15, isGlowing: false };
+const RIFLE: StreakLook = { width: 0.035, length: 5, glow: Glow.warm };
+const SMALL: StreakLook = { width: 0.03, length: 2.5, glow: Glow.warm };
+const PELLET: StreakLook = { width: 0.024, length: 1.1, glow: Glow.warm };
+const ROCKET: StreakLook = { width: 0.13, length: 0.7, glow: Glow.warm };
+const BLADE: StreakLook = { width: 0, length: 0, glow: Glow.none };
+const THROWN: StreakLook = { width: 0.11, length: 0.15, glow: Glow.none };
+
+const BOMB: StreakLook = { width: 0.36, length: 1.5, glow: Glow.none };
+const NOTHING: StreakLook = { width: 0, length: 0, glow: Glow.none };
 
 /** What each weapon sends through the air. */
-export const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
+const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.garand]: RIFLE,
   [Weapon.gewehr43]: RIFLE,
   [Weapon.springfield]: RIFLE,
@@ -28,21 +33,35 @@ export const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.luger]: SMALL,
   [Weapon.trenchGun]: PELLET,
   [Weapon.drilling]: PELLET,
-  [Weapon.bar]: { width: 0.04, length: 5, isGlowing: true },
-  [Weapon.mg42]: { width: 0.04, length: 5, isGlowing: true },
+  [Weapon.bar]: { width: 0.04, length: 5, glow: Glow.warm },
+  [Weapon.mg42]: { width: 0.04, length: 5, glow: Glow.warm },
   [Weapon.bazooka]: ROCKET,
   [Weapon.panzerschreck]: ROCKET,
   [Weapon.spade]: BLADE,
   [Weapon.knife]: BLADE,
   [Weapon.grenade]: THROWN,
   [Weapon.smokeGrenade]: THROWN,
-  [Weapon.ammoBox]: { width: 0.3, length: 0.45, isGlowing: false },
-  [Weapon.machineGun]: { width: 0.045, length: 4, isGlowing: true },
-  [Weapon.cannon]: { width: 0.12, length: 5, isGlowing: true },
-  [Weapon.wingGuns]: { width: 0.09, length: 7, isGlowing: true },
-  [Weapon.bomb]: { width: 0.36, length: 1.5, isGlowing: false },
-  [Weapon.flak]: { width: 0.13, length: 6, isGlowing: true },
+  [Weapon.ammoBox]: { width: 0.3, length: 0.45, glow: Glow.none },
+  [Weapon.machineGun]: { width: 0.045, length: 4, glow: Glow.warm },
+  [Weapon.cannon]: { width: 0.12, length: 5, glow: Glow.warm },
+  [Weapon.wingGuns]: { width: 0.09, length: 7, glow: Glow.warm },
+  [Weapon.heavyCannon]: { width: 0.15, length: 6, glow: Glow.warm },
+  [Weapon.autocannon]: { width: 0.05, length: 3, glow: Glow.warm },
+  [Weapon.wingCannon]: { width: 0.12, length: 6, glow: Glow.warm },
+  [Weapon.bomb]: BOMB,
+  [Weapon.heavyBomb]: { width: 0.55, length: 2.2, glow: Glow.none },
+  [Weapon.charge]: NOTHING,
+  [Weapon.ram]: NOTHING,
+  [Weapon.flak]: { width: 0.13, length: 6, glow: Glow.warm },
 };
+
+/** Every second round of an anti-aircraft tank burns green, so that its gunner sees where they go. */
+const GREEN_TRACER: StreakLook = { width: 0.16, length: 8, glow: Glow.green };
+
+/** `number` counts the shots of someone. */
+export function streakOf(weapon: Weapon, number: number): StreakLook {
+  return weapon === Weapon.autocannon && number % 2 === 0 ? GREEN_TRACER : STREAKS[weapon];
+}
 
 /** Where the muzzle of a rifle is seen, in metres from the eyes. */
 const Muzzle = {
@@ -81,7 +100,7 @@ export function muzzleOf({ isOwn, isAiming }: Marksman, { weapon, position, velo
 
 /** Whether nothing flashes when it is used. */
 export function hasNoMuzzle(weapon: Weapon): boolean {
-  return weapon === Weapon.bomb || isThrown(weapon) || ARSENAL[weapon].isBlade;
+  return isBomb(weapon) || isThrown(weapon) || ARSENAL[weapon].isBlade;
 }
 
 /** All pellets of a shot. The server tells only the first of what others fire, so the rest are made up. */

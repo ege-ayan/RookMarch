@@ -3,7 +3,7 @@ import { isFree, type Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, HULL, type Hull } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type TankPose } from "@rookmarch/shared/protocol/poses";
-import { TEAMS } from "@rookmarch/shared/team";
+import type { Team } from "@rookmarch/shared/team";
 import { overlaps } from "@rookmarch/shared/vehicles/footprint";
 import { Seat, type TankBerth, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { stepTank } from "@rookmarch/shared/vehicles/step-tank";
@@ -38,11 +38,7 @@ export class Garage {
 
   constructor(world: VoxelWorld) {
     this.#world = world;
-    const homes = TEAMS.flatMap((team) => {
-      const { places, yaw } = villageTanks(world, team);
-      return places.map((feet) => ({ feet, yaw }));
-    });
-    this.#tanks = new Map(homes.map((home, id) => [id, new Tank(id, home)]));
+    this.#tanks = new Map(villageTanks(world).map((site, id) => [id, new Tank(id, site)]));
   }
 
   get poses(): TankPose[] {
@@ -60,26 +56,26 @@ export class Garage {
   /** Empties a seat. Returns where whoever sat there gets out. */
   vacate({ tankId, seat }: TankBerth): Position {
     const tank = this.tankOf({ tankId });
-    tank.seat(seat, null);
+    tank.vacate(seat);
     return this.#exitOf(tank);
   }
 
   /** Moves a player to another seat of their tank, unless somebody has it. Returns the seat they are in then. */
-  moved(berth: TankBerth, seat: TankSeat, playerId: number): TankBerth {
+  moved(berth: TankBerth, seat: TankSeat, player: { id: number; team: Team }): TankBerth {
     const tank = this.tankOf(berth);
     if (tank.crew[seat] !== null) {
       return berth;
     }
-    tank.seat(berth.seat, null);
-    tank.seat(seat, playerId);
+    tank.vacate(berth.seat);
+    tank.seat(seat, player);
     return { ...berth, seat };
   }
 
   /**
    * Lets one tick pass for every tank, among the hulls of other vehicles. Those that `isDriven` have
-   * already moved by their driver's commands.
+   * already moved by their driver's commands. Returns those whose charge goes off.
    */
-  step(isDriven: (driverId: number) => boolean, hulls: readonly Hull[]): void {
+  step(isDriven: (driverId: number) => boolean, hulls: readonly Hull[]): Tank[] {
     for (const tank of this.#tanks.values()) {
       tank.age();
       const driverId = tank.crew[Seat.driver];
@@ -91,6 +87,7 @@ export class Garage {
         tank.renew();
       }
     }
+    return this.#present().filter(({ blownUpBy, isWhole }) => blownUpBy !== null && isWhole);
   }
 
   /** The tank that is running someone over who stands there, or null. */
@@ -106,8 +103,8 @@ export class Garage {
     return Array.from(this.#tanks.values()).filter(({ isThere }) => isThere);
   }
 
-  #isHomeFree({ id, home }: Tank): boolean {
-    const hull = { place: home.feet, yaw: home.yaw };
+  #isHomeFree({ id, site: { place, yaw } }: Tank): boolean {
+    const hull = { place, yaw };
     return this.#hullsBut(id).every((other) => !overlaps(hull, other));
   }
 

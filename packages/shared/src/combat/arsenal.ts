@@ -19,7 +19,19 @@ import {
   THOMPSON,
   TRENCH_GUN,
 } from "./hand-arms.ts";
-import { BOMB, CANNON, FLAK, MACHINE_GUN, WING_GUNS } from "./mounted-arms.ts";
+import {
+  AUTOCANNON,
+  BOMB,
+  CANNON,
+  CHARGE,
+  FLAK,
+  HEAVY_BOMB,
+  HEAVY_CANNON,
+  MACHINE_GUN,
+  RAM,
+  WING_CANNON,
+  WING_GUNS,
+} from "./mounted-arms.ts";
 import { AMMO_BOX, GRENADE, SMOKE_GRENADE } from "./thrown-arms.ts";
 
 export const Weapon = {
@@ -51,6 +63,16 @@ export const Weapon = {
   wingGuns: 23,
   bomb: 24,
   flak: 25,
+  heavyCannon: 26,
+  /** Of an anti-aircraft tank. */
+  autocannon: 27,
+  /** In the wings of an interceptor. */
+  wingCannon: 28,
+  heavyBomb: 29,
+  /** With which a crew blows up its own tank. */
+  charge: 30,
+  /** An aircraft that is flown into something. */
+  ram: 31,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -107,4 +129,10 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.wingGuns]: WING_GUNS,
   [Weapon.bomb]: BOMB,
   [Weapon.flak]: FLAK,
+  [Weapon.heavyCannon]: HEAVY_CANNON,
+  [Weapon.autocannon]: AUTOCANNON,
+  [Weapon.wingCannon]: WING_CANNON,
+  [Weapon.heavyBomb]: HEAVY_BOMB,
+  [Weapon.charge]: CHARGE,
+  [Weapon.ram]: RAM,
 };

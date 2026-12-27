@@ -1,8 +1,14 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 
-/** An engine that runs. No two have the same `name`. `effort` is 0 when idling and 1 at full speed. */
-export type RunningEngine = { name: string; kind: VehicleKind; place: Position; effort: number };
+/** What goes on sounding for as long as it runs. The siren is that of a dive bomber. */
+export const EngineKind = { tank: 0, plane: 1, siren: 2 } as const;
+export type EngineKind = (typeof EngineKind)[keyof typeof EngineKind];
+
+/**
+ * An engine that runs. No two have the same `name`. `effort` is 0 when idling and 1 at full speed, and
+ * `pitch` multiplies how high it sounds: less than 1 for a heavy one.
+ */
+export type RunningEngine = { name: string; kind: EngineKind; place: Position; effort: number; pitch: number };
 
 /**
  * What an engine sounds like when idling and at full speed. `pitch` is in hertz. `rumble` is noise with
@@ -11,18 +17,24 @@ export type RunningEngine = { name: string; kind: VehicleKind; place: Position; 
  */
 type EngineSound = Record<"pitch" | "volume" | "rumble", { idle: number; full: number }> & { nearMetres: number };
 
-const SOUNDS: Readonly<Record<VehicleKind, EngineSound>> = {
-  [VehicleKind.tank]: {
+const SOUNDS: Readonly<Record<EngineKind, EngineSound>> = {
+  [EngineKind.tank]: {
     pitch: { idle: 46, full: 92 },
     volume: { idle: 0.2, full: 0.38 },
     rumble: { idle: 130, full: 260 },
     nearMetres: 5,
   },
-  [VehicleKind.plane]: {
+  [EngineKind.plane]: {
     pitch: { idle: 64, full: 132 },
     volume: { idle: 0.2, full: 0.34 },
     rumble: { idle: 220, full: 520 },
     nearMetres: 22,
+  },
+  [EngineKind.siren]: {
+    pitch: { idle: 210, full: 560 },
+    volume: { idle: 0, full: 0.26 },
+    rumble: { idle: 200, full: 700 },
+    nearMetres: 34,
   },
 };
 const RUMBLE_VOLUME = 0.9;
@@ -64,13 +76,13 @@ export class Engines {
     }
   }
 
-  #tune({ tones, rumble, gain, panner }: Voice, { kind, place, effort }: RunningEngine): void {
+  #tune({ tones, rumble, gain, panner }: Voice, { kind, place, effort, pitch }: RunningEngine): void {
     const now = this.#context.currentTime;
     const sound = SOUNDS[kind];
     const at = ({ idle, full }: { idle: number; full: number }): number => idle + (full - idle) * effort;
     for (const [index, { frequency }] of tones.entries()) {
       // Slightly apart, so that they beat against each other like cylinders.
-      frequency.setTargetAtTime(at(sound.pitch) * (1 + index * 0.51), now, SMOOTHNESS);
+      frequency.setTargetAtTime(at(sound.pitch) * pitch * (1 + index * 0.51), now, SMOOTHNESS);
     }
     rumble.frequency.setTargetAtTime(at(sound.rumble), now, SMOOTHNESS);
     gain.gain.setTargetAtTime(at(sound.volume), now, SMOOTHNESS);

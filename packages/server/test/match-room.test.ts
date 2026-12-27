@@ -39,6 +39,16 @@ function openRoom(): MatchRoom {
   return new MatchRoom(world);
 }
 
+/** Both teams start on a rise, from which they see each other over the tanks in between. */
+function openHillyRoom(): MatchRoom {
+  const hills = new VoxelWorld();
+  hills.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
+  for (const x of [164, 325]) {
+    hills.fill({ from: [x, 28, 190], to: [x + 8, 35, 330] }, Material.soil);
+  }
+  return new MatchRoom(hills);
+}
+
 const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
 const walk: PlayerInput = { ...still, forward: 1 };
 
@@ -159,7 +169,7 @@ describe("a match room", () => {
   });
 
   it("lets a player shoot another, who dies and comes back", () => {
-    const room = openRoom();
+    const room = openHillyRoom();
     const shooter = join(room, "Ege");
     const victim = join(room, "Ada");
     room.step();

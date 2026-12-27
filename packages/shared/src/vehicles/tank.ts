@@ -1,16 +1,13 @@
+import { ARSENAL } from "../combat/arsenal.ts";
 import { type FirearmState, loaded, type Trigger } from "../combat/firearm.ts";
-import { CANNON } from "../combat/mounted-arms.ts";
 import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
-import { TEAMS, type Team } from "../team.ts";
 import type { Attitude } from "./attitude.ts";
-
-export const TANKS_PER_TEAM = 2;
-export const TANK_COUNT = TANKS_PER_TEAM * TEAMS.length;
-export const FULL_TANK_HEALTH = 1000;
+import { TANK_TRAITS, TankKind } from "./tank-kinds.ts";
 
 /** Everything about a tank that carries over from one tick to the next, but for its crew and health. */
 export type TankState = Attitude & {
+  kind: TankKind;
   /** The middle of the underside. */
   place: Position;
   /** Metres per second, forwards. */
@@ -36,16 +33,8 @@ export type TankOrders = Pick<PlayerInput, "forward" | "right"> & {
 /** What a tank without a driver does: it rolls to a stop. */
 export const NO_ORDERS: TankOrders = { forward: 0, right: 0, trigger: { fire: false, reload: false }, aim: null };
 
-export function parkedTank(place: Position, yaw: number): TankState {
+export function parkedTank(place: Position, yaw: number, kind: TankKind = TankKind.medium): TankState {
   const still = { speed: 0, turn: 0, fall: 0, isGrounded: true, turretYaw: 0, gunPitch: 0 };
-  return { place, yaw: Math.fround(yaw), pitch: 0, roll: 0, ...still, gun: loaded(CANNON) };
-}
-
-/** The first tanks are those of the first team. */
-export function teamOfTank(id: number): Team {
-  const team = TEAMS[Math.floor(id / TANKS_PER_TEAM)];
-  if (team === undefined) {
-    throw new RangeError(`There is no tank ${id}.`);
-  }
-  return team;
+  const gun = loaded(ARSENAL[TANK_TRAITS[kind].gun]);
+  return { kind, place, yaw: Math.fround(yaw), pitch: 0, roll: 0, ...still, gun };
 }

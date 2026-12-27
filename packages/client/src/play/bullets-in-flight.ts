@@ -29,12 +29,14 @@ export type Impact = Met & { weapon: Weapon; breach: Breach | null };
 export const Sighting = { coming: 0, seen: 1, missed: 2 } as const;
 export type Sighting = (typeof Sighting)[keyof typeof Sighting];
 
-export type Tracer = { weapon: Weapon; place: Position; yaw: number; pitch: number };
+/** `number` counts the shots of whoever fired it. */
+export type Tracer = { weapon: Weapon; number: number; place: Position; yaw: number; pitch: number };
 
 type Flying = {
   bullet: Bullet;
   next: Bullet;
   shooterId: number;
+  number: number;
   muzzleOffset: Position;
   ticks: number;
   ending: Ending | null;
@@ -49,6 +51,8 @@ export class BulletsInFlight {
   #flying: Flying[] = [];
   #seen: Seen[] = [];
   #remainder = 0;
+  /** By shooter. */
+  readonly #shots = new Map<number, number>();
 
   constructor(world: VoxelWorld) {
     this.#world = world;
@@ -58,7 +62,9 @@ export class BulletsInFlight {
   add(shooterId: number, bullet: Bullet, muzzle: Position): void {
     const [x, y, z] = bullet.position;
     const muzzleOffset: Position = [muzzle[0] - x, muzzle[1] - y, muzzle[2] - z];
-    this.#flying.push({ bullet, next: bullet, shooterId, muzzleOffset, ticks: 0, ending: null });
+    const number = (this.#shots.get(shooterId) ?? 0) + 1;
+    this.#shots.set(shooterId, number);
+    this.#flying.push({ bullet, next: bullet, shooterId, number, muzzleOffset, ticks: 0, ending: null });
   }
 
   /**
@@ -97,14 +103,14 @@ export class BulletsInFlight {
   }
 
   tracers(): Tracer[] {
-    return this.#flying.flatMap(({ bullet, next, muzzleOffset, ticks }) => {
+    return this.#flying.flatMap(({ bullet, next, number, muzzleOffset, ticks }) => {
       if (ticks === 0) {
         return [];
       }
       const [x, y, z] = placeBetween(bullet.position, next.position, this.#remainder);
       const aside = Math.max(0, 1 - (ticks - 1 + this.#remainder) / JOINS_SIGHT_TICKS);
       const place: Position = [x + muzzleOffset[0] * aside, y + muzzleOffset[1] * aside, z + muzzleOffset[2] * aside];
-      return [{ weapon: bullet.weapon, place, ...lookAlong(bullet.velocity) }];
+      return [{ weapon: bullet.weapon, number, place, ...lookAlong(bullet.velocity) }];
     });
   }
 

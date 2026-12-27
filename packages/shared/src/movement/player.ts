@@ -7,8 +7,10 @@ export type PlayerState = {
   velocity: Position;
   isGrounded: boolean;
   isCrouched: boolean;
-  /** Sinks slowly, from bailing out of an aircraft until they touch the ground. */
+  /** Sinks slowly under an open parachute, until they touch the ground. */
   isParachuting: boolean;
+  /** Falls out of an aircraft with a parachute that is still closed. */
+  hasParachute: boolean;
 };
 
 /** What is chosen with the number keys: a weapon on foot, a seat in a tank. */
@@ -50,5 +52,6 @@ export const STANDING = { height: 1.8, eyes: 1.62 } as const;
 export const CROUCHED = { height: 1.2, eyes: 1.05 } as const;
 
 export function standingAt(feet: Position): PlayerState {
-  return { feet, velocity: [0, 0, 0], isGrounded: false, isCrouched: false, isParachuting: false };
+  const upright = { isGrounded: false, isCrouched: false, isParachuting: false, hasParachute: false };
+  return { feet, velocity: [0, 0, 0], ...upright };
 }

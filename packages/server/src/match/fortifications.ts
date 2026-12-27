@@ -1,5 +1,5 @@
 import { sandbagWall } from "@rookmarch/shared/building/sandbags";
-import { villageFlaks, villagePlanes, villageSpawns, villageTanks } from "@rookmarch/shared/maps/village";
+import { villageGuns, villagePlanes, villageSpawns, villageTanks } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, type Hull } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
@@ -28,12 +28,12 @@ export class Fortifications {
 
   constructor(world: VoxelWorld) {
     this.#world = world;
-    this.#closed = TEAMS.flatMap((team) => [
-      ...[villageTanks, villagePlanes, villageFlaks].flatMap((find) =>
-        find(world, team).places.map((place) => ({ place, metres: CLEARANCE.vehicle })),
-      ),
-      ...villageSpawns(world, team).places.map((place) => ({ place, metres: CLEARANCE.soldier })),
-    ]);
+    const vehicles = [...villageTanks(world), ...villagePlanes(world), ...villageGuns(world)];
+    const spawns = TEAMS.flatMap((team) => villageSpawns(world, team).places);
+    this.#closed = [
+      ...vehicles.map(({ place }) => ({ place, metres: CLEARANCE.vehicle })),
+      ...spawns.map((place) => ({ place, metres: CLEARANCE.soldier })),
+    ];
   }
 
   /** Puts up a wall unless something is in its way. Returns every block that this changes. */

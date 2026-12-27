@@ -1,6 +1,9 @@
 import { isFree, type Position } from "../movement/collision.ts";
 import { PLAYER_HALF_WIDTH, STANDING } from "../movement/player.ts";
 import { TEAMS, Team } from "../team.ts";
+import { GunKind } from "../vehicles/fixed-gun.ts";
+import { PlaneKind } from "../vehicles/plane-kinds.ts";
+import { TankKind } from "../vehicles/tank-kinds.ts";
 import { BLOCK_METRES, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
@@ -45,11 +48,38 @@ export type SpawnArea = { places: readonly Position[]; yaw: number };
 
 /** Blocks east of the middle. The Axis start in front of their bunker. */
 const SPAWN_X: Readonly<Record<Team, number>> = { [Team.allies]: -88, [Team.axis]: 73 };
-/** Across the road and in the fields on both sides of it, in blocks from the middle. */
-const TANK_X: Readonly<Record<Team, number>> = { [Team.allies]: -70, [Team.axis]: 62 };
-const TANK_ROWS = [-13, 10] as const;
-/** Its aircraft, and the middle of each pit with a flak gun: blocks east and south of the middle. */
-const PLANE_AT: Readonly<Record<Team, FlatPlace>> = { [Team.allies]: [-84, 22], [Team.axis]: [82, 22] };
+/** Blocks east and south of the middle. */
+type Parked<Kind> = readonly { kind: Kind; at: FlatPlace }[];
+const TANKS_AT: Readonly<Record<Team, Parked<TankKind>>> = {
+  [Team.allies]: [
+    { kind: TankKind.medium, at: [-70, -9] },
+    { kind: TankKind.heavy, at: [-70, -17] },
+    { kind: TankKind.flak, at: [-60, 50] },
+  ],
+  [Team.axis]: [
+    { kind: TankKind.medium, at: [62, -9] },
+    { kind: TankKind.heavy, at: [62, -17] },
+    { kind: TankKind.flak, at: [55, -48] },
+  ],
+};
+/** One beside the tanks, the others on a field at one end of the village. */
+const PLANES_AT: Readonly<Record<Team, Parked<PlaneKind>>> = {
+  [Team.allies]: [
+    { kind: PlaneKind.fighter, at: [-84, 22] },
+    { kind: PlaneKind.interceptor, at: [-46, -56] },
+    { kind: PlaneKind.diveBomber, at: [-26, -68] },
+  ],
+  [Team.axis]: [
+    { kind: PlaneKind.fighter, at: [82, 22] },
+    { kind: PlaneKind.interceptor, at: [46, 56] },
+    { kind: PlaneKind.diveBomber, at: [26, 68] },
+  ],
+};
+/** The middle of each pit with a gun: machine guns look along the street, flak stands behind. */
+const NESTS_AT: Readonly<Record<Team, readonly FlatPlace[]>> = {
+  [Team.allies]: [[-44, -12]],
+  [Team.axis]: [[38, 9]],
+};
 const FLAKS_AT: Readonly<Record<Team, readonly FlatPlace[]>> = {
   [Team.allies]: [
     [-94, -4],
@@ -76,25 +106,31 @@ export function villageSpawns(world: VoxelWorld, team: Team): SpawnArea {
   return { places, yaw: westOrEast(SPAWN_X[team]) };
 }
 
-/** Where a team's tanks stand at first: in front of its soldiers, on both sides of the road. */
-export function villageTanks(world: VoxelWorld, team: Team): SpawnArea {
-  const x = (CENTRE + TANK_X[team]) * BLOCK_METRES;
-  const places = TANK_ROWS.map((row) => groundedAt(world, x, (CENTRE + row) * BLOCK_METRES));
-  return { places, yaw: westOrEast(TANK_X[team]) };
+/** Where a vehicle or a fixed gun stands at first. `make` is the side that built it, `team` whose it is, if anyone's. */
+export type VehicleSite<Kind> = { kind: Kind; make: Team; team: Team | null; place: Position; yaw: number };
+
+/** Every tank of a match, those of the first team first: two beside the road, which stays free, and one in the fields. */
+export function villageTanks(world: VoxelWorld): VehicleSite<TankKind>[] {
+  return TEAMS.flatMap((team) => TANKS_AT[team].map(({ kind, at }) => ({ ...siteAt(world, team, at), kind })));
 }
 
-/** Where a team's aircraft waits, beside its tanks. */
-export function villagePlanes(world: VoxelWorld, team: Team): SpawnArea {
-  const [x, z] = PLANE_AT[team];
-  return { places: [groundedAt(world, (CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES)], yaw: westOrEast(x) };
+/** Every aircraft of a match, on the fields behind each team. */
+export function villagePlanes(world: VoxelWorld): VehicleSite<PlaneKind>[] {
+  return TEAMS.flatMap((team) => PLANES_AT[team].map(({ kind, at }) => ({ ...siteAt(world, team, at), kind })));
 }
 
-/** The ground under each of a team's flak guns. */
-export function villageFlaks(world: VoxelWorld, team: Team): SpawnArea {
-  const places = FLAKS_AT[team].map(([x, z]) =>
-    groundedAt(world, (CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES),
-  );
-  return { places, yaw: westOrEast(PLANE_AT[team][0]) };
+/** Every fixed gun, each on the ground in its pit. */
+export function villageGuns(world: VoxelWorld): VehicleSite<GunKind>[] {
+  return TEAMS.flatMap((team) => [
+    ...FLAKS_AT[team].map((at) => ({ ...siteAt(world, team, at), kind: GunKind.flak })),
+    ...NESTS_AT[team].map((at) => ({ ...siteAt(world, team, at), kind: GunKind.machineGun })),
+  ]);
+}
+
+/** Faces the village. */
+function siteAt(world: VoxelWorld, team: Team, [x, z]: FlatPlace): Omit<VehicleSite<never>, "kind"> {
+  const place = groundedAt(world, (CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES);
+  return { make: team, team, place, yaw: westOrEast(x) };
 }
 
 /** Places worth holding: streets, houses, the church, the trench and the bunker. In blocks from the middle. */
@@ -121,6 +157,24 @@ const HOTSPOTS: readonly FlatPlace[] = [
 /** Where the fighting should be, in metres. All of these can be walked to. */
 export function villageHotspots(): FlatPlace[] {
   return HOTSPOTS.map(([x, z]) => [(CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES]);
+}
+
+/** Where tanks have room to fight: along both roads and in the fields. In blocks from the middle. */
+const TANK_POSTS: readonly FlatPlace[] = [
+  [-34, -3],
+  [0, 0],
+  [34, -3],
+  [0, -48],
+  [0, 50],
+  [-30, -56],
+  [36, -56],
+  [-34, 48],
+  [36, 46],
+];
+
+/** In metres. */
+export function villageTankPosts(): FlatPlace[] {
+  return TANK_POSTS.map(([x, z]) => [(CENTRE + x) * BLOCK_METRES, (CENTRE + z) * BLOCK_METRES]);
 }
 
 /** Into the village from there. */
@@ -192,7 +246,10 @@ function buildDefences(world: VoxelWorld): void {
   buildBunker(world, { x: 334, z: 248 }, VILLAGE_LEVEL);
   for (const team of TEAMS) {
     for (const [x, z] of FLAKS_AT[team]) {
-      buildFlakPit(world, CENTRE + x, CENTRE + z, Math.sign(x));
+      buildPit(world, CENTRE + x, CENTRE + z, Math.sign(x), PIT_BLOCKS.flak);
+    }
+    for (const [x, z] of NESTS_AT[team]) {
+      buildPit(world, CENTRE + x, CENTRE + z, Math.sign(x), PIT_BLOCKS.nest);
     }
   }
   for (const [x, z] of [
@@ -205,14 +262,18 @@ function buildDefences(world: VoxelWorld): void {
   }
 }
 
+/** From the middle of a pit to the outside of its sandbags. */
+const PIT_BLOCKS = { flak: 5, nest: 4 } as const;
+
 /** A ring of sandbags on level ground, open on the side away from the village. */
-function buildFlakPit(world: VoxelWorld, x: number, z: number, away: number): void {
+function buildPit(world: VoxelWorld, x: number, z: number, away: number, reach: number): void {
   const [low, high] = [VILLAGE_LEVEL, VILLAGE_LEVEL + 2];
-  world.fill({ from: [x - 5, low, z - 5], to: [x + 5, low + 8, z + 5] }, Material.air);
-  world.fill({ from: [x - 5, low - 1, z - 5], to: [x + 5, low, z + 5] }, Material.soil);
-  world.fill({ from: [x - 5, low, z - 5], to: [x + 5, high, z + 5] }, Material.sandbag);
-  world.fill({ from: [x - 4, low, z - 4], to: [x + 4, high, z + 4] }, Material.air);
-  const edge = x + away * 4.5;
+  const inner = reach - 1;
+  world.fill({ from: [x - reach, low, z - reach], to: [x + reach, low + 8, z + reach] }, Material.air);
+  world.fill({ from: [x - reach, low - 1, z - reach], to: [x + reach, low, z + reach] }, Material.soil);
+  world.fill({ from: [x - reach, low, z - reach], to: [x + reach, high, z + reach] }, Material.sandbag);
+  world.fill({ from: [x - inner, low, z - inner], to: [x + inner, high, z + inner] }, Material.air);
+  const edge = x + away * (reach - 0.5);
   world.fill({ from: [edge - 0.5, low, z - 2], to: [edge + 0.5, high, z + 2] }, Material.air);
 }
 

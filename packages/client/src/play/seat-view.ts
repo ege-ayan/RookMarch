@@ -1,6 +1,6 @@
 import { eyesOf } from "@rookmarch/shared/combat/soldier";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
-import { flakGunnerFeet } from "@rookmarch/shared/vehicles/flak";
+import { gunCrewFeet, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -10,8 +10,8 @@ import { pilotViewpoint } from "./plane-sight.ts";
 import type { Scenery } from "./scenery.ts";
 import { driverViewpoint, gunnerViewpoint } from "./tank-sight.ts";
 
-/** Degrees that the gunner of a flak gun sees while aiming. */
-const FLAK_DEGREES = 28;
+/** Degrees that the gunner of a fixed gun sees while aiming. */
+const GUN_DEGREES = 28;
 
 /** Where a player sees from in their seat, or null when their vehicle is not shown yet. */
 export function seatViewpoint(
@@ -35,9 +35,10 @@ export function seatViewpoint(
       const plane = scenery.planes.find(({ id }) => id === ride.planeId);
       return plane === undefined ? null : pilotViewpoint(world, plane, look, isAiming);
     }
-    case Seat.flak: {
-      const eyes = eyesOf({ feet: flakGunnerFeet(ride.place, look.yaw), isCrouched: false });
-      return isAiming ? { eyes, ...look, degrees: FLAK_DEGREES } : { eyes, ...look };
+    case Seat.gun: {
+      const allowed = gunLook(ride, look);
+      const eyes = eyesOf({ feet: gunCrewFeet(ride.kind, ride.place, allowed.yaw), isCrouched: false });
+      return isAiming ? { eyes, ...allowed, degrees: GUN_DEGREES } : { eyes, ...allowed };
     }
   }
 }

@@ -24,6 +24,9 @@ const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
 const RECOVERY_DELAY_TICKS = TICKS_PER_SECOND * 5;
 const TICKS_PER_RECOVERED_HEALTH = 3;
 
+/** Whoever gets out of their tank and holds the key for so long sets a charge in it. */
+const SCUTTLING_TICKS = Math.round(TICKS_PER_SECOND * 0.8);
+
 /** A soldier this close to where they started may still change their kit, in metres. */
 const BASE_METRES = 6;
 
@@ -36,11 +39,14 @@ export class Fighter {
   readonly commands = new CommandQueue();
   /** Their seat in a vehicle, null on foot. */
   berth: Berth | null = null;
+  /** The tank that they got out of with the key that they still hold. */
+  lastTankId: number | null = null;
   /** How many walls of sandbags they can still put up. */
   sandbags: number;
   #soldier: Soldier;
   #look: Look;
   #isUsing = false;
+  #usingTicks = 0;
   #isBuilding = false;
   #health = FULL_HEALTH;
   #respawnTicks = 0;
@@ -113,7 +119,16 @@ export class Fighter {
   hasPressedUse({ use }: Pick<PlayerInput, "use">): boolean {
     const isNew = use && !this.#isUsing;
     this.#isUsing = use;
+    this.#usingTicks = use && !isNew ? this.#usingTicks + 1 : 0;
+    if (isNew || !use) {
+      this.lastTankId = null;
+    }
     return isNew && this.isAlive;
+  }
+
+  /** True once when they have held the key for long enough after they got out of their tank. */
+  get wantsScuttling(): boolean {
+    return this.isAlive && this.lastTankId !== null && this.#usingTicks === SCUTTLING_TICKS;
   }
 
   /** True once each time that a living player on foot presses the key to build. */

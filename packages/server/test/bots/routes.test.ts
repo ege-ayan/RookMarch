@@ -1,10 +1,18 @@
-import { buildVillage, villageFlaks, villageHotspots, villageSpawns } from "@rookmarch/shared/maps/village";
+import {
+  buildVillage,
+  villageGuns,
+  villageHotspots,
+  villageSpawns,
+  villageTankPosts,
+  villageTanks,
+} from "@rookmarch/shared/maps/village";
 import { HULL } from "@rookmarch/shared/movement/hulls";
 import { TEAMS } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
+import { DriveGrid } from "#/bots/drive-grid.ts";
 import { Routes } from "#/bots/routes.ts";
 import { WalkGrid } from "#/bots/walk-grid.ts";
 
@@ -16,20 +24,43 @@ function find(routes: Routes, from: number): void {
   }
 }
 
+/** Searches until the ways to every goal are found. */
+function foundAll(routes: Routes, goals: number): Routes {
+  for (let tick = 0; tick < goals * 20; tick += 1) {
+    for (let goal = 0; goal < goals; goal += 1) {
+      routes.distance([0, 0, 0], goal);
+    }
+    routes.step(tick);
+  }
+  return routes;
+}
+
+describe("the ways of tanks", () => {
+  it("lead from where each of them starts to every post, and not through houses", () => {
+    const world = new VoxelWorld();
+    buildVillage(world);
+    const posts = villageTankPosts();
+    const hotspots = villageHotspots();
+    const goals = [...posts, ...hotspots];
+    const routes = foundAll(new Routes(DriveGrid.over(world), goals), goals.length);
+    const lost = villageTanks(world).flatMap(({ place }, tankId) =>
+      [...posts.keys()].filter((post) => routes.distance(place, post) === null).map((post) => ({ tankId, post })),
+    );
+    expect(lost).toEqual([]);
+    const [tank] = villageTanks(world);
+    const hasWay = (goal: number): boolean => routes.distance(tank?.place ?? [0, 0, 0], goal) !== null;
+    expect(hotspots.every((_, hotspot) => hasWay(posts.length + hotspot))).toBe(false);
+  });
+});
+
 describe("routes", () => {
-  it("lead from every start to every place worth holding and every flak gun", () => {
+  it("lead from every start to every place worth holding and every fixed gun", () => {
     const world = new VoxelWorld();
     buildVillage(world);
     const spawns = TEAMS.flatMap((team) => villageSpawns(world, team).places);
-    const flaks = TEAMS.flatMap((team) => villageFlaks(world, team).places.map(([x, , z]) => [x, z] as const));
-    const goals = [...villageHotspots(), ...flaks];
-    const routes = new Routes(WalkGrid.over(world), goals);
-    for (let tick = 0; tick < goals.length * 20; tick += 1) {
-      for (const goal of goals.keys()) {
-        routes.distance([0, 0, 0], goal);
-      }
-      routes.step(tick);
-    }
+    const guns = villageGuns(world).map(({ place: [x, , z] }) => [x, z] as const);
+    const goals = [...villageHotspots(), ...guns];
+    const routes = foundAll(new Routes(WalkGrid.over(world), goals), goals.length);
     const lost = goals.filter((_, goal) => spawns.some((spawn) => routes.distance(spawn, goal) === null));
     expect(lost).toEqual([]);
   });

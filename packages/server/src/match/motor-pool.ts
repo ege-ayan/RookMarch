@@ -5,7 +5,7 @@ import { standingAt } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
-import { flakGunnerFeet } from "@rookmarch/shared/vehicles/flak";
+import { gunCrewFeet, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -28,7 +28,7 @@ export class MotorPool {
   }
 
   get poses(): VehiclePoses {
-    return { tanks: this.garage.poses, planes: this.hangar.poses, flaks: this.#battery.poses };
+    return { tanks: this.garage.poses, planes: this.hangar.poses, guns: this.#battery.poses };
   }
 
   /** Lets what stands still sink to the ground, wherever that is after a blast. */
@@ -53,9 +53,9 @@ export class MotorPool {
         return this.garage.tankOf(berth).rideFrom(berth.seat);
       case Seat.pilot:
         return { ...berth, plane: this.hangar.planeOf(berth.planeId).state };
-      case Seat.flak: {
-        const { place, gun } = this.#battery.flakOf(berth.flakId);
-        return { ...berth, place, gun };
+      case Seat.gun: {
+        const { kind, place, yaw, gun } = this.#battery.gunOf(berth.gunId);
+        return { ...berth, kind, place, yaw, gun };
       }
     }
   }
@@ -70,8 +70,8 @@ export class MotorPool {
       case Seat.pilot:
         this.hangar.planeOf(ride.planeId).become(ride.plane);
         break;
-      case Seat.flak:
-        this.#battery.flakOf(ride.flakId).gun = ride.gun;
+      case Seat.gun:
+        this.#battery.gunOf(ride.gunId).gun = ride.gun;
         break;
     }
   }
@@ -88,8 +88,10 @@ export class MotorPool {
         return gunnerFeet(this.garage.tankOf(berth).state);
       case Seat.pilot:
         return this.hangar.planeOf(berth.planeId).state.place;
-      case Seat.flak:
-        return flakGunnerFeet(this.#battery.flakOf(berth.flakId).place, look.yaw);
+      case Seat.gun: {
+        const gun = this.#battery.gunOf(berth.gunId);
+        return gunCrewFeet(gun.kind, gun.place, gunLook(gun, look).yaw);
+      }
     }
   }
 
@@ -104,7 +106,14 @@ export class MotorPool {
     const berth = seatInReach(fighter.team, fighter.soldier.body.feet, this.poses);
     if (berth !== null) {
       fighter.berth = berth;
-      this.#take(berth, fighter.id);
+      this.#take(berth, fighter);
+    }
+  }
+
+  /** Sets a charge in the tank that a player has just left, unless somebody is still in it. */
+  scuttle({ id, lastTankId }: Fighter): void {
+    if (lastTankId !== null) {
+      this.garage.tankOf({ tankId: lastTankId }).rig(id);
     }
   }
 
@@ -119,6 +128,7 @@ export class MotorPool {
     switch (berth.seat) {
       case Seat.driver:
       case Seat.gunner:
+        fighter.lastTankId = berth.tankId;
         fighter.place(standingAt(this.garage.vacate(berth)));
         break;
       case Seat.pilot: {
@@ -127,8 +137,8 @@ export class MotorPool {
         fighter.place(bailedOut(plane));
         break;
       }
-      case Seat.flak:
-        this.#battery.flakOf(berth.flakId).gunnerId = null;
+      case Seat.gun:
+        this.#battery.gunOf(berth.gunId).gunnerId = null;
         fighter.place(standingAt(feet));
         break;
     }
@@ -138,7 +148,7 @@ export class MotorPool {
   changeSeat(fighter: Fighter, seat: typeof Seat.driver | typeof Seat.gunner): void {
     const { berth } = fighter;
     if (berth?.seat === Seat.driver || berth?.seat === Seat.gunner) {
-      fighter.berth = this.garage.moved(berth, seat, fighter.id);
+      fighter.berth = this.garage.moved(berth, seat, fighter);
     }
   }
 
@@ -147,17 +157,17 @@ export class MotorPool {
     return berth.seat !== Seat.pilot || isOverGround(this.hangar.planeOf(berth.planeId).state.place);
   }
 
-  #take(berth: Berth, playerId: number): void {
+  #take(berth: Berth, fighter: Fighter): void {
     switch (berth.seat) {
       case Seat.driver:
       case Seat.gunner:
-        this.garage.tankOf(berth).seat(berth.seat, playerId);
+        this.garage.tankOf(berth).seat(berth.seat, fighter);
         break;
       case Seat.pilot:
-        this.hangar.planeOf(berth.planeId).launch(playerId);
+        this.hangar.planeOf(berth.planeId).launch(fighter.id);
         break;
-      case Seat.flak:
-        this.#battery.flakOf(berth.flakId).gunnerId = playerId;
+      case Seat.gun:
+        this.#battery.gunOf(berth.gunId).gunnerId = fighter.id;
         break;
     }
   }

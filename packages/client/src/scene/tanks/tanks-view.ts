@@ -1,13 +1,14 @@
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
-import { FULL_TANK_HEALTH, TANKS_PER_TEAM, teamOfTank } from "@rookmarch/shared/vehicles/tank";
+import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
 import { GUN, HATCH, TURRET_RING } from "@rookmarch/shared/vehicles/turret";
 import { Color, type Group, MathUtils, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { Fleet } from "../solid/fleet.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
-import { TANK_MODELS, TANK_VOXEL_METRES, type TankPart } from "./tank-model.ts";
+import { TANK_MODELS } from "./tank-models.ts";
+import { TANK_VOXEL_METRES, type TankPart } from "./tank-parts.ts";
 
 /** `gunner` is where the one in the hatch looks, null when nobody is there. */
 export type ShownTank = { pose: TankPose; gunner: { yaw: number; pitch: number } | null };
@@ -22,6 +23,9 @@ const SOOT = 0.45;
 /** How far a shot throws the gun back, in voxels, and what is left of that after a second. */
 const RECOIL = { voxels: 5, leftPerSecond: 0.02 } as const;
 
+/** More than any map has of one model. */
+const CAPACITY = 8;
+
 /** Draws all tanks. */
 export class TanksView {
   readonly #rig = new TankRig();
@@ -32,16 +36,16 @@ export class TanksView {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#fleet = new Fleet(TANK_MODELS, this.#material, TANKS_PER_TEAM);
+    this.#fleet = new Fleet({ models: TANK_MODELS, parts: PARTS }, this.#material, CAPACITY);
   }
 
   get group(): Group {
     return this.#fleet.group;
   }
 
-  /** Lets the main gun of a tank kick. */
-  fire(tankId: number): void {
-    this.#recoils.set(tankId, 1);
+  /** Lets the main gun of a tank kick. `strength` is 1 for a cannon. */
+  fire(tankId: number, strength: number): void {
+    this.#recoils.set(tankId, strength);
   }
 
   /** Shows exactly these tanks, `seconds` after the last frame. */
@@ -51,9 +55,10 @@ export class TanksView {
       const recoil = (this.#recoils.get(pose.id) ?? 0) * RECOIL.leftPerSecond ** seconds;
       this.#recoils.set(pose.id, recoil);
       const parts = this.#rig.pose(pose, gunner, recoil);
-      const tint = WHOLE.clone().lerp(BURNT, pose.health === 0 ? 1 : SOOT * (1 - pose.health / FULL_TANK_HEALTH));
+      const damage = 1 - pose.health / TANK_TRAITS[pose.kind].health;
+      const tint = WHOLE.clone().lerp(BURNT, pose.health === 0 ? 1 : SOOT * damage);
       for (const part of PARTS) {
-        this.#fleet.add(teamOfTank(pose.id), part, parts[part].matrixWorld, tint);
+        this.#fleet.add(pose, part, parts[part].matrixWorld, tint);
       }
     }
     this.#fleet.commit();

@@ -9,7 +9,7 @@ import { CratesView } from "./crates/crates-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import type { Haze } from "./finish.ts";
-import { FlaksView, type ShownFlak } from "./flaks/flaks-view.ts";
+import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { hideBeyond } from "./hide-beyond.ts";
 import { LaddersView } from "./ladders/ladders-view.ts";
 import { OutskirtsView } from "./outskirts/outskirts-view.ts";
@@ -41,7 +41,7 @@ export type Frame = {
   soldiers: readonly ShownSoldier[];
   tanks: readonly ShownTank[];
   planes: readonly PlanePose[];
-  flaks: readonly ShownFlak[];
+  guns: readonly ShownGun[];
   crates: readonly CratePose[];
   smoke: readonly SmokeCloud[];
   bullets: readonly Streak[];
@@ -72,7 +72,7 @@ export class WorldView {
   readonly #soldiers = new SoldiersView(this.#haze);
   readonly #tanks = new TanksView(this.#haze);
   readonly #planes = new PlanesView(this.#skyHaze);
-  readonly #flaks = new FlaksView(this.#haze);
+  readonly #guns = new GunsView(this.#haze);
   readonly #ladders: LaddersView;
   readonly #outskirts: OutskirtsView;
   readonly #clouds = new CloudsView(this.#skyHaze);
@@ -95,7 +95,7 @@ export class WorldView {
     this.#ladders = new LaddersView(world, this.#haze);
     this.#outskirts = new OutskirtsView(world, this.#haze);
     this.#scene.add(this.#chunks.group, this.#outskirts.group, this.#clouds.mesh, this.#effects.mesh);
-    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#flaks.group);
+    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
     this.#scene.add(this.#crates.group, this.#ladders.mesh, this.#smoke.mesh);
     this.#foreground.add(this.#weapon.group);
     this.#camera.rotation.order = "YXZ";
@@ -152,9 +152,9 @@ export class WorldView {
     this.#soldiers.strike(soldierId);
   }
 
-  /** Lets the main gun of a tank kick. */
-  fireTank(tankId: number): void {
-    this.#tanks.fire(tankId);
+  /** Lets the main gun of a tank kick. `strength` is 1 for a cannon. */
+  fireTank(tankId: number, strength: number): void {
+    this.#tanks.fire(tankId, strength);
   }
 
   draw(frame: Frame): FrameCost {
@@ -192,7 +192,7 @@ export class WorldView {
     this.#crates.dispose();
     this.#tanks.dispose();
     this.#planes.dispose();
-    this.#flaks.dispose();
+    this.#guns.dispose();
     this.#ladders.dispose();
     this.#outskirts.dispose();
     this.#clouds.dispose();
@@ -201,13 +201,13 @@ export class WorldView {
     this.#renderer.dispose();
   }
 
-  #show({ soldiers, tanks, planes, flaks, crates, smoke, bullets, weapon, seconds }: Frame): void {
+  #show({ soldiers, tanks, planes, guns, crates, smoke, bullets, weapon, seconds }: Frame): void {
     this.#chunks.refresh();
     this.#ladders.refresh();
     this.#soldiers.show(soldiers, seconds);
     this.#tanks.show(tanks, seconds);
     this.#planes.show(planes, seconds);
-    this.#flaks.show(flaks);
+    this.#guns.show(guns);
     this.#crates.show(crates);
     this.#smoke.show(smoke);
     this.#effects.show(bullets, seconds);

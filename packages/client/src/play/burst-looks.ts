@@ -109,6 +109,11 @@ export function trailPuff(place: Position): Burst {
   return { place, towards: UP, color: "#b9b5a8", ...smoke, gravity: RISING / 2 };
 }
 
+/** What the burning fuse of a charge throws up. */
+export function fuseSparks(place: Position): Burst {
+  return { place, towards: UP, color: "#ffe27a", count: 7, size: 0.09, speed: 5, seconds: 0.5 };
+}
+
 /** One puff over a badly damaged tank, or over a wreck, which burns as well. */
 export function burningPuffs(place: Position, isWreck: boolean): Burst[] {
   const smoke = { count: 2, size: 0.6, speed: 1.2, seconds: 2.4, gravity: RISING };

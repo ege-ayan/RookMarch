@@ -228,7 +228,7 @@ test("a player fires a rocket, then drives a tank and mans its machine gun", asy
   await expect(page.getByText("Get into the Sherman to drive")).toBeVisible();
   await page.keyboard.up("KeyA");
   await tap(page, "KeyE");
-  await expect(page.getByText("Tank 1000")).toBeVisible();
+  await expect(page.getByText("Sherman 1000")).toBeVisible();
   await page.keyboard.down("KeyW");
   await expect(position).toHaveText(/^at 1[01]\d/);
   await page.keyboard.up("KeyW");
@@ -236,7 +236,7 @@ test("a player fires a rocket, then drives a tank and mans its machine gun", asy
   await tap(page, "Digit2");
   await expect(rounds).toHaveText("100/100");
   await tap(page, "KeyE");
-  await expect(page.getByText("Tank 1000")).toBeHidden();
+  await expect(page.getByText("Sherman 1000")).toBeHidden();
   await expect(rounds).toHaveText("1/3");
 });
 
@@ -250,7 +250,7 @@ test("a player takes off in a plane, drops a bomb and bails out", async ({ brows
   await expect(page.getByText("Take off in the Mustang")).toBeVisible();
   await page.keyboard.up("KeyD");
   await tap(page, "KeyE");
-  await expect(page.getByText("Plane 400")).toBeVisible();
+  await expect(page.getByText("Mustang 400")).toBeVisible();
   await expect(page.getByLabel("Altitude")).toHaveText(/^4\d m$/);
   await tap(page, "Space");
   await expect(page.getByLabel("Bombs")).toHaveText("Bombs 1");

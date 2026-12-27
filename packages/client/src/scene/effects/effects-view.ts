@@ -21,6 +21,10 @@ export type Burst = {
   gravity?: number;
 };
 
+/** What the streak of something looks like: dark metal, or burning powder in one of its colours. */
+export const Glow = { none: 0, warm: 1, green: 2 } as const;
+export type Glow = (typeof Glow)[keyof typeof Glow];
+
 /** Something quick, drawn as a line along its way. Sizes are in metres. */
 export type Streak = {
   place: Position;
@@ -28,7 +32,7 @@ export type Streak = {
   pitch: number;
   width: number;
   length: number;
-  isGlowing: boolean;
+  glow: Glow;
 };
 
 type Speck = {
@@ -43,8 +47,12 @@ type Speck = {
 
 const CAPACITY = 4096;
 const GRAVITY = 9.81;
-const GLOWING = new Color("#ffe2a0").multiplyScalar(1.6);
-const DARK = new Color("#33362b");
+const WHITE = new Color("#ffffff");
+const GLOWS: Readonly<Record<Glow, Color>> = {
+  [Glow.none]: new Color("#33362b"),
+  [Glow.warm]: new Color("#ffe2a0").multiplyScalar(1.6),
+  [Glow.green]: new Color("#4dff5a").multiplyScalar(2),
+};
 
 /** Short-lived things: specks of whatever was hit, muzzle flashes and the streaks of bullets. */
 export class EffectsView {
@@ -55,7 +63,7 @@ export class EffectsView {
   constructor(haze: Haze) {
     const cube = modelGeometry([{ from: [-0.5, -0.5, -0.5], to: [0.5, 0.5, 0.5], color: "#ffffff" }]);
     this.mesh = new InstancedMesh(cube, solidMaterial(haze), CAPACITY);
-    this.mesh.setColorAt(0, GLOWING);
+    this.mesh.setColorAt(0, WHITE);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.#placed.rotation.order = "YXZ";
@@ -86,10 +94,10 @@ export class EffectsView {
       this.#placed.scale.setScalar(size * (1 - age / life));
       this.#add(place, color);
     }
-    for (const { place, yaw, pitch, width, length, isGlowing } of streaks) {
+    for (const { place, yaw, pitch, width, length, glow } of streaks) {
       this.#placed.rotation.set(pitch, yaw, 0);
       this.#placed.scale.set(width, width, length);
-      this.#add(place, isGlowing ? GLOWING : DARK);
+      this.#add(place, GLOWS[glow]);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor !== null) {

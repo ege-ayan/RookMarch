@@ -1,3 +1,4 @@
+import { surfaceAt } from "../maps/landscape.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { type Body, isFree, moved, type Position, sweep } from "./collision.ts";
@@ -19,6 +20,10 @@ const VAULT_SPEED = 8.6;
 const CLIMB_SPEED = { up: 3, down: 4 } as const;
 const FALL_SPEED_LIMIT = 50;
 const PARACHUTE_SPEED = 5.5;
+/** Metres per second, per second, that an open parachute takes from a fall. */
+const PARACHUTE_BRAKING = 70;
+/** A closed parachute opens by itself this far above whatever is below, in metres. */
+export const PARACHUTE_OPENS_AT = 26;
 
 /** Metres per second, per second. */
 export const GRAVITY = 20;
@@ -40,6 +45,9 @@ const SHARE_ALONG_WALL = 0.4;
 /** Whoever moves towards a wall or away from it faster than this climbs up or down, in metres per second. */
 const CLIMBING_SPEED = 0.5;
 
+/** Nobody climbs with a parachute. */
+const ON_LADDER = { isParachuting: false, hasParachute: false } as const;
+
 type Horizontal = readonly [x: number, z: number];
 
 /**
@@ -59,15 +67,16 @@ export function stepPlayer(
     height: (isCrouched ? CROUCHED : STANDING).height,
   };
   const wish = wantedVelocity(input, isCrouched);
-  const ladder = input.jump || state.isParachuting ? null : ladderAt(world, state.feet);
+  const ladder = input.jump || state.isParachuting || state.hasParachute ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
     return climbed(world, body, ladder, wish, isCrouched);
   }
   const next = { ...state, isCrouched };
   if (!state.isGrounded) {
-    const fallLimit = state.isParachuting ? PARACHUTE_SPEED : FALL_SPEED_LIMIT;
-    const rise = Math.max(state.velocity[1] - GRAVITY * TICK_SECONDS, -fallLimit);
-    return inTheAir(world, body, next, { wish, rise, hulls });
+    const isParachuting = state.isParachuting || opensParachute(world, state, input);
+    const hasParachute = state.hasParachute && !isParachuting;
+    const rise = riseAfter(state.velocity[1], isParachuting);
+    return inTheAir(world, body, { ...next, isParachuting, hasParachute }, { wish, rise, hulls });
   }
   const ride = rideOn(hulls, state.feet);
   const carried = slide(world, body, ride).body;
@@ -81,6 +90,23 @@ export function stepPlayer(
   return onTheGround(world, carried, next, wish, hulls);
 }
 
+/** Whoever has bailed out may open their parachute early, but never too late. */
+function opensParachute(
+  world: VoxelWorld,
+  { feet: [x, y, z], hasParachute }: PlayerState,
+  { jump }: Pick<PlayerInput, "jump">,
+): boolean {
+  return hasParachute && (jump || y - surfaceAt(world, x, z) < PARACHUTE_OPENS_AT);
+}
+
+/** How fast someone rises after a tick in the air, or falls when that is less than nothing. */
+function riseAfter(rise: number, isParachuting: boolean): number {
+  if (isParachuting && rise < -PARACHUTE_SPEED) {
+    return Math.min(-PARACHUTE_SPEED, rise + PARACHUTE_BRAKING * TICK_SECONDS);
+  }
+  return Math.max(rise - GRAVITY * TICK_SECONDS, isParachuting ? -PARACHUTE_SPEED : -FALL_SPEED_LIMIT);
+}
+
 function onTheGround(
   world: VoxelWorld,
   body: Body,
@@ -89,7 +115,7 @@ function onTheGround(
   hulls: readonly Hull[],
 ): PlayerState {
   const walk = walkAlong(world, body, accelerate(state, wish));
-  const stance = { isGrounded: true, isCrouched: state.isCrouched, isParachuting: false };
+  const stance = { isGrounded: true, isCrouched: state.isCrouched, isParachuting: false, hasParachute: false };
   const settled = fallen(world, walk.body, -STEP_DOWN, hulls, STEP_METRES);
   if (settled.isStopped) {
     return stateOf(settled.body, walk.velocity, 0, stance);
@@ -106,7 +132,8 @@ function inTheAir(world: VoxelWorld, body: Body, state: PlayerState, { wish, ris
   const { body: landed, isStopped } = fallen(world, walk.body, rise * TICK_SECONDS, hulls, DECK_REACH);
   const isGrounded = isStopped && rise <= 0;
   const isParachuting = state.isParachuting && !isGrounded;
-  const stance = { isGrounded, isCrouched: state.isCrouched, isParachuting };
+  const hasParachute = state.hasParachute && !isGrounded;
+  const stance = { isGrounded, isCrouched: state.isCrouched, isParachuting, hasParachute };
   return stateOf(landed, walk.velocity, isStopped ? 0 : rise, stance);
 }
 
@@ -163,7 +190,7 @@ function climbed(world: VoxelWorld, body: Body, ladder: Ladder, wish: Horizontal
   const walk = slide(world, body, velocity);
   const free = sweep(world, walk.body, 1, rise * TICK_SECONDS);
   const isGrounded = rise < 0 && free !== rise * TICK_SECONDS;
-  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, { isGrounded, isCrouched, isParachuting: false });
+  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, { ...ON_LADDER, isGrounded, isCrouched });
 }
 
 /** The part of a velocity that leads to the wall of a ladder. */
@@ -175,7 +202,7 @@ function stateOf(
   body: Body,
   [x, z]: Horizontal,
   rise: number,
-  stance: Pick<PlayerState, "isGrounded" | "isCrouched" | "isParachuting">,
+  stance: Omit<PlayerState, "feet" | "velocity">,
 ): PlayerState {
   return { feet: rounded(body.feet), velocity: rounded([x, rise, z]), ...stance };
 }

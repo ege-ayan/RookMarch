@@ -1,12 +1,17 @@
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
-import { FULL_PLANE_HEALTH, PLANE_COUNT, PLANES_PER_TEAM, teamOfPlane } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { Color, Group, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { Fleet } from "../solid/fleet.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
-import { BLADE_VOXELS, NOSE, PLANE_MODELS, PLANE_VOXEL_METRES, type PlanePart } from "./plane-model.ts";
+import { PLANE_MODELS } from "./plane-models.ts";
+import { PLANE_VOXEL_METRES, type PlanePart } from "./plane-parts.ts";
 import { PropellerDiscs } from "./propeller-discs.ts";
+
+const PARTS: readonly PlanePart[] = ["airframe", "blades", "wheels"];
+/** More than any map has of one model, and propellers for all of them. */
+const CAPACITY = { planes: 8, propellers: 48 } as const;
 
 /** How a propeller at rest stands, in radians. */
 const AT_REST = 0.5;
@@ -25,12 +30,11 @@ export class PlanesView {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#fleet = new Fleet(PLANE_MODELS, this.#material, PLANES_PER_TEAM);
+    this.#fleet = new Fleet({ models: PLANE_MODELS, parts: PARTS }, this.#material, CAPACITY.planes);
     this.#airframe.rotation.order = "YXZ";
     this.#airframe.scale.setScalar(PLANE_VOXEL_METRES);
     this.#airframe.add(this.#propeller);
-    this.#propeller.position.z = -NOSE;
-    this.#discs = new PropellerDiscs(haze, PLANE_COUNT);
+    this.#discs = new PropellerDiscs(haze, CAPACITY.propellers);
     this.group.add(this.#fleet.group, this.#discs.mesh);
   }
 
@@ -38,20 +42,26 @@ export class PlanesView {
   show(planes: readonly PlanePose[], seconds: number): void {
     this.#fleet.clear();
     this.#discs.clear(seconds);
-    for (const { id, place, yaw, pitch, roll, health, isParked } of planes) {
-      const team = teamOfPlane(id);
-      const tint = WHOLE.clone().lerp(BURNT, 1 - health / FULL_PLANE_HEALTH);
+    for (const plane of planes) {
+      const { kind, make, place, yaw, pitch, roll, health, isParked } = plane;
+      const tint = WHOLE.clone().lerp(BURNT, 1 - health / PLANE_TRAITS[kind].health);
       this.#airframe.position.set(...place);
       this.#airframe.rotation.set(pitch, yaw, roll);
-      this.#propeller.rotation.z = isParked ? AT_REST : 0;
-      this.#propeller.scale.setScalar(isParked ? 1 : BLADE_VOXELS[team]);
       this.#airframe.updateMatrixWorld();
-      this.#fleet.add(team, "airframe", this.#airframe.matrixWorld, tint);
+      this.#fleet.add(plane, "airframe", this.#airframe.matrixWorld, tint);
       if (isParked) {
-        this.#fleet.add(team, "blades", this.#propeller.matrixWorld, tint);
-        this.#fleet.add(team, "wheels", this.#airframe.matrixWorld, tint);
-      } else {
-        this.#discs.add(this.#propeller.matrixWorld);
+        this.#fleet.add(plane, "wheels", this.#airframe.matrixWorld, tint);
+      }
+      for (const { at, reach } of PLANE_MODELS[kind][make].propellers) {
+        this.#propeller.position.set(...at);
+        this.#propeller.rotation.z = isParked ? AT_REST : 0;
+        this.#propeller.scale.setScalar(isParked ? 1 : reach);
+        this.#propeller.updateMatrixWorld();
+        if (isParked) {
+          this.#fleet.add(plane, "blades", this.#propeller.matrixWorld, tint);
+        } else {
+          this.#discs.add(this.#propeller.matrixWorld);
+        }
       }
     }
     this.#fleet.commit();

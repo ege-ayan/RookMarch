@@ -45,8 +45,8 @@ function berthOf(ride: Ride | null): string {
       return `${ride.seat} of tank ${ride.tankId}`;
     case Seat.pilot:
       return `aircraft ${ride.planeId}`;
-    case Seat.flak:
-      return `flak gun ${ride.flakId}`;
+    case Seat.gun:
+      return `gun ${ride.gunId}`;
   }
 }
 
@@ -56,6 +56,7 @@ function isSameSoldier({ body, arms, isAlive }: Soldier, other: Soldier): boolea
     body.isGrounded === other.body.isGrounded &&
     body.isCrouched === other.body.isCrouched &&
     body.isParachuting === other.body.isParachuting &&
+    body.hasParachute === other.body.hasParachute &&
     isNear(body.feet, other.body.feet) &&
     isNear(body.velocity, other.body.velocity) &&
     areSameArms(arms, other.arms)
@@ -87,13 +88,15 @@ function isSameRide(one: Ride | null, other: Ride | null): boolean {
       return other.seat === Seat.gunner && isSameFirearm(one.machineGun, other.machineGun);
     case Seat.pilot:
       return other.seat === Seat.pilot && isSamePlane(one.plane, other.plane);
-    case Seat.flak:
-      return other.seat === Seat.flak && isSameFirearm(one.gun, other.gun) && isNear(one.place, other.place);
+    case Seat.gun:
+      return other.seat === Seat.gun && isSameFirearm(one.gun, other.gun) && isNear(one.place, other.place);
   }
 }
 
 function isSamePlane(one: PlaneState, other: PlaneState): boolean {
   return (
+    one.kind === other.kind &&
+    one.fuel === other.fuel &&
     isSameFirearm(one.guns, other.guns) &&
     isSameFirearm(one.bombs, other.bombs) &&
     isNear(one.place, other.place) &&
@@ -104,6 +107,7 @@ function isSamePlane(one: PlaneState, other: PlaneState): boolean {
 
 function isSameTank(one: TankState, other: TankState): boolean {
   return (
+    one.kind === other.kind &&
     one.isGrounded === other.isGrounded &&
     isSameFirearm(one.gun, other.gun) &&
     isNear(one.place, other.place) &&

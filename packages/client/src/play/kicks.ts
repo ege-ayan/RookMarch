@@ -37,4 +37,10 @@ export const KICKS: Readonly<Record<Weapon, Kick>> = {
   [Weapon.cannon]: NONE,
   [Weapon.wingGuns]: NONE,
   [Weapon.bomb]: NONE,
+  [Weapon.heavyCannon]: NONE,
+  [Weapon.autocannon]: NONE,
+  [Weapon.wingCannon]: NONE,
+  [Weapon.heavyBomb]: NONE,
+  [Weapon.charge]: NONE,
+  [Weapon.ram]: NONE,
 };

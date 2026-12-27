@@ -1,0 +1,67 @@
+import type { GunPose } from "@rookmarch/shared/protocol/poses";
+import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { type Group, Object3D, type ShaderMaterial } from "three";
+
+import type { Haze } from "../finish.ts";
+import { Fleet } from "../solid/fleet.ts";
+import { solidMaterial } from "../solid/solid-material.ts";
+import { GUN_MODELS, GUN_VOXEL_METRES, type GunPart } from "./gun-models.ts";
+
+type Look = { yaw: number; pitch: number };
+
+/** `gunner` is where the one behind it points it, null when nobody is there. */
+export type ShownGun = { pose: GunPose; gunner: Look | null };
+
+const PARTS: readonly GunPart[] = ["base", "mount", "barrel"];
+/** More than any map has of one kind and make. */
+const CAPACITY = 16;
+
+/** How far a gun is raised that nobody has touched, in radians. */
+const PITCH_AT_REST: Readonly<Record<GunKind, number>> = { [GunKind.flak]: 0.5, [GunKind.machineGun]: 0 };
+
+/** Draws all guns that stand where they are. They stay as their last gunner left them. */
+export class GunsView {
+  readonly #material: ShaderMaterial;
+  readonly #fleet: Fleet<GunPart>;
+  readonly #base = new Object3D();
+  readonly #mount = new Object3D();
+  readonly #barrel = new Object3D();
+  readonly #looks = new Map<number, Look>();
+
+  constructor(haze: Haze) {
+    this.#material = solidMaterial(haze);
+    this.#fleet = new Fleet({ models: GUN_MODELS, parts: PARTS }, this.#material, CAPACITY);
+    this.#base.scale.setScalar(GUN_VOXEL_METRES);
+    this.#base.add(this.#mount);
+    this.#mount.add(this.#barrel);
+  }
+
+  get group(): Group {
+    return this.#fleet.group;
+  }
+
+  /** Shows exactly these guns. */
+  show(guns: readonly ShownGun[]): void {
+    this.#fleet.clear();
+    for (const { pose, gunner } of guns) {
+      const { id, kind, place, yaw: front } = pose;
+      const { yaw, pitch } = gunner ?? this.#looks.get(id) ?? { yaw: front, pitch: PITCH_AT_REST[kind] };
+      this.#looks.set(id, { yaw, pitch });
+      this.#base.position.set(...place);
+      this.#base.rotation.y = front;
+      this.#mount.position.y = GUN_TRAITS[kind].mount / GUN_VOXEL_METRES;
+      this.#mount.rotation.y = yaw - front;
+      this.#barrel.rotation.x = pitch;
+      this.#base.updateMatrixWorld();
+      this.#fleet.add(pose, "base", this.#base.matrixWorld);
+      this.#fleet.add(pose, "mount", this.#mount.matrixWorld);
+      this.#fleet.add(pose, "barrel", this.#barrel.matrixWorld);
+    }
+    this.#fleet.commit();
+  }
+
+  dispose(): void {
+    this.#fleet.dispose();
+    this.#material.dispose();
+  }
+}

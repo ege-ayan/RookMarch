@@ -4,7 +4,7 @@ import { BOMB } from "@rookmarch/shared/combat/mounted-arms";
 import { SMOKE } from "@rookmarch/shared/combat/smoke";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
-import { villageFlaks, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
+import { villageGuns, villagePlanes, villageTanks } from "@rookmarch/shared/maps/village";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot, standingAt } from "@rookmarch/shared/movement/player";
@@ -18,9 +18,10 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { INTERMISSION_TICKS, MATCH_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
-import { FULL_PLANE_HEALTH } from "@rookmarch/shared/vehicles/plane";
+import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { PLANE_TRAITS, PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
-import { FULL_TANK_HEALTH } from "@rookmarch/shared/vehicles/tank";
+import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { Material } from "@rookmarch/shared/world/material";
 import { type Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -30,11 +31,32 @@ import type { Fighter } from "../src/match/fighter.ts";
 
 const world = new VoxelWorld();
 world.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
-const [alliedTank = [0, 0, 0]] = villageTanks(world, Team.allies).places;
-const [axisTank = [0, 0, 0]] = villageTanks(world, Team.axis).places;
-const [alliedPlane = [0, 0, 0]] = villagePlanes(world, Team.allies).places;
-const [axisPlane = [0, 0, 0]] = villagePlanes(world, Team.axis).places;
-const [alliedFlak = [0, 0, 0]] = villageFlaks(world, Team.allies).places;
+
+type Site = { kind: number; team: Team | null; place: Position; yaw: number };
+
+/** The first vehicle of a kind that a team starts with, and its id. */
+function siteOf(sites: readonly Site[], wanted: { kind: number; team: Team }): Site & { id: number } {
+  const id = sites.findIndex(({ kind, team }) => kind === wanted.kind && team === wanted.team);
+  const site = sites[id];
+  if (site === undefined) {
+    throw new Error("The village has none of that kind.");
+  }
+  return { ...site, id };
+}
+
+const { place: alliedTank } = siteOf(villageTanks(world), { kind: TankKind.medium, team: Team.allies });
+const { place: axisTank, id: axisTankId } = siteOf(villageTanks(world), { kind: TankKind.medium, team: Team.axis });
+const { place: alliedPlane } = siteOf(villagePlanes(world), { kind: PlaneKind.fighter, team: Team.allies });
+const { place: axisPlane, id: axisPlaneId } = siteOf(villagePlanes(world), {
+  kind: PlaneKind.fighter,
+  team: Team.axis,
+});
+const { place: alliedFlak } = siteOf(villageGuns(world), { kind: GunKind.flak, team: Team.allies });
+
+const FULL_TANK_HEALTH = TANK_TRAITS[TankKind.medium].health;
+const FULL_PLANE_HEALTH = PLANE_TRAITS[PlaneKind.fighter].health;
+const PANZER = { type: VehicleKind.tank, kind: TankKind.medium, make: Team.axis } as const;
+const MESSERSCHMITT = { type: VehicleKind.plane, kind: PlaneKind.fighter, make: Team.axis } as const;
 
 const EAST = -Math.PI / 2;
 const still = idle({ yaw: EAST, pitch: 0 }, { isCrouched: false });
@@ -112,6 +134,11 @@ function beside([x, y, z]: Position): Position {
   return [x, y, z + 2.2];
 }
 
+/** Far enough away to fire rockets at it. */
+function southOf([x, y, z]: Position): Position {
+  return [x, y, z + 9.5];
+}
+
 /** A player in the driver's seat of the first allied tank. */
 function withDriver(): { stage: Stage; driver: Fighter } {
   const stage = new Stage();
@@ -175,25 +202,25 @@ describe("tanks in a battle", () => {
     });
     stage.play(1000, [driver, (tick) => ({ ...aimAt(alliedTank, axisTank), fire: tick > 60 && tick % 10 === 0 })]);
     expect(stage.hits.filter((part) => part === HitPart.armour)).toHaveLength(4);
-    expect(stage.wrecks).toEqual([{ killerId: driver.id, kind: VehicleKind.tank, vehicleId: 2 }]);
+    expect(stage.wrecks).toEqual([{ killerId: driver.id, vehicleId: axisTankId, vehicle: PANZER }]);
     expect(stage.kills).toEqual([{ killerId: driver.id, victimId: enemy.id, means: KillMeans.blast }]);
     expect(enemy.berth).toBeNull();
-    expect(stage.tank(2).health).toBe(0);
+    expect(stage.tank(axisTankId).health).toBe(0);
     stage.play(60 * 25);
-    expect(stage.battle.vehicles.tanks.map(({ id }) => id)).toEqual([0, 1, 3]);
+    expect(stage.battle.vehicles.tanks.map(({ id }) => id)).not.toContain(axisTankId);
     stage.play(60 * 70);
-    expect(stage.tank(2)).toMatchObject({ health: FULL_TANK_HEALTH, place: axisTank });
+    expect(stage.tank(axisTankId)).toMatchObject({ health: FULL_TANK_HEALTH, place: axisTank });
   });
 
   it("shrug off rifles but not rockets", () => {
     const stage = new Stage();
-    const hunter = stage.join([axisTank[0], axisTank[1], axisTank[2] - 20]);
-    const look = { yaw: Math.PI, pitch: -0.01, aim: true };
+    const hunter = stage.join(southOf(axisTank));
+    const look = { yaw: 0, pitch: -0.05, aim: true };
     stage.play(120, [hunter, (tick) => ({ ...look, fire: tick % 20 === 0 })]);
-    expect(stage.tank(2).health).toBe(FULL_TANK_HEALTH);
+    expect(stage.tank(axisTankId).health).toBe(FULL_TANK_HEALTH);
     stage.play(500, [hunter, (tick) => ({ ...look, slot: Slot.second, fire: tick % 20 === 0 })]);
-    expect(stage.tank(2).health).toBe(0);
-    expect(stage.wrecks).toEqual([{ killerId: hunter.id, kind: VehicleKind.tank, vehicleId: 2 }]);
+    expect(stage.tank(axisTankId).health).toBe(0);
+    expect(stage.wrecks).toEqual([{ killerId: hunter.id, vehicleId: axisTankId, vehicle: PANZER }]);
     expect(stage.kills).toEqual([]);
   });
 
@@ -232,6 +259,51 @@ describe("tanks in a battle", () => {
   });
 });
 
+describe("tanks that were left", () => {
+  /** The first allied tank out in the open, with its driver beside it. */
+  function withAbandonedTank(leaving: (tick: number) => Partial<PlayerInput> = use): { stage: Stage; driver: Fighter } {
+    const { stage, driver } = withDriver();
+    stage.play(200, [driver, () => ({ forward: 1 })]);
+    stage.play(200, [driver, () => ({})]);
+    stage.play(10, [driver, leaving]);
+    expect(driver.berth).toBeNull();
+    return { stage, driver };
+  }
+
+  it("belong to whoever comes first, and fight for them", () => {
+    const { stage, driver } = withAbandonedTank();
+    expect(stage.tank(0)).toMatchObject({ team: null, make: Team.allies });
+    const thief = stage.join(beside(stage.tank(0).place));
+    stage.play(10, [thief, use]);
+    expect(thief.berth).toEqual({ tankId: 0, seat: Seat.driver });
+    expect(stage.tank(0)).toMatchObject({ team: Team.axis, make: Team.allies });
+    stage.play(10, [driver, use]);
+    expect(driver.berth).toBeNull();
+  });
+
+  it("blow up when their crew holds the key on, with those who stand beside them", () => {
+    const { stage, driver } = withAbandonedTank(() => ({ use: true }));
+    const { place } = stage.tank(0);
+    stage.play(60, [driver, () => ({ use: true })]);
+    expect(stage.tank(0).isFused).toBe(true);
+    driver.place(standingAt([place[0] - 30, 14, place[2]]));
+    const thief = stage.join(beside(place));
+    stage.play(20, [thief, use]);
+    expect(thief.berth).toBeNull();
+    stage.play(60 * 5);
+    expect(stage.tank(0).health).toBe(0);
+    expect(stage.wrecks).toMatchObject([{ killerId: driver.id, vehicleId: 0 }]);
+    expect(stage.kills).toEqual([{ killerId: driver.id, victimId: thief.id, means: KillMeans.blast }]);
+    expect(driver.isAlive).toBe(true);
+  });
+
+  it("stay whole when the key is only pressed", () => {
+    const { stage } = withAbandonedTank();
+    stage.play(60 * 6);
+    expect(stage.tank(0)).toMatchObject({ isFused: false, health: FULL_TANK_HEALTH });
+  });
+});
+
 /** A pilot of the Allies in the air, and someone of the Axis on the ground. */
 function withPilot(enemyFeet: Position = [20, 14, 20]): { stage: Stage; pilot: Fighter; enemy: Fighter } {
   const stage = new Stage();
@@ -258,7 +330,8 @@ describe("planes in a battle", () => {
     stage.play(60, [pilot, () => ({})]);
     stage.play(10, [pilot, use]);
     expect(pilot.berth).toBeNull();
-    expect(pilot.pose.isParachuting).toBe(true);
+    // It opens by itself on the way down.
+    expect(pilot.soldier.body).toMatchObject({ hasParachute: true, isParachuting: false });
     stage.play(60 * 12, [pilot, () => ({})]);
     expect(pilot.soldier.body).toMatchObject({ isGrounded: true, isParachuting: false });
     expect(pilot.health).toBe(100);
@@ -292,27 +365,108 @@ describe("planes in a battle", () => {
     expect(stage.kills.every(({ killerId, means }) => killerId === pilot.id && means === KillMeans.blast)).toBe(true);
   });
 
+  it("take a tank with them when they are flown into it", () => {
+    const { stage, pilot } = withPilot();
+    // Every second one joins the Axis.
+    stage.join([20, 14, 40]);
+    const driver = stage.join(beside(axisTank));
+    stage.play(10, [driver, use]);
+    const target = [axisTank[0], axisTank[1] + 1, axisTank[2]] as const;
+    const aimAtTank = () => {
+      const [x, y, z] = stage.plane(0)?.place ?? target;
+      const [across, along] = [x - target[0], z - target[2]];
+      return { yaw: Math.atan2(across, along), pitch: Math.atan2(target[1] - y, Math.hypot(across, along)) };
+    };
+    stage.play(60 * 5, [pilot, aimAtTank]);
+    expect(stage.bursts).toMatchObject([{ shooterId: pilot.id, weapon: Weapon.ram }]);
+    expect(stage.tank(axisTankId).health).toBe(0);
+    expect(stage.kills).toContainEqual({ killerId: pilot.id, victimId: driver.id, means: KillMeans.blast });
+    expect(pilot.isAlive).toBe(false);
+    expect(stage.plane(0)).toBeNull();
+  });
+
+  it("bring each other down when they collide", () => {
+    const stage = new Stage();
+    const [ally, enemy] = [stage.join(beside(alliedPlane)), stage.join(beside(axisPlane))];
+    stage.play(10, [ally, use], [enemy, use]);
+    const towards = (own: number, other: number) => () => {
+      const [from, to] = [stage.plane(own)?.place ?? [0, 0, 0], stage.plane(other)?.place ?? [0, 0, 0]];
+      const [across, along] = [from[0] - to[0], from[2] - to[2]];
+      return { yaw: Math.atan2(across, along), pitch: Math.atan2(to[1] - from[1], Math.hypot(across, along)) };
+    };
+    stage.play(60 * 4, [ally, towards(0, axisPlaneId)], [enemy, towards(axisPlaneId, 0)]);
+    expect([ally, enemy].map(({ isAlive }) => isAlive)).toEqual([false, false]);
+    expect([0, axisPlaneId].map((id) => stage.plane(id))).toEqual([null, null]);
+  });
+
+  it("run out of fuel, unless they come home for more", () => {
+    const { stage, pilot } = withPilot();
+    const { flightTicks } = PLANE_TRAITS[PlaneKind.fighter];
+    const fuel = (): number => {
+      const { ride } = stage.battle.actorOf(pilot);
+      return ride?.seat === Seat.pilot ? ride.plane.fuel : 0;
+    };
+    stage.play(600, [pilot, () => ({})]);
+    expect(fuel()).toBeGreaterThan(flightTicks - 620);
+    expect(fuel()).toBeLessThan(flightTicks - 300);
+    // Around and low over the field where it stood.
+    const homeward = () => {
+      const [x, y, z] = stage.plane(0)?.place ?? alliedPlane;
+      const [across, along] = [x - alliedPlane[0], z - alliedPlane[2]];
+      return { yaw: Math.atan2(across, along), pitch: Math.min(0.3, (alliedPlane[1] + 22 - y) / 60) };
+    };
+    let most = 0;
+    for (let tick = 0; tick < 60 * 25; tick += 1) {
+      stage.play(1, [pilot, homeward]);
+      most = tick > 600 ? Math.max(most, fuel()) : most;
+    }
+    expect(most).toBeGreaterThan(flightTicks - 60);
+  });
+
   it("are shot down from a flak gun together with their pilot", () => {
     const stage = new Stage();
     const gunner = stage.join([alliedFlak[0], alliedFlak[1], alliedFlak[2] + 1.2]);
     const pilot = stage.join(beside(axisPlane));
     stage.play(10, [gunner, use]);
-    expect(gunner.berth).toEqual({ flakId: 0, seat: Seat.flak });
+    expect(gunner.berth).toEqual({ gunId: 0, seat: Seat.gun });
     stage.play(10, [pilot, use]);
     // The plane comes straight at the gun, whose gunner keeps it in their sight.
     const aimAtPlane = () => {
-      const [x, y, z] = stage.plane(1)?.place ?? [0, 0, 0];
+      const [x, y, z] = stage.plane(axisPlaneId)?.place ?? [0, 0, 0];
       const [across, along] = [x - alliedFlak[0], z - alliedFlak[2]];
       const pitch = Math.atan2(y - alliedFlak[1] - 1.6, Math.hypot(across, along));
       return { yaw: Math.atan2(-across, -along), pitch, aim: true, fire: true };
     };
     const homeward = () => ({
-      yaw: Math.atan2((stage.plane(1)?.place[0] ?? 0) - alliedFlak[0], (stage.plane(1)?.place[2] ?? 0) - alliedFlak[2]),
+      yaw: Math.atan2(
+        (stage.plane(axisPlaneId)?.place[0] ?? 0) - alliedFlak[0],
+        (stage.plane(axisPlaneId)?.place[2] ?? 0) - alliedFlak[2],
+      ),
     });
     stage.play(60 * 6, [gunner, aimAtPlane], [pilot, homeward]);
-    expect(stage.wrecks).toEqual([{ killerId: gunner.id, kind: VehicleKind.plane, vehicleId: 1 }]);
+    expect(stage.wrecks).toEqual([{ killerId: gunner.id, vehicleId: axisPlaneId, vehicle: MESSERSCHMITT }]);
     expect(stage.kills).toEqual([{ killerId: gunner.id, victimId: pilot.id, means: KillMeans.downed }]);
     expect(stage.hits.length).toBeGreaterThan(5);
+  });
+});
+
+describe("a machine-gun nest", () => {
+  it("serves whoever steps up to it, but only against what is in front", () => {
+    const sites = villageGuns(world);
+    const nest = siteOf(sites, { kind: GunKind.machineGun, team: Team.axis });
+    const [x, y, z] = nest.place;
+    const stage = new Stage();
+    const { behind, arc } = GUN_TRAITS[GunKind.machineGun];
+    const gunner = stage.join([x + Math.sin(nest.yaw) * behind, y, z + Math.cos(nest.yaw) * behind]);
+    const inFront = stage.join([x - Math.sin(nest.yaw) * 30, y, z - Math.cos(nest.yaw) * 30]);
+    stage.play(10, [gunner, use]);
+    expect(gunner.berth).toEqual({ gunId: nest.id, seat: Seat.gun });
+    // Whatever they look at, the gun does not turn round to it.
+    stage.play(60, [gunner, () => ({ yaw: nest.yaw + Math.PI, pitch: -0.03, fire: true })]);
+    expect(stage.kills).toEqual([]);
+    expect(arc).toBeLessThan(1);
+    stage.play(120, [gunner, () => ({ yaw: nest.yaw, pitch: -0.02, aim: true, fire: true })]);
+    expect(stage.kills).toMatchObject([{ killerId: gunner.id, victimId: inFront.id }]);
   });
 });
 
@@ -347,10 +501,10 @@ describe("grenades in a battle", () => {
 /** An axis tank with someone in it, and an ally who has destroyed it. */
 function withWreck(): Stage {
   const stage = new Stage();
-  const hunter = stage.join([axisTank[0], axisTank[1], axisTank[2] - 20]);
+  const hunter = stage.join(southOf(axisTank));
   const driver = stage.join(beside(axisTank));
   stage.play(10, [driver, use]);
-  const look = { yaw: Math.PI, pitch: -0.01, aim: true, slot: Slot.second };
+  const look = { yaw: 0, pitch: -0.05, aim: true, slot: Slot.second };
   stage.play(500, [hunter, (tick) => ({ ...look, fire: tick % 20 === 0 })]);
   expect(stage.wrecks).toHaveLength(1);
   return stage;
@@ -458,7 +612,7 @@ describe("the score of a battle", () => {
     stage.battle.restart();
     expect(stage.battle.standings).toMatchObject({ points: { [Team.allies]: 0 }, endsAt: 510 + MATCH_TICKS });
     expect(world.changedChunks).toEqual([]);
-    expect(stage.tank(2)).toMatchObject({ health: FULL_TANK_HEALTH, driverId: null, place: axisTank });
+    expect(stage.tank(axisTankId)).toMatchObject({ health: FULL_TANK_HEALTH, driverId: null, place: axisTank });
     expect(stage.battle.fighters.every(({ isAlive, berth }) => isAlive && berth === null)).toBe(true);
   });
 
@@ -521,9 +675,9 @@ describe("a soldier in a battle", () => {
     for (const hasFriendlyFire of [false, true]) {
       const stage = new Stage();
       stage.battle.hasFriendlyFire = hasFriendlyFire;
-      const shooter = stage.join([100, 14, 100], Kit.boltRifleman);
-      stage.join([100, 14, 140]);
-      const friend = stage.join([110, 14, 100]);
+      const shooter = stage.join([60, 14, 60], Kit.boltRifleman);
+      stage.join([60, 14, 200]);
+      const friend = stage.join([70, 14, 60]);
       stage.play(20, [shooter, () => ({ aim: true, pitch: -0.03 })], [friend, () => ({})]);
       stage.play(20, [shooter, (tick) => ({ aim: true, pitch: -0.03, fire: tick === 0 })], [friend, () => ({})]);
       expect(friend.isAlive).toBe(!hasFriendlyFire);

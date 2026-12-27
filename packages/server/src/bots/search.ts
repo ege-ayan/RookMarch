@@ -1,4 +1,5 @@
-import { CELL_COUNT, JUMP_COST, NEIGHBOURS, type WalkGrid } from "./walk-grid.ts";
+import type { Ground } from "./ground.ts";
+import { CELL_COUNT, JUMP_COST, NEIGHBOURS } from "./walk-grid.ts";
 
 /** The distance of a cell from which no way leads to the goal. */
 export const UNREACHABLE = 0xffff;
@@ -7,7 +8,7 @@ export const UNREACHABLE = 0xffff;
 export class Search {
   /** By cells. Complete once `advance` has said so. */
   readonly distances = new Uint16Array(CELL_COUNT).fill(UNREACHABLE);
-  readonly #grid: WalkGrid;
+  readonly #grid: Ground;
   /**
    * The cells to go on from, by their distance. No step costs more than a jump, so they are never
    * further apart than that and a few lists can take turns.
@@ -16,7 +17,7 @@ export class Search {
   #distance = 0;
   #left = 1;
 
-  constructor(grid: WalkGrid, goal: number) {
+  constructor(grid: Ground, goal: number) {
     this.#grid = grid;
     this.distances[goal] = 0;
     this.#waiting[0]?.push(goal);

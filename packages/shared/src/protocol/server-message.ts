@@ -4,7 +4,10 @@ import type { Position } from "../movement/collision.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
+import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { VehicleKind } from "../vehicles/seats.ts";
+import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
+import { planeModel, tankModel, type VehicleModel } from "../vehicles/vehicle-model.ts";
 import type { Block } from "../world/voxel-world.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
@@ -87,7 +90,7 @@ export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 export type KillNews = { killerId: number; victimId: number; means: KillMeans };
 
 /** A tank or an aircraft has been destroyed. */
-export type WreckNews = { killerId: number; kind: VehicleKind; vehicleId: number };
+export type WreckNews = { killerId: number; vehicleId: number; vehicle: VehicleModel };
 
 /**
  * A rocket, shell, bomb or grenade has burst. Every world breaks by this alone, so it is worked out from
@@ -221,8 +224,9 @@ export function encodeKill({ killerId, victimId, means }: KillNews): Uint8Array<
   return new ByteWriter(4).uint8(ServerMessageType.kill).uint8(killerId).uint8(victimId).uint8(means).finish();
 }
 
-export function encodeWreck({ killerId, kind, vehicleId }: WreckNews): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(4).uint8(ServerMessageType.wreck).uint8(killerId).uint8(kind).uint8(vehicleId).finish();
+export function encodeWreck({ killerId, vehicleId, vehicle }: WreckNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(6).uint8(ServerMessageType.wreck).uint8(killerId).uint8(vehicleId);
+  return writer.uint8(vehicle.type).uint8(vehicle.kind).uint8(vehicle.make).finish();
 }
 
 export function encodeBurst({ tick, shooterId, weapon, place }: BurstNews): Uint8Array<ArrayBuffer> {
@@ -343,12 +347,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         means: readMember(reader, KILL_MEANS),
       };
     case ServerMessageType.wreck:
-      return {
-        type,
-        killerId: reader.uint8(),
-        kind: readMember(reader, VEHICLE_KINDS),
-        vehicleId: reader.uint8(),
-      };
+      return { type, killerId: reader.uint8(), vehicleId: reader.uint8(), vehicle: readModel(reader) };
     case ServerMessageType.burst:
       return {
         type,
@@ -386,4 +385,14 @@ function readStandings(reader: ByteReader): Standings {
       deaths: reader.uint16(),
     })),
   };
+}
+
+function readModel(reader: ByteReader): VehicleModel {
+  const type = readMember(reader, VEHICLE_KINDS);
+  switch (type) {
+    case VehicleKind.tank:
+      return tankModel({ kind: readMember(reader, TANK_KINDS), make: readMember(reader, TEAMS) });
+    case VehicleKind.plane:
+      return planeModel({ kind: readMember(reader, PLANE_KINDS), make: readMember(reader, TEAMS) });
+  }
 }

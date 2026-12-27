@@ -3,12 +3,19 @@ import type { FirearmState } from "@rookmarch/shared/combat/firearm";
 import { gearOf } from "@rookmarch/shared/combat/kits";
 import { heldFirearm, heldWeapon } from "@rookmarch/shared/combat/soldier";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
+import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import type { Actor } from "@rookmarch/shared/vehicles/actor";
+import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
+import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
+import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
+import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
+
+import { vehicleName } from "./vehicle-names.ts";
 
 /** A weapon of the player and what is left in it. */
 export type HudWeapon = {
@@ -28,15 +35,30 @@ export type HudGear = {
   sandbags: number | null;
 };
 
+/** What a pilot has to do something about, as the HUD words it. */
+export const Alarm = { lowFuel: 0, noFuel: 1, turningBack: 2, pullUp: 3 } as const;
+export type Alarm = (typeof Alarm)[keyof typeof Alarm];
+
+/** The vehicle that the player sits in. */
+export type HudVehicle = {
+  seat: Seat;
+  /** Null for what does not break. */
+  condition: { name: string; health: number; full: number } | null;
+  /** Somebody else sits in it, too. */
+  hasCompany: boolean;
+};
+
 /** What a pilot must know of their flight. */
 export type HudFlight = {
   /** Kilometres per hour. */
   speed: number;
   /** Metres above the lowest ground. */
   altitude: number;
-  bombs: HudWeapon;
-  /** The aircraft has left the battle and turns around by itself. */
-  isTurningBack: boolean;
+  /** Seconds that the engine still runs. */
+  fuel: number;
+  /** Null for an aircraft that carries none. */
+  bombs: HudWeapon | null;
+  alarm: Alarm | null;
   /** Beyond the map nobody could land. */
   canBailOut: boolean;
 };
@@ -54,12 +76,12 @@ export type HudState = {
   mustCrouch: boolean;
   /** Null in a vehicle. */
   gear: HudGear | null;
-  /** Null on foot. `health` is null for what does not break. */
-  vehicle: { seat: Seat; health: number | null; hasCompany: boolean } | null;
+  /** Null on foot. */
+  vehicle: HudVehicle | null;
   /** Null while the player does not fly. */
   flight: HudFlight | null;
-  /** The seat that the player could take now. */
-  seatInReach: Seat | null;
+  /** What the key for it does with the seat that the player could take now. */
+  boarding: string | null;
   /** Seconds until the player is back in the match, null while they live. */
   respawnSeconds: number | null;
   /** Seconds until the match ends, or the next one begins. */
@@ -71,6 +93,8 @@ export type HudState = {
 /** Numbers that change all the time are shown in such steps, or nobody could read them. */
 const STEP = { speed: 5, altitude: 5 } as const;
 const KILOMETRES_PER_HOUR = 3.6;
+/** With less fuel than for so many seconds it is time to go home. */
+const LOW_FUEL_SECONDS = 25;
 /** Where the ground of the village lies, in metres. */
 const GROUND_METRES = 14;
 
@@ -81,13 +105,13 @@ export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: Fir
   }
   switch (ride.seat) {
     case Seat.driver:
-      return { weapon: Weapon.cannon, state: ride.tank.gun };
+      return { weapon: TANK_TRAITS[ride.tank.kind].gun, state: ride.tank.gun };
     case Seat.gunner:
       return { weapon: Weapon.machineGun, state: ride.machineGun };
     case Seat.pilot:
-      return { weapon: Weapon.wingGuns, state: ride.plane.guns };
-    case Seat.flak:
-      return { weapon: Weapon.flak, state: ride.gun };
+      return { weapon: PLANE_TRAITS[ride.plane.kind].guns, state: ride.plane.guns };
+    case Seat.gun:
+      return { weapon: GUN_TRAITS[ride.kind].weapon, state: ride.gun };
   }
 }
 
@@ -106,12 +130,48 @@ export function hudGear({ soldier: { arms }, ride }: Actor, sandbags: number): H
     : null;
 }
 
-export function hudFlight({ place, speed, bombs }: PlaneState): HudFlight {
+export function hudVehicle(ride: Ride, { tanks, planes }: VehiclePoses): HudVehicle {
+  const { seat } = ride;
+  switch (seat) {
+    case Seat.driver:
+    case Seat.gunner: {
+      const tank = tanks.find(({ id }) => id === ride.tankId);
+      if (tank === undefined) {
+        return { seat, condition: null, hasCompany: false };
+      }
+      const { health } = TANK_TRAITS[tank.kind];
+      const companion = seat === Seat.driver ? tank.gunnerId : tank.driverId;
+      const condition = { name: vehicleName(tankModel(tank)), health: tank.health, full: health };
+      return { seat, condition, hasCompany: companion !== null };
+    }
+    case Seat.pilot: {
+      const plane = planes.find(({ id }) => id === ride.planeId);
+      const { health: full } = PLANE_TRAITS[ride.plane.kind];
+      const condition =
+        plane === undefined ? null : { name: vehicleName(planeModel(plane)), health: plane.health, full };
+      return { seat, condition, hasCompany: false };
+    }
+    case Seat.gun:
+      return { seat, condition: null, hasCompany: false };
+  }
+}
+
+/** `isDiving` is whether the aircraft would soon hit something if it went on like this. */
+export function hudFlight({ kind, place, speed, bombs, fuel }: PlaneState, isDiving: boolean): HudFlight {
+  const { bombs: weapon } = PLANE_TRAITS[kind];
+  const seconds = Math.ceil(fuel / TICKS_PER_SECOND);
+  const alarms = [
+    { alarm: Alarm.pullUp, isDue: isDiving },
+    { alarm: Alarm.turningBack, isDue: isBeyondBorder(place) },
+    { alarm: Alarm.noFuel, isDue: seconds === 0 },
+    { alarm: Alarm.lowFuel, isDue: seconds < LOW_FUEL_SECONDS },
+  ];
   return {
+    fuel: seconds,
     speed: inSteps(speed * KILOMETRES_PER_HOUR, STEP.speed),
     altitude: inSteps(place[1] - GROUND_METRES, STEP.altitude),
-    bombs: hudWeapon({ weapon: Weapon.bomb, state: bombs }),
-    isTurningBack: isBeyondBorder(place),
+    bombs: weapon === null ? null : hudWeapon({ weapon, state: bombs }),
+    alarm: alarms.find(({ isDue }) => isDue)?.alarm ?? null,
     canBailOut: isOverGround(place),
   };
 }

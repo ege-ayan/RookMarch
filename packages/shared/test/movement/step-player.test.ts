@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { idle } from "#/combat/soldier.ts";
 import { type PlayerInput, type PlayerState, standingAt } from "#/movement/player.ts";
-import { stepPlayer } from "#/movement/step-player.ts";
+import { PARACHUTE_OPENS_AT, stepPlayer } from "#/movement/step-player.ts";
 import { Material } from "#/world/material.ts";
 import { type BlockBox, VoxelWorld } from "#/world/voxel-world.ts";
 
@@ -138,5 +138,31 @@ describe("crouching", () => {
     const inside = run(tunnel, { ...walk, crouch: true }, 2);
     expect(run(tunnel, still, 1, inside).isCrouched).toBe(true);
     expect(run(tunnel, walk, 5, inside)).toMatchObject({ isCrouched: false, isGrounded: true });
+  });
+});
+
+describe("a parachute", () => {
+  const jumper: PlayerState = { ...standingAt([20, FLOOR + 80, 20]), hasParachute: true };
+
+  /** How high above the floor it opens. */
+  function openedAt(inputAt: (tick: number) => PlayerInput): number {
+    let state = jumper;
+    for (let tick = 0; tick < 600 && !state.isParachuting; tick += 1) {
+      state = stepPlayer(floorWith(), state, inputAt(tick));
+    }
+    return state.feet[1] - FLOOR;
+  }
+
+  it("opens when it is asked to, or by itself just in time for a soft landing", () => {
+    expect(openedAt((tick) => ({ ...still, jump: tick === 30 }))).toBeGreaterThan(70);
+    expect(openedAt(() => still)).toBeCloseTo(PARACHUTE_OPENS_AT, -1);
+    let fastest = 0;
+    let state = jumper;
+    for (let tick = 0; tick < 1200 && !state.isGrounded; tick += 1) {
+      state = stepPlayer(floorWith(), state, still);
+      fastest = state.feet[1] - FLOOR < 5 ? Math.min(fastest, state.velocity[1]) : fastest;
+    }
+    expect(state).toMatchObject({ isGrounded: true, isParachuting: false, hasParachute: false });
+    expect(fastest).toBeGreaterThan(-6);
   });
 });

@@ -3,17 +3,20 @@ import { KITS } from "../combat/kits.ts";
 import type { Soldier } from "../combat/soldier.ts";
 import { TEAMS } from "../team.ts";
 import type { Actor, Ride } from "../vehicles/actor.ts";
+import { GUN_KINDS } from "../vehicles/fixed-gun.ts";
 import type { PlaneState } from "../vehicles/plane.ts";
+import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { type Berth, Seat } from "../vehicles/seats.ts";
 import type { TankState } from "../vehicles/tank.ts";
+import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 97;
+export const MOST_ACTOR_BYTES = 98;
 
-const Flag = { grounded: 1, crouched: 2, alive: 4, second: 8, parachuting: 16 } as const;
+const Flag = { grounded: 1, crouched: 2, alive: 4, second: 8, parachuting: 16, parachute: 32 } as const;
 const ON_FOOT = 0xff;
 /** Stands for a weapon that can always be loaded again. */
 const ENDLESS = 0xff;
@@ -36,7 +39,8 @@ export function writeActor(writer: ByteWriter, { soldier, ride }: Actor): void {
     case Seat.pilot:
       writePlane(writer, ride.plane);
       break;
-    case Seat.flak:
+    case Seat.gun:
+      writer.uint8(ride.kind).float32(ride.yaw);
       writeExact(writer, ride.place);
       writeFirearm(writer, ride.gun);
       break;
@@ -50,8 +54,8 @@ function vehicleIdOf(berth: Berth): number {
       return berth.tankId;
     case Seat.pilot:
       return berth.planeId;
-    case Seat.flak:
-      return berth.flakId;
+    case Seat.gun:
+      return berth.gunId;
   }
 }
 
@@ -70,8 +74,15 @@ function readRide(reader: ByteReader): Ride | null {
       return { seat, tankId: reader.uint8(), machineGun: readFirearm(reader) };
     case Seat.pilot:
       return { seat, planeId: reader.uint8(), plane: readPlane(reader) };
-    case Seat.flak:
-      return { seat, flakId: reader.uint8(), place: readExact(reader), gun: readFirearm(reader) };
+    case Seat.gun:
+      return {
+        seat,
+        gunId: reader.uint8(),
+        kind: readMember(reader, GUN_KINDS),
+        yaw: reader.float32(),
+        place: readExact(reader),
+        gun: readFirearm(reader),
+      };
     default:
       throw new MalformedPacketError(`No vehicle has a seat ${seat}.`);
   }
@@ -86,7 +97,8 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): voi
         (body.isCrouched ? Flag.crouched : 0) |
         (isAlive ? Flag.alive : 0) |
         (arms.holdsSecond ? Flag.second : 0) |
-        (body.isParachuting ? Flag.parachuting : 0),
+        (body.isParachuting ? Flag.parachuting : 0) |
+        (body.hasParachute ? Flag.parachute : 0),
     )
     .uint8(arms.outfit.team)
     .uint8(arms.outfit.kit)
@@ -110,6 +122,7 @@ function readSoldier(reader: ByteReader): Soldier {
       isGrounded: isSet(Flag.grounded),
       isCrouched: isSet(Flag.crouched),
       isParachuting: isSet(Flag.parachuting),
+      hasParachute: isSet(Flag.parachute),
     },
     arms: {
       holdsSecond: isSet(Flag.second),
@@ -127,6 +140,7 @@ function readSoldier(reader: ByteReader): Soldier {
 }
 
 function writeTank(writer: ByteWriter, tank: TankState): void {
+  writer.uint8(tank.kind);
   writeExact(writer, tank.place);
   for (const value of [tank.yaw, tank.pitch, tank.roll, tank.speed, tank.turn, tank.fall]) {
     writer.float32(value);
@@ -140,6 +154,7 @@ function writeTank(writer: ByteWriter, tank: TankState): void {
 
 function readTank(reader: ByteReader): TankState {
   return {
+    kind: readMember(reader, TANK_KINDS),
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),
@@ -155,6 +170,7 @@ function readTank(reader: ByteReader): TankState {
 }
 
 function writePlane(writer: ByteWriter, plane: PlaneState): void {
+  writer.uint8(plane.kind).uint16(plane.fuel);
   writeExact(writer, plane.place);
   for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb]) {
     writer.float32(value);
@@ -165,6 +181,8 @@ function writePlane(writer: ByteWriter, plane: PlaneState): void {
 
 function readPlane(reader: ByteReader): PlaneState {
   return {
+    kind: readMember(reader, PLANE_KINDS),
+    fuel: reader.uint16(),
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),

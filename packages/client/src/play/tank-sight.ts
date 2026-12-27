@@ -1,9 +1,10 @@
+import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { flown } from "@rookmarch/shared/combat/bullet";
-import { CANNON } from "@rookmarch/shared/combat/mounted-arms";
 import { eyesOf } from "@rookmarch/shared/combat/soldier";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
 import { gunMount, gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 import { firedShell } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -55,13 +56,14 @@ export function aimFrom(
   const [x, y, z] = firstMet(world, scenery, driverId, { from: start, to: end })?.place ?? end;
   const way: Position = [x - mount[0], y - mount[1], z - mount[2]];
   const aim = lookAlong(way);
-  return { yaw: aim.yaw, pitch: aim.pitch + (Math.hypot(...way) * GRAVITY) / (2 * CANNON.muzzleSpeed ** 2) };
+  const { muzzleSpeed } = ARSENAL[TANK_TRAITS[tank.kind].gun];
+  return { yaw: aim.yaw, pitch: aim.pitch + (Math.hypot(...way) * GRAVITY) / (2 * muzzleSpeed ** 2) };
 }
 
 /** Where a shell would strike if the gun fired now. */
 export function gunMark(world: VoxelWorld, scenery: Scenery, driverId: number, tank: TankPose): Position {
   let shell = firedShell(tank);
-  for (let tick = 0; tick < CANNON.lifetimeTicks; tick += 1) {
+  for (let tick = 0; tick < ARSENAL[shell.weapon].lifetimeTicks; tick += 1) {
     const next = flown(shell);
     const met = firstMet(world, scenery, driverId, { from: shell.position, to: next.position });
     if (met !== null) {

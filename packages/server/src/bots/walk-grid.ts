@@ -14,9 +14,9 @@ export const CELL_COUNT = COLUMNS * ROWS;
 const HEADROOM = 4;
 /** More room than this makes no difference to anyone. */
 const MOST_ROOM = 16;
-/** Blocks that are walked up, jumped up, and jumped down. */
+/** Blocks that are walked up, vaulted, and jumped down. */
 const STEP = 1;
-const JUMP = 2;
+const JUMP = 3;
 const DROP = 6;
 
 /** A jump costs as much as this many steps. */

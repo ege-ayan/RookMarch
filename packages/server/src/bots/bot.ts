@@ -10,7 +10,7 @@ import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
-import { Seat } from "@rookmarch/shared/vehicles/seats";
+import { type Berth, isSameBerth, Seat } from "@rookmarch/shared/vehicles/seats";
 
 import type { Fighter } from "../match/fighter.ts";
 import { Aim, type Look, lookToHit, type Random } from "./aim.ts";
@@ -18,6 +18,7 @@ import { Attention, middleOf, type Target } from "./attention.ts";
 import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
 import { chestOf, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
+import { TankDuty } from "./tank-duty.ts";
 import { Trigger } from "./trigger.ts";
 import { keysTowards, Walker } from "./walker.ts";
 
@@ -40,6 +41,8 @@ const SIGHTS_METRES = 12;
 const MISS_METRES = 0.55;
 /** Nobody waits for a better aim than this, in radians. */
 const GOOD_ENOUGH = 0.02;
+/** Nobody aims a rocket at a tank with an enemy as near as this, in metres. */
+const ROCKET_METRES = 25;
 /** A rocket is worth it within this many radians. */
 const ROCKET_RADIANS = 0.03;
 
@@ -71,11 +74,17 @@ const THERE_METRES = 0.8;
 /** How long a bot goes after someone who got out of sight. */
 const PURSUIT_TICKS = TICKS_PER_SECOND * 5;
 
+/** On the way to a gun or a tank only enemies as near as this count. */
+const POSTING_METRES = 30;
+
 /** Out of sight of `threat` at `place`, until a tick. */
 type Hiding = { place: Position; threat: Position; until: number };
 
 /** Something that is to land at a place, planned at the tick `since`. */
 type Throw = { weapon: ThrownWeapon; place: Position; since: number };
+
+/** A seat to take, and the goal of the ways that lead there. */
+export type Post = { goal: number; berth: Berth };
 
 /** Keys that a plan presses. The rest stay up. */
 type Keys = Partial<Omit<PlayerInput, "yaw" | "pitch">>;
@@ -84,14 +93,15 @@ type Keys = Partial<Omit<PlayerInput, "yaw" | "pitch">>;
 export class Bot {
   readonly name: string;
   readonly fighter: Fighter;
-  /** The flak gun it has been sent to. */
-  post: number | null = null;
+  /** The vehicle or gun that it has been sent to. */
+  post: Post | null = null;
   readonly #random: Random;
   readonly #aim: Aim;
   readonly #attention: Attention;
   readonly #trigger: Trigger;
   readonly #walker = new Walker();
   #flak = new FlakDuty();
+  #driving: TankDuty | null = null;
   /** How long it takes to shoot at someone who comes into sight. */
   readonly #reactionTicks: number;
   #goal: number | null = null;
@@ -119,10 +129,16 @@ export class Bot {
     this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
   }
 
-  /** Whether it could man a gun: it is on foot and has nobody to fight. */
+  /** Whether it could man something: it is on foot, and nobody is near whom it has to fight. */
   get isFree(): boolean {
     const { isAlive, berth } = this.fighter;
-    return isAlive && berth === null && this.post === null && this.#attention.target === null;
+    return isAlive && berth === null && this.post === null && !this.#isPressed(POSTING_METRES);
+  }
+
+  /** Whether an enemy in sight is nearer than that. */
+  #isPressed(metres: number): boolean {
+    const { target } = this.#attention;
+    return target?.isVisible === true && metresBetween(this.fighter.soldier.body.feet, target.person.feet) < metres;
   }
 
   /** It hears a shot or a hit from there. */
@@ -154,15 +170,21 @@ export class Bot {
   }
 
   #serve(scene: Scene): Keys {
-    const { berth, soldier, team } = this.fighter;
-    if (berth?.seat !== Seat.flak) {
+    const { id, berth, soldier, team } = this.fighter;
+    this.post = null;
+    if (berth?.seat === Seat.driver) {
+      const tank = scene.vehicles.tanks.find((pose) => pose.id === berth.tankId);
+      this.#driving ??= new TankDuty(this.#random);
+      return tank === undefined ? {} : this.#driving.serve(scene, { id, team }, tank, this.#aim);
+    }
+    if (berth?.seat !== Seat.gun) {
       return { use: scene.tick % 10 === 0 };
     }
-    this.post = null;
     return this.#flak.serve(scene, team, eyesOf(soldier.body), this.#aim);
   }
 
   #act(scene: Scene): Keys {
+    this.#driving = null;
     const { id, soldier } = this.fighter;
     const eyes = eyesOf(soldier.body);
     const before = this.#attention.target;
@@ -182,10 +204,12 @@ export class Bot {
     }
     const { target, tank } = this.#attention;
     const launcher = this.#launcher;
-    if (tank !== null && launcher !== null && this.#prefersTank(target, eyes)) {
+    // A rocket is for tanks, unless someone stands right in front.
+    if (tank !== null && launcher !== null && !this.#isPressed(ROCKET_METRES)) {
       return this.#hunt(launcher, tank, eyes, scene);
     }
-    return target?.isVisible === true ? this.#fight(target, eyes, scene) : this.#advance(scene, eyes);
+    const mustFight = target?.isVisible === true && (this.post === null || this.#isPressed(POSTING_METRES));
+    return mustFight ? this.#fight(target, eyes, scene) : this.#advance(scene, eyes);
   }
 
   /** What it can shoot at tanks with, null without any rockets. */
@@ -194,12 +218,6 @@ export class Bot {
     const weapon = gearOf(outfit).second;
     const hasRocket = second.rounds > 0 || second.reloadTicks > 0;
     return weapon !== null && ARSENAL[weapon].blast !== null && hasRocket ? weapon : null;
-  }
-
-  /** A rocket is for tanks, unless someone stands right in front. */
-  #prefersTank(target: Target | null, eyes: Position): boolean {
-    const isPressed = target?.isVisible === true && metresBetween(eyes, target.person.feet) < 25;
-    return !isPressed;
   }
 
   #hunt(launcher: Weapon, tank: TankPose, eyes: Position, scene: Scene): Keys {
@@ -368,7 +386,7 @@ export class Bot {
     const { rounds } = heldFirearm(arms);
     const reload = !arms.holdsSecond && rounds < ARSENAL[gearOf(arms.outfit).first].magazine / 2;
     const common: Keys = { slot: Slot.first, reload };
-    if (this.post !== null && seatInReach(team, body.feet, scene.vehicles)?.seat === Seat.flak) {
+    if (this.post !== null && isSameBerth(seatInReach(team, body.feet, scene.vehicles), this.post.berth)) {
       return { ...common, use: scene.tick % 10 === 0 };
     }
     const pursuit = this.#pursue(scene, eyes);
@@ -385,7 +403,7 @@ export class Bot {
 
   #walk(scene: Scene, noise: Position | null, eyes: Position): Keys {
     const { feet } = this.fighter.soldier.body;
-    const goal = this.post ?? this.#currentGoal(scene);
+    const goal = this.post?.goal ?? this.#currentGoal(scene);
     const stride = this.#walker.stride(scene.routes, feet, goal);
     const steps = scene.routes.distance(feet, goal);
     if (this.post === null && steps !== null && steps <= ARRIVAL_STEPS) {

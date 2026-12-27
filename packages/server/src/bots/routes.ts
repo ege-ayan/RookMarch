@@ -2,8 +2,9 @@ import type { FlatPlace } from "@rookmarch/shared/maps/village";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
+import type { Ground } from "./ground.ts";
 import { Search, UNREACHABLE } from "./search.ts";
-import { cellOf, type WalkGrid } from "./walk-grid.ts";
+import { cellOf } from "./walk-grid.ts";
 
 /** Cells looked at in one tick, which takes less than a millisecond. */
 const CELLS_PER_TICK = 10_000;
@@ -23,7 +24,7 @@ export type Leg = { place: Position; needsJump: boolean };
  * it at no cost.
  */
 export class Routes {
-  readonly #grid: WalkGrid;
+  readonly #grid: Ground;
   readonly #goals: readonly number[];
   readonly #fields = new Map<number, Field>();
   readonly #wanted = new Set<number>();
@@ -31,7 +32,7 @@ export class Routes {
   #isSpoilt = false;
   #search: { goal: number; search: Search } | null = null;
 
-  constructor(grid: WalkGrid, goals: readonly FlatPlace[]) {
+  constructor(grid: Ground, goals: readonly FlatPlace[]) {
     this.#grid = grid;
     this.#goals = goals.map(([x, z]) => cellOf([x, 0, z]));
   }

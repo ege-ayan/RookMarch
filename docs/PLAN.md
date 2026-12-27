@@ -56,7 +56,7 @@ The three maps cover every pairing of the three factions. Later candidates: Nort
 - **Ground area:** 256 x 256 m, full voxels, destructible.
 - **Air area:** 290 m around the middle of the map and 130 m high. The land around the ground area is made of columns 4 m wide, drawn as far as the haze lets anyone see, and indestructible. Only aircraft get there: the ground area ends in an invisible wall, and an aircraft that flies too far turns back by itself.
 
-Aircraft fly at 32-72 m/s and turn at about 60°/s, so dogfights fit. An aircraft waits at the base like a tank. Whoever gets in starts in the air above it; v1 has no take-off or landing.
+Aircraft fly at 27-86 m/s and turn at about 60°/s, so dogfights fit. An aircraft waits at the base like a tank. Whoever gets in starts in the air above it; v1 has no take-off or landing.
 
 ### 2.4 Classes
 
@@ -116,30 +116,51 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 
 ### 2.6 Vehicles
 
-| Type | Allies | Axis | Comintern | Per team | Respawn |
-|---|---|---|---|---|---|
-| Medium tank | M4 Sherman | Panzer IV | T-34 | 2 | 90 s |
-| Light vehicle | Willys Jeep | Kübelwagen | GAZ-67 | 2 | 30 s |
-| Fighter | P-51 Mustang | Bf 109 | Yak-9 | 1 | 60 s |
-| Fixed anti-air gun | Bofors 40 mm | Flak 38 | 61-K 37 mm | 2 | Repairable |
+Every kind has a use and a counter.
 
-- **Tank:** seat 1 drives and fires the main gun, seat 2 uses the top machine gun. Playable alone: E gets in and out, 1 and 2 change seats. Only the tank's own team can get in.
+| Kind | Allies | Axis | Health | Good for | Beaten by | Back after |
+|---|---|---|---|---|---|---|
+| Medium tank | Sherman | Panzer IV | 1000 | Everything, best at nothing | Rockets, heavy tanks, bombs | 90 s |
+| Heavy tank | Pershing | Tiger | 1600 | Holding a place against tanks | Rockets from behind, dive bombers | 150 s |
+| Flak tank | Skink | Wirbelwind | 650 | Aircraft and people | Any other tank | 90 s |
+| Fighter | P-51 Mustang | Bf 109 | 400 | Strafing, 2 bombs | Interceptors, flak | 60 s |
+| Interceptor | P-38 Lightning | Fw 190 | 360 | Hunting aircraft: cannons, no bombs | Flak, being outnumbered | 60 s |
+| Dive bomber | SBD Dauntless | Ju 87 Stuka | 520 | One heavy bomb that breaks any tank from above | Interceptors, flak | 60 s |
+
+In the village each team has one of every kind, 2 flak guns and one machine-gun nest. The Comintern gets its own with M11: T-34, IS-2, a ZSU, Yak-9, La-5 and Il-2.
+
+**Tanks**
+- **Seats:** seat 1 drives and fires the main gun, seat 2 uses the machine gun on top. Playable alone: E gets in and out, 1 and 2 change seats.
+- **Whose it is:** a tank at its base belongs to its team. One that was taken out and left belongs to whoever gets in first, enemies too. After 60 seconds alone it goes back to its base.
+- **Blowing it up:** holding E on the way out sets a charge that goes off 5 seconds later.
 - **Driving:** the driver sees the tank from behind and looks through the gun sight with the right mouse button. The turret follows the view at its own pace, and a round mark shows where the shell would land. Tanks climb one block, push through leaves and crush enemies.
-- **Tank against people:** the driver is safe inside, and the whole crew dies when the tank is destroyed. The gunner looks out of the hatch and can be shot, but explosions do not reach them there.
-- **Armour:** 1000 health. A rocket does 350 from the front, 500 from the side and 700 from the rear: 3 hits from the front, 2 from the side or rear. A tank shell does 250, 350 and 500. Bullets do nothing.
+- **Against people:** the driver is safe inside, and the whole crew dies when the tank is destroyed. The gunner looks out of the hatch and can be shot, but explosions do not reach them there.
+- **Armour:** a rocket does 350 from the front, 500 from the side and 700 from the rear, the shell of a medium tank 250, 350 and 500, and that of a heavy one 400, 540 and 800. Bullets do nothing.
+- **Tracers:** every second round of a flak tank is neon green.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
-- **Wrecks:** burn for 20 seconds. The next tank stands at the base 90 seconds after the loss. A tank left alone for 60 seconds goes back there.
+- **Wrecks:** burn for 20 seconds.
+- **The opening:** both teams' tanks roll out together as the match starts. Bots drive all but one, which waits for a person.
+
+**Aircraft**
+- **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
+- **Nothing keeps an aircraft from the ground.** Strafing, diving and ramming are up to the pilot, who is told "Pull up!" when it gets close. A dive gains speed and a climb costs it.
+- **Ramming:** an aircraft that hits something goes off like a bomb. That destroys any tank but a heavy one, and the pilot dies with it.
+- **Collisions:** aircraft that touch each other are both lost.
+- **Fuel:** 130 seconds for a fighter, 220 for an interceptor, 110 for a dive bomber. An aircraft without fuel can only glide.
+- **Service:** flying low over their own base fills the tanks within 4 seconds and mends the aircraft within 12. There is no landing.
+- **Bailing out:** E leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
+- **Shot down:** whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. Small arms do a little and a tank shell destroys it.
+
+**Fixed guns**
+- **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 45.
+- **Machine-gun nest:** rules a street, 54° to each side. It cannot be raised at aircraft.
+- Whoever steps up to one can fire it, whichever side set it up. The gunner stands in the open. The guns themselves cannot be destroyed, so that no team loses its defence against aircraft for good.
+
+**Thrown and carried**
 - **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 2 m and hurts up to 7 m away.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
-- **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
-- **Nobody crashes by mistake:** the aircraft looks ahead and pulls up before the ground, trees and roofs, whatever its pilot asks for. It only goes down when it is shot down or left. Random steering for 40 hours ended in 5 crashes.
-- **Bailing out:** E leaves the aircraft under a parachute, but only over the ground area. The aircraft crashes. The next one stands at the base after 60 seconds.
-- **Aircraft weapons:** four machine guns that fire as one, and 2 bombs with Space that take 20 seconds to reload. A bomb kills people within a few metres, and takes most of a tank's health with a direct hit and up to half of it beside it.
-- **Aircraft health:** 400. A flak shell does 45 and bursts within 1.5 m of its target, a machine gun bullet of a fighter 16. Small arms do a little and a tank shell destroys it. Whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. The pilot dies with it.
-- **Flak guns:** one player, in a pit of sandbags. The gunner stands in the open and can be shot. The gun itself cannot be destroyed until M10 decides who repairs it.
-- **Not handled:** aircraft fly through each other.
 
-After v1: Tiger I, IS-2, M26 Pershing, Ju 87 Stuka, Il-2, P-47, half-tracks, the United Kingdom, Italy and Japan.
+After v1: jeeps, half-tracks, the United Kingdom, Italy and Japan.
 
 ### 2.7 Symbols
 
@@ -255,18 +276,20 @@ The server is the only authority. The client sends nothing but input.
 5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
 6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. If the server itself stalls, the match catches up to 250 ms; what a player sent beyond that is dropped at once, so that nobody stays behind. After 250 ms of silence the body stops.
 
-**Why complete snapshots:** with 24 players who shoot, 4 tanks, 2 aircraft and 4 flak guns, everything together takes about 15 KB/s per player, well below the target. Deltas would add acknowledgements and history for nothing.
+**Why complete snapshots:** with 24 players who shoot, 6 tanks, 6 aircraft and 6 fixed guns, everything together takes about 22 KB/s per player, still below the target. Deltas would add acknowledgements and history for nothing.
 
 **Trying a bad network:** `?lag=150&loss=2` in the address adds 150 ms to the round trip and loses 2% of the packets. `pnpm --filter @rookmarch/tools load-test` fills a room with 24 fake players and checks the limits below and in 4.9.
 
 ### 4.6 Bots
 
-Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry and man the flak guns when enemy aircraft are up. Bots that drive and fly come later.
+Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry, drive tanks and man the fixed guns. They do not fly yet.
 
 - **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has bots; whoever creates a room can leave them out.
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
 - **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding.
+- **Driving:** tanks have a grid of their own, of ground wide and flat enough for them. A driver goes from one post to the next, stops to fire for at most 7 seconds, and backs out of wherever it gets stuck. After five attempts in a row the crew gets out. Flak tanks look for aircraft first and leave other tanks alone.
+- **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up.
 - **Cost:** 22 bots take under 1 ms in 99% of the ticks.
 - **Pace:** a match between bots alone takes about 7 minutes.
 
@@ -364,14 +387,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **A. Movement and feel (M9): done.** The rules are in 2.8.
 
-**B. Vehicles (M10)**
-- Aircraft collide with each other and with the world.
-- Aircraft kinds: interceptor, fighter, dive bomber. Strafing, diving and ramming on purpose: the automatic minimum height goes. A parachute opens by itself at a certain low height.
-- Fuel limits a flight: longest for interceptors, shorter for dive bombers and strafing fighters.
-- Tank kinds: medium, heavy, and an anti-aircraft tank or infantry fighting vehicle. The match opens with a tank brigade.
-- Every second round of the anti-aircraft tank is a neon green tracer.
-- Fixed machine guns at chosen places that cannot be raised far, so that they are no weapon against aircraft. Flak cannons at chosen places, and flak tanks as vehicles on maps with many aircraft.
-- Abandoned enemy tanks and gun positions can be taken over. A crew that gets out can blow up its tank.
+**B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
 - Much larger and much more detailed maps. The world is 256 x 256 m today; its size decides memory, download, bots' routes and server time. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md).

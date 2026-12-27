@@ -1,0 +1,166 @@
+import type { Position } from "@rookmarch/shared/movement/collision";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
+import { Material } from "@rookmarch/shared/world/material";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+
+import type { Ground } from "./ground.ts";
+import { CELL_COUNT, COLUMNS, cellOf, NEIGHBOURS } from "./walk-grid.ts";
+
+/** The cells that a tank covers, whichever way it turns there. */
+const REACH = 2;
+const COVERED = [-2, -1, 0, 1, 2].flatMap((x) =>
+  [-2, -1, 0, 1, 2].filter((z) => Math.hypot(x, z) <= REACH + 0.3).map((z) => ({ x, z })),
+);
+/** Blocks between the highest and the lowest ground under a tank. More is a wall or a ditch. */
+const MOST_UNEVEN = 2;
+/** Blocks that a tank climbs at once. Sandbags are higher. */
+const STEP = 1;
+const BLOCKS_PER_CELL = 2;
+/** The blocks of a cell, and those that it borders on to the east and south. */
+const SURVEYED = [0, 1, 2].flatMap((z) => [0, 1, 2].map((x) => ({ x, z })));
+
+/** What is known of each cell. */
+type Cells = { tops: Uint8Array; lows: Uint8Array; isSteep: Uint8Array; isOpen: Uint8Array };
+
+/** Where tanks can drive: for each square metre whether the ground around it is level and free. They drive through leaves. */
+export class DriveGrid implements Ground {
+  readonly #world: VoxelWorld;
+  /** The height of the highest and the lowest firm block of each cell. */
+  readonly #tops: Uint8Array;
+  readonly #lows: Uint8Array;
+  /** 1 for each cell with a step in it that no tank climbs. */
+  readonly #isSteep: Uint8Array;
+  readonly #isOpen: Uint8Array;
+
+  private constructor(world: VoxelWorld, { tops, lows, isSteep, isOpen }: Cells) {
+    this.#world = world;
+    this.#tops = tops;
+    this.#lows = lows;
+    this.#isSteep = isSteep;
+    this.#isOpen = isOpen;
+  }
+
+  static over(world: VoxelWorld): DriveGrid {
+    const cells = (): Uint8Array => new Uint8Array(CELL_COUNT);
+    const grid = new DriveGrid(world, { tops: cells(), lows: cells(), isSteep: cells(), isOpen: cells() });
+    for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+      grid.#survey(cell);
+    }
+    for (let cell = 0; cell < CELL_COUNT; cell += 1) {
+      grid.#judge(cell);
+    }
+    return grid;
+  }
+
+  /** The same grid over a copy of its world, for next to nothing. */
+  over(copy: VoxelWorld): DriveGrid {
+    return new DriveGrid(copy, {
+      tops: this.#tops.slice(),
+      lows: this.#lows.slice(),
+      isSteep: this.#isSteep.slice(),
+      isOpen: this.#isOpen.slice(),
+    });
+  }
+
+  /** Looks again at the ground around these blocks. */
+  resurvey(blocks: Iterable<readonly [x: number, y: number, z: number]>): void {
+    const cells = new Set<number>();
+    for (const [x, , z] of blocks) {
+      // The cells to the west and north look over their edge.
+      for (const [asideX, asideZ] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ] as const) {
+        cells.add(cellOf([(x - asideX) * BLOCK_METRES, 0, (z - asideZ) * BLOCK_METRES]));
+      }
+    }
+    const around = new Set<number>();
+    for (const cell of cells) {
+      this.#survey(cell);
+      for (const { x, z } of COVERED) {
+        around.add(cell + x + z * COLUMNS);
+      }
+    }
+    for (const cell of around) {
+      this.#judge(cell);
+    }
+  }
+
+  placeOf(cell: number): Position {
+    const x = cell % COLUMNS;
+    return [x + 0.5, (this.#tops[cell] ?? 0) * BLOCK_METRES, (cell - x) / COLUMNS + 0.5];
+  }
+
+  needsJump(): boolean {
+    return false;
+  }
+
+  waysFrom(from: number): number[] {
+    return NEIGHBOURS.map((offset) => from + offset).filter((cell) => this.costOf(from, cell) > 0);
+  }
+
+  costOf(_from: number, to: number): number {
+    return this.#isOpen[to] ?? 0;
+  }
+
+  isStraight(from: Position, [x, , z]: Position): boolean {
+    const [wayX, wayZ] = [x - from[0], z - from[2]];
+    const samples = Math.ceil(Math.hypot(wayX, wayZ) * 2);
+    return Array.from({ length: samples }, (_, sample) => (sample + 1) / samples).every((share) => {
+      return this.#isOpen[cellOf([from[0] + wayX * share, 0, from[2] + wayZ * share])] === 1;
+    });
+  }
+
+  #survey(cell: number): void {
+    const x = (cell % COLUMNS) * BLOCKS_PER_CELL;
+    const z = Math.floor(cell / COLUMNS) * BLOCKS_PER_CELL;
+    const heights = SURVEYED.map((aside) => this.#firmTop(x + aside.x, z + aside.z));
+    const heightAt = (column: number, row: number): number => heights[column + row * 3] ?? 0;
+    const own = [heightAt(0, 0), heightAt(1, 0), heightAt(0, 1), heightAt(1, 1)];
+    this.#tops[cell] = Math.max(...own);
+    this.#lows[cell] = Math.min(...own);
+    const isSteep = [0, 1].some((along) =>
+      [0, 1].some((across) => {
+        const here = heightAt(along, across);
+        return (
+          Math.abs(here - heightAt(along + 1, across)) > STEP || Math.abs(here - heightAt(along, across + 1)) > STEP
+        );
+      }),
+    );
+    this.#isSteep[cell] = isSteep ? 1 : 0;
+  }
+
+  /** Cells at the edge of the map are closed. */
+  #judge(cell: number): void {
+    const [column, row] = [cell % COLUMNS, Math.floor(cell / COLUMNS)];
+    if (cell < 0 || cell >= CELL_COUNT) {
+      return;
+    }
+    let [highest, lowest] = [0, Number.POSITIVE_INFINITY];
+    let isSteep = false;
+    for (const { x, z } of COVERED) {
+      const isInside = column + x >= 0 && column + x < COLUMNS && row + z >= 0 && row + z < CELL_COUNT / COLUMNS;
+      const covered = cell + x + z * COLUMNS;
+      highest = Math.max(highest, isInside ? (this.#tops[covered] ?? 0) : Number.POSITIVE_INFINITY);
+      lowest = Math.min(lowest, this.#lows[covered] ?? 0);
+      isSteep ||= this.#isSteep[covered] === 1;
+    }
+    this.#isOpen[cell] = !isSteep && highest - lowest <= MOST_UNEVEN ? 1 : 0;
+  }
+
+  /** How many blocks high the ground is at a place, or whatever stands on it but leaves. */
+  #firmTop(x: number, z: number): number {
+    let y = this.#world.topAt(x, z);
+    while (y > 0 && this.#isLoose(x, y - 1, z)) {
+      y -= 1;
+    }
+    return y;
+  }
+
+  #isLoose(x: number, y: number, z: number): boolean {
+    const material = this.#world.materialAt(x, y, z);
+    return material === Material.air || material === Material.foliage;
+  }
+}
