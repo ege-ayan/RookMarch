@@ -1,5 +1,5 @@
 import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
-import { gearOf, type Outfit } from "@rookmarch/shared/combat/kits";
+import type { Outfit } from "@rookmarch/shared/combat/kits";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZOMBIE_TRAITS, ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { Team } from "@rookmarch/shared/team";
@@ -19,12 +19,14 @@ import { solidMaterial } from "../scene/solid/solid-material.ts";
 import { TanksView } from "../scene/tanks/tanks-view.ts";
 import { WEAPON_MODELS, WEAPON_VOXEL_METRES } from "../scene/weapons/weapon-models.ts";
 import { ZombiesView } from "../scene/zombies/zombies-view.ts";
+import { mainWeapon } from "./exhibit.ts";
 
 /**
- * What a camera has to keep in the picture: a ball around the middle of an exhibit, in metres. `floor` is
- * the radius of what it stands on, 0 for whatever hangs in the air.
+ * What a camera has to keep in the picture: a ball around the middle of an exhibit, in metres. `height` is how far
+ * up and down in it the exhibit really goes. `floor` is the radius of what it stands on, 0 for whatever hangs in the
+ * air.
  */
-export type Framing = { middle: Position; radius: number; floor: number };
+export type Framing = { middle: Position; radius: number; height: number; floor: number };
 
 /** Puts exhibits of one type on the stage. */
 export type StageHand<Shown> = {
@@ -50,11 +52,11 @@ export function soldierHand(haze: Haze): StageHand<Outfit> {
   return {
     group: view.group,
     show: (outfit, seconds) => {
-      const weapon = gearOf(outfit).first;
+      const weapon = mainWeapon(outfit);
       const flags = { isCrouched: false, isAiming: false, isAlive: true, isParachuting: false, isMarked: false };
       const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, isDown: false, ...flags };
       view.show([{ pose, team: outfit.team, weapon }], seconds);
-      return { middle: [0, 0.98, 0], radius: 1.12, floor: 0.6 };
+      return { middle: [0, 0.98, 0], radius: 1.12, height: 1.12, floor: 0.6 };
     },
     dispose: () => {
       view.dispose();
@@ -78,7 +80,12 @@ export function weaponHand(haze: Haze): StageHand<HandWeapon> {
         return { middle: (least + most) / 2, half: (most - least) / 2 };
       });
       const middle: Position = [x?.middle ?? 0, y?.middle ?? 0, z?.middle ?? 0];
-      return { middle, radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * 1.05, floor: 0 };
+      return {
+        middle,
+        radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * 1.05,
+        height: y?.half ?? 0,
+        floor: 0,
+      };
     },
     dispose: () => {
       shelf.dispose();
@@ -97,7 +104,7 @@ export function tankHand(haze: Haze): StageHand<{ kind: TankKind; make: Team }> 
       const turretYaw = Math.sin(age * 0.5) * 0.5;
       const pose = { ...parked, ...crew, id: 0, make, turretYaw, health: TANK_TRAITS[kind].health };
       view.show([{ pose, gunner: null }], seconds);
-      return { middle: [0, 1.25, -0.4], radius: 3.9, floor: 3.7 };
+      return { middle: [0, 1.25, -0.4], radius: 3.9, height: 3.9, floor: 3.7 };
     },
     dispose: () => {
       view.dispose();
@@ -115,7 +122,7 @@ export function planeHand(haze: Haze): StageHand<{ kind: PlaneKind; make: Team }
       const attitude = { yaw, pitch: Math.sin(age * 0.7) * 0.04, roll: Math.sin(age * 0.45) * 0.12 };
       const crew = { team: make, pilotId: 0, isParked: false };
       view.show([{ id: 0, kind, make, place: HERE, ...attitude, ...crew, health: PLANE_TRAITS[kind].health }], seconds);
-      return { middle: [0, 0.3, 0], radius: 5.6, floor: 0 };
+      return { middle: [0, 0.3, 0], radius: 5.6, height: 1.9, floor: 0 };
     },
     dispose: () => {
       view.dispose();
@@ -131,7 +138,7 @@ export function gunHand(haze: Haze): StageHand<{ kind: GunKind; make: Team }> {
       // Each kind has a number of its own, or it would point where the last one did.
       view.show([{ pose: { id: kind, kind, make, place: HERE, yaw: 0, gunnerId: null }, gunner: null }]);
       const radius = GUN_RADIUS[kind];
-      return { middle: [0, radius * 0.55, 0], radius, floor: radius * 0.9 };
+      return { middle: [0, radius * 0.55, 0], radius, height: radius, floor: radius * 0.9 };
     },
     dispose: () => {
       view.dispose();
@@ -149,7 +156,7 @@ export function zombieHand(haze: Haze): StageHand<ZombieKind> {
       const gait = { action: ZombieAction.walk, age, stride, effort: 0.35, fall: 0, luck: 0.3, isArmoured: true };
       view.show([{ stance: { feet: HERE, yaw: 0, kind, ...gait }, body, hasHelmet: true }], []);
       const height = ZOMBIE_TRAITS[kind].size * SOLDIER_METRES;
-      return { middle: [0, height / 2, 0], radius: height * 0.62, floor: height * 0.4 };
+      return { middle: [0, height / 2, 0], radius: height * 0.62, height: height * 0.62, floor: height * 0.4 };
     },
     dispose: () => {
       view.dispose();

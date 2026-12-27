@@ -1,0 +1,31 @@
+.traits {
+  display: grid;
+  gap: 0.35rem;
+  line-height: 1.1;
+}
+
+.traits div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+}
+
+.traits dt {
+  color: var(--faded);
+}
+
+.traits dd {
+  text-align: right;
+}
+
+.share {
+  grid-column: 1 / -1;
+  height: 8px;
+  background: var(--field);
+}
+
+.share span {
+  display: block;
+  height: 100%;
+  background: var(--signal);
+}

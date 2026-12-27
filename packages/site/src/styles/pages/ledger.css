@@ -1,0 +1,16 @@
+.ledger {
+  display: grid;
+  gap: 1.5rem;
+  padding: 4rem var(--edge) 5rem;
+}
+
+.ledger p {
+  color: var(--faded);
+}
+
+.aside {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 64rem;
+  padding: 1.5rem 0;
+}

@@ -1,0 +1,34 @@
+.battle {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  align-items: end;
+  padding: 5rem var(--edge) 5rem;
+}
+
+.battle > div {
+  display: grid;
+  gap: 1.25rem;
+  align-self: center;
+}
+
+.battle .photo:last-child {
+  grid-column: 1 / -1;
+}
+
+.battle .photo:last-child img {
+  aspect-ratio: 21 / 9;
+  object-fit: cover;
+}
+
+@media (max-width: 60rem) {
+  .battle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 44rem) {
+  .battle .photo:last-child img {
+    aspect-ratio: 16 / 9;
+  }
+}

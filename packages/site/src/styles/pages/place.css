@@ -1,0 +1,32 @@
+.place {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  padding: 2rem var(--edge);
+}
+
+.place img {
+  width: 100%;
+  height: auto;
+  border: 4px solid var(--line);
+}
+
+.place > a:hover img {
+  border-color: var(--signal);
+}
+
+.place > div {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.place h2 a {
+  text-decoration: none;
+}
+
+@media (max-width: 60rem) {
+  .place {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,19 @@
+/* What the studio has photographed, a pixel of the model for a few of the screen. */
+.portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.photo img {
+  width: 100%;
+  height: auto;
+  border: 4px solid var(--line);
+}
+
+.photo figcaption {
+  padding-top: 0.6rem;
+  color: var(--faded);
+  line-height: 1.15;
+}

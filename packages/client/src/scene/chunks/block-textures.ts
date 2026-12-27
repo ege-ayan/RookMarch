@@ -39,6 +39,11 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.ice]: { color: [142, 178, 198], contrast: 16, pattern: cracks },
 };
 
+/** What a block looks like from far away, in shares of 255. */
+export function colorOf(material: Material): Color {
+  return LOOKS[material].color;
+}
+
 /** Other colours for some materials. */
 export type Repaint = ReadonlyMap<Material, Color>;
 

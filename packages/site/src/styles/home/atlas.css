@@ -1,0 +1,57 @@
+.atlas {
+  display: grid;
+  gap: 2rem;
+  padding: 0 var(--edge) 5rem;
+}
+
+/* One wide picture and the others beside each other under it. */
+.atlas > div {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2rem clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.atlas a {
+  display: grid;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.atlas a:first-child {
+  grid-column: 1 / -1;
+}
+
+.atlas img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 4px solid var(--line);
+}
+
+.atlas a:first-child img {
+  aspect-ratio: 21 / 9;
+}
+
+.atlas a:hover img {
+  border-color: var(--signal);
+}
+
+.atlas strong {
+  padding-top: 0.6rem;
+  font-size: 2.25rem;
+}
+
+.atlas span {
+  color: var(--faded);
+}
+
+@media (max-width: 44rem) {
+  .atlas > div {
+    grid-template-columns: 1fr;
+  }
+
+  .atlas a:first-child img {
+    aspect-ratio: 16 / 9;
+  }
+}

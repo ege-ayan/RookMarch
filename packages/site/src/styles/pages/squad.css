@@ -1,0 +1,53 @@
+.squad {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  padding: 2rem var(--edge);
+}
+
+.squad > div {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.squad h2 a {
+  text-decoration: none;
+}
+
+.squad ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.squad li a {
+  display: grid;
+  padding: 1.25rem 0.5rem 0.75rem;
+  color: var(--ink);
+  background: var(--sky);
+  text-align: center;
+  text-decoration: none;
+}
+
+.squad li a:hover {
+  background: var(--paper);
+}
+
+.squad li span {
+  color: var(--ink);
+}
+
+.squad .portrait {
+  height: 15rem;
+}
+
+@media (max-width: 60rem) {
+  .squad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .squad .portrait {
+    height: 11rem;
+  }
+}

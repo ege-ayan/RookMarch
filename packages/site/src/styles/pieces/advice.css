@@ -1,0 +1,19 @@
+.advice {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.advice li {
+  max-width: 40rem;
+  padding-left: 1.75rem;
+  background: linear-gradient(var(--signal), var(--signal)) 0 0.55em / 10px 10px no-repeat;
+}
+
+.terms {
+  display: grid;
+  gap: 1rem;
+}
+
+.terms dt {
+  color: var(--signal);
+}

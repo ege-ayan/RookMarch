@@ -281,10 +281,25 @@ importers:
       '@fontsource/jersey-10':
         specifier: ^6.0.0
         version: 6.0.0
+      '@rookmarch/client':
+        specifier: workspace:*
+        version: link:../client
+      '@rookmarch/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
+      '@playwright/test':
+        specifier: ^1.66.1
+        version: 1.66.1
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
       vite:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2))
       wrangler:
         specifier: ^4.177.0
         version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)))

@@ -1,0 +1,38 @@
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 4px;
+  padding: 0 var(--edge);
+}
+
+.counts a {
+  display: grid;
+  padding: 1rem 1.25rem;
+  background: var(--panel);
+  line-height: 1;
+  text-decoration: none;
+}
+
+.counts a:hover {
+  background: var(--line);
+  color: var(--paper);
+}
+
+.counts strong {
+  font-size: 3.5rem;
+}
+
+@media (max-width: 44rem) {
+  .counts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .counts a {
+    padding: 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  .counts strong {
+    font-size: 2.5rem;
+  }
+}

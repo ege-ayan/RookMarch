@@ -1,0 +1,12 @@
+.moment {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+  padding: 4.5rem var(--edge);
+}
+
+.moment p {
+  max-width: 34rem;
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.05;
+}

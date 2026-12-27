@@ -89,6 +89,15 @@ export class Showcase {
     this.#exhibit = exhibit;
   }
 
+  /** A picture of this as it is seen first, with nothing behind it. */
+  still(exhibit: Exhibit): string {
+    this.#exhibit = exhibit;
+    this.#yaw = firstYaw(exhibit);
+    this.#pitch = PITCH.first;
+    this.#draw(0);
+    return this.#canvas.toDataURL("image/webp", 1);
+  }
+
   dispose(): void {
     cancelAnimationFrame(this.#nextFrame);
     this.#ended.abort();
@@ -115,6 +124,10 @@ export class Showcase {
     if (now - this.#touchedAt > TOUCH_SECONDS * 1000) {
       this.#yaw += TURNING * seconds;
     }
+    this.#draw(seconds);
+  };
+
+  #draw(seconds: number): void {
     for (const hand of this.#hands) {
       hand.hide();
     }
@@ -123,7 +136,7 @@ export class Showcase {
     this.#floor.visible = framing.floor > 0;
     this.#floor.scale.setScalar(Math.max(0.01, framing.floor));
     this.#renderer.render(this.#scene, this.#camera);
-  };
+  }
 
   #pose(exhibit: Exhibit, seconds: number): Framing {
     switch (exhibit.type) {
@@ -143,10 +156,14 @@ export class Showcase {
   }
 
   /** Looks at the middle from as far away as it takes to see all of it. */
-  #look({ middle: [x, y, z], radius }: Framing): void {
+  #look({ middle: [x, y, z], radius, height }: Framing): void {
     const half = (FIELD_OF_VIEW / 2) * (Math.PI / 180);
-    const narrowest = Math.min(half, Math.atan(Math.tan(half) * this.#camera.aspect));
-    const metres = radius / Math.sin(narrowest);
+    const halfAcross = Math.atan(Math.tan(half) * this.#camera.aspect);
+    const ball = radius / Math.sin(half);
+    // Something flat fills the width, until it is looked at from above.
+    const seenHeight = height * Math.cos(this.#pitch) + radius * Math.sin(Math.abs(this.#pitch));
+    const flat = seenHeight / Math.tan(half) + radius * Math.cos(this.#pitch);
+    const metres = Math.max(radius / Math.sin(halfAcross), Math.min(ball, flat));
     const aside = Math.cos(this.#pitch) * metres;
     const eyes: Position = [
       x + Math.sin(this.#yaw) * aside,

@@ -1,0 +1,37 @@
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: center;
+  padding: 1.5rem var(--edge) 0;
+  color: var(--faded);
+}
+
+:is(.filter, .choices) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.shelf {
+  display: grid;
+  gap: 1.75rem;
+  padding: 3.5rem var(--edge) 2rem;
+}
+
+.shelf header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+  align-items: end;
+}
+
+.shelf header p {
+  color: var(--faded);
+}

@@ -1,0 +1,40 @@
+.viewer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(18rem, min(62svh, 80vw), 40rem);
+  background: var(--sky);
+}
+
+.dark .stage {
+  background: #55604f;
+}
+
+.stage .portrait {
+  width: 78%;
+  height: 78%;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.stage canvas:active {
+  cursor: grabbing;
+}
+
+.hint {
+  color: var(--faded);
+}

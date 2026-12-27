@@ -1,0 +1,24 @@
+.kitbags {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 2rem clamp(1.5rem, 4vw, 4rem);
+}
+
+.kitbags li {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  border-bottom: 3px solid var(--line);
+}
+
+.kitbags li:not(:has(img)) {
+  grid-template-columns: 1fr;
+}
+
+.kitbags .portrait {
+  height: 4rem;
+  padding: 0.5rem;
+  background: var(--sky);
+}

@@ -18,6 +18,7 @@ To play with yourself, open an invite link in a second browser window.
 | `pnpm check` | Everything CI runs |
 | `pnpm lint:fix` | Formats and applies safe fixes |
 | `pnpm --filter @rookmarch/tools load-test` | Fills a room with 24 fake players and measures the server. Takes an address, by default the server of `pnpm dev` |
+| `pnpm --filter @rookmarch/site pictures` | Takes the website's pictures of all models and map plans again. For after a change to any of them. `pictures tanks/` takes only those |
 | `pnpm test` | Unit and server tests |
 | `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install --no-shell chromium` once |
 
@@ -26,7 +27,7 @@ To play with yourself, open an invite link in a second browser window.
 - `packages/shared`: game rules and protocol, run by both sides. No DOM, Node or three.js.
 - `packages/server`: the lobby API (Hono) and one Durable Object per room.
 - `packages/client`: the page, rendering and input.
-- `packages/site`: the page on rookmarch.party that tells what the game is. Static, and deployed apart from the game.
+- `packages/site`: the website on rookmarch.party, with a page for every weapon, vehicle, class, map and kind of dead. Static, written from the game's own tables, and deployed apart from the game.
 
 ## Deploying
 
@@ -40,7 +41,7 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | Command | What it does |
 |---|---|
 | `pnpm --filter @rookmarch/server run deploy` | Puts the game on play.rookmarch.party. Disconnects running matches |
-| `pnpm --filter @rookmarch/site run deploy` | Puts the page on rookmarch.party and www.rookmarch.party |
+| `pnpm --filter @rookmarch/site run deploy` | Puts the website on rookmarch.party and www.rookmarch.party |
 
 ## Controls
 

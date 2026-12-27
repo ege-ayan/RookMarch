@@ -1,0 +1,52 @@
+import { SectionId } from "@rookmarch/client/armoury/catalogue";
+import { slugOf } from "@rookmarch/client/armoury/slug";
+import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
+import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
+import { mapOf } from "@rookmarch/shared/maps/maps";
+
+export const GAME = "https://play.rookmarch.party/";
+export const ORIGIN = "https://rookmarch.party";
+
+/** Under which part of the site each section of the armoury is found. */
+const SECTION_PATHS: Readonly<Record<SectionId, string>> = {
+  [SectionId.classes]: "/classes/",
+  [SectionId.weapons]: "/weapons/",
+  [SectionId.tanks]: "/vehicles/tanks/",
+  [SectionId.aircraft]: "/vehicles/aircraft/",
+  [SectionId.guns]: "/vehicles/guns/",
+  [SectionId.dead]: "/night-shift/",
+};
+
+/** Where the page of an entry of the armoury is. */
+export function pathOf(section: SectionId, id: string): string {
+  return `${SECTION_PATHS[section]}${id}/`;
+}
+
+/** The picture that the studio has taken of it. */
+export function pictureOf(section: SectionId, id: string): string {
+  return `/src/pictures/exhibits/${section}/${id}.webp`;
+}
+
+export function scene(name: string): string {
+  return `/src/pictures/scenes/${name}.webp`;
+}
+
+/** The name of a map in an address: Eisbrück is found under `eisbruck`. */
+export function mapSlug(id: MapId): string {
+  return slugOf(mapOf(id).name);
+}
+
+export function mapPath(id: MapId): string {
+  return `/maps/${mapSlug(id)}/`;
+}
+
+/** Every block of a map from above, a pixel each. */
+export function planOf(id: MapId): string {
+  return `/src/pictures/plans/${mapSlug(id)}.webp`;
+}
+
+/** A class has one page for all three uniforms. */
+export function classPath(kit: Kit): string {
+  return `/classes/${slugOf(KIT_NAMES[kit])}/`;
+}

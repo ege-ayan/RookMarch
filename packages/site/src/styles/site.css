@@ -1,0 +1,38 @@
+@import "@fontsource/jersey-10";
+@import "./base.css" layer(site);
+@import "./bar.css" layer(site);
+@import "./foot.css" layer(site);
+@import "./pieces/photo.css" layer(site);
+@import "./pieces/opening.css" layer(site);
+@import "./pieces/traits.css" layer(site);
+@import "./pieces/shelf.css" layer(site);
+@import "./pieces/card.css" layer(site);
+@import "./pieces/table.css" layer(site);
+@import "./pieces/viewer.css" layer(site);
+@import "./pieces/people.css" layer(site);
+@import "./pieces/advice.css" layer(site);
+@import "./pieces/neighbours.css" layer(site);
+@import "./pieces/moment.css" layer(site);
+@import "./home/hero.css" layer(site);
+@import "./home/counts.css" layer(site);
+@import "./home/battle.css" layer(site);
+@import "./home/turntable.css" layer(site);
+@import "./home/sides.css" layer(site);
+@import "./home/atlas.css" layer(site);
+@import "./home/night.css" layer(site);
+@import "./home/friends.css" layer(site);
+@import "./pages/exhibit.css" layer(site);
+@import "./pages/kitbags.css" layer(site);
+@import "./pages/ledger.css" layer(site);
+@import "./pages/squad.css" layer(site);
+@import "./pages/uniforms.css" layer(site);
+@import "./pages/place.css" layer(site);
+@import "./pages/steps.css" layer(site);
+@import "./pages/plan.css" layer(site);
+@import "./pages/stores.css" layer(site);
+@import "./pages/manual.css" layer(site);
+
+/* Outside of the layer, so that it wins over whatever says how a thing is laid out. */
+[hidden] {
+  display: none;
+}

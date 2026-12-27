@@ -4,7 +4,7 @@
   "name": "rookmarch-site",
   "account_id": "7169954e91ab0873e2029cbf8ecdc960",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "dist" },
+  "assets": { "directory": "dist", "not_found_handling": "404-page" },
   "routes": [
     { "pattern": "rookmarch.party", "custom_domain": true },
     { "pattern": "www.rookmarch.party", "custom_domain": true }

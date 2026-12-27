@@ -1,0 +1,63 @@
+/* The page of a single thing: the model large, its numbers beside it, and everything else below. */
+.exhibit {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  padding: 1.5rem var(--edge) 4rem;
+}
+
+:is(.trail, .facts, .exhibit > .neighbours) {
+  grid-column: 1 / -1;
+}
+
+.trail,
+.trail a {
+  color: var(--faded);
+}
+
+.about {
+  display: grid;
+  gap: 0.9rem;
+  align-content: center;
+}
+
+.about .lead {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.about .traits {
+  padding-top: 0.75rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 3rem clamp(1.5rem, 4vw, 4rem);
+  padding: 2.5rem 0;
+}
+
+.facts section {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.facts h2 {
+  font-size: 2.5rem;
+}
+
+.facts .broad {
+  grid-column: 1 / -1;
+}
+
+.plain {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (max-width: 60rem) {
+  .exhibit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

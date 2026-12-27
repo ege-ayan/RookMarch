@@ -1,0 +1,37 @@
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.1;
+}
+
+:is(th, td) {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 3px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+thead th {
+  color: var(--faded);
+}
+
+thead button {
+  padding: 0;
+  color: inherit;
+  background: none;
+  text-align: left;
+}
+
+thead button:hover {
+  color: var(--paper);
+  background: none;
+}
+
+th[aria-sort] button {
+  color: var(--signal);
+}

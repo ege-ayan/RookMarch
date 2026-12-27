@@ -1,0 +1,82 @@
+.sides {
+  display: grid;
+  gap: 2rem;
+  padding: 5rem var(--edge);
+}
+
+.sides > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+}
+
+.wall .portrait {
+  height: 5rem;
+}
+
+.sides section {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 0.75rem;
+}
+
+.sides section > .portrait {
+  height: 19rem;
+  padding-top: 1.5rem;
+  background: var(--sky);
+}
+
+.sides h3 {
+  font-size: 2.75rem;
+}
+
+.sides ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.sides li a,
+.wall li a {
+  display: grid;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 0.75rem;
+  color: var(--ink);
+  background: var(--sky);
+  font-size: 1.25rem;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+}
+
+.sides li .portrait {
+  height: 4.5rem;
+}
+
+:is(.sides, .wall) li a:hover {
+  background: var(--paper);
+}
+
+.wall {
+  display: grid;
+  gap: 2rem;
+  padding: 0 var(--edge) 5rem;
+}
+
+.wall header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5rem;
+  align-items: end;
+}
+
+.wall header p {
+  color: var(--faded);
+}
+
+.wall ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(9rem, 15%), 1fr));
+  gap: 4px;
+}

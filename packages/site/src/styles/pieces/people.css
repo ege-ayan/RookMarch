@@ -1,0 +1,30 @@
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.75rem;
+}
+
+.people.wide {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+}
+
+.people a {
+  display: grid;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.people .portrait {
+  height: 9rem;
+  margin-bottom: 0.4rem;
+  padding: 0.6rem;
+  background: var(--sky);
+}
+
+.people.wide .portrait {
+  height: 6.5rem;
+}
+
+.people a:hover .portrait {
+  background: var(--paper);
+}

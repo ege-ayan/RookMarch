@@ -1,0 +1,19 @@
+.turntable {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  gap: 2rem clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  padding: 4rem var(--edge);
+  background: var(--panel);
+}
+
+.turntable > div:first-child {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (max-width: 60rem) {
+  .turntable {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

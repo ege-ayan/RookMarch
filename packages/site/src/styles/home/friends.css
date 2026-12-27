@@ -1,0 +1,19 @@
+.friends {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2rem clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  padding: 5rem var(--edge);
+}
+
+.friends > div {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+@media (max-width: 60rem) {
+  .friends {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

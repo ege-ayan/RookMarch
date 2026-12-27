@@ -1,0 +1,32 @@
+.foot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 2.5rem 1.5rem;
+  padding: 4rem var(--edge) 5rem;
+  background: var(--field);
+  border-top: 4px solid var(--line);
+  font-size: 1.25rem;
+}
+
+/* There are more weapons than of anything else. */
+.foot section:first-child {
+  grid-column: span 2;
+}
+
+.foot section:first-child ul {
+  columns: 2;
+}
+
+.foot h2 {
+  padding-bottom: 0.75rem;
+  font-size: 1.75rem;
+}
+
+.foot a {
+  color: var(--faded);
+  text-decoration: none;
+}
+
+.foot a:hover {
+  color: var(--paper);
+}

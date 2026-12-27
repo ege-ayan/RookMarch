@@ -1,0 +1,17 @@
+.uniforms {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 3rem;
+  padding: 4rem var(--edge) 5rem;
+  background: var(--panel);
+}
+
+.uniforms dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+}
+
+.uniforms dt {
+  font-size: 2rem;
+}

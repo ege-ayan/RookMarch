@@ -1,0 +1,60 @@
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 17rem), 30%), 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.9rem;
+  padding-bottom: 1.25rem;
+  background: var(--panel);
+}
+
+.card > :is(p, dl) {
+  padding: 0 1.25rem;
+}
+
+.card > p {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.card .traits {
+  font-size: 1.25rem;
+}
+
+.card a {
+  display: grid;
+  text-decoration: none;
+}
+
+.card a > :not(.stand) {
+  padding: 0 1.25rem;
+}
+
+.card strong {
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+.stand {
+  height: 10rem;
+  margin-bottom: 0.9rem;
+  padding: 1rem 1.25rem;
+  background: var(--sky);
+}
+
+.large .stand {
+  height: 14rem;
+}
+
+/* The dead stand in worse light. */
+[id="dead"] .stand {
+  background: #55604f;
+}
+
+.card a:hover .stand {
+  background: var(--paper);
+}

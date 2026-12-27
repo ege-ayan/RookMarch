@@ -230,7 +230,7 @@ packages/
   client/    rendering, input, audio, HUD, menus, prediction
   server/    match core (platform-independent), bots, lag compensation, lobby, Cloudflare adapter
   tools/     map compiler, model builder, load test
-  site/      the page on rookmarch.party
+  site/      the website on rookmarch.party
 content/
   maps/      height maps, building placement, spawn areas
   models/    voxel models defined in code
@@ -335,7 +335,8 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
-- **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show a page that tells what it is. That page is a Worker of its own without code (`packages/site`), so that changing it never disconnects a match. An invite link typed without `play.` is sent on to the game.
+- **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show the website. That is a Worker of its own without code (`packages/site`), so that changing it never disconnects a match. An invite link typed without `play.` is sent on to the game.
+- **Website:** a static page for every weapon, class, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture.
 - **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.
 - **Client:** a static build on Cloudflare.
 - **Lobby:** a Worker written with Hono. It opens rooms, finds one for quick play and passes the WebSocket on to the right room. Hono also runs on Node, so it survives a move to a VPS.

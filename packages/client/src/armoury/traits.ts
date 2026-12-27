@@ -23,7 +23,7 @@ const KILOMETRES_PER_HOUR = 3.6;
 
 export function weaponTraits(weapon: Weapon): Trait[] {
   const arm = ARSENAL[weapon];
-  return arm.isBlade ? bladeTraits(arm) : [...harm(arm), ...handling(arm)];
+  return (arm.isBlade ? bladeTraits(arm) : [...harm(arm), ...handling(arm)]).map(bounded);
 }
 
 export function tankTraits(kind: TankKind): Trait[] {
@@ -120,7 +120,7 @@ function handling(arm: Firearm): Trait[] {
     magazine === 1 ? [] : [{ label: "Rate of fire", value: `${rate} a minute`, share: rate / BEST.roundsPerMinute }];
   const carried =
     spares === null ? [] : [plain("Carried", `${spares} more ${magazine === 1 ? "rockets" : "magazines"}`)];
-  return [...fired, ...traits, ...carried, ...(needsRest ? [plain("Steady", "Only on one knee")] : [])].map(bounded);
+  return [...fired, ...traits, ...carried, ...(needsRest ? [plain("Steady", "Only on one knee")] : [])];
 }
 
 function plain(label: string, value: string): Trait {

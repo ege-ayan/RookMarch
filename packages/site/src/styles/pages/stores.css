@@ -1,0 +1,29 @@
+.stores {
+  display: grid;
+  gap: 2rem;
+  padding: 4rem var(--edge);
+  background: var(--night);
+}
+
+.stores > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 2.5rem clamp(1.5rem, 4vw, 4rem);
+}
+
+.stores li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 3px solid #2a3650;
+  line-height: 1.15;
+}
+
+.stores small {
+  grid-column: 1 / -1;
+}
+
+.price {
+  color: var(--comintern);
+}

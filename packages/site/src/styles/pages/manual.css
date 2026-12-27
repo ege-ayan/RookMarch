@@ -1,0 +1,41 @@
+.manual {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 2rem clamp(1.5rem, 5vw, 5rem);
+  padding: 3rem var(--edge) 0;
+}
+
+.manual nav ol {
+  position: sticky;
+  top: 6rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.manual nav a {
+  text-decoration: none;
+}
+
+.manual > div {
+  display: grid;
+  gap: 4rem;
+  max-width: 62rem;
+}
+
+.manual section {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (max-width: 60rem) {
+  .manual {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .manual nav ol {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+  }
+}

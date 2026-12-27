@@ -1,5 +1,5 @@
 import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
-import { gearOf, KITS, Kit } from "@rookmarch/shared/combat/kits";
+import { gearOf, KITS, type Kit } from "@rookmarch/shared/combat/kits";
 import { ZOMBIE_KINDS } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 import { GUN_KINDS } from "@rookmarch/shared/vehicles/fixed-gun";
@@ -10,7 +10,8 @@ import { TANK_KINDS } from "@rookmarch/shared/vehicles/tank-kinds";
 import { TEAM_NAMES } from "../hud/team-names.ts";
 import { gunName, vehicleName } from "../hud/vehicle-names.ts";
 import { contentsOf, KIT_NAMES, WEAPON_NAMES } from "../hud/weapon-names.ts";
-import { type Exhibit, ExhibitType } from "./exhibit.ts";
+import { type Exhibit, ExhibitType, mainWeapon } from "./exhibit.ts";
+import { slugOf } from "./slug.ts";
 import { DEAD_STORIES, GUN_STORIES, KIT_STORIES, PLANE_STORIES, TANK_STORIES, WEAPON_STORIES } from "./stories.ts";
 import { deadTraits, gunTraits, planeTraits, type Trait, tankTraits, weaponTraits } from "./traits.ts";
 
@@ -119,15 +120,9 @@ export function classEntry(team: Team, kit: Kit): Entry {
     name,
     team,
     ...KIT_STORIES[kit],
-    traits: [{ label: "Carries", value: contentsOf(gear), share: null }, ...weaponTraits(mainWeapon(team, kit))],
+    traits: [{ label: "Carries", value: contentsOf(gear), share: null }, ...weaponTraits(mainWeapon({ team, kit }))],
     exhibit: { type: ExhibitType.soldier, outfit: { team, kit } },
   };
-}
-
-/** What somebody chooses a kit for. */
-function mainWeapon(team: Team, kit: Kit): HandWeapon {
-  const { first, second } = gearOf({ team, kit });
-  return kit === Kit.antiTank && second !== null ? second : first;
 }
 
 function weaponEntry(weapon: HandWeapon): Entry {
@@ -146,10 +141,6 @@ function weaponEntry(weapon: HandWeapon): Entry {
     traits: weaponTraits(weapon),
     exhibit: { type: ExhibitType.weapon, weapon },
   };
-}
-
-function slugOf(name: string): string {
-  return name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
 }
 
 function capitalized(name: string): string {
