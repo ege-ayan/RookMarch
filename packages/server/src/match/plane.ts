@@ -79,7 +79,9 @@ export class Plane {
     const { place, yaw, pitch, roll } = this.#state;
     const { id, team } = this;
     const { kind, make } = this.site;
-    return { id, kind, make, team, place, yaw, pitch, roll, health: this.#health, pilotId: this.#pilotId };
+    // It is mended by less than a point at a time, and only whole ones are sent.
+    const health = Math.ceil(this.#health);
+    return { id, kind, make, team, place, yaw, pitch, roll, health, pilotId: this.#pilotId };
   }
 
   /** Who is to blame if it crashes now, or null. */
