@@ -2,7 +2,7 @@ import { Material } from "@rookmarch/shared/world/material";
 import { ShaderMaterial } from "three";
 
 import { FINISH_GLSL, finishUniforms, type Haze } from "../finish.ts";
-import { blockTextures } from "./block-textures.ts";
+import { blockTextures, type Repaint } from "./block-textures.ts";
 
 const VERTEX_SHADER = /* glsl */ `
   in vec4 corner;
@@ -57,12 +57,12 @@ const FRAGMENT_SHADER = /* glsl */ `
 `;
 
 /** Draws chunk meshes. */
-export function blockMaterial(haze: Haze): ShaderMaterial {
+export function blockMaterial(haze: Haze, repaint?: Repaint): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
     uniforms: {
-      blocks: { value: blockTextures() },
+      blocks: { value: blockTextures(repaint) },
       ...finishUniforms(haze),
     },
   });

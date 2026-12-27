@@ -90,15 +90,11 @@ function firstColumn(world: VoxelWorld, from: Position, to: Position, start: num
     if (!isOverGround([x, y, z])) {
       const { top, isWood } = landColumn(world, Math.floor(x / COLUMN_METRES), Math.floor(z / COLUMN_METRES));
       if (y < top) {
-        return { share, normal: [0, 1, 0], material: isWood ? Material.foliage : openLandOf(world) };
+        return { share, normal: [0, 1, 0], material: isWood ? Material.foliage : world.surface };
       }
     }
   }
   return null;
-}
-
-function openLandOf({ isWooded }: VoxelWorld): Material {
-  return isWooded ? Material.grass : Material.sand;
 }
 
 /** How many columns lie between one and the world of blocks. */

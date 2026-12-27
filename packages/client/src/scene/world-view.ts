@@ -128,6 +128,7 @@ export class WorldView {
     this.#land = new LandView(stage, this.#haze, this.#workers);
     this.#scene.add(this.#zombies.group, this.#pools.mesh, this.#stores.group);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh);
+    this.#dyeClouds();
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
     this.#scene.add(this.#crates.group, this.#smoke.mesh);
     this.#foreground.add(this.#weapon.group);
@@ -175,6 +176,7 @@ export class WorldView {
       this.#comingLand = null;
       this.#land.follow(world);
       this.#scene.add(this.#land.group);
+      this.#dyeClouds();
     }
   }
 
@@ -253,6 +255,10 @@ export class WorldView {
     this.#comingLand?.dispose();
     this.#workers.dispose();
     this.#renderer.dispose();
+  }
+
+  #dyeClouds(): void {
+    this.#clouds.dye(this.#land.look.clouds ?? "#ffffff");
   }
 
   #show({ soldiers, tanks, planes, guns, crates, smoke, bullets, weapon, night, seconds }: Frame): void {

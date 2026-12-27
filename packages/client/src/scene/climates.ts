@@ -1,4 +1,7 @@
 import { Climate } from "@rookmarch/shared/maps/game-map";
+import { Material } from "@rookmarch/shared/world/material";
+
+import type { Repaint } from "./chunks/block-textures.ts";
 
 /** The colours of the land around a map, and of the air above it. */
 export type ClimateLook = {
@@ -9,6 +12,11 @@ export type ClimateLook = {
   woods: readonly string[];
   /** The edge of the world of blocks. */
   rim: string;
+  /** Materials that look different there. */
+  repaint?: Repaint;
+  isSnowing?: boolean;
+  /** What the clouds are seen through. White where it is left out. */
+  clouds?: string;
 };
 
 const GRASS = "#6a743e";
@@ -35,5 +43,21 @@ export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
     fields: ["#c4ac7a", "#bfa672", "#c9b283", "#b99f6c", "#c4ac7a", "#b59a68"],
     woods: ["#7d7a45"],
     rim: "#b0986a",
+  },
+  [Climate.winter]: {
+    haze: "#a9b6c4",
+    common: "#dfe6ec",
+    fields: ["#dfe6ec", "#d8e0e8", "#e4eaef", "#d2dbe4", "#dbe3ea"],
+    woods: ["#5c6f6c", "#53665f", "#74868a", "#8b9ba1"],
+    rim: "#8a8c8e",
+    repaint: new Map([
+      // Needles, frozen earth and trodden snow on it.
+      [Material.foliage, [48, 68, 60]],
+      [Material.soil, [104, 92, 80]],
+      [Material.mud, [112, 104, 98]],
+      [Material.gravel, [150, 150, 150]],
+    ]),
+    isSnowing: true,
+    clouds: "#b4c4e4",
   },
 };

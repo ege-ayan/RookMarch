@@ -1,6 +1,6 @@
-# Maps: design of three large maps for 12v12
+# Maps: design of the large maps for 12v12
 
-The plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. Section 2 is done but for 4-bit blocks: with 22 materials a block takes a byte, and the maps stay within 900 mixed chunks instead.
+The plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. Section 2 is done but for 4-bit blocks: with 25 materials a block takes a byte, and the maps stay within 900 mixed chunks instead.
 
 Written 2026-12-27. Status of every number: **[S]** comes from a source, **[C]** was read from or measured with the code, **[D]** is my own derivation and must be proven by playing. Coordinates are metres from the north-west corner, x east, z south.
 
@@ -310,7 +310,50 @@ z\x  120       160       200       240       280       320       360
 
 **The moment to remember.** The neutral fighter lifting off over the tanks, with everyone on both sides shooting at it.
 
-**As the Elbe.** PLAN's third pairing is Allies v Comintern. This layout carries over; only the wadi would become a river, which waits for water and a two-level bot grid.
+**As the Elbe.** PLAN's third pairing, Allies v Comintern, got a map of its own: Eisbrück, below.
+
+---
+
+### 3.4 Eisbrück, on the Elbe, winter: Allies (west) v Comintern (east)
+
+*A frozen river through the middle of a town. "Over the bridge, over the ice, or through the woods?"* Alternate history: the winter after the war, and two armies that were allies stand on either bank. Fight area 230 x 180 m; the teams start about 220 m apart.
+
+```text
+z\x  0         80        160       240       320       400       480
+ 64  ........................................................::......
+ 80  ........^^^^^^^^^^^^^^^L^^^^^^^~~^^^^^^^^L^^^^^^^^^^^^^^........
+ 96  ........^^^^^^^^^^A2SSS^^^^MM=~~~=MM^^SS^X2^^^^^^^^^^^^.........
+112  ..........^^^^^^^^^^^^^^^^^^^~~~~^^^^^^^^^^^^^^^^^^^^^^.........
+128  ...P............F.##.CCCC##.|~###~|.##.##.##.##F...........P....
+144  ..................A1#.*..##=====V#~|M##.##.##.##................
+160  ====================##=##==M|~G##=====##==##.#X1================
+176  ...P..............##.##.##..|~###~|.##.BBBI#.##............P....
+192  ................F.##.##.##..|~~#~~|.##.##.##.##F................
+208  ..........T================~~~~W~~~~===============T............
+224  ..........T........^..^...M..~~~~~~..M...^..^......T............
+240  .........------A3-----------..~~..-------------X3-------........
+256  ......................##.....~~~~~....##.O......................
+```
+
+`~` ice · `|` quay · `G` gate tower · `V` neutral tank · `C` church · `*` market · `B` brewery · `I` its chimney · `S` sawmill (west) and hunting lodge (east) · `L` lookout · `W` barge · `-` railway · `O` water tower · `^` pines or drifts.
+
+**Lanes.** *North, the forest (z 72-116):* pines so close that nobody sees far, two log bunkers facing each other over the river, trenches along its edge, boulders on the ice and a footbridge for one man at a time; infantry only. *Middle, the town (z 118-202):* two banks, each the other turned round, with an island between them. *South, the ice road (z 204-245):* tanks cross the open ice past a burst barge, between drifts that hide a hull; the railway bank and the fallen rail bridge give infantry a way beside them.
+
+**The river.** It lies 3 m below the town, between quay walls with parapets, so it is a trench 56 m wide: fast to cross and deadly to stay in. The way up is a slip, a ladder or the shores of the island. The ice is as thick as any shell digs, so nobody falls through and tanks may use it.
+
+**Two bridges that do not meet.** The western one reaches the island at z 148-156, the eastern one leaves it at z 164-172, and the gate tower and the customs houses stand in between. So no line runs from bank to bank along a street, and whoever crosses must turn on the island. Tanks fit on both.
+
+**Landmarks.** Church tower in the west, brewery chimney in the east, gate tower in the middle, water tower and locomotive in the south-east. West houses are timber and plaster, east houses brick and stone. The fir with lamps on the Christmas market shows where the west's square is.
+
+**Nests and vehicles.** One machine gun per side in a bunker, on a quay beside its bridge, and over the ice road. Each side has a medium, a heavy and a flak tank, a fighter and a dive bomber. **`V` is a heavy tank that the losers of the war left on the island.** It comes 75 s after the start and belongs to whoever climbs in first.
+
+**Climbing and interiors.** The gate tower has stairs in both piers, a ladder on each side and a room over the arch that sees both bridges, and that both banks see. Lookouts over the forest with two ladders each. The barge has a hold to run through and a deck to climb. Church, brewery, station, goods shed, sawmill and all houses are open.
+
+**Winter.** Snow lies on the top of whatever stands there and makes nothing higher, so cover stays as it was built. Light is cold and the haze grey-blue; lamps, braziers and lit windows are the only warm colours, and mark ways in. Snow falls around the eyes only, and not below a roof.
+
+**As built.** In `maps/eisbruck`, with 711 mixed chunks; built in about 0.4 s. No spawn sees another. 22 matches of bots alone, each seed played with both teams on either side: 13-15 minutes, 13-16 s from start to first shot, kills at 16-21 m (medians). In the last 8, after the western spawns moved, the west scored 1168 to 1142 and won 5; 60% of the kills fell in the town, 21% in the south and 19% in the forest, just under the 20% of section 5. The neutral tank is taken 1-48 s after it comes, by either team. Bots walk over the ice instead of the bridges, as they know only the lowest floor. Not tested by people yet: how strong the gate tower is, and tank duels on the ice.
+
+**The moment to remember.** The engine on the island starts, and both armies run out onto the ice.
 
 ## 4. Detail kit
 
@@ -362,7 +405,7 @@ Build pieces once as functions with a place, a turn and a variant. Rules: two or
 ## 6. Decided on 2026-12-27
 
 1. All maps are 512 x 320 m.
-2. The third map is the desert. The Elbe follows once water exists and bots know two levels.
+2. The third map is the desert. The Elbe follows as the fourth, in winter: ice needs neither water nor bots that know two levels.
 3. Players choose infantry, tank or aircraft when they start.
 4. All three neutral prizes stay: the T-34, the 88 mm gun and the third fighter.
 5. Stalingrad has one dive bomber per side.

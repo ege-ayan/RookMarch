@@ -37,6 +37,8 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.sootyBrick]: "#5a463e",
   [Material.cloth]: "#96483c",
   [Material.lamp]: "#ffdf9a",
+  [Material.snow]: "#eef3f7",
+  [Material.ice]: "#a9cbda",
 };
 
 /** What flies up where a bullet strikes. */

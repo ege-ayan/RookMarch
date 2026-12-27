@@ -11,6 +11,7 @@ import type { Haze } from "../finish.ts";
 import { hideBeyond } from "../hide-beyond.ts";
 import { LaddersView } from "../ladders/ladders-view.ts";
 import { OutskirtsView } from "../outskirts/outskirts-view.ts";
+import { Snowfall } from "../sky/snowfall.ts";
 
 /** All of a map that does not move: its blocks and ladders, and the land around it. */
 export class LandView {
@@ -19,15 +20,21 @@ export class LandView {
   readonly #chunks: ChunksView;
   readonly #ladders: LaddersView;
   readonly #outskirts: OutskirtsView;
+  /** Null where it does not snow. */
+  readonly #snowfall: Snowfall | null;
   readonly #material: ReturnType<typeof blockMaterial>;
 
   constructor({ map, world }: Stage, haze: Haze, workers: MeshWorkers) {
     this.look = CLIMATE_LOOKS[map.climate];
-    this.#material = blockMaterial(haze);
+    this.#material = blockMaterial(haze, this.look.repaint);
     this.#chunks = new ChunksView(world, this.#material, workers);
     this.#ladders = new LaddersView(world, haze);
     this.#outskirts = new OutskirtsView({ world, look: this.look }, haze);
     this.group.add(this.#chunks.group, this.#ladders.mesh, this.#outskirts.group);
+    this.#snowfall = this.look.isSnowing === true ? new Snowfall(world, haze) : null;
+    if (this.#snowfall !== null) {
+      this.group.add(this.#snowfall.points);
+    }
   }
 
   complete(): Promise<void> {
@@ -38,11 +45,13 @@ export class LandView {
   follow(world: VoxelWorld): void {
     this.#chunks.follow(world);
     this.#ladders.follow(world);
+    this.#snowfall?.follow(world);
   }
 
   /** Shows these chunks as they are now. */
   spoil(chunks: Iterable<number>): void {
     this.#chunks.spoil(chunks);
+    this.#snowfall?.spoil(chunks);
     this.#ladders.spoil();
   }
 
@@ -62,6 +71,7 @@ export class LandView {
     this.#chunks.dispose();
     this.#ladders.dispose();
     this.#outskirts.dispose();
+    this.#snowfall?.dispose();
     this.#material.dispose();
   }
 }

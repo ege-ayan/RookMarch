@@ -10,8 +10,9 @@ describe("the maps of a room", () => {
   });
 
   it("are the large ones in turns, from any of them on", () => {
-    const { sainteAurore, redFoundry, kasrElWadi } = MapId;
-    expect(mapsFor({ mode: Mode.battle, map: null }, () => 0)).toEqual([sainteAurore, redFoundry, kasrElWadi]);
-    expect(mapsFor({ mode: Mode.battle, map: null }, () => 0.999)).toEqual([kasrElWadi, sainteAurore, redFoundry]);
+    const { sainteAurore, redFoundry, kasrElWadi, eisbruck } = MapId;
+    const large = { mode: Mode.battle, map: null };
+    expect(mapsFor(large, () => 0)).toEqual([sainteAurore, redFoundry, kasrElWadi, eisbruck]);
+    expect(mapsFor(large, () => 0.999)).toEqual([eisbruck, sainteAurore, redFoundry, kasrElWadi]);
   });
 });
