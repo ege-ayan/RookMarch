@@ -167,7 +167,7 @@ After v1: jeeps, half-tracks, the United Kingdom, Italy and Japan.
 
 ### 2.7 Symbols
 
-No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the red star for the USSR and the white star for the USA are recognisable enough. The swastika is a legal risk in Germany and a problem on game platforms. Player names and chat are filtered.
+No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the red star for the USSR and the white star for the USA are recognisable enough. The swastika is a legal risk in Germany and a problem on game platforms. The server refuses foul names and asks for another one: long words are found anywhere in a name, short ones only as words of their own, so that Scunthorpe and Sikorsky may play. The list is in `packages/server/src/match/bad-words.ts` and covers English and Turkish well, German and Russian barely. There is no chat.
 
 ### 2.8 Moving about
 

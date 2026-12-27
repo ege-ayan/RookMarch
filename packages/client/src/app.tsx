@@ -13,6 +13,7 @@ import { Room } from "./room/room.tsx";
 const CLOSE_NOTICES: Readonly<Record<number, string>> = {
   [CloseCode.outdatedClient]: "The game was updated. Refresh the page to play.",
   [CloseCode.roomFull]: "That room is full.",
+  [CloseCode.nameRefused]: "Pick another name.",
 };
 
 const AVAILABILITY_NOTICES = {
@@ -48,9 +49,9 @@ export function App(): JSX.Element {
     }
   };
 
-  const backToMenu = useCallback((reason: string | null) => {
-    showAddress("/");
-    setInvitedTo(null);
+  const backToMenu = useCallback((reason: string | null, invitation: string | null = null) => {
+    showAddress(invitation === null ? "/" : invitePath(invitation));
+    setInvitedTo(invitation);
     setVisit(null);
     setRoom(null);
     setNotice(reason);
@@ -58,9 +59,11 @@ export function App(): JSX.Element {
 
   const closed = useCallback(
     (closeCode: number) => {
-      backToMenu(CLOSE_NOTICES[closeCode] ?? "The connection was lost.");
+      // With another name the invitation still holds.
+      const invitation = closeCode === CloseCode.nameRefused ? invitedTo : null;
+      backToMenu(CLOSE_NOTICES[closeCode] ?? "The connection was lost.", invitation);
     },
-    [backToMenu],
+    [backToMenu, invitedTo],
   );
 
   return (

@@ -249,4 +249,14 @@ describe("a match room", () => {
   it.each(["", "   ", "a name far too long to show"])("refuses the name %j", (name) => {
     expect(join(openRoom(), name).closedWith).toBe(CloseCode.malformedPacket);
   });
+
+  it("asks for another name instead of showing a foul one", () => {
+    const room = openRoom();
+    const honest = join(room, "Ege");
+    expect(join(room, "Fuck You").closedWith).toBe(CloseCode.nameRefused);
+    expect(lastRoster(honest)).toEqual({
+      type: ServerMessageType.roster,
+      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false, kit: Kit.rifleman }],
+    });
+  });
 });

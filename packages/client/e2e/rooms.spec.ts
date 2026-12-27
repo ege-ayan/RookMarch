@@ -73,6 +73,19 @@ test("the menu says what went wrong", async ({ browser }) => {
   await expect(page.getByRole("alert")).toHaveText("That room does not exist or has closed.");
 });
 
+test("a foul name is refused without losing the invitation", async ({ browser }) => {
+  const host = await visitor(browser, "/", "Ege");
+  await host.getByRole("button", { name: "Create room" }).click();
+  const code = await roomCode(host);
+  const friend = await visitor(browser, `/r/${code}`, "Fuck You");
+  const join = friend.getByRole("button", { name: `Join room ${code}` });
+  await join.click();
+  await expect(friend.getByRole("alert")).toHaveText("Pick another name.");
+  await friend.getByLabel("Your name").fill("Ada");
+  await join.click();
+  await expect(host.getByRole("listitem")).toHaveText(["Ege", "Ada"]);
+});
+
 test("the browser remembers the name", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Your name").fill("Ege");

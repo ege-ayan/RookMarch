@@ -45,6 +45,7 @@ import { Squad } from "../bots/squad.ts";
 import { Night } from "../night/night.ts";
 import type { Arena } from "./arena.ts";
 import { Battle, type BattleEvents } from "./battle.ts";
+import { isDecentName } from "./decent-name.ts";
 import type { Fighter } from "./fighter.ts";
 
 type Packet = Uint8Array<ArrayBuffer>;
@@ -285,6 +286,10 @@ export class MatchRoom {
     const name = parsePlayerName(typedName);
     if (name === null || this.#players.has(connection)) {
       this.#dismiss(connection, CloseCode.malformedPacket);
+      return;
+    }
+    if (!isDecentName(name)) {
+      this.#dismiss(connection, CloseCode.nameRefused);
       return;
     }
     if (this.#players.size >= ROOM_FOR[this.#setup.mode]) {
