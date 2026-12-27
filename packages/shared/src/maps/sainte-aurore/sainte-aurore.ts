@@ -16,25 +16,26 @@ const WEST = Math.PI / 2;
 const SOUTH = Math.PI;
 
 type Stand<Kind> = readonly [kind: Kind, x: number, z: number];
+type OnBothSides<Kind> = { west: readonly Stand<Kind>[]; east: readonly Stand<Kind>[] };
 
-const TANKS: Readonly<Record<Team, readonly Stand<TankKind>[]>> = {
-  [Team.allies]: [
+const TANKS: OnBothSides<TankKind> = {
+  west: [
     [TankKind.medium, 94, 216],
     [TankKind.heavy, 94, 224],
     [TankKind.flak, 82, 220],
   ],
-  [Team.axis]: [
+  east: [
     [TankKind.medium, 418, 216],
     [TankKind.heavy, 418, 224],
     [TankKind.flak, 430, 220],
   ],
 };
-const PLANES: Readonly<Record<Team, readonly Stand<PlaneKind>[]>> = {
-  [Team.allies]: [
+const PLANES: OnBothSides<PlaneKind> = {
+  west: [
     [PlaneKind.fighter, 26, 150],
     [PlaneKind.diveBomber, 26, 186],
   ],
-  [Team.axis]: [
+  east: [
     [PlaneKind.fighter, 486, 156],
     [PlaneKind.diveBomber, 486, 120],
   ],
@@ -122,8 +123,8 @@ export const SAINTE_AURORE: GameMap = {
   ],
   ground,
   build,
-  tanks: [...standsOf(Team.allies, TANKS, EAST), ...standsOf(Team.axis, TANKS, WEST)],
-  planes: [...standsOf(Team.allies, PLANES, EAST), ...standsOf(Team.axis, PLANES, WEST)],
+  tanks: standsOf(TANKS),
+  planes: standsOf(PLANES),
   guns: NESTS.map(({ kind, team, at, yaw }) => ({ kind, make: team, team, at, yaw })),
   hotspots: HOTSPOTS,
   tankPosts: TANK_POSTS,
@@ -135,12 +136,10 @@ function spawnsAt(x: number, z: number, yaw: number): SpawnArea {
   return { yaw, places };
 }
 
-function standsOf<Kind>(
-  team: Team,
-  stands: Readonly<Record<Team, readonly Stand<Kind>[]>>,
-  yaw: number,
-): VehicleStand<Kind>[] {
-  return stands[team].map(([kind, x, z]) => ({ kind, make: team, team, at: [x, z], yaw }));
+function standsOf<Kind>({ west, east }: OnBothSides<Kind>): VehicleStand<Kind>[] {
+  const standsFor = (team: Team, stands: readonly Stand<Kind>[], yaw: number): VehicleStand<Kind>[] =>
+    stands.map(([kind, x, z]) => ({ kind, make: team, team, at: [x, z], yaw }));
+  return [...standsFor(Team.allies, west, EAST), ...standsFor(Team.axis, east, WEST)];
 }
 
 function build(world: VoxelWorld): void {

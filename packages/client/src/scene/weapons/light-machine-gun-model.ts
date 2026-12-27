@@ -59,3 +59,29 @@ export const MG42_MODEL: readonly ModelBox[] = [
   { from: [-2.2, -1.6, -38.8], to: [2.2, -0.8, -37.4], color: STEEL },
   ...ironSights(-38, -14, 1.4),
 ];
+
+const PAN = "#26292c";
+
+/** Its rounds lie in a flat pan on top, which turns as it fires. */
+export const DP_27_MODEL: readonly ModelBox[] = [
+  { from: [-1.1, -6, 11], to: [1.1, -0.4, 21], color: "#8f5c2e" },
+  { from: [-1, -4.2, 3], to: [1, -0.6, 11], color: "#8f5c2e" },
+  { from: [-0.8, -4.8, -0.2], to: [0.8, -1, 2.4], color: "#8f5c2e" },
+  { from: [-1.2, -1.8, -15], to: [1.2, 1.3, 5], color: STEEL },
+  { from: [1.2, -0.6, -6], to: [2.2, 0.1, -5], color: BRIGHT_STEEL },
+  // The pan, as round as boxes can be, with its ribs.
+  { from: [-2.6, 0.7, -12.6], to: [2.6, 1.8, -1.4], color: PAN },
+  { from: [-5.6, 0.7, -9.6], to: [5.6, 1.8, -4.4], color: PAN },
+  { from: [-4.4, 0.7, -11.4], to: [4.4, 1.8, -2.6], color: PAN },
+  { from: [-4, 1.8, -7.3], to: [4, 1.95, -6.7], color: BRIGHT_STEEL },
+  { from: [-0.3, 1.8, -11], to: [0.3, 1.95, -3], color: BRIGHT_STEEL },
+  // The jacket with its long slots, the barrel, and the funnel at its end.
+  { from: [-1, -1.2, -34], to: [1, 1.2, -15], color: STEEL },
+  ...[-19, -24, -29].map((z): ModelBox => ({ from: [-1.06, -0.4, z - 1.6], to: [1.06, 0.4, z + 1.6], color: HOLES })),
+  { from: [-0.5, -0.4, -43], to: [0.5, 0.7, -34], color: STEEL },
+  { from: [-1, -0.9, -47], to: [1, 1.2, -43], color: BRIGHT_STEEL },
+  { from: [-2.4, -7, -33], to: [-1.8, -1, -32], color: STEEL },
+  { from: [1.8, -7, -33], to: [2.4, -1, -32], color: STEEL },
+  { from: [-2.4, -1.8, -33.2], to: [2.4, -1, -31.8], color: STEEL },
+  ...ironSights(-33.4, 2.4, 1.1),
+];

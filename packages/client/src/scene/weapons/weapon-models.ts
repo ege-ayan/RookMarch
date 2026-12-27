@@ -1,14 +1,22 @@
 import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 
 import type { ModelBox } from "../solid/box-model.ts";
+import { PTRS_MODEL } from "./anti-tank-rifle-model.ts";
 import { KNIFE_MODEL, SPADE_MODEL } from "./blade-model.ts";
-import { KAR98K_MODEL, SCOPED_KAR98K_MODEL, SCOPED_SPRINGFIELD_MODEL, SPRINGFIELD_MODEL } from "./bolt-action-model.ts";
+import {
+  KAR98K_MODEL,
+  MOSIN_MODEL,
+  SCOPED_KAR98K_MODEL,
+  SCOPED_MOSIN_MODEL,
+  SCOPED_SPRINGFIELD_MODEL,
+  SPRINGFIELD_MODEL,
+} from "./bolt-action-model.ts";
 import { BAZOOKA_MODEL, PANZERSCHRECK_MODEL } from "./launcher-model.ts";
-import { BAR_MODEL, MG42_MODEL } from "./light-machine-gun-model.ts";
-import { COLT_MODEL, LUGER_MODEL } from "./pistol-model.ts";
-import { GARAND_MODEL, GEWEHR_43_MODEL } from "./rifle-model.ts";
-import { DRILLING_MODEL, TRENCH_GUN_MODEL } from "./shotgun-model.ts";
-import { MP40_MODEL, THOMPSON_MODEL } from "./submachine-gun-model.ts";
+import { BAR_MODEL, DP_27_MODEL, MG42_MODEL } from "./light-machine-gun-model.ts";
+import { COLT_MODEL, LUGER_MODEL, TOKAREV_MODEL } from "./pistol-model.ts";
+import { GARAND_MODEL, GEWEHR_43_MODEL, SVT_40_MODEL } from "./rifle-model.ts";
+import { DRILLING_MODEL, TOZ_B_MODEL, TRENCH_GUN_MODEL } from "./shotgun-model.ts";
+import { MP40_MODEL, PPSH_MODEL, THOMPSON_MODEL } from "./submachine-gun-model.ts";
 
 /** Everything that hands can hold. All are measured from where the right hand grips them, in these. */
 export const WEAPON_VOXEL_METRES = 0.02;
@@ -32,6 +40,14 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly ModelBox[]>> = 
   [Weapon.drilling]: DRILLING_MODEL,
   [Weapon.spade]: SPADE_MODEL,
   [Weapon.knife]: KNIFE_MODEL,
+  [Weapon.ppsh]: PPSH_MODEL,
+  [Weapon.svt40]: SVT_40_MODEL,
+  [Weapon.mosin]: MOSIN_MODEL,
+  [Weapon.dp27]: DP_27_MODEL,
+  [Weapon.ptrs]: PTRS_MODEL,
+  [Weapon.mosinScoped]: SCOPED_MOSIN_MODEL,
+  [Weapon.tozB]: TOZ_B_MODEL,
+  [Weapon.tokarev]: TOKAREV_MODEL,
 };
 
 /** How something is carried. It decides where the hands are. */
@@ -43,6 +59,7 @@ const OTHER_CARRIAGES = new Map<HandWeapon, Carriage>([
   [Weapon.panzerschreck, Carriage.shoulder],
   [Weapon.colt, Carriage.short],
   [Weapon.luger, Carriage.short],
+  [Weapon.tokarev, Carriage.short],
   [Weapon.spade, Carriage.blade],
   [Weapon.knife, Carriage.blade],
 ]);

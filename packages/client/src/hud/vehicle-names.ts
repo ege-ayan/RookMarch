@@ -9,18 +9,18 @@ import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehi
 type Names<Kind extends number> = Readonly<Record<Kind, Readonly<Record<Team, string>>>>;
 
 const TANKS: Names<TankKind> = {
-  [TankKind.medium]: { [Team.allies]: "Sherman", [Team.axis]: "Panzer IV" },
-  [TankKind.heavy]: { [Team.allies]: "Pershing", [Team.axis]: "Tiger" },
-  [TankKind.flak]: { [Team.allies]: "Skink", [Team.axis]: "Wirbelwind" },
+  [TankKind.medium]: { [Team.allies]: "Sherman", [Team.axis]: "Panzer IV", [Team.comintern]: "T-34" },
+  [TankKind.heavy]: { [Team.allies]: "Pershing", [Team.axis]: "Tiger", [Team.comintern]: "IS-2" },
+  [TankKind.flak]: { [Team.allies]: "Skink", [Team.axis]: "Wirbelwind", [Team.comintern]: "ZSU-37" },
 };
 const PLANES: Names<PlaneKind> = {
-  [PlaneKind.fighter]: { [Team.allies]: "Mustang", [Team.axis]: "Messerschmitt" },
-  [PlaneKind.interceptor]: { [Team.allies]: "Lightning", [Team.axis]: "Focke-Wulf" },
-  [PlaneKind.diveBomber]: { [Team.allies]: "Dauntless", [Team.axis]: "Stuka" },
+  [PlaneKind.fighter]: { [Team.allies]: "Mustang", [Team.axis]: "Messerschmitt", [Team.comintern]: "Yak-9" },
+  [PlaneKind.interceptor]: { [Team.allies]: "Lightning", [Team.axis]: "Focke-Wulf", [Team.comintern]: "La-5" },
+  [PlaneKind.diveBomber]: { [Team.allies]: "Dauntless", [Team.axis]: "Stuka", [Team.comintern]: "Il-2" },
 };
 const GUNS: Names<GunKind> = {
-  [GunKind.flak]: { [Team.allies]: "Bofors gun", [Team.axis]: "flak gun" },
-  [GunKind.machineGun]: { [Team.allies]: "Browning machine gun", [Team.axis]: "MG 42" },
+  [GunKind.flak]: { [Team.allies]: "Bofors gun", [Team.axis]: "flak gun", [Team.comintern]: "61-K gun" },
+  [GunKind.machineGun]: { [Team.allies]: "Browning machine gun", [Team.axis]: "MG 42", [Team.comintern]: "Maxim gun" },
 };
 
 export function vehicleName(model: VehicleModel): string {

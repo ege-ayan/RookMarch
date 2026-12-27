@@ -19,7 +19,11 @@ export class CratesView {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    const crates = { [Team.allies]: { crate: crateModel(Team.allies) }, [Team.axis]: { crate: crateModel(Team.axis) } };
+    const crates = {
+      [Team.allies]: { crate: crateModel(Team.allies) },
+      [Team.axis]: { crate: crateModel(Team.axis) },
+      [Team.comintern]: { crate: crateModel(Team.comintern) },
+    };
     this.#fleet = new Fleet({ models: { [ONLY_KIND]: crates }, parts: ["crate"] }, this.#material, MAX_PLAYERS);
     this.#placed.scale.setScalar(WEAPON_VOXEL_METRES);
   }

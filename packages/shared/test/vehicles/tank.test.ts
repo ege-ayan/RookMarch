@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { CROSSROADS } from "#/maps/crossroads.ts";
-import { buildStage, tankSites } from "#/maps/stage.ts";
+import { buildStage, tankSites, teamsOf } from "#/maps/stage.ts";
 import { directionOf } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
 import { standingAt } from "#/movement/player.ts";
-import { TEAMS } from "#/team.ts";
 import { firstArmour } from "#/vehicles/armour.ts";
 import { obstruction, overlaps } from "#/vehicles/footprint.ts";
 import { stepTank } from "#/vehicles/step-tank.ts";
@@ -261,7 +260,7 @@ describe("driving through the village", () => {
     }
   });
 
-  it.each(TEAMS)("starts with room for a tank of each kind of team %d", (team) => {
+  it.each(teamsOf(stage.map))("starts with room for a tank of each kind of team %d", (team) => {
     const sites = tankSites(stage).filter((site) => site.team === team);
     expect(sites.map(({ kind }) => kind)).toEqual(TANK_KINDS);
     for (const { kind, place, yaw } of sites) {

@@ -237,3 +237,69 @@ export const PANZERSCHRECK = {
   muzzleSpeed: 105,
   spread: { aimed: 0.0025, hip: 0.034 },
 } as const satisfies Firearm;
+
+export const SVT_40 = {
+  ...SEMI_AUTOMATIC,
+  magazine: 10,
+  /** 225 rounds a minute. */
+  ticksPerShot: 16,
+  reloadTicks: TICKS_PER_SECOND * 2.5,
+  muzzleSpeed: 830,
+} as const satisfies Firearm;
+
+export const MOSIN = { ...BOLT_ACTION, muzzleSpeed: 865 } as const satisfies Firearm;
+export const MOSIN_SCOPED = { ...SCOPED, muzzleSpeed: 865 } as const satisfies Firearm;
+
+/** Its drum holds more than twice what others have, but takes long to change. */
+export const PPSH = {
+  ...SUBMACHINE_GUN,
+  magazine: 71,
+  /** 900 rounds a minute. */
+  ticksPerShot: 4,
+  reloadTicks: TICKS_PER_SECOND * 3.6,
+  muzzleSpeed: 490,
+  spread: { aimed: 0.0085, hip: 0.018 },
+  force: { damage: 20, from: 15, to: 65, leastShare: 0.5 },
+} as const satisfies Firearm;
+
+/** As slow as it is steady. */
+export const DP_27 = {
+  ...MACHINE_GUN,
+  magazine: 47,
+  /** 514 rounds a minute. */
+  ticksPerShot: 7,
+  reloadTicks: TICKS_PER_SECOND * 3.8,
+  muzzleSpeed: 840,
+  spread: { aimed: 0.003, hip: 0.046 },
+  force: { damage: 34, from: 60, to: 180, leastShare: 0.6 },
+  needsRest: true,
+} as const satisfies Firearm;
+
+export const TOZ_B = {
+  ...SHOTGUN,
+  magazine: 2,
+  ticksPerShot: 16,
+  reloadTicks: TICKS_PER_SECOND * 1.9,
+} as const satisfies Firearm;
+
+export const TOKAREV = {
+  ...PISTOL,
+  magazine: 8,
+  muzzleSpeed: 420,
+  force: { damage: 34, from: 18, to: 65, leastShare: 0.5 },
+} as const satisfies Firearm;
+
+/** An anti-tank rifle: each shot does little, but it hits at once, from afar, and the next one is ready. */
+export const PTRS = {
+  ...LAUNCHER,
+  magazine: 5,
+  ticksPerShot: TICKS_PER_SECOND * 0.65,
+  reloadTicks: TICKS_PER_SECOND * 3.5,
+  muzzleSpeed: 1000,
+  lifetimeTicks: TICKS_PER_SECOND,
+  spread: { aimed: 0.0006, hip: 0.06 },
+  blast: { damage: 110, metres: 0.7, armour: { front: 80, side: 140, rear: 200 }, nearArmour: 0, power: 1 },
+  planeDamage: 160,
+  spares: 2,
+  needsRest: true,
+} as const satisfies Firearm;

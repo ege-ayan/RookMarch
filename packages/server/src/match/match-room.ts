@@ -1,6 +1,6 @@
 import { Kit, MOST_SNIPERS } from "@rookmarch/shared/combat/kits";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
-import type { Stage } from "@rookmarch/shared/maps/stage";
+import { type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import {
@@ -30,9 +30,9 @@ import {
   encodeWreck,
   type RosterEntry,
 } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, TEAM_SIZE, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
-import { TEAMS, Team } from "@rookmarch/shared/team";
+import type { Team } from "@rookmarch/shared/team";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -56,8 +56,6 @@ type Player = { name: string; fighter: Fighter };
 const TICKS_PER_CHECKSUM = 15;
 /** The score is told at most this often. */
 const TICKS_PER_STANDINGS = 12;
-
-const TEAM_SIZE = MAX_PLAYERS / TEAMS.length;
 
 /** What does not change about a room for as long as it is open. */
 export type RoomSetup = {
@@ -121,6 +119,7 @@ export class MatchRoom {
       restarted: () => {
         this.#squad?.restart(this.#arena);
         this.#sendTo(() => true, encodeRestart(this.#battle.stage.map.id));
+        this.#sendRoster();
         this.#sendStandings();
       },
     };
@@ -239,7 +238,8 @@ export class MatchRoom {
       this.#dismiss(connection, CloseCode.roomFull);
       return;
     }
-    const team = this.#sizeOf(Team.allies) <= this.#sizeOf(Team.axis) ? Team.allies : Team.axis;
+    const [west, east] = teamsOf(this.#battle.stage.map);
+    const team = this.#sizeOf(west) <= this.#sizeOf(east) ? west : east;
     if (this.#sizeOf(team) + (this.#squad?.sizeOf(team) ?? 0) >= TEAM_SIZE) {
       this.#squad?.dismiss(team);
     }
@@ -289,7 +289,7 @@ export class MatchRoom {
   /** Lets bots take every place that is free while there is someone to play with. */
   #fillUp(): void {
     const squad = this.#squad;
-    for (const team of squad === null ? [] : TEAMS) {
+    for (const team of squad === null ? [] : teamsOf(this.#battle.stage.map)) {
       const wanted = this.#players.size === 0 ? 0 : TEAM_SIZE - this.#sizeOf(team);
       while ((squad?.sizeOf(team) ?? wanted) > wanted) {
         squad?.dismiss(team);

@@ -8,6 +8,7 @@
   --signal: #d8662f;
   --allies: #a9c46c;
   --axis: #e58f6b;
+  --comintern: #f0c64a;
 
   color: var(--paper);
   background: var(--ink);
@@ -120,6 +121,11 @@ ul {
 .axis,
 .room h2.axis {
   color: var(--axis);
+}
+
+.comintern,
+.room h2.comintern {
+  color: var(--comintern);
 }
 
 .vital {

@@ -51,3 +51,25 @@ export const MP40_MODEL: readonly ModelBox[] = [
   { from: [-0.8, -0.3, -26], to: [0.8, 1.2, -23.6], color: BLACK },
   ...ironSights(-24.6, -7, 1),
 ];
+
+const BIRCH = "#9a6a38";
+
+/** A full wooden stock, a drum, and a jacket whose slanted front keeps the muzzle down. */
+export const PPSH_MODEL: readonly ModelBox[] = [
+  { from: [-0.95, -5.8, 9], to: [0.95, -0.6, 17], color: BIRCH },
+  { from: [-0.9, -4, 2], to: [0.9, -0.4, 9], color: BIRCH },
+  { from: [-1, -2, -8], to: [1, -0.2, 2], color: BIRCH },
+  // The receiver and its bolt.
+  { from: [-1, -0.2, -11], to: [1, 1.7, 3.4], color: STEEL },
+  { from: [1, 0.4, -4.6], to: [1.8, 1, -3.8], color: BRIGHT_STEEL },
+  { from: [-0.3, -3.4, -3.4], to: [0.3, -3, 0.4], color: STEEL },
+  // A drum, as round as boxes can be.
+  { from: [-1.5, -8.6, -12.6], to: [1.5, -1, -8.2], color: BLACK },
+  { from: [-1.5, -7.2, -14.4], to: [1.5, -2.2, -6.4], color: BLACK },
+  { from: [-1.6, -5.8, -11.4], to: [1.6, -3.8, -9.4], color: BRIGHT_STEEL },
+  // The jacket and its holes.
+  { from: [-0.9, -0.5, -27], to: [0.9, 1.7, -11], color: STEEL },
+  { from: [-0.9, 0.5, -28.4], to: [0.9, 1.7, -27], color: STEEL },
+  ...[-14, -17, -20, -23].map((z): ModelBox => ({ from: [-0.96, 0.2, z - 1], to: [0.96, 1, z + 1], color: "#15171a" })),
+  ...ironSights(-26.6, -8, 1.4),
+];

@@ -32,16 +32,14 @@ export type Target = {
   seenAt: number;
 };
 
+/** From where and which way somebody looks, and for whom. */
+type Viewer = { team: Team; eyes: Position; look: Look };
+
 /** A bot's eyes and ears. */
 export class Attention {
-  readonly #team: Team;
   #target: Target | null = null;
   #tank: TankPose | null = null;
   #alert: { place: Position; until: number } | null = null;
-
-  constructor(team: Team) {
-    this.#team = team;
-  }
 
   get target(): Target | null {
     return this.#target;
@@ -69,9 +67,9 @@ export class Attention {
   }
 
   /** Looks for enemies. Not needed in every tick. */
-  look(scene: Scene, eyes: Position, look: Look): void {
-    this.#tank = this.#nearestTank(scene, eyes);
-    const seen = this.#nearestEnemy(scene, eyes, look);
+  look(scene: Scene, viewer: Viewer): void {
+    this.#tank = this.#nearestTank(scene, viewer);
+    const seen = this.#nearestEnemy(scene, viewer);
     if (seen !== null) {
       const isKnown = this.#target?.id === seen.id;
       const since = isKnown && this.#target !== null ? this.#target.since : scene.tick;
@@ -93,7 +91,7 @@ export class Attention {
     }
   }
 
-  #nearestEnemy(scene: Scene, eyes: Position, look: Look): Person | null {
+  #nearestEnemy(scene: Scene, { team, eyes, look }: Viewer): Person | null {
     const known = this.#target?.id;
     const isNoticed = (person: Person, metres: number): boolean => {
       const { yaw } = lookAlong([person.feet[0] - eyes[0], 0, person.feet[2] - eyes[2]]);
@@ -101,7 +99,7 @@ export class Attention {
     };
     return (
       scene.people
-        .filter(({ team }) => team !== this.#team)
+        .filter((person) => person.team !== team)
         .map((person) => ({ person, metres: metresBetween(eyes, person.feet) }))
         .filter(({ person, metres }) => metres < SIGHT && isNoticed(person, metres))
         .toSorted((one, other) => one.metres - other.metres)
@@ -110,10 +108,10 @@ export class Attention {
     );
   }
 
-  #nearestTank(scene: Scene, eyes: Position): TankPose | null {
+  #nearestTank(scene: Scene, { team, eyes }: Viewer): TankPose | null {
     return (
       scene.vehicles.tanks
-        .filter(({ team, health }) => team !== this.#team && health > 0)
+        .filter((tank) => tank.team !== team && tank.health > 0)
         .filter(({ driverId, gunnerId }) => driverId !== null || gunnerId !== null)
         .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT)
         .find((tank) => isInSight(scene, eyes, middleOf(tank))) ?? null

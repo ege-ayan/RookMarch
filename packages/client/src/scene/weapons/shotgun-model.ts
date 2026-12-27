@@ -51,3 +51,19 @@ export const DRILLING_MODEL: readonly ModelBox[] = [
   { from: [-1.2, -1.8, -21], to: [1.2, 0, -9], color: "#80502a" },
   ...beadSight(-32.4, -8, 1.6),
 ];
+
+/** Two barrels side by side, and nothing that could break. */
+export const TOZ_B_MODEL: readonly ModelBox[] = [
+  { from: [-0.95, -5.8, 10], to: [0.95, -0.6, 19], color: "#8c5a30" },
+  { from: [-0.9, -4, 0], to: [0.9, -0.4, 10], color: "#8c5a30" },
+  { from: [-1.3, -1.6, -8], to: [1.3, 1.5, 1], color: "#5c6064" },
+  // The two hammers.
+  { from: [-1.1, 1.5, -0.8], to: [-0.6, 2.5, 0.2], color: STEEL },
+  { from: [0.6, 1.5, -0.8], to: [1.1, 2.5, 0.2], color: STEEL },
+  { from: [-0.3, -3, -4], to: [0.3, -2.6, 0], color: STEEL },
+  { from: [-1.3, 0, -35], to: [-0.05, 1.3, -8], color: DARK },
+  { from: [0.05, 0, -35], to: [1.3, 1.3, -8], color: DARK },
+  { from: [-0.25, 1.1, -35], to: [0.25, 1.6, -8], color: STEEL },
+  { from: [-1.2, -1.6, -20], to: [1.2, 0, -8], color: "#8c5a30" },
+  ...beadSight(-34.4, -7, 1.5),
+];

@@ -3,6 +3,7 @@ import {
   BAR,
   BAZOOKA,
   COLT,
+  DP_27,
   DRILLING,
   GARAND,
   GEWEHR_43,
@@ -11,12 +12,19 @@ import {
   KNIFE,
   LUGER,
   MG42,
+  MOSIN,
+  MOSIN_SCOPED,
   MP40,
   PANZERSCHRECK,
+  PPSH,
+  PTRS,
   SPADE,
   SPRINGFIELD,
   SPRINGFIELD_SCOPED,
+  SVT_40,
   THOMPSON,
+  TOKAREV,
+  TOZ_B,
   TRENCH_GUN,
 } from "./hand-arms.ts";
 import {
@@ -73,6 +81,14 @@ export const Weapon = {
   charge: 30,
   /** An aircraft that is flown into something. */
   ram: 31,
+  ppsh: 32,
+  svt40: 33,
+  mosin: 34,
+  dp27: 35,
+  ptrs: 36,
+  mosinScoped: 37,
+  tozB: 38,
+  tokarev: 39,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -96,6 +112,14 @@ export const HAND_WEAPONS = [
   Weapon.drilling,
   Weapon.spade,
   Weapon.knife,
+  Weapon.ppsh,
+  Weapon.svt40,
+  Weapon.mosin,
+  Weapon.dp27,
+  Weapon.ptrs,
+  Weapon.mosinScoped,
+  Weapon.tozB,
+  Weapon.tokarev,
 ] as const;
 export type HandWeapon = (typeof HAND_WEAPONS)[number];
 
@@ -135,4 +159,12 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.heavyBomb]: HEAVY_BOMB,
   [Weapon.charge]: CHARGE,
   [Weapon.ram]: RAM,
+  [Weapon.ppsh]: PPSH,
+  [Weapon.svt40]: SVT_40,
+  [Weapon.mosin]: MOSIN,
+  [Weapon.dp27]: DP_27,
+  [Weapon.ptrs]: PTRS,
+  [Weapon.mosinScoped]: MOSIN_SCOPED,
+  [Weapon.tozB]: TOZ_B,
+  [Weapon.tokarev]: TOKAREV,
 };

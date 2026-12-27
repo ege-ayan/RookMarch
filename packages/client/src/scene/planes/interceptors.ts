@@ -6,16 +6,20 @@ import {
   blades,
   FRAME,
   GLASS,
+  GREEN,
   NOSE,
   OLIVE,
   onNose,
   type Paint,
   type PlaneModel,
   RUBBER,
+  redSideStar,
+  redWingStar,
   STEEL,
   sideCross,
   spinner,
   WHEELS,
+  WHITE,
   wingCross,
   wingStar,
 } from "./plane-parts.ts";
@@ -97,6 +101,36 @@ export const FOCKE_WULF: PlaneModel = {
     ...wingCross(35, -1.6, -1),
     ...wingCross(-35, -1.6, -1),
     ...sideCross(3.8, 0.4, 19).flatMap(mirrored),
+  ],
+  blades: blades(4, 16),
+  wheels: WHEELS,
+};
+
+const COLD_GREEN: Paint = { ...GREEN, top: "#5d7068", dark: "#46565a", nose: "#b5342b" };
+
+/** The La-5: a radial engine with a red mouth on an airframe of wood. */
+export const LA_5: PlaneModel = {
+  propellers: onNose(16),
+  airframe: [
+    ...airframe(COLD_GREEN, 4.4),
+    ...spinner(COLD_GREEN.nose),
+    { from: [-5.6, -4.4, -42], to: [5.6, 4.4, -22], color: COLD_GREEN.top },
+    { from: [-4.4, -5.6, -42], to: [4.4, 5.6, -22], color: COLD_GREEN.top },
+    { from: [-5.7, -4.5, -42.2], to: [5.7, 4.5, -38], color: COLD_GREEN.nose },
+    { from: [-4.5, -5.7, -42.2], to: [4.5, 5.7, -38], color: COLD_GREEN.nose },
+    { from: [-4.6, -4.6, -42.6], to: [4.6, 4.6, -42.2], color: BLACK },
+    // The intake over its engine.
+    { from: [-1.4, 5.6, -37], to: [1.4, 7, -20], color: COLD_GREEN.dark },
+    { from: [-2.6, 5, -5], to: [2.6, 8, 8], color: GLASS },
+    { from: [-2.8, 5, -1.6], to: [2.8, 8.2, -1], color: FRAME },
+    { from: [-2.8, 5, 4], to: [2.8, 8.2, 4.6], color: FRAME },
+    { from: [-2.2, 4.4, 8], to: [2.2, 6.6, 22], color: COLD_GREEN.top },
+    ...mirrored({ from: [6.4, -3, -16], to: [7.2, -2.2, -11], color: BLACK }),
+    ...mirrored({ from: [12, -1.8, -10.6], to: [20, -1.7, 8.6], color: COLD_GREEN.dark }),
+    { from: [-0.8, 9, 36], to: [0.8, 15.2, 44.2], color: WHITE },
+    ...redWingStar(36, -1.6, -1),
+    ...redWingStar(-36, -1.6, -1),
+    ...redSideStar(3.8, 0.6, 20).flatMap(mirrored),
   ],
   blades: blades(4, 16),
   wheels: WHEELS,

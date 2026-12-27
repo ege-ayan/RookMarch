@@ -25,7 +25,7 @@ const SMOKE_CAN: readonly ModelBox[] = [
 ];
 
 /** Carried by its handle, so it hangs below the hand. */
-const CASE = { [Team.allies]: "#5d6339", [Team.axis]: "#565b58" } as const;
+const CASE = { [Team.allies]: "#5d6339", [Team.axis]: "#565b58", [Team.comintern]: "#4b5a37" } as const;
 const BRASS = "#c09a48";
 
 /** An open box of ammunition that stands on the ground, in voxels of 2 cm from the middle of its floor. */
@@ -51,7 +51,7 @@ export function crateModel(team: Team): ModelBox[] {
 export function thrownModel(weapon: ThrownWeapon, team: Team): readonly ModelBox[] {
   switch (weapon) {
     case Weapon.grenade:
-      return team === Team.allies ? PINEAPPLE : STICK;
+      return team === Team.axis ? STICK : PINEAPPLE;
     case Weapon.smokeGrenade:
       return SMOKE_CAN;
     case Weapon.ammoBox:

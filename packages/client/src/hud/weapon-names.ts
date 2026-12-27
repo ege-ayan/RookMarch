@@ -34,6 +34,14 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.heavyBomb]: "Heavy bomb",
   [Weapon.charge]: "Demolition charge",
   [Weapon.ram]: "Impact",
+  [Weapon.ppsh]: "PPSh-41",
+  [Weapon.svt40]: "SVT-40",
+  [Weapon.mosin]: "Mosin-Nagant",
+  [Weapon.dp27]: "DP-27",
+  [Weapon.ptrs]: "PTRS-41",
+  [Weapon.mosinScoped]: "Scoped Mosin-Nagant",
+  [Weapon.tozB]: "TOZ-B",
+  [Weapon.tokarev]: "TT-33",
 };
 
 export const KIT_NAMES: Readonly<Record<Kit, string>> = {

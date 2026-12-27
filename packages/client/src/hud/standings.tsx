@@ -1,37 +1,40 @@
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { leaderOf, type Score, type Standings } from "@rookmarch/shared/standings";
-import { TEAMS, Team } from "@rookmarch/shared/team";
+import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 
-type ScoreBarProps = { standings: Standings; secondsLeft: number };
+/** The one in the west first. */
+export type Opponents = readonly [Team, Team];
+
+type ScoreBarProps = { standings: Standings; teams: Opponents; secondsLeft: number };
 
 /** The points of both teams and the time that is left. */
-export function ScoreBar({ standings: { points }, secondsLeft }: ScoreBarProps): JSX.Element {
+export function ScoreBar({ standings: { points }, teams: [west, east], secondsLeft }: ScoreBarProps): JSX.Element {
   return (
     <p class="score-bar">
-      <output class="allies" aria-label="Points of the Allies">
-        {points[Team.allies]}
+      <output class={TEAM_CLASSES[west]} aria-label={`Points of the ${TEAM_NAMES[west]}`}>
+        {points[west]}
       </output>
       <span role="timer" class="clock">
         {clock(secondsLeft)}
       </span>
-      <output class="axis" aria-label="Points of the Axis">
-        {points[Team.axis]}
+      <output class={TEAM_CLASSES[east]} aria-label={`Points of the ${TEAM_NAMES[east]}`}>
+        {points[east]}
       </output>
     </p>
   );
 }
 
-type ScoreboardProps = { standings: Standings; players: readonly RosterEntry[]; playerId: number };
+type ScoreboardProps = { standings: Standings; teams: Opponents; players: readonly RosterEntry[]; playerId: number };
 
 /** What everyone has done in this match, the best first. */
-export function Scoreboard({ standings, players, playerId }: ScoreboardProps): JSX.Element {
+export function Scoreboard({ standings, teams, players, playerId }: ScoreboardProps): JSX.Element {
   const scores = new Map(standings.scores.map((score) => [score.playerId, score]));
   return (
     <div class="scoreboard">
-      {TEAMS.map((team) => (
+      {teams.map((team) => (
         <TeamTable
           key={team}
           team={team}

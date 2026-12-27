@@ -13,7 +13,11 @@ export type Place = { x: number; y: number; z: number };
 export type Hold = { hip: Place; aimed: Place };
 
 export const SKIN = "#c99a74";
-export const SLEEVES: Readonly<Record<Team, string>> = { [Team.allies]: "#6d6a45", [Team.axis]: "#56635f" };
+export const SLEEVES: Readonly<Record<Team, string>> = {
+  [Team.allies]: "#6d6a45",
+  [Team.axis]: "#56635f",
+  [Team.comintern]: "#8b7749",
+};
 
 /** The hand under the forestock, so many voxels ahead of the grip. */
 const LEFT_HAND_AHEAD = new Map<HandWeapon, number>([
@@ -22,6 +26,10 @@ const LEFT_HAND_AHEAD = new Map<HandWeapon, number>([
   [Weapon.mg42, 17],
   [Weapon.trenchGun, 19.5],
   [Weapon.drilling, 16],
+  [Weapon.ppsh, 18],
+  [Weapon.dp27, 18],
+  [Weapon.tozB, 15],
+  [Weapon.ptrs, 24],
 ]);
 const USUAL_AHEAD = 21.5;
 

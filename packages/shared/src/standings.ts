@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND } from "./rules.ts";
-import { Team } from "./team.ts";
+import { TEAMS, type Team } from "./team.ts";
 
 /** The first team with this many points wins. */
 export const POINTS_TO_WIN = 150;
@@ -24,10 +24,9 @@ export type Standings = {
   scores: readonly Score[];
 };
 
-/** The team with more points, null while neither has. */
+/** The team with more points than any other, null while there is none. */
 export function leaderOf({ points }: Pick<Standings, "points">): Team | null {
-  if (points[Team.allies] === points[Team.axis]) {
-    return null;
-  }
-  return points[Team.allies] > points[Team.axis] ? Team.allies : Team.axis;
+  const most = Math.max(...TEAMS.map((team) => points[team]));
+  const [leader = null, ...equals] = TEAMS.filter((team) => points[team] === most);
+  return equals.length === 0 ? leader : null;
 }

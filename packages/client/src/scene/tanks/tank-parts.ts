@@ -23,6 +23,9 @@ export const GLASS = "#1a2226";
 export const OLIVE: Paint = { body: "#5d6239", dark: "#474c2b", light: "#6d7346", mark: "#e4e2d4" };
 export const SAND: Paint = { body: "#8d8158", dark: "#5f5a3f", light: "#9d9167", mark: "#1b1b1b" };
 
+/** Of the Red Army, whose stars are red. */
+export const GREEN: Paint = { body: "#4a5b37", dark: "#36432a", light: "#596b43", mark: "#b5342b" };
+
 /** The heavy tanks of the axis went to the west in plain grey. */
 export const GREY: Paint = { body: "#5d6265", dark: "#43484b", light: "#6c7275", mark: "#e4e2d4" };
 

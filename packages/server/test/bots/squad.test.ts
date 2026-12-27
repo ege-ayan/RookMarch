@@ -1,6 +1,6 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
-import { buildStage } from "@rookmarch/shared/maps/stage";
+import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { encodeHello } from "@rookmarch/shared/protocol/client-message";
 import {
@@ -11,13 +11,17 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
-import { TEAMS, Team } from "@rookmarch/shared/team";
+import { Team } from "@rookmarch/shared/team";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { isNameOf } from "#/bots/names.ts";
+import { Squad } from "#/bots/squad.ts";
 import { Arena } from "#/match/arena.ts";
+import { Battle, type BattleEvents } from "#/match/battle.ts";
 import { type Connection, MatchRoom } from "#/match/match-room.ts";
 
 const arena = new Arena(buildStage(CROSSROADS));
+const SIDES = teamsOf(CROSSROADS);
 
 /** The same numbers in every run. */
 function seeded(seed: number): () => number {
@@ -73,10 +77,10 @@ describe("bots", () => {
   it("take the places that people leave free, and only while somebody is there", () => {
     const first = join("Ege");
     const half = MAX_PLAYERS / 2;
-    expect(TEAMS.map((team) => first.countOf(team, true))).toEqual([half - 1, half]);
+    expect(SIDES.map((team) => first.countOf(team, true))).toEqual([half - 1, half]);
     const second = join("Ada");
-    expect(TEAMS.map((team) => first.countOf(team, true))).toEqual([half - 1, half - 1]);
-    expect(TEAMS.map((team) => first.countOf(team, false))).toEqual([1, 1]);
+    expect(SIDES.map((team) => first.countOf(team, true))).toEqual([half - 1, half - 1]);
+    expect(SIDES.map((team) => first.countOf(team, false))).toEqual([1, 1]);
     expect(new Set(first.roster.map(({ id }) => id)).size).toBe(MAX_PLAYERS);
     expect(new Set(first.roster.map(({ name }) => name)).size).toBe(MAX_PLAYERS);
     room.leave(first);
@@ -85,6 +89,38 @@ describe("bots", () => {
     room.leave(second);
     expect(room.playerCount).toBe(0);
     expect(join("Can").countOf(Team.allies, false)).toBe(1);
+  });
+
+  it("fight for another country where the next map wants that, on the same side and under a new name", () => {
+    const [west, east] = CROSSROADS.sides;
+    const front = {
+      ...CROSSROADS,
+      sides: [
+        { ...west, team: Team.axis },
+        { ...east, team: Team.comintern },
+      ],
+    } as const;
+    const stage = { ...arena.open(), map: front };
+    const nothing = (): void => undefined;
+    const events: BattleEvents = {
+      ...{ fired: nothing, hit: nothing, hurt: nothing, killed: nothing, wrecked: nothing, burst: nothing },
+      ...{ built: nothing, respawned: nothing, restarted: nothing },
+    };
+    const battle = new Battle(arena.open(), events, () => stage);
+    const squad = new Squad(battle, arena, seeded(44));
+    for (const [id, team] of [Team.allies, Team.axis, Team.allies, Team.axis].entries()) {
+      squad.recruit(id, team);
+    }
+    battle.restart();
+    squad.restart(arena);
+    const after = [Team.axis, Team.comintern, Team.axis, Team.comintern];
+    expect(squad.bots.map(({ fighter }) => fighter.team)).toEqual(after);
+    expect(squad.bots.map(({ fighter }) => fighter.soldier.arms.outfit.team)).toEqual(after);
+    for (const { fighter } of squad.bots) {
+      expect(spawnSites(stage, fighter.team).map(({ feet }) => feet)).toContainEqual(fighter.soldier.body.feet);
+    }
+    expect(new Set(squad.bots.map(({ name }) => name)).size).toBe(after.length);
+    expect(squad.bots.every(({ name, fighter }) => isNameOf(fighter.team, name))).toBe(true);
   });
 
   it("find each other and fight, so that both teams score", () => {

@@ -36,7 +36,8 @@ type Look = Pick<PlayerInput, "yaw" | "pitch" | "aim">;
 /** A player's part in the match: their soldier, its health, and the wait after its death. */
 export class Fighter {
   readonly id: number;
-  readonly team: Team;
+  /** Another one only from their next life on. */
+  team: Team;
   readonly commands = new CommandQueue();
   /** Their seat in a vehicle, null on foot. */
   berth: Berth | null = null;

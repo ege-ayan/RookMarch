@@ -3,7 +3,7 @@ import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { Outfit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { type Breach, shatter } from "@rookmarch/shared/destruction/shatter";
-import type { Stage } from "@rookmarch/shared/maps/stage";
+import { type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { fallDamage } from "@rookmarch/shared/movement/falls";
@@ -158,7 +158,13 @@ export class Battle {
 
   /** Begins the next match at once. */
   restart(): void {
+    const [formerWest] = teamsOf(this.#stage.map);
     this.#stage = this.#nextStage(this.#stage);
+    const [west, east] = teamsOf(this.#stage.map);
+    for (const fighter of this.#fighters.values()) {
+      // Friends stay together, on the same side of the map.
+      fighter.team = fighter.team === formerWest ? west : east;
+    }
     this.#spawns = new Spawns(this.#stage);
     this.#vehicles = new MotorPool(this.#stage);
     this.#projectiles = new Projectiles(this.#world);

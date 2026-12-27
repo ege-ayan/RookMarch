@@ -6,11 +6,14 @@ import {
   blades,
   FRAME,
   GLASS,
+  GREEN,
   GREY,
   onNose,
   type Paint,
   type PlaneModel,
   RUBBER,
+  redSideStar,
+  redWingStar,
   STEEL,
   sideCross,
   spinner,
@@ -103,4 +106,40 @@ export const STUKA: PlaneModel = {
     { from: [-0.5, -11, 40], to: [0.5, -2, 41], color: STEEL },
     { from: [-0.8, -13, 39], to: [0.8, -10, 42], color: RUBBER },
   ],
+};
+
+const BROWN = "#6d5a40";
+
+/** The Il-2: a flying tank whose whole nose is armour, with a gunner who looks back. */
+export const IL_2: PlaneModel = {
+  propellers: onNose(16),
+  airframe: [
+    ...airframe(GREEN, 4.8),
+    ...spinner(GREEN.nose),
+    // Its engine lies in a tub of steel, with the intake on top.
+    { from: [-4.6, -6, -39], to: [4.6, -4.2, -12], color: GREEN.belly },
+    { from: [-3.6, 4.6, -38], to: [3.6, 6, -12], color: GREEN.top },
+    { from: [-1.6, 6, -30], to: [1.6, 7.4, -16], color: GREEN.dark },
+    { from: [-1.2, 6.2, -30.4], to: [1.2, 7.2, -30], color: BLACK },
+    ...greenhouse(-11, 9, 3.6),
+    // The gun of its second man.
+    { from: [-0.3, 7.4, 9], to: [0.3, 8, 17], color: BLACK },
+    { from: [-2.2, 4.4, 14], to: [2.2, 5.8, 26], color: GREEN.top },
+    // Wheels that stay half outside, and cannons as long as a man.
+    ...mirrored({ from: [13, -7, -14], to: [18, -3.4, 7], color: GREEN.top }),
+    ...mirrored({ from: [13, -7.4, -13], to: [18, -7, 6], color: GREEN.belly }),
+    ...mirrored({ from: [21, -3.2, -20], to: [21.8, -2.4, -11], color: BLACK }),
+    ...mirrored({ from: [31, -4.6, -8], to: [32, -3.6, 1], color: STEEL }),
+    ...mirrored({ from: [34, -4.6, -8], to: [35, -3.6, 1], color: STEEL }),
+    // Brown patches over the green.
+    ...mirrored({ from: [9, -1.8, -10.6], to: [16, -1.7, 8.6], color: BROWN }),
+    ...mirrored({ from: [43, -1.6, -6], to: [50, -1.5, 4], color: BROWN }),
+    { from: [-3.9, -1.6, 14], to: [3.9, 4.5, 17], color: BROWN },
+    { from: [-2.7, -1, 34], to: [2.7, 3.7, 39], color: BROWN },
+    ...redWingStar(36, -1.6, -1),
+    ...redWingStar(-36, -1.6, -1),
+    ...redSideStar(3.8, 0.6, 22).flatMap(mirrored),
+  ],
+  blades: blades(4, 16),
+  wheels: WHEELS,
 };

@@ -28,6 +28,8 @@ export type Visit = { code: string; name: string };
 
 /** What a player inside a room knows of it. */
 export type RoomState = {
+  /** Where the match takes place, which also tells who fights whom. */
+  map: MapId;
   playerId: number;
   players: readonly RosterEntry[];
   /** Milliseconds to the server and back, null until measured. */
@@ -99,7 +101,7 @@ export class Match {
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, playerId, { feet, outfit });
         events.spawned(yaw);
-        this.#show({ playerId, players: [], latency: null });
+        this.#show({ map, playerId, players: [], latency: null });
       },
       rosterChanged: (players) => {
         this.#update({ players });
@@ -145,6 +147,7 @@ export class Match {
       restarted: (map) => {
         events.mapEntered(map);
         this.#ruins.rebuild();
+        this.#update({ map });
         // What was still to be shown belongs to the last match.
         this.#comingShots = [];
         this.#comingEndings = [];

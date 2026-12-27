@@ -5,11 +5,14 @@ import {
   blades,
   FRAME,
   GLASS,
+  GREEN,
   GREY,
   invasionStripes,
   OLIVE,
   onNose,
   type PlaneModel,
+  redSideStar,
+  redWingStar,
   sideCross,
   spinner,
   WHEELS,
@@ -58,5 +61,30 @@ export const MESSERSCHMITT: PlaneModel = {
   ],
   propellers: onNose(15),
   blades: blades(2, 15),
+  wheels: WHEELS,
+};
+
+/** The Yak-9: slender, with its radiator under the pilot and a canopy that leaves the back free. */
+export const YAK_9: PlaneModel = {
+  airframe: [
+    ...airframe(GREEN, 4.1),
+    ...spinner(GREEN.nose),
+    { from: [-2, -5.6, -39], to: [2, -4.4, -30], color: GREEN.belly },
+    { from: [-2.6, -7.8, -4], to: [2.6, -5.4, 11], color: GREEN.belly },
+    { from: [-2, -7.4, -4.4], to: [2, -5.8, -4], color: BLACK },
+    { from: [-2.6, 5, -7], to: [2.6, 8.2, 9], color: GLASS },
+    { from: [-2.8, 5, -3.6], to: [2.8, 8.4, -3], color: FRAME },
+    { from: [-2.8, 5, 3.4], to: [2.8, 8.4, 4], color: FRAME },
+    { from: [-2, 4.4, 9], to: [2, 5.6, 24], color: GREEN.top },
+    // The rudder in the colour of its regiment.
+    { from: [-0.8, 0, 44.4], to: [0.8, 14.2, 49.2], color: GREEN.nose },
+    ...mirrored({ from: [11, -1.8, -10.6], to: [18, -1.7, 8.6], color: GREEN.dark }),
+    { from: [-4.2, -1.6, 13], to: [4.2, 4.5, 16], color: GREEN.dark },
+    ...redWingStar(36, -1.6, -1),
+    ...redWingStar(-36, -1.6, -1),
+    ...redSideStar(3.8, 0.6, 21).flatMap(mirrored),
+  ],
+  propellers: onNose(15),
+  blades: blades(4, 15),
   wheels: WHEELS,
 };

@@ -177,7 +177,7 @@ describe("messages arrive as they were sent", () => {
     const standings = {
       isOver: true,
       endsAt: 70_000,
-      points: { [Team.allies]: 150, [Team.axis]: 149 },
+      points: { [Team.allies]: 150, [Team.axis]: 149, [Team.comintern]: 0 },
       scores: [
         { playerId: 23, points: 400, kills: 390, deaths: 3 },
         { playerId: 0, points: 0, kills: 0, deaths: 300 },
@@ -189,7 +189,8 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodeNextMap(map))).toEqual({ type: ServerMessageType.nextMap, map });
     expect(decodeServerMessage(encodeRestart(map))).toEqual({ type: ServerMessageType.restart, map });
     expect(leaderOf(standings)).toBe(Team.allies);
-    expect(leaderOf({ points: { [Team.allies]: 7, [Team.axis]: 7 } })).toBeNull();
+    expect(leaderOf({ points: { [Team.allies]: 0, [Team.axis]: 7, [Team.comintern]: 8 } })).toBe(Team.comintern);
+    expect(leaderOf({ points: { [Team.allies]: 7, [Team.axis]: 7, [Team.comintern]: 0 } })).toBeNull();
   });
 
   it("about the fighting", () => {

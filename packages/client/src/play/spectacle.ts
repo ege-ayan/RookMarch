@@ -40,6 +40,8 @@ import { hasNoMuzzle, type Marksman, muzzleOf, pelletsOf, streakOf } from "./sho
 /** Drawn as large as the drawing says for something as strong as a shell, but never smaller than this. */
 const SHELL_POWER = 5;
 const LEAST_BURST_SCALE = 0.7;
+/** What has no more power than this only strikes hard, and does not go up in smoke. */
+const HARD_HIT_POWER = 1;
 
 /** The share of its health below which a vehicle smokes. */
 const SMOKING = { tank: 0.4, plane: 0.5 } as const;
@@ -193,14 +195,14 @@ export class Spectacle {
       sounds?.smoke(impact.place);
       return;
     }
-    if (blast !== null) {
+    if (impact.breach !== null) {
+      this.#breach(impact.breach, impact.place, { sounds, ears });
+    }
+    if (blast !== null && blast.power > HARD_HIT_POWER) {
       for (const burst of explosionBursts(impact, Math.max(LEAST_BURST_SCALE, blast.power / SHELL_POWER))) {
         this.#view.burst(burst);
       }
       sounds?.explosion(impact.place, distance(impact.place, ears));
-      if (impact.breach !== null) {
-        this.#breach(impact.breach, impact.place, { sounds, ears });
-      }
       return;
     }
     if (fuseMetres > 0 && impact.surface !== Surface.block) {

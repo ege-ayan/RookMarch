@@ -55,6 +55,15 @@ const GEAR: Readonly<Record<Team, Readonly<Record<Kit, Gear>>>> = {
     [Kit.antiTank]: { first: Weapon.luger, second: Weapon.panzerschreck, thrown: null, sandbags: 0 },
     [Kit.sniper]: { first: Weapon.kar98kScoped, second: null, thrown: null, sandbags: 0 },
   },
+  [Team.comintern]: {
+    [Kit.rifleman]: { first: Weapon.svt40, second: Weapon.spade, thrown: FRAGS, sandbags: 0 },
+    [Kit.boltRifleman]: { first: Weapon.mosin, second: Weapon.spade, thrown: FRAGS, sandbags: 0 },
+    [Kit.shockTrooper]: { first: Weapon.ppsh, second: Weapon.tokarev, thrown: SMOKE, sandbags: 0 },
+    [Kit.shotgunner]: { first: Weapon.tozB, second: Weapon.knife, thrown: ONE_FRAG, sandbags: 0 },
+    [Kit.support]: { first: Weapon.dp27, second: Weapon.tokarev, thrown: AMMO_BOX, sandbags: 2 },
+    [Kit.antiTank]: { first: Weapon.tokarev, second: Weapon.ptrs, thrown: null, sandbags: 0 },
+    [Kit.sniper]: { first: Weapon.mosinScoped, second: null, thrown: null, sandbags: 0 },
+  },
 };
 
 export function gearOf({ team, kit }: Outfit): Gear {

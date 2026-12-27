@@ -30,7 +30,25 @@ const SURNAMES: Readonly<Record<Team, readonly string[]>> = {
     "Roth",
     "Ziegler",
   ],
+  [Team.comintern]: [
+    "Ivanov",
+    "Petrenko",
+    "Volkov",
+    "Sokolova",
+    "Morozov",
+    "Kuznetsov",
+    "Abramov",
+    "Shevchenko",
+    "Pavlova",
+    "Orlov",
+    "Bondarenko",
+    "Zaitsev",
+  ],
 };
+
+export function isNameOf(team: Team, name: string): boolean {
+  return SURNAMES[team].includes(name);
+}
 
 /** A name of a team that none of these have yet. */
 export function freeName(team: Team, taken: readonly string[]): string {

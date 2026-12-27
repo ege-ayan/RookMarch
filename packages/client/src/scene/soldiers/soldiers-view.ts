@@ -2,7 +2,7 @@ import { HAND_WEAPONS, type HandWeapon } from "@rookmarch/shared/combat/arsenal"
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
-import { Team } from "@rookmarch/shared/team";
+import { TEAMS, Team } from "@rookmarch/shared/team";
 import { Group, InstancedMesh, type Matrix4, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
@@ -42,9 +42,10 @@ export class SoldiersView {
     this.#squads = {
       [Team.allies]: new Squad(Team.allies, this.#material),
       [Team.axis]: new Squad(Team.axis, this.#material),
+      [Team.comintern]: new Squad(Team.comintern, this.#material),
     };
     this.#armoury = new Armoury(this.#material);
-    this.group.add(this.#squads[Team.allies].group, this.#squads[Team.axis].group, this.#armoury.group);
+    this.group.add(...TEAMS.map((team) => this.#squads[team].group), this.#armoury.group);
   }
 
   /** Lets a soldier strike with the blade in their hands. */

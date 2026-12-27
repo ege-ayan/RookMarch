@@ -101,13 +101,25 @@ const MG_42: readonly ModelBox[] = [
   { from: [-0.2, 0.5, -3], to: [0.2, 1.2, -2.7], color: STEEL },
 ];
 
+/** The Maxim: its barrel boils in a jacket of water. */
+const MAXIM: readonly ModelBox[] = [
+  { from: [-0.8, -1.8, -2.4], to: [0.8, 0.6, 4.4], color: STEEL },
+  { from: [-1.2, -1.7, -11.4], to: [1.2, 0.3, -2.4], color: "#4c5a3a" },
+  { from: [-0.8, -2, -11.2], to: [0.8, 0.6, -2.6], color: "#4c5a3a" },
+  { from: [-0.4, -1.1, -13.4], to: [0.4, -0.3, -11.4], color: STEEL },
+  ...mirrored({ from: [0.4, -1.4, 4.4], to: [0.9, 0.2, 6], color: "#5b3d22" }),
+  { from: [-0.2, 0.6, -2], to: [0.2, 1.3, -1.7], color: STEEL },
+];
+
 export const GUN_MODELS: VehicleModels<GunKind, GunPart> = {
   [GunKind.flak]: {
     [Team.allies]: flakIn("#5d6239", "#474c2b"),
     [Team.axis]: flakIn("#6b706a", "#4a4f4c"),
+    [Team.comintern]: flakIn("#4c5d39", "#38452b"),
   },
   [GunKind.machineGun]: {
     [Team.allies]: nestGunIn("#474c2b", "#5d6239", BROWNING),
     [Team.axis]: nestGunIn("#4a4f4c", "#6b706a", MG_42),
+    [Team.comintern]: nestGunIn("#38452b", "#4c5d39", MAXIM),
   },
 };

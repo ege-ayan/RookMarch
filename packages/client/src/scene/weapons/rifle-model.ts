@@ -39,3 +39,14 @@ export const GEWEHR_43_MODEL: readonly ModelBox[] = [
   { from: [-1.2, -0.4, -12.5], to: [1.2, 1.2, 1], color: DARK_STEEL },
   { from: [-1.15, -1.8, -28], to: [1.15, 1.7, -27], color: STEEL },
 ];
+
+export const SVT_40_MODEL: readonly ModelBox[] = [
+  ...SELF_LOADER,
+  { from: [-0.75, -5.8, -10.4], to: [0.75, -2.2, -5.6], color: STEEL },
+  // The front of its handguard is sheet metal with holes, and its muzzle brake is wide.
+  { from: [-1, -1.2, -37], to: [1, 1.5, -32], color: STEEL },
+  ...[-33.6, -35.8].map(
+    (z): ModelBox => ({ from: [-1.06, -0.2, z - 0.6], to: [1.06, 0.8, z + 0.6], color: DARK_STEEL }),
+  ),
+  { from: [-0.8, -0.1, -46.4], to: [0.8, 1.4, -43], color: DARK_STEEL },
+];

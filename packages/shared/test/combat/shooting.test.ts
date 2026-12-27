@@ -81,7 +81,11 @@ describe("the rifle", () => {
 
 describe("other weapons", () => {
   it("kill about as fast as each other up close, whoever carries them", () => {
-    const quick = [Weapon.garand, Weapon.gewehr43, Weapon.thompson, Weapon.mp40, Weapon.bar, Weapon.mg42];
+    const quick = [
+      ...[Weapon.garand, Weapon.thompson, Weapon.bar],
+      ...[Weapon.gewehr43, Weapon.mp40, Weapon.mg42],
+      ...[Weapon.svt40, Weapon.ppsh, Weapon.dp27],
+    ];
     for (const weapon of quick) {
       const { force, magazine, isAutomatic } = ARSENAL[weapon];
       const { shots } = play(
@@ -96,16 +100,14 @@ describe("other weapons", () => {
     }
   });
 
-  it("are alike on both sides: either has the same means in every kit", () => {
+  it("are alike on all sides: each has the same means in every kit", () => {
     for (const kit of KITS) {
-      const [one, other] = TEAMS.map((team) => gearOf({ team, kit }));
-      expect(one?.thrown).toEqual(other?.thrown);
-      expect(one?.second === null).toBe(other?.second === null);
-      const traits = [one, other].map((gear) => {
-        const { isAutomatic, hasScope, spares } = ARSENAL[gear?.first ?? Weapon.colt];
-        return { isAutomatic, hasScope, spares };
+      const means = TEAMS.map((team) => {
+        const { first, second, thrown, sandbags } = gearOf({ team, kit });
+        const { isAutomatic, hasScope, spares } = ARSENAL[first];
+        return { isAutomatic, hasScope, spares, thrown, sandbags, hasSecond: second !== null };
       });
-      expect(traits[0]).toEqual(traits[1]);
+      expect(new Set(means.map((each) => JSON.stringify(each))).size).toBe(1);
     }
   });
 

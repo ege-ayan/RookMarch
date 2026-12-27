@@ -14,7 +14,7 @@ import {
   type HudVehicle,
   type HudWeapon,
 } from "./hud-state.ts";
-import { Result, ScoreBar, Scoreboard } from "./standings.tsx";
+import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { TEAM_CLASSES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
@@ -40,6 +40,8 @@ const ALARMS: Readonly<Record<Alarm, string>> = {
 type HudProps = {
   state: HudState;
   news: RecentNews;
+  /** Who fights whom. */
+  teams: Opponents;
   players: readonly RosterEntry[];
   playerId: number;
   /** Null before the first word of the score. */
@@ -47,7 +49,7 @@ type HudProps = {
 };
 
 /** Everything drawn over the picture while playing. */
-export function Hud({ state, news, players, playerId, standings }: HudProps): JSX.Element {
+export function Hud({ state, news, teams, players, playerId, standings }: HudProps): JSX.Element {
   const isOver = standings?.isOver === true;
   const secondsLeft = state.secondsLeft ?? 0;
   const isAlive = state.respawnSeconds === null;
@@ -63,7 +65,7 @@ export function Hud({ state, news, players, playerId, standings }: HudProps): JS
           <FeedLine key={entry.number} entry={entry} />
         ))}
       </ol>
-      {standings !== null && !isOver && <ScoreBar standings={standings} secondsLeft={secondsLeft} />}
+      {standings !== null && !isOver && <ScoreBar standings={standings} teams={teams} secondsLeft={secondsLeft} />}
       {isAlive && (
         <>
           <Vitals state={state} />
@@ -75,7 +77,7 @@ export function Hud({ state, news, players, playerId, standings }: HudProps): JS
       )}
       {standings !== null && isOver && <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />}
       {standings !== null && (isOver || state.wantsScores) && (
-        <Scoreboard standings={standings} players={players} playerId={playerId} />
+        <Scoreboard standings={standings} teams={teams} players={players} playerId={playerId} />
       )}
     </>
   );

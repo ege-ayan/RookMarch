@@ -650,7 +650,7 @@ describe("the score of a battle", () => {
     const stage = withWreck();
     expect(stage.battle.standings).toMatchObject({
       isOver: false,
-      points: { [Team.allies]: 1 + WRECK_POINTS.tank, [Team.axis]: 0 },
+      points: { [Team.allies]: 1 + WRECK_POINTS.tank, [Team.axis]: 0, [Team.comintern]: 0 },
       scores: [
         { playerId: 0, points: 1 + WRECK_POINTS.tank, kills: 1, deaths: 0 },
         { playerId: 1, points: 0, kills: 0, deaths: 1 },
@@ -707,7 +707,7 @@ describe("a soldier in a battle", () => {
     expect(lucky.health).toBeGreaterThan(40);
     expect(lucky.health).toBeLessThan(60);
     expect(stage.kills).toEqual([{ killerId: unlucky.id, victimId: unlucky.id, means: KillMeans.fall }]);
-    expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0 });
+    expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0, [Team.comintern]: 0 });
   });
 
   it("rides on the tank of an enemy without being run over", () => {
@@ -730,7 +730,7 @@ describe("a soldier in a battle", () => {
       stage.play(20, [shooter, () => ({ aim: true, pitch: -0.03 })], [friend, () => ({})]);
       stage.play(20, [shooter, (tick) => ({ aim: true, pitch: -0.03, fire: tick === 0 })], [friend, () => ({})]);
       expect(friend.isAlive).toBe(!hasFriendlyFire);
-      expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0 });
+      expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0, [Team.comintern]: 0 });
     }
   });
 

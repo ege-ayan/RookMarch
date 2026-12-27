@@ -91,7 +91,7 @@ type Keys = Partial<Omit<PlayerInput, "yaw" | "pitch">>;
 
 /** A soldier that nobody plays. It does everything by the same commands as a player. */
 export class Bot {
-  readonly name: string;
+  name: string;
   readonly fighter: Fighter;
   /** The vehicle or gun that it has been sent to. */
   post: Post | null = null;
@@ -124,7 +124,7 @@ export class Bot {
     this.#random = random;
     this.#reactionTicks = 48 - skill * 22;
     this.#aim = new Aim(fighter.look, 0.14 - skill * 0.065, random);
-    this.#attention = new Attention(fighter.team);
+    this.#attention = new Attention();
     this.#trigger = new Trigger(random);
     this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
   }
@@ -185,11 +185,11 @@ export class Bot {
 
   #act(scene: Scene): Keys {
     this.#driving = null;
-    const { id, soldier } = this.fighter;
+    const { id, team, soldier } = this.fighter;
     const eyes = eyesOf(soldier.body);
     const before = this.#attention.target;
     if ((scene.tick + id) % LOOK_TICKS === 0) {
-      this.#attention.look(scene, eyes, this.#aim.look);
+      this.#attention.look(scene, { team, eyes, look: this.#aim.look });
       this.#considerThrow(before, eyes, scene.tick);
       this.#considerHiding(scene, eyes);
       this.#considerPursuit(before, scene.tick);
@@ -226,7 +226,10 @@ export class Bot {
     this.#aim.turnTo(wanted, TICKS_PER_SECOND);
     const isReady = arms.holdsSecond && arms.drawTicks === 0 && arms.second.rounds > 0;
     const fire = isReady && this.#aim.isWithin(wanted, ROCKET_RADIANS) && scene.tick % 2 === 0;
-    return { slot: Slot.second, aim: true, fire, ...this.#sidestep(scene) };
+    const keys: Keys = { slot: Slot.second, aim: true, fire };
+    // Some must be rested on a knee, which leaves the reload to move.
+    const mustRest = ARSENAL[launcher].needsRest && arms.second.reloadTicks === 0;
+    return mustRest ? { ...keys, crouch: true } : { ...keys, ...this.#sidestep(scene) };
   }
 
   #fight({ person, since }: Target, eyes: Position, scene: Scene): Keys {

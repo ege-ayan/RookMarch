@@ -4,3 +4,6 @@ export const TICKS_PER_SECOND = 60;
 export const TICKS_PER_SNAPSHOT = 2;
 
 export const MAX_PLAYERS = 24;
+
+/** Half of them on each side. */
+export const TEAM_SIZE = MAX_PLAYERS / 2;

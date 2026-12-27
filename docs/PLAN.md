@@ -89,9 +89,9 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 | Semi-automatic | M1 Garand | Gewehr 43 | SVT-40 |
 | Bolt-action | Springfield M1903 | Kar98k | Mosin-Nagant |
 | Machine gun | BAR M1918A2 | MG 42 | DP-27 |
-| Anti-tank | Bazooka | Panzerschreck | PTRS-41 + RPG-43 grenade |
+| Anti-tank | Bazooka | Panzerschreck | PTRS-41 |
 | Scoped | M1903A4 | Kar98k ZF | Mosin PU |
-| Shotgun | M1897 Trench Gun | M30 Drilling | IZh-54 |
+| Shotgun | M1897 Trench Gun | M30 Drilling | TOZ-B |
 | Pistol | M1911 | Luger P08 | TT-33 |
 | Blade | Trench knife, spade | Combat knife, spade | Combat knife, spade |
 | Grenade | Mk 2 | Stielhandgranate | F-1 |
@@ -103,14 +103,16 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 | Thompson | 26 | 700 | 30 | 4 | 257 ms |
 | MP 40 | 34 | 500 | 32 | 3 | 240 ms |
 | PPSh-41 | 20 | 900 | 71 | 5 | 267 ms |
-| BAR | 34 | 500 | 20 | 3 | 240 ms |
+| BAR | 34 | 600 | 20 | 3 | 200 ms |
 | MG 42 | 20 | 1200 | 50 | 5 | 200 ms |
-| DP-27 | 34 | 550 | 47 | 3 | 218 ms |
+| DP-27 | 34 | 514 | 47 | 3 | 233 ms |
 | M1 Garand | 50 | 240 | 8 | 2 | 250 ms |
 | Gewehr 43, SVT-40 | 50 | 220 | 10 | 2 | 273 ms |
 | Bolt-action rifles | 100 | 46 | 5 | 1 | - |
 
-TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 is only controllable when deployed. All of this is data, tuned without code changes.
+TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 and the DP-27 are only controllable when deployed.
+
+The PTRS-41 is a rifle, not a launcher: 15 rounds that arrive at once, each worth a quarter of a rocket, fired from one knee. All of this is data, tuned without code changes.
 
 **Health:** starts regenerating after 5 seconds without damage.
 
@@ -118,16 +120,16 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 
 Every kind has a use and a counter.
 
-| Kind | Allies | Axis | Health | Good for | Beaten by | Back after |
-|---|---|---|---|---|---|---|
-| Medium tank | Sherman | Panzer IV | 1000 | Everything, best at nothing | Rockets, heavy tanks, bombs | 90 s |
-| Heavy tank | Pershing | Tiger | 1600 | Holding a place against tanks | Rockets from behind, dive bombers | 150 s |
-| Flak tank | Skink | Wirbelwind | 650 | Aircraft and people | Any other tank | 90 s |
-| Fighter | P-51 Mustang | Bf 109 | 400 | Strafing, 2 bombs | Interceptors, flak | 60 s |
-| Interceptor | P-38 Lightning | Fw 190 | 360 | Hunting aircraft: cannons, no bombs | Flak, being outnumbered | 60 s |
-| Dive bomber | SBD Dauntless | Ju 87 Stuka | 520 | One heavy bomb that breaks any tank from above | Interceptors, flak | 60 s |
+| Kind | Allies | Axis | Comintern | Health | Good for | Beaten by | Back after |
+|---|---|---|---|---|---|---|---|
+| Medium tank | Sherman | Panzer IV | T-34 | 1000 | Everything, best at nothing | Rockets, heavy tanks, bombs | 90 s |
+| Heavy tank | Pershing | Tiger | IS-2 | 1600 | Holding a place against tanks | Rockets from behind, dive bombers | 150 s |
+| Flak tank | Skink | Wirbelwind | ZSU-37 | 650 | Aircraft and people | Any other tank | 90 s |
+| Fighter | P-51 Mustang | Bf 109 | Yak-9 | 400 | Strafing, 2 bombs | Interceptors, flak | 60 s |
+| Interceptor | P-38 Lightning | Fw 190 | La-5 | 360 | Hunting aircraft: cannons, no bombs | Flak, being outnumbered | 60 s |
+| Dive bomber | SBD Dauntless | Ju 87 Stuka | Il-2 | 520 | One heavy bomb that breaks any tank from above | Interceptors, flak | 60 s |
 
-On Crossroads each team has one of every kind, 2 flak guns and one machine-gun nest. In Sainte-Aurore it has no interceptor, but three nests. The Comintern gets its own with M11: T-34, IS-2, a ZSU, Yak-9, La-5 and Il-2.
+On Crossroads each team has one of every kind, 2 flak guns and one machine-gun nest. In Sainte-Aurore it has no interceptor, but three nests.
 
 **Tanks**
 - **Seats:** seat 1 drives and fires the main gun, seat 2 uses the machine gun on top. Playable alone: E gets in and out, 1 and 2 change seats.
@@ -284,6 +286,7 @@ The server is the only authority. The client sends nothing but input.
 
 Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry, drive tanks and man the fixed guns. They do not fly yet.
 
+- **Next match:** where the next map belongs to other countries, everybody changes to the one on their own side of the map. Friends stay together, and bots get new names.
 - **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has bots; whoever creates a room can leave them out.
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
@@ -390,7 +393,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore. Next: the Comintern, Red Foundry, Kasr el-Wadi.
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern. Next: Red Foundry, Kasr el-Wadi.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**

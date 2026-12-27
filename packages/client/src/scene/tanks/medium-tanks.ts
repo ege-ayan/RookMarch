@@ -1,7 +1,9 @@
+import type { ModelBox } from "../solid/box-model.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import {
   cross,
   GLASS,
+  GREEN,
   MACHINE_GUN,
   OLIVE,
   runningGear,
@@ -93,6 +95,64 @@ export const PANZER_4: TankModel = {
     { from: [-1.6, -1.6, -8], to: [1.6, 1.6, -3.4], color: SAND.body },
     { from: [-0.9, -0.9, -27], to: [0.9, 0.9, -8], color: SAND.dark },
     { from: [-1.6, -1.1, -29], to: [1.6, 1.1, -27.4], color: STEEL },
+  ],
+  machineGun: MACHINE_GUN,
+};
+
+const WHITE_NUMBER = "#d9d6c4";
+
+/** A 4 on each side of the turret, readable on both. */
+function figureFour(z: number): ModelBox[] {
+  return [-1, 1].flatMap((side): ModelBox[] => {
+    const stroke = (y: readonly [number, number], along: readonly [number, number]): ModelBox => {
+      const [near, far] = side === 1 ? along : [2 - along[1], 2 - along[0]];
+      const [inner, outer] = side === 1 ? [9.6, 9.7] : [-9.7, -9.6];
+      return { from: [inner, y[0], z + near], to: [outer, y[1], z + far], color: WHITE_NUMBER };
+    };
+    return [stroke([1.4, 5.6], [0, 0.6]), stroke([3, 3.6], [0, 2]), stroke([3.4, 5.6], [1.4, 2])];
+  });
+}
+
+/** The T-34: every plate leans, its turret sits far ahead, and it carries its fuel in drums. */
+export const T_34: TankModel = {
+  hull: [
+    // Five large wheels without any rollers above them.
+    ...runningGear([-18, -9.5, -0.5, 8, 16.5], 3.8, GREEN),
+    { from: [-9.6, 3, -27], to: [9.6, 10, 27], color: GREEN.dark },
+    { from: [-14, 9.8, -26], to: [14, 11, 28], color: GREEN.body },
+    // The front plate, from the nose up to the roof in steps.
+    { from: [-10, 6, -29], to: [10, 9.8, -26], color: GREEN.body },
+    { from: [-13, 11, -24.6], to: [13, 12.6, 27], color: GREEN.body },
+    { from: [-12, 12.6, -22], to: [12, 14.2, 26], color: GREEN.light },
+    { from: [-11, 14.2, -19.4], to: [11, 15.6, 25], color: GREEN.body },
+    { from: [-10, 15.6, -17], to: [10, 17, 22], color: GREEN.light },
+    { from: [-7.6, 12.6, -24], to: [-1.6, 15.4, -19], color: GREEN.dark },
+    { from: [-6.4, 14, -24.2], to: [-3, 14.8, -24], color: GLASS },
+    { from: [3.6, 12, -26], to: [7.6, 15, -21], color: GREEN.dark },
+    { from: [5.2, 13, -29], to: [5.9, 13.7, -26], color: STEEL },
+    { from: [-7, 17, 10], to: [7, 17.4, 21], color: GREEN.dark },
+    // Two drums on each side, a log, and the exhausts.
+    ...mirrored({ from: [12, 11, 1], to: [15.4, 14.6, 11], color: GREEN.dark }),
+    ...mirrored({ from: [12, 11, 13], to: [15.4, 14.6, 23], color: GREEN.dark }),
+    ...mirrored({ from: [13, 11, -18], to: [14.6, 12.6, -2], color: WOOD }),
+    ...mirrored({ from: [4, 10, 27], to: [6.4, 12.4, 29.6], color: STEEL }),
+  ],
+  turret: [
+    { from: [-8.4, 0, -12], to: [8.4, 7.2, 6], color: GREEN.body },
+    { from: [-9.6, 0.8, -8], to: [9.6, 6, 7], color: GREEN.body },
+    { from: [-7.4, 0.8, 6], to: [7.4, 7, 12], color: GREEN.body },
+    { from: [-7.4, 7.2, -10], to: [7.4, 8.2, 10], color: GREEN.light },
+    { from: [-7, 8.2, -1], to: [-1, 10.6, 5], color: GREEN.dark },
+    { from: [1.4, 8.2, -1], to: [6, 8.8, 4], color: GREEN.dark },
+    { from: [6, 8.2, 7], to: [6.3, 23, 7.3], color: STEEL },
+    ...star(9.6, 0.8, -3, GREEN.mark).flatMap(mirrored),
+    ...[1.4, 4.4].flatMap(figureFour),
+  ],
+  gun: [
+    { from: [-4.4, -2.8, -5], to: [4.4, 2.8, -1.6], color: GREEN.dark },
+    { from: [-2, -2, -9], to: [2, 2, -5], color: GREEN.body },
+    { from: [-1.1, -1.1, -29], to: [1.1, 1.1, -9], color: GREEN.dark },
+    { from: [-1.2, -1.2, -30], to: [1.2, 1.2, -29], color: STEEL },
   ],
   machineGun: MACHINE_GUN,
 };

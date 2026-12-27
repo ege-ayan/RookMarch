@@ -18,7 +18,7 @@ import type { Random } from "./aim.ts";
 import { Bot, type Post } from "./bot.ts";
 import type { DriveGrid } from "./drive-grid.ts";
 import { raiders } from "./flak-duty.ts";
-import { freeName } from "./names.ts";
+import { freeName, isNameOf } from "./names.ts";
 import { Routes } from "./routes.ts";
 import { metresBetween, type Person, type Scene } from "./scene.ts";
 import { cellOf, type WalkGrid } from "./walk-grid.ts";
@@ -121,9 +121,14 @@ export class Squad {
     driveRoutes.spoil();
   }
 
-  /** The next match begins, in a world that is whole. */
+  /** The next match begins, in a world that is whole and maybe for another team. */
   restart(arena: Arena): void {
     this.#terrain = terrainOf(this.#battle.stage, arena);
+    const names: string[] = [];
+    for (const bot of this.#bots.values()) {
+      bot.name = isNameOf(bot.fighter.team, bot.name) ? bot.name : freeName(bot.fighter.team, names);
+      names.push(bot.name);
+    }
   }
 
   /** Lets every bot give its command for the next tick. */

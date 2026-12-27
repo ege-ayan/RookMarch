@@ -1,3 +1,5 @@
+import { mapOf } from "@rookmarch/shared/maps/maps";
+import { teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
@@ -98,7 +100,14 @@ export function GameScreen({ visit, onRoomChange, onClosed, children }: GameScre
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
       {isLocked && hud !== null && room !== null && (
-        <Hud state={hud} news={news} players={room.players} playerId={room.playerId} standings={standings} />
+        <Hud
+          state={hud}
+          news={news}
+          teams={teamsOf(mapOf(room.map))}
+          players={room.players}
+          playerId={room.playerId}
+          standings={standings}
+        />
       )}
       {showsStatistics && report !== null && <Statistics report={report} />}
       {!isLocked && children}

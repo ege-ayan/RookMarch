@@ -1,6 +1,8 @@
+import { mapOf } from "@rookmarch/shared/maps/maps";
+import { teamsOf } from "@rookmarch/shared/maps/stage";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS } from "@rookmarch/shared/rules";
-import { TEAMS, type Team } from "@rookmarch/shared/team";
+import { TEAM_SIZE } from "@rookmarch/shared/rules";
+import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
@@ -19,12 +21,12 @@ export function Room({ code, room, onLeave }: RoomProps): JSX.Element {
   if (room === null) {
     return <p class="panel joining">Joining {code}…</p>;
   }
-  const { playerId, players, latency } = room;
+  const { map, playerId, players, latency } = room;
   return (
     <aside class="panel room">
       <h1>Room {code}</h1>
       <InviteButton code={code} />
-      {TEAMS.map((team) => (
+      {teamsOf(mapOf(map)).map((team) => (
         <TeamList
           key={team}
           team={team}
@@ -48,7 +50,7 @@ function TeamList({ team, members, playerId }: TeamListProps): JSX.Element {
   return (
     <section>
       <h2 class={TEAM_CLASSES[team]}>
-        {TEAM_NAMES[team]} {members.length}/{MAX_PLAYERS / TEAMS.length}
+        {TEAM_NAMES[team]} {members.length}/{TEAM_SIZE}
       </h2>
       <ul>
         {people.map((member) => (

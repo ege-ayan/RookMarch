@@ -23,6 +23,7 @@ export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
   return (
     soldier.isAlive === other.soldier.isAlive &&
     soldier.arms.outfit.kit === other.soldier.arms.outfit.kit &&
+    soldier.arms.outfit.team === other.soldier.arms.outfit.team &&
     !isRestocked(soldier.arms, other.soldier.arms) &&
     berthOf(ride) === berthOf(other.ride)
   );

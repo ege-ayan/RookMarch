@@ -2,6 +2,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import {
   cross,
   GLASS,
+  GREEN,
   GREY,
   MACHINE_GUN,
   OLIVE,
@@ -93,6 +94,49 @@ export const TIGER: TankModel = {
     { from: [-2.2, -2.2, -9], to: [2.2, 2.2, -3.4], color: GREY.body },
     { from: [-1.3, -1.3, -26], to: [1.3, 1.3, -9], color: GREY.dark },
     { from: [-2.2, -1.5, -29.6], to: [2.2, 1.5, -27], color: STEEL },
+  ],
+  machineGun: MACHINE_GUN,
+};
+
+/** The IS-2: a stepped bow, a turret like a loaf, and a gun meant for bunkers. */
+export const IS_2: TankModel = {
+  hull: [
+    ...runningGear([-20, -13.4, -6.8, -0.2, 6.4, 13, 19.6], 2.6, GREEN),
+    { from: [-9.6, 3, -27], to: [9.6, 10, 28], color: GREEN.dark },
+    { from: [-14, 9.8, -27], to: [14, 11, 29], color: GREEN.body },
+    { from: [-9, 5, -30], to: [9, 11, -27], color: GREEN.body },
+    { from: [-8, 11, -27], to: [8, 13, -20], color: GREEN.light },
+    // The driver sits in the middle, behind a slit.
+    { from: [-7, 13, -23], to: [7, 17, -14], color: GREEN.body },
+    { from: [-2.6, 14.6, -23.4], to: [2.6, 15.8, -23], color: GLASS },
+    { from: [-12.4, 11, -15], to: [12.4, 17, 13], color: GREEN.body },
+    { from: [-12, 11, 13], to: [12, 16, 28], color: GREEN.light },
+    { from: [-8, 16, 15], to: [8, 16.5, 26], color: GREEN.dark },
+    { from: [-7, 7, -31], to: [7, 9.4, -30], color: TRACK },
+    ...mirrored({ from: [12.4, 11, -12], to: [14, 13.6, 2], color: GREEN.dark }),
+    ...mirrored({ from: [12.2, 11, 6], to: [15.6, 15, 16], color: GREEN.dark }),
+    ...mirrored({ from: [12.2, 11, 18], to: [15.6, 15, 27], color: GREEN.dark }),
+    { from: [-10, 11, 28], to: [10, 13.4, 30], color: WOOD },
+  ],
+  turret: [
+    { from: [-9.4, 0, -10], to: [9.4, 7.6, 8], color: GREEN.body },
+    { from: [-10.6, 1, -6], to: [10.6, 6.4, 7], color: GREEN.body },
+    { from: [-8.6, 0.8, 8], to: [8.6, 7.4, 16], color: GREEN.body },
+    { from: [-8, 7.6, -8], to: [8, 8.6, 14], color: GREEN.light },
+    { from: [-7, 8.6, 1], to: [-0.6, 11, 7.4], color: GREEN.dark },
+    { from: [2, 8.6, 0], to: [6.4, 9.2, 5], color: GREEN.dark },
+    { from: [-10.7, 6, -5], to: [10.7, 6.8, 7], color: "#d9d6c4" },
+    { from: [-2, 3, 16], to: [2, 5.4, 17.4], color: STEEL },
+    ...star(10.6, 0.6, 1, GREEN.mark).flatMap(mirrored),
+  ],
+  gun: [
+    { from: [-6, -3.4, -4], to: [6, 3.4, -0.8], color: GREEN.dark },
+    { from: [-2.8, -2.6, -9], to: [2.8, 2.6, -4], color: GREEN.body },
+    { from: [-1.5, -1.5, -27], to: [1.5, 1.5, -9], color: GREEN.dark },
+    // A muzzle brake as large as a bucket.
+    { from: [-2.8, -1.8, -28.6], to: [2.8, 1.8, -27], color: STEEL },
+    { from: [-1.6, -1.4, -30], to: [1.6, 1.4, -28.6], color: STEEL },
+    { from: [-2.8, -1.8, -31.8], to: [2.8, 1.8, -30], color: STEEL },
   ],
   machineGun: MACHINE_GUN,
 };

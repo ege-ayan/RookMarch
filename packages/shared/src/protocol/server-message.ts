@@ -388,7 +388,7 @@ function readStandings(reader: ByteReader): Standings {
   return {
     isOver: reader.uint8() === 1,
     endsAt: reader.uint32(),
-    points: { [Team.allies]: reader.uint16(), [Team.axis]: reader.uint16() },
+    points: { [Team.allies]: reader.uint16(), [Team.axis]: reader.uint16(), [Team.comintern]: reader.uint16() },
     scores: Array.from({ length: reader.uint8() }, () => ({
       playerId: reader.uint8(),
       points: reader.uint16(),

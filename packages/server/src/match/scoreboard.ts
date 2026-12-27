@@ -12,7 +12,7 @@ import type { Fighter } from "./fighter.ts";
 
 type Side = Pick<Fighter, "id" | "team">;
 
-const POINTLESS: Readonly<Record<Team, number>> = { [Team.allies]: 0, [Team.axis]: 0 };
+const POINTLESS: Readonly<Record<Team, number>> = { [Team.allies]: 0, [Team.axis]: 0, [Team.comintern]: 0 };
 
 /** Keeps the score and the time of one match after the other. */
 export class Scoreboard {

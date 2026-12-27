@@ -33,6 +33,14 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.luger]: SMALL,
   [Weapon.trenchGun]: PELLET,
   [Weapon.drilling]: PELLET,
+  [Weapon.svt40]: RIFLE,
+  [Weapon.mosin]: RIFLE,
+  [Weapon.mosinScoped]: RIFLE,
+  [Weapon.ppsh]: SMALL,
+  [Weapon.tokarev]: SMALL,
+  [Weapon.tozB]: PELLET,
+  [Weapon.dp27]: { width: 0.04, length: 5, glow: Glow.warm },
+  [Weapon.ptrs]: { width: 0.07, length: 9, glow: Glow.warm },
   [Weapon.bar]: { width: 0.04, length: 5, glow: Glow.warm },
   [Weapon.mg42]: { width: 0.04, length: 5, glow: Glow.warm },
   [Weapon.bazooka]: ROCKET,
@@ -70,7 +78,7 @@ const Muzzle = {
   others: { right: 0.1, up: -0.18, ahead: 1.2 },
 } as const;
 
-/** How much shorter other weapons are than a rifle, in metres. */
+/** How much shorter other weapons are than a rifle, in metres. A longer one has less than none. */
 const SHORTER_METRES = new Map<Weapon, number>([
   [Weapon.thompson, 0.32],
   [Weapon.mp40, 0.34],
@@ -78,6 +86,10 @@ const SHORTER_METRES = new Map<Weapon, number>([
   [Weapon.luger, 0.52],
   [Weapon.trenchGun, 0.18],
   [Weapon.drilling, 0.2],
+  [Weapon.ppsh, 0.3],
+  [Weapon.tokarev, 0.55],
+  [Weapon.tozB, 0.16],
+  [Weapon.ptrs, -0.45],
 ]);
 
 /** Someone who fires: whether it is the player at this computer, and whether they aim. */

@@ -1,4 +1,4 @@
-import { TEAMS, Team } from "../team.ts";
+import { Team } from "../team.ts";
 import { GunKind } from "../vehicles/fixed-gun.ts";
 import { PlaneKind } from "../vehicles/plane-kinds.ts";
 import { TankKind } from "../vehicles/tank-kinds.ts";
@@ -32,46 +32,47 @@ const HOUSES: readonly HousePlan[] = [
 ];
 
 type Parked<Kind> = readonly { kind: Kind; at: FlatPlace }[];
+type OnBothSides<Kind> = readonly [west: Parked<Kind>, east: Parked<Kind>];
 
 /** All places from here on are blocks east and south of the middle. Two tanks stand beside the road, which stays free. */
-const TANKS_AT: Readonly<Record<Team, Parked<TankKind>>> = {
-  [Team.allies]: [
+const TANKS_AT: OnBothSides<TankKind> = [
+  [
     { kind: TankKind.medium, at: [-70, -9] },
     { kind: TankKind.heavy, at: [-70, -17] },
     { kind: TankKind.flak, at: [-60, 50] },
   ],
-  [Team.axis]: [
+  [
     { kind: TankKind.medium, at: [62, -9] },
     { kind: TankKind.heavy, at: [62, -17] },
     { kind: TankKind.flak, at: [55, -48] },
   ],
-};
+];
 /** One beside the tanks, the others on a field at one end of the village. */
-const PLANES_AT: Readonly<Record<Team, Parked<PlaneKind>>> = {
-  [Team.allies]: [
+const PLANES_AT: OnBothSides<PlaneKind> = [
+  [
     { kind: PlaneKind.fighter, at: [-84, 22] },
     { kind: PlaneKind.interceptor, at: [-46, -56] },
     { kind: PlaneKind.diveBomber, at: [-26, -68] },
   ],
-  [Team.axis]: [
+  [
     { kind: PlaneKind.fighter, at: [82, 22] },
     { kind: PlaneKind.interceptor, at: [46, 56] },
     { kind: PlaneKind.diveBomber, at: [26, 68] },
   ],
-};
+];
 /** The middle of each pit with a gun: flak stands behind, machine guns look along the street. */
-const GUNS_AT: Readonly<Record<Team, Parked<GunKind>>> = {
-  [Team.allies]: [
+const GUNS_AT: OnBothSides<GunKind> = [
+  [
     { kind: GunKind.flak, at: [-94, -4] },
     { kind: GunKind.flak, at: [-70, 40] },
     { kind: GunKind.machineGun, at: [-44, -12] },
   ],
-  [Team.axis]: [
+  [
     { kind: GunKind.flak, at: [80, -26] },
     { kind: GunKind.flak, at: [88, 40] },
     { kind: GunKind.machineGun, at: [38, 9] },
   ],
-};
+];
 
 /** None beside the trench. */
 const SPAWN_ROWS = [0, -68, 44] as const;
@@ -140,10 +141,10 @@ function spawnsAt(x: number): SpawnArea[] {
 }
 
 /** Those of the first team first. All face the village. */
-function standsOf<Kind>(parked: Readonly<Record<Team, Parked<Kind>>>): VehicleStand<Kind>[] {
-  return TEAMS.flatMap((team) =>
-    parked[team].map(({ kind, at }) => ({ kind, make: team, team, at: inMetres(at), yaw: westOrEast(at[0]) })),
-  );
+function standsOf<Kind>([west, east]: OnBothSides<Kind>): VehicleStand<Kind>[] {
+  const standsFor = (team: Team, parked: Parked<Kind>): VehicleStand<Kind>[] =>
+    parked.map(({ kind, at }) => ({ kind, make: team, team, at: inMetres(at), yaw: westOrEast(at[0]) }));
+  return [...standsFor(Team.allies, west), ...standsFor(Team.axis, east)];
 }
 
 function inMetres([x, z]: FlatPlace): FlatPlace {
@@ -202,7 +203,7 @@ function buildDefences(world: VoxelWorld): void {
   world.fill({ from: [427, VILLAGE_LEVEL - 2, 259], to: [433, VILLAGE_LEVEL - 1, 260] }, Material.air);
   world.fill({ from: [427, VILLAGE_LEVEL - 2, 310], to: [433, VILLAGE_LEVEL - 1, 311] }, Material.air);
   buildBunker(world, { x: 590, z: 312 }, VILLAGE_LEVEL);
-  for (const { kind, at } of TEAMS.flatMap((team) => GUNS_AT[team])) {
+  for (const { kind, at } of GUNS_AT.flat()) {
     const reach = kind === GunKind.flak ? PIT_BLOCKS.flak : PIT_BLOCKS.nest;
     buildPit(world, { x: MIDDLE.x + at[0], z: MIDDLE.z + at[1], reach, open: [at[0] < 0 ? -1 : 1, 0] });
   }

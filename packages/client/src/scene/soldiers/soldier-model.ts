@@ -19,6 +19,13 @@ type Uniform = { jacket: string; trousers: string; webbing: string; boots: strin
 const UNIFORMS: Readonly<Record<Team, Uniform>> = {
   [Team.allies]: { jacket: "#7d7349", trousers: "#6a6340", webbing: "#4a4429", boots: "#4a3018", helmet: "#4d5a2c" },
   [Team.axis]: { jacket: "#5b6a66", trousers: "#4c5556", webbing: "#26231f", boots: "#1c1a19", helmet: "#3d4648" },
+  [Team.comintern]: {
+    jacket: "#9b8552",
+    trousers: "#84713f",
+    webbing: "#5c3a20",
+    boots: "#1f1b18",
+    helmet: "#4c5f38",
+  },
 };
 const SKIN = "#c99a74";
 const EYES = "#2a211b";
@@ -41,19 +48,36 @@ const PARACHUTE: readonly ModelBox[] = [
   ]),
 ];
 
-/** The American helmet is round; the German one reaches down over the ears and neck. */
+/** The American helmet is round, the German one reaches down over the ears and neck, and the Soviet one bears a star. */
 function helmetOf(team: Team, color: string): ModelBox[] {
   const crown: ModelBox = { from: [-2.3, 4.6, -2.3], to: [2.3, 6.8, 2.3], color };
-  return team === Team.allies
-    ? [crown, { from: [-2.6, 4, -2.9], to: [2.6, 4.9, 2.6], color }]
-    : [
+  switch (team) {
+    case Team.allies:
+      return [crown, { from: [-2.6, 4, -2.9], to: [2.6, 4.9, 2.6], color }];
+    case Team.axis:
+      return [
         crown,
         { from: [-2.7, 4, -3], to: [2.7, 4.8, 2.8], color },
         { from: [-2.8, 2.2, -0.6], to: [-2.1, 4.8, 2.9], color },
         { from: [2.1, 2.2, -0.6], to: [2.8, 4.8, 2.9], color },
         { from: [-2.8, 2.2, 2.1], to: [2.8, 4.8, 3.1], color },
       ];
+    case Team.comintern:
+      return [
+        crown,
+        { from: [-2.6, 3.6, -2.6], to: [2.6, 5, 2.7], color },
+        { from: [-1.7, 6.8, -1.7], to: [1.7, 7.4, 1.7], color },
+        { from: [-0.7, 5, -2.7], to: [0.7, 6.2, -2.2], color: "#b5342b" },
+      ];
+  }
 }
+
+/** A rolled greatcoat from the left shoulder to the right hip. */
+const ROLLED_COAT: readonly ModelBox[] = [0, 1, 2, 3, 4].map((step) => ({
+  from: [-3.3 + step * 1.3, 8 - step * 1.7, -2.7],
+  to: [-1.5 + step * 1.3, 10.3 - step * 1.7, 2.4],
+  color: "#7a7059",
+}));
 
 export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly ModelBox[]>> {
   const { jacket, trousers, webbing, boots, helmet } = UNIFORMS[team];
@@ -71,6 +95,7 @@ export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly 
       { from: [-2.4, 2.5, -2.2], to: [-1.4, 10, 2.2], color: webbing },
       { from: [1.4, 2.5, -2.2], to: [2.4, 10, 2.2], color: webbing },
       { from: [-2.2, 4, 2], to: [2.2, 9, 4], color: trousers },
+      ...(team === Team.comintern ? ROLLED_COAT : []),
     ],
     arm: [
       { from: [-1, -7, -1], to: [1, 1, 1], color: jacket },

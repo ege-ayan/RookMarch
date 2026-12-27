@@ -68,6 +68,24 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     tone: { from: 160, to: 62, seconds: 0.06, volume: 0.65 },
   },
   [Weapon.trenchGun]: SHOTGUN,
+  [Weapon.svt40]: RIFLE,
+  [Weapon.mosin]: HEAVY_RIFLE,
+  [Weapon.mosinScoped]: HEAVY_RIFLE,
+  [Weapon.ppsh]: {
+    hiss: { from: 3900, to: 640, seconds: 0.09, volume: 0.48 },
+    tone: { from: 225, to: 95, seconds: 0.06, volume: 0.5 },
+  },
+  [Weapon.dp27]: {
+    hiss: { from: 4100, to: 260, seconds: 0.2, volume: 0.72 },
+    tone: { from: 118, to: 42, seconds: 0.13, volume: 0.8 },
+  },
+  /** Closer to a cannon than to a rifle. */
+  [Weapon.ptrs]: {
+    hiss: { from: 4600, to: 120, seconds: 0.62, volume: 1.15 },
+    tone: { from: 104, to: 26, seconds: 0.32, volume: 1.2 },
+  },
+  [Weapon.tozB]: SHOTGUN,
+  [Weapon.tokarev]: PISTOL,
   [Weapon.drilling]: SHOTGUN,
   [Weapon.colt]: PISTOL,
   [Weapon.luger]: PISTOL,
@@ -121,6 +139,8 @@ const WORKED = new Map<Weapon, readonly number[]>([
   [Weapon.kar98k, BOLT],
   [Weapon.springfieldScoped, BOLT],
   [Weapon.kar98kScoped, BOLT],
+  [Weapon.mosin, BOLT],
+  [Weapon.mosinScoped, BOLT],
   [Weapon.trenchGun, PUMP],
 ]);
 
