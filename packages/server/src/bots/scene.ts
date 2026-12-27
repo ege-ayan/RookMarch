@@ -6,6 +6,7 @@ import type { Team } from "@rookmarch/shared/team";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
+import type { Flight } from "./plane-duty.ts";
 import type { Routes } from "./routes.ts";
 import type { WalkGrid } from "./walk-grid.ts";
 
@@ -24,6 +25,8 @@ export type Scene = {
   drives: { routes: Routes; goals: number };
   people: readonly Person[];
   vehicles: VehiclePoses;
+  /** What only their pilots know of the aircraft that bots fly, by the numbers of these. */
+  flights: ReadonlyMap<number, Flight>;
   /** Whether smoke hides two places from each other. */
   isSmokeBetween: (from: Position, to: Position) => boolean;
   /** Whether shots hurt friends, so that nobody fires past them. */

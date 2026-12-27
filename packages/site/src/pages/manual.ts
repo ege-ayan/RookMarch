@@ -236,7 +236,7 @@ function rooms(): Html {
 }
 
 function bots(): Html {
-  return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and man guns, and leave the flying to you. In quick play they fill both sides up to ${TEAM_SIZE}.</p>
+  return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and ride along in them, man the guns that stand about, fly, bomb and fight each other in the air. If you are in their team, they leave the fighter and the heavy tank to you. In quick play they fill both sides up to ${TEAM_SIZE}.</p>
     <dl class="terms">${Object.values(Difficulty).map(
       (difficulty) => html`<div><dt>${DIFFICULTY_NAMES[difficulty]}</dt><dd>${DIFFICULTY_TEXTS[difficulty]}</dd></div>`,
     )}</dl>`;

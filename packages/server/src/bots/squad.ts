@@ -1,7 +1,7 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
-import { gunSites, isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
+import { gunSites, isAtBase, planeSites, type Stage, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
+import { type GunPose, hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
 import type { ShotNews } from "@rookmarch/shared/protocol/server-message";
 import type { BotPlan } from "@rookmarch/shared/room-plan";
@@ -9,8 +9,10 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import { arrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import type { BlockPlace } from "@rookmarch/shared/world/voxel-world";
 
 import type { Arena } from "../match/arena.ts";
@@ -19,14 +21,25 @@ import type { Random } from "./aim.ts";
 import { Bot, type Post } from "./bot.ts";
 import type { DriveGrid } from "./drive-grid.ts";
 import { raiders } from "./flak-duty.ts";
+import { isInArc } from "./gun-duty.ts";
 import { freeName, isNameOf } from "./names.ts";
+import type { Flight } from "./plane-duty.ts";
+import { peopleAsPrey, tanksAsPrey } from "./prey.ts";
 import { Routes } from "./routes.ts";
 import { metresBetween, type Person, type Scene } from "./scene.ts";
 import type { WalkGrid } from "./walk-grid.ts";
 
 /** Metres. */
 const EARSHOT = 40;
-const FLAK_CALL = 90;
+const FLAK_CALL = 130;
+const GUN_CALL = 45;
+const HEAVY_GUN_CALL = 90;
+/** A gun is worth manning with an enemy so far in front of it. */
+const GUN_REACH = { least: 12, most: 110, tanks: 210 } as const;
+/** Somebody can still ride along in a tank that is this near to where it came. */
+const BOARDING_METRES = 45;
+/** The next aircraft waits until the last one is this far from where they come. */
+const RUNWAY_METRES = 70;
 /** Every so many ticks someone is sent where nobody is yet. */
 const CALL_TICKS = 30;
 /** Bots notice this often that a vehicle stands in their way. */
@@ -43,6 +56,9 @@ type Terrain = {
   routes: Routes;
   driveGrid: DriveGrid;
   driveRoutes: Routes;
+  /** Where each tank comes and each aircraft is served, by their numbers. */
+  tanksAt: readonly Position[];
+  planesAt: readonly Position[];
 };
 
 type Call = { team: Team; isNeeded: boolean; place: Position; reach: number };
@@ -162,7 +178,9 @@ export class Squad {
     const scene = this.#scene();
     if (tick % CALL_TICKS === 0) {
       this.#manFlaks(scene);
-      this.#manTanks();
+      this.#manGuns(scene);
+      this.#manVehicles();
+      this.#crewTanks(scene);
     }
     for (const bot of this.#bots.values()) {
       const { commands } = bot.fighter;
@@ -190,7 +208,14 @@ export class Squad {
           ]
         : [];
     });
-    const { stage, grid, routes, driveRoutes } = this.#terrain;
+    const { stage, grid, routes, driveRoutes, planesAt } = this.#terrain;
+    const flights = new Map(
+      this.bots.flatMap(({ fighter }): [number, Flight][] => {
+        const { ride } = this.#battle.actorOf(fighter);
+        const home = ride?.seat === Seat.pilot ? planesAt[ride.planeId] : undefined;
+        return ride?.seat === Seat.pilot && home !== undefined ? [[ride.planeId, { state: ride.plane, home }]] : [];
+      }),
+    );
     return {
       tick,
       world: stage.world,
@@ -200,6 +225,7 @@ export class Squad {
       drives: { routes: driveRoutes, goals: stage.map.tankPosts.length },
       people,
       vehicles,
+      flights,
       isSmokeBetween: (from, to) => this.#battle.isSmokeBetween(from, to),
       hasFriendlyFire: this.#battle.hasFriendlyFire,
     };
@@ -216,31 +242,84 @@ export class Squad {
     }
   }
 
-  /** Lets bots come in the tanks of their team, but leaves one of them to the people in it: the heaviest. */
-  #manTanks(): void {
-    for (const team of teamsOf(this.#terrain.stage.map)) {
-      const ready = this.#battle.stocksOf(team).flatMap(({ model, ready: count }) => {
-        return model.type === VehicleKind.tank ? Array.from({ length: count }, () => model) : [];
-      });
-      const left = this.#hasPeople(team) ? (ready.find(({ kind }) => kind === TankKind.heavy) ?? ready.at(-1)) : null;
-      const [wanted] = ready.filter((model) => model !== left);
-      const driver = wanted === undefined ? undefined : this.#driverFor(team);
-      if (wanted !== undefined && driver !== undefined) {
-        this.#battle.book(driver.fighter, arrivalIn(wanted));
+  /** Sends somebody to a machine gun or a heavy gun that enemies come in front of, whichever side set it up. */
+  #manGuns(scene: Scene): void {
+    for (const gun of scene.vehicles.guns.filter(({ kind }) => kind !== GunKind.flak)) {
+      const post = { goal: scene.hotspots.length + gun.id, berth: { seat: Seat.gun, gunId: gun.id } };
+      for (const team of teamsOf(this.#terrain.stage.map)) {
+        const isNeeded = gun.gunnerId === null && isThreatened(scene, gun, team);
+        const reach = gun.kind === GunKind.heavy ? HEAVY_GUN_CALL : GUN_CALL;
+        this.#man(post, { team, isNeeded, place: gun.place, reach });
       }
     }
   }
 
-  /** Someone who is still at the base, or else waits to come back. Nobody while another one is about to come in a tank. */
-  #driverFor(team: Team): Bot | undefined {
+  /** Lets bots come in the tanks and aircraft of their team. */
+  #manVehicles(): void {
+    for (const team of teamsOf(this.#terrain.stage.map)) {
+      const ready = this.#battle.stocksOf(team).flatMap(({ model, ready: count }) => {
+        return Array.from({ length: count }, () => model);
+      });
+      for (const type of [VehicleKind.tank, VehicleKind.plane]) {
+        this.#manOne(
+          team,
+          type,
+          ready.filter((model) => model.type === type),
+        );
+      }
+    }
+  }
+
+  /** One at a time. They leave one to the people in the team: the heaviest tank, and the fighter. */
+  #manOne(team: Team, type: VehicleKind, ready: readonly VehicleModel[]): void {
+    const left = this.#hasPeople(team) ? (ready.find(isBest) ?? ready.at(-1)) : null;
+    const choice = ready.filter((model) => model !== left);
+    const wanted = choice[Math.floor(this.#random() * choice.length)];
+    const isWaiting = type === VehicleKind.plane && !this.#isRunwayFree();
+    const pilot = wanted === undefined || isWaiting ? undefined : this.#crewFor(team, type);
+    if (wanted !== undefined && pilot !== undefined) {
+      this.#battle.book(pilot.fighter, arrivalIn(wanted));
+    }
+  }
+
+  #isRunwayFree(): boolean {
+    const { planes } = this.#battle.vehicles;
+    return this.#terrain.planesAt.every((from) =>
+      planes.every(({ place }) => metresBetween(place, from) > RUNWAY_METRES),
+    );
+  }
+
+  /** Someone who is still at the base, or else waits to come back. Nobody while another one is about to come. */
+  #crewFor(team: Team, type: VehicleKind): Bot | undefined {
     const members = this.bots.filter(({ fighter }) => fighter.team === team);
-    if (members.some(({ fighter }) => fighter.arrival !== null)) {
+    if (members.some(({ fighter }) => fighter.arrival?.type === type)) {
       return undefined;
     }
-    const { stage } = this.#terrain;
-    const isWaiting = ({ fighter }: Bot): boolean => !fighter.isAlive;
-    const isHome = (bot: Bot): boolean => bot.isFree && isAtBase(stage, team, bot.fighter.soldier.body.feet);
-    return members.find(isHome) ?? members.find(isWaiting);
+    const isWaiting = ({ fighter }: Bot): boolean => !fighter.isAlive && fighter.arrival === null;
+    return members.find((bot) => this.#isHome(bot)) ?? members.find(isWaiting);
+  }
+
+  #isHome(bot: Bot): boolean {
+    const { team, soldier } = bot.fighter;
+    return bot.isFree && isAtBase(this.#terrain.stage, team, soldier.body.feet);
+  }
+
+  /** Lets somebody ride along in each tank that has just come. The people in a team do that themselves. */
+  #crewTanks({ vehicles }: Scene): void {
+    for (const { id, team, driverId, gunnerId, place, health } of vehicles.tanks) {
+      const from = this.#terrain.tanksAt[id];
+      const isNew = from !== undefined && metresBetween(place, from) < BOARDING_METRES;
+      if (team === null || driverId === null || gunnerId !== null || health === 0 || !isNew) {
+        continue;
+      }
+      const isLeftToPeople = this.#battle.fighters.some((fighter) => {
+        return fighter.team === team && fighter.id !== driverId && !this.#bots.has(fighter.id);
+      });
+      const mate = isLeftToPeople ? undefined : this.bots.find((bot) => bot.fighter.team === team && this.#isHome(bot));
+      if (mate !== undefined) {
+        this.#battle.rideAlong(mate.fighter, id);
+      }
+    }
   }
 
   #hasPeople(team: Team): boolean {
@@ -270,6 +349,22 @@ export class Squad {
   }
 }
 
+/** What bots leave to people if they can. */
+function isBest({ type, kind }: VehicleModel): boolean {
+  return type === VehicleKind.tank ? kind === TankKind.heavy : kind === PlaneKind.fighter;
+}
+
+/** Whether enemies of a team are where a gun can fire at them. A heavy one is for tanks. */
+function isThreatened(scene: Scene, gun: GunPose, team: Team): boolean {
+  const isHeavy = gun.kind === GunKind.heavy;
+  const enemies = isHeavy ? tanksAsPrey(scene, team) : peopleAsPrey(scene, team);
+  return enemies.some(({ place }) => {
+    const metres = metresBetween(gun.place, place);
+    const isInReach = metres > GUN_REACH.least && metres < (isHeavy ? GUN_REACH.tanks : GUN_REACH.most);
+    return isInReach && isInArc(gun, gun.place, place);
+  });
+}
+
 function terrainOf(stage: Stage, arena: Arena): Terrain {
   const grid = arena.walkGrid.over(stage.world);
   const driveGrid = arena.driveGrid.over(stage.world);
@@ -280,5 +375,7 @@ function terrainOf(stage: Stage, arena: Arena): Terrain {
     routes: new Routes(grid, [...stage.map.hotspots, ...guns]),
     driveGrid,
     driveRoutes: new Routes(driveGrid, stage.map.tankPosts),
+    tanksAt: tankSites(stage).map(({ place }) => place),
+    planesAt: planeSites(stage).map(({ place }) => place),
   };
 }

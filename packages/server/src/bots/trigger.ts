@@ -8,6 +8,9 @@ const BURST_METRES = 18;
 /** It stands still this long before it fires again. */
 const STEADYING_TICKS = 16;
 
+/** Whoever fires at the sky does so in short salvos: this long, and this often at best, in ticks. */
+const SALVO = { lasts: 34, every: 140 } as const;
+
 /** A bot's finger, which does not fire as fast as a weapon can. */
 export class Trigger {
   /** How long it waits between two shots or bursts, against someone who is used to it. */
@@ -25,6 +28,11 @@ export class Trigger {
   /** Whether it is between two bursts, and has time to move. */
   isResting(tick: number): boolean {
     return tick >= this.#until && tick < this.#next - STEADYING_TICKS;
+  }
+
+  /** Whether to fire at an aircraft in this tick. Without the pauses nobody could stay in the air for long, least of all above aces. */
+  pullAtSky(tick: number): boolean {
+    return tick % Math.round(SALVO.every * Math.max(1, this.#pause)) < SALVO.lasts;
   }
 
   /** Whether to hold the trigger in this tick, for someone who has a target in their sights. */

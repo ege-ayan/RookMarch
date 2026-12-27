@@ -132,7 +132,7 @@ const GUIDES: readonly Guide[] = [
         <p>An aircraft is worth ${WRECK_POINTS.plane} points to the other side. That makes you popular.</p>`,
       ],
     ],
-    farewell: "Bots leave the flying to you, so the sky has room.",
+    farewell: "Bots fly too, so look behind you now and then.",
   },
   {
     slug: "survive-the-night-shift",

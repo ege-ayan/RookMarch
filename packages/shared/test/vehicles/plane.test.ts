@@ -11,8 +11,9 @@ import { HULL, type Hull, TANK_DECKS } from "#/movement/hulls.ts";
 import { TEAMS } from "#/team.ts";
 import { firstAirframe } from "#/vehicles/airframe.ts";
 import { BORDER_METRES, CEILING_METRES } from "#/vehicles/airspace.ts";
+import { bombStrike } from "#/vehicles/bombing.ts";
 import { launchedPlane, NO_PILOT, type PlaneOrders, type PlaneState, straightOn } from "#/vehicles/plane.ts";
-import { PLANE_KINDS, type PlaneType } from "#/vehicles/plane-kinds.ts";
+import { PLANE_KINDS, PlaneKind, type PlaneType } from "#/vehicles/plane-kinds.ts";
 import { planeTraits } from "#/vehicles/plane-traits.ts";
 import { stepPlane } from "#/vehicles/step-plane.ts";
 import { droppedBomb } from "#/vehicles/vehicle-fire.ts";
@@ -186,6 +187,26 @@ describe("the frame of an aircraft", () => {
     ];
     expect(firstAirframe(plane, ...passing)).toBeNull();
     expect(firstAirframe(plane, ...passing, 1.5)).not.toBeNull();
+  });
+});
+
+describe("a bomb", () => {
+  const [x, , z] = home;
+
+  it("strikes where the pilot was told that it would", () => {
+    const plane: PlaneState = { ...launched, place: [x, 90, z], pitch: -0.3 };
+    const strike = bombStrike(world, plane);
+    const [east, , south] = strike ?? [0, 0, 0];
+    expect(strike).not.toBeNull();
+    expect(strike?.[1]).toBeCloseTo(surfaceAt(world, east, south), 0);
+    // It falls ahead of the aircraft, but short of where that points.
+    const ahead = Math.hypot(east - x, south - z);
+    expect(ahead).toBeGreaterThan(20);
+    expect(ahead).toBeLessThan((90 - (strike?.[1] ?? 0)) / Math.tan(0.3));
+  });
+
+  it("is not what every aircraft carries", () => {
+    expect(bombStrike(world, { ...launched, kind: PlaneKind.interceptor })).toBeNull();
   });
 });
 

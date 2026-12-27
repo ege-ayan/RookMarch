@@ -1,3 +1,4 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
@@ -13,6 +14,8 @@ import { type BotPlan, Difficulty, SIDES, Side } from "@rookmarch/shared/room-pl
 import { MAX_PLAYERS, Mode, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
+import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -155,6 +158,66 @@ describe("bots", () => {
     };
     expect(kindsWith(false)).toEqual(new Set([TankKind.medium, TankKind.heavy, TankKind.flak]));
     expect(kindsWith(true)).toEqual(new Set([TankKind.medium, TankKind.flak]));
+  });
+
+  it("fly, man the guns that stand about, and ride along in tanks", () => {
+    const fired = new Set<Weapon>();
+    const battle = new Battle(arena.open(), { ...DEAF, fired: ({ weapon }) => fired.add(weapon) });
+    const squad = new Squad(battle, arena, seeded(44));
+    for (const [id, { side }] of FULL_TEAMS.entries()) {
+      squad.recruit(id, teamsOf(CROSSROADS)[side], plan(side));
+    }
+    const manned = new Set<GunKind>();
+    const flights = new Map<number, number>();
+    let shared = 0;
+    for (let tick = 0; tick < TICKS_PER_SECOND * 45; tick += 1) {
+      squad.think();
+      battle.step();
+      const { guns, planes, tanks } = battle.vehicles;
+      for (const { kind } of guns.filter(({ gunnerId }) => gunnerId !== null)) {
+        manned.add(kind);
+      }
+      for (const { id } of planes.filter(({ pilotId }) => pilotId !== null)) {
+        flights.set(id, (flights.get(id) ?? 0) + 1);
+      }
+      shared = Math.max(
+        shared,
+        tanks.filter(({ driverId, gunnerId }) => driverId !== null && gunnerId !== null).length,
+      );
+    }
+    expect(manned).toEqual(new Set([GunKind.flak, GunKind.machineGun]));
+    expect(shared).toBeGreaterThan(1);
+    // Both teams have somebody in the air, who does not fly into the ground at once.
+    expect(flights.size).toBeGreaterThan(2);
+    expect(Math.max(...flights.values())).toBeGreaterThan(TICKS_PER_SECOND * 25);
+    expect(fired).toContain(Weapon.flak);
+  });
+
+  it("leave the fighter to the people in their team", () => {
+    const [west] = TEAMS;
+    const kindsWith = (hasPerson: boolean): Set<PlaneKind> => {
+      const battle = new Battle(arena.open(), DEAF);
+      const squad = new Squad(battle, arena, seeded(44));
+      for (let id = 0; id < 8; id += 1) {
+        squad.recruit(id, west, plan(Side.west));
+      }
+      if (hasPerson) {
+        battle.enlist(8, { team: west, kit: Kit.rifleman });
+      }
+      const kinds = new Set<PlaneKind>();
+      for (let tick = 0; tick < TICKS_PER_SECOND * 20; tick += 1) {
+        squad.think();
+        battle.step();
+        for (const { kind } of battle.vehicles.planes) {
+          kinds.add(kind);
+        }
+      }
+      return kinds;
+    };
+    expect(kindsWith(false)).toContain(PlaneKind.fighter);
+    const kinds = kindsWith(true);
+    expect(kinds).not.toContain(PlaneKind.fighter);
+    expect(kinds.size).toBeGreaterThan(0);
   });
 
   it("find each other and fight, so that both teams score", () => {

@@ -1,22 +1,22 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
-import { directionOf, lookAlong, shortestTurn } from "@rookmarch/shared/movement/angles";
+import { lookAlong, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { gunDirection, gunMount } from "@rookmarch/shared/vehicles/turret";
 
 import { type Aim, lookToHit, type Random } from "./aim.ts";
-import { middleOf } from "./attention.ts";
+import { nearest, type Prey, peopleAsPrey, planesAsPrey, tanksAsPrey } from "./prey.ts";
 import type { Leg } from "./routes.ts";
-import { chestOf, isFriendInTheWay, isInSight, metresBetween, type Scene } from "./scene.ts";
+import { isFriendInTheWay, isInSight, metresBetween, type Scene } from "./scene.ts";
+import type { Trigger } from "./trigger.ts";
 
 /** Metres. */
-const SIGHT = { tank: 120, people: 75, planes: 230 } as const;
+const SIGHT = { tank: 120, people: 75, planes: 160 } as const;
 /** Every so many ticks a driver looks for somebody to shoot at, and for the way. */
 const LOOK_TICKS = 12;
 const LEG_TICKS = 6;
@@ -43,13 +43,13 @@ const BACKING_TICKS = TICKS_PER_SECOND * 1.6;
 /** After so many attempts to get free in a row, the crew leaves. */
 const MOST_ATTEMPTS = 5;
 
-type Prey = { id: string; place: Position; velocity: Position; isTank: boolean; isPlane: boolean };
 type Keys = Partial<Pick<PlayerInput, "forward" | "right" | "fire" | "use">>;
 type Driver = { id: number; team: Team };
 
 /** A bot at the wheel of a tank. */
 export class TankDuty {
   readonly #reactionTicks: number;
+  readonly #trigger: Trigger;
   readonly #random: Random;
   #prey: (Prey & { since: number }) | null = null;
   #goal: number | null = null;
@@ -62,8 +62,9 @@ export class TankDuty {
   /** Where it was a second ago, and whether it has tried to drive on ever since. */
   #from: { place: Position; tick: number } | null = null;
 
-  constructor(reactionTicks: number, random: Random) {
+  constructor(reactionTicks: number, trigger: Trigger, random: Random) {
     this.#reactionTicks = reactionTicks;
+    this.#trigger = trigger;
     this.#random = random;
   }
 
@@ -101,12 +102,15 @@ export class TankDuty {
     aim.turnTo(wanted, practice);
     const points = lookAlong(gunDirection(tank));
     const miss = Math.hypot(shortestTurn(points.yaw, wanted.yaw), points.pitch - wanted.pitch);
-    const allowed = prey.isPlane ? BURST_RADIANS : MISS_METRES / metresBetween(mount, prey.place);
+    const metres = metresBetween(mount, prey.place);
+    const allowed = prey.isPlane ? BURST_RADIANS : MISS_METRES / metres;
     const isClear = !(scene.hasFriendlyFire && isFriendInTheWay(scene, driver, mount, prey.place));
-    const isAutomatic = ARSENAL[gun].isAutomatic;
-    // Each shell takes a pull of its own.
-    const isPulled = isAutomatic || scene.tick % 2 === 0;
-    return practice > this.#reactionTicks + LAYING_TICKS && miss < allowed && isClear && isPulled;
+    if (practice <= this.#reactionTicks + LAYING_TICKS || miss >= allowed || !isClear) {
+      return false;
+    }
+    // Each shell takes a pull of its own, and whoever fires at the sky saves their breath.
+    const isPulled = ARSENAL[gun].isAutomatic || scene.tick % 2 === 0;
+    return prey.isPlane ? this.#trigger.pullAtSky(scene.tick) : isPulled;
   }
 
   #drive(scene: Scene, tank: TankPose): Keys {
@@ -183,47 +187,11 @@ export class TankDuty {
 /** Everything that a tank would shoot at, the best first. An anti-aircraft tank leaves other tanks alone. */
 function preyOf(scene: Scene, team: Team, tank: TankPose): Prey[] {
   const isFlak = tank.kind === TankKind.flak;
-  const { tanks, planes } = scene.vehicles;
-  const enemies = tanks.filter((other) => {
-    return !isFlak && other.team !== team && other.health > 0 && (other.driverId !== null || other.gunnerId !== null);
-  });
-  const raiders = planes.filter((plane) => isFlak && plane.team !== team && plane.health > 0);
   return [
-    ...nearest(tank.place, SIGHT.planes, raiders.map(planeAsPrey)),
-    ...nearest(tank.place, SIGHT.tank, enemies.map(tankAsPrey)),
-    ...nearest(
-      tank.place,
-      SIGHT.people,
-      scene.people
-        .filter((person) => person.team !== team)
-        .map((person) => {
-          const { id, velocity } = person;
-          return { id: `person ${id}`, place: chestOf(person), velocity, isTank: false, isPlane: false };
-        }),
-    ),
+    ...nearest(tank.place, SIGHT.planes, isFlak ? planesAsPrey(scene, team) : []),
+    ...nearest(tank.place, SIGHT.tank, isFlak ? [] : tanksAsPrey(scene, team)),
+    ...nearest(tank.place, SIGHT.people, peopleAsPrey(scene, team)),
   ];
-}
-
-function planeAsPrey(plane: Scene["vehicles"]["planes"][number]): Prey {
-  const { id, place, yaw, pitch } = plane;
-  const { cruise } = planeTraits(plane).speed;
-  const [x, y, z] = directionOf(yaw, pitch);
-  const velocity: Position = [x * cruise, y * cruise, z * cruise];
-  return { id: `plane ${id}`, place, velocity, isTank: false, isPlane: true };
-}
-
-function tankAsPrey(tank: TankPose): Prey {
-  const [x, , z] = directionOf(tank.yaw, 0);
-  const velocity: Position = [x * tank.speed, 0, z * tank.speed];
-  return { id: `tank ${tank.id}`, place: middleOf(tank), velocity, isTank: true, isPlane: false };
-}
-
-function nearest(from: Position, sight: number, prey: readonly Prey[]): Prey[] {
-  return prey
-    .map((one) => ({ one, metres: metresBetween(from, one.place) }))
-    .filter(({ metres }) => metres < sight)
-    .toSorted((one, other) => one.metres - other.metres)
-    .map(({ one }) => one);
 }
 
 function yawTo(from: Position, to: Position): number {

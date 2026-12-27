@@ -141,6 +141,15 @@ export class MotorPool {
     return plane === null ? null : this.hangar.planeOf(plane.planeId).state.yaw;
   }
 
+  /** Lets somebody on foot ride along at the machine gun of a tank, if nobody does yet. */
+  rideAlong(fighter: Fighter, tankId: number): void {
+    const tank = this.garage.tankOf({ tankId });
+    if (fighter.berth === null && tank.crew[Seat.gunner] === null) {
+      tank.seat(Seat.gunner, fighter);
+      fighter.berth = { seat: Seat.gunner, tankId };
+    }
+  }
+
   /** Sets a charge in the tank that a player has just left, unless somebody is still in it. */
   scuttle({ id, lastTankId }: Fighter): void {
     if (lastTankId !== null) {

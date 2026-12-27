@@ -7,17 +7,20 @@ import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
-import type { TankPose } from "@rookmarch/shared/protocol/poses";
+import type { GunPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
+import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, isSameBerth, Seat } from "@rookmarch/shared/vehicles/seats";
 
 import type { Fighter } from "../match/fighter.ts";
-import { Aim, type Look, lookToHit, type Random } from "./aim.ts";
+import { Aim, type Hand, type Look, lookToHit, type Random } from "./aim.ts";
 import { Attention, middleOf, type Target } from "./attention.ts";
 import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
+import { GunDuty } from "./gun-duty.ts";
+import { PlaneDuty } from "./plane-duty.ts";
 import { chestOf, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
 import { between, SKILLS, type Skill } from "./skill.ts";
 import { TankDuty } from "./tank-duty.ts";
@@ -48,7 +51,11 @@ const ROCKET_METRES = 25;
 /** A rocket is worth it within this many radians. */
 const ROCKET_RADIANS = 0.03;
 
-const THROW_METRES = { least: 11, most: 25 } as const;
+const THROW_METRES = { least: 11, most: 27 } as const;
+/** People this near to each other, in metres, are worth a grenade together. */
+const CLUSTER_METRES = 5;
+/** How much rarer a grenade is at each look at people who stay in sight. */
+const THROW_SHARE = { cluster: 0.2, one: 0.05 } as const;
 /** A box of ammunition is set down this far ahead. */
 const BOX_METRES = 1.2;
 /** A throw that has not worked out by then is let go anyway. */
@@ -102,12 +109,15 @@ export class Bot {
   post: Post | null = null;
   readonly #random: Random;
   readonly #skill: Skill;
+  readonly #hand: Hand;
   readonly #aim: Aim;
   readonly #attention: Attention;
   readonly #trigger: Trigger;
   readonly #walker = new Walker();
-  #flak = new FlakDuty();
+  #flak: FlakDuty | null = null;
+  #gunning: GunDuty | null = null;
   #driving: TankDuty | null = null;
+  #flying: PlaneDuty | null = null;
   /** How long it takes to shoot at someone who comes into sight. */
   readonly #reactionTicks: number;
   #goal: number | null = null;
@@ -132,11 +142,8 @@ export class Bot {
     this.#random = random;
     this.#skill = skill;
     this.#reactionTicks = between(skill.reactionTicks, talent);
-    this.#aim = new Aim(
-      fighter.look,
-      { unsteadiness: between(skill.unsteadiness, talent), turning: skill.turning },
-      random,
-    );
+    this.#hand = { unsteadiness: between(skill.unsteadiness, talent), turning: skill.turning };
+    this.#aim = new Aim(fighter.look, this.#hand, random);
     this.#attention = new Attention(skill.sight);
     this.#trigger = new Trigger(skill.pause, random);
     this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
@@ -174,7 +181,7 @@ export class Bot {
     this.#attention.forget();
     this.#walker.reset();
     this.#aim.reset(this.fighter.look);
-    this.#flak = new FlakDuty();
+    this.#leaveSeat();
     this.#goal = null;
     this.#throw = null;
     this.#hiding = null;
@@ -182,28 +189,85 @@ export class Bot {
     this.post = null;
   }
 
+  /** Whatever it does next in a seat begins anew. */
+  #leaveSeat(): void {
+    this.#flak = null;
+    this.#gunning = null;
+    this.#driving = null;
+    this.#flying = null;
+  }
+
   #serve(scene: Scene): Keys {
-    const { id, berth, soldier, team } = this.fighter;
+    const { berth } = this.fighter;
     this.post = null;
-    if (berth?.seat === Seat.driver) {
-      const tank = scene.vehicles.tanks.find((pose) => pose.id === berth.tankId);
-      this.#driving ??= new TankDuty(this.#reactionTicks, this.#random);
-      return tank === undefined ? {} : this.#driving.serve(scene, { id, team }, tank, this.#aim);
+    switch (berth?.seat) {
+      case undefined:
+        return {};
+      case Seat.driver:
+        return this.#drive(scene, berth.tankId);
+      case Seat.gunner:
+        return this.#rideAlong(scene, berth.tankId);
+      case Seat.pilot:
+        return this.#fly(scene, berth.planeId);
+      case Seat.gun:
+        return this.#manGun(scene, berth.gunId);
     }
-    if (berth?.seat !== Seat.gun) {
+  }
+
+  #drive(scene: Scene, tankId: number): Keys {
+    const tank = scene.vehicles.tanks.find(({ id }) => id === tankId);
+    this.#driving ??= new TankDuty(this.#reactionTicks, this.#trigger, this.#random);
+    return tank === undefined ? {} : this.#driving.serve(scene, this.fighter, tank, this.#aim);
+  }
+
+  /** At the machine gun of a tank, for as long as somebody drives it. */
+  #rideAlong(scene: Scene, tankId: number): Keys {
+    const tank = scene.vehicles.tanks.find(({ id }) => id === tankId);
+    if (tank === undefined || tank.driverId === null) {
       return { use: scene.tick % 10 === 0 };
     }
+    return this.#serveGun(scene, null);
+  }
+
+  #fly(scene: Scene, planeId: number): Keys {
+    const plane = scene.vehicles.planes.find(({ id }) => id === planeId);
+    const flight = scene.flights.get(planeId);
+    if (plane === undefined || flight === undefined) {
+      return {};
+    }
+    const talent = { hand: this.#hand, reactionTicks: this.#reactionTicks };
+    this.#flying ??= new PlaneDuty({ yaw: plane.yaw, pitch: 0 }, talent, this.#random);
+    const keys = this.#flying.serve(scene, this.fighter, plane, flight);
+    this.#aim.reset(this.#flying.look);
+    return keys;
+  }
+
+  #manGun(scene: Scene, gunId: number): Keys {
+    const { team, soldier } = this.fighter;
+    const gun = scene.vehicles.guns.find(({ id }) => id === gunId);
+    if (gun === undefined) {
+      return {};
+    }
+    if (gun.kind !== GunKind.flak) {
+      return this.#serveGun(scene, gun);
+    }
+    this.#flak ??= new FlakDuty(this.#trigger);
     return this.#flak.serve(scene, team, eyesOf(soldier.body), this.#aim);
   }
 
+  #serveGun(scene: Scene, gun: GunPose | null): Keys {
+    this.#gunning ??= new GunDuty(this.#reactionTicks, this.#trigger);
+    return this.#gunning.serve(scene, this.fighter, gun, this.#aim);
+  }
+
   #act(scene: Scene): Keys {
-    this.#driving = null;
+    this.#leaveSeat();
     const { id, team, soldier } = this.fighter;
     const eyes = eyesOf(soldier.body);
     const before = this.#attention.target;
     if ((scene.tick + id) % LOOK_TICKS === 0) {
       this.#attention.look(scene, { team, eyes, look: this.#aim.look });
-      this.#considerThrow(before, eyes, scene.tick);
+      this.#considerThrow(before, eyes, scene);
       this.#considerHiding(scene, eyes);
       this.#considerPursuit(before, scene.tick);
     } else {
@@ -362,16 +426,19 @@ export class Bot {
     return keys;
   }
 
-  /** Someone who has just gone behind something may be driven out by a grenade. */
-  #considerThrow(before: Target | null, eyes: Position, tick: number): void {
+  /** A grenade is for someone who has just gone behind something, for several at once, and now and then for one. */
+  #considerThrow(before: Target | null, eyes: Position, { people, tick }: Scene): void {
     const { target } = this.#attention;
     const isLost = before?.isVisible === true && target?.isVisible === false;
-    if (!isLost || this.#thrownLeft !== Weapon.grenade || this.#random() > this.#skill.throwChance) {
+    const seen = isLost ? before.person : target?.person;
+    if (seen === undefined || this.#thrownLeft !== Weapon.grenade || !(isLost || target?.isVisible === true)) {
       return;
     }
-    const metres = metresBetween(eyes, before.person.feet);
-    if (metres > THROW_METRES.least && metres < THROW_METRES.most) {
-      this.#throw = { weapon: Weapon.grenade, place: before.person.feet, since: tick };
+    const metres = metresBetween(eyes, seen.feet);
+    const isInReach = metres > THROW_METRES.least && metres < THROW_METRES.most;
+    const share = isInCluster(seen, people) ? THROW_SHARE.cluster : THROW_SHARE.one;
+    if (isInReach && this.#random() < this.#skill.throwChance * (isLost ? 1 : share)) {
+      this.#throw = { weapon: Weapon.grenade, place: seen.feet, since: tick };
     }
   }
 
@@ -491,4 +558,10 @@ function crowdAt(place: FlatPlace | undefined, people: readonly Person[]): numbe
 
 function towards(eyes: Position, place: Position): Look {
   return { yaw: lookAlong([place[0] - eyes[0], 0, place[2] - eyes[2]]).yaw, pitch: 0 };
+}
+
+function isInCluster({ id, team, feet }: Person, people: readonly Person[]): boolean {
+  return people.some(
+    (other) => other.id !== id && other.team === team && metresBetween(other.feet, feet) < CLUSTER_METRES,
+  );
 }

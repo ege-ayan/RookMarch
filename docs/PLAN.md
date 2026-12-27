@@ -331,18 +331,21 @@ The server is the only authority. The client sends nothing but input.
 
 ### 4.6 Bots
 
-Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry, drive tanks and man the fixed guns. They do not fly yet.
+Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry, drive tanks, ride along in them, fly, and man the fixed guns.
 
 - **Next match:** where the next map belongs to other countries, everybody changes to the one on their own side of the map. Friends stay together, and bots get new names.
 - **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has regular bots. In a room with a host there are only those the host has added, and they give way to people in the same manner.
-- **Difficulty:** recruit, regular, veteran and ace. They differ in how steadily and quickly a bot aims, how far it sees, how soon it notices and how long it hesitates, never in what its weapons do. In matches of 12 against 12, a team scores 60 to 70% of the kills against one that is a step below it.
+- **Difficulty:** recruit, regular, veteran and ace. They differ in how steadily and quickly a bot aims, how far it sees, how soon it notices and how long it hesitates, never in what its weapons do. In matches of 12 against 12, regulars get a third to almost half of the points against veterans.
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
-- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding.
+- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide and at several who stand together. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding.
 - **Driving:** tanks have a grid of their own, of ground wide and flat enough for them. A driver goes from one post to the next, stops to fire for at most 7 seconds, and backs out of wherever it gets stuck. After five attempts in a row the crew gets out. Flak tanks look for aircraft first and leave other tanks alone.
-- **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up.
-- **Cost:** 22 bots take under 1 ms in 99% of the ticks.
-- **Pace:** a match between bots alone takes about 7 minutes.
+- **Riding along:** a bot at the base gets into the hatch of each tank that has just come. If there are other people in the team, that seat is left to them.
+- **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up, to a machine gun when enemies come in front of it, and to a heavy gun when it can reach a tank. They leave after a while without a target.
+- **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and go home for fuel and repairs. About four aircraft are up at a time, each for a minute or more among regular bots.
+- **At the sky** bots fire in salvos with long pauses, at every difficulty. Otherwise nobody stays up for longer than 20 seconds, and there are no dogfights.
+- **Cost:** 24 bots take about 1 ms per tick, and under 3 ms in 99% of the ticks.
+- **Pace:** a match between bots alone takes 8 to 12 minutes.
 
 ### 4.7 Cheat prevention
 

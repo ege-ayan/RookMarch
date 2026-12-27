@@ -210,6 +210,13 @@ export class Battle {
     }
   }
 
+  /** Lets somebody who is still at their base ride along in a tank of their team that has just come. */
+  rideAlong(fighter: Fighter, tankId: number): void {
+    if (fighter.isAlive && isAtBase(this.#stage, fighter.team, fighter.soldier.body.feet)) {
+      this.#vehicles.rideAlong(fighter, tankId);
+    }
+  }
+
   discharge(fighter: Fighter): void {
     this.#vehicles.leave(fighter);
     this.#fighters.delete(fighter.id);

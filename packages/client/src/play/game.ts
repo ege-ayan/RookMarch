@@ -17,6 +17,7 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
+import { bombStrike } from "@rookmarch/shared/vehicles/bombing";
 import { GUN_TRAITS, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
@@ -62,7 +63,7 @@ import type { LocalPlayer } from "./local-player.ts";
 import { Mark } from "./mark.ts";
 import { Match, type RoomState, type Visit } from "./match.ts";
 import { NameTags } from "./name-tags.ts";
-import { bombMark, noseMark } from "./plane-sight.ts";
+import { noseMark } from "./plane-sight.ts";
 import { NOTHING_SHOWN, riddenBy, type Scenery } from "./scenery.ts";
 import { seatViewpoint } from "./seat-view.ts";
 import { aboveTank, type Hearing, Spectacle } from "./spectacle.ts";
@@ -731,7 +732,7 @@ export class Game {
     }
     if (ride?.seat === Seat.pilot && plane !== null) {
       gun = noseMark(this.#world, this.#shown, plane.pilotId ?? -1, plane);
-      bomb = ride.plane.bombs.reloadTicks > 0 ? null : bombMark(this.#world, { ...ride.plane, ...plane });
+      bomb = ride.plane.bombs.reloadTicks > 0 ? null : bombStrike(this.#world, { ...ride.plane, ...plane });
     }
     this.#crosshair.show(this.#spreadInPicture());
     this.#gunMark.show(inPicture(gun), this.#loaded);

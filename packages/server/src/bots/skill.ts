@@ -15,7 +15,7 @@ export type Skill = {
   sight: number;
   /** How long it waits between two shots or bursts against a regular. */
   pause: number;
-  /** How often it throws a grenade after someone who gets behind something. */
+  /** How often it throws a grenade when one is worth it. */
   throwChance: number;
 };
 
@@ -26,7 +26,7 @@ export const SKILLS: Readonly<Record<Difficulty, Skill>> = {
     turning: 0.6,
     sight: 65,
     pause: 1.8,
-    throwChance: 0.1,
+    throwChance: 0.25,
   },
   [Difficulty.regular]: {
     reactionTicks: [48, 26],
@@ -34,7 +34,7 @@ export const SKILLS: Readonly<Record<Difficulty, Skill>> = {
     turning: 1,
     sight: 85,
     pause: 1,
-    throwChance: 0.3,
+    throwChance: 0.5,
   },
   [Difficulty.veteran]: {
     reactionTicks: [26, 17],
@@ -42,7 +42,7 @@ export const SKILLS: Readonly<Record<Difficulty, Skill>> = {
     turning: 1.3,
     sight: 95,
     pause: 0.7,
-    throwChance: 0.5,
+    throwChance: 0.65,
   },
   [Difficulty.ace]: {
     reactionTicks: [15, 9],
@@ -50,7 +50,7 @@ export const SKILLS: Readonly<Record<Difficulty, Skill>> = {
     turning: 1.8,
     sight: 120,
     pause: 0.42,
-    throwChance: 0.7,
+    throwChance: 0.8,
   },
 };
 

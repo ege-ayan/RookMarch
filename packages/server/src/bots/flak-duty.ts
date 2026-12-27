@@ -7,9 +7,10 @@ import type { Team } from "@rookmarch/shared/team";
 
 import { type Aim, lookToHit } from "./aim.ts";
 import { isInSight, metresBetween, type Scene } from "./scene.ts";
+import type { Trigger } from "./trigger.ts";
 
 /** Metres. */
-const RANGE = 260;
+const RANGE = 190;
 /** Radians. */
 const GOOD_ENOUGH = 0.035;
 /** A gunner without anything to shoot at stays this long. */
@@ -22,8 +23,13 @@ export function raiders({ vehicles }: Scene, team: Team): PlanePose[] {
 
 /** A bot at a gun against aircraft. */
 export class FlakDuty {
+  readonly #trigger: Trigger;
   #last: { plane: PlanePose; tick: number } | null = null;
   #idleSince: number | null = null;
+
+  constructor(trigger: Trigger) {
+    this.#trigger = trigger;
+  }
 
   /** What the gunner does in this tick. They leave once there is nothing to do. */
   serve(scene: Scene, team: Team, eyes: Position, aim: Aim): Pick<PlayerInput, "fire" | "use"> {
@@ -38,8 +44,9 @@ export class FlakDuty {
     this.#idleSince = null;
     const wanted = lookToHit(Weapon.flak, eyes, plane.place, this.#velocityOf(plane, scene.tick));
     aim.turnTo(wanted, 0);
-    const isClear = metresBetween(eyes, plane.place) < RANGE && isInSight(scene, eyes, plane.place);
-    return { fire: isClear && aim.isWithin(wanted, GOOD_ENOUGH), use: false };
+    const metres = metresBetween(eyes, plane.place);
+    const isClear = metres < RANGE && aim.isWithin(wanted, GOOD_ENOUGH) && isInSight(scene, eyes, plane.place);
+    return { fire: isClear && this.#trigger.pullAtSky(scene.tick), use: false };
   }
 
   #velocityOf(plane: PlanePose, tick: number): Position {
