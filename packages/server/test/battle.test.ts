@@ -665,7 +665,8 @@ describe("the score of a battle", () => {
     expect(stage.battle.fighters.every(({ isAlive, berth }) => isAlive && berth === null)).toBe(true);
   });
 
-  it("harms nobody between two matches", () => {
+  // A whole match passes in it.
+  it("harms nobody between two matches", { timeout: 20_000 }, () => {
     const stage = new Stage();
     const shooter = stage.join([20, 14, 20], Kit.rifleman);
     const victim = stage.join([30, 14, 20]);

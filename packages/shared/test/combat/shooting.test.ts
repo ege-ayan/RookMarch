@@ -317,9 +317,9 @@ describe("a body", () => {
       BodyPart.head,
       BodyPart.chest,
       BodyPart.stomach,
-      BodyPart.limb,
+      BodyPart.leg,
     ]);
-    expect(partAt(1.2, 10.25)?.part).toBe(BodyPart.limb);
+    expect(partAt(1.2, 10.25)?.part).toBe(BodyPart.arm);
     expect(partAt(1.6)?.share).toBeCloseTo(0.49, 2);
   });
 

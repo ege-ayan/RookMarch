@@ -5,9 +5,11 @@ import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import type { NightState } from "@rookmarch/shared/night/night-state";
+import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookmarch/shared/protocol/server-message";
-import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { type Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
@@ -16,6 +18,7 @@ import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
+import { HordePlayback } from "../night/horde-playback.ts";
 import { RoomConnection } from "../room/room-connection.ts";
 import type { Ending } from "./bullets-in-flight.ts";
 import { LocalPlayer } from "./local-player.ts";
@@ -28,6 +31,7 @@ export type Visit = { code: string; name: string };
 
 /** What a player inside a room knows of it. */
 export type RoomState = {
+  mode: Mode;
   /** Where the match takes place, which also tells who fights whom. */
   map: MapId;
   playerId: number;
@@ -58,6 +62,10 @@ export type MatchEvents = {
   /** These chunks are not what they were. */
   chunksReplaced: (chunks: readonly number[]) => void;
   standingsChanged: (standings: Standings) => void;
+  /** `before` is null at first. */
+  nightChanged: (state: NightState, before: NightState | null) => void;
+  /** Nothing is left of the last match. */
+  restarted: () => void;
   /** The connection ended without `leave`. */
   closed: (closeCode: number) => void;
 };
@@ -70,6 +78,8 @@ export class Match {
   readonly #connection: RoomConnection;
   readonly #events: MatchEvents;
   readonly #others = new Others();
+  readonly #horde = new HordePlayback();
+  #night: NightState | null = null;
   #player: LocalPlayer | null = null;
   /** All vehicles by the newest word of the server. */
   #vehicles: VehiclePoses = NO_VEHICLES;
@@ -96,12 +106,12 @@ export class Match {
       },
     });
     this.#connection = new RoomConnection(code, { name, kit }, conditions, {
-      welcomed: ({ map, playerId, outfit, feet, yaw }) => {
+      welcomed: ({ mode, map, playerId, outfit, feet, yaw }) => {
         events.mapEntered(map);
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, playerId, { feet, outfit });
         events.spawned(yaw);
-        this.#show({ map, playerId, players: [], latency: null });
+        this.#show({ mode, map, playerId, players: [], latency: null });
       },
       rosterChanged: (players) => {
         this.#update({ players });
@@ -143,8 +153,21 @@ export class Match {
         this.#standings = standings;
         events.standingsChanged(standings);
       },
+      hordeMoved: ({ tick, zombies }) => {
+        this.#horde.heard(tick, zombies);
+      },
+      zombieFell: (news) => {
+        this.#horde.fell(news);
+      },
+      nightChanged: (state) => {
+        const before = this.#night;
+        this.#night = state;
+        events.nightChanged(state, before);
+      },
       nextMapKnown: events.nextMapKnown,
       restarted: (map) => {
+        events.restarted();
+        this.#horde.forget();
         events.mapEntered(map);
         this.#ruins.rebuild();
         this.#update({ map });
@@ -175,6 +198,16 @@ export class Match {
     return this.#room;
   }
 
+  /** How the night stands, null in a match between two teams. */
+  get night(): NightState | null {
+    return this.#night;
+  }
+
+  /** The dead that have fallen by now, each only once. */
+  takeFalls(now: number): FallNews[] {
+    return this.#horde.takeFalls(this.#others.tickAt(now));
+  }
+
   /** Everyone in the room by their ids. */
   get roster(): ReadonlyMap<number, RosterEntry> {
     return new Map(this.#room?.players.map((entry) => [entry.id, entry]));
@@ -187,9 +220,11 @@ export class Match {
 
   /** Seconds until the match ends, or until the next one once it is over. Null before the first word of it. */
   secondsLeft(now: number): number | null {
-    return this.#standings === null
-      ? null
-      : Math.max(0, Math.ceil((this.#standings.endsAt - this.#others.tickAt(now)) / TICKS_PER_SECOND));
+    return this.#standings === null ? null : this.secondsUntil(this.#standings.endsAt, now);
+  }
+
+  secondsUntil(tick: number, now: number): number {
+    return Math.max(0, Math.ceil((tick - this.#others.tickAt(now)) / TICKS_PER_SECOND));
   }
 
   /** Lets time pass. True when the input was played, false when too little time has passed for that. */
@@ -220,7 +255,7 @@ export class Match {
 
   /** Everyone else and all vehicles as they are to be shown. What the player steers is up to date. */
   shownAt(now: number): Scenery {
-    const scenery = this.#others.at(now);
+    const scenery = { ...this.#others.at(now), zombies: this.#horde.at(this.#others.tickAt(now)) };
     const ride = this.#player?.actor.ride ?? null;
     if (ride?.seat === Seat.driver) {
       const driven = this.#player?.tank();

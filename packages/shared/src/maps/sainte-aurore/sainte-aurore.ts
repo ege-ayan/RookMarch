@@ -122,6 +122,7 @@ export const SAINTE_AURORE: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   tankPosts: TANK_POSTS,
+  night: null,
 };
 
 function build(world: VoxelWorld): void {

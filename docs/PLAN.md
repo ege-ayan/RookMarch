@@ -398,7 +398,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md).
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift.
 
 ## 7. Risks
 

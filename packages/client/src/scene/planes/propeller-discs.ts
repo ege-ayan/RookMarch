@@ -1,6 +1,6 @@
 import { CircleGeometry, DoubleSide, InstancedMesh, type Matrix4, ShaderMaterial } from "three";
 
-import { type Haze, hazeUniforms } from "../finish.ts";
+import { finishUniforms, type Haze } from "../finish.ts";
 
 const VERTEX_SHADER = /* glsl */ `
   out vec2 vPlace;
@@ -46,7 +46,7 @@ export class PropellerDiscs {
     this.#material = new ShaderMaterial({
       vertexShader: VERTEX_SHADER,
       fragmentShader: FRAGMENT_SHADER,
-      uniforms: { ...hazeUniforms(haze), turn: { value: 0 } },
+      uniforms: { ...finishUniforms(haze), turn: { value: 0 } },
       transparent: true,
       depthWrite: false,
       side: DoubleSide,

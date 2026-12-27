@@ -352,6 +352,15 @@ They need objectives (reach, hold, destroy, escort), bot spawns by trigger, and 
 
 Each step can be played, and each ends with friends in a room.
 
+**Where it stands:** steps 0 to 2 are built, and of step 3 going down, helping up and the ending. The night takes place on Crossroads, without vehicles but with its fixed guns, until Vauclair Mill is built. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
+
+What turned out different from the plan above:
+
+- The dead start their blow at 1.4 m and reach 1.8 m. They keep 0.95 m away from people, or else they stand inside the picture.
+- Every zombie is sent 15 times a second, near or far, with 10 bytes. There is no message for its rise.
+- The breather is 25 s, and the first one 12 s. There is no ready key yet.
+- Blood and the turnips instead of it are not a setting yet.
+
 | Step | What | Fun test |
 |---|---|---|
 | **0** | Split `Battle`; maps as data; distance check in `Projectiles` | The match is unchanged |

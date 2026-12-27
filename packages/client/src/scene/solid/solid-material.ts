@@ -1,11 +1,21 @@
-import { ShaderMaterial } from "three";
+import { type Color, ShaderMaterial } from "three";
 
-import { FINISH_GLSL, type Haze, hazeUniforms } from "../finish.ts";
+import { FINISH_GLSL, finishUniforms, type Haze } from "../finish.ts";
+
+/** Added to the red of an instance's colour, this tells the shader that it shines by itself. */
+const SHINING = 16;
+
+/** The same colour for something that needs no light to be seen at night. */
+export function shining(color: Color): Color {
+  const { r, g, b } = color;
+  return color.clone().setRGB(r + SHINING, g, b);
+}
 
 const VERTEX_SHADER = /* glsl */ `
   out vec3 vColor;
   out float vLight;
-  out float vDistance;
+  out vec3 vSeen;
+  flat out float vShines;
 
   // The sunlight that blocks get, for a surface facing any way.
   float sunlight(vec3 facing) {
@@ -15,17 +25,19 @@ const VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vColor = color;
+    vShines = 0.0;
     #ifdef USE_INSTANCING_COLOR
-      vColor *= instanceColor;
+      vShines = step(${SHINING}.0, instanceColor.r);
+      vColor *= instanceColor - vec3(vShines * ${SHINING}.0, 0.0, 0.0);
     #endif
     #ifdef USE_INSTANCING
       mat4 placed = instanceMatrix;
     #else
       mat4 placed = mat4(1.0);
     #endif
-    vLight = sunlight(normalize(mat3(modelMatrix) * mat3(placed) * normal));
+    vLight = mix(sunlight(normalize(mat3(modelMatrix) * mat3(placed) * normal)), 1.0, vShines);
     vec4 seen = modelViewMatrix * placed * vec4(position, 1.0);
-    vDistance = length(seen.xyz);
+    vSeen = seen.xyz;
     gl_Position = projectionMatrix * seen;
   }
 `;
@@ -33,12 +45,13 @@ const VERTEX_SHADER = /* glsl */ `
 const FRAGMENT_SHADER = /* glsl */ `
   in vec3 vColor;
   in float vLight;
-  in float vDistance;
+  in vec3 vSeen;
+  flat in float vShines;
 
   ${FINISH_GLSL}
 
   void main() {
-    gl_FragColor = finished(vColor * vLight, vDistance);
+    gl_FragColor = finished(vColor * vLight, vSeen, vShines);
   }
 `;
 
@@ -47,7 +60,7 @@ export function solidMaterial(haze: Haze): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
-    uniforms: hazeUniforms(haze),
+    uniforms: finishUniforms(haze),
     vertexColors: true,
   });
 }

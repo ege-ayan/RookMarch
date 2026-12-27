@@ -29,6 +29,7 @@ const enemy: PlayerPose = {
   weapon: Weapon.garand,
   isParachuting: false,
   isMarked: false,
+  isDown: false,
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */
@@ -36,7 +37,7 @@ function fireAt(poses: readonly PlayerPose[], tanks: readonly TankPose[] = [], p
   const bullets = new BulletsInFlight(world);
   bullets.add(1, bulletTowards(Weapon.garand, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
   return Array.from({ length: 72 }, () =>
-    bullets.advance(1 / 144, { poses, tanks, planes, guns: [], crates: [] }),
+    bullets.advance(1 / 144, { poses, tanks, planes, guns: [], crates: [], zombies: [] }),
   ).flat();
 }
 

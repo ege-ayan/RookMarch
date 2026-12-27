@@ -1,6 +1,7 @@
 import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
@@ -11,11 +12,13 @@ import {
   encodePing,
   type PlayedCommands,
 } from "@rookmarch/shared/protocol/client-message";
+import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import {
   type BurstNews,
   type ChunkChecksum,
   decodeServerMessage,
   type HitNews,
+  type HordeNews,
   type KillNews,
   type RosterEntry,
   type ServerMessage,
@@ -52,6 +55,9 @@ export type RoomEvents = {
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   standingsChanged: (standings: Standings) => void;
+  hordeMoved: (news: HordeNews) => void;
+  zombieFell: (news: FallNews) => void;
+  nightChanged: (state: NightState) => void;
   /** The match is over, and the next one will be on this map. */
   nextMapKnown: (map: MapId) => void;
   /** The next match begins in a world that is whole again. */
@@ -71,10 +77,12 @@ export class RoomConnection {
   readonly #events: RoomEvents;
   readonly #ended = new AbortController();
   readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
+  #kit: Kit;
   #pinging: number | null = null;
 
   constructor(code: string, { name, kit }: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
+    this.#kit = kit;
     this.#socket = new WebSocket(`/api/rooms/${code}/socket`);
     this.#socket.binaryType = "arraybuffer";
     this.#send = deliveredOver(conditions, (packet) => {
@@ -89,7 +97,7 @@ export class RoomConnection {
     this.#socket.addEventListener(
       "open",
       () => {
-        this.#send(encodeHello(name, kit));
+        this.#send(encodeHello(name, this.#kit));
         this.#ping();
         this.#pinging = window.setInterval(() => {
           this.#ping();
@@ -126,9 +134,12 @@ export class RoomConnection {
     this.#send(encodeChunkRequest(chunk));
   }
 
-  /** Asks for another kit. */
+  /** Asks for another kit. Before the line is open, the hello will ask for it. */
   choose(kit: Kit): void {
-    this.#send(encodeLoadout(kit));
+    this.#kit = kit;
+    if (this.#socket.readyState === WebSocket.OPEN) {
+      this.#send(encodeLoadout(kit));
+    }
   }
 
   /** Asks to come back in a vehicle. */
@@ -195,6 +206,15 @@ export class RoomConnection {
         break;
       case ServerMessageType.standings:
         this.#events.standingsChanged(message);
+        break;
+      case ServerMessageType.horde:
+        this.#events.hordeMoved(message);
+        break;
+      case ServerMessageType.fall:
+        this.#events.zombieFell(message);
+        break;
+      case ServerMessageType.night:
+        this.#events.nightChanged(message);
         break;
       case ServerMessageType.nextMap:
         this.#events.nextMapKnown(message.map);

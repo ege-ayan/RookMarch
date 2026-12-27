@@ -16,6 +16,7 @@ import {
 } from "@rookmarch/shared/protocol/client-message";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { Mode } from "@rookmarch/shared/rules";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -37,7 +38,14 @@ function village(): VoxelWorld {
 
 function openRoom(): MatchRoom {
   const maps = [CROSSROADS.id];
-  return new MatchRoom({ maps, arenaOf: () => arena, hasBots: false, hasFriendlyFire: false, random: Math.random });
+  return new MatchRoom({
+    mode: Mode.battle,
+    maps,
+    arenaOf: () => arena,
+    hasBots: false,
+    hasFriendlyFire: false,
+    random: Math.random,
+  });
 }
 
 /** The same numbers from 0 to 1 every time. */

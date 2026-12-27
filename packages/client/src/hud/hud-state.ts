@@ -15,6 +15,7 @@ import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { TANK_TRAITS } from "@rookmarch/shared/vehicles/tank-kinds";
 import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
+import type { HudNight } from "./night-hud-state.ts";
 import { vehicleName } from "./vehicle-names.ts";
 
 /** A weapon of the player and what is left in it. */
@@ -91,6 +92,8 @@ export type HudState = {
   arrivals: readonly HudArrival[];
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
+  /** Null in a match between two teams. */
+  night: HudNight | null;
   /** The player asks for the scoreboard. */
   wantsScores: boolean;
 };

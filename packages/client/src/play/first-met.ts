@@ -10,7 +10,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { planeOf, type Scenery } from "./scenery.ts";
 
 /** `air` is where a shell bursts that has met nothing. */
-export const Surface = { block: 0, body: 1, armour: 2, air: 3 } as const;
+export const Surface = { block: 0, body: 1, armour: 2, air: 3, dead: 4 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 
 /** What a line meets first. `material` is null for what is not a block. */
@@ -32,17 +32,20 @@ export function firstMet(world: VoxelWorld, scenery: Scenery, viewerId: number, 
   return first === undefined ? null : metAt(first, block, way);
 }
 
-function metAmong({ poses, tanks, planes }: Scenery, viewerId: number, { from, to, fuse }: Way): Meeting[] {
+function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, { from, to, fuse }: Way): Meeting[] {
   const bodies = poses
     .filter(({ isAlive, id }) => isAlive && id !== viewerId && planeOf(id, planes) === null)
     .map((pose) => ({ share: firstBodyPart(pose, from, to)?.share, surface: Surface.body }));
+  const dead = zombies.map((zombie) => {
+    return { share: firstBodyPart({ ...zombie, isCrouched: !zombie.hasLegs }, from, to)?.share, surface: Surface.dead };
+  });
   const hulls = tanks
     .filter(({ driverId, gunnerId }) => driverId !== viewerId && gunnerId !== viewerId)
     .map((tank) => ({ share: firstArmour(tank, from, to)?.share, surface: Surface.armour }));
   const airframes = planes
     .filter(({ pilotId }) => pilotId !== viewerId)
     .map((plane) => ({ share: firstAirframe(plane, from, to, fuse) ?? undefined, surface: Surface.armour }));
-  return [...bodies, ...hulls, ...airframes].flatMap(({ share, surface }) =>
+  return [...bodies, ...dead, ...hulls, ...airframes].flatMap(({ share, surface }) =>
     share === undefined ? [] : [{ share, surface }],
   );
 }

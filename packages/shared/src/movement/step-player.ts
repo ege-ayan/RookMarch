@@ -52,13 +52,15 @@ type Horizontal = readonly [x: number, z: number];
 
 /**
  * Moves a player by one tick among the hulls of vehicles, on which they can stand. The same arguments
- * always give the same result, rounded to 32 bits so that it stays the same when it is sent.
+ * always give the same result, rounded to 32 bits so that it stays the same when it is sent. `pace` is
+ * how fast they walk, as a share of what is usual.
  */
 export function stepPlayer(
   world: VoxelWorld,
   state: PlayerState,
   input: PlayerInput,
   hulls: readonly Hull[] = [],
+  pace = 1,
 ): PlayerState {
   const isCrouched = input.crouch || !hasRoomToStand(world, state);
   const body: Body = {
@@ -66,7 +68,7 @@ export function stepPlayer(
     halfWidth: PLAYER_HALF_WIDTH,
     height: (isCrouched ? CROUCHED : STANDING).height,
   };
-  const wish = wantedVelocity(input, isCrouched);
+  const wish = wantedVelocity(input, isCrouched, pace);
   const ladder = input.jump || state.isParachuting || state.hasParachute ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
     return climbed(world, body, ladder, wish, isCrouched);
@@ -215,13 +217,13 @@ function hasRoomToStand(world: VoxelWorld, { feet, isCrouched }: PlayerState): b
   return !isCrouched || isFree(world, { feet, halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height });
 }
 
-function wantedVelocity(input: PlayerInput, isCrouched: boolean): Horizontal {
+function wantedVelocity(input: PlayerInput, isCrouched: boolean, pace: number): Horizontal {
   const length = Math.hypot(input.forward, input.right);
   if (length === 0) {
     return [0, 0];
   }
   // Diagonal keys give no extra speed.
-  const speed = speedOf(input, isCrouched) / Math.max(1, length);
+  const speed = (speedOf(input, isCrouched) * pace) / Math.max(1, length);
   const sin = Math.sin(input.yaw);
   const cos = Math.cos(input.yaw);
   return [(input.right * cos - input.forward * sin) * speed, (-input.right * sin - input.forward * cos) * speed];

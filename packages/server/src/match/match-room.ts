@@ -1,6 +1,7 @@
 import { Kit, MOST_SNIPERS } from "@rookmarch/shared/combat/kits";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
-import { type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
+import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
+import type { NightState } from "@rookmarch/shared/night/night-state";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import {
@@ -15,10 +16,13 @@ import {
   encodeBurst,
   encodeChunkChanges,
   encodeChunkChecksum,
+  encodeFall,
   encodeHit,
+  encodeHorde,
   encodeHurt,
   encodeKill,
   encodeNextMap,
+  encodeNight,
   encodePong,
   encodeRestart,
   encodeRoster,
@@ -30,7 +34,7 @@ import {
   encodeWreck,
   type RosterEntry,
 } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS, TEAM_SIZE, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
+import { Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import type { Team } from "@rookmarch/shared/team";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
@@ -38,6 +42,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Random } from "../bots/aim.ts";
 import { Squad } from "../bots/squad.ts";
+import { Night } from "../night/night.ts";
 import type { Arena } from "./arena.ts";
 import { Battle, type BattleEvents } from "./battle.ts";
 import type { Fighter } from "./fighter.ts";
@@ -56,9 +61,13 @@ type Player = { name: string; fighter: Fighter };
 const TICKS_PER_CHECKSUM = 15;
 /** The score is told at most this often. */
 const TICKS_PER_STANDINGS = 12;
+/** The dead do not move as suddenly as people do. */
+const TICKS_PER_HORDE = 4;
+const TICKS_PER_NIGHT_NEWS = 6;
 
 /** What does not change about a room for as long as it is open. */
 export type RoomSetup = {
+  mode: Mode;
   /** Matches take place on these in turns. */
   maps: readonly MapId[];
   arenaOf: (map: MapId) => Arena;
@@ -82,6 +91,9 @@ export class MatchRoom {
   readonly #players = new Map<Connection, Player>();
   /** Null in a room for people only. */
   readonly #squad: Squad | null;
+  /** Null in a match between two teams. */
+  readonly #night: Night | null;
+  #toldNight: NightState | null = null;
   #toldStandings: Standings | null = null;
 
   constructor(setup: RoomSetup) {
@@ -118,14 +130,34 @@ export class MatchRoom {
       },
       restarted: () => {
         this.#squad?.restart(this.#arena);
+        this.#night?.restart();
         this.#sendTo(() => true, encodeRestart(this.#battle.stage.map.id));
         this.#sendRoster();
         this.#sendStandings();
       },
     };
-    this.#battle = new Battle(this.#arena.open(), events, (last) => this.#nextStage(last));
+    this.#battle = new Battle(this.#open(), events, (last) => this.#nextStage(last));
     this.#battle.hasFriendlyFire = setup.hasFriendlyFire;
-    this.#squad = setup.hasBots ? new Squad(this.#battle, this.#arena, setup.random) : null;
+    this.#night = setup.mode === Mode.night ? this.#nightOn(this.#battle) : null;
+    this.#squad =
+      setup.hasBots && setup.mode === Mode.battle ? new Squad(this.#battle, this.#arena, setup.random) : null;
+  }
+
+  #open(): Stage {
+    const stage = this.#arena.open();
+    return this.#setup.mode === Mode.night ? atNight(stage) : stage;
+  }
+
+  #nightOn(battle: Battle): Night {
+    const { map } = battle.stage;
+    if (map.night === null) {
+      throw new RangeError(`There is no night on ${map.name}.`);
+    }
+    return new Night(battle, map.night.area, this.#setup.random, {
+      fell: (news) => {
+        this.#sendTo(() => true, encodeFall(news));
+      },
+    });
   }
 
   /** How many people are here. Bots make room for them. */
@@ -157,7 +189,7 @@ export class MatchRoom {
     }
     this.#arena = this.#nextArena ?? this.#setup.arenaOf(map);
     this.#nextArena = null;
-    return this.#arena.open();
+    return this.#open();
   }
 
   /** Runs one tick. Call it `TICKS_PER_SECOND` times a second. */
@@ -172,6 +204,20 @@ export class MatchRoom {
     }
     if (this.#battle.tick % TICKS_PER_STANDINGS === 0 && this.#toldStandings !== this.#battle.standings) {
       this.#sendStandings();
+    }
+    if (this.#night !== null) {
+      this.#sendNight(this.#night);
+    }
+  }
+
+  #sendNight(night: Night): void {
+    const { tick } = this.#battle;
+    if (tick % TICKS_PER_HORDE === 0) {
+      this.#sendTo(() => true, encodeHorde(tick, night.poses));
+    }
+    if (tick % TICKS_PER_NIGHT_NEWS === 0 && this.#toldNight !== night.state) {
+      this.#toldNight = night.state;
+      this.#sendTo(() => true, encodeNight(night.state));
     }
   }
 
@@ -234,12 +280,13 @@ export class MatchRoom {
       this.#dismiss(connection, CloseCode.malformedPacket);
       return;
     }
-    if (this.#players.size >= MAX_PLAYERS) {
+    if (this.#players.size >= ROOM_FOR[this.#setup.mode]) {
       this.#dismiss(connection, CloseCode.roomFull);
       return;
     }
     const [west, east] = teamsOf(this.#battle.stage.map);
-    const team = this.#sizeOf(west) <= this.#sizeOf(east) ? west : east;
+    // Against the dead everybody is on the same side.
+    const team = this.#night !== null || this.#sizeOf(west) <= this.#sizeOf(east) ? west : east;
     if (this.#sizeOf(team) + (this.#squad?.sizeOf(team) ?? 0) >= TEAM_SIZE) {
       this.#squad?.dismiss(team);
     }
@@ -248,6 +295,7 @@ export class MatchRoom {
     this.#players.set(connection, { name, fighter });
     connection.send(
       encodeWelcome({
+        mode: this.#setup.mode,
         map: this.#battle.stage.map.id,
         playerId: fighter.id,
         tick: this.#battle.tick,
@@ -261,6 +309,7 @@ export class MatchRoom {
     this.#fillUp();
     this.#sendRoster();
     this.#sendStandings();
+    this.#toldNight = null;
   }
 
   #equip(connection: Connection, wanted: Kit): void {

@@ -29,5 +29,7 @@ export const Material = {
   /** Brick that is black from smoke. */
   sootyBrick: 21,
   cloth: 22,
+  /** Shines at night. */
+  lamp: 23,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];

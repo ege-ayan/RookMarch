@@ -21,6 +21,7 @@ function pose(x: number, yaw = 0): PlayerPose {
     weapon: Weapon.garand,
     isParachuting: false,
     isMarked: false,
+    isDown: false,
   };
 }
 

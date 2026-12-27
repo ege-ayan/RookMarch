@@ -34,6 +34,7 @@ export function buildHouse(world: VoxelWorld, plan: HousePlan, ground: number): 
   }
   cutDoor(world, plan, ground);
   raiseRoof(world, plan, top);
+  hangLamps(world, plan, ground);
 }
 
 export function buildChurch(world: VoxelWorld, { x, z }: Site, ground: number): void {
@@ -50,6 +51,7 @@ export function buildChurch(world: VoxelWorld, { x, z }: Site, ground: number): 
   world.fill({ from: [x + 3, ground, z + 2], to: [x + 7, ground + 6, z + 3] }, Material.air);
   world.fill({ from: [x + 9, ground, z + 5], to: [x + 11, ground + 6, z + 9] }, Material.air);
   climbTower(world, tower, ground, towerTop - 8);
+  hangLamp(world, [nave.x + 12, ground + 11, z + 7]);
   // The belfry is open on every side.
   world.fill({ from: [x + 2, towerTop - 6, z + 2], to: [x + 8, towerTop - 2, z + 12] }, Material.air);
   world.fill({ from: [x, towerTop - 6, z + 4], to: [x + 10, towerTop - 2, z + 10] }, Material.air);
@@ -67,6 +69,29 @@ export function buildBunker(world: VoxelWorld, { x, z }: Site, ground: number): 
   world.fill({ from: [x, ground + 2, z + 3], to: [x + 2, ground + 4, z + 13] }, Material.air);
   world.fill({ from: [x + 16, ground, z + 6], to: [x + 18, ground + 5, z + 10] }, Material.air);
   world.addLadder({ x: x + 9, z: z + 16, wall: [0, -1], bottom: ground, top: ground + 7 });
+}
+
+/** One under the ceiling, and one outside over the door. */
+function hangLamps(world: VoxelWorld, { x, z, width, depth, storeys, door }: HousePlan, ground: number): void {
+  const [middleX, middleZ] = [x + Math.floor(width / 2), z + Math.floor(depth / 2)];
+  const outside = {
+    [Side.north]: [middleX, z - 1],
+    [Side.south]: [middleX, z + depth],
+    [Side.west]: [x - 1, middleZ],
+  } as const;
+  const [doorX, doorZ] = outside[door];
+  hangLamp(world, [middleX, ground + STOREY - (storeys === 2 ? 2 : 1), middleZ]);
+  hangLamp(world, [doorX, ground + DOOR_HEIGHT, doorZ]);
+}
+
+export function hangLamp(world: VoxelWorld, [x, y, z]: readonly [number, number, number]): void {
+  world.fill({ from: [x, y, z], to: [x + 1, y + 1, z + 1] }, Material.lamp);
+}
+
+/** A lamp on a post beside a road. */
+export function raiseLampPost(world: VoxelWorld, { x, z }: Site, ground: number): void {
+  world.fill({ from: [x, ground, z], to: [x + 1, ground + 6, z + 1] }, Material.wood);
+  hangLamp(world, [x, ground + 6, z]);
 }
 
 type Footprint = Site & { width: number; depth: number };

@@ -37,9 +37,9 @@ export class FieldWork {
   }
 
   /** What was thrown has come to rest there. True when everyone must be told of it. */
-  land(owner: Shooter, weapon: Weapon, place: Position, tick: number): boolean {
-    if (weapon === Weapon.ammoBox) {
-      this.#crates.add(owner, place, tick);
+  land({ id, team }: Shooter, weapon: Weapon, place: Position, tick: number): boolean {
+    if (weapon === Weapon.ammoBox && team !== null) {
+      this.#crates.add({ id, team }, place, tick);
       return false;
     }
     this.#clouds.add(place, tick);

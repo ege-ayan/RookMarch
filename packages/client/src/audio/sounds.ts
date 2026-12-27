@@ -1,6 +1,7 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 
+import { type Cry, type DeadVoice, deadVoice } from "../night/dead-voices.ts";
 import { Engines, type RunningEngine } from "./engines.ts";
 import { mixer } from "./mixer.ts";
 import { SHOTS, type Voice, workVoices } from "./shot-voices.ts";
@@ -20,6 +21,20 @@ const MOST_VOICES = 90;
 
 /** Air swallows high tones: after so many metres half of the pitch of a hiss is left. */
 const MUFFLING_METRES = 70;
+
+/** How long it takes until a cry is at its loudest, as a share of it. */
+const CRY_SWELLS = 0.18;
+/** How often a dead throat rattles, in hertz, and by how much of its pitch. */
+const RATTLE = { hertz: 23, depth: 0.09 } as const;
+/** The strengths of what rings along with a church bell, and how high they are next to its note. */
+const BELL_PARTIALS = [
+  [0.5, 0.35],
+  [1, 0.5],
+  [1.19, 0.32],
+  [1.5, 0.2],
+  [2, 0.28],
+  [2.74, 0.12],
+] as const;
 
 /** Where a sound comes from. `loudness` is what is left of it at the ears. */
 type Outlet = { node: AudioNode; loudness: number };
@@ -126,6 +141,41 @@ export class Sounds {
     this.#tone(this.#outputAt(place), { from: 2900, to: 1300, seconds: 0.16, volume: 0.22 });
   }
 
+  /** One of the dead calls out. */
+  cry(cry: Cry, place: Position): void {
+    this.#throat(this.#outputAt(place), deadVoice(cry, Math.random()));
+  }
+
+  /** A bullet knocks a helmet off. */
+  clang(place: Position): void {
+    const output = this.#outputAt(place);
+    for (const [pitch, volume] of [
+      [1180, 0.35],
+      [1890, 0.22],
+      [2960, 0.14],
+    ] as const) {
+      this.#tone(output, { from: pitch, to: pitch * 0.97, seconds: 0.4, volume });
+    }
+    this.#hiss(output, { from: 6000, to: 2400, seconds: 0.04, volume: 0.5 });
+  }
+
+  /** The church bell tolls, for everyone to hear. */
+  toll(times: number): void {
+    for (let time = 0; time < times; time += 1) {
+      for (const [height, volume] of BELL_PARTIALS) {
+        const pitch = 196 * height;
+        this.#tone(this.#own, {
+          from: pitch,
+          to: pitch * 0.995,
+          seconds: 3.4,
+          volume: volume * 0.5,
+          delay: time * 1.5,
+        });
+      }
+      this.#hiss(this.#own, { from: 2400, to: 500, seconds: 0.05, volume: 0.12, delay: time * 1.5 });
+    }
+  }
+
   /** Lets exactly these engines run. */
   engines(engines: readonly RunningEngine[]): void {
     this.#engines.run(engines);
@@ -181,6 +231,56 @@ export class Sounds {
     this.#glide(filter.frequency, voice);
     source.connect(filter);
     this.#play(source, filter, outlet, voice);
+  }
+
+  /** A buzz and some breath, shaped by a mouth. */
+  #throat(outlet: Outlet, { pitches, vowels, seconds, volume, rasp }: DeadVoice): void {
+    if (this.#isLost(outlet, { from: 0, to: 0, seconds, volume })) {
+      return;
+    }
+    const start = this.#context.currentTime;
+    const end = start + seconds;
+    const through = (parameter: AudioParam, values: readonly number[], factor = 1): void => {
+      for (const [index, value] of values.entries()) {
+        const at = start + (seconds * index) / Math.max(1, values.length - 1);
+        parameter.linearRampToValueAtTime(value * factor, at);
+      }
+    };
+    const buzz = new OscillatorNode(this.#context, { type: "sawtooth", frequency: pitches[0] ?? 80 });
+    through(buzz.frequency, pitches);
+    const rattle = new OscillatorNode(this.#context, { frequency: RATTLE.hertz });
+    const depth = new GainNode(this.#context, { gain: (pitches[0] ?? 80) * RATTLE.depth });
+    rattle.connect(depth).connect(buzz.frequency);
+    const breath = new AudioBufferSourceNode(this.#context, { buffer: this.#noise, loop: true });
+    const breathing = new GainNode(this.#context, { gain: rasp });
+    breath.connect(breathing);
+    const mouth = new GainNode(this.#context, { gain: 0 });
+    // The two bands that make a vowel.
+    for (const [factor, share] of [
+      [1, 2.2],
+      [2.7, 0.9],
+    ] as const) {
+      const band = new BiquadFilterNode(this.#context, { type: "bandpass", Q: 3.5, frequency: 400 * factor });
+      through(band.frequency, vowels, factor);
+      const loudness = new GainNode(this.#context, { gain: share });
+      buzz.connect(band);
+      breathing.connect(band);
+      band.connect(loudness).connect(mouth);
+    }
+    mouth.gain.setValueAtTime(0, start);
+    mouth.gain.linearRampToValueAtTime(volume, start + seconds * CRY_SWELLS);
+    mouth.gain.linearRampToValueAtTime(volume * 0.7, start + seconds * 0.7);
+    mouth.gain.linearRampToValueAtTime(0, end);
+    mouth.connect(outlet.node);
+    this.#voices += 1;
+    buzz.onended = (): void => {
+      this.#voices -= 1;
+      mouth.disconnect();
+    };
+    for (const source of [buzz, rattle, breath]) {
+      source.start(start);
+      source.stop(end);
+    }
   }
 
   #tone(outlet: Outlet, voice: Voice): void {

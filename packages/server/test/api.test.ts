@@ -12,7 +12,7 @@ import {
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { roomStub } from "../src/cloudflare/stubs.ts";
@@ -60,8 +60,12 @@ class TestPlayer {
   }
 }
 
-async function quickPlay(): Promise<string> {
-  const response = await exports.default.fetch(`${ORIGIN}/api/quick-play`, { method: "POST" });
+async function quickPlay(mode: Mode = Mode.battle): Promise<string> {
+  const response = await exports.default.fetch(`${ORIGIN}/api/quick-play`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode }),
+  });
   return roomTicket.parse(await response.json()).code;
 }
 
@@ -104,6 +108,19 @@ describe("finding a room", () => {
     await TestPlayer.join(hidden, "Ege");
     expect(await quickPlay()).not.toBe(hidden);
     expect(await availability(hidden)).toBe(RoomAvailability.open);
+  });
+
+  it("keeps those who want a night apart from those who want a battle", async () => {
+    const battle = await quickPlay();
+    const night = await quickPlay(Mode.night);
+    expect(night).not.toBe(battle);
+    expect(await quickPlay(Mode.night)).toBe(night);
+    const player = await TestPlayer.join(night, "Ege");
+    await vi.waitFor(() => {
+      expect(player.received.some(({ type }) => type === ServerMessageType.night)).toBe(true);
+    });
+    const roster = player.received.find((message) => message.type === ServerMessageType.roster);
+    expect(roster?.players).toMatchObject([{ name: "Ege" }]);
   });
 
   it("says when a room does not exist", async () => {

@@ -6,6 +6,9 @@ import type { Soldier } from "../src/combat/soldier.ts";
 import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
+import { Fate, NightPhase } from "../src/night/night-state.ts";
+import { Ration } from "../src/night/rations.ts";
+import { ZombieAction, ZombieKind } from "../src/night/zombie-kinds.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
 import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
@@ -18,6 +21,7 @@ import {
   encodeLoadout,
   encodePing,
 } from "../src/protocol/client-message.ts";
+import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
 import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
 import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import {
@@ -26,10 +30,13 @@ import {
   encodeBurst,
   encodeChunkChanges,
   encodeChunkChecksum,
+  encodeFall,
   encodeHit,
+  encodeHorde,
   encodeHurt,
   encodeKill,
   encodeNextMap,
+  encodeNight,
   encodePong,
   encodeRestart,
   encodeRoster,
@@ -44,6 +51,7 @@ import {
   ServerMessageType,
 } from "../src/protocol/server-message.ts";
 import { PROTOCOL_VERSION } from "../src/protocol/version.ts";
+import { Mode } from "../src/rules.ts";
 import { leaderOf } from "../src/standings.ts";
 import { Team } from "../src/team.ts";
 import { GunKind } from "../src/vehicles/fixed-gun.ts";
@@ -113,6 +121,8 @@ const self: Soldier = {
   },
   arms: {
     outfit: { team: Team.axis, kit: Kit.antiTank },
+    weapons: { first: Weapon.luger, second: Weapon.panzerschreck },
+    isRationed: true,
     holdsSecond: true,
     drawTicks: 20,
     thrownLeft: 1,
@@ -123,6 +133,9 @@ const self: Soldier = {
     second: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false, spares: 3 },
   },
   isAlive: true,
+  isDown: true,
+  slowTicks: 7,
+  rations: Ration.coffee | Ration.charm,
 };
 const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, sandbags: 2 };
 const crates = [{ id: 7, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
@@ -133,6 +146,7 @@ const stance = {
   weapon: Weapon.mg42,
   isParachuting: true,
   isMarked: true,
+  isDown: true,
 };
 
 function pick(hull: Hull | undefined) {
@@ -161,6 +175,7 @@ describe("messages arrive as they were sent", () => {
 
   it("from the server", () => {
     const welcome = {
+      mode: Mode.night,
       map: MapId.crossroads,
       playerId: 7,
       tick: 123_456,
@@ -434,5 +449,36 @@ describe("packets that are not of this protocol", () => {
 describe("the writer", () => {
   it.each([-1, 256, 1.5, Number.NaN])("refuses %d as a byte", (value) => {
     expect(() => new ByteWriter(1).uint8(value)).toThrow(RangeError);
+  });
+});
+
+describe("a night", () => {
+  it("tells of the dead to a centimetre, in few bytes", () => {
+    const zombies: [ZombiePose] = [
+      {
+        ...{ id: 255, kind: ZombieKind.jogger, action: ZombieAction.climb, hasHelmet: true, hasLegs: false },
+        ...{ feet: [120.25, 14, 99.75], yaw: -1.5 },
+      },
+    ];
+    const packet = encodeHorde(77, zombies);
+    expect(packet.length).toBeLessThan(20);
+    const message = decodeServerMessage(packet);
+    expect(message).toMatchObject({ type: ServerMessageType.horde, tick: 77 });
+    const [zombie] = message.type === ServerMessageType.horde ? message.zombies : [];
+    const { feet: _feet, yaw: _yaw, ...looks } = zombies[0];
+    expect(zombie).toMatchObject(looks);
+    expect(zombie?.feet[0]).toBeCloseTo(120.25, 1);
+    expect(zombie?.yaw).toBeCloseTo(-1.5, 1);
+  });
+
+  it("tells who of the dead has fallen", () => {
+    const news = { tick: 9, zombieId: 3, means: FallMeans.headshot, yaw: 0 };
+    expect(decodeServerMessage(encodeFall(news))).toEqual({ type: ServerMessageType.fall, ...news });
+  });
+
+  it("tells how it stands with everybody", () => {
+    const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1 };
+    const state = { phase: NightPhase.wave, wave: 12, endsAt: 0, left: 300, survivors: [survivor] };
+    expect(decodeServerMessage(encodeNight(state))).toEqual({ type: ServerMessageType.night, ...state });
   });
 });

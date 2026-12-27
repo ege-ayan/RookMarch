@@ -11,13 +11,16 @@ import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import type { Haze } from "./finish.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
+import { type Light, NightLight } from "./night/night-light.ts";
 import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
 import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
+import { type ShownPiece, type ShownZombie, ZombiesView } from "./zombies/zombies-view.ts";
 
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
+const NIGHT_HAZE = { color: new Color("#141a26"), metres: [14, 66] } as const;
 const HAZE_METRES = { onTheGround: [70, 230], inTheAir: [150, 420], ofPlanes: [260, 850] } as const;
 /** Between these heights the haze thins out, in metres. */
 const HAZE_TOP = { from: 30, to: 58 } as const;
@@ -32,6 +35,15 @@ const FIELD_OF_VIEW = { free: 50, aimed: 32, inScope: 11, sprinting: 55 } as con
  */
 export type Viewpoint = { eyes: Position; yaw: number; pitch: number; degrees?: number };
 
+/** What there is only at night. `torch` is how bright the one in the player's hand is, from 0 to 1. */
+export type ShownNight = {
+  zombies: readonly ShownZombie[];
+  pieces: readonly ShownPiece[];
+  /** The most important ones first. */
+  lights: readonly Light[];
+  torch: number;
+};
+
 /** What a frame shows. */
 export type Frame = {
   viewpoint: Viewpoint;
@@ -44,6 +56,8 @@ export type Frame = {
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
   weapon: Handling | null;
+  /** Null by day. */
+  night: ShownNight | null;
   /** Since the last frame. */
   seconds: number;
 };
@@ -64,14 +78,24 @@ export class WorldView {
   readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW.free, 1, 0.05, FARTHEST_METRES);
   /** Of whatever land is shown. All that fades into it shares this one object. */
   readonly #hazeColor = new Color();
-  readonly #haze: Haze = { color: this.#hazeColor, metres: new Vector2(...HAZE_METRES.onTheGround) };
+  readonly #light = new NightLight();
+  readonly #haze: Haze = {
+    color: this.#hazeColor,
+    metres: new Vector2(...HAZE_METRES.onTheGround),
+    light: this.#light,
+  };
   /** Aircraft and smoke stand out against the sky from further away than things on the ground. */
-  readonly #skyHaze: Haze = { color: this.#hazeColor, metres: new Vector2(...HAZE_METRES.ofPlanes) };
+  readonly #skyHaze: Haze = {
+    color: this.#hazeColor,
+    metres: new Vector2(...HAZE_METRES.ofPlanes),
+    light: this.#light,
+  };
   readonly #workers = new MeshWorkers();
   #land: LandView;
   /** That of the next match, which is built before it begins. */
   #comingLand: LandView | null = null;
   readonly #soldiers = new SoldiersView(this.#haze);
+  readonly #zombies = new ZombiesView(this.#haze);
   readonly #tanks = new TanksView(this.#haze);
   readonly #planes = new PlanesView(this.#skyHaze);
   readonly #guns = new GunsView(this.#haze);
@@ -92,7 +116,7 @@ export class WorldView {
     this.#renderer.info.autoReset = false;
     this.#scene.background = this.#hazeColor;
     this.#land = new LandView(stage, this.#haze, this.#workers);
-    this.#hazeColor.set(this.#land.look.haze);
+    this.#scene.add(this.#zombies.group);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh);
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
     this.#scene.add(this.#crates.group, this.#smoke.mesh);
@@ -140,7 +164,6 @@ export class WorldView {
       this.#land = this.#comingLand;
       this.#comingLand = null;
       this.#land.follow(world);
-      this.#hazeColor.set(this.#land.look.haze);
       this.#scene.add(this.#land.group);
     }
   }
@@ -184,7 +207,8 @@ export class WorldView {
     this.#camera.fov = frame.viewpoint.degrees ?? MathUtils.lerp(unaimed, aimed, this.#weapon.aim);
     this.#camera.updateProjectionMatrix();
     this.#weapon.follow(this.#camera);
-    this.#clear(eyes);
+    this.#illuminate(frame.night);
+    this.#clear(eyes, frame.night !== null);
     this.#renderer.info.reset();
     this.#renderer.clear();
     this.#renderer.render(this.#scene, this.#camera);
@@ -212,16 +236,18 @@ export class WorldView {
     this.#guns.dispose();
     this.#clouds.dispose();
     this.#soldiers.dispose();
+    this.#zombies.dispose();
     this.#land.dispose();
     this.#comingLand?.dispose();
     this.#workers.dispose();
     this.#renderer.dispose();
   }
 
-  #show({ soldiers, tanks, planes, guns, crates, smoke, bullets, weapon, seconds }: Frame): void {
+  #show({ soldiers, tanks, planes, guns, crates, smoke, bullets, weapon, night, seconds }: Frame): void {
     this.#land.refresh();
     this.#comingLand?.refresh();
     this.#soldiers.show(soldiers, seconds);
+    this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
     this.#tanks.show(tanks, seconds);
     this.#planes.show(planes, seconds);
     this.#guns.show(guns);
@@ -231,8 +257,28 @@ export class WorldView {
     this.#weapon.show(weapon, seconds);
   }
 
+  /** Lights up a night, or lets the sun shine. */
+  #illuminate(night: ShownNight | null): void {
+    this.#light.isNight = night !== null;
+    this.#clouds.mesh.visible = night === null;
+    this.#hazeColor.set(night === null ? this.#land.look.haze : NIGHT_HAZE.color);
+    if (night !== null) {
+      this.#camera.updateMatrixWorld();
+      this.#light.torch = night.torch;
+      this.#light.show(night.lights, this.#camera.matrixWorldInverse);
+    }
+  }
+
   /** Sets the haze for whoever sees from there, and leaves out what it hides. */
-  #clear(eyes: Position): void {
+  #clear(eyes: Position, isNight: boolean): void {
+    if (isNight) {
+      for (const { metres } of [this.#haze, this.#skyHaze]) {
+        metres.set(...NIGHT_HAZE.metres);
+      }
+      this.#land.hideBeyond(eyes, NIGHT_HAZE.metres[1]);
+      return;
+    }
+    this.#skyHaze.metres.set(...HAZE_METRES.ofPlanes);
     const { onTheGround, inTheAir } = HAZE_METRES;
     const height = MathUtils.smoothstep(eyes[1], HAZE_TOP.from, HAZE_TOP.to);
     const [from, to] = [0, 1].map((end) => MathUtils.lerp(onTheGround[end] ?? 0, inTheAir[end] ?? 0, height));

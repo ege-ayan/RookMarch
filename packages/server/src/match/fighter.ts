@@ -1,12 +1,19 @@
+import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { NO_FIREARM } from "@rookmarch/shared/combat/firearm";
 import { gearOf, type Kit, type Outfit } from "@rookmarch/shared/combat/kits";
 import {
+  type Arms,
+  DRAW_TICKS,
   FULL_HEALTH,
   freshSoldier,
   heldWeapon,
   needsSupplies,
+  rationed,
   rearmed,
   resupplied,
+  SLOW_TICKS,
   type Soldier,
+  stocked,
 } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player";
@@ -55,6 +62,8 @@ export class Fighter {
   #health = FULL_HEALTH;
   #respawnTicks = 0;
   #ticksSinceHit = 0;
+  /** What they had in their hands before they went down. */
+  #putAway: Arms | null = null;
   #kit: Kit;
   #base: Position;
 
@@ -94,6 +103,16 @@ export class Fighter {
     return this.#health > 0;
   }
 
+  /** Whether they can neither stand nor heal until somebody helps them. */
+  get isDown(): boolean {
+    return this.#soldier.isDown;
+  }
+
+  /** Whether they hold the key to get in, or to help someone. */
+  get isUsing(): boolean {
+    return this.#isUsing && this.isAlive;
+  }
+
   /** How the soldier is to be drawn, as if on foot. */
   get pose(): Omit<PlayerPose, "isMarked"> {
     const { body, arms } = this.#soldier;
@@ -108,6 +127,7 @@ export class Fighter {
       isAlive: this.isAlive,
       weapon: heldWeapon(arms),
       isParachuting: body.isParachuting,
+      isDown: this.#soldier.isDown,
     };
   }
 
@@ -167,13 +187,56 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, body };
   }
 
+  /** Leaves them only so much ammunition from now on. */
+  ration(): void {
+    this.#soldier = rationed(this.#soldier);
+  }
+
+  /** Lets a blow slow them down. */
+  slow(): void {
+    this.#soldier = { ...this.#soldier, slowTicks: SLOW_TICKS };
+  }
+
+  /** They are nearly dead, and can only crawl and fire this pistol. */
+  goDown(pistol: HandWeapon): void {
+    const { arms } = this.#soldier;
+    this.#putAway = arms;
+    this.#health = 1;
+    this.#soldier = {
+      ...this.#soldier,
+      isDown: true,
+      arms: {
+        ...arms,
+        weapons: { first: pistol, second: null },
+        first: { ...stocked(pistol, false), spares: null },
+        second: NO_FIREARM,
+        holdsSecond: false,
+        throwTicks: 0,
+        drawTicks: DRAW_TICKS,
+      },
+    };
+  }
+
+  getUp(health: number): void {
+    const arms = this.#putAway ?? this.#soldier.arms;
+    this.#putAway = null;
+    this.#health = health;
+    this.#ticksSinceHit = 0;
+    this.#soldier = { ...this.#soldier, isDown: false, arms: { ...arms, throwTicks: 0, drawTicks: DRAW_TICKS } };
+  }
+
+  /** Lets them come back after so many ticks, once they are dead. */
+  wait(ticks: number): void {
+    this.#respawnTicks = this.isAlive ? 0 : ticks;
+  }
+
   /** Lets one tick pass. True when it is time to come back. */
   recover(): boolean {
     if (!this.isAlive) {
       this.#respawnTicks -= 1;
       return this.#respawnTicks <= 0;
     }
-    this.#ticksSinceHit += 1;
+    this.#ticksSinceHit += this.isDown ? 0 : 1;
     const isHealing =
       this.#ticksSinceHit > RECOVERY_DELAY_TICKS && this.#ticksSinceHit % TICKS_PER_RECOVERED_HEALTH === 0;
     if (isHealing && this.#health < FULL_HEALTH) {
@@ -190,7 +253,8 @@ export class Fighter {
       return false;
     }
     this.#respawnTicks = RESPAWN_TICKS;
-    this.#soldier = { ...this.#soldier, isAlive: false };
+    this.#putAway = null;
+    this.#soldier = { ...this.#soldier, isAlive: false, isDown: false };
     return true;
   }
 

@@ -13,12 +13,15 @@ import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { gunMuzzle } from "@rookmarch/shared/vehicles/turret";
 import { isBomb, isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import { Color } from "three";
 
 import { EngineKind, type RunningEngine } from "../audio/engines.ts";
 import type { Sounds } from "../audio/sounds.ts";
+import { woundBurst } from "../night/gore-looks.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Streak } from "../scene/effects/effects-view.ts";
 import type { SmokeCloud } from "../scene/effects/smoke-view.ts";
+import type { Light } from "../scene/night/night-light.ts";
 import type { WorldView } from "../scene/world-view.ts";
 import { breachBursts, COLLAPSE_BLOCKS, middleOf } from "./breach-looks.ts";
 import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
@@ -76,6 +79,12 @@ const PLANE_PITCH: Readonly<Record<PlaneKind, number>> = {
 /** A Stuka howls when its nose points down further than this, and loudest at the second, in radians. */
 const HOWL = { from: 0.45, to: 1.1 } as const;
 
+/** What shots and explosions light up at night, and for how long. */
+const FLASH = {
+  muzzle: { metres: 11, seconds: 0.07, color: new Color("#ffd89a").multiplyScalar(1.5) },
+  explosion: { metres: 30, seconds: 0.55, color: new Color("#ff9a48").multiplyScalar(2.4) },
+} as const;
+
 /** Everything that is seen and heard of the fighting. None of it decides anything. */
 export class Spectacle {
   readonly #view: WorldView;
@@ -87,6 +96,7 @@ export class Spectacle {
   /** The guns in the left and right wing take turns. */
   #wing: -1 | 1 = 1;
   #smoke: SmokeCloud[] = [];
+  #flashes: (Light & { age: number; seconds: number })[] = [];
 
   constructor(world: VoxelWorld, view: WorldView) {
     this.#view = view;
@@ -109,6 +119,7 @@ export class Spectacle {
     }
     if (!hasNoMuzzle(weapon)) {
       this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), isTankGun(weapon) ? flash : 1));
+      this.#flash(muzzle, FLASH.muzzle);
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
@@ -168,12 +179,26 @@ export class Spectacle {
     this.#smoke = this.#smoke
       .map((cloud) => ({ ...cloud, age: cloud.age + seconds }))
       .filter(({ age, seconds: life }) => age < life);
+    this.#flashes = this.#flashes
+      .map((flash) => ({ ...flash, age: flash.age + seconds }))
+      .filter((flash) => flash.age < flash.seconds);
     hearing.sounds?.engines(this.#engines(scenery, seconds));
     this.#before = scenery;
   }
 
   get smoke(): readonly SmokeCloud[] {
     return this.#smoke;
+  }
+
+  /** What lights up the night for a moment, the newest last. */
+  get flashes(): Light[] {
+    return this.#flashes.map(({ place, metres, color, age, seconds }) => {
+      return { place, metres, color: color.clone().multiplyScalar(1 - (age / seconds) ** 2) };
+    });
+  }
+
+  #flash(place: Position, look: Omit<Light, "place"> & { seconds: number }): void {
+    this.#flashes = [...this.#flashes, { place, age: 0, ...look }];
   }
 
   streaks(): Streak[] {
@@ -185,6 +210,7 @@ export class Spectacle {
     for (const burst of explosionBursts({ place, normal: [0, 1, 0], surface: Surface.armour, material: null })) {
       this.#view.burst({ ...burst, count: burst.count * 2 });
     }
+    this.#flash(place, FLASH.explosion);
     sounds?.explosion(place, distance(place, ears));
   }
 
@@ -203,6 +229,7 @@ export class Spectacle {
       for (const burst of explosionBursts(impact, Math.max(LEAST_BURST_SCALE, blast.power / SHELL_POWER))) {
         this.#view.burst(burst);
       }
+      this.#flash(impact.place, FLASH.explosion);
       sounds?.explosion(impact.place, distance(impact.place, ears));
       return;
     }
@@ -213,7 +240,11 @@ export class Spectacle {
       sounds?.airBurst(impact.place, distance(impact.place, ears));
       return;
     }
-    this.#view.burst(impactBurst(impact));
+    for (const burst of impact.surface === Surface.dead
+      ? woundBurst(impact.place, impact.normal)
+      : [impactBurst(impact)]) {
+      this.#view.burst(burst);
+    }
     if (impact.surface === Surface.armour) {
       sounds?.ricochet(impact.place);
     } else {

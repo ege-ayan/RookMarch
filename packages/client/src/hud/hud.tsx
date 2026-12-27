@@ -14,6 +14,7 @@ import {
   type HudVehicle,
   type HudWeapon,
 } from "./hud-state.ts";
+import { NightHud, NightResult } from "./night-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { TEAM_CLASSES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
@@ -28,6 +29,7 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.crash]: "crashed",
   [KillMeans.blade]: "cut down",
   [KillMeans.fall]: "fell too far",
+  [KillMeans.mauled]: "got",
 };
 
 const ALARMS: Readonly<Record<Alarm, string>> = {
@@ -53,6 +55,7 @@ export function Hud({ state, news, teams, players, playerId, standings }: HudPro
   const isOver = standings?.isOver === true;
   const secondsLeft = state.secondsLeft ?? 0;
   const isAlive = state.respawnSeconds === null;
+  const { night } = state;
   return (
     <>
       {isAlive && state.isInScope && <div class="scope" />}
@@ -65,7 +68,10 @@ export function Hud({ state, news, teams, players, playerId, standings }: HudPro
           <FeedLine key={entry.number} entry={entry} />
         ))}
       </ol>
-      {standings !== null && !isOver && <ScoreBar standings={standings} teams={teams} secondsLeft={secondsLeft} />}
+      {night !== null && !isOver && <NightHud night={night} />}
+      {night === null && standings !== null && !isOver && (
+        <ScoreBar standings={standings} teams={teams} secondsLeft={secondsLeft} />
+      )}
       {isAlive && (
         <>
           <Vitals state={state} />
@@ -73,11 +79,19 @@ export function Hud({ state, news, teams, players, playerId, standings }: HudPro
         </>
       )}
       {state.respawnSeconds !== null && !isOver && (
-        <Fallen seconds={state.respawnSeconds} feed={news.feed} arrivals={state.arrivals} />
+        <Fallen seconds={night === null ? state.respawnSeconds : null} feed={news.feed} arrivals={state.arrivals} />
       )}
-      {standings !== null && isOver && <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />}
+      {night !== null && isOver && <NightResult night={night} secondsLeft={secondsLeft} />}
+      {night === null && standings !== null && isOver && (
+        <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />
+      )}
       {standings !== null && (isOver || state.wantsScores) && (
-        <Scoreboard standings={standings} teams={teams} players={players} playerId={playerId} />
+        <Scoreboard
+          standings={standings}
+          teams={night === null ? teams : [teams[0]]}
+          players={players}
+          playerId={playerId}
+        />
       )}
     </>
   );
@@ -170,8 +184,24 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
   );
 }
 
+function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Element {
+  return (
+    <p class="hint">
+      {revival > 0 ? (
+        <progress value={revival} aria-label={`Helping ${name} up`} />
+      ) : (
+        <Key name="Hold E" does={`Help ${name} up`} />
+      )}
+    </p>
+  );
+}
+
 /** What the player could do now with a key that is easily forgotten. */
-function Hint({ state: { vehicle, flight, boarding, mustCrouch } }: { state: HudState }): JSX.Element | null {
+function Hint({ state: { vehicle, flight, boarding, mustCrouch, night } }: { state: HudState }): JSX.Element | null {
+  const patient = night?.patient ?? null;
+  if (patient !== null) {
+    return <HelpHint {...patient} />;
+  }
   if (vehicle === null) {
     return boarding === null && !mustCrouch ? null : (
       <p class="hint">
@@ -221,14 +251,15 @@ function Key({ name, does }: { name: string; does: string }): JSX.Element {
   );
 }
 
-type FallenProps = { seconds: number; feed: readonly FeedEntry[]; arrivals: readonly HudArrival[] };
+/** `seconds` is null for someone who comes back when the wave is over. */
+type FallenProps = { seconds: number | null; feed: readonly FeedEntry[]; arrivals: readonly HudArrival[] };
 
 function Fallen({ seconds, feed, arrivals }: FallenProps): JSX.Element {
   const last = feed.filter((entry) => entry.kind === HudNewsKind.kill).findLast(({ victim }) => victim.isSelf);
   return (
     <div class="fallen">
       <p>{last === undefined ? "You fell" : fateOf(last)}</p>
-      <p class="countdown">Back in {seconds}</p>
+      <p class="countdown">{seconds === null ? "Back when the wave is over" : `Back in ${seconds}`}</p>
       {arrivals.length > 1 && (
         <ol class="arrivals" aria-label="Come back">
           {arrivals.map(({ name, isChosen }, index) => (
@@ -287,7 +318,7 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
 
 /** `self` is what the player at this computer is called instead of their name. */
 function Party({ party: { name, team, isSelf }, self }: { party: KillParty; self: string }): JSX.Element {
-  return <span class={TEAM_CLASSES[team]}>{isSelf ? self : name}</span>;
+  return <span class={team === null ? "undead" : TEAM_CLASSES[team]}>{isSelf ? self : name}</span>;
 }
 
 /** Minutes and seconds. */

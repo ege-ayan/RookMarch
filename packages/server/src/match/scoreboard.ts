@@ -19,6 +19,8 @@ export class Scoreboard {
   #isOver = false;
   #endsAt = MATCH_TICKS;
   #points = { ...POINTLESS };
+  /** Goes on until `finish` ends it, whatever the time and the points. */
+  isEndless = false;
   readonly #scores = new Map<number, Score>();
   #standings: Standings | null = null;
 
@@ -26,7 +28,7 @@ export class Scoreboard {
   get standings(): Standings {
     this.#standings ??= {
       isOver: this.#isOver,
-      endsAt: this.#endsAt,
+      endsAt: this.isEndless && !this.#isOver ? 0 : this.#endsAt,
       points: this.#points,
       scores: Array.from(this.#scores.values()),
     };
@@ -53,6 +55,11 @@ export class Scoreboard {
     }
   }
 
+  /** Counts one of the dead of a night. */
+  slay(id: number): void {
+    this.#change(id, ({ kills, points }) => ({ kills: kills + 1, points: points + 1 }));
+  }
+
   award({ id, team }: Side, points: number): void {
     if (this.#isOver) {
       return;
@@ -64,13 +71,17 @@ export class Scoreboard {
   /** Ends the match when it is decided. True when the result has been shown for long enough. */
   advance(tick: number): boolean {
     const isDecided = Math.max(...Object.values(this.#points)) >= POINTS_TO_WIN && leaderOf(this.standings) !== null;
-    if (!this.#isOver && (isDecided || tick >= this.#endsAt)) {
-      this.#isOver = true;
-      this.#endsAt = tick + INTERMISSION_TICKS;
-      this.#standings = null;
+    if (!(this.#isOver || this.isEndless) && (isDecided || tick >= this.#endsAt)) {
+      this.finish(tick);
       return false;
     }
     return this.#isOver && tick >= this.#endsAt;
+  }
+
+  finish(tick: number): void {
+    this.#isOver = true;
+    this.#endsAt = tick + INTERMISSION_TICKS;
+    this.#standings = null;
   }
 
   restart(tick: number): void {

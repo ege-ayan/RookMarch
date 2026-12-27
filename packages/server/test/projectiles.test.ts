@@ -1,6 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
 import { BAZOOKA, GARAND } from "@rookmarch/shared/combat/hand-arms";
+import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { BOMB, FLAK } from "@rookmarch/shared/combat/mounted-arms";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
@@ -48,7 +49,9 @@ function runAcross(fire: (bullets: Projectiles, tick: number) => Injury[]): Inju
 describe("bullets", () => {
   it("hit what their shooter saw, up to a quarter of a second ago", () => {
     const hits = runAcross((bullets, tick) => (tick === 29 ? bullets.fire(shooter, eastward, 20).injuries : []));
-    expect(hits).toEqual([{ victimId: 2, means: KillMeans.shot, damage: 50, from: [10, 6.25, 100], shooter }]);
+    const from = [10, 6.25, 100];
+    const hit = { victimId: 2, means: KillMeans.shot, damage: 50, part: BodyPart.chest, from, shooter };
+    expect(hits).toEqual([hit]);
   });
 
   it("miss what has gone from there, for a shooter who already sees that", () => {

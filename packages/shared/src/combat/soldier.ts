@@ -2,9 +2,11 @@ import type { Position } from "../movement/collision.ts";
 import { type Hull, keptOut } from "../movement/hulls.ts";
 import { CROUCHED, type PlayerInput, type PlayerState, Slot, STANDING, standingAt } from "../movement/player.ts";
 import { isSprinting, stepPlayer } from "../movement/step-player.ts";
+import { nightSpares } from "../night/ammunition.ts";
+import { hasRation, NO_RATIONS, Ration, type Rations } from "../night/rations.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { ARSENAL, type HandWeapon, Weapon } from "./arsenal.ts";
-import { type FirearmState, loaded, NO_FIREARM, stepFirearm } from "./firearm.ts";
+import { type Firearm, type FirearmState, loaded, NO_FIREARM, stepFirearm } from "./firearm.ts";
 import { gearOf, type Outfit } from "./kits.ts";
 
 export const FULL_HEALTH = 100;
@@ -22,8 +24,22 @@ const UNREST = { perSpeed: 8, gain: 6, loss: 1 } as const;
 /** How long a throw takes. The grenade leaves the hand once there are only `released` ticks left. */
 export const THROW_TICKS = { all: 40, released: 22 } as const;
 
+/** How fast someone moves whom a blow has just hit, and who crawls because they cannot stand, as shares of their speed. */
+const PACE = { slowed: 0.6, down: 0.45, socks: 1.1 } as const;
+/** How long a blow slows someone down. */
+export const SLOW_TICKS = 24;
+/** The share of the time to load and to draw that is left to whoever is wide awake. */
+const AWAKE_SHARE = 0.65;
+
+/** The one or two weapons that someone carries. */
+export type Pair = { first: HandWeapon; second: HandWeapon | null };
+
 export type Arms = {
   outfit: Outfit;
+  /** Those of the outfit, unless they have got others since. */
+  weapons: Pair;
+  /** Has only so much ammunition, as in the night. */
+  isRationed: boolean;
   /** Whether the second weapon of the gear is in their hands, and not the first. */
   holdsSecond: boolean;
   /** Ticks until the held weapon is ready. */
@@ -41,11 +57,22 @@ export type Arms = {
 };
 
 /** Everything about a soldier that their player predicts. */
-export type Soldier = { body: PlayerState; arms: Arms; isAlive: boolean };
+export type Soldier = {
+  body: PlayerState;
+  arms: Arms;
+  isAlive: boolean;
+  /** Badly hurt: crawls until somebody helps them up. Only in the night. */
+  isDown: boolean;
+  /** Ticks until a blow no longer slows them down. */
+  slowTicks: number;
+  rations: Rations;
+};
 
 export function freshSoldier(feet: Position, outfit: Outfit): Soldier {
-  return { body: standingAt(feet), arms: fullArms(outfit), isAlive: true };
+  return { body: standingAt(feet), arms: fullArms(outfit), isAlive: true, ...UNHURT };
 }
+
+const UNHURT = { isDown: false, slowTicks: 0, rations: NO_RATIONS } as const;
 
 /** Hands a soldier the whole gear of an outfit, loaded. */
 export function rearmed(soldier: Soldier, outfit: Outfit): Soldier {
@@ -55,7 +82,7 @@ export function rearmed(soldier: Soldier, outfit: Outfit): Soldier {
 /** Replaces what a soldier has used up. What they are doing with their weapons goes on. */
 export function resupplied(soldier: Soldier): Soldier {
   const { arms } = soldier;
-  const full = fullArms(arms.outfit);
+  const full = fullArms(arms.outfit, arms);
   const thrownLeft = canRefill(arms.outfit) ? full.thrownLeft : arms.thrownLeft;
   const first = { ...arms.first, spares: full.first.spares };
   const second = { ...arms.second, spares: full.second.spares };
@@ -64,7 +91,7 @@ export function resupplied(soldier: Soldier): Soldier {
 
 /** Whether `resupplied` would give this soldier anything. */
 export function needsSupplies({ arms }: Soldier): boolean {
-  const full = fullArms(arms.outfit);
+  const full = fullArms(arms.outfit, arms);
   return (
     (canRefill(arms.outfit) && arms.thrownLeft < full.thrownLeft) ||
     arms.first.spares !== full.first.spares ||
@@ -77,14 +104,19 @@ function canRefill(outfit: Outfit): boolean {
   return gearOf(outfit).thrown?.weapon !== Weapon.ammoBox;
 }
 
-function fullArms(outfit: Outfit): Arms {
-  const { first, second, thrown } = gearOf(outfit);
+/** Everything that belongs to an outfit, or to one whose weapons are not the usual ones. */
+function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed">): Arms {
+  const { thrown, ...usual } = gearOf(outfit);
+  const { first, second } = changed?.weapons ?? usual;
+  const isRationed = changed?.isRationed ?? false;
   return {
     outfit,
+    weapons: { first, second },
+    isRationed,
     holdsSecond: false,
     drawTicks: 0,
-    first: loaded(ARSENAL[first]),
-    second: second === null ? NO_FIREARM : loaded(ARSENAL[second]),
+    first: stocked(first, isRationed),
+    second: second === null ? NO_FIREARM : stocked(second, isRationed),
     thrownLeft: thrown?.count ?? 0,
     throwTicks: 0,
     raiseTicks: 0,
@@ -92,9 +124,22 @@ function fullArms(outfit: Outfit): Arms {
   };
 }
 
+/** A loaded weapon and all the ammunition that belongs to it. */
+export function stocked(weapon: HandWeapon, isRationed: boolean): FirearmState {
+  const firearm = ARSENAL[weapon];
+  return { ...loaded(firearm), spares: isRationed ? nightSpares(firearm) : firearm.spares };
+}
+
+/** The same soldier for a night, with only so much ammunition. */
+export function rationed(soldier: Soldier): Soldier {
+  return { ...soldier, arms: fullArms(soldier.arms.outfit, { weapons: soldier.arms.weapons, isRationed: true }) };
+}
+
 /** The weapon in a soldier's hands. */
-export function heldWeapon({ outfit, holdsSecond }: Pick<Arms, "outfit" | "holdsSecond">): HandWeapon {
-  const { first, second } = gearOf(outfit);
+export function heldWeapon({
+  weapons: { first, second },
+  holdsSecond,
+}: Pick<Arms, "weapons" | "holdsSecond">): HandWeapon {
   return holdsSecond && second !== null ? second : first;
 }
 
@@ -108,20 +153,43 @@ export function heldFirearm(arms: Arms): FirearmState {
  */
 export function stepSoldier(
   world: VoxelWorld,
-  { body, arms, isAlive }: Soldier,
-  input: PlayerInput,
+  soldier: Soldier,
+  wish: PlayerInput,
   hulls: readonly Hull[],
 ): { soldier: Soldier; fired: Weapon | null } {
-  const played = isAlive ? input : idle(input, body);
-  const stepped = stepPlayer(world, body, played, hulls);
+  const { body, arms, isAlive, rations } = soldier;
   if (!isAlive) {
     // The dead lie still, whatever drives over them.
-    return { soldier: { body: stepped, arms, isAlive }, fired: null };
+    return { soldier: { ...soldier, body: stepPlayer(world, body, idle(wish, body), hulls) }, fired: null };
   }
+  const input = soldier.isDown ? crawling(wish) : wish;
+  const stepped = stepPlayer(world, body, input, hulls, paceOf(soldier, input));
   const moved = keptOut(world, stepped, hulls);
   const raiseTicks = isSprinting(input, moved) ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
-  const { arms: next, fired } = stepArms({ ...arms, raiseTicks, unrest: unrestAfter(arms.unrest, moved) }, input);
-  return { soldier: { body: moved, arms: next, isAlive }, fired };
+  const { arms: next, fired } = stepArms(
+    { ...arms, raiseTicks, unrest: unrestAfter(arms.unrest, moved) },
+    input,
+    hasRation(rations, Ration.coffee) ? AWAKE_SHARE : 1,
+  );
+  const slowTicks = Math.max(0, soldier.slowTicks - 1);
+  return { soldier: { ...soldier, body: moved, arms: next, slowTicks }, fired };
+}
+
+/** Whoever is down can only drag themselves along and fire. */
+function crawling(input: PlayerInput): PlayerInput {
+  return { ...input, crouch: true, jump: false, sprint: false, grenade: false, build: false, slot: Slot.none };
+}
+
+/** How fast someone moves, as a share of what is usual. */
+function paceOf({ isDown, slowTicks, rations }: Soldier, input: PlayerInput): number {
+  if (isDown) {
+    return PACE.down;
+  }
+  const hasSocks = hasRation(rations, Ration.socks);
+  if (slowTicks > 0 && !hasSocks) {
+    return PACE.slowed;
+  }
+  return hasSocks && input.sprint ? PACE.socks : 1;
 }
 
 type ArmsStep = { arms: Arms; fired: Weapon | null };
@@ -133,12 +201,13 @@ function unrestAfter(unrest: number, { velocity, isGrounded }: PlayerState): num
   return unrest < wanted ? Math.min(wanted, unrest + UNREST.gain) : Math.max(wanted, unrest - UNREST.loss);
 }
 
-function stepArms(arms: Arms, input: PlayerInput): ArmsStep {
+/** `share` is how much of the usual time it takes them to load and to draw. */
+function stepArms(arms: Arms, input: PlayerInput, share: number): ArmsStep {
   const holdsSecond = slotAfter(arms, input) === Slot.second;
   if (holdsSecond !== arms.holdsSecond) {
     // Whoever puts a weapon away while reloading starts that over.
     const put = withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
-    const changed = { ...put, holdsSecond, drawTicks: DRAW_TICKS };
+    const changed = { ...put, holdsSecond, drawTicks: Math.round(DRAW_TICKS * share) };
     return changed.throwTicks > 0 ? stepThrow(changed, input) : { arms: changed, fired: null };
   }
   if (arms.throwTicks > 0) {
@@ -155,14 +224,18 @@ function stepArms(arms: Arms, input: PlayerInput): ArmsStep {
   // Nobody fires on the run, but a blade is always at hand.
   const isUp = arms.raiseTicks === 0 || ARSENAL[held].isBlade;
   const trigger = { fire: input.fire && isUp, reload: input.reload };
-  const { state, hasFired } = stepFirearm(ARSENAL[held], heldFirearm(arms), trigger);
+  const { state, hasFired } = stepFirearm(quickened(ARSENAL[held], share), heldFirearm(arms), trigger);
   return { arms: withHeld(arms, state), fired: hasFired ? held : null };
 }
 
+function quickened(firearm: Firearm, share: number): Firearm {
+  return share === 1 ? firearm : { ...firearm, reloadTicks: Math.round(firearm.reloadTicks * share) };
+}
+
 /** The weapon that is wanted now. Whoever has only one keeps it. */
-function slotAfter({ outfit, holdsSecond }: Arms, { slot }: PlayerInput): Slot {
+function slotAfter({ weapons, holdsSecond }: Arms, { slot }: PlayerInput): Slot {
   const wanted = slot === Slot.none ? holdsSecond : slot === Slot.second;
-  return wanted && gearOf(outfit).second !== null ? Slot.second : Slot.first;
+  return wanted && weapons.second !== null ? Slot.second : Slot.first;
 }
 
 function stepThrow(arms: Arms, { grenade }: PlayerInput): ArmsStep {

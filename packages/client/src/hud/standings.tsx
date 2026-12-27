@@ -27,7 +27,12 @@ export function ScoreBar({ standings: { points }, teams: [west, east], secondsLe
   );
 }
 
-type ScoreboardProps = { standings: Standings; teams: Opponents; players: readonly RosterEntry[]; playerId: number };
+type ScoreboardProps = {
+  standings: Standings;
+  teams: readonly Team[];
+  players: readonly RosterEntry[];
+  playerId: number;
+};
 
 /** What everyone has done in this match, the best first. */
 export function Scoreboard({ standings, teams, players, playerId }: ScoreboardProps): JSX.Element {

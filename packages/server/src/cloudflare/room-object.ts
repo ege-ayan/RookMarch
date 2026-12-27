@@ -2,11 +2,11 @@ import { DurableObject } from "cloudflare:workers";
 
 import { RoomAvailability, type RoomStatistics, RoomVisibility } from "@rookmarch/shared/lobby";
 import { MapId } from "@rookmarch/shared/maps/game-map";
-import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { Mode, ROOM_FOR } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
 import { MatchRoom } from "../match/match-room.ts";
-import { mapsFor } from "../match/rotation.ts";
+import { mapsFor, NIGHT_MAPS } from "../match/rotation.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
 import { arenaOf } from "./arenas.ts";
 import { lobbyStub } from "./stubs.ts";
@@ -18,6 +18,7 @@ const EMPTY_ROOM_LIFETIME_MS = 2 * 60 * 1000;
 const RECORD_KEY = "room";
 const roomRecord = z.object({
   code: z.string(),
+  mode: z.enum(Mode).default(Mode.battle),
   visibility: z.enum(RoomVisibility),
   hasBots: z.boolean().default(true),
   hasFriendlyFire: z.boolean().default(false),
@@ -45,10 +46,11 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   async availability(): Promise<RoomAvailability> {
-    if ((await this.#record()) === null) {
+    const record = await this.#record();
+    if (record === null) {
       return RoomAvailability.missing;
     }
-    return this.#playerCount < MAX_PLAYERS ? RoomAvailability.open : RoomAvailability.full;
+    return this.#playerCount < ROOM_FOR[record.mode] ? RoomAvailability.open : RoomAvailability.full;
   }
 
   statistics(): RoomStatistics {
@@ -167,9 +169,9 @@ export class RoomObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + EMPTY_ROOM_LIFETIME_MS);
   }
 
-  async #report({ code, visibility }: RoomRecord): Promise<void> {
+  async #report({ code, mode, visibility }: RoomRecord): Promise<void> {
     if (visibility === RoomVisibility.public) {
-      await this.#lobby.report(code, this.#playerCount);
+      await this.#lobby.report(code, { mode, players: this.#playerCount });
     }
   }
 
@@ -178,9 +180,10 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-function roomFor({ map, hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
+function roomFor({ mode, map, hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
   return new MatchRoom({
-    maps: mapsFor(map, Math.random),
+    mode,
+    maps: mode === Mode.night ? NIGHT_MAPS : mapsFor(map, Math.random),
     arenaOf,
     hasBots,
     hasFriendlyFire,

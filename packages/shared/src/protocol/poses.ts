@@ -38,6 +38,8 @@ type PoseFlags = {
   isParachuting: boolean;
   /** An enemy whom a sniper of the receiver's team has marked. */
   isMarked: boolean;
+  /** Lies on the ground, badly hurt. */
+  isDown: boolean;
 };
 
 /** `make` is the side that built a vehicle, and `team` the one that it belongs to now, null for nobody. */
@@ -99,7 +101,7 @@ const PLANE_POSE_BYTES = 18;
 const GUN_POSE_BYTES = 11;
 export const CRATE_POSE_BYTES = 8;
 
-const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8, marked: 16 } as const;
+const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8, marked: 16, down: 32 } as const;
 const NOBODY = 0xff;
 /** Where each part of a vehicle's model begins in its byte. */
 const ModelBit = { make: 3, team: 5, fused: 7 } as const;
@@ -117,7 +119,8 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isAiming ? Flag.aiming : 0) |
       (pose.isAlive ? Flag.alive : 0) |
       (pose.isParachuting ? Flag.parachuting : 0) |
-      (pose.isMarked ? Flag.marked : 0),
+      (pose.isMarked ? Flag.marked : 0) |
+      (pose.isDown ? Flag.down : 0),
   );
   writer.uint8(HAND_WEAPONS.indexOf(pose.weapon));
 }
@@ -133,6 +136,7 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
     isAlive: (flags & Flag.alive) !== 0,
     isParachuting: (flags & Flag.parachuting) !== 0,
     isMarked: (flags & Flag.marked) !== 0,
+    isDown: (flags & Flag.down) !== 0,
   };
 }
 

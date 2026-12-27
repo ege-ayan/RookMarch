@@ -13,6 +13,7 @@ import type { CratePose, PlayerPose, VehiclePoses } from "@rookmarch/shared/prot
 import { asSentPlace } from "@rookmarch/shared/protocol/quantities";
 import {
   type BurstNews,
+  DEAD_OF_THE_NIGHT,
   type HitNews,
   HitPart,
   KillMeans,
@@ -67,6 +68,25 @@ export type BattleEvents = {
   restarted: () => void;
 };
 
+/** Ids from here on belong to enemies who are no fighters. */
+export const FIRST_FOE_ID = 0x1_00;
+
+/** Enemies who are no fighters, such as the dead of a night, and the rules that come with them. */
+export type Foes = {
+  /** Who of them can be hit. Their ids begin with `FIRST_FOE_ID`. */
+  readonly targets: readonly Combatant[];
+  /** One of them is hit. Returns what the shooter is told, null if there is nobody any more. */
+  injured: (injury: Injury) => HitNews | null;
+  /** Someone would die of this. True when something else happens to them instead. */
+  saves: (victim: Fighter) => boolean;
+  /** Someone comes into the fight, or back into it. */
+  equip: (fighter: Fighter) => void;
+  /** These blocks have been broken or built. */
+  groundChanged: (blocks: readonly Block[]) => void;
+  /** Lets a tick pass. */
+  step: () => void;
+};
+
 /** `seenTick` is the tick at which the shooter saw the others. */
 type Shot = { fighter: Fighter; bullets: readonly Bullet[]; seenTick: number };
 
@@ -74,6 +94,7 @@ type Shot = { fighter: Fighter; bullets: readonly Bullet[]; seenTick: number };
 export class Battle {
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire = false;
+  #foes: Foes | null = null;
   readonly #events: BattleEvents;
   readonly #nextStage: (last: Stage) => Stage;
   #stage: Stage;
@@ -99,6 +120,17 @@ export class Battle {
   /** Where the match takes place. Another one after a restart. */
   get stage(): Stage {
     return this.#stage;
+  }
+
+  /** Lets these in as well. From then on the fight lasts until `finish`. */
+  invite(foes: Foes): void {
+    this.#foes = foes;
+    this.#scoreboard.isEndless = true;
+  }
+
+  /** Ends the fight. The next one begins after a while. */
+  finish(): void {
+    this.#scoreboard.finish(this.#tick);
   }
 
   get #world(): VoxelWorld {
@@ -146,6 +178,7 @@ export class Battle {
     const spawn = this.#spawnFor(outfit.team);
     const fighter = new Fighter(id, outfit, spawn);
     this.#fighters.set(id, fighter);
+    this.#foes?.equip(fighter);
     this.#scoreboard.add(id);
     return { fighter, spawn };
   }
@@ -203,8 +236,10 @@ export class Battle {
         this.#respawn(fighter);
       }
     }
-    const combatants = this.#combatants();
-    this.#fieldWork.step(this.#tick, this.fighters, combatants);
+    this.#foes?.step();
+    const soldiers = this.#combatants();
+    this.#fieldWork.step(this.#tick, this.fighters, soldiers);
+    const combatants = [...soldiers, ...(this.#foes?.targets ?? [])];
     const moment = { tick: this.#tick, combatants, ...this.vehicles, hasFriendlyFire: this.hasFriendlyFire };
     this.#settle(this.#projectiles.step(moment));
     for (const shot of shots) {
@@ -257,7 +292,8 @@ export class Battle {
     if (damage > 0) {
       const { id, team, soldier } = fighter;
       const from = soldier.body.feet;
-      this.#injure({ shooter: { id, team, tankId: null }, from, victimId: id, damage, means: KillMeans.fall });
+      const means = KillMeans.fall;
+      this.injure({ shooter: { id, team, tankId: null }, from, victimId: id, damage, means, part: null });
     }
   }
 
@@ -276,6 +312,7 @@ export class Battle {
     const feet = bodies.map(({ soldier }) => soldier.body.feet);
     const changes = this.#fieldWork.build(fighter, { bodies: feet, hulls });
     if (changes.length > 0) {
+      this.#foes?.groundChanged(changes);
       this.#events.built(changes);
     }
   }
@@ -283,6 +320,7 @@ export class Battle {
   #respawn(fighter: Fighter): void {
     const spawn = this.#spawnFor(fighter.team);
     fighter.respawn(spawn);
+    this.#foes?.equip(fighter);
     const yaw = this.#vehicles.arrive(fighter) ?? spawn.yaw;
     this.#events.respawned(fighter.id, { ...spawn, yaw });
   }
@@ -306,7 +344,7 @@ export class Battle {
 
   #settle({ injuries, dents, holes, bursts }: Harm): void {
     for (const injury of injuries) {
-      this.#injure(injury);
+      this.injure(injury);
     }
     for (const dent of dents) {
       this.#dent(dent);
@@ -328,27 +366,54 @@ export class Battle {
       const breach = shatter(this.#world, place, blast.power);
       this.#vehicles.settle();
       this.#fieldWork.settle();
+      this.#foes?.groundChanged([...breach.broken, ...breach.fallen]);
       this.#events.burst(news, breach);
     } else if (this.#fieldWork.land(shooter, weapon, place, this.#tick)) {
       this.#events.burst(news, NOTHING_BROKEN);
     }
   }
 
-  #injure({ shooter, from, victimId, damage, means }: Injury): void {
+  /** Hurts someone, whoever or whatever has done it. */
+  injure(injury: Injury): void {
+    const { shooter, from, victimId, damage, means } = injury;
+    if (victimId >= FIRST_FOE_ID) {
+      this.#injureFoe(injury);
+      return;
+    }
     const victim = this.#fighters.get(victimId);
     // Whoever has just died or left is still there in the moment that the shooter saw.
     if (victim?.isAlive !== true || this.standings.isOver) {
       return;
     }
+    if (victim.isDown || (damage >= victim.health && this.#foes?.saves(victim) === true)) {
+      this.#events.hurt(victimId, from);
+      return;
+    }
     const isKill = victim.suffer(damage);
-    if (shooter.id !== victimId) {
+    if (shooter.id !== victimId && shooter.id < FIRST_FOE_ID) {
       const part = means === KillMeans.headshot ? HitPart.head : HitPart.body;
       this.#events.hit(shooter.id, { part, isKill });
     }
     this.#events.hurt(victimId, from);
     if (isKill) {
-      this.#bury(victim, { killerId: shooter.id, victimId, means });
+      this.#bury(victim, { killerId: Math.min(shooter.id, DEAD_OF_THE_NIGHT), victimId, means });
     }
+  }
+
+  #injureFoe(injury: Injury): void {
+    const news = this.standings.isOver ? null : (this.#foes?.injured(injury) ?? null);
+    if (news !== null) {
+      this.#events.hit(injury.shooter.id, news);
+      if (news.isKill) {
+        this.#scoreboard.slay(injury.shooter.id);
+      }
+    }
+  }
+
+  /** Someone who is down has not been helped in time. */
+  giveUp(victim: Fighter): void {
+    victim.suffer(FULL_HEALTH);
+    this.#bury(victim, { killerId: DEAD_OF_THE_NIGHT, victimId: victim.id, means: KillMeans.mauled });
   }
 
   #dent({ shooter, from, tankId, damage }: Dent): void {
@@ -364,8 +429,9 @@ export class Battle {
     if (isKill) {
       this.#events.wrecked({ killerId: shooter.id, vehicleId: tankId, vehicle: tankModel(tank.site) });
       const crew = this.#crewOf(tank);
-      if (crew.length > 0) {
-        this.#scoreboard.award(shooter, WRECK_POINTS.tank);
+      const { id, team } = shooter;
+      if (crew.length > 0 && team !== null) {
+        this.#scoreboard.award({ id, team }, WRECK_POINTS.tank);
       }
       for (const victim of crew) {
         victim.suffer(FULL_HEALTH);

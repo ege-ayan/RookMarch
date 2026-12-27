@@ -20,11 +20,11 @@ const MAX_REWIND_TICKS = 15;
 /** Things burst this far in front of what they hit, so that the blast is not inside of it. */
 const BURST_METRES = 0.1;
 
-/** `tankId` is the tank that they sit in, null on foot. */
-export type Shooter = { id: number; team: Team; tankId: number | null };
+/** `tankId` is the tank that they sit in, null on foot. The dead of the night have no team. */
+export type Shooter = { id: number; team: Team | null; tankId: number | null };
 
 /** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */
-export type Combatant = Target & { id: number; team: Team; isSheltered: boolean };
+export type Combatant = Target & { id: number; team: Team | null; isSheltered: boolean };
 
 /** Everyone and everything that can be hit at one tick. */
 export type Moment = {
@@ -36,8 +36,15 @@ export type Moment = {
   hasFriendlyFire: boolean;
 };
 
-/** Damage done to a player. `from` is where it came from. */
-export type Injury = { shooter: Shooter; from: Position; victimId: number; damage: number; means: KillMeans };
+/** Damage done to a player. `from` is where it came from. `part` is null when no part of them was hit alone. */
+export type Injury = {
+  shooter: Shooter;
+  from: Position;
+  victimId: number;
+  damage: number;
+  means: KillMeans;
+  part: BodyPart | null;
+};
 /** Damage done to a tank. */
 export type Dent = { shooter: Shooter; from: Position; tankId: number; damage: number };
 /** Damage done to an aircraft. */
@@ -56,6 +63,8 @@ type Meeting = {
   planeId: number | null;
 };
 
+/** No part of a body is further from its feet than this to the side, and than twice this upwards, in metres. */
+const BODY_REACH = 1;
 /** Half the length of a tank and of an aircraft, more or less: a blast this near counts as a hit on it. */
 const TANK_REACH = 2.5;
 const PLANE_REACH = 3;
@@ -154,7 +163,7 @@ export class Projectiles {
     const meetings: Meeting[] = block === null ? [] : [{ ...NOTHING_MET, share: block.share }];
     for (const victim of combatants) {
       const isTarget = victim.id !== shooter.id && isFairGame(shooter, victim.team, moment);
-      const hit = isTarget ? firstBodyPart(victim, from, to) : null;
+      const hit = isTarget && isNear(victim.feet, from, to) ? firstBodyPart(victim, from, to) : null;
       if (hit !== null) {
         meetings.push({ ...NOTHING_MET, share: hit.share, body: { victim, part: hit.part } });
       }
@@ -212,15 +221,27 @@ export class Projectiles {
       const isSpared = victim.isSheltered || !isHurt;
       const damage = isSpared ? 0 : blastDamage(this.#world, blast, place, victim);
       if (damage > 0) {
-        harm.injuries.push({ shooter, from: place, victimId: victim.id, damage, means: KillMeans.blast });
+        harm.injuries.push({ shooter, from: place, victimId: victim.id, damage, means: KillMeans.blast, part: null });
       }
     }
   }
 }
 
+/** Whether a line may touch someone who stands there. Nearly always it does not, which saves a closer look. */
+function isNear([x, y, z]: Position, from: Position, to: Position): boolean {
+  return (
+    Math.min(from[0], to[0]) - BODY_REACH < x &&
+    Math.max(from[0], to[0]) + BODY_REACH > x &&
+    Math.min(from[2], to[2]) - BODY_REACH < z &&
+    Math.max(from[2], to[2]) + BODY_REACH > z &&
+    Math.min(from[1], to[1]) - BODY_REACH * 2 < y &&
+    Math.max(from[1], to[1]) + BODY_REACH > y
+  );
+}
+
 /** Whether a shooter can do harm to what belongs to a team, or to nobody. */
 function isFairGame(
-  { team }: Shooter,
+  { team }: Pick<Shooter, "team">,
   other: Team | null,
   { hasFriendlyFire }: Pick<Moment, "hasFriendlyFire">,
 ): boolean {
@@ -272,6 +293,7 @@ function wound({ bullet, shooter, firedFrom }: Flying, place: Position, { body, 
     victimId: body.victim.id,
     damage: damageAt(force, metres) * DAMAGE_SHARE[body.part],
     means: meansOf(bullet.weapon, body.part),
+    part: body.part,
   });
 }
 

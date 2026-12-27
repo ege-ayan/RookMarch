@@ -13,7 +13,8 @@ export const HudNewsKind = {
 } as const;
 export type HudNewsKind = (typeof HudNewsKind)[keyof typeof HudNewsKind];
 
-export type KillParty = { name: string; team: Team; isSelf: boolean };
+/** The dead of a night are in no team. */
+export type KillParty = { name: string; team: Team | null; isSelf: boolean };
 export type Kill = { killer: KillParty; victim: KillParty; means: KillMeans };
 export type Wreck = { killer: KillParty; vehicle: VehicleModel };
 export type Prize = { vehicle: VehicleModel };

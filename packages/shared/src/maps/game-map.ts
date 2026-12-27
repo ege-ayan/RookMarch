@@ -8,6 +8,17 @@ import type { GroundHeight, VoxelWorld } from "../world/voxel-world.ts";
 /** In metres from the north-west corner of the world, or in blocks where that is said. */
 export type FlatPlace = readonly [x: number, z: number];
 
+/** A part of the world in whole metres. */
+export type Area = { x: number; z: number; width: number; depth: number };
+
+/** How a map is played against the dead. */
+export type NightPlan = {
+  /** What they can walk on. */
+  area: Area;
+  /** Where the people start. */
+  start: SpawnArea;
+};
+
 /** A few places to start beside each other, and which way to look then: towards the battle. */
 export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
 
@@ -51,4 +62,6 @@ export type GameMap = {
   hotspots: readonly FlatPlace[];
   /** Where tanks have room to fight. */
   tankPosts: readonly FlatPlace[];
+  /** Null for a map without a night. */
+  night: NightPlan | null;
 };

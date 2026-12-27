@@ -1,3 +1,4 @@
+import { HAND_WEAPONS, type HandWeapon } from "../combat/arsenal.ts";
 import type { FirearmState } from "../combat/firearm.ts";
 import { KITS } from "../combat/kits.ts";
 import type { Soldier } from "../combat/soldier.ts";
@@ -14,12 +15,22 @@ import type { ByteWriter } from "./byte-writer.ts";
 import { readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 98;
+export const MOST_ACTOR_BYTES = 102;
 
-const Flag = { grounded: 1, crouched: 2, alive: 4, second: 8, parachuting: 16, parachute: 32 } as const;
+const Flag = {
+  grounded: 1,
+  crouched: 2,
+  alive: 4,
+  second: 8,
+  parachuting: 16,
+  parachute: 32,
+  down: 64,
+  rationed: 128,
+} as const;
 const ON_FOOT = 0xff;
 /** Stands for a weapon that can always be loaded again. */
 const ENDLESS = 0xff;
+const NO_WEAPON = 0xff;
 
 /** Writes what a player predicts, to the last bit, so that they go on from exactly there. */
 export function writeActor(writer: ByteWriter, { soldier, ride }: Actor): void {
@@ -88,7 +99,7 @@ function readRide(reader: ByteReader): Ride | null {
   }
 }
 
-function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): void {
+function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, slowTicks, rations }: Soldier): void {
   writeExact(writer, body.feet);
   writeExact(writer, body.velocity);
   writer
@@ -98,10 +109,16 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): voi
         (isAlive ? Flag.alive : 0) |
         (arms.holdsSecond ? Flag.second : 0) |
         (body.isParachuting ? Flag.parachuting : 0) |
-        (body.hasParachute ? Flag.parachute : 0),
+        (body.hasParachute ? Flag.parachute : 0) |
+        (isDown ? Flag.down : 0) |
+        (arms.isRationed ? Flag.rationed : 0),
     )
+    .uint8(slowTicks)
+    .uint8(rations)
     .uint8(arms.outfit.team)
     .uint8(arms.outfit.kit)
+    .uint8(HAND_WEAPONS.indexOf(arms.weapons.first))
+    .uint8(arms.weapons.second === null ? NO_WEAPON : HAND_WEAPONS.indexOf(arms.weapons.second))
     .uint8(arms.drawTicks)
     .uint8(arms.thrownLeft)
     .uint8(arms.throwTicks)
@@ -116,6 +133,8 @@ function readSoldier(reader: ByteReader): Soldier {
   const flags = reader.uint8();
   const isSet = (flag: number): boolean => (flags & flag) !== 0;
   return {
+    slowTicks: reader.uint8(),
+    rations: reader.uint8(),
     body: {
       feet,
       velocity,
@@ -126,7 +145,9 @@ function readSoldier(reader: ByteReader): Soldier {
     },
     arms: {
       holdsSecond: isSet(Flag.second),
+      isRationed: isSet(Flag.rationed),
       outfit: { team: readMember(reader, TEAMS), kit: readMember(reader, KITS) },
+      weapons: { first: readMember(reader, HAND_WEAPONS), second: readSecond(reader) },
       drawTicks: reader.uint8(),
       thrownLeft: reader.uint8(),
       throwTicks: reader.uint8(),
@@ -136,6 +157,7 @@ function readSoldier(reader: ByteReader): Soldier {
       second: readFirearm(reader),
     },
     isAlive: isSet(Flag.alive),
+    isDown: isSet(Flag.down),
   };
 }
 
@@ -213,6 +235,18 @@ function readFirearm(reader: ByteReader): FirearmState {
     isTriggerFree: reader.uint8() === 1,
     spares: readSpares(reader),
   };
+}
+
+function readSecond(reader: ByteReader): HandWeapon | null {
+  const weapon = reader.uint8();
+  if (weapon === NO_WEAPON) {
+    return null;
+  }
+  const known = HAND_WEAPONS[weapon];
+  if (known === undefined) {
+    throw new MalformedPacketError(`Nobody can hold a weapon ${weapon}.`);
+  }
+  return known;
 }
 
 function readSpares(reader: ByteReader): number | null {

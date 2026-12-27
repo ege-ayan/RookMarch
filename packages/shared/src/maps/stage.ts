@@ -24,6 +24,28 @@ export function copyOf({ map, world }: Stage): Stage {
   return { map, world: world.copy() };
 }
 
+/** A stage as it is against the dead: everyone starts at the same place, and no vehicle waits for them. */
+export function atNight({ map, world }: Stage): Stage {
+  const { night, sides } = map;
+  if (night === null) {
+    throw new RangeError(`There is no night on ${map.name}.`);
+  }
+  const [west, east] = sides;
+  const spawns = [night.start];
+  return {
+    map: {
+      ...map,
+      sides: [
+        { ...west, spawns },
+        { ...east, spawns },
+      ],
+      tanks: [],
+      planes: [],
+    },
+    world,
+  };
+}
+
 export function teamsOf({ sides: [west, east] }: GameMap): readonly [west: Team, east: Team] {
   return [west.team, east.team];
 }

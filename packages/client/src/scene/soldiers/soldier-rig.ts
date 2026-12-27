@@ -51,6 +51,9 @@ const CARRIAGES: Readonly<Record<Carriage, { grip: Turn; left: Turn; right: Turn
 /** How far the arm with the blade comes down in a blow, in radians. */
 const BLOW_TURN = 1.3;
 
+/** Whoever is down sits on the ground with the legs out, leaning back. */
+const SITTING = { lean: -0.3, height: 1.6 } as const;
+
 /** The joints of one soldier. Posed for each soldier in turn, so one rig is enough for all. */
 export class SoldierRig {
   readonly #root = new Object3D();
@@ -77,14 +80,15 @@ export class SoldierRig {
 
   /** Places every part of a soldier who stands like this, with nothing in their hands for a null `weapon`. */
   pose(
-    { feet, yaw, pitch, isCrouched, isAiming, isAlive, isParachuting }: PlayerPose,
+    { feet, yaw, pitch, isCrouched, isDown, isAiming, isAlive, isParachuting }: PlayerPose,
     weapon: HandWeapon | null,
     motion: Motion,
     place: Placing,
   ): void {
     this.#root.position.set(...feet);
     this.#root.rotation.set((motion.fall * Math.PI) / 2, yaw, 0);
-    const lean = isCrouched ? 0.45 : 0.12 * motion.effort;
+    const upright = isCrouched ? 0.45 : 0.12 * motion.effort;
+    const lean = isDown ? SITTING.lean : upright;
     this.#torso.rotation.x = -lean;
     this.#head.rotation.x = pitch * 0.8 + lean;
     // Carried lower while not aiming, and lowest when running. The dead have it lying on them.
@@ -93,7 +97,7 @@ export class SoldierRig {
     // Across the chest in a sprint.
     this.#shoulders.rotation.y = isAiming ? 0 : motion.sprint * 0.6;
     this.#poseArms(weapon === null ? Carriage.long : carriageOf(weapon), motion.blow);
-    this.#poseLegs(motion, isCrouched);
+    this.#poseLegs(motion, restOf(isDown, isCrouched));
     this.#root.updateMatrixWorld();
     place.part("torso", this.#torso.matrixWorld);
     place.part("head", this.#head.matrixWorld);
@@ -126,9 +130,8 @@ export class SoldierRig {
     }
   }
 
-  #poseLegs({ stride, effort }: Motion, isCrouched: boolean): void {
-    const rest = isCrouched ? { thigh: 1.4, knee: 2.2 } : { thigh: 0, knee: 0 };
-    let height = 0;
+  #poseLegs({ stride, effort }: Motion, rest: { thigh: number; knee: number }): void {
+    let height: number = SITTING.height;
     for (const { side, hip, knee } of this.#legs) {
       const thigh = rest.thigh + side * Math.sin(stride) * 0.65 * effort;
       const bend = rest.knee + Math.max(0, side * Math.cos(stride)) * 0.9 * effort;
@@ -139,6 +142,13 @@ export class SoldierRig {
     // The leg that reaches lowest stands on the ground.
     this.#hips.position.y = height;
   }
+}
+
+function restOf(isDown: boolean, isCrouched: boolean): { thigh: number; knee: number } {
+  if (isDown) {
+    return { thigh: 1.45, knee: 0.25 };
+  }
+  return isCrouched ? { thigh: 1.4, knee: 2.2 } : { thigh: 0, knee: 0 };
 }
 
 function joint(parent: Object3D, x = 0, y = 0, z = 0): Object3D {

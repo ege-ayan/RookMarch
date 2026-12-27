@@ -1,22 +1,35 @@
 import type { Color, IUniform, Vector2 } from "three";
 
+import { MOST_LIGHTS, type NightLight } from "./night/night-light.ts";
+
 /**
  * What everything fades into with distance: not at all before the first number of `metres`, fully at the
  * second. Whoever changes these changes them for all that is drawn with this haze.
  */
-export type Haze = { color: Color; metres: Vector2 };
+export type Haze = { color: Color; metres: Vector2; light: NightLight };
 
-export function hazeUniforms({ color, metres }: Haze): Record<string, IUniform> {
-  return { haze: { value: color }, hazeRange: { value: metres } };
+export function finishUniforms({ color, metres, light }: Haze): Record<string, IUniform> {
+  return { haze: { value: color }, hazeRange: { value: metres }, ...light.uniforms };
 }
 
-/** `finished` turns a lit colour into the pixel to show. For a fragment shader with `hazeUniforms`. */
+/**
+ * `finished` turns a colour in daylight into the pixel to show. `seen` is its place as the camera sees it,
+ * and what `shines` by itself needs no other light. For a fragment shader with `finishUniforms`.
+ */
 export const FINISH_GLSL = /* glsl */ `
   uniform vec3 haze;
   uniform vec2 hazeRange;
+  uniform float night;
+  uniform float torch;
+  // Each at its place as the camera sees it, and how far it reaches.
+  uniform vec4 lights[${MOST_LIGHTS}];
+  uniform vec3 lightColors[${MOST_LIGHTS}];
 
   // Shades per colour channel. Few enough to see, which is the look we want.
   const float SHADES = 28.0;
+
+  const vec3 MOONLIGHT = vec3(0.085, 0.11, 0.18);
+  const vec3 TORCHLIGHT = vec3(1.15, 1.0, 0.74);
 
   // An ordered 4x4 pattern from -0.5 to 0.5 that hides the steps between shades.
   float dither(ivec2 pixel) {
@@ -24,9 +37,25 @@ export const FINISH_GLSL = /* glsl */ `
     return (float(PATTERN[(pixel.x & 3) + (pixel.y & 3) * 4]) + 0.5) / 16.0 - 0.5;
   }
 
-  vec4 finished(vec3 color, float metres) {
-    vec3 hazy = mix(color, haze, smoothstep(hazeRange.x, hazeRange.y, metres));
-    vec4 shown = linearToOutputTexel(vec4(hazy, 1.0));
+  // Everything that shines there at night: the moon, the torch in the hand, and lamps, flashes and fires.
+  vec3 nightLight(vec3 seen, float metres) {
+    float aside = length(seen.xy + vec2(0.0, 0.1)) / max(-seen.z, 0.01);
+    float cone = (1.0 - smoothstep(0.12, 0.5, aside)) * step(seen.z, 0.0);
+    vec3 light = MOONLIGHT + TORCHLIGHT * torch * cone * (1.0 - smoothstep(3.0, 38.0, metres));
+    for (int index = 0; index < ${MOST_LIGHTS}; index += 1) {
+      vec4 lamp = lights[index];
+      float near = max(0.0, 1.0 - distance(seen, lamp.xyz) / max(lamp.w, 0.01));
+      light += lightColors[index] * near * near;
+    }
+    return min(light, vec3(1.35));
+  }
+
+  vec4 finished(vec3 color, vec3 seen, float shines) {
+    float metres = length(seen);
+    vec3 lit = night > 0.0 ? color * mix(vec3(1.0), nightLight(seen, metres), night * (1.0 - shines)) : color;
+    // What shines is seen through the haze from further away.
+    float hidden = smoothstep(hazeRange.x, hazeRange.y, metres * (1.0 - 0.45 * night * shines));
+    vec4 shown = linearToOutputTexel(vec4(mix(lit, haze, hidden), 1.0));
     return vec4(floor(shown.rgb * SHADES + dither(ivec2(gl_FragCoord.xy)) + 0.5) / SHADES, 1.0);
   }
 `;

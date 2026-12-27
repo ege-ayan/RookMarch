@@ -3,6 +3,8 @@ import { KITS, type Kit, type Outfit } from "../combat/kits.ts";
 import type { MapId } from "../maps/game-map.ts";
 import { MAP_IDS } from "../maps/maps.ts";
 import type { Position } from "../movement/collision.ts";
+import type { NightState } from "../night/night-state.ts";
+import { Mode } from "../rules.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
@@ -23,6 +25,20 @@ import {
   writeBlock,
   writeChunkChanges,
 } from "./chunk-changes.ts";
+import {
+  FALL_BYTES,
+  type FallNews,
+  NIGHT_STATE_BYTES,
+  readFall,
+  readNightState,
+  readZombiePose,
+  SURVIVOR_BYTES,
+  writeFall,
+  writeNightState,
+  writeZombiePose,
+  ZOMBIE_POSE_BYTES,
+  type ZombiePose,
+} from "./night-messages.ts";
 import { MOST_ACTOR_BYTES, readActor, writeActor } from "./own-state.ts";
 import {
   CRATE_POSE_BYTES,
@@ -58,6 +74,9 @@ export const ServerMessageType = {
   restart: 15,
   blocks: 16,
   nextMap: 17,
+  horde: 18,
+  fall: 19,
+  night: 20,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -65,7 +84,15 @@ export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMe
 export type RosterEntry = { id: number; name: string; team: Team; kit: Kit; isBot: boolean };
 
 /** What a player is told when they join: who they are, what they carry, and where they start. */
-export type Welcome = { map: MapId; playerId: number; tick: number; outfit: Outfit; feet: Position; yaw: number };
+export type Welcome = {
+  mode: Mode;
+  map: MapId;
+  playerId: number;
+  tick: number;
+  outfit: Outfit;
+  feet: Position;
+  yaw: number;
+};
 
 /** Someone else has fired. */
 export type ShotNews = {
@@ -86,9 +113,25 @@ export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 /** The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. */
 export type HitNews = { part: HitPart; isKill: boolean };
 
-/** `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. */
-export const KillMeans = { shot: 0, headshot: 1, blast: 2, crush: 3, downed: 4, crash: 5, blade: 6, fall: 7 } as const;
+/**
+ * `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. The dead
+ * of the night have mauled someone.
+ */
+export const KillMeans = {
+  shot: 0,
+  headshot: 1,
+  blast: 2,
+  crush: 3,
+  downed: 4,
+  crash: 5,
+  blade: 6,
+  fall: 7,
+  mauled: 8,
+} as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
+
+/** Stands for all the dead of a night where someone is named who has killed. */
+export const DEAD_OF_THE_NIGHT = 0xff;
 
 export type KillNews = { killerId: number; victimId: number; means: KillMeans };
 
@@ -100,6 +143,9 @@ export type WreckNews = { killerId: number; vehicleId: number; vehicle: VehicleM
  * `place` as it is sent.
  */
 export type BurstNews = { tick: number; shooterId: number; weapon: Weapon; place: Position };
+
+/** The dead of a night at one tick. */
+export type HordeNews = { tick: number; zombies: ZombiePose[] };
 
 /** What a chunk's blocks add up to, right after everything that was sent before. */
 export type ChunkChecksum = { chunk: number; checksum: number };
@@ -141,6 +187,11 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.blocks; blocks: Block[] }
   /** Sent whenever it changes, but not for every kill. */
   | ({ type: typeof ServerMessageType.standings } & Standings)
+  /** All of the dead that are up, several times a second. */
+  | ({ type: typeof ServerMessageType.horde } & HordeNews)
+  | ({ type: typeof ServerMessageType.fall } & FallNews)
+  /** Sent whenever it changes. */
+  | ({ type: typeof ServerMessageType.night } & NightState)
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
@@ -159,8 +210,9 @@ const SPEED_STEPS = 50;
 const SCORE_BYTES = 7;
 const SNAPSHOT_BYTES = 16 + MOST_ACTOR_BYTES;
 
-export function encodeWelcome({ map, playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(23).uint8(ServerMessageType.welcome).uint8(map).uint8(playerId).uint32(tick);
+export function encodeWelcome({ mode, map, playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(24).uint8(ServerMessageType.welcome).uint8(mode === Mode.night ? 1 : 0);
+  writer.uint8(map).uint8(playerId).uint32(tick);
   writer.uint8(outfit.team).uint8(outfit.kit);
   writeExact(writer, feet);
   writeAngle(writer, yaw);
@@ -281,6 +333,28 @@ export function encodeRestart(map: MapId): Uint8Array<ArrayBuffer> {
   return new ByteWriter(2).uint8(ServerMessageType.restart).uint8(map).finish();
 }
 
+export function encodeHorde(tick: number, zombies: readonly ZombiePose[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(6 + zombies.length * ZOMBIE_POSE_BYTES).uint8(ServerMessageType.horde).uint32(tick);
+  writer.uint8(zombies.length);
+  for (const zombie of zombies) {
+    writeZombiePose(writer, zombie);
+  }
+  return writer.finish();
+}
+
+export function encodeFall(news: FallNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(1 + FALL_BYTES).uint8(ServerMessageType.fall);
+  writeFall(writer, news);
+  return writer.finish();
+}
+
+export function encodeNight(state: NightState): Uint8Array<ArrayBuffer> {
+  const size = 1 + NIGHT_STATE_BYTES + state.survivors.length * SURVIVOR_BYTES;
+  const writer = new ByteWriter(size).uint8(ServerMessageType.night);
+  writeNightState(writer, state);
+  return writer.finish();
+}
+
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(3).uint8(ServerMessageType.spawn);
   writeAngle(writer, yaw);
@@ -301,6 +375,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
     case ServerMessageType.welcome:
       return {
         type,
+        mode: reader.uint8() === 1 ? Mode.night : Mode.battle,
         map: readMember(reader, MAP_IDS),
         playerId: reader.uint8(),
         tick: reader.uint32(),
@@ -374,6 +449,16 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, blocks: Array.from({ length: reader.uint8() }, () => readBlock(reader)) };
     case ServerMessageType.standings:
       return { type, ...readStandings(reader) };
+    case ServerMessageType.horde:
+      return {
+        type,
+        tick: reader.uint32(),
+        zombies: Array.from({ length: reader.uint8() }, () => readZombiePose(reader)),
+      };
+    case ServerMessageType.fall:
+      return { type, ...readFall(reader) };
+    case ServerMessageType.night:
+      return { type, ...readNightState(reader) };
     case ServerMessageType.nextMap:
     case ServerMessageType.restart:
       return { type, map: readMember(reader, MAP_IDS) };

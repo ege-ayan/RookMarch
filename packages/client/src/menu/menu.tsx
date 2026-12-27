@@ -3,6 +3,7 @@ import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
+import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
@@ -11,7 +12,7 @@ import { rememberedName, rememberName } from "../remembered-name.ts";
 export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", room: "room" } as const;
 
 export type Destination =
-  | { kind: typeof DestinationKind.quickPlay }
+  | { kind: typeof DestinationKind.quickPlay; mode: Mode }
   | { kind: typeof DestinationKind.newRoom; request: OpenRoomRequest }
   | { kind: typeof DestinationKind.room; code: string };
 
@@ -49,7 +50,9 @@ export function Menu({ invitedTo, notice, busy, onPlay }: MenuProps): JSX.Elemen
         onSubmit={(event) => {
           event.preventDefault();
           play(
-            invitedTo === null ? { kind: DestinationKind.quickPlay } : { kind: DestinationKind.room, code: invitedTo },
+            invitedTo === null
+              ? { kind: DestinationKind.quickPlay, mode: Mode.battle }
+              : { kind: DestinationKind.room, code: invitedTo },
           );
         }}
       >
@@ -69,6 +72,19 @@ export function Menu({ invitedTo, notice, busy, onPlay }: MenuProps): JSX.Elemen
         <button type="submit" class="primary" disabled={busy}>
           {invitedTo === null ? "Quick play" : `Join room ${invitedTo}`}
         </button>
+        {invitedTo === null && (
+          <button
+            type="button"
+            class="night"
+            disabled={busy}
+            onClick={() => {
+              play({ kind: DestinationKind.quickPlay, mode: Mode.night });
+            }}
+          >
+            Night Shift
+            <small>Up to four against the dead</small>
+          </button>
+        )}
       </form>
       {invitedTo === null && <OtherWays busy={busy} play={play} setProblem={setProblem} />}
       {invitedTo !== null && <a href="/">Play somewhere else</a>}
@@ -84,6 +100,7 @@ type OtherWaysProps = {
 
 function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
   const [typedCode, setTypedCode] = useState("");
+  const [mode, setMode] = useState<Mode>(Mode.battle);
   const [isPrivate, setIsPrivate] = useState(true);
   const [hasBots, setHasBots] = useState(true);
   const [hasFriendlyFire, setHasFriendlyFire] = useState(false);
@@ -120,12 +137,13 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
           Join
         </button>
       </form>
-      <div class="row">
+      <div class="row own-room">
         <div class="checks">
+          <ModeChoice mode={mode} onChange={setMode} />
+          {mode === Mode.battle && <MapChoice map={map} onChange={setMap} />}
           <Check label="Private, by code or link only" isOn={isPrivate} onChange={setIsPrivate} />
-          <Check label="Fill the teams with bots" isOn={hasBots} onChange={setHasBots} />
+          {mode === Mode.battle && <Check label="Fill the teams with bots" isOn={hasBots} onChange={setHasBots} />}
           <Check label="Friendly fire" isOn={hasFriendlyFire} onChange={setHasFriendlyFire} />
-          <MapChoice map={map} onChange={setMap} />
         </div>
         <button
           type="button"
@@ -134,6 +152,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
             play({
               kind: DestinationKind.newRoom,
               request: {
+                mode,
                 visibility: isPrivate ? RoomVisibility.private : RoomVisibility.public,
                 hasBots,
                 hasFriendlyFire,
@@ -146,6 +165,31 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
         </button>
       </div>
     </>
+  );
+}
+
+const MODE_NAMES: Readonly<Record<Mode, string>> = {
+  [Mode.battle]: "Team deathmatch",
+  [Mode.night]: "Night Shift",
+};
+
+function ModeChoice({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }): JSX.Element {
+  return (
+    <label>
+      Game
+      <select
+        value={mode}
+        onChange={(event) => {
+          onChange(event.currentTarget.value === Mode.night ? Mode.night : Mode.battle);
+        }}
+      >
+        {Object.values(Mode).map((one) => (
+          <option key={one} value={one}>
+            {MODE_NAMES[one]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

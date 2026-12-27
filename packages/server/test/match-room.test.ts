@@ -12,7 +12,7 @@ import {
   ServerMessageType,
   type Snapshot,
 } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
@@ -46,6 +46,7 @@ function levelGround(): VoxelWorld {
 function openRoom(world = levelGround()): MatchRoom {
   const arena = new Arena({ map, world });
   return new MatchRoom({
+    mode: Mode.battle,
     maps: [map.id],
     arenaOf: () => arena,
     hasBots: false,

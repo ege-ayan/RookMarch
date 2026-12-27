@@ -36,12 +36,13 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.clay]: "#bc9868",
   [Material.sootyBrick]: "#5a463e",
   [Material.cloth]: "#96483c",
+  [Material.lamp]: "#ffdf9a",
 };
 
 /** What flies up where a bullet strikes. */
 export function impactBurst({ place, normal, surface, material }: Met): Burst {
   if (surface === Surface.armour) {
-    return { place, towards: normal, color: SPARKS, count: 8, size: 0.06, speed: 6, seconds: 0.25 };
+    return { place, towards: normal, color: SPARKS, shines: true, count: 8, size: 0.06, speed: 6, seconds: 0.25 };
   }
   const color = material === null ? BLOOD : DUST[material];
   return { place, towards: normal, color, count: 14, size: 0.09, speed: 3.2, seconds: 0.6 };
@@ -76,8 +77,18 @@ export function explosionBursts(met: Met, scale = 1): Burst[] {
 function explosionOf({ place, normal, material }: Met): Burst[] {
   const debris = material === null ? "#3b3a36" : DUST[material];
   return [
-    { place, towards: UP, color: "#fff0b8", count: 16, size: 0.9, speed: 4, seconds: 0.16, gravity: 0 },
-    { place, towards: normal, color: "#f08a2c", count: 46, size: 0.5, speed: 8, seconds: 0.42, gravity: 0 },
+    { place, towards: UP, color: "#fff0b8", shines: true, count: 16, size: 0.9, speed: 4, seconds: 0.16, gravity: 0 },
+    {
+      place,
+      towards: normal,
+      color: "#f08a2c",
+      shines: true,
+      count: 46,
+      size: 0.5,
+      speed: 8,
+      seconds: 0.42,
+      gravity: 0,
+    },
     { place, towards: UP, color: "#3d3a36", count: 34, size: 0.85, speed: 2.4, seconds: 2.2, gravity: RISING },
     { place, towards: UP, color: debris, count: 40, size: 0.2, speed: 9, seconds: 1.2 },
   ];
@@ -86,7 +97,17 @@ function explosionOf({ place, normal, material }: Met): Burst[] {
 /** The small dark cloud that a flak shell leaves in the air. */
 export function flakBursts(place: Position): Burst[] {
   return [
-    { place, towards: [0, 0, 0], color: "#ffce7a", count: 6, size: 0.7, speed: 6, seconds: 0.12, gravity: 0 },
+    {
+      place,
+      towards: [0, 0, 0],
+      color: "#ffce7a",
+      shines: true,
+      count: 6,
+      size: 0.7,
+      speed: 6,
+      seconds: 0.12,
+      gravity: 0,
+    },
     { place, towards: [0, 0, 0], color: "#2f2d2a", count: 12, size: 1.1, speed: 2.2, seconds: 1.8, gravity: 0 },
   ];
 }
@@ -96,7 +117,7 @@ export function falteringPuffs(place: Position, isLost: boolean): Burst[] {
   const smoke = { count: isLost ? 2 : 1, size: isLost ? 0.95 : 0.5, speed: 0.8, seconds: 1.7, gravity: RISING / 2 };
   const puff: Burst = { place, towards: UP, color: isLost ? "#242220" : "#77746b", ...smoke };
   const fire = { count: 2, size: 0.9, speed: 1.5, seconds: 0.3, gravity: 0 };
-  return isLost ? [puff, { place, towards: UP, color: "#f0842a", ...fire }] : [puff];
+  return isLost ? [puff, { place, towards: UP, color: "#f0842a", shines: true, ...fire }] : [puff];
 }
 
 /** What a muzzle throws out. `scale` is 1 for a rifle. */
@@ -105,6 +126,7 @@ export function muzzleBurst(place: Position, towards: Position, scale: number): 
     place,
     towards,
     color: "#ffd27a",
+    shines: true,
     count: Math.round(9 * scale),
     size: 0.15 * scale,
     speed: 5 * scale,
@@ -121,7 +143,7 @@ export function trailPuff(place: Position): Burst {
 
 /** What the burning fuse of a charge throws up. */
 export function fuseSparks(place: Position): Burst {
-  return { place, towards: UP, color: "#ffe27a", count: 7, size: 0.09, speed: 5, seconds: 0.5 };
+  return { place, towards: UP, color: "#ffe27a", shines: true, count: 7, size: 0.09, speed: 5, seconds: 0.5 };
 }
 
 /** One puff over a badly damaged tank, or over a wreck, which burns as well. */
@@ -129,5 +151,5 @@ export function burningPuffs(place: Position, isWreck: boolean): Burst[] {
   const smoke = { count: 2, size: 0.6, speed: 1.2, seconds: 2.4, gravity: RISING };
   const puff: Burst = { place, towards: UP, color: isWreck ? "#262422" : "#6a675f", ...smoke };
   const fire = { count: 3, size: 0.34, speed: 1.8, seconds: 0.5, gravity: RISING * 2 };
-  return isWreck ? [puff, { place, towards: UP, color: "#ee7a22", ...fire }] : [puff];
+  return isWreck ? [puff, { place, towards: UP, color: "#ee7a22", shines: true, ...fire }] : [puff];
 }

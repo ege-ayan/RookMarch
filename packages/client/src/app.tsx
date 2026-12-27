@@ -95,7 +95,7 @@ function showAddress(path: string): void {
 function roomFor(destination: Destination): Promise<string> | string {
   switch (destination.kind) {
     case DestinationKind.quickPlay:
-      return quickPlay();
+      return quickPlay(destination.mode);
     case DestinationKind.newRoom:
       return openRoom(destination.request);
     case DestinationKind.room:

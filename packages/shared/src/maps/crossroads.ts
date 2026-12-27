@@ -5,7 +5,7 @@ import { TankKind } from "../vehicles/tank-kinds.ts";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { buildBunker, buildChurch, buildHouse, type HousePlan, Side } from "./buildings.ts";
+import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "./buildings.ts";
 import { Climate, type FlatPlace, type GameMap, MapId, type SpawnArea, type VehicleStand } from "./game-map.ts";
 import { buildPit, layGround, PIT_BLOCKS, pave } from "./groundwork.ts";
 import { growBush, growTree } from "./plants.ts";
@@ -74,6 +74,15 @@ const GUNS_AT: OnBothSides<GunKind> = [
   ],
 ];
 
+const LAMP_POSTS_AT: readonly FlatPlace[] = [
+  [-7, -7],
+  [6, 6],
+  [-46, 6],
+  [44, 6],
+  [6, -34],
+  [-7, 48],
+];
+
 /** None beside the trench. */
 const SPAWN_ROWS = [0, -68, 44] as const;
 const SPAWNS_PER_ROW = 4;
@@ -130,6 +139,10 @@ export const CROSSROADS: GameMap = {
   guns: standsOf(GUNS_AT),
   hotspots: HOTSPOTS.map(inMetres),
   tankPosts: TANK_POSTS.map(inMetres),
+  night: {
+    area: { x: 204, z: 108, width: 104, depth: 104 },
+    start: { yaw: 0, places: [inMetres([-3, 3]), inMetres([3, 3]), inMetres([-3, -3]), inMetres([3, -3])] },
+  },
 };
 
 function spawnsAt(x: number): SpawnArea[] {
@@ -176,6 +189,9 @@ function buildVillage(world: VoxelWorld): void {
     buildHouse(world, plan, VILLAGE_LEVEL);
   }
   buildChurch(world, { x: 520, z: 334 }, VILLAGE_LEVEL);
+  for (const [x, z] of LAMP_POSTS_AT) {
+    raiseLampPost(world, { x: MIDDLE.x + x, z: MIDDLE.z + z }, VILLAGE_LEVEL);
+  }
   buildDefences(world);
   growHedges(world);
   growTrees(world);

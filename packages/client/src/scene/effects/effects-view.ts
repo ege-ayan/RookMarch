@@ -3,7 +3,7 @@ import { Color, InstancedMesh, Object3D } from "three";
 
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
-import { solidMaterial } from "../solid/solid-material.ts";
+import { shining, solidMaterial } from "../solid/solid-material.ts";
 
 /** Little cubes that fly apart. */
 export type Burst = {
@@ -19,6 +19,8 @@ export type Burst = {
   seconds: number;
   /** Metres per second, per second, downwards. Smoke rises, with less than nothing. */
   gravity?: number;
+  /** Fire is seen at night by its own light. */
+  shines?: boolean;
 };
 
 /** What the streak of something looks like: dark metal, or burning powder in one of its colours. */
@@ -50,8 +52,8 @@ const GRAVITY = 9.81;
 const WHITE = new Color("#ffffff");
 const GLOWS: Readonly<Record<Glow, Color>> = {
   [Glow.none]: new Color("#33362b"),
-  [Glow.warm]: new Color("#ffe2a0").multiplyScalar(1.6),
-  [Glow.green]: new Color("#4dff5a").multiplyScalar(2),
+  [Glow.warm]: shining(new Color("#ffe2a0").multiplyScalar(1.6)),
+  [Glow.green]: shining(new Color("#4dff5a").multiplyScalar(2)),
 };
 
 /** Short-lived things: specks of whatever was hit, muzzle flashes and the streaks of bullets. */
@@ -69,14 +71,15 @@ export class EffectsView {
     this.#placed.rotation.order = "YXZ";
   }
 
-  burst({ place, towards, color, count, size, speed, seconds, gravity = GRAVITY }: Burst): void {
+  burst({ place, towards, color, count, size, speed, seconds, gravity = GRAVITY, shines = false }: Burst): void {
     const stray = (): number => (Math.random() - 0.5) * 1.4;
     for (let index = 0; index < count; index += 1) {
       const pace = speed * (0.4 + Math.random() * 0.6);
+      const shade = new Color(color).multiplyScalar(0.75 + Math.random() * 0.5);
       this.#specks.push({
         place,
         velocity: [(towards[0] + stray()) * pace, (towards[1] + stray()) * pace, (towards[2] + stray()) * pace],
-        color: new Color(color).multiplyScalar(0.75 + Math.random() * 0.5),
+        color: shines ? shining(shade) : shade,
         size: size * (0.6 + Math.random() * 0.8),
         age: 0,
         seconds: seconds * (0.6 + Math.random() * 0.4),

@@ -190,6 +190,7 @@ export const KASR_EL_WADI: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   tankPosts: TANK_POSTS,
+  night: null,
 };
 
 function build(world: VoxelWorld): void {

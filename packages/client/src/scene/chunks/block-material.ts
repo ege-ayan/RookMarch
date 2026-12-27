@@ -1,6 +1,7 @@
+import { Material } from "@rookmarch/shared/world/material";
 import { ShaderMaterial } from "three";
 
-import { FINISH_GLSL, type Haze, hazeUniforms } from "../finish.ts";
+import { FINISH_GLSL, finishUniforms, type Haze } from "../finish.ts";
 import { blockTextures } from "./block-textures.ts";
 
 const VERTEX_SHADER = /* glsl */ `
@@ -9,7 +10,7 @@ const VERTEX_SHADER = /* glsl */ `
 
   out vec2 vTile;
   out float vLight;
-  out float vDistance;
+  out vec3 vSeen;
   flat out float vLayer;
 
   // Sunlight on faces looking +x, -x, +y, -y, +z and -z.
@@ -33,8 +34,8 @@ const VERTEX_SHADER = /* glsl */ `
     vLight = SUN[direction] * OCCLUSION[int(surface.y)];
     vLayer = surface.x;
     vec4 seen = modelViewMatrix * vec4(corner.xyz, 1.0);
-    vDistance = length(seen.xyz);
-    vec3 widened = corner.xyz + outward(direction) * OVERLAP * vDistance;
+    vSeen = seen.xyz;
+    vec3 widened = corner.xyz + outward(direction) * OVERLAP * length(vSeen);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(widened, 1.0);
   }
 `;
@@ -43,14 +44,15 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2DArray blocks;
   in vec2 vTile;
   in float vLight;
-  in float vDistance;
+  in vec3 vSeen;
   flat in float vLayer;
 
   ${FINISH_GLSL}
 
   void main() {
-    vec3 color = texture(blocks, vec3(vTile, vLayer)).rgb * vLight;
-    gl_FragColor = finished(color, vDistance);
+    float shines = vLayer == ${Material.lamp}.0 ? 1.0 : 0.0;
+    vec3 color = texture(blocks, vec3(vTile, vLayer)).rgb * mix(vLight, 1.0, shines);
+    gl_FragColor = finished(color, vSeen, shines);
   }
 `;
 
@@ -61,7 +63,7 @@ export function blockMaterial(haze: Haze): ShaderMaterial {
     fragmentShader: FRAGMENT_SHADER,
     uniforms: {
       blocks: { value: blockTextures() },
-      ...hazeUniforms(haze),
+      ...finishUniforms(haze),
     },
   });
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { MapId } from "./maps/game-map.ts";
 import { parseRoomCode } from "./room-code.ts";
+import { Mode } from "./rules.ts";
 
 export const RoomVisibility = {
   /** Quick play may send anyone here. */
@@ -19,6 +20,7 @@ export const RoomAvailability = {
 export type RoomAvailability = (typeof RoomAvailability)[keyof typeof RoomAvailability];
 
 export const openRoomRequest = z.object({
+  mode: z.enum(Mode).default(Mode.battle),
   visibility: z.enum(RoomVisibility),
   /** Whether bots fill the teams until people come. */
   hasBots: z.boolean(),
@@ -28,6 +30,8 @@ export const openRoomRequest = z.object({
   map: z.enum(MapId).nullable().default(null),
 });
 export type OpenRoomRequest = z.infer<typeof openRoomRequest>;
+
+export const quickPlayRequest = z.object({ mode: z.enum(Mode) });
 
 export const roomTicket = z.object({
   code: z.string().refine((code) => parseRoomCode(code) === code, "Not a room code."),

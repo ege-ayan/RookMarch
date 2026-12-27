@@ -183,6 +183,7 @@ export const RED_FOUNDRY: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   tankPosts: TANK_POSTS,
+  night: null,
 };
 
 function build(world: VoxelWorld): void {

@@ -1,7 +1,7 @@
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
-import { TEAM_SIZE } from "@rookmarch/shared/rules";
+import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
@@ -21,15 +21,17 @@ export function Room({ code, room, onLeave }: RoomProps): JSX.Element {
   if (room === null) {
     return <p class="panel joining">Joining {code}…</p>;
   }
-  const { map, playerId, players, latency } = room;
+  const { mode, map, playerId, players, latency } = room;
+  const [west, east] = teamsOf(mapOf(map));
   return (
     <aside class="panel room">
       <h1>Room {code}</h1>
       <InviteButton code={code} />
-      {teamsOf(mapOf(map)).map((team) => (
+      {(mode === Mode.night ? [west] : [west, east]).map((team) => (
         <TeamList
           key={team}
           team={team}
+          places={mode === Mode.night ? ROOM_FOR[mode] : TEAM_SIZE}
           members={players.filter((player) => player.team === team)}
           playerId={playerId}
         />
@@ -42,15 +44,15 @@ export function Room({ code, room, onLeave }: RoomProps): JSX.Element {
   );
 }
 
-type TeamListProps = { team: Team; members: readonly RosterEntry[]; playerId: number };
+type TeamListProps = { team: Team; places: number; members: readonly RosterEntry[]; playerId: number };
 
-function TeamList({ team, members, playerId }: TeamListProps): JSX.Element {
+function TeamList({ team, places, members, playerId }: TeamListProps): JSX.Element {
   const people = members.filter(({ isBot }) => !isBot);
   const bots = members.length - people.length;
   return (
     <section>
       <h2 class={TEAM_CLASSES[team]}>
-        {TEAM_NAMES[team]} {members.length}/{TEAM_SIZE}
+        {TEAM_NAMES[team]} {members.length}/{places}
       </h2>
       <ul>
         {people.map((member) => (

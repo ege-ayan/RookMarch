@@ -158,9 +158,9 @@ test("a player puts up sandbags, which stay for a friend", async ({ browser }) =
   await page.keyboard.press("F3");
   const sandbags = page.getByLabel("Sandbags");
   await expect(sandbags).toHaveText("Sandbags 2");
-  // Nobody can build right where others start.
+  // Nobody can build where others start, or beside the gun on the way into the village.
   await page.keyboard.down("KeyW");
-  await expect(page.getByText(/^at \d/)).toHaveText(/^at (22[5-9]|2[3-5]\d)/);
+  await expect(page.getByText(/^at \d/)).toHaveText(/^at 24\d/, { timeout: 20_000 });
   await page.keyboard.up("KeyW");
   await tap(page, "KeyF");
   await expect(sandbags).toHaveText("Sandbags 1");
@@ -278,4 +278,16 @@ test("friends see each other's names on the map", async ({ browser }) => {
   await host.keyboard.down("KeyW");
   await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 10_000 });
   await expect(enemy.locator(".name-tags").getByText("Ege")).toBeHidden();
+});
+
+test("a player holds out in a night of their own", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await page.getByLabel("Game").selectOption("Night Shift");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page.getByRole("listitem")).toHaveText(["Ege"]);
+  await takeControl(page);
+  const dead = page.getByLabel("The dead");
+  await expect(dead).toHaveText(/^in \d+$/);
+  await expect(page.getByText("Wave 1", { exact: true }).first()).toBeVisible();
+  await expect(dead).toHaveText(/^\d+ left$/, { timeout: 30_000 });
 });

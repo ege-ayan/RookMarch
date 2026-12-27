@@ -10,7 +10,7 @@ import {
   type ServerMessage,
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
-import { MAX_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
@@ -79,7 +79,14 @@ function join(name: string): Watcher {
 
 beforeEach(() => {
   const maps = [CROSSROADS.id];
-  room = new MatchRoom({ maps, arenaOf: () => arena, hasBots: true, hasFriendlyFire: false, random: seeded(44) });
+  room = new MatchRoom({
+    mode: Mode.battle,
+    maps,
+    arenaOf: () => arena,
+    hasBots: true,
+    hasFriendlyFire: false,
+    random: seeded(44),
+  });
 });
 
 describe("bots", () => {

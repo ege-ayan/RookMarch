@@ -34,6 +34,7 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.clay]: { color: [186, 150, 104], contrast: 10, pattern: cobbles },
   [Material.sootyBrick]: { color: [84, 66, 60], contrast: 20, pattern: bricks },
   [Material.cloth]: { color: [150, 62, 52], contrast: 10, pattern: stripes },
+  [Material.lamp]: { color: [236, 196, 118], contrast: 60, pattern: panes },
 };
 
 export function blockTextures(): DataArrayTexture {
@@ -44,7 +45,8 @@ export function blockTextures(): DataArrayTexture {
     const { color, contrast, pattern } = LOOKS[material];
     for (let pixel = 0; pixel < SIZE * SIZE; pixel += 1) {
       const shift = pattern(pixel % SIZE, Math.floor(pixel / SIZE)) * contrast;
-      pixels.set([color[0] + shift, color[1] + shift, color[2] + shift, 255], material * layerBytes + pixel * 4);
+      const channels = color.map((channel) => Math.min(255, Math.max(0, channel + shift)));
+      pixels.set([...channels, 255], material * layerBytes + pixel * 4);
     }
   }
   const texture = new DataArrayTexture(pixels, SIZE, SIZE, materials.length);
@@ -95,6 +97,12 @@ function plates(x: number, y: number): number {
     return -1;
   }
   return y % 8 === 2 && x % 4 === 1 ? 0.9 : speckle(x, y) * 0.3;
+}
+
+/** Glass in an iron frame. */
+function panes(x: number, y: number): number {
+  const isFrame = x % 15 === 0 || y % 15 === 0 || x === 7 || x === 8;
+  return isFrame ? -3 : 0.3 - Math.hypot(x - 7.5, y - 7.5) / 24;
 }
 
 function stripes(x: number, y: number): number {

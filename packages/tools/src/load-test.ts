@@ -1,5 +1,5 @@
 import { type RoomStatistics, RoomVisibility, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
-import { MAX_PLAYERS } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 
 import { FakePlayer } from "./fake-player.ts";
 
@@ -57,7 +57,13 @@ async function openRoom(server: string): Promise<string> {
   const response = await fetch(`${server}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility: RoomVisibility.private, hasBots: true, hasFriendlyFire: false, map: null }),
+    body: JSON.stringify({
+      mode: Mode.battle,
+      visibility: RoomVisibility.private,
+      hasBots: true,
+      hasFriendlyFire: false,
+      map: null,
+    }),
   });
   return roomTicket.parse(await response.json()).code;
 }
