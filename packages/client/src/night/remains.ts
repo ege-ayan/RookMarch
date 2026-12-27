@@ -74,7 +74,12 @@ export class Remains {
   }
 
   /** Something comes off and flies away. */
-  fling(part: ShownPiece["part"], place: Position, push: Position, luck: number): void {
+  fling(
+    part: ShownPiece["part"],
+    place: Position,
+    push: Position,
+    { luck, size }: { luck: number; size: number },
+  ): void {
     const stray = (): number => Math.random() - 0.5;
     this.#pieces = [
       ...this.#pieces.slice(1 - MOST_PIECES),
@@ -82,6 +87,7 @@ export class Remains {
         part,
         place,
         luck,
+        size,
         turn: [stray() * 2, stray() * 6, 0],
         velocity: [push[0] * 3 + stray() * 3, 3.5 + Math.random() * 2.5, push[2] * 3 + stray() * 3],
         spin: [stray() * 22, stray() * 10, stray() * 22],

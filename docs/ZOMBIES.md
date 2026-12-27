@@ -352,7 +352,7 @@ They need objectives (reach, hold, destroy, escort), bot spawns by trigger, and 
 
 Each step can be played, and each ends with friends in a room.
 
-**Where it stands:** steps 0 to 3 are built, and the director and the floors of step 4. The night takes place on Crossroads, without vehicles but with its fixed guns, until Vauclair Mill is built. Its stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
+**Where it stands:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place on Crossroads, without vehicles but with its fixed guns, until Vauclair Mill is built. Its stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
 
 What turned out different from the plan above:
 
@@ -364,7 +364,12 @@ What turned out different from the plan above:
 - Someone out in the fields for more than 5 s is hurt twice a second, because the dead cannot follow there.
 - Whoever comes later gets 300 points for each wave missed. Every wave gives two magazines and what the class throws.
 - Rations stack to four, and salts work after 4 s, before a friend could help.
-- Balance by script with simulated people who shop but do not think: alone they fall in waves 8 to 10, weak teams in 7 or 8, and good teams see the dawn after about 12 minutes.
+- Balance by script with simulated people who shop but do not think: alone they fall in waves 8 to 10, weak teams in 7 or 8, and good teams see the dawn after about 12 minutes. With the specials and minibosses, and people who step aside when one charges, those alone fall in waves 7 and 8, and about half of the teams of four see the dawn after about 14 minutes. The others fall to the Ox.
+- The Drowned come from wave 4 on, so that every wave from there on brings something new. They burst beside people and throw nothing; the pool stays for 8 s. Shot from afar they burst among their own.
+- A Howler calls 5 more, and 2 for each further person. It does not speed anybody up.
+- Nobody pushes a Leaper off yet: any hit on it by a friend frees whoever lies under it, and otherwise it lets go after 3 s alone or 8 s in company.
+- Heavies take a multiple of the health of an ordinary one of their wave, times the player factor: the Ox 9.5, Old Iron 16. The Ox throws people aside instead of carrying one along.
+- Old Iron is one body and not a hull with six arms: plates that bullets do not pass and a gun with the power of a tank's; without the plates it has lost the gun and only charges; below 30% of its health it runs. The furnace on its back takes three times the damage in every phase.
 
 | Step | What | Fun test |
 |---|---|---|

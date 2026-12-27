@@ -60,6 +60,9 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.heavyBomb]: { width: 0.55, length: 2.2, glow: Glow.none },
   [Weapon.charge]: NOTHING,
   [Weapon.ram]: NOTHING,
+  [Weapon.horns]: NOTHING,
+  [Weapon.bile]: NOTHING,
+  [Weapon.ironGun]: { width: 0.34, length: 1.6, glow: Glow.warm },
   [Weapon.flak]: { width: 0.13, length: 6, glow: Glow.warm },
 };
 

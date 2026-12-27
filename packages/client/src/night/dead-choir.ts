@@ -1,7 +1,8 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
+import { isHeavy, ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
 
 import type { Sounds } from "../audio/sounds.ts";
+import type { Stance } from "../scene/zombies/zombie-rig.ts";
 import type { ShownZombie } from "../scene/zombies/zombies-view.ts";
 import { CALLS, Cry } from "./dead-voices.ts";
 
@@ -27,6 +28,9 @@ export class DeadChoir {
       .filter(({ metres }) => metres < HEARD_METRES)
       .toSorted((one, other) => one.metres - other.metres)
       .slice(0, SOLOISTS);
+    for (const id of begun) {
+      this.#warn(zombies.get(id)?.stance, sounds);
+    }
     for (const { id, stance } of near) {
       const left = (this.#silent.get(id) ?? Math.random() * SILENCE.most) - seconds;
       const isStriking = stance.action === ZombieAction.swipe && begun.has(id);
@@ -41,6 +45,44 @@ export class DeadChoir {
       if (!zombies.has(id)) {
         this.#silent.delete(id);
       }
+    }
+  }
+
+  /** Each of these is heard by everybody, and by nobody mistaken for anything else. */
+  #warn(stance: Stance | undefined, sounds: Sounds | null): void {
+    if (stance === undefined || sounds === null) {
+      return;
+    }
+    const { action, kind, feet } = stance;
+    switch (action) {
+      case ZombieAction.howl:
+        sounds.handSiren(feet);
+        break;
+      case ZombieAction.swell:
+        sounds.cry(Cry.gurgle, feet);
+        break;
+      case ZombieAction.leap:
+      case ZombieAction.pin:
+        sounds.cry(Cry.hiss, feet);
+        break;
+      case ZombieAction.stamp:
+      case ZombieAction.aim:
+      case ZombieAction.stunned:
+        sounds.cry(CALLS[kind], feet);
+        break;
+      case ZombieAction.charge:
+        sounds.stampede(feet);
+        break;
+      case ZombieAction.rise:
+        if (isHeavy(kind)) {
+          sounds.cry(CALLS[kind], feet);
+        }
+        break;
+      case ZombieAction.walk:
+      case ZombieAction.swipe:
+      case ZombieAction.climb:
+      case ZombieAction.stagger:
+        break;
     }
   }
 }

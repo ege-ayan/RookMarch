@@ -1,7 +1,17 @@
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
 /** What the dead have to say. */
-export const Cry = { groan: 0, snarl: 1, shriek: 2, gasp: 3 } as const;
+export const Cry = {
+  groan: 0,
+  snarl: 1,
+  shriek: 2,
+  gasp: 3,
+  gurgle: 4,
+  hiss: 5,
+  bellow: 6,
+  /** Of iron under strain. */
+  grind: 7,
+} as const;
 export type Cry = (typeof Cry)[keyof typeof Cry];
 
 /**
@@ -31,6 +41,22 @@ const VOICES: Readonly<Record<Cry, readonly DeadVoice[]>> = {
     { pitches: [240, 520, 610, 380], vowels: [900, 1500, 1750, 1100], seconds: 1.1, volume: 0.6, rasp: 0.35 },
     { pitches: [300, 430, 690, 420], vowels: [1000, 1350, 1900, 1200], seconds: 0.95, volume: 0.55, rasp: 0.35 },
   ],
+  [Cry.gurgle]: [
+    { pitches: [62, 118, 58, 104, 52], vowels: [240, 520, 230, 480, 210], seconds: 1.5, volume: 0.65, rasp: 0.5 },
+    { pitches: [54, 96, 50, 88, 46], vowels: [210, 460, 220, 400, 190], seconds: 1.8, volume: 0.65, rasp: 0.55 },
+  ],
+  [Cry.hiss]: [
+    { pitches: [180, 210, 150], vowels: [2100, 2600, 1700], seconds: 0.9, volume: 0.6, rasp: 1.6 },
+    { pitches: [160, 240, 170], vowels: [1800, 2900, 2000], seconds: 0.7, volume: 0.6, rasp: 1.6 },
+  ],
+  [Cry.bellow]: [
+    { pitches: [58, 92, 80, 44], vowels: [260, 720, 560, 220], seconds: 1.7, volume: 1.3, rasp: 0.5 },
+    { pitches: [50, 78, 70, 40], vowels: [240, 640, 500, 200], seconds: 2, volume: 1.3, rasp: 0.6 },
+  ],
+  [Cry.grind]: [
+    { pitches: [38, 52, 34, 46], vowels: [180, 1400, 300, 900], seconds: 1.9, volume: 1.3, rasp: 0.9 },
+    { pitches: [33, 41, 47, 30], vowels: [220, 800, 1700, 260], seconds: 2.3, volume: 1.3, rasp: 0.9 },
+  ],
   [Cry.gasp]: [
     { pitches: [110, 74, 46], vowels: [640, 380, 220], seconds: 0.7, volume: 0.55, rasp: 0.5 },
     { pitches: [86, 60, 40], vowels: [520, 330, 200], seconds: 0.85, volume: 0.55, rasp: 0.6 },
@@ -53,4 +79,10 @@ export const CALLS: Readonly<Record<ZombieKind, Cry>> = {
   [ZombieKind.shambler]: Cry.groan,
   [ZombieKind.jogger]: Cry.groan,
   [ZombieKind.sprinter]: Cry.shriek,
+  [ZombieKind.drowned]: Cry.gurgle,
+  [ZombieKind.howler]: Cry.groan,
+  [ZombieKind.leaper]: Cry.hiss,
+  [ZombieKind.doorman]: Cry.groan,
+  [ZombieKind.ox]: Cry.bellow,
+  [ZombieKind.oldIron]: Cry.grind,
 };

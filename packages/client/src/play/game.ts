@@ -508,7 +508,9 @@ export class Game {
       return null;
     }
     const falls = this.#match.takeFalls(now);
-    for (const burst of this.#night.advance({ zombies: this.#shown.zombies, falls }, seconds, this.#hearing())) {
+    const pools = (this.#match.night?.pools ?? []).map(({ place }) => place);
+    const news = { zombies: this.#shown.zombies, falls, pools };
+    for (const burst of this.#night.advance(news, seconds, this.#hearing())) {
       this.#view.burst(burst);
     }
     return this.#night.shown(eyes, {

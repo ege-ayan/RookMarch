@@ -1,9 +1,16 @@
+import { HEAVIES, isSpecial, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+
 /** What one of the dead is worth, for someone alone and in a group. */
-const POT = { alone: 40, together: 45 } as const;
+const POT = { common: { alone: 40, together: 45 }, special: { alone: 100, together: 120 } } as const;
+/** What everybody gets for a heavy one, whoever has done the most. */
+const HEAVY_POINTS: Readonly<Record<(typeof HEAVIES)[number], number>> = {
+  [ZombieKind.ox]: 400,
+  [ZombieKind.oldIron]: 1500,
+};
 /** On top for whoever has hit the head. */
 const HEADSHOT_POINTS = 20;
 
-type Kill = { killerId: number; isHeadshot: boolean };
+type Kill = { kind: ZombieKind; killerId: number; isHeadshot: boolean };
 
 /** Remembers who has hurt which of the dead, and shares out what is paid for them. */
 export class Bounties {
@@ -22,13 +29,18 @@ export class Bounties {
    */
   payFor(
     zombieId: number,
-    { killerId, isHeadshot }: Kill,
+    { kind, killerId, isHeadshot }: Kill,
     living: readonly number[],
     people: number,
   ): Map<number, number> {
-    const half = (people > 1 ? POT.together : POT.alone) / 2;
     const shares = this.#damage.get(zombieId) ?? new Map<number, number>();
     this.#damage.delete(zombieId);
+    const heavy = HEAVIES.find((one) => one === kind);
+    if (heavy !== undefined) {
+      return new Map(living.map((id) => [id, HEAVY_POINTS[heavy]]));
+    }
+    const pot = isSpecial(kind) ? POT.special : POT.common;
+    const half = (people > 1 ? pot.together : pot.alone) / 2;
     const total = Array.from(shares.values()).reduce((sum, damage) => sum + damage, 0);
     const points = new Map(living.map((id) => [id, half / living.length]));
     const add = (id: number, more: number): void => {

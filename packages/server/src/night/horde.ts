@@ -1,14 +1,17 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
+import { isHeavy, isSpecial, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Random } from "../bots/aim.ts";
 import { Flow } from "./flow.ts";
 import { type HordeGrid, NOWHERE } from "./horde-grid.ts";
-import { ACTION_TICKS, begin, risen, speedOf, type Zombie } from "./zombie.ts";
+import { type Deed, DeedKind, type Surroundings } from "./tricks/trick.ts";
+import { playTrick } from "./tricks/tricks.ts";
+import { ACTION_TICKS, begin, risen, sizeOf, speedOf, type Zombie } from "./zombie.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -47,6 +50,11 @@ const STUCK_METRES = 0.8;
 const LEGS_SHARE = 0.4;
 /** What takes this share of its health at once makes it stagger. */
 const STAGGER_SHARE = 0.35;
+/** Bullets do only so much to plates of iron, and nothing less than this to an ox that charges. */
+const PLATE_SHARE = 0.35;
+const STOPPING_DAMAGE = 250;
+/** How long it takes one until it tries again what was spoiled. */
+const SHAKEN_TICKS = TICKS_PER_SECOND * 4;
 /** A bullet with this much force goes through a helmet. */
 const PIERCING_DAMAGE = 180;
 /** Radians. */
@@ -57,6 +65,9 @@ export type Prey = { id: number; feet: Position };
 
 /** One of them has struck somebody. */
 export type Blow = { zombie: Zombie; preyId: number };
+
+/** What has happened in a tick. Those who are stuck come no further. */
+export type HordeStep = { blows: Blow[]; deeds: Deed[]; stuck: Zombie[] };
 
 export type Strike = { part: BodyPart | null; damage: number };
 export type StrikeResult = { isKill: boolean; isBlocked: boolean };
@@ -95,11 +106,29 @@ export class Horde {
     return this.#flow.distanceOf(node);
   }
 
-  raise(body: Pick<Zombie, "kind" | "feet" | "yaw" | "hasHelmet">, commonHealth: number): void {
+  /** `left` is the health of one that has been up before. */
+  raise(body: Pick<Zombie, "kind" | "feet" | "yaw" | "hasHelmet">, commonHealth: number, left?: number): void {
     do {
       this.#lastId = (this.#lastId + 1) % 0x1_00;
     } while (this.#zombies.has(this.#lastId));
-    this.#zombies.set(this.#lastId, risen(this.#lastId, body, commonHealth, this.#random()));
+    const zombie = risen(this.#lastId, body, commonHealth, this.#random());
+    zombie.health = left ?? zombie.health;
+    this.#zombies.set(zombie.id, zombie);
+  }
+
+  /** A siren makes all of them faster for a while that are near. */
+  excite(place: Position, metres: number, ticks: number): void {
+    for (const zombie of this.#zombies.values()) {
+      if (distance(zombie.feet, place) < metres) {
+        zombie.frenzyTicks = ticks;
+      }
+    }
+  }
+
+  /** Those whom one of the dead holds down. */
+  get pinned(): ReadonlySet<number> {
+    const holding = Array.from(this.#zombies.values()).filter(({ action }) => action === ZombieAction.pin);
+    return new Set(holding.flatMap(({ preyId }) => preyId ?? []));
   }
 
   remove(id: number): void {
@@ -116,8 +145,8 @@ export class Horde {
     this.#flow.advance(Number.POSITIVE_INFINITY);
   }
 
-  /** Moves all of them by a tick. Returns the blows that land, and who is stuck. */
-  step(prey: readonly Prey[]): { blows: Blow[]; stuck: Zombie[] } {
+  /** Moves all of them by a tick. */
+  step(prey: readonly Prey[]): HordeStep {
     this.#tick += 1;
     if (this.#flow.isIdle && this.#tick % FLOW.everyTicks === 0) {
       this.#flow.begin(this.#goalsAt(prey));
@@ -125,18 +154,38 @@ export class Horde {
     if (!this.#flow.isIdle) {
       this.#flow.advance(FLOW.nodesPerTick);
     }
-    const blows: Blow[] = [];
+    const [blows, deeds]: [Blow[], Deed[]] = [[], []];
     for (const zombie of this.#zombies.values()) {
-      blows.push(...this.#live(zombie, prey));
+      const nearest = nearestTo(zombie.feet, prey);
+      const turn = playTrick(zombie, this.#surroundingsOf(zombie, nearest, prey));
+      deeds.push(...turn.deeds);
+      zombie.actionTicks += 1;
+      zombie.cooldown = Math.max(0, zombie.cooldown - 1);
+      zombie.frenzyTicks = Math.max(0, zombie.frenzyTicks - 1);
+      if (!turn.isBusy) {
+        blows.push(...this.#live(zombie, nearest, prey));
+      }
+    }
+    for (const { kind, zombie } of deeds) {
+      if (kind === DeedKind.burst) {
+        this.#zombies.delete(zombie.id);
+      }
     }
     this.#spread();
     this.#keepOff(prey);
-    return { blows, stuck: Array.from(this.#zombies.values()).filter(({ stuckTicks }) => stuckTicks > STUCK_TICKS) };
+    return {
+      blows,
+      deeds,
+      stuck: Array.from(this.#zombies.values()).filter(({ stuckTicks }) => stuckTicks > STUCK_TICKS),
+    };
   }
 
   /** Lets one of them be hit. */
   strike(zombie: Zombie, { part, damage }: Strike): StrikeResult {
-    if (part === BodyPart.head && zombie.hasHelmet) {
+    if (zombie.armour > 0 && (part === BodyPart.shield || part === null)) {
+      return this.#strikeArmour(zombie, { part, damage });
+    }
+    if (part === BodyPart.head && zombie.hasHelmet && zombie.armour === 0) {
       zombie.hasHelmet = false;
       if (damage < PIERCING_DAMAGE) {
         begin(zombie, ZombieAction.stagger);
@@ -149,13 +198,75 @@ export class Horde {
       return { isKill: true, isBlocked: false };
     }
     zombie.legDamage += part === BodyPart.leg ? damage : 0;
-    if (zombie.legDamage > zombie.fullHealth * LEGS_SHARE) {
+    if (zombie.legDamage > zombie.fullHealth * LEGS_SHARE && !isHeavy(zombie.kind)) {
       zombie.hasLegs = false;
     }
-    if (damage > zombie.fullHealth * STAGGER_SHARE && zombie.action !== ZombieAction.rise) {
-      begin(zombie, ZombieAction.stagger);
-    }
+    this.#shake(zombie, damage);
     return { isKill: false, isBlocked: false };
+  }
+
+  /** A door or plates take it, until they fall off. */
+  #strikeArmour(zombie: Zombie, { part, damage }: Strike): StrikeResult {
+    const isIron = zombie.kind === ZombieKind.oldIron;
+    zombie.armour -= isIron && part !== null ? damage * PLATE_SHARE : damage;
+    if (zombie.armour <= 0) {
+      zombie.armour = 0;
+      zombie.hasHelmet = false;
+      begin(zombie, isIron ? ZombieAction.stunned : ZombieAction.stagger);
+    }
+    return { isKill: false, isBlocked: true };
+  }
+
+  /** Lets a hit throw it off what it is about to do. */
+  #shake(zombie: Zombie, damage: number): void {
+    const { kind, action, fullHealth } = zombie;
+    if (isHeavy(kind)) {
+      if (damage > STOPPING_DAMAGE && action === ZombieAction.charge) {
+        begin(zombie, ZombieAction.stunned);
+      }
+      return;
+    }
+    // Any hit helps whoever lies under it, and an unlucky one spoils a jump or the siren.
+    const share = isSpecial(kind) ? STAGGER_SHARE / 2 : STAGGER_SHARE;
+    const isShaken = action === ZombieAction.pin || (damage > fullHealth * share && action !== ZombieAction.rise);
+    if (isShaken) {
+      begin(zombie, ZombieAction.stagger);
+      zombie.cooldown = Math.max(zombie.cooldown, SHAKEN_TICKS);
+    }
+  }
+
+  #surroundingsOf(zombie: Zombie, nearest: Prey | null, prey: readonly Prey[]): Surroundings {
+    const height = (metres: number): number => metres * sizeOf(zombie);
+    const isClear = (from: Position, to: Position): boolean => firstBlock(this.#world, from, to) === null;
+    return {
+      prey,
+      nearest: nearest === null ? null : { prey: nearest, metres: flatDistance(zombie.feet, nearest.feet) },
+      sees: ({ feet }) => isClear(raised(zombie.feet, height(1.5)), raised(feet, 1.2)),
+      isSolidAt: ([x, y, z]) => {
+        return this.#world.isSolidAt(
+          Math.floor(x / BLOCK_METRES),
+          Math.floor(y / BLOCK_METRES),
+          Math.floor(z / BLOCK_METRES),
+        );
+      },
+      groundUnder: (place) => {
+        const node = this.#grid.nodeAt(place);
+        return node === NOWHERE ? null : this.#grid.heightOf(node);
+      },
+      isClear: (from, to) => isClear(raised(from, 0.9), raised(to, 0.9)),
+      face: (goal) => {
+        this.#face(zombie, goal);
+      },
+      shift: (byX, byZ) => {
+        const node = this.#grid.nodeAt(zombie.feet);
+        if (node !== NOWHERE) {
+          this.#shift(zombie, node, byX, byZ);
+        }
+      },
+      settle: () => {
+        this.#settle(zombie);
+      },
+    };
   }
 
   #goalsAt(prey: readonly Prey[]): { node: number; handicap: number }[] {
@@ -168,9 +279,7 @@ export class Horde {
     });
   }
 
-  #live(zombie: Zombie, prey: readonly Prey[]): Blow[] {
-    zombie.actionTicks += 1;
-    const nearest = nearestTo(zombie.feet, prey);
+  #live(zombie: Zombie, nearest: Prey | null, prey: readonly Prey[]): Blow[] {
     switch (zombie.action) {
       case ZombieAction.rise:
         this.#endAfter(zombie, ACTION_TICKS.rise);
@@ -189,6 +298,15 @@ export class Horde {
         } else {
           this.#walk(zombie, nearest);
         }
+        return [];
+      case ZombieAction.howl:
+      case ZombieAction.swell:
+      case ZombieAction.leap:
+      case ZombieAction.pin:
+      case ZombieAction.stamp:
+      case ZombieAction.charge:
+      case ZombieAction.stunned:
+      case ZombieAction.aim:
         return [];
     }
   }
@@ -221,11 +339,12 @@ export class Horde {
     return others.length < MOST_ATTACKERS;
   }
 
-  #isInReach({ feet, hasLegs }: Zombie, victim: Prey, metres: number): boolean {
+  #isInReach(zombie: Zombie, victim: Prey, metres: number): boolean {
+    const { feet, hasLegs } = zombie;
     const [away, above] = [flatDistance(feet, victim.feet), Math.abs(feet[1] - victim.feet[1])];
     const chest = hasLegs ? 1.1 : 0.4;
     return (
-      away < metres &&
+      away < metres * sizeOf(zombie) &&
       above < SWIPE.height &&
       firstBlock(this.#world, raised(feet, chest), raised(victim.feet, 0.9)) === null
     );
@@ -369,10 +488,11 @@ export class Horde {
       for (const zombie of this.#zombies.values()) {
         const [wayX, wayZ] = [zombie.feet[0] - feet[0], zombie.feet[2] - feet[2]];
         const metres = Math.hypot(wayX, wayZ);
-        const isInTheWay = metres > 0.01 && metres < FACE_METRES && Math.abs(zombie.feet[1] - feet[1]) < 1.5;
+        const room = FACE_METRES * sizeOf(zombie);
+        const isInTheWay = metres > 0.01 && metres < room && Math.abs(zombie.feet[1] - feet[1]) < 1.5;
         const node = isInTheWay ? this.#grid.nodeAt(zombie.feet) : NOWHERE;
-        if (node !== NOWHERE && zombie.action !== ZombieAction.climb) {
-          const push = (FACE_METRES - metres) * 0.3;
+        if (node !== NOWHERE && zombie.action !== ZombieAction.climb && zombie.action !== ZombieAction.pin) {
+          const push = (room - metres) * 0.3;
           this.#shift(zombie, node, (wayX / metres) * push, (wayZ / metres) * push);
         }
       }

@@ -14,7 +14,14 @@ export const HEADGEAR: readonly Headgear[] = Object.values(Headgear);
 
 /** The rigid parts that every one of them has, and that can come off. */
 /** The parts that do not look alike on all of them. */
-export const VariedPart = { torso: "torso", helmet: "helmet", eyes: "eyes" } as const;
+export const VariedPart = {
+  torso: "torso",
+  helmet: "helmet",
+  eyes: "eyes",
+  hips: "hips",
+  rightArm: "rightArm",
+  arm: "arm",
+} as const;
 
 export type ZombiePart = "head" | "jaw" | "eyes" | "arm" | "thigh" | "shin" | "stump";
 

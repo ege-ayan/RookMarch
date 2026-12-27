@@ -27,6 +27,8 @@ const Flag = {
   down: 64,
   rationed: 128,
 } as const;
+/** Beside the ticks for which a soldier is slow, which never reach it. */
+const PINNED = 0x80;
 const ON_FOOT = 0xff;
 /** Stands for a weapon that can always be loaded again. */
 const ENDLESS = 0xff;
@@ -99,7 +101,10 @@ function readRide(reader: ByteReader): Ride | null {
   }
 }
 
-function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, slowTicks, rations }: Soldier): void {
+function writeSoldier(
+  writer: ByteWriter,
+  { body, arms, isAlive, isDown, isPinned, slowTicks, rations }: Soldier,
+): void {
   writeExact(writer, body.feet);
   writeExact(writer, body.velocity);
   writer
@@ -113,7 +118,7 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, slowTic
         (isDown ? Flag.down : 0) |
         (arms.isRationed ? Flag.rationed : 0),
     )
-    .uint8(slowTicks)
+    .uint8(slowTicks | (isPinned ? PINNED : 0))
     .uint8(rations)
     .uint8(arms.outfit.team)
     .uint8(arms.outfit.kit)
@@ -132,8 +137,10 @@ function readSoldier(reader: ByteReader): Soldier {
   const [feet, velocity] = [readExact(reader), readExact(reader)];
   const flags = reader.uint8();
   const isSet = (flag: number): boolean => (flags & flag) !== 0;
+  const slowness = reader.uint8();
   return {
-    slowTicks: reader.uint8(),
+    slowTicks: slowness & ~PINNED,
+    isPinned: (slowness & PINNED) !== 0,
     rations: reader.uint8(),
     body: {
       feet,

@@ -240,6 +240,18 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, slowTicks: SLOW_TICKS };
   }
 
+  /** One of the dead lies on them, or lets go of them. */
+  pin(isPinned: boolean): void {
+    if (this.#soldier.isPinned !== isPinned) {
+      this.#soldier = { ...this.#soldier, isPinned };
+    }
+  }
+
+  /** Something throws them through the air, in metres per second. */
+  shove(velocity: Position): void {
+    this.#soldier = { ...this.#soldier, body: { ...this.#soldier.body, velocity, isGrounded: false } };
+  }
+
   /** They are nearly dead, and can only crawl and fire this pistol. */
   goDown(pistol: HandWeapon): void {
     const { arms } = this.#soldier;
@@ -248,6 +260,7 @@ export class Fighter {
     this.#soldier = {
       ...this.#soldier,
       isDown: true,
+      isPinned: false,
       arms: {
         ...arms,
         weapons: { first: pistol, second: null },
@@ -297,7 +310,7 @@ export class Fighter {
     }
     this.#respawnTicks = RESPAWN_TICKS;
     this.#putAway = null;
-    this.#soldier = { ...this.#soldier, isAlive: false, isDown: false };
+    this.#soldier = { ...this.#soldier, isAlive: false, isDown: false, isPinned: false };
     return true;
   }
 

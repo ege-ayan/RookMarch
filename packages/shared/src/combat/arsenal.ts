@@ -1,3 +1,4 @@
+import { BILE, HORNS, IRON_GUN } from "./dead-arms.ts";
 import type { Firearm } from "./firearm.ts";
 import {
   BAR,
@@ -89,6 +90,12 @@ export const Weapon = {
   mosinScoped: 37,
   tozB: 38,
   tokarev: 39,
+  /** With which the largest of the dead go through walls. */
+  horns: 40,
+  /** What a drowned one bursts with. */
+  bile: 41,
+  /** The gun that Old Iron carries. */
+  ironGun: 42,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -167,4 +174,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.mosinScoped]: MOSIN_SCOPED,
   [Weapon.tozB]: TOZ_B,
   [Weapon.tokarev]: TOKAREV,
+  [Weapon.horns]: HORNS,
+  [Weapon.bile]: BILE,
+  [Weapon.ironGun]: IRON_GUN,
 };

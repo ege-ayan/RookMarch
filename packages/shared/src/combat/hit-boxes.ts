@@ -1,7 +1,17 @@
 import type { Position } from "../movement/collision.ts";
 import { entryInto, type HitBox } from "./boxes.ts";
 
-export const BodyPart = { head: 0, chest: 1, stomach: 2, arm: 3, leg: 4 } as const;
+export const BodyPart = {
+  head: 0,
+  chest: 1,
+  stomach: 2,
+  arm: 3,
+  leg: 4,
+  /** Something held or worn in front of the body, which takes the hit. */
+  shield: 5,
+  /** Where some of the dead can hardly bear a hit. */
+  sore: 6,
+} as const;
 export type BodyPart = (typeof BodyPart)[keyof typeof BodyPart];
 
 /** What a hit there does, as a share of the weapon's damage. */
@@ -11,16 +21,26 @@ export const DAMAGE_SHARE: Readonly<Record<BodyPart, number>> = {
   [BodyPart.stomach]: 0.9,
   [BodyPart.arm]: 0.75,
   [BodyPart.leg]: 0.75,
+  [BodyPart.shield]: 1,
+  [BodyPart.sore]: 3,
 };
 
 /** Someone who can be hit. */
-export type Target = { feet: Position; yaw: number; isCrouched: boolean };
+export type Target = {
+  feet: Position;
+  yaw: number;
+  isCrouched: boolean;
+  /** How large they are next to a soldier, 1 by default. */
+  size?: number;
+  /** What there is to hit besides the body of a soldier. */
+  extras?: readonly PartBox[];
+};
 
 /** `share` is how much of the line lies before the hit, from 0 to 1. */
 export type BodyHit = { part: BodyPart; share: number };
 
 /** Metres from the feet of someone who looks along -z. */
-type PartBox = HitBox & { part: BodyPart };
+export type PartBox = HitBox & { part: BodyPart };
 
 const STANDING_BOXES: readonly PartBox[] = [
   { part: BodyPart.head, from: [-0.16, 1.42, -0.18], to: [0.16, 1.82, 0.16] },
@@ -42,10 +62,10 @@ const CROUCHED_BOXES: readonly PartBox[] = [
 
 /** The first part of a body on the straight line between two places, or null. */
 export function firstBodyPart(target: Target, from: Position, to: Position): BodyHit | null {
-  const start = seenFrom(target, from);
-  const end = seenFrom(target, to);
+  const { size = 1, extras = [], isCrouched } = target;
+  const [start, end] = [seenFrom(target, from, size), seenFrom(target, to, size)];
   let first: BodyHit | null = null;
-  for (const { part, ...box } of target.isCrouched ? CROUCHED_BOXES : STANDING_BOXES) {
+  for (const { part, ...box } of [...(isCrouched ? CROUCHED_BOXES : STANDING_BOXES), ...extras]) {
     const entry = entryInto(box, start, end);
     if (entry !== null && (first === null || entry.share < first.share)) {
       first = { part, share: entry.share };
@@ -54,9 +74,9 @@ export function firstBodyPart(target: Target, from: Position, to: Position): Bod
   return first;
 }
 
-/** A place as measured from the target's feet, turned so that the target looks along -z. */
-function seenFrom({ feet, yaw }: Target, [x, y, z]: Position): Position {
+/** A place as measured from the target's feet, turned and shrunk so that it is a soldier who looks along -z. */
+function seenFrom({ feet, yaw }: Target, [x, y, z]: Position, size: number): Position {
   const [awayX, awayZ] = [x - feet[0], z - feet[2]];
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  return [awayX * cos - awayZ * sin, y - feet[1], awayX * sin + awayZ * cos];
+  return [(awayX * cos - awayZ * sin) / size, (y - feet[1]) / size, (awayX * sin + awayZ * cos) / size];
 }

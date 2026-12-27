@@ -1,3 +1,5 @@
+import { SPECIALS, ZombieKind } from "./zombie-kinds.ts";
+
 /** The night is won once this wave is over. Whoever stays on leaves it to luck. */
 export const DAWN_WAVE = 10;
 
@@ -25,6 +27,34 @@ export function waveSize(wave: number, players: number): number {
 /** How many of them are up at the same time. */
 export function mostAtOnce(wave: number, players: number): number {
   return Math.min(ofGroup(MOST_AT_ONCE, players), Math.round((10 + 2.5 * wave) * (0.7 + 0.3 * players)));
+}
+
+/** From which wave on each kind comes that is not ordinary. Every wave brings something new. */
+const FIRST_WAVES: readonly (readonly [kind: ZombieKind, wave: number])[] = [
+  [ZombieKind.drowned, 4],
+  [ZombieKind.howler, 5],
+  [ZombieKind.leaper, 6],
+  [ZombieKind.doorman, 8],
+];
+
+/** The kinds of special dead that may come in a wave, the newest first. */
+export function specialKinds(wave: number): ZombieKind[] {
+  return FIRST_WAVES.filter(([kind, first]) => first <= wave && SPECIALS.some((one) => one === kind))
+    .map(([kind]) => kind)
+    .toReversed();
+}
+
+/** How many of those come in a wave. */
+export function specialCount(wave: number, players: number): number {
+  return specialKinds(wave).length === 0 ? 0 : Math.max(1, Math.round(((wave - 2) / 3) * playerFactor(players)));
+}
+
+/** The one that a wave is remembered for, if any. */
+export function heavyOf(wave: number): ZombieKind | null {
+  if (wave % DAWN_WAVE === 0) {
+    return ZombieKind.oldIron;
+  }
+  return wave % DAWN_WAVE === 7 ? ZombieKind.ox : null;
 }
 
 /** What an ordinary one can take. How many people there are makes no difference to that. */

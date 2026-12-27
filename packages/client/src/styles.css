@@ -226,6 +226,13 @@ kbd {
   text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
 }
 
+/* Whoever is held down sees little else. */
+.pinned {
+  inset: auto 0 22vh;
+  font-size: 2rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
 /* Where the gun of a tank points while its turret still turns, or the nose of an aircraft. */
 .gun-mark {
   position: fixed;
@@ -447,6 +454,62 @@ kbd {
 
 .night-bar output {
   color: var(--faded);
+}
+
+/* The largest of the dead, under the wave. */
+.heavy {
+  position: fixed;
+  inset: 5.4rem 0 auto;
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.heavy strong {
+  color: var(--signal);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.heavy meter {
+  width: min(28rem, 60vw);
+  height: 0.8rem;
+  appearance: none;
+  background: rgb(28 31 22 / 0.8);
+  border: 0;
+}
+
+.heavy meter::-webkit-meter-bar {
+  height: 0.8rem;
+  background: rgb(28 31 22 / 0.8);
+  border: 0;
+  border-radius: 0;
+}
+
+.heavy meter::-webkit-meter-optimum-value {
+  background: var(--signal);
+  border-radius: 0;
+}
+
+.heavy meter::-moz-meter-bar {
+  background: var(--signal);
+}
+
+.heavy p {
+  margin: 0;
+  color: var(--faded);
+  animation: fade 1.5s 7s ease-in forwards;
+}
+
+/* In front of the eyes of someone who wades through what a drowned one has left. */
+.bile {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, rgb(96 150 40 / 0.18) 20%, rgb(70 120 24 / 0.72));
+  pointer-events: none;
 }
 
 /* Appears as a wave begins or ends, and is gone after a moment. */

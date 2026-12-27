@@ -26,8 +26,9 @@ export type FallNews = { tick: number; zombieId: number; means: FallMeans; yaw: 
 
 export const ZOMBIE_POSE_BYTES = 10;
 export const FALL_BYTES = 7;
-export const SURVIVOR_BYTES = 13;
-export const NIGHT_STATE_BYTES = 9;
+const SURVIVOR_BYTES = 13;
+const POOL_BYTES = 10;
+const NIGHT_STATE_BYTES = 12;
 
 /** Kind and action share a byte, and so do the flags. */
 const ACTION_SHIFT = 4;
@@ -39,6 +40,8 @@ const TURN = Math.PI * 2;
 const YAW_STEPS = 0x1_00;
 const REVIVAL_STEPS = 0xff;
 const MOST_COUNTED = 0xff;
+const SHARE_STEPS = 0xff;
+const NO_HEAVY = 0xff;
 
 export function writeZombiePose(writer: ByteWriter, pose: ZombiePose): void {
   writer.uint8(pose.id).uint8(pose.kind | (pose.action << ACTION_SHIFT));
@@ -76,7 +79,13 @@ export function readFall(reader: ByteReader): FallNews {
   };
 }
 
-export function writeNightState(writer: ByteWriter, { phase, wave, endsAt, left, survivors }: NightState): void {
+/** The bytes of a night with so many people and pools. */
+export function nightStateBytes({ survivors, pools }: Pick<NightState, "survivors" | "pools">): number {
+  return NIGHT_STATE_BYTES + survivors.length * SURVIVOR_BYTES + pools.length * POOL_BYTES;
+}
+
+export function writeNightState(writer: ByteWriter, state: NightState): void {
+  const { phase, wave, endsAt, left, survivors, heavy, pools } = state;
   writer.uint8(phase).uint8(wave).uint32(endsAt).uint16(left).uint8(survivors.length);
   for (const { playerId, points, fate, until, revival, hasHope, tuning, saltsBought } of survivors) {
     writer
@@ -88,6 +97,12 @@ export function writeNightState(writer: ByteWriter, { phase, wave, endsAt, left,
       .uint8(tuning * 2 + (hasHope ? 1 : 0))
       .uint8(Math.min(MOST_COUNTED, saltsBought));
   }
+  writer.uint8(heavy?.kind ?? NO_HEAVY).uint8(Math.ceil((heavy?.share ?? 0) * SHARE_STEPS));
+  writer.uint8(pools.length);
+  for (const { place, until } of pools) {
+    writePlace(writer, place);
+    writer.uint32(until);
+  }
 }
 
 export function readNightState(reader: ByteReader): NightState {
@@ -97,7 +112,14 @@ export function readNightState(reader: ByteReader): NightState {
     endsAt: reader.uint32(),
     left: reader.uint16(),
     survivors: Array.from({ length: reader.uint8() }, () => readSurvivor(reader)),
+    heavy: readHeavy(reader),
+    pools: Array.from({ length: reader.uint8() }, () => ({ place: readPlace(reader), until: reader.uint32() })),
   };
+}
+
+function readHeavy(reader: ByteReader): NightState["heavy"] {
+  const [kind, steps] = [reader.uint8(), reader.uint8()];
+  return kind === NO_HEAVY ? null : { kind: memberAt(ZOMBIE_KINDS, kind), share: steps / SHARE_STEPS };
 }
 
 function readSurvivor(reader: ByteReader): Survivor {

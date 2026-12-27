@@ -6,6 +6,7 @@ import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state
 import { hasRation, Ration } from "@rookmarch/shared/night/rations";
 import { OFFERS, storeInReach, tunedForce } from "@rookmarch/shared/night/stores";
 import { blowDamage, commonHealth, DAWN_WAVE } from "@rookmarch/shared/night/waves";
+import { extrasOf, isHeavy, ZOMBIE_TRAITS, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { type HitNews, HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
@@ -21,8 +22,10 @@ import { Bounties } from "./bounties.ts";
 import { Director } from "./director.ts";
 import { type Blow, Horde, type Prey } from "./horde.ts";
 import { HordeGrid } from "./horde-grid.ts";
+import { Mischief } from "./mischief.ts";
 import { Hope, Person } from "./person.ts";
-import type { Zombie } from "./zombie.ts";
+import { DeedKind } from "./tricks/trick.ts";
+import { sizeOf, type Zombie } from "./zombie.ts";
 
 const REST_TICKS = { first: TICKS_PER_SECOND * 12, between: TICKS_PER_SECOND * 25 } as const;
 /** Those who are dead wait for the end of the wave, which nobody knows. */
@@ -55,6 +58,7 @@ export class Night implements Foes {
   #grid: HordeGrid;
   #horde: Horde;
   #director: Director;
+  #mischief: Mischief;
   #bounties = new Bounties();
   readonly #people = new Map<number, Person>();
   #phase: NightPhase = NightPhase.rest;
@@ -71,6 +75,7 @@ export class Night implements Foes {
     this.#grid = new HordeGrid(battle.stage.world, plan.area);
     this.#horde = new Horde(battle.stage.world, this.#grid, random);
     this.#director = new Director(battle.stage.world, this.#grid, this.#horde, random);
+    this.#mischief = new Mischief(battle, this.#horde);
     this.#endsAt = battle.tick + REST_TICKS.first;
     battle.invite(this);
   }
@@ -83,8 +88,15 @@ export class Night implements Foes {
       endsAt: this.#endsAt,
       left: this.#phase === NightPhase.wave ? this.#director.left : 0,
       survivors: this.#battle.fighters.map((fighter) => this.#personOf(fighter.id).asTold(fighter, HELP.ticks)),
+      heavy: this.#heavy,
+      pools: this.#mischief.pools,
     };
     return this.#state;
+  }
+
+  get #heavy(): NightState["heavy"] {
+    const heavy = Array.from(this.#horde.zombies).find(({ kind }) => isHeavy(kind));
+    return heavy === undefined ? null : { kind: heavy.kind, share: heavy.health / heavy.fullHealth };
   }
 
   get poses(): ZombiePose[] {
@@ -94,8 +106,10 @@ export class Night implements Foes {
   }
 
   get targets(): Combatant[] {
-    return Array.from(this.#horde.zombies, ({ id, feet, yaw, hasLegs }) => {
-      return { id: FIRST_FOE_ID + id, team: null, feet, yaw, isCrouched: !hasLegs, isSheltered: false };
+    return Array.from(this.#horde.zombies, (zombie) => {
+      const { id, kind, feet, yaw, hasLegs, hasHelmet } = zombie;
+      const shape = { isCrouched: !hasLegs, size: sizeOf(zombie), extras: extrasOf(kind, hasHelmet) };
+      return { id: FIRST_FOE_ID + id, team: null, feet, yaw, isSheltered: false, ...shape };
     });
   }
 
@@ -104,6 +118,7 @@ export class Night implements Foes {
     this.#grid = new HordeGrid(this.#battle.stage.world, this.#plan.area);
     this.#horde = new Horde(this.#battle.stage.world, this.#grid, this.#random);
     this.#director = new Director(this.#battle.stage.world, this.#grid, this.#horde, this.#random);
+    this.#mischief = new Mischief(this.#battle, this.#horde);
     this.#people.clear();
     this.#bounties = new Bounties();
     this.#wave = 1;
@@ -137,19 +152,28 @@ export class Night implements Foes {
     const force = damage * tunedForce(this.#people.get(shooter.id)?.tuning ?? 0);
     const { health } = zombie;
     const { isKill, isBlocked } = this.#horde.strike(zombie, { part, damage: force });
-    this.#bounties.hurt(zombie.id, shooter.id, isBlocked ? 0 : Math.min(health, force));
+    if (shooter.id < FIRST_FOE_ID) {
+      this.#bounties.hurt(zombie.id, shooter.id, isBlocked ? 0 : Math.min(health, force));
+    }
     if (isKill) {
       const yaw = Math.atan2(from[0] - zombie.feet[0], from[2] - zombie.feet[2]);
       this.#events.fell({ tick: this.#battle.tick, zombieId: zombie.id, means: fallMeansOf(means), yaw });
       this.#reward(zombie, shooter.id, means === KillMeans.headshot);
+      if (zombie.kind === ZombieKind.drowned) {
+        this.#mischief.spill(zombie, shooter);
+      }
     }
-    return { part: part === BodyPart.head ? HitPart.head : HitPart.body, isKill };
+    if (isHeavy(zombie.kind)) {
+      this.#state = null;
+    }
+    return { part: isBlocked && zombie.hasHelmet ? HitPart.armour : hitPartOf(part), isKill };
   }
 
   #reward(zombie: Zombie, killerId: number, isHeadshot: boolean): void {
     const { fighters } = this.#battle;
     const living = fighters.filter(({ isAlive }) => isAlive).map(({ id }) => id);
-    for (const [id, points] of this.#bounties.payFor(zombie.id, { killerId, isHeadshot }, living, fighters.length)) {
+    const kill = { kind: zombie.kind, killerId, isHeadshot };
+    for (const [id, points] of this.#bounties.payFor(zombie.id, kill, living, fighters.length)) {
       this.#personOf(id).points += points;
     }
     const killer = fighters.find(({ id }) => id === killerId);
@@ -185,6 +209,9 @@ export class Night implements Foes {
     }
     const prey = fighters.filter(({ isAlive, isDown }) => isAlive && !isDown).map(preyOf);
     this.#attack(prey);
+    if (this.#mischief.step(fighters)) {
+      this.#state = null;
+    }
     this.#tend(fighters);
     for (const fighter of fighters) {
       this.#punishStraying(fighter);
@@ -222,16 +249,33 @@ export class Night implements Foes {
   }
 
   #attack(prey: readonly Prey[]): void {
-    const { blows, stuck } = this.#horde.step(prey);
+    const { blows, deeds, stuck } = this.#horde.step(prey);
     for (const blow of blows) {
       this.#land(blow);
     }
-    for (const { id, kind, yaw } of stuck) {
-      this.#horde.remove(id);
-      this.#director.recall(kind);
-      this.#bounties.forget(id);
-      this.#events.fell({ tick: this.#battle.tick, zombieId: id, means: FallMeans.gone, yaw });
+    for (const deed of deeds) {
+      if (deed.kind === DeedKind.summon) {
+        this.#director.summon();
+        this.#mischief.excite(deed.zombie);
+      } else {
+        this.#mischief.commit(deed);
+      }
+      if (deed.kind === DeedKind.burst) {
+        this.#lose(deed.zombie, FallMeans.blast);
+      }
     }
+    for (const zombie of stuck) {
+      this.#horde.remove(zombie.id);
+      this.#director.recall(zombie);
+      this.#lose(zombie, FallMeans.gone);
+    }
+  }
+
+  /** One of them comes to its end without anybody's help. */
+  #lose({ id, yaw }: Zombie, means: FallMeans): void {
+    this.#bounties.forget(id);
+    this.#events.fell({ tick: this.#battle.tick, zombieId: id, means, yaw });
+    this.#state = null;
   }
 
   #land({ zombie, preyId }: Blow): void {
@@ -239,7 +283,7 @@ export class Night implements Foes {
     if (victim === undefined) {
       return;
     }
-    const damage = blowDamage(this.#wave);
+    const damage = blowDamage(this.#wave) * ZOMBIE_TRAITS[zombie.kind].force;
     this.#director.frighten(preyId, damage);
     this.#battle.injure({
       shooter: { id: FIRST_FOE_ID + zombie.id, team: null, tankId: null },
@@ -330,6 +374,10 @@ function preyOf({ id, soldier }: Fighter): Prey {
 function metresBetween({ feet }: Pick<Zombie, "feet">, { soldier }: Fighter): number {
   const [x, y, z] = soldier.body.feet;
   return Math.hypot(feet[0] - x, feet[1] - y, feet[2] - z);
+}
+
+function hitPartOf(part: BodyPart | null): HitPart {
+  return part === BodyPart.head || part === BodyPart.sore ? HitPart.head : HitPart.body;
 }
 
 function fallMeansOf(means: KillMeans): FallMeans {

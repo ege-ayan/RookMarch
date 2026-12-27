@@ -43,6 +43,7 @@ import {
   type Hole,
   type Injury,
   Projectiles,
+  type Shooter,
   together,
 } from "./projectiles.ts";
 import { Scoreboard } from "./scoreboard.ts";
@@ -361,7 +362,7 @@ export class Battle {
   #end({ shooter, weapon, place: exact }: Burst): void {
     const { blast } = ARSENAL[weapon];
     const place = asSentPlace(exact);
-    const news = { tick: this.#tick, shooterId: shooter.id, weapon, place };
+    const news = { tick: this.#tick, shooterId: Math.min(shooter.id, DEAD_OF_THE_NIGHT), weapon, place };
     if (blast !== null) {
       const breach = shatter(this.#world, place, blast.power);
       this.#vehicles.settle();
@@ -471,7 +472,21 @@ export class Battle {
   }
 
   #explode({ id, team }: Fighter, weapon: Weapon, place: Position): void {
-    this.#settle(this.#projectiles.explode({ id, team, tankId: null }, weapon, place));
+    this.explodeFor({ id, team, tankId: null }, weapon, place);
+  }
+
+  /** Lets something burst there that is nobody's shot. */
+  explodeFor(shooter: Shooter, weapon: Weapon, place: Position): void {
+    this.#settle(this.#projectiles.explode(shooter, weapon, place));
+  }
+
+  /** One who is no fighter fires. */
+  fireFor(shooter: Shooter, bullet: Bullet): void {
+    const { weapon, position: from, velocity } = bullet;
+    const look = lookAlong(velocity);
+    const speed = Math.hypot(...velocity);
+    this.#events.fired({ tick: this.#tick, shooterId: DEAD_OF_THE_NIGHT, weapon, from, ...look, speed });
+    this.#settle(this.#projectiles.fire(shooter, bullet, this.#tick));
   }
 
   /**

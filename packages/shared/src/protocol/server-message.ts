@@ -28,11 +28,10 @@ import {
 import {
   FALL_BYTES,
   type FallNews,
-  NIGHT_STATE_BYTES,
+  nightStateBytes,
   readFall,
   readNightState,
   readZombiePose,
-  SURVIVOR_BYTES,
   writeFall,
   writeNightState,
   writeZombiePose,
@@ -349,7 +348,7 @@ export function encodeFall(news: FallNews): Uint8Array<ArrayBuffer> {
 }
 
 export function encodeNight(state: NightState): Uint8Array<ArrayBuffer> {
-  const size = 1 + NIGHT_STATE_BYTES + state.survivors.length * SURVIVOR_BYTES;
+  const size = 1 + nightStateBytes(state);
   const writer = new ByteWriter(size).uint8(ServerMessageType.night);
   writeNightState(writer, state);
   return writer.finish();

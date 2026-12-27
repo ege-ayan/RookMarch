@@ -1,6 +1,8 @@
-import { firstBodyPart } from "@rookmarch/shared/combat/hit-boxes";
+import { firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { extrasOf, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-kinds";
+import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { firstArmour } from "@rookmarch/shared/vehicles/armour";
 import type { Material } from "@rookmarch/shared/world/material";
@@ -37,7 +39,7 @@ function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, 
     .filter(({ isAlive, id }) => isAlive && id !== viewerId && planeOf(id, planes) === null)
     .map((pose) => ({ share: firstBodyPart(pose, from, to)?.share, surface: Surface.body }));
   const dead = zombies.map((zombie) => {
-    return { share: firstBodyPart({ ...zombie, isCrouched: !zombie.hasLegs }, from, to)?.share, surface: Surface.dead };
+    return { share: firstBodyPart(targetOf(zombie), from, to)?.share, surface: Surface.dead };
   });
   const hulls = tanks
     .filter(({ driverId, gunnerId }) => driverId !== viewerId && gunnerId !== viewerId)
@@ -48,6 +50,11 @@ function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, 
   return [...bodies, ...dead, ...hulls, ...airframes].flatMap(({ share, surface }) =>
     share === undefined ? [] : [{ share, surface }],
   );
+}
+
+function targetOf({ kind, feet, yaw, hasLegs, hasHelmet }: ZombiePose): Target {
+  const { size } = ZOMBIE_TRAITS[kind];
+  return { feet, yaw, isCrouched: !hasLegs, size, extras: extrasOf(kind, hasHelmet) };
 }
 
 function metAt({ share, surface }: Meeting, block: BlockHit | null, { from, to }: Way): Met {

@@ -46,6 +46,9 @@ const LEAST_BURST_SCALE = 0.7;
 /** What has no more power than this only strikes hard, and does not go up in smoke. */
 const HARD_HIT_POWER = 1;
 
+/** The dead use these. What they break or splash is all that is to be seen. */
+const QUIET: ReadonlySet<Weapon> = new Set([Weapon.horns, Weapon.bile]);
+
 /** The share of its health below which a vehicle smokes. */
 const SMOKING = { tank: 0.4, plane: 0.5 } as const;
 const PUFFS_PER_SECOND = 12;
@@ -225,6 +228,9 @@ export class Spectacle {
     if (impact.breach !== null) {
       this.#breach(impact.breach, impact.place, { sounds, ears });
     }
+    if (QUIET.has(impact.weapon)) {
+      return;
+    }
     if (blast !== null && blast.power > HARD_HIT_POWER) {
       for (const burst of explosionBursts(impact, Math.max(LEAST_BURST_SCALE, blast.power / SHELL_POWER))) {
         this.#view.burst(burst);
@@ -240,15 +246,19 @@ export class Spectacle {
       sounds?.airBurst(impact.place, distance(impact.place, ears));
       return;
     }
-    for (const burst of impact.surface === Surface.dead
-      ? woundBurst(impact.place, impact.normal)
-      : [impactBurst(impact)]) {
+    this.#nick(impact, sounds);
+  }
+
+  /** Shows where a bullet has hit. */
+  #nick(impact: Impact, sounds: Hearing["sounds"]): void {
+    const { surface, place, normal } = impact;
+    for (const burst of surface === Surface.dead ? woundBurst(place, normal) : [impactBurst(impact)]) {
       this.#view.burst(burst);
     }
-    if (impact.surface === Surface.armour) {
-      sounds?.ricochet(impact.place);
+    if (surface === Surface.armour) {
+      sounds?.ricochet(place);
     } else {
-      sounds?.impact(impact.place);
+      sounds?.impact(place);
     }
   }
 

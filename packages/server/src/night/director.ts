@@ -1,6 +1,14 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { mostAtOnce, paceShares, waveSize } from "@rookmarch/shared/night/waves";
-import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import {
+  heavyOf,
+  mostAtOnce,
+  paceShares,
+  playerFactor,
+  specialCount,
+  specialKinds,
+  waveSize,
+} from "@rookmarch/shared/night/waves";
+import { isHeavy, isSpecial, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -8,6 +16,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { Random } from "../bots/aim.ts";
 import type { Horde, Prey } from "./horde.ts";
 import { type HordeGrid, LEVELS, NOWHERE } from "./horde-grid.ts";
+import type { Zombie } from "./zombie.ts";
 
 /** How the pressure goes up and down in a wave. It changes when the dead come, and never how many. */
 const Mood = { buildUp: 0, peak: 1, fade: 2, rest: 3 } as const;
@@ -35,6 +44,11 @@ const NEAR = { kill: 5, farKill: 12, alone: 8 } as const;
 
 /** Where the dead come up: so many steps from the nearest person, and not in anyone's sight if that is near. */
 const RISING = { fromSteps: 18, toSteps: 75, fromMetres: 16, unseenWithin: 42, tries: 60 } as const;
+/** The first special one, and the others after it. The heavy one lets people get into the wave before it comes. */
+const GUEST_TICKS = { first: TICKS_PER_SECOND * 9, next: TICKS_PER_SECOND * 7 } as const;
+const HEAVY_TICKS = TICKS_PER_SECOND * 14;
+/** Some come at once when a siren calls. */
+const CALLED = { alone: 5, perPerson: 2 } as const;
 /** With fewer left than this they all run, so that nobody keeps the last one for later. */
 const LAST_ONES = 3;
 
@@ -51,6 +65,12 @@ export class Director {
   #moodTicks = 0;
   #nextPackIn = 0;
   #toCome: ZombieKind[] = [];
+  /** Those that are not ordinary, and how long until the next of them comes. */
+  #guests: ZombieKind[] = [];
+  #nextGuestIn = 0;
+  /** `health` is null for one that has not been up yet. */
+  #heavy: { kind: ZombieKind; health: number | null } | null = null;
+  #heavyIn = 0;
   #wave = 0;
   #people = 1;
 
@@ -66,13 +86,18 @@ export class Director {
 
   /** How many are still to be laid to rest. */
   get left(): number {
-    return this.#toCome.length + this.#horde.size;
+    return this.#toCome.length + this.#guests.length + (this.#heavy === null ? 0 : 1) + this.#horde.size;
   }
 
   begin(wave: number, people: number): void {
     this.#wave = wave;
     this.#people = people;
     this.#toCome = this.#shuffled(waveSize(wave, people));
+    this.#guests = this.#invited(wave, people);
+    this.#nextGuestIn = GUEST_TICKS.first;
+    const heavy = heavyOf(wave);
+    this.#heavy = heavy === null ? null : { kind: heavy, health: null };
+    this.#heavyIn = HEAVY_TICKS;
     this.#mood = Mood.buildUp;
     this.#moodTicks = 0;
     this.#nextPackIn = 0;
@@ -80,12 +105,28 @@ export class Director {
 
   clear(): void {
     this.#toCome = [];
+    this.#guests = [];
+    this.#heavy = null;
     this.#stress.clear();
   }
 
   /** One who got stuck comes again somewhere else. */
-  recall(kind: ZombieKind): void {
-    this.#toCome.push(kind);
+  recall({ kind, health }: Pick<Zombie, "kind" | "health">): void {
+    if (isHeavy(kind)) {
+      this.#heavy = { kind, health };
+    } else if (isSpecial(kind)) {
+      this.#guests.push(kind);
+    } else {
+      this.#toCome.push(kind);
+    }
+  }
+
+  /** A siren calls: more come than was planned, and right away. */
+  summon(): void {
+    const count = CALLED.alone + CALLED.perPerson * (this.#people - 1);
+    this.#toCome.push(...this.#shuffled(count));
+    this.#mood = Mood.buildUp;
+    this.#nextPackIn = 0;
   }
 
   frighten(id: number, damage: number): void {
@@ -107,6 +148,7 @@ export class Director {
     this.#relieve(prey);
     this.#sway(prey);
     this.#nextPackIn -= 1;
+    this.#welcome(prey, commonHealth);
     if (this.#toCome.length === 0 || this.#nextPackIn > 0 || this.#mood === Mood.fade || prey.length === 0) {
       return;
     }
@@ -118,12 +160,53 @@ export class Director {
     this.#raise(Math.min(room, isCalm ? 1 : pack), prey, commonHealth);
   }
 
+  /** Lets those come up that are not ordinary, unless enough of them are up. */
+  #welcome(prey: readonly Prey[], commonHealth: number): void {
+    this.#nextGuestIn -= 1;
+    this.#heavyIn -= 1;
+    if (this.#heavy !== null && this.#heavyIn <= 0) {
+      const { kind, health } = this.#heavy;
+      const strength = commonHealth * playerFactor(this.#people);
+      if (this.#raiseOne(kind, prey, strength, health ?? undefined)) {
+        this.#heavy = null;
+      }
+    }
+    const up = Array.from(this.#horde.zombies).filter(({ kind }) => isSpecial(kind)).length;
+    const next = this.#guests.at(-1);
+    if (next === undefined || this.#nextGuestIn > 0 || up > this.#people || this.#mood === Mood.fade) {
+      return;
+    }
+    if (this.#raiseOne(next, prey, commonHealth)) {
+      this.#guests.pop();
+      this.#nextGuestIn = GUEST_TICKS.next;
+    }
+  }
+
+  /** False when there is no place for it now. */
+  #raiseOne(kind: ZombieKind, prey: readonly Prey[], commonHealth: number, left?: number): boolean {
+    const place = prey.length === 0 ? null : this.#risingPlace(prey);
+    if (place === null) {
+      return false;
+    }
+    const yaw = this.#random() * Math.PI * 2;
+    this.#horde.raise({ kind, feet: this.#grid.placeOf(place), yaw, hasHelmet: false }, commonHealth, left);
+    return true;
+  }
+
+  /** The newest kind comes for certain, the others by chance. Those at the end come first. */
+  #invited(wave: number, people: number): ZombieKind[] {
+    const kinds = specialKinds(wave);
+    return Array.from({ length: specialCount(wave, people) }, (_, index) => {
+      return kinds[index === 0 ? 0 : Math.floor(this.#random() * kinds.length)] ?? ZombieKind.drowned;
+    }).toReversed();
+  }
+
   #raise(count: number, prey: readonly Prey[], commonHealth: number): void {
     const middle = count > 0 ? this.#risingPlace(prey) : null;
     if (middle === null) {
       return;
     }
-    const isLast = this.#toCome.length + this.#horde.size <= LAST_ONES;
+    const isLast = this.left <= LAST_ONES;
     for (let index = 0; index < count; index += 1) {
       const kind = this.#toCome.pop();
       if (kind === undefined) {

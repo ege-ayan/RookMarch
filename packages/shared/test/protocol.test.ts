@@ -135,6 +135,7 @@ const self: Soldier = {
   },
   isAlive: true,
   isDown: true,
+  isPinned: true,
   slowTicks: 7,
   rations: Ration.coffee | Ration.charm,
 };
@@ -487,6 +488,13 @@ describe("a night", () => {
     const bought = { hasHope: true, tuning: 3, saltsBought: 2 };
     const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1, ...bought };
     const state = { phase: NightPhase.wave, wave: 12, endsAt: 0, left: 300, survivors: [survivor] };
-    expect(decodeServerMessage(encodeNight(state))).toEqual({ type: ServerMessageType.night, ...state });
+    const pools = [{ place: asSentPlace([12.5, 20, 200]), until: 700 }];
+    const heavy = { kind: ZombieKind.ox, share: 0.2 };
+    for (const news of [
+      { ...state, heavy: null, pools: [] },
+      { ...state, heavy, pools },
+    ]) {
+      expect(decodeServerMessage(encodeNight(news))).toEqual({ type: ServerMessageType.night, ...news });
+    }
   });
 });

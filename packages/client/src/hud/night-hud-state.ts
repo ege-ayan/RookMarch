@@ -3,10 +3,12 @@ import type { Area } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate, NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
 import { hasRation, RATIONS, Ration } from "@rookmarch/shared/night/rations";
+import { POOL_METRES } from "@rookmarch/shared/night/zombie-kinds";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
 import type { HudStore } from "../night/shopper.ts";
+import { HEAVY_NAMES } from "./dead-names.ts";
 import { RATION_NAMES, TUNING_NAMES } from "./store-names.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
@@ -38,6 +40,12 @@ export type HudNight = {
   /** What the player has eaten, and what the armourer has done for them. */
   boosts: readonly string[];
   hasSalts: boolean;
+  /** One of the dead holds the player down. */
+  isPinned: boolean;
+  /** The player stands in what a drowned one has left. */
+  isInPool: boolean;
+  /** The largest of the dead, and what is left of its health. */
+  heavy: { name: string; hint: string; share: number } | null;
   /** The player is out in the fields, where the dead are everywhere. */
   isAstray: boolean;
   /** The one that the player stands in front of. */
@@ -57,7 +65,7 @@ type Surroundings = {
 };
 
 export function hudNight(
-  { phase, wave, left, endsAt, survivors }: NightState,
+  { phase, wave, left, endsAt, survivors, heavy, pools }: NightState,
   { playerId, soldier, feet, area, store, poses, roster, secondsUntil }: Surroundings,
 ): HudNight {
   const people = survivors.map(({ playerId: id, points, fate, until, revival, hasHope }) => ({
@@ -84,9 +92,16 @@ export function hudNight(
     patient: patient === null ? null : withoutId(patient),
     boosts: boostsOf(soldier, survivors.find((one) => one.playerId === playerId)?.tuning ?? 0),
     hasSalts: hasRation(soldier.rations, Ration.salts),
+    isPinned: soldier.isPinned,
+    isInPool: soldier.isAlive && pools.some(({ place }) => isWithin(place, soldier.body.feet)),
+    heavy: heavy === null ? null : { ...HEAVY_NAMES[heavy.kind], share: Math.ceil(heavy.share * 100) / 100 },
     isAstray: soldier.isAlive && !isInside(area, soldier.body.feet),
     store,
   };
+}
+
+function isWithin([x, y, z]: Position, feet: Position): boolean {
+  return Math.hypot(feet[0] - x, feet[2] - z) < POOL_METRES && Math.abs(feet[1] - y) < 1.2;
 }
 
 function boostsOf({ rations }: Soldier, tuning: number): string[] {

@@ -136,6 +136,25 @@ export class Sounds {
     }
   }
 
+  /** A siren that is cranked by hand, for as long as one of the dead needs for that. */
+  handSiren(place: Position): void {
+    const output = this.#outputAt(place, NEAR_METRES * 5);
+    for (const pitch of [1, 1.2]) {
+      this.#tone(output, { from: 120 * pitch, to: 560 * pitch, seconds: 1.9, volume: 0.42 });
+      this.#tone(output, { from: 560 * pitch, to: 430 * pitch, seconds: 1.2, volume: 0.42, delay: 1.7 });
+      this.#tone(output, { from: 430 * pitch, to: 640 * pitch, seconds: 1.3, volume: 0.42, delay: 2.8 });
+    }
+  }
+
+  /** Something heavy runs. */
+  stampede(place: Position): void {
+    for (let step = 0; step < 9; step += 1) {
+      const delay = step * 0.24;
+      this.#tone(this.#outputAt(place, NEAR_METRES * 2), { from: 82, to: 30, seconds: 0.18, volume: 0.9, delay });
+      this.#hiss(this.#outputAt(place, NEAR_METRES * 2), { from: 500, to: 90, seconds: 0.16, volume: 0.5, delay });
+    }
+  }
+
   /** Something bounces off armour. */
   ricochet(place: Position): void {
     this.#tone(this.#outputAt(place), { from: 2900, to: 1300, seconds: 0.16, volume: 0.22 });

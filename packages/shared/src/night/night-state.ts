@@ -1,3 +1,6 @@
+import type { Position } from "../movement/collision.ts";
+import type { ZombieKind } from "./zombie-kinds.ts";
+
 export const NightPhase = {
   /** Time to breathe until the next wave. */
   rest: 0,
@@ -42,7 +45,14 @@ export type NightState = {
   /** How many of the dead of this wave are still to be laid to rest. */
   left: number;
   survivors: readonly Survivor[];
+  /** The largest one that is up. `share` is what is left of its health. */
+  heavy: { kind: ZombieKind; share: number } | null;
+  /** Where a drowned one has burst, which nobody should walk through. */
+  pools: readonly Pool[];
 };
+
+/** `until` is the tick at which it is dry. */
+export type Pool = { place: Position; until: number };
 
 /** How long someone who is down holds out, by how often that has happened to them in the wave. */
 export const BLEEDING_SECONDS = [45, 30, 15] as const;

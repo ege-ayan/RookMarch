@@ -1,12 +1,13 @@
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZOMBIE_TRAITS, ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
+import { ZOMBIE_TRAITS, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Burst } from "../scene/effects/effects-view.ts";
+import { Prop } from "../scene/zombies/zombie-props.ts";
 import type { ShownPiece, ShownZombie } from "../scene/zombies/zombies-view.ts";
-import { goreBursts, graveBurst } from "./gore-looks.ts";
+import { bileBursts, doorBursts, furnaceBursts, goreBursts, graveBurst, scrapedBurst } from "./gore-looks.ts";
 import { Remains } from "./remains.ts";
 
 const STRIDE_RADIANS_PER_METRE = 3.4;
@@ -77,20 +78,46 @@ export class DeadBodies {
         begun.add(pose.id);
       }
       if (before?.hasHelmet === true && !pose.hasHelmet) {
-        const head = above(pose.feet, HEIGHT.head);
-        this.#remains.fling("helmet", head, directionOf(pose.yaw + Math.PI, 0), shown.stance.luck);
-        clanged.push(head);
+        clanged.push(this.#disarm(before));
       }
       if (before?.body.hasLegs === true && !pose.hasLegs) {
         this.#loseLegs(shown);
       }
-      if (pose.action === ZombieAction.rise && Math.random() < seconds * GRAVE_BURSTS_PER_SECOND) {
-        this.#bursts.push(graveBurst(pose.feet));
-      }
+      this.#stir(pose, seconds);
     }
     this.#up = up;
     this.#remains.advance(seconds);
     return { begun, fallen, clanged };
+  }
+
+  /** Throws up earth where one rises or scrapes, and smoke where one burns. */
+  #stir({ kind, action, feet, yaw }: ZombiePose, seconds: number): void {
+    const isDue = (perSecond: number): boolean => Math.random() < seconds * perSecond;
+    if (action === ZombieAction.rise && isDue(GRAVE_BURSTS_PER_SECOND)) {
+      this.#bursts.push(graveBurst(feet));
+    }
+    const isScraping = action === ZombieAction.stamp || action === ZombieAction.charge;
+    if (isScraping && isDue(GRAVE_BURSTS_PER_SECOND)) {
+      this.#bursts.push(scrapedBurst(feet));
+    }
+    if (kind === ZombieKind.oldIron && isDue(GRAVE_BURSTS_PER_SECOND)) {
+      this.#bursts.push(...furnaceBursts(feet, yaw, ZOMBIE_TRAITS[kind].size));
+    }
+  }
+
+  /** What it held or wore comes off. Returns where. */
+  #disarm({ stance: { kind, feet, yaw, luck } }: ShownZombie): Position {
+    const { size } = ZOMBIE_TRAITS[kind];
+    const [front, back] = [directionOf(yaw, 0), directionOf(yaw + Math.PI, 0)];
+    if (kind === ZombieKind.doorman || kind === ZombieKind.oldIron) {
+      const chest = above(feet, HEIGHT.chest * size);
+      this.#remains.fling(kind === ZombieKind.doorman ? Prop.door : Prop.plates, chest, front, { luck, size });
+      this.#bursts.push(...doorBursts(chest, front, kind === ZombieKind.doorman));
+      return chest;
+    }
+    const head = above(feet, HEIGHT.head);
+    this.#remains.fling("helmet", head, back, { luck, size });
+    return head;
   }
 
   #fell({ zombieId, means, yaw }: FallNews): Position[] {
@@ -98,19 +125,25 @@ export class DeadBodies {
     if (zombie === undefined) {
       return [];
     }
-    const { feet, luck } = zombie.stance;
+    const { feet, luck, kind } = zombie.stance;
+    const { size } = ZOMBIE_TRAITS[kind];
     if (means === FallMeans.gone) {
       this.#bursts.push(graveBurst(feet), graveBurst(feet));
       return [];
     }
     const push = directionOf(yaw, 0);
-    const [head, chest] = [above(feet, HEIGHT.head), above(feet, HEIGHT.chest)];
+    const [head, chest] = [above(feet, HEIGHT.head * size), above(feet, HEIGHT.chest * size)];
+    if (kind === ZombieKind.drowned) {
+      this.#bursts.push(...bileBursts(chest));
+      this.#tornApart(zombie, push);
+      return [feet];
+    }
     let left = zombie;
     if (means === FallMeans.headshot) {
       this.#bursts.push(...goreBursts(head, push, 1));
       left = { ...zombie, hasHelmet: false, body: { ...zombie.body, hasHead: false } };
       if (zombie.hasHelmet) {
-        this.#remains.fling("helmet", head, push, luck);
+        this.#remains.fling("helmet", head, push, { luck, size });
       }
     }
     if (means === FallMeans.blast) {
@@ -122,8 +155,10 @@ export class DeadBodies {
   }
 
   #tornApart(zombie: ShownZombie, push: Position): ShownZombie {
-    const { feet, luck } = zombie.stance;
-    const [chest, leg] = [above(feet, HEIGHT.chest), above(feet, HEIGHT.leg)];
+    const { feet, luck, kind } = zombie.stance;
+    const { size } = ZOMBIE_TRAITS[kind];
+    const [chest, leg] = [above(feet, HEIGHT.chest * size), above(feet, HEIGHT.leg * size)];
+    const looks = { luck, size };
     const keeps = (chance: number): boolean => Math.random() > chance;
     const body = {
       hasHead: keeps(0.3),
@@ -133,24 +168,25 @@ export class DeadBodies {
     };
     for (const hasArm of [body.hasLeftArm, body.hasRightArm]) {
       if (!hasArm) {
-        this.#remains.fling("arm", chest, push, luck);
+        this.#remains.fling("arm", chest, push, looks);
       }
     }
     if (!body.hasHead) {
-      this.#remains.fling("head", above(feet, HEIGHT.head), push, luck);
+      this.#remains.fling("head", above(feet, HEIGHT.head * size), push, looks);
     }
     if (zombie.body.hasLegs && !body.hasLegs) {
-      this.#remains.fling("shin", leg, push, luck);
-      this.#remains.fling("thigh", leg, push, luck);
+      this.#remains.fling("shin", leg, push, looks);
+      this.#remains.fling("thigh", leg, push, looks);
     }
     return { ...zombie, hasHelmet: zombie.hasHelmet && body.hasHead, body };
   }
 
-  #loseLegs({ stance: { feet, yaw, luck } }: ShownZombie): void {
+  #loseLegs({ stance: { feet, yaw, luck, kind } }: ShownZombie): void {
+    const { size } = ZOMBIE_TRAITS[kind];
     const [leg, back] = [above(feet, HEIGHT.leg), directionOf(yaw + Math.PI, 0)];
     this.#bursts.push(...goreBursts(leg, back, 0.8));
-    this.#remains.fling("shin", leg, back, luck);
-    this.#remains.fling("shin", leg, back, luck);
+    this.#remains.fling("shin", leg, back, { luck, size });
+    this.#remains.fling("shin", leg, back, { luck, size });
   }
 }
 
@@ -158,8 +194,9 @@ function moved(before: ShownZombie | undefined, pose: ZombiePose, seconds: numbe
   const { id, kind, action, feet, yaw, hasHelmet, hasLegs } = pose;
   const body = { ...WHOLE, hasLegs };
   const last = before?.stance;
+  const isArmoured = hasHelmet && ZOMBIE_TRAITS[kind].armour > 0;
   if (last === undefined || seconds <= 0) {
-    const stance = { feet, yaw, kind, action, age: 0, stride: id, effort: 0, fall: 0, luck: luckOf(id) };
+    const stance = { feet, yaw, kind, action, age: 0, stride: id, effort: 0, fall: 0, luck: luckOf(id), isArmoured };
     return { stance: last ?? stance, body, hasHelmet };
   }
   const metres = Math.hypot(feet[0] - last.feet[0], feet[2] - last.feet[2]);
@@ -174,8 +211,9 @@ function moved(before: ShownZombie | undefined, pose: ZombiePose, seconds: numbe
       yaw,
       action,
       age: action === ZombieAction.swipe && age > SWIPE_SECONDS ? 0 : age,
-      stride: last.stride + metres * STRIDE_RADIANS_PER_METRE,
+      stride: last.stride + (metres * STRIDE_RADIANS_PER_METRE) / ZOMBIE_TRAITS[kind].size,
       effort: last.effort + (effort - last.effort) * eased,
+      isArmoured,
     },
     body,
     hasHelmet,

@@ -2,6 +2,7 @@ import type { GameMap } from "@rookmarch/shared/maps/game-map";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { StoreKind } from "@rookmarch/shared/night/stores";
+import { isHeavy, POOL_METRES } from "@rookmarch/shared/night/zombie-kinds";
 import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
@@ -16,6 +17,7 @@ import type { ShownNight } from "../scene/world-view.ts";
 import { DeadBodies } from "./dead-bodies.ts";
 import { DeadChoir } from "./dead-choir.ts";
 import { Cry } from "./dead-voices.ts";
+import { bubbleBurst } from "./gore-looks.ts";
 import { Lamps } from "./lamps.ts";
 
 /** What the torch of somebody else lights up: a patch some way ahead of them. */
@@ -29,6 +31,11 @@ const STORE_LIGHTS: Readonly<Record<StoreKind, Color>> = {
 };
 const STORE_LIGHT_METRES = 6;
 
+/** Of what glows by itself. */
+const POOL_LIGHT = { metres: 5, color: new Color("#6fd02a").multiplyScalar(0.55) } as const;
+const FIRELIGHT = { metres: 7, color: new Color("#ff7a26").multiplyScalar(0.9) } as const;
+const BUBBLES_PER_SECOND = 16;
+
 /** So many flashes at once are enough to be dazzled. */
 const MOST_FLASHES = 4;
 
@@ -39,6 +46,7 @@ export class NightScene {
   readonly #lamps: Lamps | null;
   readonly stores: readonly ShownStore[];
   readonly #storeLights: readonly Light[];
+  #pools: readonly Position[] = [];
 
   constructor(world: VoxelWorld, { night, ground }: GameMap) {
     this.stores = (night?.stores ?? []).map(({ kind, at: [x, z], yaw }) => {
@@ -55,7 +63,11 @@ export class NightScene {
 
   /** Goes on by a frame. Returns what flies about because of it. */
   advance(
-    { zombies, falls }: { zombies: readonly ZombiePose[]; falls: readonly FallNews[] },
+    {
+      zombies,
+      falls,
+      pools,
+    }: { zombies: readonly ZombiePose[]; falls: readonly FallNews[]; pools: readonly Position[] },
     seconds: number,
     hearing: Hearing,
   ): Burst[] {
@@ -67,7 +79,19 @@ export class NightScene {
       hearing.sounds?.clang(place);
     }
     this.#choir.sing(this.#bodies.up, begun, seconds, hearing);
-    return this.#bodies.takeBursts();
+    this.#pools = pools;
+    return [...this.#bodies.takeBursts(), ...bubblesOf(pools, seconds)];
+  }
+
+  #glow(): Light[] {
+    const wet = this.#pools.map(([x, y, z]): Light => ({ place: [x, y + 0.5, z], ...POOL_LIGHT }));
+    const burning = Array.from(this.#bodies.up.values())
+      .filter(({ stance }) => isHeavy(stance.kind))
+      .map(({ stance: { feet, yaw } }): Light => {
+        const [x, , z] = directionOf(yaw, 0);
+        return { place: [feet[0] - x * 1.2, feet[1] + 1.8, feet[2] - z * 1.2], ...FIRELIGHT };
+      });
+    return [...wet, ...burning];
   }
 
   /** The next night begins, and nothing is left of the last one. */
@@ -80,15 +104,27 @@ export class NightScene {
     eyes: Position,
     { others, flashes, torch }: { others: readonly PlayerPose[]; flashes: readonly Light[]; torch: number },
   ): ShownNight {
+    const glowing = [...this.#storeLights, ...this.#glow()];
     const torches = others.filter(({ isAlive, isDown }) => isAlive && !isDown).map(torchOf);
     return {
       zombies: this.#bodies.shown,
       pieces: this.#bodies.pieces,
-      lights: [...flashes.slice(-MOST_FLASHES), ...torches, ...(this.#lamps?.lights(eyes, this.#storeLights) ?? [])],
+      lights: [...flashes.slice(-MOST_FLASHES), ...torches, ...(this.#lamps?.lights(eyes, glowing) ?? [])],
       stores: this.stores,
+      pools: this.#pools,
       torch,
     };
   }
+}
+
+/** Now and then something bubbles up in each of them. */
+function bubblesOf(pools: readonly Position[], seconds: number): Burst[] {
+  return pools
+    .filter(() => Math.random() < seconds * BUBBLES_PER_SECOND)
+    .map(([x, y, z]) => {
+      const [turn, away] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random()) * POOL_METRES];
+      return bubbleBurst([x + Math.cos(turn) * away, y + 0.08, z + Math.sin(turn) * away]);
+    });
 }
 
 function torchOf({ feet: [x, y, z], yaw, pitch }: PlayerPose): Light {

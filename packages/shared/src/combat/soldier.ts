@@ -64,6 +64,8 @@ export type Soldier = {
   isAlive: boolean;
   /** Badly hurt: crawls until somebody helps them up. Only in the night. */
   isDown: boolean;
+  /** One of the dead lies on them, so that they cannot do anything. Only in the night. */
+  isPinned: boolean;
   /** Ticks until a blow no longer slows them down. */
   slowTicks: number;
   rations: Rations;
@@ -73,7 +75,7 @@ export function freshSoldier(feet: Position, outfit: Outfit): Soldier {
   return { body: standingAt(feet), arms: fullArms(outfit), isAlive: true, ...UNHURT };
 }
 
-const UNHURT = { isDown: false, slowTicks: 0, rations: NO_RATIONS } as const;
+const UNHURT = { isDown: false, isPinned: false, slowTicks: 0, rations: NO_RATIONS } as const;
 
 /** The health of someone who is unhurt. */
 export function fullHealth({ rations }: Pick<Soldier, "rations">): number {
@@ -207,7 +209,7 @@ export function stepSoldier(
     // The dead lie still, whatever drives over them.
     return { soldier: { ...soldier, body: stepPlayer(world, body, idle(wish, body), hulls) }, fired: null };
   }
-  const input = soldier.isDown ? crawling(wish) : wish;
+  const input = wishOf(soldier, wish);
   const stepped = stepPlayer(world, body, input, hulls, paceOf(soldier, input));
   const moved = keptOut(world, stepped, hulls);
   const raiseTicks = isSprinting(input, moved) ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
@@ -218,6 +220,14 @@ export function stepSoldier(
   );
   const slowTicks = Math.max(0, soldier.slowTicks - 1);
   return { soldier: { ...soldier, body: moved, arms: next, slowTicks }, fired };
+}
+
+/** What someone can do of what they want to. */
+function wishOf({ body, isDown, isPinned }: Soldier, wish: PlayerInput): PlayerInput {
+  if (isPinned) {
+    return idle(wish, body);
+  }
+  return isDown ? crawling(wish) : wish;
 }
 
 /** Whoever is down can only drag themselves along and fire. */

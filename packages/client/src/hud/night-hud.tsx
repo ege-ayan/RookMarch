@@ -20,6 +20,13 @@ export function NightHud({ night }: { night: HudNight }): JSX.Element {
           Wave {night.wave - 1} is over
         </p>
       )}
+      {night.heavy !== null && <HeavyBar heavy={night.heavy} />}
+      {night.isInPool && <div class="bile" />}
+      {night.isPinned && self?.fate === Fate.up && (
+        <p class="warning pinned" role="alert">
+          {night.survivors.length > 1 ? "Pinned down! A friend has to hit it" : "Pinned down! You are shaking it off"}
+        </p>
+      )}
       <Survivors survivors={night.survivors} />
       {night.boosts.length > 0 && (
         <ul class="boosts" aria-label="What makes you stronger">
@@ -45,6 +52,17 @@ function NightBar({ night: { phase, wave, left, secondsToWave } }: { night: HudN
       <strong>Wave {wave}</strong>
       <output aria-label="The dead">{phase === NightPhase.wave ? `${left} left` : `in ${secondsToWave ?? 0}`}</output>
     </p>
+  );
+}
+
+/** The health of a fight of its own. How to win it is only said at first. */
+function HeavyBar({ heavy: { name, hint, share } }: { heavy: NonNullable<HudNight["heavy"]> }): JSX.Element {
+  return (
+    <div class="heavy">
+      <strong>{name}</strong>
+      <meter value={share} aria-label={name} />
+      <p>{hint}</p>
+    </div>
   );
 }
 

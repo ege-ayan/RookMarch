@@ -12,6 +12,7 @@ import type { Haze } from "./finish.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
 import { type Light, NightLight } from "./night/night-light.ts";
+import { PoolsView } from "./night/pools-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
 import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
@@ -44,9 +45,12 @@ export type ShownNight = {
   lights: readonly Light[];
   torch: number;
   stores: readonly ShownStore[];
+  /** Where a drowned one has burst. */
+  pools: readonly Position[];
 };
 
 const NO_STORES: readonly ShownStore[] = [];
+const NO_POOLS: readonly Position[] = [];
 
 /** What a frame shows. */
 export type Frame = {
@@ -100,6 +104,7 @@ export class WorldView {
   #comingLand: LandView | null = null;
   readonly #soldiers = new SoldiersView(this.#haze);
   readonly #zombies = new ZombiesView(this.#haze);
+  readonly #pools = new PoolsView(this.#haze);
   readonly #stores = new StoresView(this.#haze);
   readonly #tanks = new TanksView(this.#haze);
   readonly #planes = new PlanesView(this.#skyHaze);
@@ -121,7 +126,7 @@ export class WorldView {
     this.#renderer.info.autoReset = false;
     this.#scene.background = this.#hazeColor;
     this.#land = new LandView(stage, this.#haze, this.#workers);
-    this.#scene.add(this.#zombies.group, this.#stores.group);
+    this.#scene.add(this.#zombies.group, this.#pools.mesh, this.#stores.group);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh);
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
     this.#scene.add(this.#crates.group, this.#smoke.mesh);
@@ -242,6 +247,7 @@ export class WorldView {
     this.#clouds.dispose();
     this.#soldiers.dispose();
     this.#zombies.dispose();
+    this.#pools.dispose();
     this.#stores.dispose();
     this.#land.dispose();
     this.#comingLand?.dispose();
@@ -255,6 +261,7 @@ export class WorldView {
     this.#soldiers.show(soldiers, seconds);
     this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
     this.#stores.show(night?.stores ?? NO_STORES);
+    this.#pools.show(night?.pools ?? NO_POOLS);
     this.#tanks.show(tanks, seconds);
     this.#planes.show(planes, seconds);
     this.#guns.show(guns);

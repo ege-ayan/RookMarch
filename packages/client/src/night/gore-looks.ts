@@ -3,6 +3,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Burst } from "../scene/effects/effects-view.ts";
 
 const BLOOD = { dark: "#3d1210", wet: "#651a15" } as const;
+const BILE = { bright: "#7fd63a", dark: "#4d6b2a", mist: "#5f7a45" } as const;
 const FLESH = "#7a3a30";
 const ROT = "#66734f";
 const EARTH = "#54432e";
@@ -30,4 +31,51 @@ export function goreBursts(place: Position, towards: Position, strength: number)
 export function graveBurst([x, y, z]: Position): Burst {
   const place: Position = [x + (Math.random() - 0.5) * 0.7, y + 0.1, z + (Math.random() - 0.5) * 0.7];
   return { place, towards: UP, color: EARTH, count: 3, size: 0.2, speed: 3, seconds: 0.7 };
+}
+
+/** A drowned one goes off like a bag of green water. */
+export function bileBursts(place: Position): Burst[] {
+  return [
+    { place, towards: UP, color: BILE.bright, shines: true, count: 60, size: 0.2, speed: 7, seconds: 1.1 },
+    { place, towards: UP, color: BILE.dark, count: 40, size: 0.32, speed: 5, seconds: 1.4 },
+    { place, towards: UP, color: BLOOD.wet, count: 14, size: 0.2, speed: 6, seconds: 1.2 },
+    { place, towards: UP, color: BILE.mist, count: 18, size: 0.9, speed: 1.6, seconds: 1.8, gravity: -0.4 },
+  ];
+}
+
+/** One bubble of what is left of it on the ground. */
+export function bubbleBurst(place: Position): Burst {
+  return { place, towards: UP, color: BILE.bright, shines: true, count: 1, size: 0.12, speed: 1.6, seconds: 0.6 };
+}
+
+/** Splinters of a door, or sparks of iron. */
+export function doorBursts(place: Position, towards: Position, isWood: boolean): Burst[] {
+  const splinters = {
+    place,
+    towards,
+    color: isWood ? "#7b5a36" : "#45463f",
+    count: 34,
+    size: 0.18,
+    speed: 6,
+    seconds: 1.2,
+  };
+  const sparks = { place, towards, color: "#ffc46a", shines: true, count: 40, size: 0.08, speed: 11, seconds: 0.5 };
+  return isWood ? [splinters] : [splinters, sparks];
+}
+
+/** Earth flies from under something heavy. */
+export function scrapedBurst([x, y, z]: Position): Burst {
+  return { place: [x, y + 0.15, z], towards: UP, color: EARTH, count: 5, size: 0.26, speed: 3.5, seconds: 0.8 };
+}
+
+/** Smoke from the pipes on a back, and now and then a spark. */
+export function furnaceBursts([x, y, z]: Position, yaw: number, size: number): Burst[] {
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  const side = Math.random() < 0.5 ? -0.21 : 0.21;
+  const [aside, behind, up] = [side * size, 0.22 * size, 1.75 * size];
+  const place: Position = [x + cos * aside + sin * behind, y + up, z - sin * aside + cos * behind];
+  return [
+    { place, towards: UP, color: "#2a2826", count: 1, size: 0.55, speed: 1.4, seconds: 1.9, gravity: -1 },
+    { place, towards: UP, color: "#ff9a3a", shines: true, count: 1, size: 0.1, speed: 2.6, seconds: 0.8, gravity: -1 },
+  ];
 }

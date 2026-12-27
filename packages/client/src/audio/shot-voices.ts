@@ -124,6 +124,12 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.heavyBomb]: RELEASE,
   [Weapon.charge]: RELEASE,
   [Weapon.ram]: RELEASE,
+  [Weapon.horns]: RELEASE,
+  [Weapon.bile]: RELEASE,
+  [Weapon.ironGun]: {
+    hiss: { from: 2200, to: 80, seconds: 1.1, volume: 1.1 },
+    tone: { from: 70, to: 22, seconds: 0.7, volume: 1.3 },
+  },
   [Weapon.flak]: {
     hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
     tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },

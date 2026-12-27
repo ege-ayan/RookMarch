@@ -163,7 +163,7 @@ export class Projectiles {
     const meetings: Meeting[] = block === null ? [] : [{ ...NOTHING_MET, share: block.share }];
     for (const victim of combatants) {
       const isTarget = victim.id !== shooter.id && isFairGame(shooter, victim.team, moment);
-      const hit = isTarget && isNear(victim.feet, from, to) ? firstBodyPart(victim, from, to) : null;
+      const hit = isTarget && isNear(victim, from, to) ? firstBodyPart(victim, from, to) : null;
       if (hit !== null) {
         meetings.push({ ...NOTHING_MET, share: hit.share, body: { victim, part: hit.part } });
       }
@@ -228,14 +228,15 @@ export class Projectiles {
 }
 
 /** Whether a line may touch someone who stands there. Nearly always it does not, which saves a closer look. */
-function isNear([x, y, z]: Position, from: Position, to: Position): boolean {
+function isNear({ feet: [x, y, z], size = 1 }: Target, from: Position, to: Position): boolean {
+  const reach = BODY_REACH * size;
   return (
-    Math.min(from[0], to[0]) - BODY_REACH < x &&
-    Math.max(from[0], to[0]) + BODY_REACH > x &&
-    Math.min(from[2], to[2]) - BODY_REACH < z &&
-    Math.max(from[2], to[2]) + BODY_REACH > z &&
-    Math.min(from[1], to[1]) - BODY_REACH * 2 < y &&
-    Math.max(from[1], to[1]) + BODY_REACH > y
+    Math.min(from[0], to[0]) - reach < x &&
+    Math.max(from[0], to[0]) + reach > x &&
+    Math.min(from[2], to[2]) - reach < z &&
+    Math.max(from[2], to[2]) + reach > z &&
+    Math.min(from[1], to[1]) - reach * 2 < y &&
+    Math.max(from[1], to[1]) + reach > y
   );
 }
 
