@@ -31,6 +31,8 @@
 @import "./pages/plan.css" layer(site);
 @import "./pages/stores.css" layer(site);
 @import "./pages/manual.css" layer(site);
+@import "./pages/guide.css" layer(site);
+@import "./pages/history.css" layer(site);
 
 /* Outside of the layer, so that it wins over whatever says how a thing is laid out. */
 [hidden] {

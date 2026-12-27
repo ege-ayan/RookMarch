@@ -16,10 +16,26 @@ import {
 } from "@rookmarch/shared/night/waves";
 import { ZOMBIE_TRAITS, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
-import { mapPath } from "../addresses.ts";
+import { mapPath, pathOf, pictureOf, scene } from "../addresses.ts";
+import { described, titled } from "../discovery/search-texts.ts";
+import { collectionOf, thingOf } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
-import { card, counted, link, neighbours, opening, photo, playLink, table, traitList, viewer } from "../pieces.ts";
+import {
+  card,
+  counted,
+  link,
+  neighbours,
+  opening,
+  photo,
+  playLink,
+  table,
+  trail,
+  traitList,
+  viewer,
+} from "../pieces.ts";
+
+const PARENTS = [{ name: "Night Shift", path: "/night-shift/" }] as const;
 
 const WAVES = Array.from({ length: DAWN_WAVE }, (_, index) => index + 1);
 
@@ -74,8 +90,19 @@ function overview(): Page {
   const doors = mapOf(NIGHT_MAP).night?.doors ?? [];
   return {
     path: "/night-shift/",
-    title: "Night Shift: Rookmarch against the dead",
-    description: `One to ${counted(NIGHT_PLAYERS)} players, ${DAWN_WAVE} waves of the dead, and a gun rack that takes points. All the dead of Rookmarch, the stores and the waves.`,
+    name: "Night Shift",
+    parents: [],
+    title: titled("Night Shift: co-op zombie survival in the browser"),
+    description: described(
+      `WW2 zombie survival for one to ${counted(NIGHT_PLAYERS)} players, free in your browser: ${DAWN_WAVE} waves, a gun rack, perks and doors to buy.`,
+      "All zombies, prices and waves.",
+    ),
+    share: {
+      picture: scene("horde"),
+      alt: "A soldier with a machine gun faces a crowd of zombies on a village street at night.",
+      line: `Co-op zombies, ${DAWN_WAVE} waves until sunrise`,
+    },
+    subject: collectionOf(CATALOGUE.dead.map(({ id, name }) => ({ name, path: pathOf(SectionId.dead, id) }))),
     body: html`${opening(
       "Night Shift",
       `One to ${counted(NIGHT_PLAYERS)} of you, a dark village, and the dead in waves. Whoever still stands after wave ${DAWN_WAVE} sees the sun rise.`,
@@ -91,7 +118,7 @@ function overview(): Page {
         <li><h3>You open doors</h3><p>Behind them are better guns, more room, and new sides for the dead to come from. Everybody can put something in, from either side.</p></li>
         <li><h3>Somebody goes down</h3><p>Hold E beside them and they get up again. Nobody comes in time? They are back with the next wave, without what they had bought.</p></li>
       </ol>
-      <p>All of this happens at <a href="${mapPath(NIGHT_MAP)}">${mapOf(NIGHT_MAP).name}</a>, and at ${others.map(({ id, name }) => html`<a href="${mapPath(id)}">${name}</a>`)} if the host of a room picks it.</p>
+      <p>All of this happens at <a href="${mapPath(NIGHT_MAP)}">${mapOf(NIGHT_MAP).name}</a>, and at ${others.map(({ id, name }) => html`<a href="${mapPath(id)}">${name}</a>`)} if the host of a room picks it. If you would rather not learn it the hard way, read <a href="/manual/survive-the-night-shift/">how to survive the Night Shift</a>.</p>
     </section>
     <section class="shelf" id="dead">
       <header><h2>The dead</h2><p>Each of them punishes a habit: staying together, walking alone, standing still, not looking up.</p></header>
@@ -150,10 +177,17 @@ function deadPage(entry: Entry): Page {
   const kind = kindOf(entry);
   return {
     path: `/night-shift/${id}/`,
-    title: `${name}: ${role.toLowerCase()} of the Night Shift in Rookmarch`,
-    description: text,
+    name,
+    parents: PARENTS,
+    title: titled(`${name}: how to beat this WW2 zombie`),
+    description: described(`${name}, a zombie of the Night Shift (${withSmallStart(role)}).`, text, [
+      "Weak spots, health per wave and a 3D model.",
+      "From the free browser FPS Rookmarch.",
+    ]),
+    share: { picture: pictureOf(SectionId.dead, id), alt: `${name}, a voxel zombie from Rookmarch.`, line: role },
+    subject: thingOf(name, text),
     body: html`<article class="exhibit dark">
-      <nav class="trail" aria-label="Where you are"><a href="/night-shift/">Night Shift</a> / ${name}</nav>
+      ${trail(PARENTS, name)}
       ${viewer(SectionId.dead, entry)}
       <div class="about">
         <p class="role">${role}</p>
@@ -178,6 +212,10 @@ function deadPage(entry: Entry): Page {
       ${neighbours(SectionId.dead, id)}
     </article>`,
   };
+}
+
+function withSmallStart(role: string): string {
+  return role.charAt(0).toLowerCase() + role.slice(1);
 }
 
 /** Some waves in which one can be met. */

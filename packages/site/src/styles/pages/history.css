@@ -1,0 +1,8 @@
+.history {
+  padding: 1.5rem;
+  background: var(--panel);
+}
+
+.history .terms {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}

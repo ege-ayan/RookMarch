@@ -6,10 +6,14 @@ import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import { gearOf, KITS, Kit } from "@rookmarch/shared/combat/kits";
 import { TEAMS, Team } from "@rookmarch/shared/team";
 
-import { classPath } from "../addresses.ts";
+import { classPath, pictureOf, scene } from "../addresses.ts";
+import { described, titled } from "../discovery/search-texts.ts";
+import { collectionOf, thingOf } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
-import { classOf, link, opening, portrait, teamName, traitList, viewer } from "../pieces.ts";
+import { classOf, link, opening, portrait, teamName, trail, traitList, viewer } from "../pieces.ts";
+
+const PARENTS = [{ name: "Classes", path: "/classes/" }] as const;
 
 /** How to play each of them, for its own page. */
 const ADVICE: Readonly<Record<Kit, readonly string[]>> = {
@@ -57,9 +61,17 @@ export function classPages(): Page[] {
 function overview(): Page {
   return {
     path: "/classes/",
-    title: "The seven classes of Rookmarch",
+    name: "Classes",
+    parents: [],
+    title: titled("Seven soldier classes of a WW2 shooter"),
     description:
-      "Rifleman, shock trooper, shotgunner, support, anti-tank, sniper: what each class carries on each of the three sides, in 3D.",
+      "Rifleman, shock trooper, shotgunner, support, anti-tank or sniper: what each WW2 class carries on all three sides, how to play it, and 3D models.",
+    share: {
+      picture: scene("foundry-hall"),
+      alt: "Two Soviet soldiers run through the ruined hall of a tractor factory.",
+      line: "Seven ways to be useful",
+    },
+    subject: collectionOf(KITS.map((kit) => ({ name: KIT_NAMES[kit], path: classPath(kit) }))),
     body: html`${opening(
       "Classes",
       "Seven ways to be useful. Each is a fixed set, so nobody has a better one than you, only a different one.",
@@ -80,6 +92,10 @@ function overview(): Page {
       </section>`,
     )}
     <section class="uniforms">
+      <h2>Not sure?</h2>
+      <p>Start as a rifleman, or read <a href="/manual/choose-a-class/">which class to choose</a>.</p>
+    </section>
+    <section class="uniforms">
       <h2>Three uniforms</h2>
       <p>Two of them meet on every map. Which one you wear is up to the map and the side you join.</p>
       <dl>${TEAMS.map((team) => html`<div><dt class="${classOf(team)}">${teamName(team)}</dt><dd>${TEAM_STORIES[team]}</dd></div>`)}</dl>
@@ -95,10 +111,20 @@ function classPage(kit: Kit): Page {
   const next = KITS[(KITS.indexOf(kit) + 1) % KITS.length] ?? kit;
   return {
     path: classPath(kit),
-    title: `${name}: ${role.toLowerCase()} in Rookmarch`,
-    description: text,
+    name,
+    parents: PARENTS,
+    title: titled(`${name} class: WW2 loadouts and how to play it`),
+    description: described(`The ${name.toLowerCase()} in Rookmarch, a free WW2 browser FPS.`, text, [
+      "Loadouts of all three sides, and tips.",
+    ]),
+    share: {
+      picture: pictureOf(SectionId.classes, shown.id),
+      alt: `${name}, a voxel soldier from Rookmarch.`,
+      line: role,
+    },
+    subject: thingOf(name, text),
     body: html`<article class="exhibit">
-      <nav class="trail" aria-label="Where you are"><a href="/classes/">Classes</a> / ${name}</nav>
+      ${trail(PARENTS, name)}
       ${viewer(
         SectionId.classes,
         shown,

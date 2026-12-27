@@ -7,6 +7,17 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 
 export const GAME = "https://play.rookmarch.party/";
 export const ORIGIN = "https://rookmarch.party";
+/** The path of the first page. */
+export const HOME = "/";
+
+/** The studio draws them, for the website and for the game. */
+export const ICONS = {
+  svg: "/icon.svg",
+  ico: "/favicon.ico",
+  touch: "/apple-touch-icon.png",
+  small: "/icon-192.png",
+  large: "/icon-512.png",
+} as const;
 
 /** Under which part of the site each section of the armoury is found. */
 const SECTION_PATHS: Readonly<Record<SectionId, string>> = {

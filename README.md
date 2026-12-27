@@ -19,6 +19,8 @@ To play with yourself, open an invite link in a second browser window.
 | `pnpm lint:fix` | Formats and applies safe fixes |
 | `pnpm --filter @rookmarch/tools load-test` | Fills a room with 24 fake players and measures the server. Takes an address, by default the server of `pnpm dev` |
 | `pnpm --filter @rookmarch/site pictures` | Takes the website's pictures of all models and map plans again. For after a change to any of them. `pictures tanks/` takes only those |
+| `pnpm --filter @rookmarch/site cards` | Makes the pictures that appear beside a shared link again. For after a new page, a new name or new pictures. `cards /weapons/` makes only those |
+| `pnpm --filter @rookmarch/site icons` | Draws all sizes of the icon from `packages/site/public/icon.svg`, for the website and the game |
 | `pnpm test` | Unit and server tests |
 | `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install --no-shell chromium` once |
 
@@ -41,7 +43,7 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | Command | What it does |
 |---|---|
 | `pnpm --filter @rookmarch/server run deploy` | Puts the game on play.rookmarch.party. Disconnects running matches |
-| `pnpm --filter @rookmarch/site run deploy` | Puts the website on rookmarch.party and www.rookmarch.party |
+| `pnpm --filter @rookmarch/site run deploy` | Puts the website on rookmarch.party and www.rookmarch.party, and tells search engines which pages have changed |
 
 ## Controls
 

@@ -4,7 +4,11 @@ import { TEAM_CLASSES, TEAM_NAMES } from "@rookmarch/client/hud/team-names";
 import type { Team } from "@rookmarch/shared/team";
 
 import { GAME, pathOf, pictureOf, scene } from "./addresses.ts";
+import { articleUrl } from "./discovery/structured-data.ts";
+import type { History } from "./histories/history.ts";
 import { type Html, html } from "./html.ts";
+import type { Crumb } from "./page.ts";
+import { sizeOf } from "./picture-size.ts";
 
 /** What several pages are put together from. */
 
@@ -28,7 +32,24 @@ export function photo(name: string, alt: string, caption: Html | string | null =
 }
 
 export function portrait(section: SectionId, { id, name }: Pick<Entry, "id" | "name">): Html {
-  return html`<img class="portrait" src="${pictureOf(section, id)}" loading="lazy" alt="${name}" />`;
+  const picture = pictureOf(section, id);
+  const { width, height } = sizeOf(picture);
+  return html`<img class="portrait" src="${picture}" width="${width}" height="${height}" loading="lazy" alt="${name}" />`;
+}
+
+/** The way back from a page to those above it. */
+export function trail(parents: readonly Crumb[], name: string): Html {
+  return html`<nav class="trail" aria-label="Where you are">${parents.map((parent) => html`<a href="${parent.path}">${parent.name}</a> / `)}${name}</nav>`;
+}
+
+/** What the thing was that something in the game is modelled on. */
+export function historySection(name: string, history: History): Html {
+  return html`<section class="broad history">
+      <h2>The real ${history.fullName ?? name}</h2>
+      <p>${history.text}</p>
+      <dl class="terms">${history.facts.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
+      <p><a href="${articleUrl(history)}">${history.article} on Wikipedia</a></p>
+    </section>`;
 }
 
 /** What something can do, with a bar for all that can be compared. */
@@ -36,9 +57,7 @@ export function traitList(traits: readonly Trait[]): Html {
   return html`<dl class="traits">${traits.map(
     ({ label, value, share }) =>
       html`<div><dt>${label}</dt><dd>${value}</dd>${
-        share === null
-          ? null
-          : html`<span class="share"><span style="width: ${Math.round(share * 100)}%"></span></span>`
+        share === null ? null : html`<dd class="share"><span style="width: ${Math.round(share * 100)}%"></span></dd>`
       }</div>`,
   )}</dl>`;
 }
@@ -82,15 +101,16 @@ export function teamFilter(): Html {
 
 /**
  * Something to turn around. Without a script, or a graphics card, its picture stays. `choices` are
- * other things that it can show instead.
+ * other things that it can show instead. One further down on a page `isBelow`, and its picture waits.
  */
 export function viewer(
   section: SectionId,
   entry: Entry,
   choices: readonly (readonly [text: string, section: SectionId, id: string])[] = [],
+  isBelow = false,
 ): Html {
   return html`<div class="viewer" data-entry="${section}/${entry.id}">
-      <div class="stage">${portrait(section, entry)}</div>
+      <div class="stage">${isBelow ? portrait(section, entry) : likeness(section, entry)}</div>
       <p class="hint" hidden>Drag to turn it</p>
       ${
         choices.length === 0
@@ -101,6 +121,13 @@ export function viewer(
             )}</div>`
       }
     </div>`;
+}
+
+/** The picture that a page is about, which therefore does not wait. */
+function likeness(section: SectionId, { id, name, role }: Entry): Html {
+  const picture = pictureOf(section, id);
+  const { width, height } = sizeOf(picture);
+  return html`<img class="portrait" src="${picture}" width="${width}" height="${height}" fetchpriority="high" alt="${name}, ${role.toLowerCase()}, as the voxel model from Rookmarch" />`;
 }
 
 /** The entry of the armoury with this name in its address. */

@@ -9,6 +9,8 @@ export type MapStory = {
   moment: string;
   /** Names of scenes, the widest first, and what is to be seen on each. */
   pictures: readonly (readonly [name: string, alt: string])[];
+  /** What it owes to the war itself, and the article about that in the English Wikipedia. */
+  real?: { article: string; text: string };
 };
 
 export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
@@ -33,6 +35,10 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["aurore-square", "Axis soldiers between the market stalls on the square."],
       ["drop", "Allied parachutists come down over the church while a fighter turns above them."],
     ],
+    real: {
+      article: "Bocage",
+      text: "The village is made up, the country around it is not. After the landings of June 1944 the Allies were stuck for weeks between the hedgerows of Normandy: earth walls as high as a person, overgrown for centuries, with a machine gun behind every other one. Tanks that climbed over them showed their thin bellies. In the end soldiers welded steel teeth to the front of their Shermans and drove straight through.",
+    },
   },
   [MapId.redFoundry]: {
     setting: "Stalingrad, 1942",
@@ -51,6 +57,10 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["foundry-hall", "Two Soviet soldiers run between the machines of the assembly hall."],
       ["foundry-yard", "A Tiger and Axis infantry between the wagons of the rail yard."],
     ],
+    real: {
+      article: "Battle of Stalingrad",
+      text: "In the autumn of 1942 the north of Stalingrad was a row of giant factories, and the front ran through their halls. Workers of the tractor plant went on repairing tanks until the Germans were at the gate. For weeks a staircase or a boiler room was all that changed hands in a day. The map takes the tractor works, the rail yard and the grain silo, and moves them closer together. No Tiger ever fought inside the city, but it was too good to leave out.",
+    },
   },
   [MapId.kasrElWadi]: {
     setting: "Tunisia, 1943",
@@ -76,6 +86,10 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["kasr-wadi", "Allied infantry follow the dry river bed towards the hangar."],
       ["dogfight", "A Lightning chases a Messerschmitt above the town."],
     ],
+    real: {
+      article: "Tunisian campaign",
+      text: "The war in North Africa ended in Tunisia. American troops met German armour there for the first time, early in 1943, and lost badly at the Kasserine Pass. Three months later more than 200,000 Axis soldiers gave themselves up around Tunis. Lightnings and Messerschmitts fought over the same desert, and the first Tigers that the Western Allies ever captured were captured here. The town is invented.",
+    },
   },
   [MapId.eisbruck]: {
     setting: "On the Elbe, the winter after the war",
@@ -97,6 +111,10 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["eisbruck-bridge", "Allied infantry run over the snowy bridge towards the gate tower."],
       ["eisbruck-forest", "Soviet soldiers behind a log bunker in the snowed-in forest."],
     ],
+    real: {
+      article: "Elbe Day",
+      text: "This battle never took place, and everybody was glad of it. On 25 April 1945 American and Soviet soldiers met at the Elbe near Torgau, shook hands and danced. A few weeks later Churchill had his staff work out what a war against the Soviet Union would look like. They answered that it could not be won quickly, and the plan went into a drawer. The map asks what would have happened if it had not.",
+    },
   },
   [MapId.vauclairMill]: {
     setting: "In the north of France, at night",

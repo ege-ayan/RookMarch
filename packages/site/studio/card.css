@@ -1,0 +1,82 @@
+@import "@fontsource/jersey-10";
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  position: relative;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  color: #e8dcb5;
+  background: #a5a27e;
+  font:
+    400 44px / 1 "Jersey 10",
+    sans-serif;
+}
+
+body.dark {
+  background: #55604f;
+}
+
+#picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1200px;
+  height: 630px;
+  object-fit: cover;
+}
+
+/* A model stands above the words and is enlarged by whole pixels as good as possible. */
+.exhibit #picture {
+  top: 36px;
+  left: 120px;
+  width: 960px;
+  height: 370px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.words {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 110px 56px 44px;
+  background: linear-gradient(to top, #23261c 24%, rgb(35 38 28 / 0.72) 62%, transparent);
+}
+
+.exhibit .words {
+  padding-top: 28px;
+  background: #23261c;
+}
+
+h1 {
+  font-size: 128px;
+  font-weight: 400;
+  line-height: 0.8;
+  white-space: nowrap;
+  text-shadow: 6px 6px 0 rgb(0 0 0 / 0.55);
+}
+
+#line {
+  padding-top: 22px;
+  color: #b3ab8a;
+}
+
+.wordmark {
+  position: absolute;
+  right: 56px;
+  bottom: 44px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.wordmark img {
+  width: 40px;
+  height: 40px;
+}

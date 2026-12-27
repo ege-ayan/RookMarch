@@ -191,7 +191,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.config.ts", "packages/server/src/worker.ts"],
+      "includes": ["**/*.config.ts", "packages/server/src/worker.ts", "packages/site/worker/worker.ts"],
       "linter": {
         "rules": {
           "style": {

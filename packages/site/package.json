@@ -8,7 +8,9 @@
     "typecheck": "tsc --build",
     "test": "vitest run",
     "pictures": "node studio/shoot.ts",
-    "deploy": "vite build && wrangler deploy"
+    "cards": "node studio/cards.ts",
+    "icons": "node studio/icons.ts",
+    "deploy": "node scripts/release.ts"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^6.0.0",
@@ -18,6 +20,8 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
+    "@types/turndown": "^5.0.6",
+    "turndown": "^7.2.5",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "wrangler": "^4.177.0"

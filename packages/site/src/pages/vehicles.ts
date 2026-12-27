@@ -1,40 +1,44 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { type Exhibit, ExhibitType } from "@rookmarch/client/armoury/exhibit";
-import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
-import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { PLANE_TRAITS } from "@rookmarch/shared/vehicles/plane-kinds";
-import { TANK_KINDS, TANK_TRAITS, type TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
-import { mapPath } from "../addresses.ts";
-import { type Html, html } from "../html.ts";
-import type { Page } from "../page.ts";
+import { mapPath, pathOf, pictureOf, scene } from "../addresses.ts";
+import { described, thingTitle, titled } from "../discovery/search-texts.ts";
+import { collectionOf, thingOf } from "../discovery/structured-data.ts";
+import { MACHINE_HISTORIES } from "../histories/machines.ts";
+import { html } from "../html.ts";
+import type { Crumb, Page } from "../page.ts";
 import {
   card,
   classOf,
-  link,
+  historySection,
   neighbours,
   opening,
-  photo,
   portrait,
-  table,
   teamFilter,
   teamName,
+  trail,
   traitList,
   viewer,
 } from "../pieces.ts";
+import { armour, sky } from "./vehicle-tables.ts";
 
 type VehicleSection = typeof SectionId.tanks | typeof SectionId.aircraft | typeof SectionId.guns;
 
-const KILOMETRES_PER_HOUR = 3.6;
-
-const SHELVES: readonly {
+type Shelf = {
   section: VehicleSection;
   name: string;
   text: string;
   /** What to know about all of them, on the page of each. */
   advice: readonly string[];
-}[] = [
+  title: string;
+  description: string;
+  picture: readonly [scene: string, alt: string];
+};
+
+const VEHICLES = { name: "Vehicles", path: "/vehicles/" } as const;
+
+const SHELVES: readonly Shelf[] = [
   {
     section: SectionId.tanks,
     name: "Tanks",
@@ -45,6 +49,10 @@ const SHELVES: readonly {
       "On your way out, hold E to set a charge. Five seconds later nobody else can have your tank.",
       "One that is left alone belongs to whoever climbs in first, enemies too.",
     ],
+    title: "WW2 tanks compared: Tiger, T-34, Sherman and more",
+    description:
+      "Nine WW2 tanks to drive in your browser: armour, speed, gun and reload time side by side, how many hits each one takes, and 3D models.",
+    picture: ["column", "Three Allied tanks roll towards a village while a fighter crosses above them."],
   },
   {
     section: SectionId.aircraft,
@@ -56,6 +64,10 @@ const SHELVES: readonly {
       "Out of fuel, you can only glide. Out of luck, press E: the parachute opens with Space, or by itself near the ground.",
       "An aircraft that hits something goes off like a bomb, with you in it. Some call that a plan.",
     ],
+    title: "WW2 planes to fly in your browser, compared",
+    description:
+      "Nine WW2 aircraft from the Mustang to the Stuka: speed, turning, guns, bombs and fuel side by side, with their history and 3D models.",
+    picture: ["dogfight", "A Lightning chases a Messerschmitt over a desert town."],
   },
   {
     section: SectionId.guns,
@@ -65,20 +77,20 @@ const SHELVES: readonly {
       "Step up to it and press E, whichever side has put it there.",
       "You stand in the open. Fire, then look around.",
     ],
+    title: "WW2 flak and machine-gun nests: the 88, Bofors and Maxim",
+    description:
+      "Nine fixed guns that anybody can man: anti-aircraft guns, machine-gun nests and the 88 mm, with damage, reach, history and 3D models.",
+    picture: ["aurore", "The village of Sainte-Aurore from the air, with the church at the edge of its square."],
   },
 ];
-
-const TANK_KILLERS = [
-  ["Bazooka or Panzerschreck", Weapon.bazooka],
-  ["PTRS-41", Weapon.ptrs],
-  ["Medium tank", Weapon.cannon],
-  ["Heavy tank or heavy gun", Weapon.heavyCannon],
-] as const;
 
 export function vehiclePages(): Page[] {
   return [
     overview(),
-    ...SHELVES.flatMap((shelf) => CATALOGUE[shelf.section].map((entry) => vehiclePage(shelf, entry))),
+    ...SHELVES.flatMap((shelf) => [
+      shelfPage(shelf),
+      ...CATALOGUE[shelf.section].map((entry) => vehiclePage(shelf, entry)),
+    ]),
   ];
 }
 
@@ -86,8 +98,16 @@ function overview(): Page {
   const count = SHELVES.reduce((sum, { section }) => sum + CATALOGUE[section].length, 0);
   return {
     path: "/vehicles/",
-    title: "Vehicles of Rookmarch: tanks, aircraft and guns",
-    description: `${count} machines that anybody may take: tanks, fighters, dive bombers and flak guns of three sides, with their armour, speed and fuel.`,
+    name: VEHICLES.name,
+    parents: [],
+    title: titled("WW2 tanks, planes and guns that you can use"),
+    description: `${count} WW2 machines that anybody may take: tanks, fighters, dive bombers and flak guns of three sides, with armour, speed, fuel and 3D models.`,
+    share: {
+      picture: scene("column"),
+      alt: "Three Allied tanks roll towards a village while a fighter crosses above them.",
+      line: `${count} tanks, aircraft and guns`,
+    },
+    subject: collectionOf(SHELVES.map(({ section, name }) => ({ name, path: shelfPath(section) }))),
     body: html`${opening(
       "Vehicles",
       "Nobody has to earn a tank here, or learn to take off. Walk up to one, press E, and it is your problem.",
@@ -97,67 +117,68 @@ function overview(): Page {
     <div class="tools">${teamFilter()}<nav class="jumps" aria-label="On this page">${SHELVES.map(({ section, name }) => html`<a href="#${section}">${name}</a>`)}</nav></div>
     ${SHELVES.map(
       ({ section, name, text }) => html`<section class="shelf" id="${section}">
-        <header><h2>${name}</h2><p>${text}</p></header>
+        <header><h2><a href="${shelfPath(section)}">${name}</a></h2><p>${text}</p></header>
         <ul class="cards large">${CATALOGUE[section].map((entry) => card(section, entry, 4))}</ul>
-        ${section === SectionId.tanks ? armour() : null}
-        ${section === SectionId.aircraft ? sky() : null}
       </section>`,
     )}`,
   };
 }
 
-/** How many hits each weapon needs for each tank. */
-function armour(): Html {
-  const heads = TANK_KINDS.map((kind) => CATALOGUE.tanks.find((entry) => isTank(entry.exhibit, kind))?.role ?? "");
-  return html`<div class="aside">
-      <h3>Hits to stop one, from the front and from behind</h3>
-      ${table(
-        ["Hit by", ...heads],
-        TANK_KILLERS.map(([name, weapon]) => {
-          const { front, rear } = ARSENAL[weapon].blast?.armour ?? { front: 0, rear: 0 };
-          return [
-            name,
-            ...TANK_KINDS.map((kind) => {
-              const { health } = TANK_TRAITS[kind];
-              return `${Math.ceil(health / front)} or ${Math.ceil(health / rear)}`;
-            }),
-          ];
-        }),
-      )}
-      <p>Bullets do nothing to a tank. A dive bomber's one bomb does everything.</p>
-    </div>`;
+function shelfPath(section: VehicleSection): string {
+  return `${VEHICLES.path}${section}/`;
 }
 
-function sky(): Html {
-  return html`<div class="aside">
-      ${photo("dogfight", "A Lightning chases a Messerschmitt over a desert town.")}
-      <h3>In the air</h3>
-      ${table(
-        ["Aircraft", "Slowest, km/h", "In a dive, km/h", "Minutes of fuel", "Bombs"],
-        CATALOGUE.aircraft.map((entry) => {
-          const { limits, flightTicks, bombs } = planeTraits(entry.exhibit);
-          return [
-            link(SectionId.aircraft, entry),
-            Math.round(limits.least * KILOMETRES_PER_HOUR),
-            Math.round(limits.most * KILOMETRES_PER_HOUR),
-            (flightTicks / TICKS_PER_SECOND / 60).toFixed(1),
-            bombs === null ? "None" : ARSENAL[bombs].magazine,
-          ];
-        }),
-      )}
-    </div>`;
+/** All machines of a kind, and what somebody should know before getting in. */
+function shelfPage({ section, name, text, advice, title, description, picture: [picture, alt] }: Shelf): Page {
+  const entries = CATALOGUE[section];
+  return {
+    path: shelfPath(section),
+    name,
+    parents: [VEHICLES],
+    title: titled(title),
+    description,
+    share: { picture: scene(picture), alt, line: `${entries.length} from three sides` },
+    subject: collectionOf(entries.map((entry) => ({ name: entry.name, path: pathOf(section, entry.id) }))),
+    body: html`${opening(name, text, picture, alt)}
+    <div class="tools">${teamFilter()}${trail([VEHICLES], name)}</div>
+    <section class="shelf">
+      <ul class="cards large">${entries.map((entry) => card(section, entry, 4))}</ul>
+    </section>
+    <section class="ledger">
+      ${section === SectionId.tanks ? html`<h2>What stops them</h2>${armour()}` : null}
+      ${section === SectionId.aircraft ? html`<h2>How they compare</h2>${sky()}` : null}
+      <h2>Before you get in</h2>
+      <ul class="advice">${advice.map((line) => html`<li>${line}</li>`)}</ul>
+      ${section === SectionId.tanks ? html`<p>On the other end of it? Read <a href="/manual/destroy-a-tank/">how to destroy a tank</a>.</p>` : null}
+      ${section === SectionId.aircraft ? html`<p>More about it: <a href="/manual/fly/">how to fly</a>.</p>` : null}
+    </section>`,
+  };
 }
 
-function vehiclePage({ section, name: shelf, advice }: (typeof SHELVES)[number], entry: Entry): Page {
+function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Page {
+  const parents: Crumb[] = [VEHICLES, { name: shelf, path: shelfPath(section) }];
   const { id, name, role, text, team, traits, exhibit } = entry;
+  const history = MACHINE_HISTORIES[id] ?? null;
+  const fullName = history?.fullName ?? name;
   const places = MAP_IDS.filter((map) => isOn(exhibit, map));
   const rivals = CATALOGUE[section].filter((other) => other.role === role && other.id !== id);
   return {
     path: `/vehicles/${section}/${id}/`,
-    title: `${name}: ${role.toLowerCase()} in Rookmarch`,
-    description: text,
+    name,
+    parents,
+    title: thingTitle(fullName, role.toLowerCase()),
+    description: described(`${fullName}, WW2 ${role.toLowerCase()}: ${inNumbers(entry)}.`, text, [
+      "With its history and a 3D model.",
+      "From the free browser FPS Rookmarch.",
+    ]),
+    share: {
+      picture: pictureOf(section, id),
+      alt: `${fullName}, a voxel model from Rookmarch.`,
+      line: `${role}, ${teamName(team)}`,
+    },
+    subject: thingOf(fullName, text, history),
     body: html`<article class="exhibit">
-      <nav class="trail" aria-label="Where you are"><a href="/vehicles/">Vehicles</a> / <a href="/vehicles/#${section}">${shelf}</a> / ${name}</nav>
+      ${trail(parents, name)}
       ${viewer(section, entry)}
       <div class="about">
         <p class="${classOf(team)}">${role}, ${teamName(team)}</p>
@@ -185,6 +206,7 @@ function vehiclePage({ section, name: shelf, advice }: (typeof SHELVES)[number],
               html`<li><a href="/vehicles/${section}/${other.id}/">${portrait(section, other)}${other.name}<small class="${classOf(other.team)}">${teamName(other.team)}</small></a></li>`,
           )}</ul>
         </section>
+        ${history === null ? null : historySection(name, history)}
       </div>
       ${neighbours(section, id)}
     </article>`,
@@ -208,13 +230,10 @@ export function isOn(exhibit: Exhibit, id: (typeof MAP_IDS)[number]): boolean {
   }
 }
 
-function isTank(exhibit: Exhibit, kind: TankKind): boolean {
-  return exhibit.type === ExhibitType.tank && exhibit.kind === kind;
-}
-
-function planeTraits(exhibit: Exhibit): (typeof PLANE_TRAITS)[keyof typeof PLANE_TRAITS] {
-  if (exhibit.type !== ExhibitType.plane) {
-    throw new Error("Only aircraft have the traits of one.");
-  }
-  return PLANE_TRAITS[exhibit.kind];
+/** The two numbers that say most about it. */
+function inNumbers({ traits }: Entry): string {
+  return traits
+    .slice(0, 2)
+    .map(({ label, value }) => `${label.toLowerCase()} ${value}`)
+    .join(", ");
 }

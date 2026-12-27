@@ -383,3 +383,9 @@ test("a player holds out in a night of their own", async ({ browser }) => {
   await expect(page.getByText("Wave 1", { exact: true }).first()).toBeVisible();
   await expect(dead).toHaveText(/^\d+ left$/, { timeout: 30_000 });
 });
+
+test("search engines find the game, but no invitation", async ({ request }) => {
+  const [game, invitation] = await Promise.all([request.get("/"), request.get("/r/ABCDE")]);
+  expect(game.headers()["x-robots-tag"]).toBeUndefined();
+  expect(invitation.headers()["x-robots-tag"]).toBe("noindex");
+});

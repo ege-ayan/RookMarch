@@ -5,17 +5,19 @@ import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 
 import { GAME, mapPath, pathOf, scene } from "../addresses.ts";
+import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
 import type { Page } from "../page.ts";
 import { classOf, entryOf, photo, playLink, portrait, teamName, viewer } from "../pieces.ts";
+import { GUIDE_LINKS } from "./guides.ts";
 
 const { weapons, tanks, aircraft, dead } = CATALOGUE;
 
 const COUNTS: readonly (readonly [count: number, what: string, path: string])[] = [
   [weapons.length, "weapons", "/weapons/"],
-  [tanks.length, "tanks", "/vehicles/#tanks"],
-  [aircraft.length, "aircraft", "/vehicles/#aircraft"],
+  [tanks.length, "tanks", "/vehicles/tanks/"],
+  [aircraft.length, "aircraft", "/vehicles/aircraft/"],
   [MAP_IDS.length, "maps", "/maps/"],
   [dead.length, "kinds of dead", "/night-shift/#dead"],
   [0, "downloads", GAME],
@@ -34,9 +36,17 @@ const EXHIBITS = [
 export function homePage(): Page {
   return {
     path: "/",
-    title: "Rookmarch: a WW2 shooter made of blocks, in your browser",
+    name: "Rookmarch",
+    parents: [],
+    title: "Rookmarch: free WW2 browser FPS with tanks, planes and zombies",
     description:
-      "Twelve against twelve with tanks, planes and walls that break, or four friends against the dead. No account, no download: type a name and play.",
+      "Free multiplayer WW2 shooter in your browser: 12 against 12 with tanks, planes and walls that break, or co-op zombies. No download, no account.",
+    share: {
+      picture: scene("hero"),
+      alt: "Rookmarch: a burning village square made of voxels, with a tank, soldiers and two aircraft.",
+      line: "A WW2 shooter made of blocks, in your browser",
+    },
+    subject: { mainEntity: THE_GAME },
     body: html`${hero()}
     <ul class="counts">${COUNTS.map(([count, what, path]) => html`<li><a href="${path}"><strong>${count}</strong> ${what}</a></li>`)}</ul>
     <section class="battle">
@@ -54,7 +64,7 @@ export function homePage(): Page {
         <h2>Pick it up and look at it</h2>
         <p>Everything here is the model from the game, block for block. Turn it around. <a href="/vehicles/">Vehicles</a>, <a href="/weapons/">weapons</a> and <a href="/classes/">classes</a> all have pages with their numbers.</p>
       </div>
-      ${viewer(SectionId.tanks, entryOf(SectionId.tanks, "tiger"), EXHIBITS)}
+      ${viewer(SectionId.tanks, entryOf(SectionId.tanks, "tiger"), EXHIBITS, true)}
     </section>
     <section class="sides">
       <h2>Three sides</h2>
@@ -90,6 +100,12 @@ export function homePage(): Page {
         <p>Pick the map and the sides, and fill what is left with bots, from recruits who miss to aces who do not.</p>
         ${playLink()}
       </div>
+    </section>
+    <section class="ledger">
+      <h2>Before your first match</h2>
+      <p>Rookmarch is a multiplayer first-person shooter that runs in Chrome, Edge, Firefox or Safari. It costs nothing, sells nothing and keeps nothing: no levels, no unlocks, no account. Everybody has the same weapons, and an old laptop is enough.</p>
+      <p>You can start a battle right away, alone against bots or with strangers. If you would rather know what you are doing:</p>
+      <ul class="plain">${GUIDE_LINKS.map(({ name, path }) => html`<li><a href="${path}">${name}</a></li>`)}<li><a href="/manual/#questions">Questions and answers</a></li></ul>
     </section>`,
   };
 }
@@ -101,10 +117,10 @@ function hero(): Html {
         <img src="${scene("hero")}" width="1920" height="1080" fetchpriority="high" alt="Allied infantry and a Sherman cross a village square towards a burning market stall while a fighter dives past the church." />
       </picture>
       <div class="words">
-        <h1>Rookmarch</h1>
-        <p>A WW2 shooter made of blocks. Open it, type a name, and you are in the fight.</p>
+        <h1>Rookmarch <span>A free WW2 shooter made of blocks, in your browser</span></h1>
+        <p>Open it, type a name, and you are in the fight.</p>
         ${playLink()}
-        <p class="needs">Free, with no account and no download. Bring a keyboard and a mouse.</p>
+        <p class="needs">No account and no download. Bring a keyboard and a mouse.</p>
       </div>
     </header>`;
 }

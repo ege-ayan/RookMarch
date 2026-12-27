@@ -1,0 +1,245 @@
+import { SectionId } from "@rookmarch/client/armoury/catalogue";
+import { DAWN_WAVE, NIGHT_PLAYERS } from "@rookmarch/shared/night/waves";
+import { TEAM_SIZE } from "@rookmarch/shared/rules";
+import { WRECK_POINTS } from "@rookmarch/shared/standings";
+
+import { pathOf } from "../addresses.ts";
+import { described, titled } from "../discovery/search-texts.ts";
+import { THE_GAME } from "../discovery/structured-data.ts";
+import { type Html, html } from "../html.ts";
+import type { Page } from "../page.ts";
+import { counted, opening, photo, playLink } from "../pieces.ts";
+import { armour, sky } from "./vehicle-tables.ts";
+
+/** Something that people want to know how to do, on a page of its own below the manual. */
+type Guide = {
+  slug: string;
+  name: string;
+  /** Said once more in the words that somebody would search for. */
+  title: string;
+  description: string;
+  text: string;
+  picture: readonly [scene: string, alt: string];
+  chapters: readonly (readonly [name: string, text: Html])[];
+  /** The last words before the button. */
+  farewell: string;
+};
+
+const GUIDES: readonly Guide[] = [
+  {
+    slug: "destroy-a-tank",
+    name: "How to destroy a tank",
+    title: "How to destroy a tank in a WW2 shooter, on foot",
+    description:
+      "Where a tank is weak, how many rockets, shells or bombs each one takes, and how to get close enough without being seen.",
+    text: `A tank is worth ${WRECK_POINTS.tank} points, and it cannot see what is right beside it. That is all the advantage you need.`,
+    picture: ["aurore-fields", "A Sherman and two riflemen cross a ploughed field towards a village."],
+    chapters: [
+      [
+        "Know what hurts it",
+        html`<p>Rifles, machine guns and pistols do nothing to armour, so do not even start. Take the <a href="/classes/anti-tank/">anti-tank class</a>, climb into a tank yourself, or man one of the <a href="/vehicles/guns/">heavy guns</a> that each side has set up.</p>
+        ${armour()}`,
+      ],
+      [
+        "Get behind it",
+        html`<p>Front armour is there to be shot at. From behind, every hit counts at least twice. So let the tank drive past before you do anything.</p>
+        <ul class="advice">
+          <li>Wait inside a house beside the road, away from the window. Tank crews look at windows.</li>
+          <li>Fire, then change your place before you reload. The smoke of a rocket points straight at you.</li>
+          <li>A turret needs time to turn, and a heavy tank needs the most. Run around it, not away from it.</li>
+          <li>Walls help only for a while. One shell opens them.</li>
+        </ul>`,
+      ],
+      [
+        "Take it instead",
+        html`<p>Many tanks are lost because their driver got out to look at something. One that stands empty belongs to whoever climbs in first. If you hear nobody inside, press E.</p>
+        <p>The other way round: when you have to leave yours, hold E to set a charge. Five seconds later nobody else can have it.</p>`,
+      ],
+      [
+        "Ask from above",
+        html`<p>A <a href="${pathOf(SectionId.aircraft, "stuka")}">dive bomber</a> carries a single heavy bomb, and one is enough for any tank. Come in steeply, put the square mark on the tank, press Space, and pull up at once.</p>
+        ${photo("dogfight", "A Lightning chases a Messerschmitt over a desert town.")}`,
+      ],
+    ],
+    farewell: "There is always another tank. Go and find it.",
+  },
+  {
+    slug: "fly",
+    name: "How to fly",
+    title: "How to fly a WW2 plane in your browser",
+    description:
+      "Taking off, turning, strafing, bombing and bailing out with a mouse and a keyboard, and what each of the nine aircraft is good at.",
+    text: "You need no joystick and no lessons. You look somewhere, and the aircraft goes there.",
+    picture: ["dogfight", "A Lightning chases a Messerschmitt over a desert town."],
+    chapters: [
+      [
+        "Taking off",
+        html`<p>Aircraft wait at the airfield behind your team's start. Press E beside one, and you are in the air already. Nobody has ever crashed on the runway here, because nobody uses it.</p>
+        <p>W gives more throttle and S less. The mouse does everything else: the aircraft turns towards the point that you look at, and leans into the turn by itself. It turns tighter when it is slower.</p>`,
+      ],
+      [
+        "Hitting something",
+        html`<ul class="advice">
+          <li>The round mark shows where your guns point. Bullets take time to arrive, so put it ahead of whatever flies across.</li>
+          <li>Come from behind and a little below. Then the other pilot has to turn to see you.</li>
+          <li>Against people on the ground, start firing early and walk the bullets through them. Pull up before you join them.</li>
+          <li>The square mark shows where a bomb would fall. Space lets it go.</li>
+        </ul>
+        ${sky()}`,
+      ],
+      [
+        "Coming home",
+        html`<p>There is no landing. Fly low over your own base, and the tanks fill up and the holes are mended. Watch the fuel: without it you can only glide.</p>
+        <p>If there is no way home, press E to jump out. The parachute opens with Space, or by itself near the ground. The aircraft goes on alone, and whoever it hits will not like it.</p>`,
+      ],
+      [
+        "Staying alive",
+        html`<p>Shells of <a href="/vehicles/guns/">flak guns</a> and <a href="${pathOf(SectionId.tanks, "wirbelwind")}">flak tanks</a> burst near you, so close is close enough. Do not fly straight for more than a few seconds, and never come back along the way you went.</p>
+        <p>An aircraft is worth ${WRECK_POINTS.plane} points to the other side. That makes you popular.</p>`,
+      ],
+    ],
+    farewell: "Bots leave the flying to you, so the sky has room.",
+  },
+  {
+    slug: "survive-the-night-shift",
+    name: "How to survive the Night Shift",
+    title: "How to survive the zombie waves of the Night Shift",
+    description: `What to buy first, when to open a door, and how one to ${counted(NIGHT_PLAYERS)} players get through all ${DAWN_WAVE} waves of zombies until the sun rises.`,
+    text: `${DAWN_WAVE} waves stand between you and the sunrise. Most people who do not see it had enough points and nothing to show for them.`,
+    picture: [
+      "horde",
+      "A soldier with a machine gun faces the dead on a village street at night, the horned Ox among them.",
+    ],
+    chapters: [
+      [
+        "The first three waves",
+        html`<p>The first dead are slow. Use the time: aim for the head, because that pays extra, and save ammunition. A spade costs no ammunition at all.</p>
+        <p>Half of what each is worth goes to whoever hurt it and half to everybody alive. So shoot what is dangerous, not what is worth most.</p>`,
+      ],
+      [
+        "What to buy, and when",
+        html`<ul class="advice">
+          <li>First a gun with a large magazine from the rack. Later waves come in crowds, and a rifle loads too often.</li>
+          <li>Then a visit to the armourer. More damage means less ammunition for each of them.</li>
+          <li>Iron rations next: half as much health again forgives one mistake.</li>
+          <li>On your own, smelling salts let you get up once without a friend.</li>
+        </ul>
+        <p>All <a href="/night-shift/#stores">prices and effects</a> are on the page of the Night Shift.</p>`,
+      ],
+      [
+        "Doors",
+        html`<p>Every door gives you more room and better stores, and gives them another way in. Open the first one early, while the waves are small, and agree on where all of you will run to when it gets tight.</p>
+        <p>Everybody can put points into the same door. It opens once enough has come together.</p>`,
+      ],
+      [
+        "Who to shoot first",
+        html`<p>The <a href="${pathOf(SectionId.dead, "howler")}">Howler</a>, always. If it gets its siren going, more of them come. Then the <a href="${pathOf(SectionId.dead, "leaper")}">Leaper</a>, which picks whoever stands alone. Leave the <a href="${pathOf(SectionId.dead, "drowned")}">Drowned</a> until it is among its friends.</p>
+        <p>In wave seven the <a href="${pathOf(SectionId.dead, "the-ox")}">Ox</a> comes through the wall, and in wave ${DAWN_WAVE} <a href="${pathOf(SectionId.dead, "old-iron")}">Old Iron</a> walks up the street. Keep rockets for him.</p>
+        ${photo("iron", "Old Iron, a giant in the plates of a burnt-out tank, walks up a dark street.")}`,
+      ],
+      [
+        "When somebody goes down",
+        html`<p>Clear the ground around them first, then hold E. Two people on the ground are worse than one. Whoever is not helped in time comes back with the next wave, but without what they had bought.</p>`,
+      ],
+    ],
+    farewell: "The sun rises for whoever is still there.",
+  },
+  {
+    slug: "play-with-friends",
+    name: "How to play with friends",
+    title: "Browser FPS to play with friends: private rooms",
+    description:
+      "How to open a private room, send your friends the link, choose the map and the sides, and fill the empty places with bots. No account needed.",
+    text: "It takes one link. Nobody has to install anything, sign up, or remember a password.",
+    picture: ["aurore-square", "Axis infantry on the cobbles of a village square."],
+    chapters: [
+      [
+        "Open a room",
+        html`<p>Type your name, press "Create a room", and you are its host. Copy the invite link and send it to your friends. It takes them straight into the lobby. If somebody would rather type, the room also has a code of five characters.</p>
+        ${photo("lobby", "The lobby of a room: twelve places on each side, bots with their class and difficulty, and the player's soldier in the middle.")}`,
+      ],
+      [
+        "Decide what you play",
+        html`<ul class="advice">
+          <li>A battle for up to ${TEAM_SIZE} on each side, on one of five <a href="/maps/">maps</a>.</li>
+          <li>The <a href="/night-shift/">Night Shift</a> for up to ${counted(NIGHT_PLAYERS)}, against the dead.</li>
+          <li>All of you together against bots, or against each other with bots on both sides.</li>
+          <li>Friendly fire on, if you want to find out who your friends are.</li>
+        </ul>`,
+      ],
+      [
+        "Fill it with bots",
+        html`<p>Each empty place can be a bot with a class and a <a href="/manual/#bots">difficulty</a> of its own. Two of you against twelve recruits is a good first evening. Two against twelve aces is a short one.</p>
+        <p>If you tick "Strangers may join", quick play sends other people to you as well.</p>`,
+      ],
+      [
+        "What everybody needs",
+        html`<p>A computer with a keyboard and a mouse, and a recent Chrome, Edge, Firefox or Safari. The game draws few lines on purpose, so an old laptop will do. In the settings it can draw even fewer.</p>`,
+      ],
+    ],
+    farewell: "Send the link now. They have time.",
+  },
+  {
+    slug: "choose-a-class",
+    name: "Which class to choose",
+    title: "Which class to choose: a guide for beginners",
+    description:
+      "Seven classes and what they are good for: which one to start with, which one your team is missing, and which one to leave for later.",
+    text: "There is no best class. There is one that fits the street in front of you.",
+    picture: ["foundry-hall", "Two Soviet soldiers run through the ruined hall of a tractor factory."],
+    chapters: [
+      [
+        "Your first match",
+        html`<p>Take the <a href="/classes/rifleman/">rifleman</a>. The rifle is good at every distance, two hits in the chest are enough, and two grenades solve what the rifle does not. You learn the map without having to learn a weapon at the same time.</p>`,
+      ],
+      [
+        "What the map asks for",
+        html`<ul class="advice">
+          <li>Narrow streets, stairs and factory halls: a submachine gun or a shotgun, as on <a href="/maps/red-foundry/">Red Foundry</a>.</li>
+          <li>Fields, rivers and roofs with a view: a bolt-action rifle, or a <a href="/classes/sniper/">sniper</a> if there is a place left. Only two people per side may be one.</li>
+          <li>A road that everybody has to cross: <a href="/classes/support/">support</a>, on one knee behind sandbags.</li>
+        </ul>`,
+      ],
+      [
+        "What your team is missing",
+        html`<p>If you have seen an enemy tank twice, nobody on your side is dealing with it. Change to <a href="/classes/anti-tank/">anti-tank</a>. You can do so from the menu behind Esc at any time. It counts from your next life, or at once if you are still at your start.</p>
+        <p>Read <a href="/manual/destroy-a-tank/">how to destroy a tank</a> first. It takes two minutes.</p>`,
+      ],
+      [
+        "Same class, other uniform",
+        html`<p>A class carries other weapons on each side. The Allied rifleman fires fastest, the Axis support has the quickest machine gun, and the Comintern's shock trooper has 71 rounds before the first reload. All <a href="/weapons/">numbers</a> can be compared.</p>`,
+      ],
+    ],
+    farewell: "If it does not work out, the next life is a few seconds away.",
+  },
+];
+
+export const GUIDE_LINKS = GUIDES.map(({ slug, name, text }) => ({ name, path: `/manual/${slug}/`, text }));
+
+export function guidePages(): Page[] {
+  return GUIDES.map(guidePage);
+}
+
+function guidePage({ slug, name, title, description, text, picture, chapters, farewell }: Guide): Page {
+  const path = `/manual/${slug}/`;
+  const [scene, alt] = picture;
+  return {
+    path,
+    name,
+    parents: [{ name: "Field manual", path: "/manual/" }],
+    title: titled(title),
+    description: described(description, "A guide to Rookmarch, the free WW2 browser FPS."),
+    share: { picture: `/src/pictures/scenes/${scene}.webp`, alt, line: "From the field manual of Rookmarch" },
+    subject: { about: THE_GAME },
+    body: html`${opening(name, text, scene, alt)}
+    <div class="guide">
+      <nav class="trail" aria-label="Where you are"><a href="/manual/">Field manual</a> / ${name}</nav>
+      ${chapters.map(([heading, chapter]) => html`<section><h2>${heading}</h2>${chapter}</section>`)}
+      <section>
+        <h2>Read on</h2>
+        <ul class="plain">${GUIDE_LINKS.filter((other) => other.path !== path).map((other) => html`<li><a href="${other.path}">${other.name}</a></li>`)}</ul>
+      </section>
+    </div>
+    <section class="moment"><p>${farewell}</p>${playLink()}</section>`,
+  };
+}

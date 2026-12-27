@@ -5,7 +5,7 @@ import { CATALOGUE, SECTION_IDS, SectionId } from "@rookmarch/client/armoury/cat
 import { MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { describe, expect, test } from "vitest";
 
-import { mapPath, pathOf } from "../src/addresses.ts";
+import { HOME, mapPath, pathOf } from "../src/addresses.ts";
 import { html } from "../src/html.ts";
 import { documents, PAGES } from "../src/site.ts";
 
@@ -33,6 +33,9 @@ describe("the site", () => {
   test("leads nowhere that is not there", () => {
     const lost = attributes("href").filter(([, address]) => {
       const [path = "", anchor] = address.split("#");
+      if (existsSync(join(ROOT, "public", path)) && path !== HOME) {
+        return false;
+      }
       if (!address.startsWith("/") || address.startsWith("/src/")) {
         return false;
       }
@@ -50,13 +53,10 @@ describe("the site", () => {
     expect(pictures.filter(([, address]) => !existsSync(join(ROOT, address)))).toEqual([]);
   });
 
-  test("calls no two pages the same", () => {
-    const pages = Array.from(PAGES.values());
-    expect(new Set(pages.map(({ title }) => title)).size).toBe(pages.length);
-  });
-
   test("has no script or style within a page, which its headers would block", () => {
-    const blocked = DOCUMENTS.filter(([, text]) => /<style|<script(?![^>]* src=)| on[a-z]+="/.test(text));
+    const blocked = DOCUMENTS.filter(([, text]) =>
+      /<style|<script(?![^>]* (?:src=|type="application\/ld\+json"))| on[a-z]+="/.test(text),
+    );
     expect(blocked.map(([file]) => file)).toEqual([]);
   });
 

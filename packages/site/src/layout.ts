@@ -1,12 +1,13 @@
 import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
+import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
+import { KITS } from "@rookmarch/shared/combat/kits";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 
-import { GAME, mapPath, ORIGIN, pathOf } from "./addresses.ts";
+import { classPath, GAME, ICONS, mapPath, pathOf } from "./addresses.ts";
+import { discoveryHead, hiddenHead, iconLinks } from "./discovery/head.ts";
 import { type Html, html } from "./html.ts";
 import type { Page } from "./page.ts";
-
-const ICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23595f3c' d='M0 0h9v9H0z'/%3E%3Cpath fill='%23e8dcb5' d='M2 1h1v1h1V1h1v1h1V1h1v2H6v3h1v2H2V6h1V3H2z'/%3E%3C/svg%3E";
+import { GUIDE_LINKS } from "./pages/guides.ts";
 
 const PARTS: readonly (readonly [name: string, path: string])[] = [
   ["Weapons", "/weapons/"],
@@ -18,7 +19,16 @@ const PARTS: readonly (readonly [name: string, path: string])[] = [
 ];
 
 /** The whole document of a page. */
-export function documentOf({ path, title, description, body }: Page): string {
+export function documentOf(page: Page): string {
+  return documentWith(page, discoveryHead(page));
+}
+
+/** The same for one that search engines should pass by. */
+export function hiddenDocumentOf(page: Page): string {
+  return documentWith(page, hiddenHead());
+}
+
+function documentWith({ path, title, description, body }: Page, discovery: Html): string {
   return html`<!doctype html>
 <html lang="en">
   <head>
@@ -27,15 +37,8 @@ export function documentOf({ path, title, description, body }: Page): string {
     <title>${title}</title>
     <meta name="description" content="${description}" />
     <meta name="theme-color" content="#23261c" />
-    <link rel="canonical" href="${ORIGIN}${path}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Rookmarch" />
-    <meta property="og:title" content="${title}" />
-    <meta property="og:description" content="${description}" />
-    <meta property="og:url" content="${ORIGIN}${path}" />
-    <meta property="og:image" content="${ORIGIN}/share.jpg" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="${ICON}" />
+    ${discovery}
+    ${iconLinks()}
     <link rel="stylesheet" href="/src/styles/site.css" />
     <script type="module" src="/src/browser/main.ts"></script>
   </head>
@@ -51,7 +54,7 @@ export function documentOf({ path, title, description, body }: Page): string {
 
 function bar(path: string): Html {
   return html`<header class="bar">
-      <a class="wordmark" href="/"><img src="${ICON}" width="28" height="28" alt="" />Rookmarch</a>
+      <a class="wordmark" href="/"><img src="${ICONS.svg}" width="28" height="28" alt="" />Rookmarch</a>
       <nav aria-label="Main">
         ${PARTS.map(([name, to]) => html`<a href="${to}"${path.startsWith(to) ? html` aria-current="page"` : null}>${name}</a>`)}
       </nav>
@@ -65,7 +68,7 @@ function foot(): Html {
         <h2>${name}</h2>
         <ul>${links.map(([text, to]) => html`<li><a href="${to}">${text}</a></li>`)}</ul>
       </section>`;
-  const { weapons, tanks, aircraft, dead } = CATALOGUE;
+  const { weapons, tanks, aircraft, guns, dead } = CATALOGUE;
   return html`<footer class="foot">
       ${list(
         "Weapons",
@@ -80,12 +83,24 @@ function foot(): Html {
         aircraft.map(({ id, name }) => [name, pathOf("aircraft", id)] as const),
       )}
       ${list(
+        "Fixed guns",
+        guns.map(({ id, name }) => [name, pathOf("guns", id)] as const),
+      )}
+      ${list(
         "Maps",
         MAP_IDS.map((id) => [mapOf(id).name, mapPath(id)] as const),
       )}
       ${list(
         "The dead",
         dead.map(({ id, name }) => [name, pathOf("dead", id)] as const),
+      )}
+      ${list(
+        "Classes",
+        KITS.map((kit) => [KIT_NAMES[kit], classPath(kit)] as const),
+      )}
+      ${list(
+        "Guides",
+        GUIDE_LINKS.map(({ name, path }) => [name, path] as const),
       )}
       ${list("Rookmarch", [...PARTS, ["Play now", GAME]])}
     </footer>`;

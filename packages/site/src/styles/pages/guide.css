@@ -1,0 +1,11 @@
+.guide {
+  display: grid;
+  gap: 4rem;
+  max-width: calc(62rem + 2 * var(--edge));
+  padding: 2rem var(--edge) 0;
+}
+
+.guide section {
+  display: grid;
+  gap: 1.25rem;
+}

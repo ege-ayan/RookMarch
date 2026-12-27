@@ -5,12 +5,17 @@ import { teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Team } from "@rookmarch/shared/team";
 
 import { mapPath, pathOf, planOf, scene } from "../addresses.ts";
+import { described, titled } from "../discovery/search-texts.ts";
+import { articleUrl, collectionOf, thingOf } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
 import type { Page } from "../page.ts";
-import { classOf, opening, photo, playLink, portrait, teamName } from "../pieces.ts";
+import { sizeOf } from "../picture-size.ts";
+import { capitalized, classOf, counted, opening, photo, playLink, portrait, teamName, trail } from "../pieces.ts";
 import { plannedArea } from "../plan-area.ts";
 import { isOn } from "./vehicles.ts";
+
+const PARENTS = [{ name: "Maps", path: "/maps/" }] as const;
 
 /** The large ones first, and those for the night last. */
 const SHOWN = [...MAP_IDS.filter((id) => !NIGHT_MAP_IDS.includes(id)), ...NIGHT_MAP_IDS];
@@ -31,8 +36,19 @@ export function mapPages(): Page[] {
 function overview(): Page {
   return {
     path: "/maps/",
-    title: "Maps of Rookmarch",
-    description: `${SHOWN.length} maps made of blocks that break: a Norman village, a factory in Stalingrad, a desert town, a frozen river, a mill for the night. With plans of each.`,
+    name: "Maps",
+    parents: [],
+    title: titled("Destructible WW2 maps: Normandy to Stalingrad"),
+    description: described(
+      `${capitalized(counted(SHOWN.length))} WW2 maps made of blocks that break: a Norman village, a factory in Stalingrad, a desert town, a frozen river and more.`,
+      "With a plan of each.",
+    ),
+    share: {
+      picture: scene("eisbruck-bridge"),
+      alt: "Allied infantry cross a snowy bridge towards a gate tower.",
+      line: `${SHOWN.length} places to break`,
+    },
+    subject: collectionOf(SHOWN.map((id) => ({ name: mapOf(id).name, path: mapPath(id) }))),
     body: html`${opening(
       "Maps",
       "Most are half a kilometre long, and all are made of blocks half a metre wide. Nearly every one of those breaks.",
@@ -58,14 +74,22 @@ function overview(): Page {
 
 function mapPage(id: MapId): Page {
   const map = mapOf(id);
-  const { setting, text, lanes, moment, pictures } = MAP_STORIES[id];
+  const { setting, text, lanes, moment, pictures, real } = MAP_STORIES[id];
   const [[first, alt] = ["hero", ""], ...others] = pictures;
   const next = SHOWN[(SHOWN.indexOf(id) + 1) % SHOWN.length] ?? id;
   return {
     path: mapPath(id),
-    title: `${map.name}: a map of Rookmarch`,
-    description: text,
+    name: map.name,
+    parents: PARENTS,
+    title: titled(`${map.name}: ${BATTLE_MAP_IDS.includes(id) ? "WW2 battle map" : "zombie map"} with plan`),
+    description: described(`${map.name}, ${withSmallStart(setting)}.`, text, [
+      "With a plan and pictures.",
+      "A map of the free browser FPS Rookmarch.",
+    ]),
+    share: { picture: scene(first), alt, line: setting },
+    subject: thingOf(map.name, text),
     body: html`${opening(map.name, `${setting}. ${text}`, first, alt)}
+    <div class="tools">${trail(PARENTS, map.name)}</div>
     <section class="lanes">
       <h2>${BATTLE_MAP_IDS.includes(id) ? "Three ways through" : "What the doors open"}</h2>
       <ol>${lanes.map(([name, what]) => html`<li><h3>${name}</h3><p>${what}</p></li>`)}</ol>
@@ -73,8 +97,13 @@ function mapPage(id: MapId): Page {
     ${plan(map)}
     <section class="gallery">${others.map(([name, what]) => photo(name, what, what))}</section>
     <section class="moment"><p>${moment}</p>${playLink()}</section>
+    ${
+      real === undefined
+        ? null
+        : html`<section class="ledger"><h2>What really happened there</h2><p>${real.text}</p><p><a href="${articleUrl(real)}">${real.article} on Wikipedia</a></p></section>`
+    }
     ${machines(id)}
-    <nav class="neighbours"><a href="${mapPath(next)}" rel="next"><img class="portrait" src="${planOf(next)}" loading="lazy" alt="" /><span>Next</span>${mapOf(next).name}</a></nav>`,
+    <nav class="neighbours"><a href="${mapPath(next)}" rel="next"><img class="portrait" src="${planOf(next)}" width="${sizeOf(planOf(next)).width}" height="${sizeOf(planOf(next)).height}" loading="lazy" alt="" /><span>Next</span>${mapOf(next).name}</a></nav>`,
   };
 }
 
@@ -125,6 +154,11 @@ function machine(section: SectionId, entry: Entry): Html {
 
 function side(team: Team): Html {
   return html`<span class="${classOf(team)}">${teamName(team)}</span>`;
+}
+
+/** For the middle of a sentence, unless it begins with a name. */
+function withSmallStart(setting: string): string {
+  return setting.replace(/^(In|On|Somewhere)\b/, (word) => word.toLowerCase());
 }
 
 function percent(metres: number, all: number): string {

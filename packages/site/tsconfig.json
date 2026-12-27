@@ -4,5 +4,5 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "studio", "test", "*.config.ts"]
+  "include": ["src", "studio", "scripts", "test", "worker", "*.ts"]
 }

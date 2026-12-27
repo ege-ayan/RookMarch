@@ -11,7 +11,10 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 import { TANK_TRAITS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
-import { classPath } from "../addresses.ts";
+import { classPath, pathOf, pictureOf, scene } from "../addresses.ts";
+import { described, thingTitle, titled } from "../discovery/search-texts.ts";
+import { collectionOf, thingOf } from "../discovery/structured-data.ts";
+import { WEAPON_HISTORIES } from "../histories/weapons.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
 import {
@@ -19,6 +22,7 @@ import {
   card,
   classOf,
   entryOf,
+  historySection,
   link,
   neighbours,
   opening,
@@ -26,6 +30,7 @@ import {
   table,
   teamFilter,
   teamName,
+  trail,
   traitList,
   viewer,
 } from "../pieces.ts";
@@ -65,6 +70,9 @@ const GROUPS: readonly (readonly [name: string, text: string, roles: readonly st
   ["Blades", "They never run dry. You only have to get there.", ["Blade"]],
 ];
 
+const PARENTS = [{ name: "Weapons", path: "/weapons/" }] as const;
+const COLUMNS = ["Weapon", "Side", "Damage", "Rounds a minute", "Magazine", "Reload, s", "Metres a second"] as const;
+
 const { weapons } = CATALOGUE;
 
 export function weaponPages(): Page[] {
@@ -74,8 +82,16 @@ export function weaponPages(): Page[] {
 function overview(): Page {
   return {
     path: "/weapons/",
-    title: "Weapons of Rookmarch: every rifle, machine gun and launcher",
-    description: `All ${weapons.length} weapons that a soldier can carry in Rookmarch, with their damage, reach and rate of fire, to turn around in 3D.`,
+    name: "Weapons",
+    parents: [],
+    title: titled("WW2 weapons compared: damage, fire rate, 3D models"),
+    description: `All ${weapons.length} WW2 weapons of Rookmarch side by side: rifles, machine guns, snipers and rocket launchers, with damage, fire rate, reload time and a 3D model.`,
+    share: {
+      picture: scene("aurore-square"),
+      alt: "Axis infantry in a village square made of voxels.",
+      line: `${weapons.length} weapons of the Second World War`,
+    },
+    subject: collectionOf(weapons.map(({ id, name }) => ({ name, path: pathOf(SectionId.weapons, id) }))),
     body: html`${opening(
       "Weapons",
       `There are ${weapons.length} of them, and all are yours from the first minute. Nothing has to be unlocked, and nothing can be bought.`,
@@ -92,20 +108,19 @@ function overview(): Page {
     <section class="ledger">
       <h2>Side by side</h2>
       <p>The numbers the server uses. Click a heading to sort by it.</p>
-      ${table(["Weapon", "Side", "Damage", "Rounds a minute", "Magazine", "Reload, s", "Metres a second"], weapons.map(row))}
+      ${table(COLUMNS, weapons.map(row))}
     </section>`,
   };
 }
 
 function row(entry: Entry): (Html | string | number)[] {
   const arm = ARSENAL[weaponOf(entry)];
-  const damage = arm.blast?.damage ?? (arm.force?.damage ?? 0) * arm.pellets;
   const loading = arm.isBlade ? ["-", "-", "-"] : [arm.magazine, seconds(arm.reloadTicks), arm.muzzleSpeed];
   return [
     link(SectionId.weapons, entry),
     html`<span class="${classOf(entry.team)}">${teamName(entry.team)}</span>`,
-    Math.round(damage),
-    arm.magazine === 1 ? "-" : Math.round((TICKS_PER_SECOND * 60) / arm.ticksPerShot),
+    damageOf(arm),
+    arm.magazine === 1 ? "-" : roundsAMinute(arm),
     ...loading,
   ];
 }
@@ -114,12 +129,25 @@ function weaponPage(entry: Entry): Page {
   const { id, name, role, text, team, traits } = entry;
   const weapon = weaponOf(entry);
   const arm = ARSENAL[weapon];
+  const history = WEAPON_HISTORIES[id] ?? null;
+  const fullName = history?.fullName ?? name;
   return {
     path: `/weapons/${id}/`,
-    title: `${name}: ${role.toLowerCase()} in Rookmarch`,
-    description: text,
+    name,
+    parents: PARENTS,
+    title: thingTitle(fullName, role.toLowerCase()),
+    description: described(`${fullName}, WW2 ${role.toLowerCase()}: ${inNumbers(arm)}.`, text, [
+      "With its history and a 3D model.",
+      "From the free browser FPS Rookmarch.",
+    ]),
+    share: {
+      picture: pictureOf(SectionId.weapons, id),
+      alt: `${fullName}, a voxel model from Rookmarch.`,
+      line: `${role}, ${teamName(team)}`,
+    },
+    subject: thingOf(fullName, text, history),
     body: html`<article class="exhibit">
-      <nav class="trail" aria-label="Where you are"><a href="/weapons/">Weapons</a> / ${name}</nav>
+      ${trail(PARENTS, name)}
       ${viewer(SectionId.weapons, entry)}
       <div class="about">
         <p class="${classOf(team)}">${role}, ${teamName(team)}</p>
@@ -132,6 +160,7 @@ function weaponPage(entry: Entry): Page {
         ${carriers(weapon)}
         ${atNight(weapon)}
         ${rivals(entry)}
+        ${history === null ? null : historySection(name, history)}
       </div>
       ${neighbours(SectionId.weapons, id)}
     </article>`,
@@ -202,16 +231,18 @@ function atNight(weapon: HandWeapon): Html | null {
 }
 
 /** The same thing in other hands. */
-function rivals({ id, role }: Entry): Html | null {
+function rivals(entry: Entry): Html | null {
+  const { id, role } = entry;
   const others = weapons.filter((other) => other.role === role && other.id !== id);
   return others.length === 0
     ? null
-    : html`<section>
-        <h2>What the others have</h2>
+    : html`<section class="broad">
+        <h2>Against its rivals</h2>
         <ul class="people wide">${others.map(
           (other) =>
             html`<li><a href="/weapons/${other.id}/">${portrait(SectionId.weapons, other)}${other.name}<small class="${classOf(other.team)}">${teamName(other.team)}</small></a></li>`,
         )}</ul>
+        ${table(COLUMNS, [entry, ...others].map(row))}
       </section>`;
 }
 
@@ -220,6 +251,25 @@ function weaponOf({ id, exhibit }: Entry): HandWeapon {
     throw new Error(`${entryOf(SectionId.weapons, id).name} is no weapon.`);
   }
   return exhibit.weapon;
+}
+
+function damageOf({ blast, force, pellets }: Firearm): number {
+  return Math.round(blast?.damage ?? (force?.damage ?? 0) * pellets);
+}
+
+function roundsAMinute({ ticksPerShot }: Firearm): number {
+  return Math.round((TICKS_PER_SECOND * 60) / ticksPerShot);
+}
+
+/** The few numbers that somebody would ask for first. */
+function inNumbers(arm: Firearm): string {
+  const damage = `${damageOf(arm)} damage`;
+  if (arm.isBlade) {
+    return damage;
+  }
+  return arm.magazine === 1
+    ? `${damage}, ${seconds(arm.reloadTicks)} s to reload`
+    : `${damage}, ${roundsAMinute(arm)} rounds a minute, ${arm.magazine} in the magazine`;
 }
 
 function seconds(ticks: number): string {

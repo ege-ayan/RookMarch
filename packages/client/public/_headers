@@ -1,6 +1,6 @@
 # Nothing may run, be loaded or be asked but what comes from here, and nobody may put the game into a page of theirs.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
@@ -9,3 +9,7 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# An invitation is for friends, and the room is gone tomorrow.
+/r/*
+  X-Robots-Tag: noindex

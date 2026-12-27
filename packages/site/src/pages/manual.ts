@@ -3,9 +3,13 @@ import { Difficulty } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
 import { POINTS_TO_WIN, WRECK_POINTS } from "@rookmarch/shared/standings";
 
+import { scene } from "../addresses.ts";
+import { titled } from "../discovery/search-texts.ts";
+import { answersTo } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
 import { opening, photo, playLink, table } from "../pieces.ts";
+import { GUIDE_LINKS } from "./guides.ts";
 
 const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, aircraft: string])[] = [
   ["W A S D", "Walk, climb a ladder", "Drive and turn", "Throttle, look aside"],
@@ -30,6 +34,37 @@ const DIFFICULTY_TEXTS: Readonly<Record<Difficulty, string>> = {
   [Difficulty.ace]: "Is waiting for you already. You were asked whether you were sure.",
 };
 
+/** Plain text, as search engines are given the same. */
+const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
+  ["What does it cost?", "Nothing. Rookmarch is free, and there is nothing to buy in it either."],
+  [
+    "Do I have to download or install anything?",
+    "No. It runs in the browser. Open play.rookmarch.party, type a name, and you are in.",
+  ],
+  ["Do I need an account?", "No. A name is enough, and you can take another one next time."],
+  [
+    "Which computers can run it?",
+    "Any with a recent Chrome, Edge, Firefox or Safari, a keyboard and a mouse. That includes Macs, Linux and most Chromebooks. On a slow one, choose 360 lines in the settings.",
+  ],
+  ["Can I play on a phone?", "No. It needs a keyboard and a mouse."],
+  ["Can I play alone?", "Yes. Bots are always there, and one person can take the Night Shift."],
+  [
+    "Can I play with friends in a private room?",
+    "Yes. Create a room and send them the link. Strangers only come in if the host allows it.",
+  ],
+  ["How many people fit into a match?", "24 in a battle, twelve on each side. The Night Shift is for one to four."],
+  ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
+  [
+    "Does it have zombies?",
+    "Yes, in the Night Shift: ten waves, nine kinds of dead, and doors, guns and rations to buy.",
+  ],
+  [
+    "Is it historically correct?",
+    "The things are, more or less. What happens with them is not, and one of the maps lies in a war that never took place.",
+  ],
+  ["Why has my tank gone?", "You left it alone. Somebody took it, or it went home after a minute."],
+];
+
 const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])[] = [
   ["start", "Getting in", start],
   ["controls", "Controls", controls],
@@ -40,15 +75,24 @@ const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])
   ["rooms", "Your own room", rooms],
   ["bots", "Bots", bots],
   ["screen", "Picture and speed", screen],
+  ["guides", "How to", guides],
   ["questions", "Questions", questions],
 ];
 
 export function manualPage(): Page {
   return {
     path: "/manual/",
-    title: "Field manual: how to play Rookmarch",
+    name: "Field manual",
+    parents: [],
+    title: titled("How to play: controls, rooms, bots and rules"),
     description:
-      "Controls on foot, in a tank and in the air, how points are won, how to make a room for your friends, and how good the bots should be.",
+      "Controls on foot, in a tank and in the air, how points are won, private rooms, bots, and answers to common questions about the free WW2 browser FPS.",
+    share: {
+      picture: scene("drop"),
+      alt: "Allied parachutists come down over a village church.",
+      line: "Everything there is to know",
+    },
+    subject: answersTo(ANSWERS),
     body: html`${opening(
       "Field manual",
       "You can play without having read a word of this. You will only die more often.",
@@ -154,17 +198,10 @@ function screen(): Html {
     </ul>`;
 }
 
+function guides(): Html {
+  return html`<dl class="terms">${GUIDE_LINKS.map(({ name, path, text }) => html`<div><dt><a href="${path}">${name}</a></dt><dd>${text}</dd></div>`)}</dl>`;
+}
+
 function questions(): Html {
-  const answers = [
-    ["What does it cost?", "Nothing. There is nothing to buy in it either."],
-    ["Can I play on a phone?", "No. It needs a keyboard and a mouse."],
-    ["Can I play alone?", "Yes. Bots are always there, and one person can take the Night Shift."],
-    ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
-    [
-      "Is it historically correct?",
-      "The things are, more or less. What happens with them is not, and one of the maps lies in a war that never took place.",
-    ],
-    ["Why has my tank gone?", "You left it alone. Somebody took it, or it went home after a minute."],
-  ] as const;
-  return html`<dl class="terms">${answers.map(([question, answer]) => html`<div><dt>${question}</dt><dd>${answer}</dd></div>`)}</dl>`;
+  return html`<dl class="terms">${ANSWERS.map(([question, answer]) => html`<div><dt>${question}</dt><dd>${answer}</dd></div>`)}</dl>`;
 }
