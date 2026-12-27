@@ -303,6 +303,9 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
       </li>
     );
   }
+  if (entry.kind === HudNewsKind.door) {
+    return <li>The {entry.name} is open</li>;
+  }
   if (entry.kind === HudNewsKind.wreck) {
     return (
       <li>

@@ -1,3 +1,4 @@
+import type { DoorSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
 import type { GunPose, TankPose } from "@rookmarch/shared/protocol/poses";
@@ -5,8 +6,9 @@ import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 
-import { STORE_NAMES } from "../hud/store-names.ts";
+import { doorSign, STORE_NAMES } from "../hud/store-names.ts";
 import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownStore } from "../scene/stores/stores-view.ts";
@@ -17,6 +19,11 @@ import { planeOf, type Scenery, tankOf } from "./scenery.ts";
 /** Names are written so far above heads and vehicles, and seen from so far away, in metres. */
 const NAME_TAG = { aboveHead: 0.25, overTank: 3.3, overPlane: 2.6, visible: 60, visibleInTheAir: 450 } as const;
 const STORE_SIGN = { above: 2.5, visible: 32 } as const;
+/** A door's name hangs in front of its planks, not above them, where a low roof would hide it. */
+const DOOR_SIGN = { above: 2.6, visible: 26 } as const;
+
+/** Signs have numbers below 0, as no player has. Those of stores come first. */
+const FIRST_DOOR_ID = -100;
 
 export type Roster = ReadonlyMap<number, RosterEntry>;
 
@@ -85,8 +92,19 @@ export function storeSigns(stores: readonly ShownStore[], eyes: Position): Tagge
   return stores.flatMap(({ kind, place: [x, y, z] }, index) => {
     const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < STORE_SIGN.visible;
     const place: Position = [x, y + STORE_SIGN.above, z];
-    // No player has a number below 0.
     return isNear ? [{ id: -1 - index, name: STORE_NAMES[kind], place, isEnemy: false }] : [];
+  });
+}
+
+/** The name of each closed door that is near enough, and what is missing for it. */
+export function doorSigns(doors: readonly DoorSite[], missing: readonly number[], eyes: Position): Tagged[] {
+  return doors.flatMap(({ name, at: [x, z], box }, index) => {
+    const points = missing[index] ?? 0;
+    const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < DOOR_SIGN.visible;
+    const place: Position = [x, box.from[1] * BLOCK_METRES + DOOR_SIGN.above, z];
+    return isNear && points > 0
+      ? [{ id: FIRST_DOOR_ID - index, name: doorSign(name, points), place, isEnemy: false }]
+      : [];
   });
 }
 

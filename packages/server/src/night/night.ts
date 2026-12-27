@@ -2,9 +2,10 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { fullHealth } from "@rookmarch/shared/combat/soldier";
 import type { NightPlan } from "@rookmarch/shared/maps/game-map";
+import { counterInReach, doorOffers } from "@rookmarch/shared/night/doors";
 import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
 import { hasRation, Ration } from "@rookmarch/shared/night/rations";
-import { OFFERS, storeInReach, tunedForce } from "@rookmarch/shared/night/stores";
+import { OFFERS, tunedForce } from "@rookmarch/shared/night/stores";
 import { blowDamage, commonHealth, DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { extrasOf, isHeavy, ZOMBIE_TRAITS, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { Purchase } from "@rookmarch/shared/protocol/client-message";
@@ -20,6 +21,7 @@ import type { Fighter } from "../match/fighter.ts";
 import type { Combatant, Injury } from "../match/projectiles.ts";
 import { Bounties } from "./bounties.ts";
 import { Director } from "./director.ts";
+import { Doors } from "./doors.ts";
 import { type Blow, Horde, type Prey } from "./horde.ts";
 import { HordeGrid } from "./horde-grid.ts";
 import { Mischief } from "./mischief.ts";
@@ -60,6 +62,7 @@ export class Night implements Foes {
   #director: Director;
   #mischief: Mischief;
   #bounties = new Bounties();
+  #doors: Doors;
   readonly #people = new Map<number, Person>();
   #phase: NightPhase = NightPhase.rest;
   #wave = 1;
@@ -76,6 +79,7 @@ export class Night implements Foes {
     this.#horde = new Horde(battle.stage.world, this.#grid, random);
     this.#director = new Director(battle.stage.world, this.#grid, this.#horde, random);
     this.#mischief = new Mischief(battle, this.#horde);
+    this.#doors = new Doors(plan.doors);
     this.#endsAt = battle.tick + REST_TICKS.first;
     battle.invite(this);
   }
@@ -90,6 +94,7 @@ export class Night implements Foes {
       survivors: this.#battle.fighters.map((fighter) => this.#personOf(fighter.id).asTold(fighter, HELP.ticks)),
       heavy: this.#heavy,
       pools: this.#mischief.pools,
+      doors: this.#doors.missing(this.#battle.fighters.length),
     };
     return this.#state;
   }
@@ -121,6 +126,7 @@ export class Night implements Foes {
     this.#mischief = new Mischief(this.#battle, this.#horde);
     this.#people.clear();
     this.#bounties = new Bounties();
+    this.#doors = new Doors(this.#plan.doors);
     this.#wave = 1;
     this.#enter(NightPhase.rest, this.#battle.tick + REST_TICKS.first);
   }
@@ -189,11 +195,36 @@ export class Night implements Foes {
   /** Someone wants to buy something. Nothing happens if they cannot. */
   sell(customer: Fighter, { store, offer }: Purchase): void {
     const { stores } = this.#plan;
-    const site = stores[store];
-    const isThere = storeInReach(stores, customer.soldier.body.feet) === store;
+    const isThere = counterInReach(this.#plan, this.state.doors, customer.soldier.body.feet) === store;
     const isFit = customer.isAlive && !customer.isDown && customer.berth === null;
+    if (!(isThere && isFit)) {
+      return;
+    }
+    const person = this.#personOf(customer.id);
+    const site = stores[store];
     const wanted = site === undefined ? undefined : OFFERS[site.kind][offer];
-    if (wanted !== undefined && isThere && isFit && this.#personOf(customer.id).buy(customer, wanted)) {
+    const isDone =
+      site === undefined
+        ? this.#payForDoor(person, store - stores.length, offer)
+        : wanted !== undefined && person.buy(customer, wanted);
+    if (isDone) {
+      this.#state = null;
+    }
+  }
+
+  #payForDoor(person: Person, door: number, offer: number): boolean {
+    const missing = this.#doors.missing(this.#battle.fighters.length)[door] ?? 0;
+    const points = doorOffers(missing)[offer] ?? 0;
+    const isPaid = person.pay(points);
+    if (isPaid) {
+      this.#doors.pay(door, points);
+    }
+    return isPaid;
+  }
+
+  #openDoors(people: number): void {
+    for (const box of this.#doors.takePaid(people)) {
+      this.#battle.clear(box);
       this.#state = null;
     }
   }
@@ -207,6 +238,7 @@ export class Night implements Foes {
     if (fighters.length === 0 || this.#battle.standings.isOver) {
       return;
     }
+    this.#openDoors(fighters.length);
     const prey = fighters.filter(({ isAlive, isDown }) => isAlive && !isDown).map(preyOf);
     this.#attack(prey);
     if (this.#mischief.step(fighters)) {

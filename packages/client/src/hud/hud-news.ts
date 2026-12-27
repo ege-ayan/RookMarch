@@ -10,6 +10,7 @@ export const HudNewsKind = {
   wreck: "wreck",
   prize: "prize",
   points: "points",
+  door: "door",
   left: "left",
 } as const;
 export type HudNewsKind = (typeof HudNewsKind)[keyof typeof HudNewsKind];
@@ -19,6 +20,7 @@ export type KillParty = { name: string; team: Team | null; isSelf: boolean };
 export type Kill = { killer: KillParty; victim: KillParty; means: KillMeans };
 export type Wreck = { killer: KillParty; vehicle: VehicleModel };
 export type Prize = { vehicle: VehicleModel };
+export type OpenDoor = { name: string };
 
 /** Something that is shown for a moment. */
 export type HudNews =
@@ -29,6 +31,8 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.wreck } & Wreck)
   /** A vehicle that comes only once in a match is ready for whoever gets there first. */
   | ({ kind: typeof HudNewsKind.prize } & Prize)
+  /** People have opened a door at night. */
+  | ({ kind: typeof HudNewsKind.door } & OpenDoor)
   /** Points that the player has earned at night. */
   | { kind: typeof HudNewsKind.points; amount: number }
   /** The player has left the match, so its news are old. */
@@ -37,13 +41,13 @@ export type HudNews =
 /** The number tells one piece of news from the next one like it. */
 type Numbered<News> = News & { number: number };
 
-export type FeedEntry = Extract<HudNews, Kill | Wreck | Prize>;
+export type FeedEntry = Extract<HudNews, Kill | Wreck | Prize | OpenDoor>;
 
 export type RecentNews = {
   hit: Numbered<HitNews> | null;
   hurt: Numbered<{ angle: number }> | null;
   points: Numbered<{ amount: number }> | null;
-  /** Deaths, and vehicles that were destroyed or are ready, the newest last. */
+  /** Deaths, vehicles that were destroyed or are ready, and doors that were opened, the newest last. */
   feed: readonly Numbered<FeedEntry>[];
   count: number;
 };
@@ -67,6 +71,7 @@ function withNews(recent: RecentNews, news: HudNews): RecentNews {
     case HudNewsKind.kill:
     case HudNewsKind.wreck:
     case HudNewsKind.prize:
+    case HudNewsKind.door:
       return { ...recent, count: number, feed: [...recent.feed, { ...news, number }].slice(-SHOWN_ENTRIES) };
     case HudNewsKind.left:
       return NOTHING;

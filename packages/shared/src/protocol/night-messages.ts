@@ -28,7 +28,8 @@ export const ZOMBIE_POSE_BYTES = 10;
 export const FALL_BYTES = 7;
 const SURVIVOR_BYTES = 13;
 const POOL_BYTES = 10;
-const NIGHT_STATE_BYTES = 12;
+const DOOR_BYTES = 2;
+const NIGHT_STATE_BYTES = 13;
 
 /** Kind and action share a byte, and so do the flags. */
 const ACTION_SHIFT = 4;
@@ -79,13 +80,18 @@ export function readFall(reader: ByteReader): FallNews {
   };
 }
 
-/** The bytes of a night with so many people and pools. */
-export function nightStateBytes({ survivors, pools }: Pick<NightState, "survivors" | "pools">): number {
-  return NIGHT_STATE_BYTES + survivors.length * SURVIVOR_BYTES + pools.length * POOL_BYTES;
+/** The bytes of a night with so many people, pools and doors. */
+export function nightStateBytes({
+  survivors,
+  pools,
+  doors,
+}: Pick<NightState, "survivors" | "pools" | "doors">): number {
+  const lists = survivors.length * SURVIVOR_BYTES + pools.length * POOL_BYTES + doors.length * DOOR_BYTES;
+  return NIGHT_STATE_BYTES + lists;
 }
 
 export function writeNightState(writer: ByteWriter, state: NightState): void {
-  const { phase, wave, endsAt, left, survivors, heavy, pools } = state;
+  const { phase, wave, endsAt, left, survivors, heavy, pools, doors } = state;
   writer.uint8(phase).uint8(wave).uint32(endsAt).uint16(left).uint8(survivors.length);
   for (const { playerId, points, fate, until, revival, hasHope, tuning, saltsBought } of survivors) {
     writer
@@ -103,6 +109,10 @@ export function writeNightState(writer: ByteWriter, state: NightState): void {
     writePlace(writer, place);
     writer.uint32(until);
   }
+  writer.uint8(doors.length);
+  for (const missing of doors) {
+    writer.uint16(missing);
+  }
 }
 
 export function readNightState(reader: ByteReader): NightState {
@@ -114,6 +124,7 @@ export function readNightState(reader: ByteReader): NightState {
     survivors: Array.from({ length: reader.uint8() }, () => readSurvivor(reader)),
     heavy: readHeavy(reader),
     pools: Array.from({ length: reader.uint8() }, () => ({ place: readPlace(reader), until: reader.uint32() })),
+    doors: Array.from({ length: reader.uint8() }, () => reader.uint16()),
   };
 }
 

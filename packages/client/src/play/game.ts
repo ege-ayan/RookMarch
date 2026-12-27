@@ -46,7 +46,16 @@ import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { Settings } from "../settings.ts";
 import { Battlefield } from "./battlefield.ts";
-import { friendsNames, marksOnEnemies, shownGuns, shownSoldiers, shownTanks, storeSigns } from "./cast.ts";
+import {
+  doorSigns,
+  friendsNames,
+  marksOnEnemies,
+  shownGuns,
+  shownSoldiers,
+  shownTanks,
+  storeSigns,
+  type Tagged,
+} from "./cast.ts";
 import { Crosshair } from "./crosshair.ts";
 import { along, type Look } from "./follow-view.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
@@ -98,6 +107,9 @@ export type GameSurface = {
 const FIRST_MAP = MapId.crossroads;
 const FLIGHT = { radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
 
+/** By day nobody sells anything. */
+const NO_COUNTERS = { stores: [], doors: [] } as const;
+
 /** Faster than anyone walks. */
 const SPRINT_METRES_PER_SECOND = 5;
 
@@ -130,7 +142,7 @@ export class Game {
   #match: Match | null = null;
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
-  #shopper = new Shopper([]);
+  #shopper = new Shopper(NO_COUNTERS);
   /** The store in front of the player. */
   #store: HudStore | null = null;
   /** The match as the last frame showed it. */
@@ -246,7 +258,7 @@ export class Game {
     this.#match?.leave();
     this.#match = null;
     this.#night = null;
-    this.#shopper = new Shopper([]);
+    this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
     this.#events.newsArrived({ kind: HudNewsKind.left });
     this.#events.standingsChanged(null);
@@ -298,12 +310,10 @@ export class Game {
     this.#controls.zoom = this.#view.zoom;
     const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
     this.#nameTags.show(
-      [...names, ...marksOnEnemies(this.#shown), ...storeSigns(this.#night?.stores ?? [], viewpoint.eyes)].flatMap(
-        ({ place, ...tagged }) => {
-          const inPicture = this.#view.inPicture(place);
-          return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
-        },
-      ),
+      [...names, ...marksOnEnemies(this.#shown), ...this.#signs(viewpoint.eyes)].flatMap(({ place, ...tagged }) => {
+        const inPicture = this.#view.inPicture(place);
+        return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
+      }),
     );
     this.#showMarks();
     this.#shop();
@@ -481,8 +491,15 @@ export class Game {
     if (this.#night === null) {
       const { map } = this.#battlefield;
       this.#night = new NightScene(this.#world, map);
-      this.#shopper = new Shopper(map.night?.stores ?? []);
+      this.#shopper = new Shopper(map.night ?? NO_COUNTERS);
     }
+  }
+
+  /** Over the stores and the closed doors of a night. */
+  #signs(eyes: Position): Tagged[] {
+    const { night } = this.#battlefield.map;
+    const missing = this.#match?.night?.doors ?? [];
+    return [...storeSigns(this.#night?.stores ?? [], eyes), ...doorSigns(night?.doors ?? [], missing, eyes)];
   }
 
   /** Lets the player buy with the number keys while a store is open. */
@@ -490,7 +507,8 @@ export class Game {
     const soldier = this.#walkingPlayer()?.soldier ?? null;
     const use = this.#controls.takeUse();
     const number = this.#controls.isChoosing ? this.#controls.takeNumber() : null;
-    const { hud, purchase } = this.#shopper.visit(soldier, this.#self(this.#match?.night ?? null), { use, number });
+    const selfId = this.#match?.room?.playerId ?? -1;
+    const { hud, purchase } = this.#shopper.visit(soldier, this.#match?.night ?? null, selfId, { use, number });
     this.#store = hud;
     this.#controls.isChoosing = this.#shopper.isOpen;
     if (purchase !== null) {
@@ -524,6 +542,7 @@ export class Game {
   #tellNight(night: NightState, before: NightState | null): void {
     const { phase } = night;
     this.#tellPoints(this.#self(before), this.#self(night));
+    this.#tellDoors(night, before);
     if (before === null || before.phase === phase) {
       return;
     }
@@ -531,6 +550,15 @@ export class Game {
       this.#sounds?.toll(1);
     } else if (phase === NightPhase.dawn) {
       this.#sounds?.toll(4);
+    }
+  }
+
+  #tellDoors({ doors }: NightState, before: NightState | null): void {
+    const sites = this.#battlefield.map.night?.doors ?? [];
+    for (const [door, { name }] of sites.entries()) {
+      if (doors[door] === 0 && (before?.doors[door] ?? 0) > 0) {
+        this.#events.newsArrived({ kind: HudNewsKind.door, name });
+      }
     }
   }
 

@@ -229,7 +229,9 @@ The script buys a plain plan, door shares and upkeep of 100-1,300 a wave include
 
 ## 5. The map: Vauclair Mill
 
-A walled mill village of about 96 x 96 m, set in the existing 256 m world so that the rest can be dark fields. Night, lamps, fog from 25 to 70 m.
+**Built**, in `packages/shared/src/maps/vauclair-mill/`. What came out different is at the end of this section.
+
+A walled mill village of 96 x 96 m, set in the large world so that the rest can be dark fields. Night, lamps, fog from 25 to 70 m.
 
 ```
  fields    ~ ~ ~ ~ spawn: north wood ~ ~ ~ ~        N
@@ -256,12 +258,24 @@ A walled mill village of about 96 x 96 m, set in the existing 256 m world so tha
 
 1. **A loop in every area**, at least 25 m round. Leading a crowd in circles is a skill people love; Leapers and Cinders keep it from being the only one.
 2. **Four good positions, each with a flaw.** *Farmhouse:* strong walls, two doors, three windows. *Inn, upper floor:* wonderful view, plaster walls, wooden floor that fire eats. *Church tower:* best for snipers, one ladder and Leapers. *Flak pit:* the gun sweeps the road and is open behind.
-3. **No position with fewer than three ways in**, of which one may start as a breakable wall. Core material never closes a room.
+3. **No position with fewer than three ways in**, of which one may start as a breakable wall. Core material never closes a room, only a quarter.
 4. **Whatever a player can reach, the dead can reach.** Today's `WalkGrid` knows one floor per square metre, so every upper floor would be a safe place. That is the first thing to fix (section 6). Where walking fails, commons climb on each other after 6 s.
 5. **Doors are choices.** From A, B costs 750 and C 1,500, or 750 more through B: rations first, or straight to the armourer?
 6. **Unopened areas breathe.** Dead come through them, and you hear them behind the door.
 
 **What holes mean.** Planks (wood, resistance 1) fall to hands: one block each 1.5 s per zombie, at most three at a cell. Sandbags take them five times as long. Brick and stone yield only to the Ox, the Limber, Old Iron and **you**. A rocket opens a hole of 1 m radius in brick and a tank shell one of 2 m, so each panic shot indoors costs 100 points of planks or a permanent new door. Holes also help: a rocket through the inn wall makes a firing slit on the bridge, a mortar on the road makes a crater in which walkers slow down, and dropping the bridge closes one route until the dead fill the stream. Ladders and falling (milestone M9) fit: the dead that fall over 4 m become crawlers, and an Ox throws people off roofs.
+
+**As it was built**
+
+- *Walls.* They are 4.5 m high: too high for people even from an upper floor, and low enough for the dead, who climb 5 m. The walls between the quarters and around all but the farm have a heart of core, or the first rocket would save 1,500 points. The farm's own walls break.
+- *Doors.* Six: Street gate 750, Mill gate 750 (street to workshop), Churchyard gate, Bridge gate and Orchard gate (church to hill) 1,000 each, Yard gate 1,500. The Orchard gate is not in the sketch: it closes the great loop through all five quarters. Prices are for four, and fewer pay a quarter each, rounded up to 10. Whoever stands before a door pays all that is missing or 100 of it, from either side. When somebody leaves, the price falls and the door may open by that alone. All doors are shut again in the next night.
+- *On the wire* a door is a store with a number after the last store, so a purchase needs no message of its own. `NightState.doors` says what is missing for each.
+- *The tunnel* runs along the western wall, from the farm under the street and the stream to the crypt. Brick walls close it at the farm and at the church; a stair in the bakery's alley leads down between them. Only explosives open them: an anti-tank soldier gets from quarter to quarter without paying.
+- *The stream* slows the living and the dead to 60%.
+- *Ways round for the daring.* From the belfry one can jump on to the nave, from there on to the outer wall, and so into any quarter. That needs the churchyard first, and the dead come after.
+- *Stores.* Five ammunition crates and two gun racks, so that no quarter is without; rations in the street and the church; one armourer, in the forge. The telephone hut and the tank shed stand there, but nothing can be bought in them yet, and there is no builder's yard.
+- *Props stand on `ground`*, which is the floor of the cellars where there are any. Never put one over the tunnel: it lands inside and blocks it.
+- *Checked:* the dead reach every place that people can reach, jumps and ladders included. Simulated teams were put into the farmhouse, its loft, the inn, the belfry, the nave, the flak pit, the tank shed, the mill, the tunnel, the stream and on to the outer wall; the dead overran them everywhere, but for one team that saw the dawn in the tank shed, and none of the dead got stuck for long.
 
 ## 6. Technical plan
 
@@ -352,7 +366,7 @@ They need objectives (reach, hold, destroy, escort), bot spawns by trigger, and 
 
 Each step can be played, and each ends with friends in a room.
 
-**Where it stands:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place on Crossroads, without vehicles but with its fixed guns, until Vauclair Mill is built. Its stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
+**Where it stands:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place at Vauclair Mill, with doors that people open together; planks, digging and the builder's yard are still missing. Crossroads keeps its night, without vehicles but with its fixed guns, for whoever asks for that map. There the stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
 
 What turned out different from the plan above:
 
@@ -365,6 +379,7 @@ What turned out different from the plan above:
 - Whoever comes later gets 300 points for each wave missed. Every wave gives two magazines and what the class throws.
 - Rations stack to four, and salts work after 4 s, before a friend could help.
 - Balance by script with simulated people who shop but do not think: alone they fall in waves 8 to 10, weak teams in 7 or 8, and good teams see the dawn after about 12 minutes. With the specials and minibosses, and people who step aside when one charges, those alone fall in waves 7 and 8, and about half of the teams of four see the dawn after about 14 minutes. The others fall to the Ox.
+- At Vauclair Mill the same simulated people do as well as on Crossroads while they leave the doors shut. Those who open all of them fall one or two waves earlier, as they pay for room that they are too simple to use.
 - The Drowned come from wave 4 on, so that every wave from there on brings something new. They burst beside people and throw nothing; the pool stays for 8 s. Shot from afar they burst among their own.
 - A Howler calls 5 more, and 2 for each further person. It does not speed anybody up.
 - Nobody pushes a Leaper off yet: any hit on it by a friend frees whoever lies under it, and otherwise it lets go after 3 s alone or 8 s in company.

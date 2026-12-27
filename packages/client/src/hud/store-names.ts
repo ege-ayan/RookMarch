@@ -35,6 +35,18 @@ const RATION_EFFECTS: Readonly<Record<Ration, string>> = {
 export const TUNING_NAMES = ["", "Tuned I", "Tuned II", "Tuned III"] as const;
 const TUNING_EFFECTS = ["1.5 times the damage", "2.25 times the damage", "3 times the damage"] as const;
 
+/** What stands over a closed door, and on the panel of whoever turns to it. */
+export function doorSign(name: string, missing: number): string {
+  return `${name}: ${missing}`;
+}
+
+/** What someone reads who can pay so much of what is missing for a door. */
+export function describedShare(price: number, missing: number): { name: string; effect: string } {
+  return price === missing
+    ? { name: "Open it", effect: "Pay all that is missing" }
+    : { name: "Put something in", effect: "It opens once everybody has paid enough" };
+}
+
 /** What someone reads about an offer. `tuning` is how often the armourer has worked for them. */
 export function describedOffer(
   offer: Offer,
