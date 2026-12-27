@@ -182,7 +182,7 @@ export class MotorPool {
         this.garage.tankOf(berth).seat(berth.seat, fighter);
         break;
       case Seat.pilot:
-        this.hangar.planeOf(berth.planeId).launch(fighter.id);
+        this.hangar.planeOf(berth.planeId).launch(fighter);
         break;
       case Seat.gun:
         this.#battery.gunOf(berth.gunId).gunnerId = fighter.id;

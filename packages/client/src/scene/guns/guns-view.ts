@@ -17,7 +17,11 @@ const PARTS: readonly GunPart[] = ["base", "mount", "barrel"];
 const CAPACITY = 16;
 
 /** How far a gun is raised that nobody has touched, in radians. */
-const PITCH_AT_REST: Readonly<Record<GunKind, number>> = { [GunKind.flak]: 0.5, [GunKind.machineGun]: 0 };
+const PITCH_AT_REST: Readonly<Record<GunKind, number>> = {
+  [GunKind.flak]: 0.5,
+  [GunKind.machineGun]: 0,
+  [GunKind.heavy]: 0.12,
+};
 
 /** Draws all guns that stand where they are. They stay as their last gunner left them. */
 export class GunsView {

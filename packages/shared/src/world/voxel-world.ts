@@ -30,9 +30,16 @@ export class VoxelWorld {
   #isShared = false;
   #ladders: readonly Ladder[] = [];
   #ground: GroundHeight;
+  #isWooded: boolean;
 
-  constructor(ground: GroundHeight = () => 0) {
+  constructor(ground: GroundHeight = () => 0, isWooded = true) {
     this.#ground = ground;
+    this.#isWooded = isWooded;
+  }
+
+  /** Whether trees grow on the land around it. */
+  get isWooded(): boolean {
+    return this.#isWooded;
   }
 
   groundAt(x: number, z: number): number {
@@ -63,6 +70,7 @@ export class VoxelWorld {
     this.#intact.clear();
     this.#ladders = other.#ladders;
     this.#ground = other.#ground;
+    this.#isWooded = other.#isWooded;
     this.#isShared = true;
     other.#isShared = true;
   }

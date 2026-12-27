@@ -13,9 +13,10 @@ async function visitor(browser: Browser, path: string, name: string): Promise<Pa
   return page;
 }
 
-/** Opens a room for people only, where nothing happens that the test does not do. */
+/** Opens a room for people only on the small map, where nothing happens that the test does not do. */
 async function createRoom(page: Page): Promise<void> {
   await page.getByLabel("Fill the teams with bots").uncheck();
+  await page.getByLabel("Map").selectOption("Crossroads");
   await page.getByRole("button", { name: "Create room" }).click();
 }
 

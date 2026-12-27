@@ -1,3 +1,4 @@
+import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { CratePose, PlanePose } from "@rookmarch/shared/protocol/poses";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -16,7 +17,6 @@ import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
 
-const HAZE_COLOR = new Color("#b9b38f");
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
 const HAZE_METRES = { onTheGround: [70, 230], inTheAir: [150, 420], ofPlanes: [260, 850] } as const;
 /** Between these heights the haze thins out, in metres. */
@@ -62,9 +62,11 @@ export class WorldView {
   /** What is held close to the eyes. Drawn over the world, so that it never sticks into a wall. */
   readonly #foreground = new Scene();
   readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW.free, 1, 0.05, FARTHEST_METRES);
-  readonly #haze: Haze = { color: HAZE_COLOR, metres: new Vector2(...HAZE_METRES.onTheGround) };
+  /** Of whatever land is shown. All that fades into it shares this one object. */
+  readonly #hazeColor = new Color();
+  readonly #haze: Haze = { color: this.#hazeColor, metres: new Vector2(...HAZE_METRES.onTheGround) };
   /** Aircraft and smoke stand out against the sky from further away than things on the ground. */
-  readonly #skyHaze: Haze = { color: HAZE_COLOR, metres: new Vector2(...HAZE_METRES.ofPlanes) };
+  readonly #skyHaze: Haze = { color: this.#hazeColor, metres: new Vector2(...HAZE_METRES.ofPlanes) };
   readonly #workers = new MeshWorkers();
   #land: LandView;
   /** That of the next match, which is built before it begins. */
@@ -82,14 +84,15 @@ export class WorldView {
   #renderHeight: number;
 
   /** The scene is drawn `renderHeight` pixels high and scaled up unsmoothed: the pixelated look. */
-  constructor(canvas: HTMLCanvasElement, world: VoxelWorld, renderHeight: number) {
+  constructor(canvas: HTMLCanvasElement, stage: Stage, renderHeight: number) {
     this.#canvas = canvas;
     this.#renderHeight = renderHeight;
     this.#renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
-    this.#scene.background = HAZE_COLOR;
-    this.#land = new LandView(world, this.#haze, this.#workers);
+    this.#scene.background = this.#hazeColor;
+    this.#land = new LandView(stage, this.#haze, this.#workers);
+    this.#hazeColor.set(this.#land.look.haze);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh);
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
     this.#scene.add(this.#crates.group, this.#smoke.mesh);
@@ -123,10 +126,10 @@ export class WorldView {
     return this.#land.complete();
   }
 
-  /** Begins to build the land of another world, out of sight. */
-  prepare(world: VoxelWorld): void {
+  /** Begins to build the land of another map, out of sight. */
+  prepare(stage: Stage): void {
     this.#comingLand?.dispose();
-    this.#comingLand = new LandView(world, this.#haze, this.#workers);
+    this.#comingLand = new LandView(stage, this.#haze, this.#workers);
   }
 
   /** Shows the land that was prepared. From then on it follows `world`, which must have become just like it. */
@@ -137,6 +140,7 @@ export class WorldView {
       this.#land = this.#comingLand;
       this.#comingLand = null;
       this.#land.follow(world);
+      this.#hazeColor.set(this.#land.look.haze);
       this.#scene.add(this.#land.group);
     }
   }

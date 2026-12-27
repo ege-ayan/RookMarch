@@ -143,7 +143,7 @@ export class Game {
     this.#kit = settings.kit;
     this.#volume = settings.volume;
     this.#conditions = networkConditions(location.search);
-    this.#view = new WorldView(canvas, this.#world, settings.renderHeight);
+    this.#view = new WorldView(canvas, this.#battlefield.stage, settings.renderHeight);
     this.#spectacle = new Spectacle(this.#world, this.#view);
     this.#nameTags = new NameTags(surface.nameTags);
     this.#crosshair = new Crosshair(surface.crosshair);

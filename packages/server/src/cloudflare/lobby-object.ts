@@ -13,6 +13,7 @@ const QUICK_PLAY_ROOM: OpenRoomRequest = {
   visibility: RoomVisibility.public,
   hasBots: true,
   hasFriendlyFire: false,
+  map: null,
 };
 
 /** Opens rooms and keeps the player count of each public one, by code. */

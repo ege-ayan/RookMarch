@@ -4,7 +4,7 @@ import { PlaneKind } from "#/vehicles/plane-kinds.ts";
 import { TankKind } from "#/vehicles/tank-kinds.ts";
 import type { VoxelWorld } from "#/world/voxel-world.ts";
 
-import { type FlatPlace, type GameMap, MapId } from "../game-map.ts";
+import { Climate, type FlatPlace, type GameMap, MapId } from "../game-map.ts";
 import { Front } from "../kit/plot.ts";
 import { Prop, placeProp } from "../kit/props.ts";
 import { BLOCKS, digPits, gunsIn, Heading, type Nest, spawnsAt, standsOf } from "../layout.ts";
@@ -164,6 +164,7 @@ const READY_SECONDS = 60;
 export const RED_FOUNDRY: GameMap = {
   id: MapId.redFoundry,
   name: "Red Foundry",
+  climate: Climate.smoke,
   sides: [
     { team: Team.axis, spawns: [spawnsAt(158, 160, east), spawnsAt(156, 98, east), spawnsAt(158, 226, east)] },
     { team: Team.comintern, spawns: [spawnsAt(354, 160, west), spawnsAt(356, 98, west), spawnsAt(354, 226, west)] },

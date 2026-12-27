@@ -4,7 +4,7 @@ import { PlaneKind } from "#/vehicles/plane-kinds.ts";
 import { TankKind } from "#/vehicles/tank-kinds.ts";
 import type { VoxelWorld } from "#/world/voxel-world.ts";
 
-import { type FlatPlace, type GameMap, MapId } from "../game-map.ts";
+import { Climate, type FlatPlace, type GameMap, MapId } from "../game-map.ts";
 import { digPits, gunsIn, Heading, type Nest, type Stand, spawnsAt, standsOf } from "../layout.ts";
 import { growPlants, layLand, placeProps } from "./countryside.ts";
 import { ground } from "./lie-of-the-land.ts";
@@ -110,6 +110,7 @@ const TANK_POSTS: readonly FlatPlace[] = [
 export const SAINTE_AURORE: GameMap = {
   id: MapId.sainteAurore,
   name: "Sainte-Aurore",
+  climate: Climate.summer,
   sides: [
     { team: Team.allies, spawns: [spawnsAt(142, 176, east), spawnsAt(134, 89, east), spawnsAt(134, 238, east)] },
     { team: Team.axis, spawns: [spawnsAt(370, 130, west), spawnsAt(378, 88, west), spawnsAt(378, 238, west)] },

@@ -306,6 +306,8 @@ z\x  120       160       200       240       280       320       360
 
 **Classes.** Rifleman: ridges and parapets. Shock trooper: souk, wadi. Shotgunner: stairs, bridge. Support: wall corners, sandbags on the strip. Anti-tank: wadi edge, 15-40 m from the plain's north side. Sniper: fort tower, outer dunes (140 m). Pilots: tanks in the open, under the most exposed flak approach.
 
+**As built.** In `maps/kasr-el-wadi`, with 642 mixed chunks. Each team has two medium tanks and a heavy one, a fighter and a dive bomber; the neutral interceptor belongs to the team of whoever takes off in it, until it is replaced. An adobe outpost with a watchtower and boulders stands before each start, because the open plain let the teams see each other's. 16 matches of bots alone: 12-14 minutes, first kill after 28 s (median) and 35 s at worst, and even points (581 to 581 and 582 to 571 on average). Bots neither fly the neutral aircraft nor man the 88 mm gun: both are left for people. Not tested by people yet: climbing in the town, and how strong the 88 is.
+
 **The moment to remember.** The neutral fighter lifting off over the tanks, with everyone on both sides shooting at it.
 
 **As the Elbe.** PLAN's third pairing is Allies v Comintern. This layout carries over; only the wadi would become a river, which waits for water and a two-level bot grid.

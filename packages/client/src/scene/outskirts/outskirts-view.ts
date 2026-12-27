@@ -1,11 +1,10 @@
 import { COLUMN_METRES } from "@rookmarch/shared/maps/landscape";
 import { BLOCK_METRES, WORLD_BLOCKS, WORLD_METRES } from "@rookmarch/shared/world/dimensions";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { BufferGeometry, Float32BufferAttribute, Group, Mesh, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
-import { addFace, type LandMesh, landMesh } from "./land-mesh.ts";
+import { addFace, type Ground, type LandMesh, landMesh } from "./land-mesh.ts";
 
 /** So far beyond the world of blocks something reaches, in metres. */
 type Margin = { x: number; z: number };
@@ -18,7 +17,6 @@ const NEAR = { columnsPerCell: 1, cells: 32, beyond: { x: 192, z: 160 } } as con
 const FAR = { columnsPerCell: 4, cells: 16, beyond: { x: 640, z: 608 } } as const;
 const NOTHING: Margin = { x: 0, z: 0 };
 
-const RIM_COLOR = "#70583c";
 /** The rim of the world of blocks is drawn from this far below its top, in metres. */
 const RIM_DEPTH = 4;
 
@@ -28,11 +26,11 @@ export class OutskirtsView {
   readonly meshes: Mesh[] = [];
   readonly #material: ShaderMaterial;
 
-  constructor(world: VoxelWorld, haze: Haze) {
+  constructor(ground: Ground, haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#addTiles(world, NEAR, NOTHING);
-    this.#addTiles(world, FAR, NEAR.beyond);
-    this.#add(rimMesh(world));
+    this.#addTiles(ground, NEAR, NOTHING);
+    this.#addTiles(ground, FAR, NEAR.beyond);
+    this.#add(rimMesh(ground));
   }
 
   dispose(): void {
@@ -43,7 +41,7 @@ export class OutskirtsView {
   }
 
   /** Adds everything that is not within `inner`. */
-  #addTiles(world: VoxelWorld, { columnsPerCell, cells, beyond }: typeof NEAR | typeof FAR, inner: Margin): void {
+  #addTiles(ground: Ground, { columnsPerCell, cells, beyond }: typeof NEAR | typeof FAR, inner: Margin): void {
     const cellMetres = columnsPerCell * COLUMN_METRES;
     const tilesAlong = (metres: number): number => Math.round(metres / (cells * cellMetres));
     const [columns, rows] = [tilesAlong(WORLD_METRES.x + beyond.x * 2), tilesAlong(WORLD_METRES.z + beyond.z * 2)];
@@ -55,7 +53,7 @@ export class OutskirtsView {
         Math.round(-beyond.x / cellMetres) + column * cells,
         Math.round(-beyond.z / cellMetres) + row * cells,
       ] as const;
-      this.#add(landMesh(world, { first, cells, columnsPerCell }, isLeftOut));
+      this.#add(landMesh(ground, { first, cells, columnsPerCell }, isLeftOut));
     }
   }
 
@@ -75,7 +73,7 @@ export class OutskirtsView {
 }
 
 /** The outer faces of the world of blocks, which its chunks leave out as nobody on foot can see them. */
-function rimMesh(world: VoxelWorld): LandMesh {
+function rimMesh({ world, look: { rim } }: Ground): LandMesh {
   const mesh: LandMesh = { positions: [], normals: [], colors: [], indices: [] };
   const { x: width, z: depth } = WORLD_METRES;
   const wall = (a: readonly [number, number], b: readonly [number, number], top: number) =>
@@ -89,15 +87,15 @@ function rimMesh(world: VoxelWorld): LandMesh {
     const [from, to] = [block * BLOCK_METRES, (block + 1) * BLOCK_METRES];
     const north = world.topAt(block, 0) * BLOCK_METRES;
     const south = world.topAt(block, WORLD_BLOCKS.z - 1) * BLOCK_METRES;
-    addFace(mesh, wall([to, 0], [from, 0], north), [0, 0, -1], RIM_COLOR);
-    addFace(mesh, wall([from, depth], [to, depth], south), [0, 0, 1], RIM_COLOR);
+    addFace(mesh, wall([to, 0], [from, 0], north), [0, 0, -1], rim);
+    addFace(mesh, wall([from, depth], [to, depth], south), [0, 0, 1], rim);
   }
   for (let block = 0; block < WORLD_BLOCKS.z; block += 1) {
     const [from, to] = [block * BLOCK_METRES, (block + 1) * BLOCK_METRES];
     const west = world.topAt(0, block) * BLOCK_METRES;
     const east = world.topAt(WORLD_BLOCKS.x - 1, block) * BLOCK_METRES;
-    addFace(mesh, wall([0, from], [0, to], west), [-1, 0, 0], RIM_COLOR);
-    addFace(mesh, wall([width, to], [width, from], east), [1, 0, 0], RIM_COLOR);
+    addFace(mesh, wall([0, from], [0, to], west), [-1, 0, 0], rim);
+    addFace(mesh, wall([width, to], [width, from], east), [1, 0, 0], rim);
   }
   return mesh;
 }

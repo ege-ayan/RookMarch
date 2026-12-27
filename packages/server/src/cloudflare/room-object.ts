@@ -6,6 +6,7 @@ import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
 import { MatchRoom } from "../match/match-room.ts";
+import { mapsFor } from "../match/rotation.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
 import { arenaOf } from "./arenas.ts";
 import { lobbyStub } from "./stubs.ts";
@@ -20,6 +21,7 @@ const roomRecord = z.object({
   visibility: z.enum(RoomVisibility),
   hasBots: z.boolean().default(true),
   hasFriendlyFire: z.boolean().default(false),
+  map: z.enum(MapId).nullable().default(null),
 });
 type RoomRecord = z.infer<typeof roomRecord>;
 
@@ -176,9 +178,9 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-function roomFor({ hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
+function roomFor({ map, hasBots, hasFriendlyFire }: RoomRecord): MatchRoom {
   return new MatchRoom({
-    maps: [hasBots ? MapId.sainteAurore : MapId.crossroads],
+    maps: mapsFor(map, Math.random),
     arenaOf,
     hasBots,
     hasFriendlyFire,

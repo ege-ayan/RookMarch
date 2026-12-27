@@ -28,13 +28,18 @@ export type VehicleStand<Kind> = Omit<VehicleSite<Kind>, "place"> & { at: FlatPl
 /** One of the two teams that fight on a map. It has places for everyone in it. */
 export type MapSide = { team: Team; spawns: readonly SpawnArea[] };
 
-export const MapId = { crossroads: 0, sainteAurore: 1, redFoundry: 2 } as const;
+export const MapId = { crossroads: 0, sainteAurore: 1, redFoundry: 2, kasrElWadi: 3 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
+
+/** What grows around a map, and what the air is like. */
+export const Climate = { summer: 0, smoke: 1, desert: 2 } as const;
+export type Climate = (typeof Climate)[keyof typeof Climate];
 
 /** All that makes one map differ from another. */
 export type GameMap = {
   id: MapId;
   name: string;
+  climate: Climate;
   sides: readonly [west: MapSide, east: MapSide];
   /** The ground before anything was dug or built, also beyond the world of blocks. */
   ground: GroundHeight;

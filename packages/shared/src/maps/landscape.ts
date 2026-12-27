@@ -22,7 +22,7 @@ export type LandColumn = { top: number; isWood: boolean };
 export function landColumn(world: VoxelWorld, column: number, row: number): LandColumn {
   const [x, z] = [(column + 0.5) * COLUMN_BLOCKS, (row + 0.5) * COLUMN_BLOCKS];
   const ground = world.groundAt(x, z);
-  const isWood = columnsAway(column, row) >= CLEARING_COLUMNS && woodland(x, z) > WOOD_SHARE;
+  const isWood = world.isWooded && columnsAway(column, row) >= CLEARING_COLUMNS && woodland(x, z) > WOOD_SHARE;
   const height = isWood ? ground + 9 + (scatter(column, row) % 5) : ground;
   return { top: height * BLOCK_METRES, isWood };
 }
@@ -90,11 +90,15 @@ function firstColumn(world: VoxelWorld, from: Position, to: Position, start: num
     if (!isOverGround([x, y, z])) {
       const { top, isWood } = landColumn(world, Math.floor(x / COLUMN_METRES), Math.floor(z / COLUMN_METRES));
       if (y < top) {
-        return { share, normal: [0, 1, 0], material: isWood ? Material.foliage : Material.grass };
+        return { share, normal: [0, 1, 0], material: isWood ? Material.foliage : openLandOf(world) };
       }
     }
   }
   return null;
+}
+
+function openLandOf({ isWooded }: VoxelWorld): Material {
+  return isWooded ? Material.grass : Material.sand;
 }
 
 /** How many columns lie between one and the world of blocks. */

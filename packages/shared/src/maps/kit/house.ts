@@ -92,7 +92,7 @@ function cutWindows(plot: Plot, { trim }: HouseLook, floor: number): void {
   }
 }
 
-function cutDoors(plot: Plot): void {
+export function cutDoors(plot: Plot): void {
   const along = doorOf(plot);
   for (const back of [0, plot.depth - 1]) {
     plot.fill([along - 1, 0, back], [along + DOOR.width + 1, DOOR.height + 1, back + 1], Material.stone);
@@ -125,7 +125,7 @@ function furnish(plot: Plot): void {
 }
 
 /** Stairs along the wall on the right, with the floor above them open. */
-function climb(plot: Plot): void {
+export function climb(plot: Plot): void {
   const [from, to] = [plot.width - 1 - STAIRS.width, plot.width - 1];
   // Whoever climbs still has their back over the floor when they set foot on the first step.
   plot.fill([from, STOREY - 1, STAIRS.start - 1], [to, STOREY, STAIRS.start + STOREY], Material.air);

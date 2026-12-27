@@ -9,6 +9,7 @@ import {
   roomStatistics,
   roomTicket,
 } from "@rookmarch/shared/lobby";
+import { MapId } from "@rookmarch/shared/maps/game-map";
 import { encodeHello, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
@@ -68,7 +69,7 @@ async function openRoom(visibility: RoomVisibility): Promise<string> {
   const response = await exports.default.fetch(`${ORIGIN}/api/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ visibility, hasBots: false, hasFriendlyFire: false }),
+    body: JSON.stringify({ visibility, hasBots: false, hasFriendlyFire: false, map: MapId.crossroads }),
   });
   return roomTicket.parse(await response.json()).code;
 }

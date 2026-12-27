@@ -2,6 +2,8 @@ import { COLUMN_METRES, isOverGround, type LandColumn, landColumn } from "@rookm
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
 
+import type { ClimateLook } from "../climates.ts";
+
 /** A square piece of the land. Cells are counted from the corner of the world of blocks. */
 export type LandTile = {
   /** Its first cell, eastwards and southwards. */
@@ -11,6 +13,9 @@ export type LandTile = {
   /** How many columns wide a cell is. Far away, one stands for several. */
   columnsPerCell: number;
 };
+
+/** The land and its colours. */
+export type Ground = { world: VoxelWorld; look: ClimateLook };
 
 export type LandMesh = { positions: number[]; normals: number[]; colors: number[]; indices: number[] };
 
@@ -27,18 +32,13 @@ const SIDES = [
 /** Beside the world of blocks a face reaches this much further down, in metres, as the ground there is uneven. */
 const SKIRT_METRES = 3;
 
-const GRASS = "#6a743e";
-/** Meadows, corn, stubble and ploughed soil. */
-const FIELDS = [GRASS, "#727c44", "#9a8a4c", "#8d8450", "#7a6444", "#667040"] as const;
-const LEAVES = ["#46582c", "#3f5128", "#4d6031"] as const;
-
 /** Fields are so large, in metres, and lie in rows that are shifted against each other. */
 const FIELD = { length: 76, width: 44, shift: 31 } as const;
-/** This close to the world of blocks there is only grass, as within, in metres. */
+/** This close to the world of blocks there are no fields, as within, in metres. */
 const COMMON_METRES = 14;
 
 /** The land in one tile, but for cells that `isLeftOut`. */
-export function landMesh(world: VoxelWorld, tile: LandTile, isLeftOut: (x: number, z: number) => boolean): LandMesh {
+export function landMesh(ground: Ground, tile: LandTile, isLeftOut: (x: number, z: number) => boolean): LandMesh {
   const mesh: LandMesh = { positions: [], normals: [], colors: [], indices: [] };
   const size = tile.columnsPerCell * COLUMN_METRES;
   for (let index = 0; index < tile.cells ** 2; index += 1) {
@@ -46,17 +46,17 @@ export function landMesh(world: VoxelWorld, tile: LandTile, isLeftOut: (x: numbe
     const row = tile.first[1] + Math.floor(index / tile.cells);
     const [x, z] = [column * size, row * size];
     if (!isLeftOut(x + size / 2, z + size / 2)) {
-      addCell(world, mesh, tile.columnsPerCell, column, row);
+      addCell(ground, mesh, tile.columnsPerCell, column, row);
     }
   }
   return mesh;
 }
 
-function addCell(world: VoxelWorld, mesh: LandMesh, columnsPerCell: number, column: number, row: number): void {
+function addCell({ world, look }: Ground, mesh: LandMesh, columnsPerCell: number, column: number, row: number): void {
   const size = columnsPerCell * COLUMN_METRES;
   const [x, z] = [column * size, row * size];
   const { top, isWood } = cellAt(world, columnsPerCell, column, row);
-  const color = isWood ? pick(LEAVES, column, row) : fieldColor(x, z);
+  const color = isWood ? pick(look.woods, column, row) : fieldColor(look, x, z);
   const corners: Corner[] = [
     [x, top, z],
     [x, top, z + size],
@@ -102,18 +102,18 @@ export function addFace(mesh: LandMesh, corners: readonly Corner[], normal: Corn
   mesh.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
 }
 
-function fieldColor(x: number, z: number): string {
+function fieldColor({ common, fields }: ClimateLook, x: number, z: number): string {
   const margin = COMMON_METRES;
   if ([-margin, margin].some((east) => [-margin, margin].some((south) => isOverGround([x + east, 0, z + south])))) {
-    return GRASS;
+    return common;
   }
   const strip = Math.floor(z / FIELD.width);
-  return pick(FIELDS, Math.floor((x + strip * FIELD.shift) / FIELD.length), strip);
+  return pick(fields, Math.floor((x + strip * FIELD.shift) / FIELD.length), strip);
 }
 
 /** Always the same one for the same place. */
 function pick(colors: readonly string[], one: number, other: number): string {
   let bits = Math.imul(one, 0x27_d4_eb_2f) ^ Math.imul(other, 0x16_56_67_b1);
   bits = Math.imul(bits ^ (bits >>> 15), 0x85_eb_ca_6b);
-  return colors[((bits ^ (bits >>> 13)) >>> 0) % colors.length] ?? GRASS;
+  return colors[((bits ^ (bits >>> 13)) >>> 0) % colors.length] ?? "";
 }

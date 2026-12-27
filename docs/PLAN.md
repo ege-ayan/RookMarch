@@ -393,7 +393,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern, Red Foundry. Next: Kasr el-Wadi, and maps that take turns.
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern, Red Foundry, Kasr el-Wadi. The three large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead, also Crossroads, which suits a few people without bots.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**

@@ -18,6 +18,10 @@ export class Battlefield {
     this.#map = map;
   }
 
+  get stage(): Stage {
+    return { map: this.#map, world: this.world };
+  }
+
   get map(): GameMap {
     return this.#map;
   }
@@ -26,7 +30,7 @@ export class Battlefield {
   expect(id: MapId, view: WorldView): void {
     if (id !== this.#map.id && id !== this.#coming?.map.id) {
       this.#coming = buildStage(mapOf(id));
-      view.prepare(this.#coming.world);
+      view.prepare(this.#coming);
     }
   }
 

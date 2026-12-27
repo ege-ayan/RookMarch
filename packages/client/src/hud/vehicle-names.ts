@@ -21,6 +21,7 @@ const PLANES: Names<PlaneKind> = {
 const GUNS: Names<GunKind> = {
   [GunKind.flak]: { [Team.allies]: "Bofors gun", [Team.axis]: "flak gun", [Team.comintern]: "61-K gun" },
   [GunKind.machineGun]: { [Team.allies]: "Browning machine gun", [Team.axis]: "MG 42", [Team.comintern]: "Maxim gun" },
+  [GunKind.heavy]: { [Team.allies]: "90 mm gun", [Team.axis]: "88 mm gun", [Team.comintern]: "85 mm gun" },
 };
 
 export function vehicleName(model: VehicleModel): string {

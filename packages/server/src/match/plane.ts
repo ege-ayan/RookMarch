@@ -26,12 +26,15 @@ export class Plane {
   #phase: Phase = Phase.parked;
   #health: number;
   #pilotId: number | null = null;
+  /** Whose pilot has had it last. */
+  #team: Team | null;
   #ticksGone = 0;
   #lastHit: { shooterId: number; ticksAgo: number } | null = null;
 
   constructor(id: number, site: VehicleSite<PlaneKind>) {
     this.id = id;
     this.#site = site;
+    this.#team = site.team;
     this.#state = parkedPlane(site.place, site.yaw, site.kind);
     this.#health = this.traits.health;
   }
@@ -41,7 +44,7 @@ export class Plane {
   }
 
   get team(): Team | null {
-    return this.#site.team;
+    return this.#team;
   }
 
   get state(): PlaneState {
@@ -72,8 +75,8 @@ export class Plane {
 
   get pose(): PlanePose {
     const { place, yaw, pitch, roll } = this.#state;
-    const { id, isParked } = this;
-    const { kind, make, team } = this.#site;
+    const { id, team, isParked } = this;
+    const { kind, make } = this.#site;
     return { id, kind, make, team, place, yaw, pitch, roll, health: this.#health, pilotId: this.#pilotId, isParked };
   }
 
@@ -91,8 +94,9 @@ export class Plane {
   }
 
   /** Puts a pilot into the parked aircraft, which takes off at once. */
-  launch(pilotId: number): void {
-    this.#pilotId = pilotId;
+  launch({ id, team }: { id: number; team: Team }): void {
+    this.#pilotId = id;
+    this.#team = team;
     this.#state = launchedPlane(this.#state);
     this.#phase = Phase.airborne;
   }
@@ -153,7 +157,8 @@ export class Plane {
   }
 
   #renew(): void {
-    const { place, yaw, kind } = this.#site;
+    const { place, yaw, kind, team } = this.#site;
+    this.#team = team;
     this.#state = parkedPlane(place, yaw, kind);
     this.#health = this.traits.health;
     this.#phase = Phase.parked;

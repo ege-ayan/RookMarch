@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MapId } from "./maps/game-map.ts";
 import { parseRoomCode } from "./room-code.ts";
 
 export const RoomVisibility = {
@@ -23,6 +24,8 @@ export const openRoomRequest = z.object({
   hasBots: z.boolean(),
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire: z.boolean(),
+  /** Null for the large maps in turns. */
+  map: z.enum(MapId).nullable().default(null),
 });
 export type OpenRoomRequest = z.infer<typeof openRoomRequest>;
 

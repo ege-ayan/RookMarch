@@ -54,6 +54,7 @@ const WING_GUNS = { aside: 2.2, up: -0.26, ahead: 1.6 } as const;
 const WING_CANNON = { aside: 0.5, up: -0.2, ahead: 3.6 } as const;
 /** Where the barrel of a flak gun ends, in metres from the eyes of its gunner. */
 const FLAK_MUZZLE = { below: 0.45, ahead: 2.6 } as const;
+const HEAVY_MUZZLE = { below: 0.2, ahead: 6 } as const;
 /** Where a grenade leaves the hand, in metres from the eyes. */
 const THROWING_HAND: Position = [0.3, 0.05, -0.4];
 const ENGINE: Position = [0, 0.3, -2];
@@ -107,7 +108,7 @@ export class Spectacle {
       this.#bullets.add(marksman.id, bullet, muzzle);
     }
     if (!hasNoMuzzle(weapon)) {
-      this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), tank === null ? 1 : flash));
+      this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), isTankGun(weapon) ? flash : 1));
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
@@ -293,8 +294,9 @@ export class Spectacle {
       return plus(plane.place, turnedOut(plane, [aside * this.#wing, up, -ahead]));
     }
     const { yaw, pitch } = lookAlong(velocity);
-    if (weapon === Weapon.flak) {
-      return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -FLAK_MUZZLE.below, -FLAK_MUZZLE.ahead]));
+    if (weapon === Weapon.flak || weapon === Weapon.heavyCannon) {
+      const { below, ahead } = weapon === Weapon.flak ? FLAK_MUZZLE : HEAVY_MUZZLE;
+      return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -below, -ahead]));
     }
     if (isThrown(weapon)) {
       return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));

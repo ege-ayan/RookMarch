@@ -1,3 +1,4 @@
+import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Group } from "three";
@@ -5,6 +6,7 @@ import { Group } from "three";
 import { blockMaterial } from "../chunks/block-material.ts";
 import { ChunksView } from "../chunks/chunks-view.ts";
 import type { MeshWorkers } from "../chunks/mesh-workers.ts";
+import { CLIMATE_LOOKS, type ClimateLook } from "../climates.ts";
 import type { Haze } from "../finish.ts";
 import { hideBeyond } from "../hide-beyond.ts";
 import { LaddersView } from "../ladders/ladders-view.ts";
@@ -13,16 +15,18 @@ import { OutskirtsView } from "../outskirts/outskirts-view.ts";
 /** All of a map that does not move: its blocks and ladders, and the land around it. */
 export class LandView {
   readonly group = new Group();
+  readonly look: ClimateLook;
   readonly #chunks: ChunksView;
   readonly #ladders: LaddersView;
   readonly #outskirts: OutskirtsView;
   readonly #material: ReturnType<typeof blockMaterial>;
 
-  constructor(world: VoxelWorld, haze: Haze, workers: MeshWorkers) {
+  constructor({ map, world }: Stage, haze: Haze, workers: MeshWorkers) {
+    this.look = CLIMATE_LOOKS[map.climate];
     this.#material = blockMaterial(haze);
     this.#chunks = new ChunksView(world, this.#material, workers);
     this.#ladders = new LaddersView(world, haze);
-    this.#outskirts = new OutskirtsView(world, haze);
+    this.#outskirts = new OutskirtsView({ world, look: this.look }, haze);
     this.group.add(this.#chunks.group, this.#ladders.mesh, this.#outskirts.group);
   }
 

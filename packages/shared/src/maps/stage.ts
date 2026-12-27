@@ -6,7 +6,7 @@ import type { PlaneKind } from "../vehicles/plane-kinds.ts";
 import type { TankKind } from "../vehicles/tank-kinds.ts";
 import { BLOCK_METRES, CRATER_BLOCKS } from "../world/dimensions.ts";
 import { VoxelWorld } from "../world/voxel-world.ts";
-import type { FlatPlace, GameMap, VehicleSite, VehicleStand } from "./game-map.ts";
+import { Climate, type FlatPlace, type GameMap, type VehicleSite, type VehicleStand } from "./game-map.ts";
 
 /** A map and the world that is built after it. */
 export type Stage = { map: GameMap; world: VoxelWorld };
@@ -14,7 +14,7 @@ export type Stage = { map: GameMap; world: VoxelWorld };
 export type SpawnSite = { feet: Position; yaw: number };
 
 export function buildStage(map: GameMap): Stage {
-  const world = new VoxelWorld(map.ground);
+  const world = new VoxelWorld(map.ground, map.climate !== Climate.desert);
   map.build(world);
   return { map, world };
 }

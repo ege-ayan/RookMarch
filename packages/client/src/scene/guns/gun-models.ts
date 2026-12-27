@@ -52,6 +52,41 @@ function flakIn(body: string, dark: string): Model<GunPart> {
   };
 }
 
+/** A gun of 88 millimetres, longer than a tank, on a cross with its outriggers down. */
+function heavyIn(body: string, dark: string): Model<GunPart> {
+  return {
+    base: [
+      { from: [-24, 0, -1.8], to: [24, 2.2, 1.8], color: dark },
+      { from: [-1.8, 0, -26], to: [1.8, 2.2, 26], color: dark },
+      ...mirrored({ from: [21, 0, -3], to: [25, 1, 3], color: body }),
+      { from: [-3, 0, -27], to: [3, 1, -23], color: body },
+      { from: [-3, 0, 23], to: [3, 1, 27], color: body },
+      { from: [-5, 0, -5], to: [5, 3.4, 5], color: body },
+      { from: [-3, 3.4, -3], to: [3, 9, 3], color: dark },
+    ],
+    mount: [
+      { from: [-5, -6, -5], to: [5, -4.4, 6], color: body },
+      ...mirrored({ from: [3.2, -4.4, -3], to: [4.6, 2, 3], color: body }),
+      // The shield, bent back at its sides.
+      ...mirrored({ from: [2.4, -8, -8], to: [12, 5, -7.2], color: body }),
+      ...mirrored({ from: [12, -7, -7.6], to: [15, 3.6, -5.6], color: dark }),
+      { from: [-2.4, -8, -8], to: [2.4, -3, -7.2], color: body },
+      { from: [-2.4, 3.4, -8], to: [2.4, 5, -7.2], color: body },
+      ...mirrored({ from: [4.6, -3, 2], to: [5.4, 1, 6], color: STEEL }),
+      // Rounds are stacked beside it.
+      ...[8, 10, 12].map((x): ModelBox => ({ from: [x, -15, 4], to: [x + 1.2, -13.6, 14], color: BRASS })),
+    ],
+    barrel: [
+      { from: [-2.4, -2.4, -2], to: [2.4, 2.2, 9], color: dark },
+      { from: [-1.6, -3.6, -20], to: [1.6, -1.6, 4], color: body },
+      { from: [-1.6, 1.8, -14], to: [1.6, 3.2, 2], color: body },
+      { from: [-1.4, -1.4, -30], to: [1.4, 1.4, -2], color: body },
+      { from: [-1, -1, -52], to: [1, 1, -30], color: body },
+      { from: [-1.4, -1.4, -55], to: [1.4, 1.4, -52], color: dark },
+    ],
+  };
+}
+
 const LEG_STEPS = 8;
 const LEG_TOP = 9;
 
@@ -121,5 +156,10 @@ export const GUN_MODELS: VehicleModels<GunKind, GunPart> = {
     [Team.allies]: nestGunIn("#474c2b", "#5d6239", BROWNING),
     [Team.axis]: nestGunIn("#4a4f4c", "#6b706a", MG_42),
     [Team.comintern]: nestGunIn("#38452b", "#4c5d39", MAXIM),
+  },
+  [GunKind.heavy]: {
+    [Team.allies]: heavyIn("#5d6239", "#474c2b"),
+    [Team.axis]: heavyIn("#a8935f", "#7d6c45"),
+    [Team.comintern]: heavyIn("#4c5d39", "#38452b"),
   },
 };

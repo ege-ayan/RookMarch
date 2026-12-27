@@ -1,5 +1,4 @@
-import type { FlatPlace } from "../game-map.ts";
-import { BLOCKS, inBlocks } from "../layout.ts";
+import { BLOCKS, padAt } from "../layout.ts";
 import { type Ditch, dugOut, levelled, type Pad } from "../terrain.ts";
 
 /** The level of the factory, in blocks. */
@@ -7,15 +6,15 @@ const LEVEL = 40;
 
 /** The factory and the streets around it, the boulevard out to the depots, the depots, and the airfields. */
 const PADS: readonly Pad[] = [
-  padOf([138, 40], [374, 280], 40),
-  padOf([56, 104], [140, 120], 24),
-  padOf([372, 104], [456, 120], 24),
-  padOf([20, 154], [140, 166], 24),
-  padOf([372, 154], [492, 166], 24),
-  padOf([86, 98], [126, 128], 24),
-  padOf([386, 98], [426, 128], 24),
-  padOf([12, 84], [44, 232], 24),
-  padOf([468, 84], [500, 232], 24),
+  padAt(LEVEL, [138, 40], [374, 280], 40),
+  padAt(LEVEL, [56, 104], [140, 120], 24),
+  padAt(LEVEL, [372, 104], [456, 120], 24),
+  padAt(LEVEL, [20, 154], [140, 166], 24),
+  padAt(LEVEL, [372, 154], [492, 166], 24),
+  padAt(LEVEL, [86, 98], [126, 128], 24),
+  padAt(LEVEL, [386, 98], [426, 128], 24),
+  padAt(LEVEL, [12, 84], [44, 232], 24),
+  padAt(LEVEL, [468, 84], [500, 232], 24),
 ];
 
 /** Both run from beside the hall across the tracks. */
@@ -83,10 +82,6 @@ const CRATERS: readonly (readonly [x: number, z: number, reach: number])[] = [
   [326, 225, 4],
 ];
 const CRATER_DEPTH = 3;
-
-function padOf(from: FlatPlace, to: FlatPlace, blend: number): Pad {
-  return { from: inBlocks(from), to: inBlocks(to), level: LEVEL, blend: blend * BLOCKS };
-}
 
 export function ground(blockX: number, blockZ: number): number {
   const [x, z] = [blockX / BLOCKS, blockZ / BLOCKS];

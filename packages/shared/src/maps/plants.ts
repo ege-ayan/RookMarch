@@ -40,3 +40,27 @@ export function growHedge(world: VoxelWorld, from: readonly [number, number], to
     world.fill({ from: [x, ground + 1, z], to: [x + 2, ground + height, z + 2] }, Material.foliage);
   }
 }
+
+const FRONDS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+] as const;
+
+/** A date palm: a bare trunk, and leaves that hang down from its top. */
+export function growPalm(world: VoxelWorld, x: number, z: number): void {
+  const top = world.groundAt(x, z) + 10 + (scatter(x, z) % 5);
+  world.fill({ from: [x, world.groundAt(x, z), z], to: [x + 1, top, z + 1] }, Material.wood);
+  world.fill({ from: [x - 1, top, z - 1], to: [x + 2, top + 1, z + 2] }, Material.foliage);
+  for (const [east, south] of FRONDS) {
+    for (let out = 1; out <= 5; out += 1) {
+      const from = [x + east * out, top - Math.floor((out * out) / 9), z + south * out] as const;
+      world.fill({ from, to: [from[0] + 1, from[1] + 1, from[2] + 1] }, Material.foliage);
+    }
+  }
+}

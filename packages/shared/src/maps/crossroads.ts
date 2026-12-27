@@ -6,7 +6,7 @@ import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "../world/dimensions.t
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { buildBunker, buildChurch, buildHouse, type HousePlan, Side } from "./buildings.ts";
-import { type FlatPlace, type GameMap, MapId, type SpawnArea, type VehicleStand } from "./game-map.ts";
+import { Climate, type FlatPlace, type GameMap, MapId, type SpawnArea, type VehicleStand } from "./game-map.ts";
 import { buildPit, layGround, PIT_BLOCKS, pave } from "./groundwork.ts";
 import { growBush, growTree } from "./plants.ts";
 import { groundHeight, scatter } from "./terrain.ts";
@@ -117,6 +117,7 @@ const TANK_POSTS: readonly FlatPlace[] = [
 export const CROSSROADS: GameMap = {
   id: MapId.crossroads,
   name: "Crossroads",
+  climate: Climate.summer,
   // The Axis start in front of their bunker.
   sides: [
     { team: Team.allies, spawns: spawnsAt(-88) },

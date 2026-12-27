@@ -1,4 +1,6 @@
 import { type OpenRoomRequest, RoomVisibility } from "@rookmarch/shared/lobby";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
+import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
 import type { JSX } from "preact";
@@ -85,6 +87,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
   const [isPrivate, setIsPrivate] = useState(true);
   const [hasBots, setHasBots] = useState(true);
   const [hasFriendlyFire, setHasFriendlyFire] = useState(false);
+  const [map, setMap] = useState<MapId | null>(null);
   return (
     <>
       <form
@@ -122,6 +125,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
           <Check label="Private, by code or link only" isOn={isPrivate} onChange={setIsPrivate} />
           <Check label="Fill the teams with bots" isOn={hasBots} onChange={setHasBots} />
           <Check label="Friendly fire" isOn={hasFriendlyFire} onChange={setHasFriendlyFire} />
+          <MapChoice map={map} onChange={setMap} />
         </div>
         <button
           type="button"
@@ -133,6 +137,7 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
                 visibility: isPrivate ? RoomVisibility.private : RoomVisibility.public,
                 hasBots,
                 hasFriendlyFire,
+                map,
               },
             });
           }}
@@ -141,6 +146,29 @@ function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
         </button>
       </div>
     </>
+  );
+}
+
+type MapChoiceProps = { map: MapId | null; onChange: (map: MapId | null) => void };
+
+function MapChoice({ map, onChange }: MapChoiceProps): JSX.Element {
+  return (
+    <label>
+      Map
+      <select
+        value={map === null ? "" : mapOf(map).name}
+        onChange={(event) => {
+          onChange(MAP_IDS.find((id) => mapOf(id).name === event.currentTarget.value) ?? null);
+        }}
+      >
+        <option value="">Large maps in turns</option>
+        {MAP_IDS.map((id) => (
+          <option key={id} value={mapOf(id).name}>
+            {mapOf(id).name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

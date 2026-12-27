@@ -4,11 +4,11 @@ import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
 
 /** Guns that stand where they are. Whoever steps up to one can fire it, whichever side set it up. */
-export const GunKind = { flak: 0, machineGun: 1 } as const;
+export const GunKind = { flak: 0, machineGun: 1, heavy: 2 } as const;
 export type GunKind = (typeof GunKind)[keyof typeof GunKind];
 export const GUN_KINDS: readonly GunKind[] = Object.values(GunKind);
 
-export type FixedGunWeapon = typeof Weapon.flak | typeof Weapon.machineGun;
+export type FixedGunWeapon = typeof Weapon.flak | typeof Weapon.machineGun | typeof Weapon.heavyCannon;
 
 type GunTraits = {
   weapon: FixedGunWeapon;
@@ -32,6 +32,8 @@ export const GUN_TRAITS: Readonly<Record<GunKind, GunTraits>> = {
     arc: 0.95,
     reach: { down: -0.4, up: 0.16 },
   },
+  /** Breaks any tank from afar, but whoever fires it stands in the open. */
+  [GunKind.heavy]: { weapon: Weapon.heavyCannon, mount: 1.5, behind: 1.7, arc: null, reach: { down: -0.15, up: 0.6 } },
 };
 
 type Look = Pick<PlayerInput, "yaw" | "pitch">;

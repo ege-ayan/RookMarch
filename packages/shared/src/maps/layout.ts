@@ -4,6 +4,7 @@ import { BLOCK_METRES } from "../world/dimensions.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import type { FlatPlace, SpawnArea, VehicleStand } from "./game-map.ts";
 import { buildPit, PIT_BLOCKS } from "./groundwork.ts";
+import type { Pad } from "./terrain.ts";
 
 /** What large maps have in common. They are laid out in metres, and built in blocks of half a metre. */
 
@@ -11,6 +12,11 @@ export const BLOCKS = 1 / BLOCK_METRES;
 
 export function inBlocks([x, z]: FlatPlace): FlatPlace {
   return [x * BLOCKS, z * BLOCKS];
+}
+
+/** Level ground from one place to another. `blend` is over how many metres it runs into the land around it. */
+export function padAt(level: number, from: FlatPlace, to: FlatPlace, blend: number): Pad {
+  return { from: inBlocks(from), to: inBlocks(to), level, blend: blend * BLOCKS };
 }
 
 /** Which way to look, in radians. */
