@@ -3,7 +3,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
-import { Group, InstancedMesh, MathUtils, type Matrix4, type ShaderMaterial } from "three";
+import { Group, InstancedMesh, type Matrix4, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
@@ -11,23 +11,10 @@ import { solidMaterial } from "../solid/solid-material.ts";
 import { WEAPON_MODELS } from "../weapons/weapon-models.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
 import { type Motion, SoldierRig } from "./soldier-rig.ts";
+import { AT_REST, nextMotion } from "./steps.ts";
 
-/** `weapon` is what they hold, null for nothing. */
-export type ShownSoldier = { pose: PlayerPose; team: Team; weapon: HandWeapon | null };
-
-const STRIDE_RADIANS_PER_METRE = 3.2;
-
-/** Metres per second at which the legs swing fully. */
-const FULL_EFFORT_SPEED = 5;
-/** Faster than anyone walks. */
-const SPRINT_SPEED = 5.5;
-/** How quickly the swing follows a change of speed: this share is left after a second. */
-const EASING_LEFT_PER_SECOND = 1e-4;
-const FALL_SECONDS = 0.45;
-const BLOW_SECONDS = 0.55;
-const LOAD_SECONDS = 0.2;
-
-const AT_REST: Motion = { stride: 0, effort: 0, sprint: 0, fall: 0, blow: 1, load: 0, loading: 0 };
+/** `weapon` is what they hold, null for nothing. `isCarried` tells that something moves them, not their legs. */
+export type ShownSoldier = { pose: PlayerPose; team: Team; weapon: HandWeapon | null; isCarried: boolean };
 
 /** Draws all soldiers, each kind of body part of a team in one call. */
 export class SoldiersView {
@@ -64,9 +51,9 @@ export class SoldiersView {
     }
     this.#armoury.clear();
     const seen = new Map<number, { feet: Position; motion: Motion }>();
-    for (const { pose, team, weapon } of soldiers) {
+    for (const { pose, team, weapon, isCarried } of soldiers) {
       const before = this.#seen.get(pose.id);
-      const motion = before === undefined ? AT_REST : nextMotion(before.motion, before.feet, pose, seconds);
+      const motion = before === undefined ? AT_REST : nextMotion(before, { pose, isCarried }, seconds);
       seen.set(pose.id, { feet: pose.feet, motion });
       this.#rig.pose(pose, weapon, motion, {
         part: (part, at) => {
@@ -172,29 +159,4 @@ class Armoury {
       mesh.dispose();
     }
   }
-}
-
-function nextMotion(
-  motion: Motion,
-  from: Position,
-  { feet, isAlive, isReloading }: PlayerPose,
-  seconds: number,
-): Motion {
-  if (seconds <= 0) {
-    return motion;
-  }
-  const metres = isAlive ? Math.hypot(feet[0] - from[0], feet[2] - from[2]) : 0;
-  const speed = metres / seconds;
-  const eased = 1 - EASING_LEFT_PER_SECOND ** seconds;
-  const effort = Math.min(1, speed / FULL_EFFORT_SPEED);
-  const sprint = speed > SPRINT_SPEED ? 1 : 0;
-  return {
-    stride: motion.stride + metres * STRIDE_RADIANS_PER_METRE,
-    effort: motion.effort + (effort - motion.effort) * eased,
-    sprint: motion.sprint + (sprint - motion.sprint) * eased,
-    fall: isAlive ? 0 : Math.min(1, motion.fall + seconds / FALL_SECONDS),
-    blow: Math.min(1, motion.blow + seconds / BLOW_SECONDS),
-    load: MathUtils.clamp(motion.load + ((isReloading ? 1 : -1) * seconds) / LOAD_SECONDS, 0, 1),
-    loading: isReloading ? motion.loading + seconds : 0,
-  };
 }

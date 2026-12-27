@@ -63,7 +63,7 @@ export function soldierHand(haze: Haze): StageHand<Outfit> {
         isMarked: false,
       };
       const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, isDown: false, ...flags };
-      view.show([{ pose, team: outfit.team, weapon }], seconds);
+      view.show([{ pose, team: outfit.team, weapon, isCarried: false }], seconds);
       return { middle: [0, 0.98, 0], radius: 1.12, height: 1.12, floor: 0.6 };
     },
     dispose: () => {

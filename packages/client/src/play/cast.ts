@@ -40,13 +40,15 @@ export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: R
       return [];
     }
     if (tank !== null) {
-      return [{ pose: { ...pose, feet: gunnerFeet(tank), isCrouched: false, isAiming: true }, team, weapon: null }];
+      const stance = { ...pose, feet: gunnerFeet(tank), isCrouched: false, isAiming: true };
+      return [{ pose: stance, team, weapon: null, isCarried: true }];
     }
     const gun = guns.find(({ gunnerId }) => gunnerId === id);
     if (gun !== undefined) {
-      return [{ pose: { ...pose, ...gunLook(gun, pose), isCrouched: false, isAiming: true }, team, weapon: null }];
+      const stance = { ...pose, ...gunLook(gun, pose), isCrouched: false, isAiming: true };
+      return [{ pose: stance, team, weapon: null, isCarried: false }];
     }
-    return [{ pose, team, weapon: pose.weapon }];
+    return [{ pose, team, weapon: pose.weapon, isCarried: false }];
   });
 }
 
