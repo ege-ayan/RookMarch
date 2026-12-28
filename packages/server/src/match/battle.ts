@@ -34,8 +34,9 @@ import { faultsFrom } from "@rookmarch/shared/vehicles/tank-insides";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
-import type { Block, BlockBox, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block, BlockBox, BlockPlace, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { CAPTURE_POINTS, type ZoneState } from "@rookmarch/shared/zones";
 
 import type { SeenCommand } from "./command-queue.ts";
@@ -84,6 +85,11 @@ export type BattleEvents = {
   restarted: () => void;
 };
 
+/** So many blocks fit into one message. */
+const MOST_BLOCKS_AT_ONCE = 0xff;
+/** Nothing is built nearer to somebody than this, in metres. */
+const ELBOW_ROOM = { aside: 0.9, above: 2.2, below: 0.5 } as const;
+
 const NO_ZONES: readonly ZoneState[] = [];
 
 /** Ids from here on belong to enemies who are no fighters. */
@@ -97,6 +103,10 @@ export type Foes = {
   injured: (injury: Injury) => HitNews | null;
   /** Someone would die of this. True when something else happens to them instead. */
   saves: (victim: Fighter) => boolean;
+  /** Whether nobody can be hurt now. */
+  readonly areAllSafe: boolean;
+  /** Something has burst, or has come to rest that somebody has thrown. */
+  landed: (burst: Burst) => void;
   /** Someone comes into the fight, or back into it. */
   equip: (fighter: Fighter) => void;
   /** These blocks have been broken or built. */
@@ -431,14 +441,29 @@ export class Battle {
 
   /** Takes away everything in a box, such as a door that opens. */
   clear(box: BlockBox): void {
-    const changes = solidIn(this.#world, box).map((place) => ({ place, material: Material.air }));
-    for (const change of changes) {
-      this.#world.setBlock(change);
+    this.#change(solidIn(this.#world, box).map((place) => ({ place, material: Material.air })));
+  }
+
+  /** Puts everything up again that has been destroyed, but for what was in these boxes or would stand in somebody. */
+  rebuild(cleared: readonly BlockBox[]): void {
+    const bodies = Array.from(this.#fighters.values(), ({ soldier }) => soldier.body.feet);
+    this.#change(
+      this.#world.lostBlocks.filter(({ place }) => {
+        return !(cleared.some((box) => isWithin(box, place)) || bodies.some((feet) => isAround(feet, place)));
+      }),
+    );
+  }
+
+  #change(blocks: readonly Block[]): void {
+    for (const block of blocks) {
+      this.#world.setBlock(block);
     }
     this.#vehicles.settle();
     this.#fieldWork.settle();
-    this.#foes?.groundChanged(changes);
-    this.#events.built(changes);
+    this.#foes?.groundChanged(blocks);
+    for (let told = 0; told < blocks.length; told += MOST_BLOCKS_AT_ONCE) {
+      this.#events.built(blocks.slice(told, told + MOST_BLOCKS_AT_ONCE));
+    }
   }
 
   #respawn(fighter: Fighter): void {
@@ -495,6 +520,7 @@ export class Battle {
     } else if (this.#fieldWork.land(shooter, weapon, place, this.#tick)) {
       this.#events.burst(news, NOTHING_BROKEN);
     }
+    this.#foes?.landed({ shooter, weapon, place });
   }
 
   /** Hurts someone, whoever or whatever has done it. */
@@ -506,7 +532,7 @@ export class Battle {
     }
     const victim = this.#fighters.get(victimId);
     // Whoever has just died or left is still there in the moment that the shooter saw.
-    if (victim?.isAlive !== true || this.standings.isOver) {
+    if (victim?.isAlive !== true || this.standings.isOver || this.#foes?.areAllSafe === true) {
       return;
     }
     if (victim.isDown || (damage >= victim.health && this.#foes?.saves(victim) === true)) {
@@ -803,4 +829,15 @@ function isInTank(berth: Berth | null): berth is TankBerth {
 function engineOf({ state: { place, yaw, pitch } }: Plane): Position {
   const [[x, y, z], ahead] = [place, directionOf(yaw, pitch)];
   return [x + ahead[0] * ENGINE_METRES, y + ahead[1] * ENGINE_METRES, z + ahead[2] * ENGINE_METRES];
+}
+
+function isWithin({ from, to }: BlockBox, place: BlockPlace): boolean {
+  return place.every((at, axis) => at >= (from[axis] ?? 0) && at < (to[axis] ?? 0));
+}
+
+/** Whether a block would stand in somebody, or so near that they could not get away. */
+function isAround([x, y, z]: Position, place: BlockPlace): boolean {
+  const [awayX = 0, up = 0, awayZ = 0] = place.map((at) => (at + 0.5) * BLOCK_METRES);
+  const isBeside = Math.abs(awayX - x) < ELBOW_ROOM.aside && Math.abs(awayZ - z) < ELBOW_ROOM.aside;
+  return isBeside && up > y - ELBOW_ROOM.below && up < y + ELBOW_ROOM.above;
 }

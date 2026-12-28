@@ -24,7 +24,14 @@ import type { Connection } from "#/match/match.ts";
 import { Room } from "#/match/room.ts";
 
 const arena = new Arena(buildStage(CROSSROADS));
-const settings = { mode: Mode.battle, map: MapId.crossroads, hour: Hour.day, hasFriendlyFire: false, isOpen: false };
+const settings = {
+  mode: Mode.battle,
+  map: MapId.crossroads,
+  hour: Hour.day,
+  nightHour: 1,
+  hasFriendlyFire: false,
+  isOpen: false,
+};
 const ace: BotPlan = { side: Side.east, kit: Kit.sniper, difficulty: Difficulty.ace };
 
 /** Somebody in the room, who keeps the last word about it. */

@@ -61,7 +61,7 @@ function openRoom(world = levelGround()): Room {
   const arena = new Arena({ map, world });
   return new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: map.id, hour: Hour.day, hasFriendlyFire: false, isOpen: false },
+    settings: { mode: Mode.battle, map: map.id, hour: Hour.day, nightHour: 1, hasFriendlyFire: false, isOpen: false },
     bots: [],
     arenaOf: () => arena,
     random: Math.random,

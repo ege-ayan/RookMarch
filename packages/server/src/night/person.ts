@@ -1,15 +1,22 @@
 import { BLEEDING_SECONDS, Fate, type Survivor } from "@rookmarch/shared/night/night-state";
 import { hasRation, Ration } from "@rookmarch/shared/night/rations";
-import { isUseful, type Offer, OfferKind, priceOf } from "@rookmarch/shared/night/stores";
+import { isUseful, MOST_TUNING, type Offer, OfferKind, priceOf } from "@rookmarch/shared/night/stores";
+import { hourOf, WAVES_PER_HOUR } from "@rookmarch/shared/night/waves";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
 import type { Fighter } from "../match/fighter.ts";
 
-/** Everybody has this much at first, and whoever comes later this much more for each wave that they have missed. */
-const FIRST_POINTS = { start: 500, perWave: 300 } as const;
+/**
+ * Everybody has this much at first, and whoever comes later this much more for each wave that they have missed. The
+ * armourer has worked for them once for each hour.
+ */
+const FIRST_POINTS = { start: 500, perWave: 300, laterPerWave: 550 } as const;
 /** How long someone alone has to get up by a kill, and how soon smelling salts work. */
 const SECOND_WIND_TICKS = TICKS_PER_SECOND * 15;
 const SALTS_TICKS = TICKS_PER_SECOND * 4;
+
+/** How many walls of sandbags the mason sells at a time. */
+const SANDBAGS = 2;
 
 /** How someone who is down can still get up without a friend. */
 export const Hope = { none: 0, kill: 1, salts: 2 } as const;
@@ -19,7 +26,7 @@ export type Hope = (typeof Hope)[keyof typeof Hope];
 export class Person {
   /** With fractions, as bounties are shared. */
   points: number;
-  tuning = 0;
+  tuning: number;
   /** For how long someone has been helping them up. */
   helpTicks = 0;
   /** For how long they have been out in the fields. */
@@ -34,7 +41,10 @@ export class Person {
   #hasUsedWind = false;
 
   constructor(wave: number) {
-    this.points = FIRST_POINTS.start + FIRST_POINTS.perWave * (wave - 1);
+    const missed = wave - 1;
+    const early = Math.min(missed, WAVES_PER_HOUR);
+    this.points = FIRST_POINTS.start + FIRST_POINTS.perWave * early + FIRST_POINTS.laterPerWave * (missed - early);
+    this.tuning = Math.min(MOST_TUNING, hourOf(wave) - 1);
   }
 
   /** True once in a wave for whoever has a lucky charm. */
@@ -74,7 +84,10 @@ export class Person {
     return canPay;
   }
 
-  /** Hands over what they want and takes the points. False if they cannot have it. */
+  /**
+   * Hands over what they want and takes the points. False if they cannot have it. What is more than something for
+   * themselves is up to the night.
+   */
   buy(fighter: Fighter, offer: Offer): boolean {
     const customer = { soldier: fighter.soldier, tuning: this.tuning, saltsBought: this.#saltsBought };
     const price = priceOf(offer, customer);
@@ -97,6 +110,16 @@ export class Person {
         break;
       case OfferKind.tuning:
         this.tuning += 1;
+        break;
+      case OfferKind.throwable:
+        fighter.throwInstead(offer.weapon);
+        break;
+      case OfferKind.sandbags:
+        fighter.sandbags += SANDBAGS;
+        break;
+      case OfferKind.lot:
+      case OfferKind.call:
+      case OfferKind.repair:
         break;
     }
     return true;

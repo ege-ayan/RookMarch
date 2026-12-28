@@ -90,7 +90,14 @@ function join(name: string): Watcher {
 beforeEach(() => {
   room = new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: CROSSROADS.id, hour: Hour.day, hasFriendlyFire: false, isOpen: false },
+    settings: {
+      mode: Mode.battle,
+      map: CROSSROADS.id,
+      hour: Hour.day,
+      nightHour: 1,
+      hasFriendlyFire: false,
+      isOpen: false,
+    },
     bots: FULL_TEAMS,
     arenaOf: () => arena,
     random: seeded(44),

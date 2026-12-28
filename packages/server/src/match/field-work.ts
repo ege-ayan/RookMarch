@@ -42,8 +42,10 @@ export class FieldWork {
       this.#crates.add({ id, team }, place, tick);
       return false;
     }
-    this.#clouds.add(place, tick);
-    return true;
+    if (weapon === Weapon.smokeGrenade) {
+      this.#clouds.add(place, tick);
+    }
+    return weapon === Weapon.smokeGrenade;
   }
 
   /** Lets a soldier put up a wall. Returns every block that this changes. */

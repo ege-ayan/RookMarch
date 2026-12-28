@@ -2,12 +2,16 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { fullHealth } from "@rookmarch/shared/combat/soldier";
 import type { NightPlan } from "@rookmarch/shared/maps/game-map";
-import { counterInReach, doorOffers } from "@rookmarch/shared/night/doors";
+import { effectOf, type WeaponEffect } from "@rookmarch/shared/night/afflictions";
+import { BOON_TICKS, Boon } from "@rookmarch/shared/night/boons";
+import { CounterType, counterAt, counterInReach } from "@rookmarch/shared/night/counters";
+import { doorOffers } from "@rookmarch/shared/night/doors";
 import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
 import { hasRation, Ration } from "@rookmarch/shared/night/rations";
-import { OFFERS, tunedForce } from "@rookmarch/shared/night/stores";
-import { blowDamage, commonHealth, DAWN_WAVE } from "@rookmarch/shared/night/waves";
-import { extrasOf, isHeavy, ZOMBIE_TRAITS, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { Call, IN_CRATES, OFFERS, type Offer, OfferKind, tunedForce } from "@rookmarch/shared/night/stores";
+import { blowDamage, commonHealth, DAWN_WAVE, firstWaveOf, hourOf, WAVES_PER_HOUR } from "@rookmarch/shared/night/waves";
+import { isHeavy, isSpecial, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { extrasOf, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { type HitNews, HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
@@ -18,18 +22,29 @@ import type { Block } from "@rookmarch/shared/world/voxel-world";
 import type { Random } from "../bots/aim.ts";
 import { type Battle, FIRST_FOE_ID, type Foes } from "../match/battle.ts";
 import type { Fighter } from "../match/fighter.ts";
-import type { Combatant, Injury } from "../match/projectiles.ts";
+import type { Burst, Combatant, Injury, Shooter } from "../match/projectiles.ts";
 import { Bounties } from "./bounties.ts";
+import { Calls } from "./calls.ts";
+import { Clocks } from "./clocks.ts";
 import { Director } from "./director.ts";
 import { Doors } from "./doors.ts";
-import { type Blow, Horde, type Prey } from "./horde.ts";
+import { Gifts } from "./gifts.ts";
+import { type Blow, Horde, type Prey, type StrikeResult } from "./horde.ts";
 import { HordeGrid } from "./horde-grid.ts";
-import { Mischief } from "./mischief.ts";
+import { Machines } from "./machines.ts";
+import { Mischief, splashOf } from "./mischief.ts";
 import { Hope, Person } from "./person.ts";
 import { DeedKind } from "./tricks/trick.ts";
-import { sizeOf, type Zombie } from "./zombie.ts";
+import { afflictionsOf, sizeOf, type Zombie } from "./zombie.ts";
 
-const REST_TICKS = { first: TICKS_PER_SECOND * 12, between: TICKS_PER_SECOND * 25 } as const;
+const REST_TICKS = {
+  first: TICKS_PER_SECOND * 12,
+  /** Whoever begins late in the night has a purse full of points, and nothing yet. */
+  late: TICKS_PER_SECOND * 45,
+  between: TICKS_PER_SECOND * 16,
+  /** After one of the great ones. */
+  afterHour: TICKS_PER_SECOND * 35,
+} as const;
 /** Those who are dead wait for the end of the wave, which nobody knows. */
 const UNTIL_CALLED = 0xffff;
 
@@ -43,11 +58,28 @@ const STRAY = { fromTicks: TICKS_PER_SECOND * 5, everyTicks: TICKS_PER_SECOND / 
 
 const HELP = { metres: 2.2, ticks: TICKS_PER_SECOND * 4, quickTicks: TICKS_PER_SECOND * 2, health: 60 } as const;
 
+/** Those who eat carrots find the sore places. Whoever has a horseshoe feels better for a kill with a blade. */
+const SHARP_EYES = 1.35;
+const HORSESHOE_HEALTH = 12;
+/** More than anything can take. */
+const DEADLY = 1_000_000;
+/** What a sure shot does to those that it does not kill. */
+const SURE_SHOT_FORCE = 2;
+/** What everybody gets for a quiet night, and on payday. */
+const GIFT_POINTS = { quiet: 400, payday: 750 } as const;
+/** The blow of the first waves, by which all that the special ones do is measured. */
+const USUAL_BLOW = 25;
+
 const PISTOLS: Readonly<Record<Team, typeof Weapon.colt | typeof Weapon.luger | typeof Weapon.tokarev>> = {
   [Team.allies]: Weapon.colt,
   [Team.axis]: Weapon.luger,
   [Team.comintern]: Weapon.tokarev,
 };
+
+/** How long it takes until the first wave of a night, whichever that is. */
+function firstRest(wave: number): number {
+  return wave === 1 ? REST_TICKS.first : REST_TICKS.late;
+}
 
 export type NightEvents = { fell: (news: FallNews) => void };
 
@@ -63,14 +95,23 @@ export class Night implements Foes {
   #mischief: Mischief;
   #bounties = new Bounties();
   #doors: Doors;
+  #machines: Machines;
+  #gifts: Gifts;
+  #calls: Calls;
+  #clocks: Clocks;
+  /** What helps everybody now, and until which tick. */
+  readonly #boons = new Map<Boon, number>();
+  /** The first wave of a night, unless people have got further before. */
+  readonly #firstWave: number;
   readonly #people = new Map<number, Person>();
   #phase: NightPhase = NightPhase.rest;
-  #wave = 1;
+  #wave: number;
   #endsAt = 0;
   /** Null after every change, until somebody asks. */
   #state: NightState | null = null;
 
-  constructor(battle: Battle, plan: NightPlan, random: Random, events: NightEvents) {
+  /** The night begins with its hour of that number. */
+  constructor(battle: Battle, plan: NightPlan, random: Random, events: NightEvents, hour = 1) {
     this.#battle = battle;
     this.#plan = plan;
     this.#random = random;
@@ -78,9 +119,15 @@ export class Night implements Foes {
     this.#grid = new HordeGrid(battle.stage.world, plan.area);
     this.#horde = new Horde(battle.stage.world, this.#grid, random);
     this.#director = new Director(battle.stage.world, this.#grid, this.#horde, random);
-    this.#mischief = new Mischief(battle, this.#horde);
+    this.#mischief = new Mischief(battle, this.#horde, random);
     this.#doors = new Doors(plan.doors);
-    this.#endsAt = battle.tick + REST_TICKS.first;
+    this.#machines = new Machines(plan.engines, battle, this.#horde, random);
+    this.#gifts = new Gifts(random);
+    this.#calls = new Calls(battle, this.#horde, random);
+    this.#clocks = new Clocks(battle, this.#horde);
+    this.#firstWave = firstWaveOf(hour);
+    this.#wave = this.#firstWave;
+    this.#endsAt = battle.tick + firstRest(this.#wave);
     battle.invite(this);
   }
 
@@ -92,43 +139,59 @@ export class Night implements Foes {
       endsAt: this.#endsAt,
       left: this.#phase === NightPhase.wave ? this.#director.left : 0,
       survivors: this.#battle.fighters.map((fighter) => this.#personOf(fighter.id).asTold(fighter, HELP.ticks)),
-      heavy: this.#heavy,
-      pools: this.#mischief.pools,
+      heavies: Array.from(this.#horde.zombies)
+        .filter(({ kind }) => isHeavy(kind))
+        .map(({ kind, health, fullHealth: most }) => ({ kind, share: Math.max(0, health / most) })),
+      puddles: this.#mischief.puddles,
+      clocks: this.#clocks.all,
+      gifts: this.#gifts.all,
+      boons: Array.from(this.#boons, ([kind, until]) => ({ kind, until })),
       doors: this.#doors.missing(this.#battle.fighters.length),
+      engines: this.#machines.states,
     };
     return this.#state;
   }
 
-  get #heavy(): NightState["heavy"] {
-    const heavy = Array.from(this.#horde.zombies).find(({ kind }) => isHeavy(kind));
-    return heavy === undefined ? null : { kind: heavy.kind, share: heavy.health / heavy.fullHealth };
+  get areAllSafe(): boolean {
+    return this.#boons.has(Boon.ironSkin);
   }
 
   get poses(): ZombiePose[] {
-    return Array.from(this.#horde.zombies, ({ id, kind, feet, yaw, action, hasHelmet, hasLegs }) => {
-      return { id, kind, feet, yaw, action, hasHelmet, hasLegs };
+    return Array.from(this.#horde.zombies, (zombie) => {
+      const { id, kind, feet, yaw, action, hasHelmet, hasLegs } = zombie;
+      return { id, kind, feet, yaw, action, hasHelmet, hasLegs, afflictions: afflictionsOf(zombie) };
     });
   }
 
   get targets(): Combatant[] {
     return Array.from(this.#horde.zombies, (zombie) => {
       const { id, kind, feet, yaw, hasLegs, hasHelmet } = zombie;
-      const shape = { isCrouched: !hasLegs, size: sizeOf(zombie), extras: extrasOf(kind, hasHelmet) };
+      const shape = {
+        isCrouched: !hasLegs || kind === ZombieKind.creeper,
+        size: sizeOf(zombie),
+        extras: extrasOf(kind, hasHelmet),
+      };
       return { id: FIRST_FOE_ID + id, team: null, feet, yaw, isSheltered: false, ...shape };
     });
   }
 
-  /** The next night begins, in a village that is whole again. */
+  /** The next night begins, in a village that is whole again. Whoever has lost goes on from the hour in which they did. */
   restart(): void {
+    const isLost = this.#phase === NightPhase.lost;
     this.#grid = new HordeGrid(this.#battle.stage.world, this.#plan.area);
     this.#horde = new Horde(this.#battle.stage.world, this.#grid, this.#random);
     this.#director = new Director(this.#battle.stage.world, this.#grid, this.#horde, this.#random);
-    this.#mischief = new Mischief(this.#battle, this.#horde);
+    this.#mischief = new Mischief(this.#battle, this.#horde, this.#random);
     this.#people.clear();
     this.#bounties = new Bounties();
     this.#doors = new Doors(this.#plan.doors);
-    this.#wave = 1;
-    this.#enter(NightPhase.rest, this.#battle.tick + REST_TICKS.first);
+    this.#machines = new Machines(this.#plan.engines, this.#battle, this.#horde, this.#random);
+    this.#gifts = new Gifts(this.#random);
+    this.#calls = new Calls(this.#battle, this.#horde, this.#random);
+    this.#clocks = new Clocks(this.#battle, this.#horde);
+    this.#boons.clear();
+    this.#wave = isLost ? firstWaveOf(hourOf(this.#wave)) : this.#firstWave;
+    this.#enter(NightPhase.rest, this.#battle.tick + firstRest(this.#wave));
   }
 
   equip(fighter: Fighter): void {
@@ -150,37 +213,115 @@ export class Night implements Foes {
     return true;
   }
 
-  injured({ shooter, from, victimId, damage, means, part }: Injury): HitNews | null {
+  injured(injury: Injury): HitNews | null {
+    const { shooter, victimId, damage, means, part, weapon } = injury;
     const zombie = this.#horde.find(victimId - FIRST_FOE_ID);
     if (zombie === undefined) {
       return null;
     }
-    const force = damage * tunedForce(this.#people.get(shooter.id)?.tuning ?? 0);
-    const { health } = zombie;
-    const { isKill, isBlocked } = this.#horde.strike(zombie, { part, damage: force });
-    if (shooter.id < FIRST_FOE_ID) {
-      this.#bounties.hurt(zombie.id, shooter.id, isBlocked ? 0 : Math.min(health, force));
+    const force = damage * this.#forceOf(shooter, zombie, part);
+    const isBlade = means === KillMeans.blade;
+    const effect = effectOf(weapon);
+    const { isKill, isBlocked } = this.#hurt(zombie, { ...injury, damage: force });
+    if (isKill && isBlade) {
+      this.#battle.fighters
+        .find(({ id, soldier }) => id === shooter.id && hasRation(soldier.rations, Ration.horseshoe))
+        ?.heal(HORSESHOE_HEALTH);
+    } else if (!isKill) {
+      this.#afflict(zombie, effect, injury);
     }
-    if (isKill) {
-      const yaw = Math.atan2(from[0] - zombie.feet[0], from[2] - zombie.feet[2]);
-      this.#events.fell({ tick: this.#battle.tick, zombieId: zombie.id, means: fallMeansOf(means), yaw });
-      this.#reward(zombie, shooter.id, means === KillMeans.headshot);
-      if (zombie.kind === ZombieKind.drowned) {
-        this.#mischief.spill(zombie, shooter);
+    this.#jump(zombie, effect, { ...injury, damage: force });
+    return { part: isBlocked && zombie.hasHelmet ? HitPart.armour : hitPartOf(part), isKill };
+  }
+
+  /** How much more than usual somebody's hit does there. */
+  #forceOf({ id }: Shooter, { kind }: Zombie, part: BodyPart | null): number {
+    if (part === BodyPart.sore && splashOf(kind) !== null) {
+      return DEADLY;
+    }
+    const isSure = this.#boons.has(Boon.sureShot);
+    if (isSure && !isHeavy(kind)) {
+      return DEADLY;
+    }
+    const rations = this.#battle.fighters.find((fighter) => fighter.id === id)?.soldier.rations ?? 0;
+    const isTender = part === BodyPart.head || part === BodyPart.sore;
+    const sharp = isTender && hasRation(rations, Ration.carrots) ? SHARP_EYES : 1;
+    return tunedForce(this.#people.get(id)?.tuning ?? 0) * sharp * (isSure ? SURE_SHOT_FORCE : 1);
+  }
+
+  #afflict(zombie: Zombie, effect: WeaponEffect, { shooter, from }: Pick<Injury, "shooter" | "from">): void {
+    const [x, z] = [zombie.feet[0] - from[0], zombie.feet[2] - from[2]];
+    const metres = Math.max(0.1, Math.hypot(x, z));
+    const towards = [x / metres, z / metres] as const;
+    this.#horde.afflict(zombie, effect, { culpritId: shooter.id, commonHealth: commonHealth(this.#wave), towards });
+  }
+
+  /** Lets what jumps from one to the next go on to those that are near. */
+  #jump(first: Zombie, effect: WeaponEffect, injury: Injury): void {
+    if (effect.chain === undefined) {
+      return;
+    }
+    const { targets, metres, share } = effect.chain;
+    const near = Array.from(this.#horde.zombies)
+      .filter((other) => other !== first && apart(other, first) < metres)
+      .toSorted((one, other) => apart(one, first) - apart(other, first))
+      .slice(0, targets);
+    for (const [index, zombie] of near.entries()) {
+      const damage = injury.damage * share ** (index + 1);
+      if (!this.#hurt(zombie, { ...injury, damage, part: null }).isKill) {
+        this.#afflict(zombie, effect, injury);
       }
+    }
+  }
+
+  /** Takes so much from one of them, whatever the reason, with all that comes of it. */
+  #hurt(
+    zombie: Zombie,
+    { shooter, from, damage, means, part }: Pick<Injury, "shooter" | "from" | "damage" | "means" | "part">,
+  ): StrikeResult {
+    const { health } = zombie;
+    if (this.#horde.find(zombie.id) !== zombie) {
+      // Something else in the same moment was quicker.
+      return { isKill: false, isBlocked: false };
+    }
+    const result = this.#horde.strike(zombie, { part, damage });
+    if (shooter.id < FIRST_FOE_ID) {
+      this.#bounties.hurt(zombie.id, shooter.id, result.isBlocked ? 0 : Math.min(health, damage));
+    }
+    if (result.isKill) {
+      const { tick } = this.#battle;
+      const yaw = Math.atan2(from[0] - zombie.feet[0], from[2] - zombie.feet[2]);
+      this.#events.fell({ tick, zombieId: zombie.id, means: fallMeansOf(means), yaw });
+      this.#reward(zombie, shooter.id, means === KillMeans.headshot);
+      this.#gifts.leave(zombie.kind, zombie.feet, tick);
+      this.#mischief.spill(zombie, shooter);
     }
     if (isHeavy(zombie.kind)) {
       this.#state = null;
     }
-    return { part: isBlocked && zombie.hasHelmet ? HitPart.armour : hitPartOf(part), isKill };
+    return result;
+  }
+
+  /** Something that was thrown has come to its end. */
+  landed({ shooter, weapon, place }: Burst): void {
+    if (weapon === Weapon.molotov) {
+      const [x, , z] = place;
+      const ground = this.#grid.heightOf(this.#grid.nodeNear(place));
+      this.#mischief.ignite([x, ground, z], shooter.id);
+      this.#state = null;
+    } else if (weapon === Weapon.alarmClock) {
+      this.#clocks.ring(place, shooter);
+      this.#state = null;
+    }
   }
 
   #reward(zombie: Zombie, killerId: number, isHeadshot: boolean): void {
     const { fighters } = this.#battle;
     const living = fighters.filter(({ isAlive }) => isAlive).map(({ id }) => id);
-    const kill = { kind: zombie.kind, killerId, isHeadshot };
+    const kill = { kind: zombie.kind, hour: hourOf(this.#wave), killerId, isHeadshot };
+    const factor = this.#boons.has(Boon.doublePay) ? 2 : 1;
     for (const [id, points] of this.#bounties.payFor(zombie.id, kill, living, fighters.length)) {
-      this.#personOf(id).points += points;
+      this.#personOf(id).points += points * factor;
     }
     const killer = fighters.find(({ id }) => id === killerId);
     if (killer !== undefined) {
@@ -194,32 +335,116 @@ export class Night implements Foes {
 
   /** Someone wants to buy something. Nothing happens if they cannot. */
   sell(customer: Fighter, { store, offer }: Purchase): void {
-    const { stores } = this.#plan;
-    const isThere = counterInReach(this.#plan, this.state.doors, customer.soldier.body.feet) === store;
+    const isThere = counterInReach(this.#plan, this.state, customer.soldier.body.feet) === store;
     const isFit = customer.isAlive && !customer.isDown && customer.berth === null;
-    if (!(isThere && isFit)) {
+    const counter = isThere && isFit ? counterAt(this.#plan, store) : null;
+    if (counter === null) {
       return;
     }
     const person = this.#personOf(customer.id);
-    const site = stores[store];
-    const wanted = site === undefined ? undefined : OFFERS[site.kind][offer];
-    const isDone =
-      site === undefined
-        ? this.#payForDoor(person, store - stores.length, offer)
-        : wanted !== undefined && person.buy(customer, wanted);
-    if (isDone) {
-      this.#state = null;
+    switch (counter.type) {
+      case CounterType.store: {
+        const wanted = OFFERS[counter.kind][offer];
+        if (wanted !== undefined && person.buy(customer, wanted)) {
+          this.#deliver(customer, wanted);
+        }
+        break;
+      }
+      case CounterType.door:
+        this.#payForDoor(person, counter.index, offer);
+        break;
+      case CounterType.engine: {
+        const price = offer === 0 ? this.#machines.priceOf(counter.index) : null;
+        if (price !== null && person.pay(price)) {
+          this.#machines.start(counter.index, customer);
+        }
+        break;
+      }
+    }
+    this.#state = null;
+  }
+
+  /** Does what somebody has paid for that is not only for themselves. */
+  #deliver(customer: Fighter, offer: Offer): void {
+    if (offer.kind === OfferKind.lot) {
+      const { first, second } = customer.soldier.arms.weapons;
+      const others = IN_CRATES.filter((weapon) => weapon !== first && weapon !== second);
+      customer.takeUp(others[Math.floor(this.#random() * others.length)] ?? Weapon.nailer);
+    } else if (offer.kind === OfferKind.repair) {
+      this.#battle.rebuild(this.#doors.openBoxes);
+    } else if (offer.kind === OfferKind.call) {
+      this.#ring(offer.call, customer);
     }
   }
 
-  #payForDoor(person: Person, door: number, offer: number): boolean {
+  /** Somebody asks for help by telephone. */
+  #ring(call: Call, { id, team }: Fighter): void {
+    if (call === Call.supplies) {
+      this.#supply();
+    } else {
+      this.#calls.order(call, { id, team, tankId: null });
+    }
+  }
+
+  #supply(): void {
+    for (const fighter of this.#battle.fighters.filter(({ isAlive, isDown }) => isAlive && !isDown)) {
+      fighter.loadUp();
+      fighter.takeThrown();
+    }
+  }
+
+  /** Something helps everybody from now on. */
+  #grant(boon: Boon): void {
+    const ticks = BOON_TICKS[boon];
+    if (ticks > 0) {
+      this.#boons.set(boon, this.#battle.tick + ticks);
+    }
+    switch (boon) {
+      case Boon.fullLoad:
+        this.#supply();
+        break;
+      case Boon.quiet:
+        this.#sendToBed();
+        this.#payAll(GIFT_POINTS.quiet);
+        break;
+      case Boon.goodAsNew:
+        this.#battle.rebuild(this.#doors.openBoxes);
+        break;
+      case Boon.coldSnap:
+        this.#horde.enchant(ZombieAction.stunned, ticks);
+        break;
+      case Boon.payday:
+        this.#payAll(GIFT_POINTS.payday);
+        break;
+      case Boon.sureShot:
+      case Boon.doublePay:
+      case Boon.ironSkin:
+        break;
+    }
+  }
+
+  #payAll(points: number): void {
+    for (const { id } of this.#battle.fighters) {
+      this.#personOf(id).points += points;
+    }
+  }
+
+  /** All ordinary ones lie down again. */
+  #sendToBed(): void {
+    for (const zombie of Array.from(this.#horde.zombies)) {
+      if (!(isHeavy(zombie.kind) || isSpecial(zombie.kind))) {
+        this.#horde.remove(zombie.id);
+        this.#lose(zombie, FallMeans.shot);
+      }
+    }
+  }
+
+  #payForDoor(person: Person, door: number, offer: number): void {
     const missing = this.#doors.missing(this.#battle.fighters.length)[door] ?? 0;
     const points = doorOffers(missing)[offer] ?? 0;
-    const isPaid = person.pay(points);
-    if (isPaid) {
+    if (person.pay(points)) {
       this.#doors.pay(door, points);
     }
-    return isPaid;
   }
 
   #openDoors(people: number): void {
@@ -241,15 +466,13 @@ export class Night implements Foes {
     this.#openDoors(fighters.length);
     const prey = fighters.filter(({ isAlive, isDown }) => isAlive && !isDown).map(preyOf);
     this.#attack(prey);
-    if (this.#mischief.step(fighters)) {
-      this.#state = null;
-    }
+    this.#tick(fighters);
     this.#tend(fighters);
     for (const fighter of fighters) {
       this.#punishStraying(fighter);
     }
-    if (this.#phase === NightPhase.wave) {
-      this.#director.step(prey, commonHealth(this.#wave));
+    if (this.#phase === NightPhase.wave && this.#director.step(prey, commonHealth(this.#wave))) {
+      this.#state = null;
     }
     if (prey.length === 0 && !fighters.some((fighter) => this.#canGoOn(fighter))) {
       this.#end(NightPhase.lost);
@@ -259,6 +482,57 @@ export class Night implements Foes {
       this.#enter(NightPhase.wave, 0);
     } else if (this.#phase === NightPhase.wave && this.#director.left === 0) {
       this.#finishWave(fighters);
+    }
+  }
+
+  /** Lets everything go on that is neither somebody nor one of the dead. */
+  #tick(fighters: readonly Fighter[]): void {
+    const { tick } = this.#battle;
+    this.#mischief.force = blowDamage(this.#wave) / USUAL_BLOW;
+    this.#mischief.commonHealth = commonHealth(this.#wave);
+    const before = this.#machines.states;
+    this.#work(fighters);
+    this.#calls.step(fighters.filter(({ isAlive }) => isAlive).map(({ soldier }) => soldier.body.feet));
+    const isUp = fighters.filter(({ isAlive, isDown }) => isAlive && !isDown);
+    const { taken, hasChanged } = this.#gifts.take(
+      isUp.map(({ soldier }) => soldier.body.feet),
+      tick,
+    );
+    for (const boon of taken) {
+      this.#grant(boon);
+    }
+    const over = Array.from(this.#boons).filter(([, until]) => until <= tick);
+    for (const [boon] of over) {
+      this.#boons.delete(boon);
+    }
+    const news = [this.#mischief.step(fighters), this.#clocks.step(), hasChanged, over.length > 0];
+    if (news.includes(true) || before !== this.#machines.states) {
+      this.#state = null;
+    }
+  }
+
+  /** Lets the machines do to everybody what they do. */
+  #work(fighters: readonly Fighter[]): void {
+    const { bitten, torn } = this.#machines.step(commonHealth(this.#wave), fighters);
+    const cause = { means: KillMeans.shot, part: null } as const;
+    for (const { zombie, damage, culpritId, effect } of bitten) {
+      const injury = { ...cause, damage, shooter: { id: culpritId, team: null, tankId: null }, from: zombie.feet };
+      if (!this.#hurt(zombie, injury).isKill) {
+        this.#afflict(zombie, effect, injury);
+      }
+    }
+    for (const { fighter, damage } of torn.filter(({ fighter: { isAlive, isDown } }) => isAlive && !isDown)) {
+      const shooter = { id: FIRST_FOE_ID, team: null, tankId: null };
+      const from = fighter.soldier.body.feet;
+      this.#battle.injure({
+        ...cause,
+        shooter,
+        from,
+        victimId: fighter.id,
+        damage,
+        means: KillMeans.mauled,
+        weapon: null,
+      });
     }
   }
 
@@ -281,12 +555,18 @@ export class Night implements Foes {
   }
 
   #attack(prey: readonly Prey[]): void {
-    const { blows, deeds, stuck } = this.#horde.step(prey);
+    const { blows, deeds, stuck, scorched } = this.#horde.step(prey);
+    for (const { zombie, culpritId, damage } of scorched) {
+      const shooter = { id: culpritId, team: null, tankId: null };
+      this.#hurt(zombie, { shooter, from: zombie.feet, damage, means: KillMeans.shot, part: null });
+    }
     for (const blow of blows) {
       this.#land(blow);
     }
     for (const deed of deeds) {
-      if (deed.kind === DeedKind.summon) {
+      if (deed.kind === DeedKind.summon && deed.count !== null) {
+        this.#director.ambush(deed.count, deed.of, prey, commonHealth(this.#wave));
+      } else if (deed.kind === DeedKind.summon) {
         this.#director.summon();
         this.#mischief.excite(deed.zombie);
       } else {
@@ -295,6 +575,8 @@ export class Night implements Foes {
       if (deed.kind === DeedKind.burst) {
         this.#lose(deed.zombie, FallMeans.blast);
       }
+      // It may have mended somebody, or called up more of them.
+      this.#state = null;
     }
     for (const zombie of stuck) {
       this.#horde.remove(zombie.id);
@@ -377,8 +659,9 @@ export class Night implements Foes {
     if (this.#wave === DAWN_WAVE) {
       this.#end(NightPhase.dawn);
     } else {
+      const isHourOver = this.#wave % WAVES_PER_HOUR === 0;
       this.#wave += 1;
-      this.#enter(NightPhase.rest, this.#battle.tick + REST_TICKS.between);
+      this.#enter(NightPhase.rest, this.#battle.tick + (isHourOver ? REST_TICKS.afterHour : REST_TICKS.between));
     }
   }
 
@@ -402,6 +685,10 @@ export class Night implements Foes {
 
 function preyOf({ id, soldier }: Fighter): Prey {
   return { id, feet: soldier.body.feet };
+}
+
+function apart(one: Zombie, other: Zombie): number {
+  return Math.hypot(...one.feet.map((at, axis) => at - (other.feet[axis] ?? 0)));
 }
 
 function metresBetween({ feet }: Pick<Zombie, "feet">, { soldier }: Fighter): number {

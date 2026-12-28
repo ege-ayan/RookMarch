@@ -21,7 +21,7 @@ export function playHowler(zombie: Zombie, { nearest, sees, face, settle }: Surr
     begin(zombie, ZombieAction.walk);
     zombie.cooldown = REST_TICKS;
     zombie.tricks += 1;
-    return { deeds: [{ kind: DeedKind.summon, zombie }], isBusy: true };
+    return { deeds: [{ kind: DeedKind.summon, zombie, count: null, of: null }], isBusy: true };
   }
   const isWilling = zombie.action === ZombieAction.walk && zombie.tricks < MOST_CALLS;
   if (!isWilling || nearest === null || nearest.metres < HOWLS.from || nearest.metres > HOWLS.to) {

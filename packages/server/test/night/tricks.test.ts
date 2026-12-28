@@ -1,7 +1,8 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import type { Area } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { HEAVIES, ZOMBIE_KINDS, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -23,9 +24,15 @@ function placed(x: number, z: number): Position {
 type Scene = { horde: Horde; zombie: Zombie; world: VoxelWorld; grid: HordeGrid };
 
 /** One of a kind on level ground, which looks for someone. */
-function sceneWith(kind: ZombieKind, from: Position, prey: readonly Prey[]): Scene {
+function sceneWith(
+  kind: ZombieKind,
+  from: Position,
+  prey: readonly Prey[],
+  build: (world: VoxelWorld) => void = () => undefined,
+): Scene {
   const world = new VoxelWorld(() => GROUND);
   world.fill({ from: [0, 0, 0], to: [200, GROUND, 200] }, Material.soil);
+  build(world);
   const grid = new HordeGrid(world, AREA);
   const horde = new Horde(world, grid, () => 0.5);
   horde.raise({ kind, feet: from, yaw: 0, hasHelmet: false }, COMMON_HEALTH);
@@ -132,5 +139,76 @@ describe("Old Iron", () => {
     scene.horde.strike(scene.zombie, { part: null, damage: 10_000 });
     expect(scene.zombie.hasHelmet).toBe(false);
     expect(passUntil(scene, [someone], NEVER, 8).filter(isShell)).toHaveLength(0);
+  });
+});
+
+describe("those that do several things", () => {
+  /** What one of a kind does in so many seconds, and what it looks like then. */
+  const watched = (kind: ZombieKind, metres: number, seconds: number) => {
+    const scene = sceneWith(kind, placed(20.5 - metres, 20.5), [someone]);
+    const actions = new Set<ZombieAction>();
+    const deeds = passUntil(
+      scene,
+      [someone],
+      () => {
+        actions.add(scene.zombie.action);
+        return false;
+      },
+      seconds,
+    );
+    return { deeds, actions, kinds: new Set(deeds.map(({ kind: deed }) => deed)), zombie: scene.zombie };
+  };
+
+  it("fire at people", () => {
+    const { deeds } = watched(ZombieKind.conscript, 16, 4);
+    expect(deeds).toMatchObject([{ kind: DeedKind.shell, weapon: Weapon.musket }]);
+  });
+
+  it("go under the ground and come up beside somebody", () => {
+    const { actions, zombie } = watched(ZombieKind.digger, 17, 5);
+    expect(actions).toContain(ZombieAction.sink);
+    expect(Math.hypot(zombie.feet[0] - 20.5, zombie.feet[2] - 20.5)).toBeLessThan(5);
+  });
+
+  it("make the others whole again", () => {
+    expect(watched(ZombieKind.sawbones, 15, 6).kinds).toContain(DeedKind.mend);
+  });
+
+  it("spit puddles that come down later", () => {
+    const { deeds } = watched(ZombieKind.spitter, 15, 4);
+    const puddle = deeds.find((deed) => deed.kind === DeedKind.spill);
+    expect(puddle?.inTicks).toBeGreaterThan(10);
+  });
+
+  it("leave a widow alone that weeps, until somebody hits her", () => {
+    const scene = sceneWith(ZombieKind.widow, placed(4.5, 20.5), [someone]);
+    passUntil(scene, [someone], NEVER, 4);
+    expect(scene.zombie.action).toBe(ZombieAction.weep);
+    scene.horde.strike(scene.zombie, { part: BodyPart.chest, damage: 10 });
+    passUntil(scene, [someone], () => scene.zombie.action === ZombieAction.swipe, 6);
+    expect(scene.zombie.action).toBe(ZombieAction.swipe);
+  });
+
+  it("do more than strike, if they are great", () => {
+    for (const kind of HEAVIES) {
+      const metres = kind === ZombieKind.butcher ? 10 : 12;
+      const { deeds } = watched(kind, metres, 30);
+      expect(deeds.length, `${kind}`).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("a wall that nothing breaks", () => {
+  /** Around somebody, as high as those of a map. */
+  const enclose = (world: VoxelWorld): void => {
+    world.fill({ from: [28, GROUND, 28], to: [54, GROUND + 9, 54] }, Material.core);
+    world.fill({ from: [31, GROUND, 31], to: [51, GROUND + 9, 51] }, Material.air);
+  };
+
+  it.each(ZOMBIE_KINDS)("holds none of them up, not even a %i", (kind) => {
+    const scene = sceneWith(kind, placed(8.5, 20.5), [someone], enclose);
+    const isInside = (): boolean => Math.hypot(scene.zombie.feet[0] - 20.5, scene.zombie.feet[2] - 20.5) < 5;
+    passUntil(scene, [someone], isInside, 60);
+    expect(isInside()).toBe(true);
   });
 });

@@ -10,9 +10,6 @@ const CELL_BLOCKS = 2;
 export const LEVELS = 3;
 /** Blocks that one of the dead needs above the ground. */
 const HEADROOM = 4;
-/** More room than this makes no difference: nobody falls or climbs further in one go. */
-const MOST_ROOM = 40;
-
 /** So many cells around a person are looked at for ground. */
 const NEAR_CELLS = 2;
 
@@ -22,6 +19,8 @@ const VAULT = 3;
 const CLIMB = 10;
 const DROP = 24;
 const LADDER_CLIMB = 60;
+/** More room than this makes no difference: nobody falls or climbs further in one go. */
+const MOST_ROOM = LADDER_CLIMB + HEADROOM;
 
 /** What ways cost, in steps. */
 const COST = { step: 1, vault: 4, climb: 10, perClimbedBlock: 1, drop: 2, deepDrop: 6 } as const;

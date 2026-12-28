@@ -20,6 +20,11 @@ export class Doors {
     });
   }
 
+  /** What stood in the way of those that are open. */
+  get openBoxes(): BlockBox[] {
+    return this.#sites.filter((_, door) => this.#open.has(door)).map(({ box }) => box);
+  }
+
   pay(door: number, points: number): void {
     this.#paid[door] = (this.#paid[door] ?? 0) + points;
   }

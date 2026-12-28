@@ -1,4 +1,4 @@
-import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import type { HandWeapon, ThrownWeapon } from "@rookmarch/shared/combat/arsenal";
 import { NO_FIREARM } from "@rookmarch/shared/combat/firearm";
 import { gearOf, type Kit, type Outfit } from "@rookmarch/shared/combat/kits";
 import {
@@ -17,6 +17,7 @@ import {
   type Soldier,
   stocked,
   takenUp,
+  throwing,
   withSpares,
   withThrown,
 } from "@rookmarch/shared/combat/soldier";
@@ -220,6 +221,16 @@ export class Fighter {
 
   takeThrown(): void {
     this.#soldier = withThrown(this.#soldier);
+  }
+
+  /** From now on they throw this. */
+  throwInstead(weapon: ThrownWeapon): void {
+    this.#soldier = throwing(this.#soldier, weapon);
+  }
+
+  /** Makes them feel better, by so much or as far as they can. */
+  heal(health: number): void {
+    this.#health = Math.min(this.#fullHealth, this.#health + health);
   }
 
   takeUp(weapon: HandWeapon): void {

@@ -194,7 +194,7 @@ export class RoomObject extends DurableObject<Env> {
 function roomFor({ mode, hasHost }: RoomRecord): Room {
   return new Room({
     hasHost,
-    settings: { mode, map: null, hour: hasHost ? Hour.day : null, hasFriendlyFire: false, isOpen: false },
+    settings: { mode, map: null, hour: hasHost ? Hour.day : null, nightHour: 1, hasFriendlyFire: false, isOpen: false },
     bots: hasHost ? [] : REGULARS,
     arenaOf,
     random: Math.random,

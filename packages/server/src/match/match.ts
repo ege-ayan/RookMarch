@@ -5,6 +5,7 @@ import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { NightState } from "@rookmarch/shared/night/night-state";
 import { type ClientMessage, ClientMessageType } from "@rookmarch/shared/protocol/client-message";
 import type { CloseCode } from "@rookmarch/shared/protocol/close-code";
+import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import {
   encodeBlocks,
   encodeBurst,
@@ -90,6 +91,8 @@ export type MatchSetup = {
   /** Matches take place on these in turns. */
   maps: readonly MapId[];
   hours: readonly Hour[];
+  /** The hour of the night that a match against the dead begins with. */
+  nightHour: number;
   arenaOf: (map: MapId) => Arena;
   /** The bots at first. */
   bots: readonly BotPlan[];
@@ -188,11 +191,13 @@ export class Match {
     if (map.night === null) {
       throw new RangeError(`There is no night on ${map.name}.`);
     }
-    return new Night(battle, map.night, this.#setup.random, {
-      fell: (news) => {
+    const { random, nightHour } = this.#setup;
+    const events = {
+      fell: (news: FallNews): void => {
         this.#sendTo(() => true, encodeFall(news));
       },
-    });
+    };
+    return new Night(battle, map.night, random, events, nightHour);
   }
 
   get tick(): number {

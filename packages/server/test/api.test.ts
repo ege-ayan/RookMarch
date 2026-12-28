@@ -111,7 +111,14 @@ describe("finding a room", () => {
     const busy = await openRoom();
     const host = await TestPlayer.join(busy, "Ege");
     await TestPlayer.join(busy, "Ada");
-    const settings = { mode: Mode.battle, map: MapId.crossroads, hour: Hour.day, hasFriendlyFire: false, isOpen: true };
+    const settings = {
+      mode: Mode.battle,
+      map: MapId.crossroads,
+      hour: Hour.day,
+      nightHour: 1,
+      hasFriendlyFire: false,
+      isOpen: true,
+    };
     host.order({ order: OrderType.settle, settings });
     host.order({ order: OrderType.start });
     // Nothing is answered while the first room of a map builds it.

@@ -1,6 +1,6 @@
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
-import { BATTLE_MAP_IDS, NIGHT_MAP, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
 
@@ -18,6 +18,9 @@ const TURNS = [
   MapId.prokhorovka,
   MapId.trieste,
 ] as const;
+
+/** Those with walls and doors. At night a room stays where it began, which is any of them. */
+const WALLED = [MapId.vauclairMill, MapId.hollenfels, MapId.saltgrave] as const;
 
 /** One or more times of day that take turns. */
 export type Hours = readonly [Hour, ...Hour[]];
@@ -39,14 +42,10 @@ function mapIdsFor(mode: Mode): readonly MapId[] {
 
 /** The maps of a room: the one that was asked for again and again, else all in turns from any of them on. */
 export function mapsFor({ mode, map }: Pick<RoomSettings, "mode" | "map">, random: Random): Rotation {
-  const isNight = mode === Mode.night;
   if (map !== null && mapIdsFor(mode).includes(map)) {
     return [map];
   }
-  if (isNight) {
-    return [NIGHT_MAP];
-  }
-  return inTurns<MapId>(TURNS, random);
+  return inTurns<MapId>(mode === Mode.night ? WALLED : TURNS, random);
 }
 
 /** The times of day of a room, in the same way. The dead have a night of their own. */

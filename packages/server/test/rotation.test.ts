@@ -21,10 +21,11 @@ describe("the maps of a room", () => {
     expect(mapsFor({ mode: Mode.battle, map: MapId.vauclairMill }, () => 0)).toHaveLength(6);
   });
 
-  it("are the mill at night, or another one that has a night", () => {
+  it("are those with walls at night, or another one that has a night", () => {
     const atNight = (map: MapId | null): readonly MapId[] => mapsFor({ mode: Mode.night, map }, () => 0);
-    expect(atNight(null)).toEqual([MapId.vauclairMill]);
-    expect(atNight(MapId.berlin)).toEqual([MapId.vauclairMill]);
+    const { vauclairMill, hollenfels, saltgrave } = MapId;
+    expect(atNight(null)).toEqual([vauclairMill, hollenfels, saltgrave]);
+    expect(atNight(MapId.berlin)).toEqual([vauclairMill, hollenfels, saltgrave]);
     expect(atNight(MapId.crossroads)).toEqual([MapId.crossroads]);
   });
 });
