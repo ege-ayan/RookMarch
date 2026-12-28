@@ -36,5 +36,24 @@ export const Material = {
   ice: 25,
   /** The surface of a stream, which carries whoever wades through it. */
   water: 26,
+  /** A street that lorries drive on. */
+  asphalt: 27,
+  /** Lime on the walls of a farm, and pale stone. */
+  whitewash: 28,
+  /** Painted plaster of a town. */
+  ochre: 29,
+  /** Of a conifer. */
+  needles: 30,
+  /** White bark with dark scars. */
+  birch: 31,
+  /** A ripe field, and what has been cut of it. */
+  wheat: 32,
+  /** A dome that has turned green. */
+  copper: 33,
+  /** A house front that has seen a fire. */
+  ash: 34,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];
+
+/** What a tank drives through as if it were not there: leaves, needles and corn. */
+export const LOOSE: ReadonlySet<Material> = new Set<Material>([Material.foliage, Material.needles, Material.wheat]);

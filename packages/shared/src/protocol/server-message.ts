@@ -2,6 +2,7 @@ import { Weapon } from "../combat/arsenal.ts";
 import { KITS, type Kit, type Outfit } from "../combat/kits.ts";
 import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
 import type { MapId } from "../maps/game-map.ts";
+import { HOURS, type Hour } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
 import { directionOf, lookAlong } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
@@ -111,6 +112,7 @@ export type RosterEntry = { id: number; name: string; team: Team; kit: Kit; isBo
 export type Welcome = {
   mode: Mode;
   map: MapId;
+  hour: Hour;
   playerId: number;
   tick: number;
   outfit: Outfit;
@@ -249,7 +251,7 @@ export type ServerMessage =
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
-  | { type: typeof ServerMessageType.restart; map: MapId }
+  | { type: typeof ServerMessageType.restart; map: MapId; hour: Hour }
   /** The receiver is back in the match and looks towards `yaw`. */
   | { type: typeof ServerMessageType.spawn; yaw: number };
 
@@ -276,9 +278,18 @@ const NO_TEAM = 0xff;
 const ZONE_BITS = { held: 1, contested: 2 } as const;
 const SNAPSHOT_BYTES = 16 + MOST_ACTOR_BYTES;
 
-export function encodeWelcome({ mode, map, playerId, tick, outfit, feet, yaw }: Welcome): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(24).uint8(ServerMessageType.welcome).uint8(MODES.indexOf(mode));
-  writer.uint8(map).uint8(playerId).uint32(tick);
+export function encodeWelcome({
+  mode,
+  map,
+  hour,
+  playerId,
+  tick,
+  outfit,
+  feet,
+  yaw,
+}: Welcome): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(25).uint8(ServerMessageType.welcome).uint8(MODES.indexOf(mode));
+  writer.uint8(map).uint8(hour).uint8(playerId).uint32(tick);
   writer.uint8(outfit.team).uint8(outfit.kit);
   writeExact(writer, feet);
   writeAngle(writer, yaw);
@@ -458,8 +469,8 @@ export function encodeNextMap(map: MapId): Uint8Array<ArrayBuffer> {
   return new ByteWriter(2).uint8(ServerMessageType.nextMap).uint8(map).finish();
 }
 
-export function encodeRestart(map: MapId): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(2).uint8(ServerMessageType.restart).uint8(map).finish();
+export function encodeRestart(map: MapId, hour: Hour): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(3).uint8(ServerMessageType.restart).uint8(map).uint8(hour).finish();
 }
 
 export function encodeHorde(tick: number, zombies: readonly ZombiePose[]): Uint8Array<ArrayBuffer> {
@@ -506,6 +517,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         type,
         mode: memberAt(MODES, reader.uint8()),
         map: readMember(reader, MAP_IDS),
+        hour: readMember(reader, HOURS),
         playerId: reader.uint8(),
         tick: reader.uint32(),
         outfit: { team: readMember(reader, TEAMS), kit: readMember(reader, KITS) },
@@ -611,8 +623,9 @@ function readServerMessage(reader: ByteReader): ServerMessage {
     case ServerMessageType.zones:
       return { type, zones: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
     case ServerMessageType.nextMap:
-    case ServerMessageType.restart:
       return { type, map: readMember(reader, MAP_IDS) };
+    case ServerMessageType.restart:
+      return { type, map: readMember(reader, MAP_IDS), hour: readMember(reader, HOURS) };
     case ServerMessageType.plan:
       return { type, ...readPlan(reader) };
     case ServerMessageType.spawn:

@@ -1,7 +1,7 @@
 import { CHUNK_BLOCKS, chunkPlaceOf, WORLD_BLOCKS, WORLD_CHUNKS } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import { reliefAt } from "./relief.ts";
+import { Heights, reliefAt } from "./relief.ts";
 
 const TILES = WORLD_CHUNKS.x * WORLD_CHUNKS.z;
 /** So many tiles are drawn in a frame at most. */
@@ -11,12 +11,14 @@ const TILES_PER_FRAME = 10;
 export class Terrain {
   readonly picture = document.createElement("canvas");
   readonly #world: VoxelWorld;
+  readonly #heights: Heights;
   readonly #context: CanvasRenderingContext2D | null;
   /** The tiles that do not look like the world yet. */
   readonly #stale = new Set<number>();
 
   constructor(world: VoxelWorld) {
     this.#world = world;
+    this.#heights = new Heights(world);
     this.picture.width = WORLD_BLOCKS.x;
     this.picture.height = WORLD_BLOCKS.z;
     this.#context = this.picture.getContext("2d");
@@ -50,9 +52,10 @@ export class Terrain {
   #draw(chunkX: number, chunkZ: number): void {
     const image = new ImageData(CHUNK_BLOCKS, CHUNK_BLOCKS);
     const [west, north] = [chunkX * CHUNK_BLOCKS, chunkZ * CHUNK_BLOCKS];
+    this.#heights.forget(west, north, CHUNK_BLOCKS);
     for (let pixel = 0; pixel < CHUNK_BLOCKS * CHUNK_BLOCKS; pixel += 1) {
       const [x, z] = [west + (pixel % CHUNK_BLOCKS), north + Math.floor(pixel / CHUNK_BLOCKS)];
-      image.data.set([...reliefAt(this.#world, x, z), 255], pixel * 4);
+      image.data.set([...reliefAt(this.#world, this.#heights, [x, z]), 255], pixel * 4);
     }
     this.#context?.putImageData(image, west, north);
   }

@@ -4,6 +4,7 @@ import { gearOf, type Kit } from "@rookmarch/shared/combat/kits";
 import { heldWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
 import { MapId } from "@rookmarch/shared/maps/game-map";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { isAtBase } from "@rookmarch/shared/maps/stage";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
@@ -46,9 +47,11 @@ import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
+import { BattleNight } from "../night/battle-night.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
+import type { Light } from "../scene/night/night-light.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { PictureArea } from "../scene/tanks/strike-view.ts";
 import { Countdown } from "../scene/weapons/countdown.ts";
@@ -181,6 +184,8 @@ export class Game {
   #match: Match | null = null;
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
+  /** What shines in a battle by night, null by day. */
+  #battleNight: BattleNight | null = null;
   #shopper = new Shopper(NO_COUNTERS);
   readonly #zoneScene = new ZoneScene();
   /** Those of a match that is about them, as the last frame showed them. */
@@ -270,11 +275,12 @@ export class Game {
         this.#events.standingsChanged(standings);
       },
       closed: this.#events.closed,
-      mapEntered: (map) => {
+      mapEntered: (map, hour) => {
         if (this.#battlefield.enter(map, this.#view)) {
           this.#map.forget();
           void this.#load();
         }
+        this.#battleNight = hour === Hour.night ? new BattleNight(this.#battlefield.stage) : null;
       },
       gathered: () => {
         this.#forget();
@@ -347,6 +353,7 @@ export class Game {
   leave(): void {
     this.#match?.leave();
     this.#match = null;
+    this.#battleNight = null;
     this.#forget();
   }
 
@@ -439,6 +446,7 @@ export class Game {
       bullets: this.#spectacle.streaks(),
       weapon: this.#handling(),
       night,
+      lights: this.#battleLights(now, seconds, viewpoint.eyes),
       strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
       seconds,
     });
@@ -842,6 +850,18 @@ export class Game {
       flashes: this.#spectacle.flashes,
       torch: this.#walkingPlayer() === null ? 0.35 : 1,
     });
+  }
+
+  /** What lights up a battle by night, null by day. */
+  #battleLights(now: number, seconds: number, eyes: Position): Light[] | null {
+    if (this.#battleNight === null || this.#night !== null) {
+      return null;
+    }
+    for (const burst of this.#battleNight.advance(this.#match?.timeLeft(now) ?? 0, seconds)) {
+      this.#view.burst(burst);
+    }
+    const { flashes } = this.#spectacle;
+    return this.#battleNight.lights(eyes, { flashes, tanks: this.#shown.tanks });
   }
 
   /** The bell tolls when a wave comes, and when the sun rises. */

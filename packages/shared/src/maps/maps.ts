@@ -1,17 +1,21 @@
+import { BERLIN } from "./berlin/berlin.ts";
 import { CROSSROADS } from "./crossroads.ts";
-import { EISBRUCK } from "./eisbruck/eisbruck.ts";
+import { EL_GUETTAR } from "./el-guettar/el-guettar.ts";
 import { type GameMap, MapId } from "./game-map.ts";
-import { KASR_EL_WADI } from "./kasr-el-wadi/kasr-el-wadi.ts";
-import { RED_FOUNDRY } from "./red-foundry/red-foundry.ts";
-import { SAINTE_AURORE } from "./sainte-aurore/sainte-aurore.ts";
+import { MORTAIN } from "./mortain/mortain.ts";
+import { PROKHOROVKA } from "./prokhorovka/prokhorovka.ts";
+import { STALINGRAD } from "./stalingrad/stalingrad.ts";
+import { TRIESTE } from "./trieste/trieste.ts";
 import { VAUCLAIR_MILL } from "./vauclair-mill/vauclair-mill.ts";
 
 const MAPS: Readonly<Record<MapId, GameMap>> = {
   [MapId.crossroads]: CROSSROADS,
-  [MapId.sainteAurore]: SAINTE_AURORE,
-  [MapId.redFoundry]: RED_FOUNDRY,
-  [MapId.kasrElWadi]: KASR_EL_WADI,
-  [MapId.eisbruck]: EISBRUCK,
+  [MapId.stalingrad]: STALINGRAD,
+  [MapId.elGuettar]: EL_GUETTAR,
+  [MapId.berlin]: BERLIN,
+  [MapId.mortain]: MORTAIN,
+  [MapId.prokhorovka]: PROKHOROVKA,
+  [MapId.trieste]: TRIESTE,
   [MapId.vauclairMill]: VAUCLAIR_MILL,
 };
 

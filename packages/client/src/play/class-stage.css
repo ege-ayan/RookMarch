@@ -81,6 +81,12 @@
   border: 0;
 }
 
+/* Six classes, so that none has a row to itself. */
+.kits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
 :is(.kits, .uniforms) legend {
   position: absolute;
   width: 1px;

@@ -188,9 +188,9 @@ export class TankDuty {
 function preyOf(scene: Scene, team: Team, tank: TankPose): Prey[] {
   const isFlak = tank.kind === TankKind.flak;
   return [
-    ...nearest(tank.place, SIGHT.planes, isFlak ? planesAsPrey(scene, team) : []),
-    ...nearest(tank.place, SIGHT.tank, isFlak ? [] : tanksAsPrey(scene, team)),
-    ...nearest(tank.place, SIGHT.people, peopleAsPrey(scene, team)),
+    ...nearest(tank.place, SIGHT.planes * scene.clarity, isFlak ? planesAsPrey(scene, team) : []),
+    ...nearest(tank.place, SIGHT.tank * scene.clarity, isFlak ? [] : tanksAsPrey(scene, team)),
+    ...nearest(tank.place, SIGHT.people * scene.clarity, peopleAsPrey(scene, team)),
   ];
 }
 

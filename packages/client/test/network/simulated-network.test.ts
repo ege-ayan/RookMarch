@@ -5,6 +5,7 @@ import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
@@ -43,7 +44,7 @@ function village(): VoxelWorld {
 function openRoom(): Room {
   return new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: CROSSROADS.id, hasFriendlyFire: false, isOpen: true },
+    settings: { mode: Mode.battle, map: CROSSROADS.id, hour: Hour.day, hasFriendlyFire: false, isOpen: true },
     bots: [],
     arenaOf: () => arena,
     random: Math.random,

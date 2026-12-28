@@ -1,4 +1,5 @@
 import { KITS } from "../combat/kits.ts";
+import { HOURS } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
 import {
   type BotPlan,
@@ -49,7 +50,7 @@ const NONE = 0xff;
 /** Stands for whatever a change leaves as it is. */
 const SAME = 0xfe;
 
-const PLAN_BYTES = 10;
+const PLAN_BYTES = 12;
 const MEMBER_BYTES = 5;
 
 export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
@@ -107,13 +108,13 @@ export function planBytes({ members }: RoomPlan): number {
 }
 
 export function writePlan(writer: ByteWriter, news: PlanNews): void {
-  const { selfId, hostId, isPlaying, settings, firstMap, members } = news;
+  const { selfId, hostId, isPlaying, settings, firstMap, firstHour, members } = news;
   writer
     .uint8(selfId)
     .uint8(hostId ?? NONE)
     .uint8(isPlaying ? 1 : 0);
   writeSettings(writer, settings);
-  writer.uint8(firstMap).uint8(members.length);
+  writer.uint8(firstMap).uint8(firstHour).uint8(members.length);
   for (const { id, side, kit, name, difficulty } of members) {
     writer
       .uint8(id)
@@ -132,14 +133,16 @@ export function readPlan(reader: ByteReader): PlanNews {
     isPlaying: reader.uint8() === 1,
     settings: readSettings(reader),
     firstMap: readMember(reader, MAP_IDS),
+    firstHour: readMember(reader, HOURS),
     members: Array.from({ length: reader.uint8() }, () => readRoomMember(reader)),
   };
 }
 
-function writeSettings(writer: ByteWriter, { mode, map, hasFriendlyFire, isOpen }: Partial<RoomSettings>): void {
+function writeSettings(writer: ByteWriter, { mode, map, hour, hasFriendlyFire, isOpen }: Partial<RoomSettings>): void {
   writer
     .uint8(mode === undefined ? SAME : MODES.indexOf(mode))
     .uint8(map === undefined ? SAME : (map ?? NONE))
+    .uint8(hour === undefined ? SAME : (hour ?? NONE))
     .uint8(Number(hasFriendlyFire ?? SAME))
     .uint8(Number(isOpen ?? SAME));
 }
@@ -148,16 +151,19 @@ function readSettings(reader: ByteReader): RoomSettings {
   return {
     mode: memberAt(MODES, reader.uint8()),
     map: readOptional(reader, MAP_IDS),
+    hour: readOptional(reader, HOURS),
     hasFriendlyFire: reader.uint8() === 1,
     isOpen: reader.uint8() === 1,
   };
 }
 
 function readSettingsChange(reader: ByteReader): Partial<RoomSettings> {
-  const [mode, map, hasFriendlyFire, isOpen] = [reader.uint8(), reader.uint8(), reader.uint8(), reader.uint8()];
+  const [mode, map, hour] = [reader.uint8(), reader.uint8(), reader.uint8()];
+  const [hasFriendlyFire, isOpen] = [reader.uint8(), reader.uint8()];
   return {
     ...(mode === SAME ? {} : { mode: memberAt(MODES, mode) }),
     ...(map === SAME ? {} : { map: optional(MAP_IDS, map) }),
+    ...(hour === SAME ? {} : { hour: optional(HOURS, hour) }),
     ...(hasFriendlyFire === SAME ? {} : { hasFriendlyFire: hasFriendlyFire === 1 }),
     ...(isOpen === SAME ? {} : { isOpen: isOpen === 1 }),
   };

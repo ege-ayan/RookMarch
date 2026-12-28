@@ -54,7 +54,8 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       <header class="room-bar">
         <h1>Room {code}</h1>
         <p>
-          {MODE_NAMES[plan.settings.mode]} on {placeOf(plan.settings, lineup?.map ?? plan.firstMap)}
+          {MODE_NAMES[plan.settings.mode]} on{" "}
+          {placeOf(plan.settings, lineup ?? { map: plan.firstMap, hour: plan.firstHour })}
         </p>
         <span class="latency">{latency === null ? "Measuring ping" : `Ping ${latency} ms`}</span>
         <InviteButton code={code} />

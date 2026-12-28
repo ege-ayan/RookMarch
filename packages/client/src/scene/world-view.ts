@@ -6,6 +6,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { MeshWorkers } from "./chunks/mesh-workers.ts";
+import type { NightAir } from "./climates.ts";
 import { CratesView } from "./crates/crates-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
@@ -27,12 +28,21 @@ import { type ShownPiece, type ShownZombie, ZombiesView } from "./zombies/zombie
 import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
-const NIGHT_HAZE = { color: new Color("#141a26"), zenith: new Color("#04060c"), metres: [14, 66] } as const;
-const NO_GLOW = new Color("#000000");
-const HAZE_METRES = { onTheGround: [80, 290], inTheAir: [170, 520], ofPlanes: [260, 850] } as const;
+type HazeMetres = Readonly<Record<"onTheGround" | "inTheAir" | "ofPlanes", readonly [from: number, to: number]>>;
+const HAZE_METRES = {
+  day: { onTheGround: [80, 290], inTheAir: [170, 520], ofPlanes: [260, 850] },
+  night: { onTheGround: [55, 230], inTheAir: [130, 430], ofPlanes: [200, 700] },
+  dead: { onTheGround: [14, 66], inTheAir: [14, 66], ofPlanes: [14, 66] },
+} as const satisfies Record<string, HazeMetres>;
+/** The darkest of nights, in which the dead come. */
+const DEAD_OF_NIGHT: NightAir = {
+  haze: "#141a26",
+  air: { zenith: "#04060c", glow: "#000000", shade: 0 },
+  moonlight: `#${new Color(0.085, 0.11, 0.18).getHexString()}`,
+};
 /** Between these heights the haze thins out, in metres. */
 const HAZE_TOP = { from: 30, to: 58 } as const;
-const FARTHEST_METRES = HAZE_METRES.ofPlanes[1] + 10;
+const FARTHEST_METRES = HAZE_METRES.day.ofPlanes[1] + 10;
 
 /** Upright degrees that are seen. 50 is about 80 across on a wide screen. */
 const FIELD_OF_VIEW = { free: 50, aimed: 32, inScope: 11, sprinting: 55 } as const;
@@ -58,7 +68,15 @@ export type ShownNight = {
   pools: readonly Position[];
 };
 
+/** What the air is like, which colours the light and hides what is far away. */
+type Weather = Omit<NightAir, "moonlight"> & {
+  /** Null while the sun shines. */
+  moonlight: string | null;
+  metres: HazeMetres;
+};
+
 const NO_STORES: readonly ShownStore[] = [];
+const NO_LIGHTS: readonly Light[] = [];
 const NO_POOLS: readonly Position[] = [];
 
 /** What a frame shows. */
@@ -77,8 +95,10 @@ export type Frame = {
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
   weapon: Handling | null;
-  /** Null by day. */
+  /** Null while nobody fights the dead. */
   night: ShownNight | null;
+  /** What shines in a battle by night, the most important first. Null by day. */
+  lights: readonly Light[] | null;
   /** Where the inside of a tank goes that the player has hit, null while there is none. */
   strikeArea: PictureArea | null;
   /** Since the last frame. */
@@ -105,14 +125,14 @@ export class WorldView {
   readonly #sun = new Sun();
   readonly #haze: Haze = {
     color: this.#hazeColor,
-    metres: new Vector2(...HAZE_METRES.onTheGround),
+    metres: new Vector2(...HAZE_METRES.day.onTheGround),
     light: this.#light,
     sun: this.#sun,
   };
   /** Aircraft and smoke stand out against the sky from further away than things on the ground. */
   readonly #skyHaze: Haze = {
     color: this.#hazeColor,
-    metres: new Vector2(...HAZE_METRES.ofPlanes),
+    metres: new Vector2(...HAZE_METRES.day.ofPlanes),
     light: this.#light,
     sun: this.#sun,
   };
@@ -277,9 +297,10 @@ export class WorldView {
     this.#weapon.follow(this.#camera, frame.seconds);
     this.#camera.updateMatrixWorld();
     this.#renderer.info.reset();
-    this.#illuminate(frame.night);
-    this.#shine(eyes, frame.night !== null);
-    this.#clear(eyes, frame.night !== null);
+    const weather = this.#weatherOf(frame);
+    this.#illuminate(frame, weather);
+    this.#shine(eyes, weather);
+    this.#clear(eyes, weather);
     this.#renderer.clear();
     this.#renderer.render(this.#scene, this.#camera);
     this.#renderer.clearDepth();
@@ -359,23 +380,30 @@ export class WorldView {
     this.#weapon.show(weapon, seconds);
   }
 
-  /** Lights up a night, or lets the sun shine. */
-  #illuminate(night: ShownNight | null): void {
-    this.#light.isNight = night !== null;
-    this.#clouds.mesh.visible = night === null;
-    this.#hazeColor.set(night === null ? this.#land.look.haze : NIGHT_HAZE.color);
+  #weatherOf({ night, lights }: Frame): Weather {
+    const { look } = this.#land;
     if (night !== null) {
-      this.#light.torch = night.torch;
-      this.#light.show(night.lights, this.#camera.matrixWorldInverse);
+      return { ...DEAD_OF_NIGHT, metres: HAZE_METRES.dead };
     }
+    return lights === null
+      ? { haze: look.haze, air: look.air, moonlight: null, metres: HAZE_METRES.day }
+      : { ...look.night, metres: HAZE_METRES.night };
   }
 
-  /** Colours the sky and casts shadows, of which there are none at night. */
-  #shine(eyes: Position, isNight: boolean): void {
-    const { zenith, glow, shade } = this.#land.look.air;
-    this.#sun.colour(isNight ? NIGHT_HAZE.zenith : new Color(zenith), isNight ? NO_GLOW : new Color(glow));
+  /** Lights up a night, or lets the sun shine. */
+  #illuminate({ night, lights }: Frame, { haze, moonlight }: Weather): void {
+    this.#light.moonlight = moonlight === null ? null : new Color(moonlight);
+    this.#clouds.mesh.visible = night === null;
+    this.#hazeColor.set(haze);
+    this.#light.torch = night?.torch ?? 0;
+    this.#light.show(night?.lights ?? lights ?? NO_LIGHTS, this.#camera.matrixWorldInverse);
+  }
+
+  /** Colours the sky and casts the shadows of the sun or the moon. */
+  #shine(eyes: Position, { air: { zenith, glow, shade } }: Weather): void {
+    this.#sun.colour(new Color(zenith), new Color(glow));
     this.#sun.show(this.#camera);
-    if (isNight || !this.#hasShadows) {
+    if (shade === 0 || !this.#hasShadows) {
       this.#sun.withoutShadows();
       return;
     }
@@ -390,19 +418,13 @@ export class WorldView {
   }
 
   /** Sets the haze for whoever sees from there, and leaves out what it hides. */
-  #clear(eyes: Position, isNight: boolean): void {
-    if (isNight) {
-      for (const { metres } of [this.#haze, this.#skyHaze]) {
-        metres.set(...NIGHT_HAZE.metres);
-      }
-      this.#land.hideBeyond(eyes, NIGHT_HAZE.metres[1]);
-      return;
-    }
-    this.#skyHaze.metres.set(...HAZE_METRES.ofPlanes);
-    const { onTheGround, inTheAir } = HAZE_METRES;
+  #clear(eyes: Position, { metres: { onTheGround, inTheAir, ofPlanes } }: Weather): void {
+    this.#skyHaze.metres.set(...ofPlanes);
     const height = MathUtils.smoothstep(eyes[1], HAZE_TOP.from, HAZE_TOP.to);
-    const [from, to] = [0, 1].map((end) => MathUtils.lerp(onTheGround[end] ?? 0, inTheAir[end] ?? 0, height));
-    this.#haze.metres.set(from ?? 0, to ?? 0);
+    this.#haze.metres.set(
+      MathUtils.lerp(onTheGround[0], inTheAir[0], height),
+      MathUtils.lerp(onTheGround[1], inTheAir[1], height),
+    );
     this.#land.hideBeyond(eyes, this.#haze.metres.y);
   }
 

@@ -12,6 +12,8 @@ const BARE: ReadonlySet<Material> = new Set([
   Material.foliage,
 ]);
 
+/** In blocks, as wide as a chunk. */
+const TILE = 32;
 /** From 0 to 1: how much of what lies open to the sky is white. */
 const COVERED = 0.8;
 
@@ -20,6 +22,15 @@ const COVERED = 0.8;
  * so that cover stays as high as it was built.
  */
 export function letItSnow(world: VoxelWorld, from: FlatPlace, to: FlatPlace): void {
+  // A chunk after the other: they are packed again when too many are in use at once.
+  for (let z = from[1]; z < to[1]; z += TILE) {
+    for (let x = from[0]; x < to[0]; x += TILE) {
+      snowOn(world, [x, z], [Math.min(to[0], x + TILE), Math.min(to[1], z + TILE)]);
+    }
+  }
+}
+
+function snowOn(world: VoxelWorld, from: FlatPlace, to: FlatPlace): void {
   for (let z = from[1]; z < to[1]; z += 1) {
     for (let x = from[0]; x < to[0]; x += 1) {
       const top = world.topAt(x, z) - 1;

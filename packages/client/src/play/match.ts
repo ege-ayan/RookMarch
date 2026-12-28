@@ -3,6 +3,7 @@ import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
+import type { Hour } from "@rookmarch/shared/maps/hour";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf } from "@rookmarch/shared/movement/angles";
@@ -49,6 +50,7 @@ export type Lineup = {
   mode: Mode;
   /** Where it takes place, which also tells who fights whom. */
   map: MapId;
+  hour: Hour;
   playerId: number;
   players: readonly RosterEntry[];
 };
@@ -65,7 +67,7 @@ export type RoomState = {
 export type MatchEvents = {
   roomChanged: (room: RoomState) => void;
   /** The match that begins now, or has begun already, is on this map. */
-  mapEntered: (map: MapId) => void;
+  mapEntered: (map: MapId, hour: Hour) => void;
   /** The host has ended the match, or none has begun yet. */
   gathered: () => void;
   nextMapKnown: (map: MapId) => void;
@@ -151,19 +153,19 @@ export class Match {
     this.#connection = new RoomConnection(code, entrant, conditions, {
       planChanged: (plan) => {
         if (!plan.isPlaying) {
-          this.#gather(plan.firstMap);
+          this.#gather(plan.firstMap, plan.firstHour);
         }
         const { lineup, latency } = this.#room ?? { lineup: null, latency: null };
         this.#show({ plan, lineup: plan.isPlaying ? lineup : null, latency });
       },
-      welcomed: ({ mode, map, playerId, outfit, feet, yaw }) => {
+      welcomed: ({ mode, map, hour, playerId, outfit, feet, yaw }) => {
         this.#others = new Others();
-        events.mapEntered(map);
+        events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, outfit });
         this.#hasLived = false;
         events.spawned(yaw);
-        this.#update({ lineup: { mode, map, playerId, players: [] } });
+        this.#update({ lineup: { mode, map, hour, playerId, players: [] } });
       },
       rosterChanged: (players) => {
         this.#line({ players });
@@ -238,12 +240,12 @@ export class Match {
         this.#stocks = stocks;
       },
       nextMapKnown: events.nextMapKnown,
-      restarted: (map) => {
+      restarted: (map, hour) => {
         events.restarted();
         this.#horde.forget();
-        events.mapEntered(map);
+        events.mapEntered(map, hour);
         this.#ruins.rebuild();
-        this.#line({ map });
+        this.#line({ map, hour });
         // What was still to be shown belongs to the last match.
         this.#comingShots = [];
         this.#comingEndings = [];
@@ -330,8 +332,17 @@ export class Match {
     };
   }
 
+  /** The same to a fraction of a second, 0 before the first word of it. */
+  timeLeft(now: number): number {
+    return this.#standings === null ? 0 : this.#timeUntil(this.#standings.endsAt, now);
+  }
+
   secondsUntil(tick: number, now: number): number {
-    return Math.max(0, Math.ceil((tick - this.#others.tickAt(now)) / TICKS_PER_SECOND));
+    return Math.ceil(this.#timeUntil(tick, now));
+  }
+
+  #timeUntil(tick: number, now: number): number {
+    return Math.max(0, (tick - this.#others.tickAt(now)) / TICKS_PER_SECOND);
   }
 
   /** Lets time pass. True when the input was played, false when too little time has passed for that. */
@@ -458,7 +469,7 @@ export class Match {
   }
 
   /** Forgets the last match and shows where the next one will be. */
-  #gather(map: MapId): void {
+  #gather(map: MapId, hour: Hour): void {
     this.#ruins.rebuild();
     this.#player = null;
     this.#night = null;
@@ -473,7 +484,7 @@ export class Match {
     this.#comingEndings = [];
     this.#comingBreaches = [];
     this.#events.gathered();
-    this.#events.mapEntered(map);
+    this.#events.mapEntered(map, hour);
   }
 
   /** What the player fired is shown in the present already, unlike the shots of others. */

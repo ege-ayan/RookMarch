@@ -38,6 +38,14 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.snow]: { color: [226, 232, 239], contrast: 5, pattern: speckle },
   [Material.ice]: { color: [142, 178, 198], contrast: 16, pattern: cracks },
   [Material.water]: { color: [52, 78, 84], contrast: 20, pattern: ripples },
+  [Material.asphalt]: { color: [92, 92, 90], contrast: 9, pattern: speckle },
+  [Material.whitewash]: { color: [224, 218, 200], contrast: 6, pattern: speckle },
+  [Material.ochre]: { color: [198, 152, 92], contrast: 8, pattern: speckle },
+  [Material.needles]: { color: [44, 66, 46], contrast: 22, pattern: speckle },
+  [Material.birch]: { color: [208, 204, 192], contrast: 70, pattern: scars },
+  [Material.wheat]: { color: [192, 160, 78], contrast: 20, pattern: ears },
+  [Material.copper]: { color: [104, 146, 124], contrast: 14, pattern: tiles },
+  [Material.ash]: { color: [132, 126, 114], contrast: 20, pattern: speckle },
 };
 
 /** What a block looks like from far away, in shares of 255. */
@@ -96,6 +104,17 @@ function cobbles(x: number, y: number): number {
 
 function planks(x: number, y: number): number {
   return y % 4 === 0 ? -1 : speckle(Math.floor(x / 6), y) * 0.4;
+}
+
+/** Dark marks that lie across a pale trunk. */
+function scars(x: number, y: number): number {
+  const isScar = speckle(Math.floor((x + y * 7) / 5), y) > 0.9 && y % 3 === 0;
+  return isScar ? -1.4 : speckle(x, y) * 0.08;
+}
+
+/** Stalks that stand upright, with their ears at the top. */
+function ears(x: number, y: number): number {
+  return speckle(x, Math.floor(y / 5)) * 0.7 + (y > 11 ? 0.4 : -0.1);
 }
 
 /** Stalks that lie across. */

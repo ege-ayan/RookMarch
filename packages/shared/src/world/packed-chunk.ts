@@ -69,6 +69,11 @@ export class PackedChunk {
     return MATERIALS[this.#palette[number] ?? Material.air] ?? Material.air;
   }
 
+  /** Whether any of its blocks may be of a material. */
+  mayHave(material: Material): boolean {
+    return this.#palette.includes(material) || this.#layers.includes(material);
+  }
+
   /** A byte for each block again. */
   unpacked(): Uint8Array {
     const blocks = new Uint8Array(CHUNK_VOLUME);

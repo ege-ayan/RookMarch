@@ -3,6 +3,27 @@ import type { VoxelWorld } from "#/world/voxel-world.ts";
 
 import { scatter } from "../terrain.ts";
 import { Front, Plot } from "./plot.ts";
+import {
+  buildBarricade,
+  buildBench,
+  buildBoat,
+  buildBus,
+  buildCar,
+  buildColumn,
+  buildFallenPlane,
+  buildFieldGun,
+  buildHaystack,
+  buildStatue,
+  dropBeams,
+  raiseCross,
+  raiseGraves,
+  setHedgehog,
+  setTeeth,
+  stackBales,
+  stackShells,
+  standReel,
+  stretchWire,
+} from "./war-props.ts";
 
 /** Small things that stand about. All give cover: two blocks to crouch behind, four or more to stand behind. */
 export const Prop = {
@@ -32,6 +53,25 @@ export const Prop = {
   sledge: 23,
   locomotive: 24,
   boulder: 25,
+  hedgehog: 26,
+  teeth: 27,
+  wire: 28,
+  barricade: 29,
+  car: 30,
+  bus: 31,
+  column: 32,
+  bench: 33,
+  fieldGun: 34,
+  fallenPlane: 35,
+  haystack: 36,
+  boat: 37,
+  reel: 38,
+  shells: 39,
+  beams: 40,
+  graves: 41,
+  cross: 42,
+  statue: 43,
+  bales: 44,
 } as const;
 export type Prop = (typeof Prop)[keyof typeof Prop];
 
@@ -98,6 +138,25 @@ const PROPS: Readonly<Record<Prop, { size: Size; build: (plot: Plot) => void }>>
   [Prop.sledge]: { size: [8, 4], build: buildSledge },
   [Prop.locomotive]: { size: [34, 6], build: buildLocomotive },
   [Prop.boulder]: { size: [6, 5], build: buildBoulder },
+  [Prop.hedgehog]: { size: [3, 3], build: setHedgehog },
+  [Prop.teeth]: { size: [14, 4], build: setTeeth },
+  [Prop.wire]: { size: [12, 2], build: stretchWire },
+  [Prop.barricade]: { size: [12, 4], build: buildBarricade },
+  [Prop.car]: { size: [8, 4], build: buildCar },
+  [Prop.bus]: { size: [18, 5], build: buildBus },
+  [Prop.column]: { size: [3, 3], build: buildColumn },
+  [Prop.bench]: { size: [5, 2], build: buildBench },
+  [Prop.fieldGun]: { size: [12, 6], build: buildFieldGun },
+  [Prop.fallenPlane]: { size: [18, 20], build: buildFallenPlane },
+  [Prop.haystack]: { size: [8, 8], build: buildHaystack },
+  [Prop.boat]: { size: [11, 5], build: buildBoat },
+  [Prop.reel]: { size: [5, 4], build: standReel },
+  [Prop.shells]: { size: [7, 2], build: stackShells },
+  [Prop.beams]: { size: [10, 6], build: dropBeams },
+  [Prop.graves]: { size: [18, 12], build: raiseGraves },
+  [Prop.cross]: { size: [3, 1], build: raiseCross },
+  [Prop.statue]: { size: [6, 6], build: buildStatue },
+  [Prop.bales]: { size: [8, 4], build: stackBales },
 };
 
 /** `x` and `z` are its middle, in blocks. */
@@ -312,4 +371,10 @@ function buildBoulder(plot: Plot): void {
   plot.fill([0, -1, 0], [6, 2, 5], Material.stone);
   plot.fill([1, 0, 1], [6, 4, 5], Material.stone);
   plot.fill([2, 4, 1], [5, 5, 4], Material.stone);
+}
+
+/** How far from its middle a prop reaches at most, in metres. */
+export function reachOf(prop: Prop): number {
+  const [width, depth] = PROPS[prop].size;
+  return Math.max(width, depth) * 0.25;
 }

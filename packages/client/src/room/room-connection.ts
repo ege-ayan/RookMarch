@@ -1,6 +1,7 @@
 import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
+import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
@@ -83,7 +84,7 @@ export type RoomEvents = {
   /** The match is over, and the next one will be on this map. */
   nextMapKnown: (map: MapId) => void;
   /** The next match begins in a world that is whole again. */
-  restarted: (map: MapId) => void;
+  restarted: (map: MapId, hour: Hour) => void;
   /** The time a packet takes to the server and back, in milliseconds. */
   latencyMeasured: (roundTrip: number) => void;
   /** The other side ended the connection, or it broke. Not called after `leave`. */
@@ -284,7 +285,7 @@ export class RoomConnection {
         this.#events.nextMapKnown(message.map);
         break;
       case ServerMessageType.restart:
-        this.#events.restarted(message.map);
+        this.#events.restarted(message.map, message.hour);
         break;
       case ServerMessageType.pong:
         this.#events.latencyMeasured(Math.max(0, Math.round(performance.now() - message.sentAt)));

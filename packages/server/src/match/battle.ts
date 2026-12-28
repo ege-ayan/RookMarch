@@ -4,6 +4,7 @@ import type { Outfit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, heldWeapon, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -111,6 +112,7 @@ type Shot = { fighter: Fighter; bullets: readonly Bullet[]; seenTick: number };
 export class Battle {
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire = false;
+  hour: Hour = Hour.day;
   #foes: Foes | null = null;
   readonly #events: BattleEvents;
   readonly #nextStage: (last: Stage) => Stage;

@@ -57,11 +57,13 @@ export type MapSide = { team: Team; spawns: readonly SpawnArea[] };
 
 export const MapId = {
   crossroads: 0,
-  sainteAurore: 1,
-  redFoundry: 2,
-  kasrElWadi: 3,
-  eisbruck: 4,
-  vauclairMill: 5,
+  stalingrad: 1,
+  elGuettar: 2,
+  berlin: 3,
+  mortain: 4,
+  prokhorovka: 5,
+  trieste: 6,
+  vauclairMill: 7,
 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 

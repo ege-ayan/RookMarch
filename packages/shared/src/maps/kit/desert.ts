@@ -71,24 +71,6 @@ function hangAwning(plot: Plot): void {
   }
 }
 
-/** Planks over an alley, from the roof of a house of so many storeys to the next. In blocks, without the houses. */
-export function layPlanks(
-  world: VoxelWorld,
-  from: readonly [number, number],
-  to: readonly [number, number],
-  storeys: number,
-): void {
-  const roof = world.groundAt(...from) + storeys * STOREY;
-  // The parapets of both are open there.
-  const isAlongX = to[0] - from[0] > to[1] - from[1];
-  const [overX, overZ] = isAlongX ? [1, 0] : [0, 1];
-  world.fill(
-    { from: [from[0] - overX, roof, from[1] - overZ], to: [to[0] + overX, roof + PARAPET, to[1] + overZ] },
-    Material.air,
-  );
-  world.fill({ from: [from[0], roof - 1, from[1]], to: [to[0], roof, to[1]] }, Material.wood);
-}
-
 const TOWER = { size: 14, height: 32, lookout: 7, coreHeight: 10 } as const;
 
 /** A square tower with a door to the south, stairs inside and a ladder outside in the north. `x` and `z` are its corner. */

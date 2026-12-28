@@ -1,10 +1,9 @@
 import { Material } from "#/world/material.ts";
 import type { VoxelWorld } from "#/world/voxel-world.ts";
 
-import { bite, layFoundation, STOREY } from "./house.ts";
+import { layFoundation } from "./house.ts";
 import { disc } from "./landmarks.ts";
 import type { Plot } from "./plot.ts";
-import { heapRubble } from "./props.ts";
 
 /** A chimney of brick on a foot of core. `x` and `z` are its middle, in blocks. */
 export function buildChimney(world: VoxelWorld, x: number, z: number, height: number): void {
@@ -111,92 +110,4 @@ export function buildSignalBox(plot: Plot): void {
   plot.fill([5, floor, depth - 1], [8, floor + 5, depth], Material.air);
   plot.column(6, depth - 1, [0, floor], Material.wood);
   plot.ladder(6, depth, [0, -1], [0, floor]);
-}
-
-export type FlatsLook = {
-  storeys: 3 | 4;
-  walls: Material;
-  /** Nothing is left of its front above the ground floor. */
-  isTornOpen: boolean;
-};
-
-const ROOM = 18;
-/** Both flights of stairs begin so far from the front. */
-const FLIGHTS = [3, 15] as const;
-
-/** A block of flats, after a year of war: rooms beside each other, stairs at the right end, a ladder behind the left one. */
-export function buildFlats(plot: Plot, { storeys, walls, isTornOpen }: FlatsLook): void {
-  const { width, depth, seed } = plot;
-  const top = storeys * STOREY;
-  layFoundation(plot, Material.concrete);
-  plot.fill([0, 0, 0], [width, top + 3, depth], Material.air);
-  plot.fill([0, 0, 0], [width, top, depth], walls);
-  plot.fill([1, 0, 1], [width - 1, top, depth - 1], Material.air);
-  for (let floor = 0; floor < top; floor += STOREY) {
-    cutRooms(plot, floor, walls);
-  }
-  for (let level = STOREY; level <= top; level += STOREY) {
-    plot.fill([1, level - 1, 1], [width - 1, level, depth - 1], level === top ? Material.concrete : Material.wood);
-  }
-  for (let storey = 0; storey < storeys - 1; storey += 1) {
-    climb(plot, storey * STOREY, FLIGHTS[storey % 2 === 0 ? 0 : 1]);
-  }
-  hangLadder(plot, top - STOREY);
-  if (isTornOpen) {
-    tearFront(plot, top);
-  }
-  // Shells have opened its roof and one of its upper corners.
-  bite(plot, [seed % 2 === 0 ? 8 : 24, top, depth - 6], 8);
-  bite(plot, [2, top - 2, 3], 7);
-  heapRubble(plot, [6, -3], 4);
-}
-
-/** Windows in both long walls, rooms with a passage from one to the next, and doors on the ground. */
-function cutRooms(plot: Plot, floor: number, walls: Material): void {
-  const { width, depth } = plot;
-  for (let along = 4; along < width - 5; along += 6) {
-    for (const back of [0, depth - 1]) {
-      plot.fill([along, floor + 2, back], [along + 3, floor + 5, back + 1], Material.air);
-    }
-  }
-  for (let along = ROOM; along < width - 8; along += ROOM) {
-    plot.fill([along, floor, 1], [along + 1, floor + STOREY - 1, depth - 1], walls);
-    const door = floor % (STOREY * 2) === 0 ? 5 : depth - 9;
-    plot.fill([along, floor, door], [along + 1, floor + 5, door + 4], Material.air);
-  }
-  if (floor === 0) {
-    for (let along = 9; along < width - 5; along += ROOM) {
-      plot.fill([along, 0, 0], [along + 4, 5, 1], Material.air);
-      plot.fill([along, 0, depth - 1], [along + 4, 5, depth], Material.air);
-    }
-  }
-}
-
-function climb(plot: Plot, floor: number, start: number): void {
-  const [from, to] = [plot.width - 4, plot.width - 1];
-  plot.fill([from, floor + STOREY - 1, start - 1], [to, floor + STOREY, start + STOREY], Material.air);
-  for (let step = 0; step < STOREY; step += 1) {
-    plot.fill([from, floor, start + step], [to, floor + step + 1, start + step + 1], Material.concrete);
-  }
-}
-
-/** On the back wall, past every floor up to the last. */
-function hangLadder(plot: Plot, top: number): void {
-  const { depth } = plot;
-  plot.column(2, depth - 1, [0, top], Material.brick);
-  plot.fill([1, top, depth - 1], [4, top + 5, depth], Material.air);
-  plot.ladder(2, depth, [0, -1], [0, top]);
-}
-
-/** The rooms lie open like those of a doll's house, with ragged floors. */
-function tearFront(plot: Plot, top: number): void {
-  for (let along = 1; along < plot.width - 5; along += 1) {
-    for (let level = STOREY; level < top; level += STOREY) {
-      const ragged = 1 + ((((along + plot.seed) >> 2) * 7 + level) % 3);
-      plot.fill([along, level, 0], [along + 1, level + STOREY, 1], Material.air);
-      plot.fill([along, level + STOREY - 1, 0], [along + 1, level + STOREY, ragged], Material.air);
-    }
-  }
-  heapRubble(plot, [20, -3], 5);
-  heapRubble(plot, [44, -4], 5);
 }

@@ -136,22 +136,3 @@ export function growBareTree(world: VoxelWorld, x: number, z: number): void {
     }
   }
 }
-
-/** The great fir of a market, hung with lamps. */
-export function growFestiveFir(world: VoxelWorld, x: number, z: number): void {
-  const ground = world.groundAt(x, z);
-  world.fill({ from: [x - 3, ground, z - 3], to: [x + 5, ground + 1, z + 5] }, Material.stone);
-  world.fill({ from: [x, ground, z], to: [x + 2, ground + 6, z + 2] }, Material.wood);
-  for (let up = 0; up < 20; up += 1) {
-    const reach = Math.max(0, Math.round((20 - up) * 0.36) - (up % 4 === 3 ? 0 : 1) + (up % 4 === 0 ? 1 : 0));
-    layBranches(world, [x, ground + 5 + up, z], Math.min(7, reach));
-  }
-  for (let lamp = 0; lamp < 34; lamp += 1) {
-    const up = 5 + Math.floor(lamp * 0.55);
-    const reach = Math.min(7, Math.max(1, Math.round((25 - up) * 0.36)));
-    const [east, south] = [Math.cos(lamp * 2.4) * reach, Math.sin(lamp * 2.4) * reach].map(Math.round);
-    const from = [x + (east ?? 0), ground + up, z + (south ?? 0)] as const;
-    world.fill({ from, to: [from[0] + 1, from[1] + 1, from[2] + 1] }, Material.lamp);
-  }
-  world.fill({ from: [x, ground + 25, z], to: [x + 2, ground + 27, z + 2] }, Material.lamp);
-}

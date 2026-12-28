@@ -1,4 +1,5 @@
 import type { MapId } from "@rookmarch/shared/maps/game-map";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { Difficulty, type RoomSettings } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
@@ -24,8 +25,14 @@ export const MODE_NAMES: Readonly<Record<Mode, string>> = {
   [Mode.zones]: "Zone capture",
 };
 
-/** Battles move on to another map unless the host has picked one. Nights stay where they are. */
-export function placeOf({ mode, map }: RoomSettings, firstMap: MapId): string {
-  const { name } = mapOf(firstMap);
-  return map === null && mode !== Mode.night ? `${name}, then the others` : name;
+export const HOUR_NAMES: Readonly<Record<Hour, string>> = { [Hour.day]: "Day", [Hour.night]: "Night" };
+
+/** Battles move on to another map unless the host has picked one. The dead stay where they are. */
+export function placeOf({ mode, map }: RoomSettings, first: { map: MapId; hour: Hour }): string {
+  const { name } = mapOf(first.map);
+  if (mode === Mode.night) {
+    return name;
+  }
+  const place = first.hour === Hour.night ? `${name} by night` : name;
+  return map === null ? `${place}, then the others` : place;
 }

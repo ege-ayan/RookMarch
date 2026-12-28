@@ -37,6 +37,14 @@ const RESISTANCE: Readonly<Record<Material, number>> = {
   [Material.snow]: 2,
   [Material.ice]: 3.5,
   [Material.water]: 5,
+  [Material.asphalt]: 5,
+  [Material.whitewash]: 2.5,
+  [Material.ochre]: 2.5,
+  [Material.needles]: 0.5,
+  [Material.birch]: 1,
+  [Material.wheat]: 0.5,
+  [Material.copper]: 2.5,
+  [Material.ash]: 2.5,
 };
 
 /** How much of a blast a material takes until it breaks. */
@@ -49,9 +57,9 @@ const LEAST_RESISTANCE = RESISTANCE[Material.foliage];
 /** A blast loses a power of 1 over this many blocks. */
 const BLOCKS_PER_POWER = 2;
 
-/** Distances are whole numbers of these, as rounding could differ between computers. */
 /** More than any two places of one hole are apart. */
 const RAGGED_ROW = 1024;
+/** Distances are whole numbers of these, as rounding could differ between computers. */
 const STEPS_PER_BLOCK = 16;
 
 /**

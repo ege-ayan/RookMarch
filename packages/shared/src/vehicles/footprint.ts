@@ -1,7 +1,7 @@
 import { resistanceOf } from "../destruction/shatter.ts";
 import { alongHull, HULL, type Hull } from "../movement/hulls.ts";
 import { BLOCK_METRES } from "../world/dimensions.ts";
-import { Material } from "../world/material.ts";
+import { LOOSE, Material } from "../world/material.ts";
 import type { Block, VoxelWorld } from "../world/voxel-world.ts";
 import type { TankState } from "./tank.ts";
 
@@ -157,7 +157,7 @@ function isCrushable(world: VoxelWorld, { place: [x, y, z], material }: Block): 
 /** Whether a block holds or stops a tank. It drives through hedges and branches. */
 function isFirm(world: VoxelWorld, x: number, y: number, z: number): boolean {
   const material = world.materialAt(x, y, z);
-  return material !== Material.air && material !== Material.foliage;
+  return !(material === Material.air || LOOSE.has(material));
 }
 
 /** The height of the ground, smoothed so that a step of one block becomes a ramp. */

@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { RoomAvailability, type RoomStatistics } from "@rookmarch/shared/lobby";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { type BotPlan, Difficulty, SIDES } from "@rookmarch/shared/room-plan";
 import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { z } from "zod";
@@ -190,7 +191,7 @@ export class RoomObject extends DurableObject<Env> {
 function roomFor({ mode, hasHost }: RoomRecord): Room {
   return new Room({
     hasHost,
-    settings: { mode, map: null, hasFriendlyFire: false, isOpen: false },
+    settings: { mode, map: null, hour: hasHost ? Hour.day : null, hasFriendlyFire: false, isOpen: false },
     bots: hasHost ? [] : REGULARS,
     arenaOf,
     random: Math.random,

@@ -58,7 +58,7 @@ export class NightScene {
       return { place: [x + aheadX, y + 1.9, z + aheadZ], metres: STORE_LIGHT_METRES, color: STORE_LIGHTS[kind] };
     });
     this.#bodies = new DeadBodies(world);
-    this.#lamps = night === null ? null : new Lamps(world, night);
+    this.#lamps = night === null ? null : new Lamps(world, night.area);
   }
 
   /** Goes on by a frame. Returns what flies about because of it. */

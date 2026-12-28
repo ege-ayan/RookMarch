@@ -1,5 +1,6 @@
 import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { NightState } from "@rookmarch/shared/night/night-state";
 import { type ClientMessage, ClientMessageType } from "@rookmarch/shared/protocol/client-message";
@@ -88,6 +89,7 @@ export type MatchSetup = {
   mode: Mode;
   /** Matches take place on these in turns. */
   maps: readonly MapId[];
+  hours: readonly Hour[];
   arenaOf: (map: MapId) => Arena;
   /** The bots at first. */
   bots: readonly BotPlan[];
@@ -162,13 +164,14 @@ export class Match {
       restarted: () => {
         this.#squad?.restart(this.#arena);
         this.#night?.restart();
-        this.#sendTo(() => true, encodeRestart(this.#battle.stage.map.id));
+        this.#sendTo(() => true, encodeRestart(this.#battle.stage.map.id, this.#battle.hour));
         this.#sendRoster();
         this.#sendStandings();
       },
     };
     this.#battle = new Battle(this.#open(), events, (last) => this.#nextStage(last));
     this.#battle.hasFriendlyFire = setup.hasFriendlyFire;
+    this.#battle.hour = this.#hour;
     if (setup.mode === Mode.zones) {
       this.#battle.contestZones();
     }
@@ -211,8 +214,15 @@ export class Match {
     return map;
   }
 
+  /** The time of day of this match. */
+  get #hour(): Hour {
+    const { hours } = this.#setup;
+    return hours[this.#round % hours.length] ?? Hour.day;
+  }
+
   #nextStage(last: Stage): Stage {
     this.#round += 1;
+    this.#battle.hour = this.#hour;
     const map = this.#mapIn(0);
     if (map === last.map.id) {
       last.world.repair();
@@ -294,6 +304,7 @@ export class Match {
       encodeWelcome({
         mode: this.#setup.mode,
         map: this.#battle.stage.map.id,
+        hour: this.#battle.hour,
         playerId: fighter.id,
         tick: this.#battle.tick,
         outfit,

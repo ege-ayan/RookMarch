@@ -2,6 +2,7 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
   encodeArrival,
@@ -60,7 +61,7 @@ function openRoom(world = levelGround()): Room {
   const arena = new Arena({ map, world });
   return new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: map.id, hasFriendlyFire: false, isOpen: false },
+    settings: { mode: Mode.battle, map: map.id, hour: Hour.day, hasFriendlyFire: false, isOpen: false },
     bots: [],
     arenaOf: () => arena,
     random: Math.random,

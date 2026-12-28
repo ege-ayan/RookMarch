@@ -18,7 +18,7 @@ export type HouseLook = {
 
 /** From one floor to the next, the floor itself included, in blocks. */
 export const STOREY = 6;
-const DOOR = { width: 3, height: 5 } as const;
+const DOOR = { width: 4, height: 5 } as const;
 const STAIRS = { width: 3, start: 3 } as const;
 const WINDOW = { width: 2, height: 3, sill: 2, every: 5 } as const;
 /** Houses at least this wide have two rooms. */

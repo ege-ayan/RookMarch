@@ -106,7 +106,7 @@ export class Attention {
       scene.people
         .filter((person) => person.team !== team)
         .map((person) => ({ person, metres: metresBetween(eyes, person.feet) }))
-        .filter(({ person, metres }) => metres < this.#sight && isNoticed(person, metres))
+        .filter(({ person, metres }) => metres < this.#sight * scene.clarity && isNoticed(person, metres))
         .toSorted((one, other) => one.metres - other.metres)
         // The walls are looked at last, as that costs the most.
         .find(({ person }) => isInSight(scene, eyes, chestOf(person)))?.person ?? null
@@ -118,7 +118,7 @@ export class Attention {
       scene.vehicles.tanks
         .filter((tank) => tank.team !== team && tank.health > 0)
         .filter(({ driverId, gunnerId }) => driverId !== null || gunnerId !== null)
-        .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT)
+        .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT * scene.clarity)
         .find((tank) => isInSight(scene, eyes, middleOf(tank))) ?? null
     );
   }

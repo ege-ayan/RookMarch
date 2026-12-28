@@ -2,6 +2,7 @@ import { Kit } from "@rookmarch/shared/combat/kits";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { MapId } from "@rookmarch/shared/maps/game-map";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 import { encodeCommands, encodeHello, encodeLoadout, encodeOrder } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
@@ -23,7 +24,7 @@ import type { Connection } from "#/match/match.ts";
 import { Room } from "#/match/room.ts";
 
 const arena = new Arena(buildStage(CROSSROADS));
-const settings = { mode: Mode.battle, map: MapId.crossroads, hasFriendlyFire: false, isOpen: false };
+const settings = { mode: Mode.battle, map: MapId.crossroads, hour: Hour.day, hasFriendlyFire: false, isOpen: false };
 const ace: BotPlan = { side: Side.east, kit: Kit.sniper, difficulty: Difficulty.ace };
 
 /** Somebody in the room, who keeps the last word about it. */
@@ -136,17 +137,17 @@ describe("a room with a host", () => {
   it("keeps both of two changes that were made at once", () => {
     host.addBot(ace);
     host.order({ order: OrderType.settle, settings: { mode: Mode.zones } });
-    host.order({ order: OrderType.settle, settings: { map: MapId.redFoundry } });
+    host.order({ order: OrderType.settle, settings: { map: MapId.berlin } });
     host.order({ order: OrderType.changeBot, id: 1, bot: { kit: null } });
     host.order({ order: OrderType.changeBot, id: 1, bot: { difficulty: Difficulty.recruit } });
-    expect(host.plan.settings).toEqual({ ...settings, mode: Mode.zones, map: MapId.redFoundry });
+    expect(host.plan.settings).toEqual({ ...settings, mode: Mode.zones, map: MapId.berlin });
     expect(host.plan.members[1]).toMatchObject({ side: ace.side, kit: null, difficulty: Difficulty.recruit });
   });
 
   it("forgets the map of a battle for a night", () => {
     host.order({ order: OrderType.settle, settings: { mode: Mode.night } });
     expect(host.plan.settings.map).toBeNull();
-    host.order({ order: OrderType.settle, settings: { map: MapId.redFoundry } });
+    host.order({ order: OrderType.settle, settings: { map: MapId.berlin } });
     expect(host.plan.settings.map).toBeNull();
   });
 

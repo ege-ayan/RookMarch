@@ -4,6 +4,7 @@ import { env, exports } from "cloudflare:workers";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { RoomAvailability, roomAvailabilityAnswer, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
 import { MapId } from "@rookmarch/shared/maps/game-map";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { encodeHello, encodeOrder, encodePing } from "@rookmarch/shared/protocol/client-message";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import {
@@ -110,12 +111,16 @@ describe("finding a room", () => {
     const busy = await openRoom();
     const host = await TestPlayer.join(busy, "Ege");
     await TestPlayer.join(busy, "Ada");
-    const settings = { mode: Mode.battle, map: MapId.crossroads, hasFriendlyFire: false, isOpen: true };
+    const settings = { mode: Mode.battle, map: MapId.crossroads, hour: Hour.day, hasFriendlyFire: false, isOpen: true };
     host.order({ order: OrderType.settle, settings });
     host.order({ order: OrderType.start });
-    await vi.waitFor(async () => {
-      expect(await quickPlay()).toBe(busy);
-    });
+    // Nothing is answered while the first room of a map builds it.
+    await vi.waitFor(
+      async () => {
+        expect(await quickPlay()).toBe(busy);
+      },
+      { timeout: 15_000 },
+    );
   });
 
   it("never sends quick play to a room that its host has not opened", async () => {

@@ -1,6 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
-import { Material } from "@rookmarch/shared/world/material";
+import { LOOSE, Material } from "@rookmarch/shared/world/material";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Ground } from "./ground.ts";
@@ -176,6 +176,6 @@ export class DriveGrid implements Ground {
 
   #isLoose(x: number, y: number, z: number): boolean {
     const material = this.#world.materialAt(x, y, z);
-    return material === Material.air || material === Material.foliage;
+    return material === Material.air || LOOSE.has(material);
   }
 }

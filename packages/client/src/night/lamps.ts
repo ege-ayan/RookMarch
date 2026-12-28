@@ -1,53 +1,65 @@
-import type { NightPlan } from "@rookmarch/shared/maps/game-map";
+import type { Area } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { BLOCK_METRES, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { BlockPlace, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
 
-import type { Light } from "../scene/night/night-light.ts";
+import { type Light, MOST_LIGHTS } from "../scene/night/night-light.ts";
 
 const LAMPLIGHT = new Color("#ffc46a");
 const REACH_METRES = 10;
 /** Those further away are hidden by the haze. */
 const SEEN_METRES = 75;
+/** The last share of the way to the furthest light that is shown, over which lights fade, so that none goes out at once. */
+const FADING = 0.25;
 
 /** All lamps of a map that still burn. What breaks one puts it out for good. */
 export class Lamps {
   readonly #world: VoxelWorld;
-  readonly #blocks: readonly Position[];
+  readonly #blocks: readonly BlockPlace[];
 
-  constructor(world: VoxelWorld, { area }: NightPlan) {
+  /** `area` is where it is night, null for all of the map. */
+  constructor(world: VoxelWorld, area: Area | null) {
     this.#world = world;
-    const [fromX, fromZ] = [area.x / BLOCK_METRES, area.z / BLOCK_METRES];
-    const blocks: Position[] = [];
-    for (let x = fromX; x < fromX + area.width / BLOCK_METRES; x += 1) {
-      for (let z = fromZ; z < fromZ + area.depth / BLOCK_METRES; z += 1) {
-        for (let y = 0; y < WORLD_BLOCKS.y; y += 1) {
-          if (world.materialAt(x, y, z) === Material.lamp) {
-            blocks.push([x, y, z]);
-          }
-        }
-      }
-    }
-    this.#blocks = blocks;
+    this.#blocks = world
+      .placesOf(Material.lamp)
+      .filter(([x, , z]) => area === null || isWithin(area, x * BLOCK_METRES, z * BLOCK_METRES))
+      // Several blocks beside each other are one lamp.
+      .filter(([x, y, z]) => !(this.#burns([x - 1, y, z]) || this.#burns([x, y - 1, z]) || this.#burns([x, y, z - 1])));
+  }
+
+  #burns([x, y, z]: BlockPlace): boolean {
+    return this.#world.materialAt(x, y, z) === Material.lamp;
   }
 
   /** The light of those that matter to someone's eyes and of `others`, the nearest first. */
   lights(eyes: Position, others: readonly Light[]): Light[] {
-    const burning = this.#blocks
-      .filter(([x, y, z]) => this.#world.materialAt(x, y, z) === Material.lamp)
-      .map(([x, y, z]): Light => {
-        const place: Position = [(x + 0.5) * BLOCK_METRES, (y + 0.5) * BLOCK_METRES, (z + 0.5) * BLOCK_METRES];
-        return { place, metres: REACH_METRES, color: LAMPLIGHT };
-      });
-    return [...burning, ...others]
-      .map((light) => {
-        const [x, y, z] = light.place;
-        return { light, metres: Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) };
-      })
-      .filter(({ metres }) => metres < SEEN_METRES)
-      .toSorted((one, other) => one.metres - other.metres)
-      .map(({ light }) => light);
+    const near: { light: Light; metres: number }[] = others.map((light) => ({
+      light,
+      metres: apart(eyes, light.place),
+    }));
+    for (const block of this.#blocks) {
+      const [x, y, z] = block;
+      const place: Position = [(x + 0.5) * BLOCK_METRES, (y + 0.5) * BLOCK_METRES, (z + 0.5) * BLOCK_METRES];
+      const metres = apart(eyes, place);
+      if (metres < SEEN_METRES && this.#burns(block)) {
+        near.push({ light: { place, metres: REACH_METRES, color: LAMPLIGHT }, metres });
+      }
+    }
+    const shown = near.filter(({ metres }) => metres < SEEN_METRES).toSorted((one, other) => one.metres - other.metres);
+    const end = Math.min(SEEN_METRES, shown[MOST_LIGHTS]?.metres ?? SEEN_METRES);
+    return shown.slice(0, MOST_LIGHTS).map(({ light, metres }) => {
+      const strength = Math.min(1, (end - metres) / (end * FADING));
+      return { ...light, color: light.color.clone().multiplyScalar(strength) };
+    });
   }
+}
+
+function isWithin({ x, z, width, depth }: Area, placeX: number, placeZ: number): boolean {
+  return placeX >= x && placeX < x + width && placeZ >= z && placeZ < z + depth;
+}
+
+function apart(eyes: Position, [x, y, z]: Position): number {
+  return Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]);
 }

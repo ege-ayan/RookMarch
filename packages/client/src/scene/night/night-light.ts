@@ -4,6 +4,8 @@ import { Color, type IUniform, type Matrix4, Vector3, Vector4 } from "three";
 /** So many lights are drawn at once at most. More would cost too much for every pixel. */
 export const MOST_LIGHTS = 14;
 
+const NO_LIGHT = new Color(0, 0, 0);
+
 /** Something that lights up what is around it. `metres` is how far it reaches. */
 export type Light = { place: Position; metres: number; color: Color };
 
@@ -12,6 +14,7 @@ export class NightLight {
   readonly uniforms: Readonly<Record<string, IUniform>>;
   readonly #night: IUniform<number> = { value: 0 };
   readonly #torch: IUniform<number> = { value: 0 };
+  readonly #moonlight = new Color(0, 0, 0);
   readonly #lights = Array.from({ length: MOST_LIGHTS }, () => new Vector4());
   readonly #colors = Array.from({ length: MOST_LIGHTS }, () => new Color(0, 0, 0));
 
@@ -19,13 +22,16 @@ export class NightLight {
     this.uniforms = {
       night: this.#night,
       torch: this.#torch,
+      moonlight: { value: this.#moonlight },
       lights: { value: this.#lights },
       lightColors: { value: this.#colors },
     };
   }
 
-  set isNight(isNight: boolean) {
-    this.#night.value = isNight ? 1 : 0;
+  /** The light of the moon, or null by day. */
+  set moonlight(color: Color | null) {
+    this.#night.value = color === null ? 0 : 1;
+    this.#moonlight.copy(color ?? NO_LIGHT);
   }
 
   /** From 0 to 1. */

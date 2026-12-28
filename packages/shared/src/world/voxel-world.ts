@@ -22,6 +22,11 @@ export type Block = { place: BlockPlace; material: Material };
 /** So many blocks of a chunk in a row are of a material that they were not built of, after others that are. */
 export type Change = { skipped: number; length: number; material: Material };
 
+// Looked up once, as blocks are asked for more often than anything else.
+const { x: WIDTH, y: HEIGHT, z: DEPTH } = WORLD_BLOCKS;
+const { x: CHUNKS_WIDE, z: CHUNKS_DEEP } = WORLD_CHUNKS;
+const { air: AIR, core: CORE } = Material;
+
 const MATERIALS: readonly Material[] = Object.values(Material);
 
 /** How many blocks of ground lie at a place before anything was dug or built, also beyond the world. */
@@ -128,16 +133,16 @@ export class VoxelWorld {
 
   /** Above the world is air; beneath and around it is core of any height, which nobody passes. */
   materialAt(x: number, y: number, z: number): Material {
-    if (x < 0 || y < 0 || z < 0 || x >= WORLD_BLOCKS.x || z >= WORLD_BLOCKS.z) {
-      return Material.core;
+    if (x < 0 || y < 0 || z < 0 || x >= WIDTH || z >= DEPTH) {
+      return CORE;
     }
-    if (y >= WORLD_BLOCKS.y) {
-      return Material.air;
+    if (y >= HEIGHT) {
+      return AIR;
     }
     // Asked more often than anything else, so without an array for the place of the chunk.
-    const chunk = this.#chunks[(x >> 5) + ((z >> 5) + (y >> 5) * WORLD_CHUNKS.z) * WORLD_CHUNKS.x];
+    const chunk = this.#chunks[(x >> 5) + ((z >> 5) + (y >> 5) * CHUNKS_DEEP) * CHUNKS_WIDE];
     if (chunk === undefined || typeof chunk === "number") {
-      return chunk ?? Material.core;
+      return chunk ?? CORE;
     }
     return blockIn(chunk, blockIndex(x & 31, y & 31, z & 31));
   }
@@ -166,6 +171,26 @@ export class VoxelWorld {
   uniformMaterial(chunkX: number, chunkY: number, chunkZ: number): Material | null {
     const chunk = this.#chunks[chunkNumber([chunkX, chunkY, chunkZ])];
     return typeof chunk === "number" ? chunk : null;
+  }
+
+  /** Where all blocks of a material are, one that few chunks have. */
+  placesOf(material: Material): BlockPlace[] {
+    const places: BlockPlace[] = [];
+    for (const [number, chunk] of this.#chunks.entries()) {
+      if (chunk instanceof PackedChunk ? chunk.mayHave(material) : chunk === material || chunk instanceof Uint8Array) {
+        const [chunkX, chunkY, chunkZ] = chunkPlaceOf(number);
+        for (let index = 0; index < CHUNK_VOLUME; index += 1) {
+          if (blockIn(chunk, index) === material) {
+            places.push([
+              (chunkX << 5) + (index & 31),
+              (chunkY << 5) + (index >> 10),
+              (chunkZ << 5) + ((index >> 5) & 31),
+            ]);
+          }
+        }
+      }
+    }
+    return places;
   }
 
   /** Fills a box with one material. What lies outside the world is left out. */

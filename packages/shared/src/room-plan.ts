@@ -1,5 +1,6 @@
 import type { Kit } from "./combat/kits.ts";
 import type { MapId } from "./maps/game-map.ts";
+import type { Hour } from "./maps/hour.ts";
 import type { Mode } from "./rules.ts";
 
 /** The end of the map that a team starts from. Which country that is depends on the map. */
@@ -19,6 +20,8 @@ export type RoomSettings = {
   mode: Mode;
   /** Null for the large maps in turns. */
   map: MapId | null;
+  /** Null for days and nights in turns. */
+  hour: Hour | null;
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire: boolean;
   /** Whether quick play may send anyone here during a match. */
@@ -43,5 +46,6 @@ export type RoomPlan = {
   settings: RoomSettings;
   /** Where the first match takes place, which tells the countries of both sides. */
   firstMap: MapId;
+  firstHour: Hour;
   members: readonly RoomMember[];
 };

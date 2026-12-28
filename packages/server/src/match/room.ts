@@ -20,7 +20,7 @@ import type { Random } from "../bots/aim.ts";
 import type { Arena } from "./arena.ts";
 import { isDecentName } from "./decent-name.ts";
 import { type Connection, Match, type MatchMessage } from "./match.ts";
-import { changedSettings, mapsFor, type Rotation } from "./rotation.ts";
+import { changedSettings, type Hours, hoursFor, mapsFor, type Rotation } from "./rotation.ts";
 
 type Person = {
   id: number;
@@ -49,6 +49,7 @@ export class Room {
   #settings: RoomSettings;
   /** Matches take place on these in turns. */
   #maps: Rotation;
+  #hours: Hours;
   /** In the order in which they came. */
   readonly #people = new Map<Connection, Person>();
   readonly #bots = new Map<number, BotPlan>();
@@ -59,6 +60,7 @@ export class Room {
     this.#setup = setup;
     this.#settings = setup.settings;
     this.#maps = mapsFor(setup.settings, setup.random);
+    this.#hours = hoursFor(setup.settings, setup.random);
     for (const bot of setup.bots) {
       this.#bots.set(this.#freeId(), bot);
     }
@@ -241,7 +243,7 @@ export class Room {
 
   /** The rules stay as they are during a match. */
   #settle(change: Partial<RoomSettings>): void {
-    const { mode, map } = this.#settings;
+    const { mode, map, hour } = this.#settings;
     const settings = changedSettings(this.#settings, change);
     if (this.#match !== null || this.#people.size > ROOM_FOR[settings.mode]) {
       return;
@@ -249,6 +251,9 @@ export class Room {
     this.#settings = settings;
     if (settings.mode !== mode || settings.map !== map) {
       this.#maps = mapsFor(settings, this.#setup.random);
+    }
+    if (settings.mode !== mode || settings.hour !== hour) {
+      this.#hours = hoursFor(settings, this.#setup.random);
     }
   }
 
@@ -287,7 +292,8 @@ export class Room {
   #newMatch(): Match {
     const { arenaOf, random } = this.#setup;
     const { mode, hasFriendlyFire } = this.#settings;
-    return new Match({ mode, maps: this.#maps, arenaOf, bots: this.#botPlans, hasFriendlyFire, random });
+    const [maps, hours] = [this.#maps, this.#hours];
+    return new Match({ mode, maps, hours, arenaOf, bots: this.#botPlans, hasFriendlyFire, random });
   }
 
   #move(connection: Connection, person: Person, side: Side): void {
@@ -375,6 +381,7 @@ export class Room {
       isPlaying: this.#match !== null,
       settings: this.#settings,
       firstMap: this.#maps[0],
+      firstHour: this.#hours[0],
       members,
     };
   }

@@ -43,6 +43,14 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.snow]: "#eef3f7",
   [Material.ice]: "#a9cbda",
   [Material.water]: "#8fb0b4",
+  [Material.asphalt]: "#6a6a68",
+  [Material.whitewash]: "#ded8c6",
+  [Material.ochre]: "#c0955a",
+  [Material.needles]: "#36503a",
+  [Material.birch]: "#cfcbbf",
+  [Material.wheat]: "#bc9c50",
+  [Material.copper]: "#6f9a84",
+  [Material.ash]: "#8a8478",
 };
 
 /** What flies up where a bullet strikes. */

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { Hour } from "#/maps/hour.ts";
+
 import { Weapon } from "../src/combat/arsenal.ts";
 import { Kit } from "../src/combat/kits.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
@@ -105,14 +107,15 @@ const roster = [
   { id: 23, name: "🎖️ Ace", team: Team.axis, kit: Kit.support, isBot: true },
 ];
 
-const settings = { mode: Mode.battle, map: MapId.redFoundry, hasFriendlyFire: true, isOpen: false };
+const settings = { mode: Mode.battle, map: MapId.stalingrad, hour: null, hasFriendlyFire: true, isOpen: false };
 const bot = { side: Side.east, kit: null, difficulty: Difficulty.ace };
 const plan: PlanNews = {
   selfId: 0,
   hostId: 0,
   isPlaying: false,
   settings,
-  firstMap: MapId.redFoundry,
+  firstMap: MapId.stalingrad,
+  firstHour: Hour.night,
   members: [
     { id: 0, side: Side.west, kit: Kit.sniper, name: "Şükrü", difficulty: null },
     { id: 7, ...bot, name: null },
@@ -216,6 +219,7 @@ describe("messages arrive as they were sent", () => {
     const welcome = {
       mode: Mode.night,
       map: MapId.crossroads,
+      hour: Hour.night,
       playerId: 7,
       tick: 123_456,
       outfit: { team: Team.axis, kit: Kit.support },
@@ -246,6 +250,8 @@ describe("messages arrive as they were sent", () => {
     const orders: RoomOrder[] = [
       { order: OrderType.settle, settings },
       { order: OrderType.settle, settings: { map: null } },
+      { order: OrderType.settle, settings: { hour: null } },
+      { order: OrderType.settle, settings: { hour: Hour.night } },
       { order: OrderType.settle, settings: { isOpen: false } },
       { order: OrderType.addBot, bot },
       { order: OrderType.changeBot, id: 7, bot: { ...bot, kit: Kit.support } },
@@ -275,7 +281,11 @@ describe("messages arrive as they were sent", () => {
     expect(arrived).toEqual({ type: ServerMessageType.standings, ...standings });
     const map = MapId.crossroads;
     expect(decodeServerMessage(encodeNextMap(map))).toEqual({ type: ServerMessageType.nextMap, map });
-    expect(decodeServerMessage(encodeRestart(map))).toEqual({ type: ServerMessageType.restart, map });
+    expect(decodeServerMessage(encodeRestart(map, Hour.night))).toEqual({
+      type: ServerMessageType.restart,
+      map,
+      hour: Hour.night,
+    });
     expect(leaderOf(standings)).toBe(Team.allies);
     expect(leaderOf({ points: { [Team.allies]: 0, [Team.axis]: 7, [Team.comintern]: 8 } })).toBe(Team.comintern);
     expect(leaderOf({ points: { [Team.allies]: 7, [Team.axis]: 7, [Team.comintern]: 0 } })).toBeNull();

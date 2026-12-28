@@ -1,10 +1,11 @@
+import { HOURS } from "@rookmarch/shared/maps/hour";
 import { BATTLE_MAP_IDS, mapOf, NIGHT_MAP, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
 import { MODES, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
-import { MODE_NAMES } from "./plan-names.ts";
+import { HOUR_NAMES, MODE_NAMES } from "./plan-names.ts";
 
 type RulesFormProps = {
   settings: RoomSettings;
@@ -16,7 +17,7 @@ type RulesFormProps = {
 
 /** What the matches of a room are like. */
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
-  const { mode, map, hasFriendlyFire, isOpen } = settings;
+  const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
   const isNight = mode === Mode.night;
   const maps = isNight ? NIGHT_MAP_IDS : BATTLE_MAP_IDS;
   const shown = map ?? (isNight ? NIGHT_MAP : null);
@@ -56,6 +57,26 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           ))}
         </select>
       </label>
+      {!isNight && (
+        <label>
+          Time
+          <select
+            value={hour === null ? "" : HOUR_NAMES[hour]}
+            disabled={isDisabled}
+            onChange={(event) => {
+              const wanted = event.currentTarget.value;
+              onChange({ hour: HOURS.find((one) => HOUR_NAMES[one] === wanted) ?? null });
+            }}
+          >
+            <option value="">Day and night in turns</option>
+            {HOURS.map((one) => (
+              <option key={one} value={HOUR_NAMES[one]}>
+                {HOUR_NAMES[one]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <Check
         isOn={hasFriendlyFire}
         isDisabled={isDisabled}
