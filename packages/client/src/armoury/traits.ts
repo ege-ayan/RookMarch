@@ -154,7 +154,7 @@ function harm({ force, blast, pellets, pierces }: Firearm): Trait[] {
     {
       label: "Damage",
       value: pellets === 1 ? String(damage) : `${pellets} × ${damage}`,
-      share: (damage * pellets) / BEST.damage,
+      share: Math.min(1, (damage * pellets) / BEST.damage),
     },
     { label: "Reach", value: `${to} m`, share: Math.sqrt(to / BEST.metres) },
     ...againstTanks(armourDamageOf({ blast, force })),

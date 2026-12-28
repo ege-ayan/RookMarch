@@ -22,7 +22,7 @@ export const KIT_STORIES: Readonly<Record<Kit, Story>> = {
   },
   [Kit.shotgunner]: {
     role: "Room clearer",
-    text: "Nine pellets a shot end any argument across a table. A knife ends the rest. Stay away from open fields.",
+    text: "Two dozen pellets a shot end any argument across a room, and often across the street. A knife ends the rest. Stay away from open fields.",
   },
   [Kit.support]: {
     role: "Machine gunner",

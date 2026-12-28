@@ -71,14 +71,15 @@ const PISTOL = {
 } as const;
 
 /** Deadly across a room and harmless across a street. The damage is that of each pellet. */
+/** Clears a room at once: sure to kill within 15 metres, and it still hurts everyone in the way at 40. */
 const SHOTGUN = {
   ...SMALL_ARM,
   lifetimeTicks: TICKS_PER_SECOND / 2,
   muzzleSpeed: 380,
-  spread: { aimed: 0.038, hip: 0.05 },
-  force: { damage: 15, from: 7, to: 28, leastShare: 0.2 },
+  spread: { aimed: 0.055, hip: 0.08 },
+  force: { damage: 28, from: 25, to: 80, leastShare: 0.4 },
   planeDamage: 1,
-  pellets: 9,
+  pellets: 24,
 } as const;
 
 const BLADE = {

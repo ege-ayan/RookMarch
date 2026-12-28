@@ -34,7 +34,7 @@ const ADVICE: Readonly<Record<Kit, readonly string[]>> = {
     "You cannot fire while you sprint. Stop running one step before the door, not in it.",
   ],
   [Kit.shotgunner]: [
-    "Wait in the room, not in front of it. Let them come to you.",
+    "Within fifteen metres one shot is enough, and whoever stands beside your target gets some of it too. Further away, fire twice.",
     "Upper floors have two ways in. Listen for the ladder.",
     "The knife is quicker than reloading a double-barrelled gun. From behind it needs a single stab.",
   ],

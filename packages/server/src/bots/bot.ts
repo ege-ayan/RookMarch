@@ -37,7 +37,7 @@ const REACH: Readonly<Record<Kit, number>> = {
   [Kit.rifleman]: 45,
   [Kit.boltRifleman]: 60,
   [Kit.shockTrooper]: 12,
-  [Kit.shotgunner]: 6,
+  [Kit.shotgunner]: 14,
   [Kit.support]: 50,
   [Kit.antiTank]: 14,
   [Kit.sniper]: 80,

@@ -143,8 +143,12 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 | Gewehr 43, SVT-40 | 50 | 225 | 10 | 2 | 267 ms |
 | Bolt-action rifles | 115 | 62 | 5 | 1 | - |
 | Scoped rifles | 130 | 51 | 5 | 1 | - |
+| Trench Gun | 24 x 28 | 75 | 6 | 1 | - |
+| M30 Drilling, TOZ-B | 24 x 28 | 225 | 2 | 1 | - |
 
 TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 and the DP-27 are at their best when deployed. All of this is data, tuned without code changes.
+
+**Shotguns** kill with one aimed shot within 15 m, with two of three at 20 m, and seldom at 30 m, where the pellets spread over more than 3 m and hit whoever stands beside.
 
 **Through people:** a strong bullet goes on into whoever stands behind, and loses a fifth of its force each time. Bolt-action rifles and machine guns go through one person, scoped rifles and aircraft guns through two, the PTRS-41 through four. Blocks stop every bullet.
 

@@ -15,8 +15,8 @@ const HEAVY_RIFLE: ShotVoice = {
   tone: { from: 138, to: 32, seconds: 0.2, volume: 0.95 },
 };
 const SHOTGUN: ShotVoice = {
-  hiss: { from: 3400, to: 160, seconds: 0.36, volume: 1.05 },
-  tone: { from: 112, to: 30, seconds: 0.22, volume: 1.1 },
+  hiss: { from: 3600, to: 130, seconds: 0.5, volume: 1.35 },
+  tone: { from: 118, to: 27, seconds: 0.3, volume: 1.4 },
 };
 const PISTOL: ShotVoice = {
   hiss: { from: 3700, to: 480, seconds: 0.14, volume: 0.55 },

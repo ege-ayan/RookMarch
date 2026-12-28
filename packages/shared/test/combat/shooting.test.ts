@@ -4,7 +4,7 @@ import { ARSENAL, Weapon } from "#/combat/arsenal.ts";
 import { blastDamage } from "#/combat/blast.ts";
 import { type Bullet, bulletTowards, firedBullets, flown, spreadOf } from "#/combat/bullet.ts";
 import { damageAt, type Firearm, loaded, stepFirearm } from "#/combat/firearm.ts";
-import { BAZOOKA, GARAND } from "#/combat/hand-arms.ts";
+import { BAZOOKA, GARAND, TRENCH_GUN } from "#/combat/hand-arms.ts";
 import { BodyPart, firstBodyPart } from "#/combat/hit-boxes.ts";
 import { gearOf, KITS, Kit } from "#/combat/kits.ts";
 import { MACHINE_GUN } from "#/combat/mounted-arms.ts";
@@ -280,9 +280,9 @@ describe("a shotgun", () => {
       sequence: 1,
       input: { ...still, aim: true },
     });
-    expect(pellets).toHaveLength(9);
-    expect(new Set(pellets.map(({ velocity }) => velocity[0])).size).toBe(9);
-    expect(Math.max(...pellets.map((pellet) => strayed([pellet])))).toBeLessThan(0.0381);
+    expect(pellets).toHaveLength(TRENCH_GUN.pellets);
+    expect(new Set(pellets.map(({ velocity }) => velocity[0])).size).toBe(TRENCH_GUN.pellets);
+    expect(Math.max(...pellets.map((pellet) => strayed([pellet])))).toBeLessThan(TRENCH_GUN.spread.aimed + 0.0001);
   });
 });
 
