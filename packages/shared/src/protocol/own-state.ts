@@ -1,4 +1,4 @@
-import { HAND_WEAPONS, type HandWeapon } from "../combat/arsenal.ts";
+import { HAND_WEAPONS, type HandWeapon, THROWN_WEAPONS, type ThrownWeapon } from "../combat/arsenal.ts";
 import type { FirearmState } from "../combat/firearm.ts";
 import { KITS } from "../combat/kits.ts";
 import type { Soldier } from "../combat/soldier.ts";
@@ -13,10 +13,10 @@ import { TANK_FAULTS, TankFault } from "../vehicles/tank-faults.ts";
 import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
-import { readExact, readMember, writeExact } from "./quantities.ts";
+import { memberAt, readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 114;
+export const MOST_ACTOR_BYTES = 116;
 
 const Flag = {
   grounded: 1,
@@ -120,12 +120,13 @@ function writeSoldier(
         (arms.isRationed ? Flag.rationed : 0),
     )
     .uint8(slowTicks | (isPinned ? PINNED : 0))
-    .uint8(rations)
+    .uint16(rations)
     .uint8(arms.outfit.team)
     .uint8(arms.outfit.kit)
     .uint8(HAND_WEAPONS.indexOf(arms.weapons.first))
     .uint8(arms.weapons.second === null ? NO_WEAPON : HAND_WEAPONS.indexOf(arms.weapons.second))
     .uint8(arms.drawTicks)
+    .uint8(arms.thrown === null ? NO_WEAPON : THROWN_WEAPONS.indexOf(arms.thrown))
     .uint8(arms.thrownLeft)
     .uint8(arms.throwTicks)
     .uint8(arms.blowTicks)
@@ -143,7 +144,7 @@ function readSoldier(reader: ByteReader): Soldier {
   return {
     slowTicks: slowness & ~PINNED,
     isPinned: (slowness & PINNED) !== 0,
-    rations: reader.uint8(),
+    rations: reader.uint16(),
     body: {
       feet,
       velocity,
@@ -158,6 +159,7 @@ function readSoldier(reader: ByteReader): Soldier {
       outfit: { team: readMember(reader, TEAMS), kit: readMember(reader, KITS) },
       weapons: { first: readMember(reader, HAND_WEAPONS), second: readSecond(reader) },
       drawTicks: reader.uint8(),
+      thrown: readThrown(reader),
       thrownLeft: reader.uint8(),
       throwTicks: reader.uint8(),
       blowTicks: reader.uint8(),
@@ -269,6 +271,11 @@ function readSecond(reader: ByteReader): HandWeapon | null {
     throw new MalformedPacketError(`Nobody can hold a weapon ${weapon}.`);
   }
   return known;
+}
+
+function readThrown(reader: ByteReader): ThrownWeapon | null {
+  const weapon = reader.uint8();
+  return weapon === NO_WEAPON ? null : memberAt(THROWN_WEAPONS, weapon);
 }
 
 function readSpares(reader: ByteReader): number | null {

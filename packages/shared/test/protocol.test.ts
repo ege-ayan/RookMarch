@@ -9,7 +9,11 @@ import { MEDALS, Title } from "../src/honours.ts";
 import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
+import { Affliction } from "../src/night/afflictions.ts";
+import { Boon } from "../src/night/boons.ts";
+import { EngineStatus } from "../src/night/engines.ts";
 import { Fate, NightPhase } from "../src/night/night-state.ts";
+import { PuddleKind } from "../src/night/puddles.ts";
 import { Ration } from "../src/night/rations.ts";
 import { ZombieAction, ZombieKind } from "../src/night/zombie-kinds.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
@@ -107,7 +111,14 @@ const roster = [
   { id: 23, name: "🎖️ Ace", team: Team.axis, kit: Kit.support, isBot: true },
 ];
 
-const settings = { mode: Mode.battle, map: MapId.stalingrad, hour: null, hasFriendlyFire: true, isOpen: false };
+const settings = {
+  mode: Mode.battle,
+  map: MapId.stalingrad,
+  hour: null,
+  nightHour: 3,
+  hasFriendlyFire: true,
+  isOpen: false,
+};
 const bot = { side: Side.east, kit: null, difficulty: Difficulty.ace };
 const plan: PlanNews = {
   selfId: 0,
@@ -156,6 +167,7 @@ const self: Soldier = {
     isRationed: true,
     holdsSecond: true,
     drawTicks: 20,
+    thrown: Weapon.alarmClock,
     thrownLeft: 1,
     throwTicks: 22,
     blowTicks: 31,
@@ -168,7 +180,7 @@ const self: Soldier = {
   isDown: true,
   isPinned: true,
   slowTicks: 7,
-  rations: Ration.coffee | Ration.charm,
+  rations: Ration.coffee | Ration.horseshoe,
 };
 const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, sandbags: 2 };
 const crates = [{ id: 7, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
@@ -253,6 +265,7 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.settle, settings: { hour: null } },
       { order: OrderType.settle, settings: { hour: Hour.night } },
       { order: OrderType.settle, settings: { isOpen: false } },
+      { order: OrderType.settle, settings: { nightHour: 10 } },
       { order: OrderType.addBot, bot },
       { order: OrderType.changeBot, id: 7, bot: { ...bot, kit: Kit.support } },
       { order: OrderType.changeBot, id: 7, bot: { kit: null } },
@@ -586,7 +599,7 @@ describe("a night", () => {
     const zombies: [ZombiePose] = [
       {
         ...{ id: 255, kind: ZombieKind.jogger, action: ZombieAction.climb, hasHelmet: true, hasLegs: false },
-        ...{ feet: [120.25, 14, 99.75], yaw: -1.5 },
+        ...{ feet: [120.25, 14, 99.75], yaw: -1.5, afflictions: Affliction.burn | Affliction.shock },
       },
     ];
     const packet = encodeHorde(77, zombies);
@@ -615,11 +628,23 @@ describe("a night", () => {
     const bought = { hasHope: true, tuning: 3, saltsBought: 2 };
     const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1, ...bought };
     const state = { phase: NightPhase.wave, wave: 12, endsAt: 0, left: 300, survivors: [survivor] };
-    const pools = [{ place: asSentPlace([12.5, 20, 200]), until: 700 }];
-    const heavy = { kind: ZombieKind.ox, share: 0.2 };
+    const lying = { place: asSentPlace([12.5, 20, 200]), until: 700 };
+    const nothing = { heavies: [], puddles: [], clocks: [], gifts: [], boons: [], doors: [], engines: [] };
+    const everything = {
+      heavies: [
+        { kind: ZombieKind.miller, share: 0.2 },
+        { kind: ZombieKind.ox, share: 1 },
+      ],
+      puddles: [{ ...lying, kind: PuddleKind.frost }],
+      clocks: [lying],
+      gifts: [{ ...lying, kind: Boon.payday }],
+      boons: [{ kind: Boon.sureShot, until: 1200 }],
+      doors: [0, 1500, 190],
+      engines: [{ status: EngineStatus.works, until: 90_000 }],
+    };
     for (const news of [
-      { ...state, heavy: null, pools: [], doors: [] },
-      { ...state, heavy, pools, doors: [0, 1500, 190] },
+      { ...state, ...nothing },
+      { ...state, ...everything },
     ]) {
       expect(decodeServerMessage(encodeNight(news))).toEqual({ type: ServerMessageType.night, ...news });
     }

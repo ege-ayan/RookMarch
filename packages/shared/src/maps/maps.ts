@@ -2,8 +2,10 @@ import { BERLIN } from "./berlin/berlin.ts";
 import { CROSSROADS } from "./crossroads.ts";
 import { EL_GUETTAR } from "./el-guettar/el-guettar.ts";
 import { type GameMap, MapId } from "./game-map.ts";
+import { HOLLENFELS } from "./hollenfels/hollenfels.ts";
 import { MORTAIN } from "./mortain/mortain.ts";
 import { PROKHOROVKA } from "./prokhorovka/prokhorovka.ts";
+import { SALTGRAVE } from "./saltgrave/saltgrave.ts";
 import { STALINGRAD } from "./stalingrad/stalingrad.ts";
 import { TRIESTE } from "./trieste/trieste.ts";
 import { VAUCLAIR_MILL } from "./vauclair-mill/vauclair-mill.ts";
@@ -17,6 +19,8 @@ const MAPS: Readonly<Record<MapId, GameMap>> = {
   [MapId.prokhorovka]: PROKHOROVKA,
   [MapId.trieste]: TRIESTE,
   [MapId.vauclairMill]: VAUCLAIR_MILL,
+  [MapId.hollenfels]: HOLLENFELS,
+  [MapId.saltgrave]: SALTGRAVE,
 };
 
 export const MAP_IDS: readonly MapId[] = Object.values(MapId);

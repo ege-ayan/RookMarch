@@ -1,4 +1,7 @@
 import type { Position } from "../movement/collision.ts";
+import type { Boon } from "./boons.ts";
+import type { EngineState } from "./engines.ts";
+import type { PuddleKind } from "./puddles.ts";
 import type { ZombieKind } from "./zombie-kinds.ts";
 
 export const NightPhase = {
@@ -45,16 +48,25 @@ export type NightState = {
   /** How many of the dead of this wave are still to be laid to rest. */
   left: number;
   survivors: readonly Survivor[];
-  /** The largest one that is up. `share` is what is left of its health. */
-  heavy: { kind: ZombieKind; share: number } | null;
-  /** Where a drowned one has burst, which nobody should walk through. */
-  pools: readonly Pool[];
+  /** The large ones that are up. `share` is what is left of the health of each. */
+  heavies: readonly { kind: ZombieKind; share: number }[];
+  puddles: readonly Puddle[];
+  /** Alarm clocks that ring, and draw all of the dead to them. */
+  clocks: readonly Lying[];
+  /** What some of the dead have left for whoever is quick. */
+  gifts: readonly Gift[];
+  /** What helps everybody now, and until when. */
+  boons: readonly { kind: Boon; until: number }[];
   /** The points still to be paid for each door of the map, 0 for those that are open. */
   doors: readonly number[];
+  /** One for each engine of the map. */
+  engines: readonly EngineState[];
 };
 
-/** `until` is the tick at which it is dry. */
-export type Pool = { place: Position; until: number };
+/** Something on the ground. `until` is the tick at which it is gone. */
+export type Lying = { place: Position; until: number };
+export type Puddle = Lying & { kind: PuddleKind };
+export type Gift = Lying & { kind: Boon };
 
 /** How long someone who is down holds out, by how often that has happened to them in the wave. */
 export const BLEEDING_SECONDS = [45, 30, 15] as const;

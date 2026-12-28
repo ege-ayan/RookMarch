@@ -1,6 +1,4 @@
-import { BodyPart, type PartBox } from "../combat/hit-boxes.ts";
-
-/** The dead that get up again. All of them share one body, the last ones a larger one. */
+/** The dead that get up again. All of them share one body, the large ones a larger one. */
 export const ZombieKind = {
   /** Walks. */
   shambler: 0,
@@ -18,21 +16,128 @@ export const ZombieKind = {
   ox: 7,
   /** Wears what is left of a tank, and its gun. */
   oldIron: 8,
+  /** Runs on all fours, below where people aim. */
+  creeper: 9,
+  /** Never took off its breastplate. */
+  trencher: 10,
+  /** Still fires its rifle, more or less at people. */
+  conscript: 11,
+  /** Burns, and leaves a fire where it falls. */
+  cinder: 12,
+  /** Runs at people with a satchel that is about to go off. */
+  courier: 13,
+  /** Goes under the ground and comes up beside people. */
+  digger: 14,
+  /** Sews the others together again. */
+  sawbones: 15,
+  /** Drives on whoever hears its drum. */
+  drummer: 16,
+  /** Spits puddles from afar. */
+  spitter: 17,
+  /** Frozen through. The ground freezes with it where it breaks. */
+  frostbite: 18,
+  /** Throws lightning. */
+  wireman: 19,
+  /** Can hardly be seen but for its eyes. */
+  shade: 20,
+  /** Weeps, and wants to be left alone. */
+  widow: 21,
+  /** Jumps into a room with a cleaver. */
+  butcher: 22,
+  /** Calls up others right where people stand. */
+  undertaker: 23,
+  /** Breathes fire. */
+  stoker: 24,
+  /** Its bell throws everybody down who stands near. */
+  bellringer: 25,
+  /** Throws one satchel after the other. */
+  sapper: 26,
+  /** Makes all the others whole again. */
+  matron: 27,
+  /** Charges again and again. */
+  hussar: 28,
+  /** The great ones, one for each hour of the night. Old Iron is the first of them. */
+  organist: 29,
+  millpond: 30,
+  bertha: 31,
+  baron: 32,
+  boilerman: 33,
+  elmo: 34,
+  colossus: 35,
+  winter: 36,
+  miller: 37,
 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 
 export const ZOMBIE_KINDS: readonly ZombieKind[] = Object.values(ZombieKind);
 
-/** Each of these breaks a habit of people. Only a few are up at the same time. */
-export const SPECIALS = [ZombieKind.drowned, ZombieKind.howler, ZombieKind.leaper, ZombieKind.doorman] as const;
-/** One of these is a fight of its own. */
-export const HEAVIES = [ZombieKind.ox, ZombieKind.oldIron] as const;
+/** Those that come in crowds. */
+export const COMMONS = [
+  ZombieKind.shambler,
+  ZombieKind.jogger,
+  ZombieKind.sprinter,
+  ZombieKind.creeper,
+  ZombieKind.trencher,
+] as const;
 
-export function isSpecial(kind: ZombieKind): boolean {
+/** Each of these breaks a habit of people. Only a few are up at the same time. They are in the order in which they first come. */
+export const SPECIALS = [
+  ZombieKind.drowned,
+  ZombieKind.howler,
+  ZombieKind.leaper,
+  ZombieKind.doorman,
+  ZombieKind.conscript,
+  ZombieKind.cinder,
+  ZombieKind.courier,
+  ZombieKind.digger,
+  ZombieKind.sawbones,
+  ZombieKind.drummer,
+  ZombieKind.spitter,
+  ZombieKind.frostbite,
+  ZombieKind.wireman,
+  ZombieKind.shade,
+  ZombieKind.widow,
+] as const;
+export type Special = (typeof SPECIALS)[number];
+
+/** One of these is a fight of its own. In the order in which they first come. */
+export const MINIBOSSES = [
+  ZombieKind.ox,
+  ZombieKind.butcher,
+  ZombieKind.undertaker,
+  ZombieKind.stoker,
+  ZombieKind.bellringer,
+  ZombieKind.sapper,
+  ZombieKind.matron,
+  ZombieKind.hussar,
+] as const;
+
+/** At the end of each hour one of these. */
+export const BOSSES = [
+  ZombieKind.oldIron,
+  ZombieKind.organist,
+  ZombieKind.millpond,
+  ZombieKind.bertha,
+  ZombieKind.baron,
+  ZombieKind.boilerman,
+  ZombieKind.elmo,
+  ZombieKind.colossus,
+  ZombieKind.winter,
+  ZombieKind.miller,
+] as const;
+
+export const HEAVIES = [...MINIBOSSES, ...BOSSES] as const;
+export type Heavy = (typeof HEAVIES)[number];
+
+export function isSpecial(kind: ZombieKind): kind is Special {
   return SPECIALS.some((one) => one === kind);
 }
 
-export function isHeavy(kind: ZombieKind): boolean {
+export function isBoss(kind: ZombieKind): boolean {
+  return BOSSES.some((one) => one === kind);
+}
+
+export function isHeavy(kind: ZombieKind): kind is Heavy {
   return HEAVIES.some((one) => one === kind);
 }
 
@@ -46,7 +151,7 @@ export const ZombieAction = {
   stagger: 3,
   /** Comes out of the ground. */
   rise: 4,
-  /** Cranks a siren. */
+  /** Cranks a siren, or calls out. */
   howl: 5,
   /** Is about to burst. */
   swell: 6,
@@ -57,69 +162,25 @@ export const ZombieAction = {
   /** Scrapes the ground before it charges. */
   stamp: 9,
   charge: 10,
-  /** Has run into something that did not give way. */
+  /** Has run into something that did not give way, or has been struck by lightning. */
   stunned: 11,
   /** Points its gun at somebody. */
   aim: 12,
+  /** Lifts everything it has, and brings it down on the ground. */
+  slam: 13,
+  /** Lets fire come out of its mouth. */
+  breathe: 14,
+  /** Goes under the ground. */
+  sink: 15,
+  /** Holds up both hands. */
+  cast: 16,
+  /** Sits there and weeps. */
+  weep: 17,
+  /** Throws or spits something. */
+  hurl: 18,
+  /** Cannot help it when the organ plays. */
+  dance: 19,
 } as const;
 export type ZombieAction = (typeof ZombieAction)[keyof typeof ZombieAction];
 
 export const ZOMBIE_ACTIONS: readonly ZombieAction[] = Object.values(ZombieAction);
-
-export type ZombieTraits = {
-  /** As a share of the health that is common in the wave. */
-  health: number;
-  /** What it holds or wears in front of it can take so much more, as such a share. 0 if there is nothing. */
-  armour: number;
-  /** Metres per second. */
-  speed: number;
-  /** Next to a soldier. */
-  size: number;
-  /** What a blow of it does, as a share of what is common in the wave. */
-  force: number;
-};
-
-const COMMON = { health: 1, armour: 0, size: 1, force: 1 } as const;
-
-export const ZOMBIE_TRAITS: Readonly<Record<ZombieKind, ZombieTraits>> = {
-  [ZombieKind.shambler]: { ...COMMON, speed: 1.8 },
-  [ZombieKind.jogger]: { ...COMMON, speed: 3.8 },
-  [ZombieKind.sprinter]: { ...COMMON, health: 0.7, speed: 6 },
-  [ZombieKind.drowned]: { ...COMMON, health: 2.6, speed: 2.3, size: 1.14 },
-  [ZombieKind.howler]: { ...COMMON, health: 1.8, speed: 2.6, size: 1.05 },
-  [ZombieKind.leaper]: { ...COMMON, health: 1.4, speed: 5 },
-  [ZombieKind.doorman]: { ...COMMON, health: 1.8, armour: 3, speed: 2.3, size: 1.12, force: 1.5 },
-  [ZombieKind.ox]: { health: 9.5, armour: 0, speed: 3, size: 1.45, force: 2 },
-  [ZombieKind.oldIron]: { health: 16, armour: 7, speed: 2.4, size: 2.1, force: 2.4 },
-};
-
-/** Without legs they crawl, whatever they were. */
-export const CRAWL_SPEED = 1.5;
-
-/** What a drowned one leaves on the ground where it bursts, in metres. */
-export const POOL_METRES = 2.8;
-
-/** As a soldier would wear them. */
-const DOOR: readonly PartBox[] = [{ part: BodyPart.shield, from: [-0.52, 0.3, -0.62], to: [0.52, 1.95, -0.5] }];
-const PLATES: readonly PartBox[] = [{ part: BodyPart.shield, from: [-0.36, 0.55, -0.42], to: [0.36, 1.5, -0.22] }];
-const LANTERN: readonly PartBox[] = [{ part: BodyPart.sore, from: [-0.17, 0.95, 0.24], to: [0.17, 1.4, 0.5] }];
-const ENGINE: readonly PartBox[] = [{ part: BodyPart.sore, from: [-0.24, 0.85, 0.24], to: [0.24, 1.45, 0.55] }];
-
-/** What there is to hit on one of the dead besides its body. `isArmoured` is whether it still has its door or plates. */
-export function extrasOf(kind: ZombieKind, isArmoured: boolean): readonly PartBox[] {
-  switch (kind) {
-    case ZombieKind.doorman:
-      return isArmoured ? DOOR : [];
-    case ZombieKind.ox:
-      return LANTERN;
-    case ZombieKind.oldIron:
-      return isArmoured ? [...PLATES, ...ENGINE] : ENGINE;
-    case ZombieKind.shambler:
-    case ZombieKind.jogger:
-    case ZombieKind.sprinter:
-    case ZombieKind.drowned:
-    case ZombieKind.howler:
-    case ZombieKind.leaper:
-      return [];
-  }
-}

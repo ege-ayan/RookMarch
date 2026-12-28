@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ARSENAL, HAND_WEAPONS, Weapon } from "#/combat/arsenal.ts";
+import { ARSENAL, HAND_WEAPONS, Weapon, WONDERS } from "#/combat/arsenal.ts";
 import { buttOf, landingTicks } from "#/combat/butts.ts";
 import { Kit } from "#/combat/kits.ts";
 import { freshSoldier, heldFirearm, idle, type Soldier, stepSoldier } from "#/combat/soldier.ts";
@@ -60,11 +60,12 @@ describe("a blow with the butt", () => {
     expect(play(soldier, 40, (tick) => ({ melee: tick === 1 })).fired).toEqual([{ tick: 1, weapon: Weapon.spade }]);
   });
 
-  it("belongs to every weapon but a blade, and none kills at once like a knife", () => {
+  it("belongs to every weapon but a blade, and kills nobody at once unless it is a wonder", () => {
+    const wonders = new Set<Weapon>(WONDERS);
     for (const weapon of HAND_WEAPONS) {
       const own = buttOf(weapon);
       expect(own === null).toBe(ARSENAL[weapon].isBlade);
-      expect(own?.damage ?? 0).toBeLessThan(100);
+      expect(own?.damage ?? 0).toBeLessThan(wonders.has(weapon) ? 200 : 100);
     }
   });
 });

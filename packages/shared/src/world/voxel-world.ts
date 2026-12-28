@@ -363,6 +363,22 @@ export class VoxelWorld {
     return sum >>> 0;
   }
 
+  /** What was built where there is nothing any more. */
+  get lostBlocks(): Block[] {
+    return Array.from(this.#intact).flatMap(([number, intact]) => {
+      const [now, [chunkX, chunkY, chunkZ]] = [this.#blocksOf(number), chunkPlaceOf(number)];
+      const lost: Block[] = [];
+      for (let index = 0; index < CHUNK_VOLUME; index += 1) {
+        const material = now[index] === Material.air ? blockIn(intact, index) : Material.air;
+        if (material !== Material.air) {
+          const [x, y, z] = [index & 31, index >> 10, (index >> 5) & 31];
+          lost.push({ place: [(chunkX << 5) + x, (chunkY << 5) + y, (chunkZ << 5) + z], material });
+        }
+      }
+      return lost;
+    });
+  }
+
   /** Makes every block what it was built as. Returns the chunks that were changed. */
   repair(): number[] {
     const changed = this.changedChunks;

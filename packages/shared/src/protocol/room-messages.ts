@@ -1,6 +1,7 @@
 import { KITS } from "../combat/kits.ts";
 import { HOURS } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
+import { NIGHT_HOURS } from "../night/waves.ts";
 import {
   type BotPlan,
   DIFFICULTIES,
@@ -43,14 +44,14 @@ export type RoomOrder =
   /** Ends the match, and brings everyone back to where it was prepared. */
   | { order: typeof OrderType.gather };
 
-export const MOST_ORDER_BYTES = 8;
+export const MOST_ORDER_BYTES = 9;
 
 /** Stands for no map, no kit, no host, and for a person where a bot has its difficulty. */
 const NONE = 0xff;
 /** Stands for whatever a change leaves as it is. */
 const SAME = 0xfe;
 
-const PLAN_BYTES = 12;
+const PLAN_BYTES = 13;
 const MEMBER_BYTES = 5;
 
 export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
@@ -138,11 +139,13 @@ export function readPlan(reader: ByteReader): PlanNews {
   };
 }
 
-function writeSettings(writer: ByteWriter, { mode, map, hour, hasFriendlyFire, isOpen }: Partial<RoomSettings>): void {
+function writeSettings(writer: ByteWriter, settings: Partial<RoomSettings>): void {
+  const { mode, map, hour, nightHour, hasFriendlyFire, isOpen } = settings;
   writer
     .uint8(mode === undefined ? SAME : MODES.indexOf(mode))
     .uint8(map === undefined ? SAME : (map ?? NONE))
     .uint8(hour === undefined ? SAME : (hour ?? NONE))
+    .uint8(nightHour === undefined ? SAME : NIGHT_HOURS.indexOf(nightHour))
     .uint8(Number(hasFriendlyFire ?? SAME))
     .uint8(Number(isOpen ?? SAME));
 }
@@ -152,18 +155,20 @@ function readSettings(reader: ByteReader): RoomSettings {
     mode: memberAt(MODES, reader.uint8()),
     map: readOptional(reader, MAP_IDS),
     hour: readOptional(reader, HOURS),
+    nightHour: readMember(reader, NIGHT_HOURS),
     hasFriendlyFire: reader.uint8() === 1,
     isOpen: reader.uint8() === 1,
   };
 }
 
 function readSettingsChange(reader: ByteReader): Partial<RoomSettings> {
-  const [mode, map, hour] = [reader.uint8(), reader.uint8(), reader.uint8()];
+  const [mode, map, hour, nightHour] = [reader.uint8(), reader.uint8(), reader.uint8(), reader.uint8()];
   const [hasFriendlyFire, isOpen] = [reader.uint8(), reader.uint8()];
   return {
     ...(mode === SAME ? {} : { mode: memberAt(MODES, mode) }),
     ...(map === SAME ? {} : { map: optional(MAP_IDS, map) }),
     ...(hour === SAME ? {} : { hour: optional(HOURS, hour) }),
+    ...(nightHour === SAME ? {} : { nightHour: memberAt(NIGHT_HOURS, nightHour) }),
     ...(hasFriendlyFire === SAME ? {} : { hasFriendlyFire: hasFriendlyFire === 1 }),
     ...(isOpen === SAME ? {} : { isOpen: isOpen === 1 }),
   };

@@ -2,7 +2,7 @@ import { TICKS_PER_SECOND } from "../rules.ts";
 import type { Firearm } from "./firearm.ts";
 
 /** What all things have in common that are thrown by hand. The kits tell how many of them a soldier has. */
-const THROWN = {
+export const THROWN = {
   magazine: 1,
   ticksPerShot: 0,
   reloadTicks: 0,

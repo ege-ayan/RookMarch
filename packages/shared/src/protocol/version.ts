@@ -1,2 +1,2 @@
 /** Raised with every change to what a packet contains. */
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;

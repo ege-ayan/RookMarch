@@ -110,7 +110,6 @@ function raiseGateway(village: Village): void {
 }
 
 const BITS: readonly (readonly [prop: Prop, at: FlatPlace, front: Front])[] = [
-  [Prop.well, [41, 80], north],
   [Prop.trough, [37, 79], east],
   [Prop.cart, [36, 73.5], west],
   [Prop.woodpile, [24, 86], east],

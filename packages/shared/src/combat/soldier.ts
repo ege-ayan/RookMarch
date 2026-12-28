@@ -5,7 +5,7 @@ import { isSprinting, stepPlayer } from "../movement/step-player.ts";
 import { nightSpares } from "../night/ammunition.ts";
 import { hasRation, NO_RATIONS, Ration, type Rations } from "../night/rations.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { ARSENAL, type HandWeapon, Weapon } from "./arsenal.ts";
+import { ARSENAL, type HandWeapon, type ThrownWeapon, Weapon } from "./arsenal.ts";
 import { type Butt, buttOf, landingTicks } from "./butts.ts";
 import { type Firearm, type FirearmState, loaded, NO_FIREARM, stepFirearm } from "./firearm.ts";
 import { gearOf, type Outfit } from "./kits.ts";
@@ -48,6 +48,8 @@ export type Arms = {
   drawTicks: number;
   first: FirearmState;
   second: FirearmState;
+  /** That of the outfit, unless they have got something else since. Null for nothing. */
+  thrown: ThrownWeapon | null;
   /** How many grenades, or whatever else they throw, are left. */
   thrownLeft: number;
   /** Ticks until a throw is over, 0 when there is none. Stands still while a grenade is held ready. */
@@ -126,7 +128,7 @@ export function withThrown(soldier: Soldier): Soldier {
 /** Never true for boxes of ammunition, as none holds further ones. */
 export function lacksThrown(soldier: Soldier): boolean {
   const { arms } = soldier;
-  return canRefill(arms.outfit) && arms.thrownLeft < fullOf(soldier).thrownLeft;
+  return arms.thrown !== Weapon.ammoBox && arms.thrownLeft < fullOf(soldier).thrownLeft;
 }
 
 /** Puts a weapon into a soldier's hands, instead of the one that is there if they already have two. */
@@ -147,14 +149,22 @@ function fullOf({ arms, rations }: Soldier): Arms {
   return fullArms(arms.outfit, { ...arms, rations });
 }
 
-/** A box of ammunition holds no further boxes. */
-function canRefill(outfit: Outfit): boolean {
-  return gearOf(outfit).thrown?.weapon !== Weapon.ammoBox;
+/** How many somebody carries of what they do not have from their kit. */
+const THROWN_CARRIED = 3;
+
+/** Lets a soldier throw something else from now on. */
+export function throwing(soldier: Soldier, thrown: ThrownWeapon): Soldier {
+  return withThrown({ ...soldier, arms: { ...soldier.arms, thrown } });
 }
 
 /** Everything that belongs to an outfit, or to one whose weapons are not the usual ones. */
-function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed"> & Pick<Soldier, "rations">): Arms {
-  const { thrown, ...usual } = gearOf(outfit);
+function fullArms(
+  outfit: Outfit,
+  changed?: Pick<Arms, "weapons" | "isRationed" | "thrown"> & Pick<Soldier, "rations">,
+): Arms {
+  const { thrown: usualThrown, ...usual } = gearOf(outfit);
+  const thrown = changed === undefined ? (usualThrown?.weapon ?? null) : changed.thrown;
+  const thrownCarried = usualThrown !== null && thrown === usualThrown.weapon ? usualThrown.count : THROWN_CARRIED;
   const { first, second } = changed?.weapons ?? usual;
   const isRationed = changed?.isRationed ?? false;
   const rations = changed?.rations ?? NO_RATIONS;
@@ -166,7 +176,8 @@ function fullArms(outfit: Outfit, changed?: Pick<Arms, "weapons" | "isRationed">
     drawTicks: 0,
     first: stocked(first, isRationed, rations),
     second: second === null ? NO_FIREARM : stocked(second, isRationed, rations),
-    thrownLeft: thrown === null ? 0 : thrown.count + (hasRation(rations, Ration.pockets) ? 1 : 0),
+    thrown,
+    thrownLeft: thrown === null ? 0 : thrownCarried + (hasRation(rations, Ration.pockets) ? 1 : 0),
     throwTicks: 0,
     blowTicks: 0,
     raiseTicks: 0,
@@ -183,7 +194,7 @@ export function stocked(weapon: HandWeapon, isRationed: boolean, rations: Ration
 /** The same soldier for a night, with only so much ammunition. */
 export function rationed(soldier: Soldier): Soldier {
   const { arms, rations } = soldier;
-  return { ...soldier, arms: fullArms(arms.outfit, { weapons: arms.weapons, isRationed: true, rations }) };
+  return { ...soldier, arms: fullArms(arms.outfit, { ...arms, isRationed: true, rations }) };
 }
 
 /** The weapon in a soldier's hands. */
@@ -329,7 +340,7 @@ function stepThrow(arms: Arms, { grenade }: PlayerInput): ArmsStep {
     return { arms, fired: null };
   }
   const next = { ...arms, thrownLeft: arms.thrownLeft - 1, throwTicks: arms.throwTicks - 1 };
-  return { arms: next, fired: gearOf(arms.outfit).thrown?.weapon ?? null };
+  return { arms: next, fired: arms.thrown };
 }
 
 function withHeld(arms: Arms, state: FirearmState): Arms {

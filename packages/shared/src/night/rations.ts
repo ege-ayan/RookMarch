@@ -14,13 +14,17 @@ export const Ration = {
   salts: 32,
   /** Survives a deadly blow, once in a wave. */
   charm: 64,
+  /** Sees at night. Hits to the head and to other sore places do more. */
+  carrots: 128,
+  /** Whoever kills with a blade feels better for it. */
+  horseshoe: 256,
 } as const;
 export type Ration = (typeof Ration)[keyof typeof Ration];
 
 export const RATIONS: readonly Ration[] = Object.values(Ration);
 
 /** Nobody has more of them at a time. */
-export const MOST_RATIONS = 4;
+export const MOST_RATIONS = 5;
 
 /** Any of them together. */
 export type Rations = number;

@@ -1,4 +1,5 @@
 import type { Position } from "../movement/collision.ts";
+import type { EngineKind } from "../night/engines.ts";
 import type { StoreKind } from "../night/stores.ts";
 import type { Team } from "../team.ts";
 import type { GunKind } from "../vehicles/fixed-gun.ts";
@@ -22,6 +23,8 @@ export type NightPlan = {
   stores: readonly StoreSite[];
   /** What keeps them out of the rest of the map until they pay for it together. */
   doors: readonly DoorSite[];
+  /** What else there is to pay for that does something. */
+  engines: readonly EngineSite[];
 };
 
 /** A store and which way its front looks. */
@@ -36,6 +39,21 @@ export type DoorSite = {
   at: FlatPlace;
   /** Everything in here goes away with it. */
   box: BlockBox;
+};
+
+/** Something that works for whoever pays for it. */
+export type EngineSite = {
+  kind: EngineKind;
+  name: string;
+  /** Where one pays, and which way its front looks. */
+  at: FlatPlace;
+  yaw: number;
+  /** How high that is, in metres, for what does not stand on the ground. */
+  level?: number;
+  /** Where it does what it does, in metres. Nothing for what works everywhere, or for whoever pays. */
+  reach?: { from: Position; to: Position };
+  /** Where a cart goes to. */
+  exit?: Position;
 };
 
 /** A few places to start beside each other, and which way to look then: towards the battle. */
@@ -64,6 +82,8 @@ export const MapId = {
   prokhorovka: 5,
   trieste: 6,
   vauclairMill: 7,
+  hollenfels: 8,
+  saltgrave: 9,
 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 

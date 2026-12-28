@@ -1,4 +1,5 @@
-import { BILE, HORNS, IRON_GUN } from "./dead-arms.ts";
+import * as dead from "./dead-arms.ts";
+import * as engines from "./engine-arms.ts";
 import type { Firearm } from "./firearm.ts";
 import {
   BAR,
@@ -27,6 +28,7 @@ import {
   TRENCH_GUN,
 } from "./hand-arms.ts";
 import { CHARGE, FLAK, HEAVY_CANNON, MACHINE_GUN, RAM } from "./mounted-arms.ts";
+import * as night from "./night-arms.ts";
 import * as planes from "./plane-arms.ts";
 import * as tanks from "./tank-arms.ts";
 import { AMMO_BOX, GRENADE, SMOKE_GRENADE } from "./thrown-arms.ts";
@@ -101,8 +103,93 @@ export const Weapon = {
   ironGun: 57,
   /** Whatever is in someone's hands, when they strike with it instead of firing. */
   butt: 58,
+  /** What only the stores of the night have. */
+  sten: 59,
+  greaseGun: 60,
+  m1Carbine: 61,
+  webley: 62,
+  mauserC96: 63,
+  sawnOff: 64,
+  stg44: 65,
+  fg42: 66,
+  bren: 67,
+  browning: 68,
+  auto5: 69,
+  panzerfaust: 70,
+  grenadePistol: 71,
+  axe: 72,
+  sabre: 73,
+  sledgehammer: 74,
+  pitchfork: 75,
+  /** What somebody has built for the night alone. */
+  flamethrower: 76,
+  arcLamp: 77,
+  icebox: 78,
+  thunderBell: 79,
+  nailer: 80,
+  turnipGun: 81,
+  sawmill: 82,
+  pocket88: 83,
+  scythe: 84,
+  moonbeam: 85,
+  pocketOrgan: 86,
+  beehive: 87,
+  molotov: 88,
+  alarmClock: 89,
+  /** How an alarm clock ends. */
+  clockwork: 90,
+  /** What comes when somebody calls for it. */
+  barrage: 91,
+  blockbuster: 92,
+  /** Of the machines that stand about at night. */
+  grapeshot: 93,
+  clockGun: 94,
+  /** What the dead shoot, spit and throw. */
+  berthaGun: 95,
+  satchel: 96,
+  musket: 97,
+  spark: 98,
+  gob: 99,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
+
+/** Those that somebody has built for the night alone. */
+export const WONDERS = [
+  Weapon.flamethrower,
+  Weapon.arcLamp,
+  Weapon.icebox,
+  Weapon.thunderBell,
+  Weapon.nailer,
+  Weapon.turnipGun,
+  Weapon.sawmill,
+  Weapon.pocket88,
+  Weapon.scythe,
+  Weapon.moonbeam,
+  Weapon.pocketOrgan,
+  Weapon.beehive,
+] as const;
+
+/** All that no class carries. They can be had at night, for points. */
+export const NIGHT_WEAPONS = [
+  Weapon.sten,
+  Weapon.greaseGun,
+  Weapon.m1Carbine,
+  Weapon.webley,
+  Weapon.mauserC96,
+  Weapon.sawnOff,
+  Weapon.stg44,
+  Weapon.fg42,
+  Weapon.bren,
+  Weapon.browning,
+  Weapon.auto5,
+  Weapon.panzerfaust,
+  Weapon.grenadePistol,
+  Weapon.axe,
+  Weapon.sabre,
+  Weapon.sledgehammer,
+  Weapon.pitchfork,
+  ...WONDERS,
+] as const;
 
 /** What a soldier can have in their hands. */
 export const HAND_WEAPONS = [
@@ -129,11 +216,19 @@ export const HAND_WEAPONS = [
   Weapon.mosinScoped,
   Weapon.tozB,
   Weapon.tokarev,
+  ...NIGHT_WEAPONS,
 ] as const;
 export type HandWeapon = (typeof HAND_WEAPONS)[number];
 
 /** What a soldier throws without putting their weapon away. */
-export type ThrownWeapon = typeof Weapon.grenade | typeof Weapon.smokeGrenade | typeof Weapon.ammoBox;
+export const THROWN_WEAPONS = [
+  Weapon.grenade,
+  Weapon.smokeGrenade,
+  Weapon.ammoBox,
+  Weapon.molotov,
+  Weapon.alarmClock,
+] as const;
+export type ThrownWeapon = (typeof THROWN_WEAPONS)[number];
 
 export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.garand]: GARAND,
@@ -191,8 +286,49 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.mosinScoped]: MOSIN_SCOPED,
   [Weapon.tozB]: TOZ_B,
   [Weapon.tokarev]: TOKAREV,
-  [Weapon.horns]: HORNS,
-  [Weapon.bile]: BILE,
-  [Weapon.ironGun]: IRON_GUN,
+  [Weapon.horns]: dead.HORNS,
+  [Weapon.bile]: dead.BILE,
+  [Weapon.ironGun]: dead.IRON_GUN,
   [Weapon.butt]: BUTT,
+  [Weapon.sten]: night.STEN,
+  [Weapon.greaseGun]: night.GREASE_GUN,
+  [Weapon.m1Carbine]: night.M1_CARBINE,
+  [Weapon.webley]: night.WEBLEY,
+  [Weapon.mauserC96]: night.MAUSER_C96,
+  [Weapon.sawnOff]: night.SAWN_OFF,
+  [Weapon.stg44]: night.STG_44,
+  [Weapon.fg42]: night.FG_42,
+  [Weapon.bren]: night.BREN,
+  [Weapon.browning]: night.BROWNING,
+  [Weapon.auto5]: night.AUTO_5,
+  [Weapon.panzerfaust]: night.PANZERFAUST,
+  [Weapon.grenadePistol]: night.GRENADE_PISTOL,
+  [Weapon.axe]: night.AXE,
+  [Weapon.sabre]: night.SABRE,
+  [Weapon.sledgehammer]: night.SLEDGEHAMMER,
+  [Weapon.pitchfork]: night.PITCHFORK,
+  [Weapon.flamethrower]: night.FLAMETHROWER,
+  [Weapon.arcLamp]: night.ARC_LAMP,
+  [Weapon.icebox]: night.ICEBOX,
+  [Weapon.thunderBell]: night.THUNDER_BELL,
+  [Weapon.nailer]: night.NAILER,
+  [Weapon.turnipGun]: night.TURNIP_GUN,
+  [Weapon.sawmill]: night.SAWMILL,
+  [Weapon.pocket88]: night.POCKET_88,
+  [Weapon.scythe]: night.SCYTHE,
+  [Weapon.moonbeam]: night.MOONBEAM,
+  [Weapon.pocketOrgan]: night.POCKET_ORGAN,
+  [Weapon.beehive]: night.BEEHIVE,
+  [Weapon.molotov]: engines.MOLOTOV,
+  [Weapon.alarmClock]: engines.ALARM_CLOCK,
+  [Weapon.clockwork]: engines.CLOCKWORK,
+  [Weapon.barrage]: engines.BARRAGE,
+  [Weapon.blockbuster]: engines.BLOCKBUSTER,
+  [Weapon.grapeshot]: engines.GRAPESHOT,
+  [Weapon.clockGun]: engines.CLOCK_GUN,
+  [Weapon.berthaGun]: dead.BERTHA_GUN,
+  [Weapon.satchel]: dead.SATCHEL,
+  [Weapon.musket]: dead.MUSKET,
+  [Weapon.spark]: dead.SPARK,
+  [Weapon.gob]: dead.GOB,
 };

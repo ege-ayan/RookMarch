@@ -1,3 +1,4 @@
+import { EngineKind } from "../night/engines.ts";
 import { StoreKind } from "../night/stores.ts";
 import { Team } from "../team.ts";
 import { GunKind } from "../vehicles/fixed-gun.ts";
@@ -9,6 +10,7 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "./buildings.ts";
 import {
   Climate,
+  type EngineSite,
   type FlatPlace,
   type GameMap,
   MapId,
@@ -17,6 +19,8 @@ import {
   type VehicleStand,
 } from "./game-map.ts";
 import { buildPit, layGround, PIT_BLOCKS, pave } from "./groundwork.ts";
+import { sitesFrom } from "./kit/night-sites.ts";
+import { Heading } from "./layout.ts";
 import { growBush, growTree } from "./plants.ts";
 import { groundHeight, scatter } from "./terrain.ts";
 
@@ -125,14 +129,79 @@ const ZONES: readonly FlatPlace[] = [
   [46, 2],
 ];
 
-const [NORTH, SOUTH] = [0, Math.PI];
-/** For the night: ammunition where everybody starts, and the rest against the houses all around. */
+/** For the night: ammunition where everybody starts, and the rest against the houses all around. Metres from the middle. */
+const { store, engine } = sitesFrom({
+  x: MIDDLE.x * BLOCK_METRES,
+  z: MIDDLE.z * BLOCK_METRES,
+  level: VILLAGE_LEVEL,
+});
 const STORES: readonly StoreSite[] = [
-  { kind: StoreKind.ammunition, at: [9, -8], yaw: SOUTH },
-  { kind: StoreKind.ammunition, at: [-30, 8], yaw: NORTH },
-  { kind: StoreKind.guns, at: [-15, -22.5], yaw: SOUTH },
-  { kind: StoreKind.rations, at: [60.5, 12.5], yaw: NORTH },
-  { kind: StoreKind.armourer, at: [-52, 12.5], yaw: NORTH },
+  store(StoreKind.ammunition, [4.5, -4], Heading.south),
+  store(StoreKind.ammunition, [-15, 4], Heading.north),
+  store(StoreKind.guns, [-7.5, -11.2], Heading.south),
+  store(StoreKind.rations, [30.2, 6.2], Heading.north),
+  store(StoreKind.armourer, [-26, 6.2], Heading.north),
+  store(StoreKind.blades, [-15.8, -11.2], Heading.south),
+  store(StoreKind.inventor, [8.6, -11.2], Heading.south),
+  store(StoreKind.mason, [-32.5, -11.2], Heading.south),
+  store(StoreKind.quartermaster, [35, 6.5], Heading.west),
+  store(StoreKind.telephone, [36, -6], Heading.west),
+  store(StoreKind.crate, [-20, -5.5], Heading.south),
+  store(StoreKind.crate, [-5, 20], Heading.east),
+  store(StoreKind.crate, [26, -8], Heading.south),
+];
+
+/** A trap across each of the four roads. */
+const ENGINES: readonly EngineSite[] = [
+  engine({ kind: EngineKind.generator, name: "Generator", at: [36.5, 4], yaw: Heading.west }),
+  engine({
+    kind: EngineKind.fence,
+    name: "West road wires",
+    at: [-23.4, -4],
+    yaw: Heading.north,
+    reach: [
+      [-24, -2.5],
+      [-22.8, 2.5],
+    ],
+  }),
+  engine({
+    kind: EngineKind.saw,
+    name: "North road saws",
+    at: [4, -22.4],
+    yaw: Heading.east,
+    reach: [
+      [-2.5, -23],
+      [2.5, -21.8],
+    ],
+  }),
+  engine({
+    kind: EngineKind.fence,
+    name: "East road wires",
+    at: [26.6, -4],
+    yaw: Heading.north,
+    reach: [
+      [26, -2.5],
+      [27.2, 2.5],
+    ],
+  }),
+  engine({
+    kind: EngineKind.burner,
+    name: "South road burner",
+    at: [4, 22.6],
+    yaw: Heading.east,
+    reach: [
+      [-2.5, 22],
+      [2.5, 23.2],
+    ],
+  }),
+  engine({ kind: EngineKind.cannon, name: "West road cannon", at: [-7, -0.8], yaw: Heading.west }),
+  engine({ kind: EngineKind.cannon, name: "East road cannon", at: [7, -0.8], yaw: Heading.east }),
+  engine({ kind: EngineKind.well, name: "Village pump", at: [-12, -7.5], yaw: Heading.south }),
+  engine({ kind: EngineKind.gunner, name: "Crossroads gunner", at: [10, -6.5], yaw: Heading.south }),
+  engine({ kind: EngineKind.gunner, name: "Orchard gunner", at: [-5.5, 6.5], yaw: Heading.south }),
+  engine({ kind: EngineKind.bell, name: "Church bell", at: [14, 4.5], yaw: Heading.north }),
+  engine({ kind: EngineKind.organ, name: "Fairground organ", at: [18, -8], yaw: Heading.south }),
+  engine({ kind: EngineKind.cart, name: "Cart to the bunker", at: [-34, 4], yaw: Heading.north, exit: [34, 0.2, -4] }),
 ];
 
 /** Along both roads and in the fields. */
@@ -169,8 +238,9 @@ export const CROSSROADS: GameMap = {
   night: {
     area: { x: 204, z: 108, width: 104, depth: 104 },
     start: { yaw: 0, places: [inMetres([-3, 3]), inMetres([3, 3]), inMetres([-3, -3]), inMetres([3, -3])] },
-    stores: STORES.map(({ at, ...store }) => ({ ...store, at: inMetres(at) })),
+    stores: STORES,
     doors: [],
+    engines: ENGINES,
   },
 };
 
