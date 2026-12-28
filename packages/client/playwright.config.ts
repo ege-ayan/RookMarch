@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const ORIGIN = "http://localhost:8799";
+/** The production build on the Workers runtime, with its maps worked out: what ships is what is tested. */
+const BUILD = "pnpm build && pnpm --filter @rookmarch/server save-arenas";
+const SERVE = "pnpm --filter @rookmarch/server exec wrangler dev --port 8799 --define HAS_SAVED_ARENAS:true";
 const ci = process.env["CI"] !== undefined;
 /** The tests draw without a graphics card, and look at what happens and not at how fine it is drawn. */
 const COARSE = { origin: ORIGIN, localStorage: [{ name: "rookmarch.pictureHeight", value: "360" }] };
@@ -23,9 +26,8 @@ export default defineConfig({
   // The whole browser: the smaller one Playwright prefers without a window cannot lock the pointer.
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } }],
   webServer: {
-    // The production build on the Workers runtime: what ships is what is tested. Its state starts
-    // empty, so that no room of an earlier run is found.
-    command: 'pnpm build && pnpm --filter @rookmarch/server exec wrangler dev --port 8799 --persist-to "$(mktemp -d)"',
+    // Its state starts empty, so that no room of an earlier run is found.
+    command: `${BUILD} && ${SERVE} --persist-to "$(mktemp -d)"`,
     url: ORIGIN,
     reuseExistingServer: false,
     timeout: 120_000,
