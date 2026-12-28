@@ -1,7 +1,7 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
-import type { ArmourDamage } from "@rookmarch/shared/combat/firearm";
+import { type ArmourDamage, armourDamageOf } from "@rookmarch/shared/combat/firearm";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { type PlaneTraits, planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { type TankTraits, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
@@ -34,7 +34,7 @@ export function armour(): Html {
           }),
         ]),
       )}
-      <p>Bullets do nothing to a tank. The bomb of a Stuka does everything.</p>
+      <p>Fewer will do if one of them finds the ammunition, and more if they come in flat and glance off. Ordinary bullets do nothing to a tank. The bomb of a Stuka does everything.</p>
     </div>`;
 }
 
@@ -84,7 +84,7 @@ export function sky(): Html {
 /** How many hits of a weapon a tank takes from each side. */
 export function hitsToStop(entry: Entry, weapon: Weapon): ArmourDamage {
   const { health, armour: plates } = tankOf(entry);
-  const { front, side, rear } = ARSENAL[weapon].blast?.armour ?? { front: 0, side: 0, rear: 0 };
+  const { front, side, rear } = armourDamageOf(ARSENAL[weapon]);
   return {
     front: Math.ceil(health / (front * plates.front)),
     side: Math.ceil(health / (side * plates.side)),

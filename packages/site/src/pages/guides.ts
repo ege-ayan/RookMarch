@@ -37,17 +37,18 @@ const GUIDES: readonly Guide[] = [
     chapters: [
       [
         "Know what hurts it",
-        html`<p>Rifles, machine guns and pistols do nothing to armour, so do not even start. Take the <a href="/classes/anti-tank/">anti-tank class</a>, climb into a tank yourself, or man one of the <a href="/vehicles/guns/">heavy guns</a> that each side has set up.</p>
+        html`<p>Rifles, machine guns and pistols do nothing to armour, so do not even start. The one exception is the <a href="${pathOf(SectionId.weapons, "ptrs-41")}">PTRS-41</a>. Take the <a href="/classes/anti-tank/">anti-tank class</a>, climb into a tank yourself, or man one of the <a href="/vehicles/guns/">heavy guns</a> that each side has set up.</p>
         ${armour()}`,
       ],
       [
         "Get behind it",
-        html`<p>Front armour is there to be shot at. From behind, a hit does about twice as much. So let the tank drive past before you do anything.</p>
+        html`<p>Front armour is there to be shot at. From behind, a hit does up to twice as much, and it finds the engine. A tank without its engine crawls for twelve seconds, which is time for another rocket. So let it drive past before you do anything.</p>
         <ul class="advice">
           <li>Wait inside a house beside the road, away from the window. Tank crews look at windows.</li>
           <li>Fire, then change your place before you reload. The smoke of a rocket points straight at you.</li>
           <li>A turret needs time to turn, and a heavy tank needs the most. Run around it, not away from it.</li>
-          <li>Walls help only for a while. One shell opens them.</li>
+          <li>Come in at a right angle. What hits a plate too flat glances off.</li>
+          <li>Walls help only for a while. One shell opens them, and a tank drives right through.</li>
         </ul>`,
       ],
       [
@@ -83,7 +84,7 @@ const GUIDES: readonly Guide[] = [
       ],
       [
         "For your first drive",
-        html`<p>Take the <a href="${pathOf(SectionId.tanks, "sherman")}">Sherman</a>. It forgives a miss, because the next shell is loaded in about three seconds, and it forgives being surprised, because its turret is there before theirs. With the Soviets take the <a href="${pathOf(SectionId.tanks, "t-34")}">T-34</a>, and do not stop.</p>`,
+        html`<p>Take the <a href="${pathOf(SectionId.tanks, "sherman")}">Sherman</a>. It forgives a miss, because the next shell is loaded in about three seconds, and it forgives being surprised, because its turret is there before theirs. With the Soviets take the <a href="${pathOf(SectionId.tanks, "t-34")}">T-34</a>, and do not stop, not even for a house: every tank goes through brick, stone and sandbags. It loses a little speed and gains a door.</p>`,
       ],
       [
         "In a heavy one",

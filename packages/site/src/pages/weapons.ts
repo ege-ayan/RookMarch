@@ -3,7 +3,7 @@ import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import { buttOf } from "@rookmarch/shared/combat/butts";
-import { damageAt, type Firearm } from "@rookmarch/shared/combat/firearm";
+import { armourDamageOf, damageAt, type Firearm } from "@rookmarch/shared/combat/firearm";
 import { BodyPart, DAMAGE_SHARE } from "@rookmarch/shared/combat/hit-boxes";
 import { gearOf, KITS, type Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
@@ -20,6 +20,7 @@ import type { Page } from "../page.ts";
 import {
   card,
   classOf,
+  counted,
   entryOf,
   historySection,
   link,
@@ -43,7 +44,7 @@ const GROUPS: readonly (readonly [name: string, text: string, roles: readonly st
   ["Rifles", "One pull, one shot, no working of a bolt. What most people carry, and for a reason.", ["Rifle"]],
   [
     "Bolt-action rifles",
-    "A single hit in the chest ends it. A miss gives the other side a second to think.",
+    "A single hit in the chest ends it, and the bullet goes on into whoever stands behind. A miss gives the other side a second to think.",
     ["Bolt-action rifle"],
   ],
   [
@@ -54,12 +55,12 @@ const GROUPS: readonly (readonly [name: string, text: string, roles: readonly st
   ["Shotguns", "The last word in any room. Nobody has ever won a field with one.", ["Shotgun"]],
   [
     "Machine guns",
-    "They hold a street, as long as whoever holds them is on one knee.",
+    "They hold a street, best with whoever holds them on one knee. Three or four hits are plenty.",
     ["Automatic rifle", "Machine gun"],
   ],
   [
     "Sniper rifles",
-    "Two people per team may carry one. Everybody they aim at is marked for their friends.",
+    "Two people per team may carry one. Everybody they aim at is marked for their friends, and one bullet can do for three.",
     ["Sniper rifle"],
   ],
   [
@@ -68,7 +69,11 @@ const GROUPS: readonly (readonly [name: string, text: string, roles: readonly st
     ["Rocket launcher", "Anti-tank rifle"],
   ],
   ["Pistols", "Quicker to draw than anything is to reload.", ["Pistol"]],
-  ["Blades", "They never run dry. You only have to get there.", ["Blade"]],
+  [
+    "Blades",
+    "They never run dry. A spade kills with one blow, a knife with one in the back. You only have to get there.",
+    ["Blade"],
+  ],
 ];
 
 const PARENTS = [{ name: "Weapons", path: "/weapons/" }] as const;
@@ -167,7 +172,8 @@ function weaponPage(entry: Entry): Page {
         ${traitList(traits)}
       </div>
       <div class="facts">
-        ${arm.isBlade ? null : effectOf(weapon)}
+        ${arm.isBlade ? null : hitsOnPeople(weapon)}
+        ${hitsOnTanks(weapon)}
         ${carriers(weapon)}
         ${atNight(weapon)}
         ${rivals(entry)}
@@ -178,13 +184,15 @@ function weaponPage(entry: Entry): Page {
   };
 }
 
-function effectOf(weapon: HandWeapon): Html | null {
-  const { force, blast, pellets } = ARSENAL[weapon];
-  if (force !== null) {
-    const hits = (metres: number, part: BodyPart): number =>
-      Math.ceil(FULL_HEALTH / (damageAt(force, metres) * pellets * DAMAGE_SHARE[part]) - 1e-6);
-    const unit = pellets === 1 ? "hits" : "shots, if every pellet hits";
-    return html`<section>
+function hitsOnPeople(weapon: HandWeapon): Html | null {
+  const { force, pellets, pierces } = ARSENAL[weapon];
+  if (force === null) {
+    return null;
+  }
+  const hits = (metres: number, part: BodyPart): number =>
+    Math.ceil(FULL_HEALTH / (damageAt(force, metres) * pellets * DAMAGE_SHARE[part]) - 1e-6);
+  const unit = pellets === 1 ? "hits" : "shots, if every pellet hits";
+  return html`<section>
         <h2>How many ${unit}</h2>
         ${table(
           ["Distance", "Head", "Chest", "Arm or leg"],
@@ -195,9 +203,12 @@ function effectOf(weapon: HandWeapon): Html | null {
             hits(metres, BodyPart.leg),
           ]),
         )}
+        ${pierces === 0 ? null : html`<p>A bullet goes through ${pierces === 1 ? "one person" : `${counted(pierces)} people`} and hits the next. Each of them takes a fifth of its force.</p>`}
       </section>`;
-  }
-  return blast === null
+}
+
+function hitsOnTanks(weapon: HandWeapon): Html | null {
+  return armourDamageOf(ARSENAL[weapon]).side === 0
     ? null
     : html`<section>
         <h2>Hits to stop a tank</h2>

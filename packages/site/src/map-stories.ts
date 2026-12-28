@@ -20,7 +20,7 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
     lanes: [
       [
         "The sunken lane",
-        "Hedgerows, orchards and the graveyard behind the church. No tank fits through, and nobody sees far.",
+        "Hedgerows, orchards and the graveyard behind the church. Tanks seldom come here, and nobody sees far.",
       ],
       ["The square", "Market stalls, a well, and windows on all sides that look down on them. Every road ends here."],
       [

@@ -31,3 +31,32 @@
 .signs .icon {
   flex: none;
 }
+
+.medals li {
+  flex-wrap: nowrap;
+}
+
+.medals .icon {
+  width: 2.2em;
+}
+
+.medals small {
+  display: block;
+  color: var(--faded);
+}
+
+.medals .bronze .icon {
+  color: #d99a5b;
+}
+
+.medals .silver .icon {
+  color: #dfe6ea;
+}
+
+.medals .gold .icon {
+  color: #ffd23e;
+}
+
+.medals .legend .icon {
+  color: #ff6a3c;
+}

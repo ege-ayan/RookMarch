@@ -1,11 +1,15 @@
+import { MEDAL_LOOKS, TIER_CLASSES } from "@rookmarch/client/honours/medal-looks";
+import { TITLE_LOOKS } from "@rookmarch/client/honours/title-looks";
 import { vehicleName } from "@rookmarch/client/hud/vehicle-names";
 import { EVERY_VEHICLE, vehicleOutline } from "@rookmarch/client/icons/vehicle-outlines";
 import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
 import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
+import { MEDALS, TITLES } from "@rookmarch/shared/honours";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Difficulty } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { POINTS_TO_WIN, WRECK_POINTS } from "@rookmarch/shared/standings";
+import { MENDING_TICKS, TankFault } from "@rookmarch/shared/vehicles/tank-faults";
 import { CAPTURE_POINTS, ZONE_POINT_TICKS } from "@rookmarch/shared/zones";
 
 import { scene } from "../addresses.ts";
@@ -33,6 +37,15 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["1 and 2", "Change weapon", "Change seat", "-"],
   ["M", "The whole map. At your base, another choice", "The whole map", "The whole map"],
   ["Tab", "Scoreboard", "Scoreboard", "Scoreboard"],
+];
+
+const FAULTS: readonly (readonly [part: string, meaning: string, fault: TankFault | null])[] = [
+  ["Track", "It stands still", TankFault.tracks],
+  ["Engine", "It crawls", TankFault.engine],
+  ["Gun", "It cannot fire", TankFault.gun],
+  ["Turret ring", "It hardly turns its turret", TankFault.turret],
+  ["Crew", "It loads slowly", TankFault.crew],
+  ["Ammunition", "More than half as much damage again", null],
 ];
 
 const DIFFICULTY_TEXTS: Readonly<Record<Difficulty, string>> = {
@@ -87,10 +100,12 @@ const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])
   ["controls", "Controls", controls],
   ["moving", "Moving", moving],
   ["shooting", "Shooting", shooting],
+  ["armour", "Tank against tank", armour],
   ["map", "The map", battleMap],
   ["signs", "Who killed whom", signs],
   ["points", "Winning", points],
   ["zones", "Zone capture", zones],
+  ["medals", "Medals and titles", honours],
   ["walls", "Breaking things", walls],
   ["rooms", "Your own room", rooms],
   ["bots", "Bots", bots],
@@ -171,11 +186,33 @@ function shooting(): Html {
     <ul class="advice">
       <li>A head counts double. Arms and legs count three quarters.</li>
       <li>Bullets take time to arrive. Aim ahead of whoever runs, and further ahead of whatever flies.</li>
-      <li>Machine guns are steady only when you crouch and aim.</li>
+      <li>Machine guns hit hard. They are at their best when you crouch and aim.</li>
+      <li>Rifles with a bolt, machine guns and everything larger shoot through people. Two enemies in one line are one bullet's work.</li>
       <li>A bar shows how long a reload still takes. It cannot be hurried, but sprinting or a blow with the butt breaks it off.</li>
       <li>Somebody right in front of you and nothing in the magazine? V. A heavy rifle hits harder than a pistol, and takes longer to come back.</li>
+      <li>A spade needs one blow. A knife leaves next to nothing, and from behind nothing at all.</li>
+      <li>Rockets, shells and bombs do not have to hit you. The large ones kill from ten metres away, so get something solid in between.</li>
       <li>How many hits each weapon takes at which distance is on <a href="/weapons/">its page</a>.</li>
     </ul>`;
+}
+
+function armour(): Html {
+  return html`<p>Whoever hits a tank sees where: a picture of it opens at the edge of the screen, with the way of the shell, the splinters inside, and what they broke.</p>
+    ${photo("duel", "A Pershing has destroyed a Panzer IV on a village street. A picture beside it shows the shell and its splinters inside the hull, and tags in the middle say steel duel, cook-off and first blood.", "From the front, right into the ammunition.")}
+    ${table(
+      ["What is hit", "What it means", "Mended after"],
+      FAULTS.map(([part, meaning, fault]) => [
+        part,
+        meaning,
+        fault === null ? "Never" : `${seconds(MENDING_TICKS[fault])} s`,
+      ]),
+    )}
+    <ul class="advice">
+      <li>The crew mends everything by itself, but not the plates. A red sign above your health says what is broken, and for how long.</li>
+      <li>Come at a plate from too flat an angle and the shell glances off. So stand at an angle yourself, and shoot at what faces you.</li>
+      <li>Front plates are thick, and the engine lies behind. Both are reasons to go around.</li>
+    </ul>
+    ${photo("damaged", "Smoke rises from a Panzer IV on a village street. Signs above its health say: gun jammed, turret stuck, loader hurt.", "The other end of it. Four seconds can be long.")}`;
 }
 
 function battleMap(): Html {
@@ -230,18 +267,33 @@ function zones(): Html {
     </ul>`;
 }
 
+function honours(): Html {
+  return html`<p>What you have just done stands in the middle of the screen, with a sound of its own. There are ${MEDALS.length} medals. Most come by themselves, and some will take you an evening.</p>
+    <ul class="signs medals">${MEDALS.map((medal) => {
+      const { name, blurb, icon: outline, tier } = MEDAL_LOOKS[medal];
+      return html`<li class="${TIER_CLASSES[tier]}">${icon(outline)}<span>${name}<small>${blurb}</small></span></li>`;
+    })}</ul>
+    <p>Whoever does the same thing again and again gets a title. It stands beside the name for the rest of the match, so everybody knows whom to look out for.</p>
+    <ul class="signs medals">${TITLES.map((title) => {
+      const { name, deed, icon: outline } = TITLE_LOOKS[title];
+      return html`<li>${icon(outline)}<span>${name}<small>${deed}</small></span></li>`;
+    })}</ul>
+    <p>Neither is worth any points, and both are gone with the match.</p>`;
+}
+
 function walls(): Html {
   return html`<p>Everything but the bedrock is made of blocks, and explosions break them. What has nothing to stand on comes down.</p>
     ${table(
       ["With this", "you get through"],
       [
         ["Grenade", "Hedges, doors, planks, tiles"],
-        ["Rocket", "A brick or stone wall, sandbags"],
-        ["Tank shell", "The same, and more of it"],
-        ["Bomb", "Concrete, and whoever was under it"],
+        ["Rocket", "A brick or stone wall, sandbags, and whoever leans on them"],
+        ["Tank shell", "The same with a larger hole, and thin concrete"],
+        ["Bomb", "Half a house, and everybody in it"],
+        ["The tank itself", "Houses, walls, trees and sandbags, but not concrete, steel or earth"],
       ],
     )}
-    <p>So a wall is where you hide until somebody brings a rocket. The other way round, there is always one more door than you see.</p>
+    <p>So a wall is where you hide until somebody brings a rocket, or simply does not brake. The other way round, there is always one more door than you see.</p>
     ${photo("aurore-fields", "A Sherman and two riflemen cross a ploughed field towards a village.")}`;
 }
 
@@ -276,6 +328,10 @@ function screen(): Html {
 
 function guides(): Html {
   return html`<dl class="terms">${GUIDE_LINKS.map(({ name, path, text }) => html`<div><dt><a href="${path}">${name}</a></dt><dd>${text}</dd></div>`)}</dl>`;
+}
+
+function seconds(ticks: number): number {
+  return Math.round(ticks / TICKS_PER_SECOND);
 }
 
 function questions(): Html {

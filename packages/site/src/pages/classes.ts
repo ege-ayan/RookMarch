@@ -21,12 +21,12 @@ const ADVICE: Readonly<Record<Kit, readonly string[]>> = {
   [Kit.rifleman]: [
     "Two hits in the chest are enough at any distance you will fight at. Stop, aim, fire twice.",
     "Your grenades go off three and a half seconds after you let go. Bounce them off a wall and around the corner.",
-    "Empty? The spade takes two blows, and nobody expects it.",
+    "Empty? The spade needs one blow, and reaches further than you would think.",
   ],
   [Kit.boltRifleman]: [
-    "Keep your distance. Between two of your shots a submachine gun fires about twelve.",
+    "Keep your distance. Between two of your shots a submachine gun fires about ten.",
     "Fire, step behind the wall, work the bolt, step out somewhere else.",
-    "A head counts double, but you do not need it. Aim for the middle.",
+    "A head counts double, but you do not need it. Aim for the middle, and wait until two of them stand in one line: the bullet goes through.",
   ],
   [Kit.shockTrooper]: [
     "Throw smoke into the street and cross it. It hides you for fourteen seconds, from bots too.",
@@ -36,21 +36,21 @@ const ADVICE: Readonly<Record<Kit, readonly string[]>> = {
   [Kit.shotgunner]: [
     "Wait in the room, not in front of it. Let them come to you.",
     "Upper floors have two ways in. Listen for the ladder.",
-    "The knife is quicker than reloading a double-barrelled gun.",
+    "The knife is quicker than reloading a double-barrelled gun. From behind it needs a single stab.",
   ],
   [Kit.support]: [
-    "Put up your sandbags first, then kneel behind them. Standing up, you hit very little.",
+    "Put up your sandbags first, then kneel behind them. Standing up, you waste half of the belt.",
     "Drop your ammunition where the tank hunters are: rockets are what your team runs out of.",
     "Machine guns are how a street is closed. Fire at the corner, not at the soldier.",
   ],
   [Kit.antiTank]: [
-    "From behind, any tank gives way twice as fast as from the front. Let it pass, then fire.",
+    "From behind, any tank gives way twice as fast as from the front, and its engine is there too. Let it pass, then fire.",
     "A rocket opens a house as well. Make a door where nobody is watching.",
     "Your pistol is for the walk there. Do not start anything with it.",
   ],
   [Kit.sniper]: [
     "Hold your sights on somebody, and your whole team sees them for four seconds.",
-    "After two shots they know which tower. Leave it.",
+    "Your bullet goes through two people and hits a third. After two shots they know which tower, so leave it.",
     "You have no second weapon. Whoever climbs up to you has won.",
   ],
 };
