@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Piece } from "./piece.ts";
 import { allies } from "./pieces/allies.ts";
 import { axis } from "./pieces/axis.ts";
+import { colossus } from "./pieces/colossus.ts";
 import { comintern } from "./pieces/comintern.ts";
 import { graveyard } from "./pieces/graveyard.ts";
 import { onslaught } from "./pieces/onslaught.ts";
@@ -15,7 +16,7 @@ import { Score } from "./score.ts";
 import { RATE } from "./signal.ts";
 import type { Stereo } from "./stage.ts";
 
-const PIECES: Readonly<Record<string, Piece>> = { rookmarch, allies, axis, comintern, graveyard, onslaught };
+const PIECES: Readonly<Record<string, Piece>> = { rookmarch, allies, axis, comintern, graveyard, onslaught, colossus };
 
 /**
  * An encoder leaves a short silence at both ends. So the end of a piece comes once more before its start, and its

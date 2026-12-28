@@ -20,7 +20,7 @@ const CHASE_CHORDS = chords("Dm:4 Dm:4 Eb:4 Dm:4 Dm:4 Bb:4 Eb:4 A:4");
 const CHASE = {
   pattern: [0, 0, 1, 0, 12, 0, 1, 0, 0, 3, 1, 0, 13, 12, 1, 0],
   beats: 0.25,
-  from: 38,
+  from: 36,
   force: 0.7,
 } as const;
 const CRY = melody(
@@ -96,7 +96,7 @@ function breath(score: Score): void {
     swelling(
       ostinato(
         changes.slice(2).map((chord) => ({ ...chord, at: chord.at - 16 })),
-        { ...CHASE, from: 50 },
+        { ...CHASE, from: 48 },
       ),
       0.5,
       1.1,
