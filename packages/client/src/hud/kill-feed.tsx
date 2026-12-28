@@ -3,6 +3,7 @@ import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import type { ComponentChildren, JSX } from "preact";
 
+import { TITLE_LOOKS } from "../honours/title-looks.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
@@ -53,6 +54,16 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
           took {entry.letter}
         </li>
       );
+    case HudNewsKind.title: {
+      const { name, icon } = TITLE_LOOKS[entry.title];
+      return (
+        <Line isOwn={entry.party.isSelf} isAgainstSelf={false}>
+          <Party party={entry.party} />
+          <Icon outline={icon} name="is now the" />
+          <span class="honour">{name}</span>
+        </Line>
+      );
+    }
     case HudNewsKind.wreck:
       return <WreckLine wreck={entry} />;
     case HudNewsKind.kill:

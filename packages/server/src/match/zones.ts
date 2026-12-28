@@ -29,6 +29,11 @@ export class Zones {
     return this.#states;
   }
 
+  /** Whether a place is in one of them. */
+  covers(place: Position): boolean {
+    return this.#middles.some((middle) => isInZone(middle, place));
+  }
+
   step(fighters: readonly Fighter[], tick: number): Yield {
     // Whoever fires a gun that stands in a zone is there too, but no tank or aircraft can hold one.
     const present = fighters.filter(({ isAlive, isDown, berth }) => {

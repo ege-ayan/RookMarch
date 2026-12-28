@@ -86,11 +86,17 @@ class RemotePlayer {
   bursts = 0;
   /** How many blocks people have put up or taken away. */
   built = 0;
+  /** How many blocks their own tank has driven through. */
+  crushed = 0;
   readonly ruins = new Ruins(this.world, {
     replaced: () => undefined,
     isAstray: (chunk) => {
       this.#up.send(encodeChunkRequest(chunk), this.#now);
     },
+    foreseen: ({ broken }) => {
+      this.crushed += broken.length;
+    },
+    mistaken: () => undefined,
   });
   readonly others = new Others();
   readonly #up: Wire;
@@ -133,7 +139,7 @@ class RemotePlayer {
     for (const packet of this.#down.arrived(now)) {
       const message = decodeServerMessage(packet);
       if (message.type === ServerMessageType.welcome) {
-        this.local = new LocalPlayer(this.world, message.playerId, { feet: message.feet, outfit: message.outfit });
+        this.local = new LocalPlayer(this.world, this.ruins, { ...message, id: message.playerId });
       } else if (message.type === ServerMessageType.snapshot) {
         if (this.local !== null) {
           this.local.hulls = hullsAsSent(message.vehicles.tanks);
@@ -151,6 +157,8 @@ class RemotePlayer {
     if (message.type === ServerMessageType.burst) {
       this.bursts += 1;
       this.ruins.burst(message);
+    } else if (message.type === ServerMessageType.crush) {
+      this.ruins.crush(message);
     } else if (message.type === ServerMessageType.blocks) {
       this.built += message.blocks.length;
       this.ruins.build(message.blocks);
@@ -324,6 +332,9 @@ describe("a match over a bad network", () => {
     });
     // The server is the first to know when a shell takes away the wall that the tank leans on.
     expect(crew.local?.corrections).toBeLessThanOrEqual(1);
+    // It has broken through walls on its way, and both sides agree on what is left of them.
+    expect(crew.crushed).toBeGreaterThan(50);
+    expect(crew.ruins.replacements).toBe(0);
     expect(own.frames).toBeGreaterThan(7000);
     // Full speed is 9 m/s, and a little more downhill.
     expect(own.fastest).toBeLessThan(11);

@@ -1,3 +1,4 @@
+import type { Title } from "@rookmarch/shared/honours";
 import {
   INTERMISSION_TICKS,
   leaderOf,
@@ -38,7 +39,7 @@ export class Scoreboard {
   }
 
   add(playerId: number): void {
-    this.#scores.set(playerId, { playerId, points: 0, kills: 0, deaths: 0 });
+    this.#scores.set(playerId, { playerId, points: 0, kills: 0, deaths: 0, title: null });
     this.#standings = null;
   }
 
@@ -68,6 +69,11 @@ export class Scoreboard {
       this.grant(team, points);
     }
     this.#change(id, (score) => ({ points: score.points + points }));
+  }
+
+  /** From now on they are known as this. */
+  entitle(id: number, title: Title): void {
+    this.#change(id, () => ({ title }));
   }
 
   /** For a team as a whole. */

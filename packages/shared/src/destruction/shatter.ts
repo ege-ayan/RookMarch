@@ -38,6 +38,12 @@ const RESISTANCE: Readonly<Record<Material, number>> = {
   [Material.ice]: 3.5,
   [Material.water]: 5,
 };
+
+/** How much of a blast a material takes until it breaks. */
+export function resistanceOf(material: Material): number {
+  return RESISTANCE[material];
+}
+
 const LEAST_RESISTANCE = RESISTANCE[Material.foliage];
 
 /** A blast loses a power of 1 over this many blocks. */
@@ -51,12 +57,25 @@ const STEPS_PER_BLOCK = 16;
  * same arguments always break the same blocks. `from` must be a place as it is sent.
  */
 export function shatter(world: VoxelWorld, from: Position, power: number): Breach {
-  const broken = blocksWithin(from, reachOf(power, LEAST_RESISTANCE)).flatMap(([x, y, z]) => {
-    const material = world.materialAt(x, y, z);
-    return material !== Material.air && isBroken(world, from, power, { place: [x, y, z], material })
-      ? [{ place: [x, y, z] as const, material }]
-      : [];
-  });
+  const reach = reachOf(power, LEAST_RESISTANCE);
+  const [xs, zs] = [numbersAround(from[0], reach, WORLD_BLOCKS.x), numbersAround(from[2], reach, WORLD_BLOCKS.z)];
+  const broken: Block[] = [];
+  // From the lowest up. A bomb reaches more than a hundred thousand places, so most must cost next to nothing.
+  for (const y of numbersAround(from[1], reach, WORLD_BLOCKS.y)) {
+    for (const z of zs) {
+      for (const x of xs) {
+        const material = world.materialAt(x, y, z);
+        if (material !== Material.air && isBroken(world, from, power, { place: [x, y, z], material })) {
+          broken.push({ place: [x, y, z], material });
+        }
+      }
+    }
+  }
+  return takeOut(world, broken);
+}
+
+/** Takes these blocks away, and what falls because of that. */
+export function takeOut(world: VoxelWorld, broken: readonly Block[]): Breach {
   take(world, broken);
   const fallen = looseBlocks(world, broken, (x, y, z) => isBedrock(world, x, y, z));
   take(world, fallen);
@@ -103,16 +122,6 @@ function isBroken(world: VoxelWorld, from: Position, power: number, { place, mat
 /** From the middle of a block, along one axis. */
 function stepsAway(metres: number, block: number): number {
   return Math.round((metres / BLOCK_METRES) * STEPS_PER_BLOCK) - block * STEPS_PER_BLOCK - STEPS_PER_BLOCK / 2;
-}
-
-/** Every block of the world in a box around a place, from the lowest up. */
-function blocksWithin(from: Position, reach: number): Block["place"][] {
-  const [xs, ys, zs] = [
-    numbersAround(from[0], reach, WORLD_BLOCKS.x),
-    numbersAround(from[1], reach, WORLD_BLOCKS.y),
-    numbersAround(from[2], reach, WORLD_BLOCKS.z),
-  ];
-  return ys.flatMap((y) => zs.flatMap((z) => xs.map((x) => [x, y, z] as const)));
 }
 
 function numbersAround(metres: number, reach: number, end: number): number[] {

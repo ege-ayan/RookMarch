@@ -18,37 +18,51 @@ export type Surface = (typeof Surface)[keyof typeof Surface];
 /** What a line meets first. `material` is null for what is not a block. */
 export type Met = { place: Position; normal: Position; surface: Surface; material: Material | null };
 
-/** A straight way between two places. `fuse` is how near to an aircraft it already ends, in metres. */
-export type Way = { from: Position; to: Position; fuse?: number };
+/** `victim` tells one body from any other, and is null for everything else. */
+export type Encounter = Met & { victim: string | null };
 
-type Meeting = { share: number; surface: Surface };
+/**
+ * A straight way between two places. `fuse` is how near to an aircraft it already ends, in metres. `pierced` are the
+ * victims that it goes through.
+ */
+export type Way = { from: Position; to: Position; fuse?: number; pierced?: ReadonlySet<string> };
+
+type Meeting = { share: number; surface: Surface; victim: string | null };
+
+const NOBODY: ReadonlySet<string> = new Set();
 
 /** The first thing on a way, as it is shown. The viewer meets neither themselves nor what they sit in. */
-export function firstMet(world: VoxelWorld, scenery: Scenery, viewerId: number, way: Way): Met | null {
+export function firstMet(world: VoxelWorld, scenery: Scenery, viewerId: number, way: Way): Encounter | null {
   const block = firstObstacle(world, way.from, way.to);
   const meetings = metAmong(scenery, viewerId, way);
   if (block !== null) {
-    meetings.push({ share: block.share, surface: Surface.block });
+    meetings.push({ share: block.share, surface: Surface.block, victim: null });
   }
   const [first] = meetings.toSorted((one, other) => one.share - other.share);
-  return first === undefined ? null : metAt(first, block, way);
+  return first === undefined ? null : { ...metAt(first, block, way), victim: first.victim };
 }
 
-function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, { from, to, fuse }: Way): Meeting[] {
+function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, way: Way): Meeting[] {
+  const { from, to, fuse, pierced = NOBODY } = way;
   const bodies = poses
     .filter(({ isAlive, id }) => isAlive && id !== viewerId && planeOf(id, planes) === null)
-    .map((pose) => ({ share: firstBodyPart(pose, from, to)?.share, surface: Surface.body }));
+    .map((pose) => {
+      return { share: firstBodyPart(pose, from, to)?.share, surface: Surface.body, victim: `soldier ${pose.id}` };
+    });
   const dead = zombies.map((zombie) => {
-    return { share: firstBodyPart(targetOf(zombie), from, to)?.share, surface: Surface.dead };
+    const share = firstBodyPart(targetOf(zombie), from, to)?.share;
+    return { share, surface: Surface.dead, victim: `zombie ${zombie.id}` };
   });
   const hulls = tanks
     .filter(({ driverId, gunnerId }) => driverId !== viewerId && gunnerId !== viewerId)
-    .map((tank) => ({ share: firstArmour(tank, from, to)?.share, surface: Surface.armour }));
+    .map((tank) => ({ share: firstArmour(tank, from, to)?.share, surface: Surface.armour, victim: null }));
   const airframes = planes
     .filter(({ pilotId }) => pilotId !== viewerId)
-    .map((plane) => ({ share: firstAirframe(plane, from, to, fuse) ?? undefined, surface: Surface.armour }));
-  return [...bodies, ...dead, ...hulls, ...airframes].flatMap(({ share, surface }) =>
-    share === undefined ? [] : [{ share, surface }],
+    .map((plane) => {
+      return { share: firstAirframe(plane, from, to, fuse) ?? undefined, surface: Surface.armour, victim: null };
+    });
+  return [...bodies, ...dead, ...hulls, ...airframes].flatMap(({ share, surface, victim }) =>
+    share === undefined || (victim !== null && pierced.has(victim)) ? [] : [{ share, surface, victim }],
   );
 }
 
@@ -57,7 +71,7 @@ function targetOf({ kind, feet, yaw, hasLegs, hasHelmet }: ZombiePose): Target {
   return { feet, yaw, isCrouched: !hasLegs, size, extras: extrasOf(kind, hasHelmet) };
 }
 
-function metAt({ share, surface }: Meeting, block: BlockHit | null, { from, to }: Way): Met {
+function metAt({ share, surface }: Pick<Meeting, "share" | "surface">, block: BlockHit | null, { from, to }: Way): Met {
   const place = placeBetween(from, to, share);
   if (surface === Surface.block && block !== null) {
     return { place, normal: block.normal, surface, material: block.material };

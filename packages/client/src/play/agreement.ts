@@ -6,6 +6,7 @@ import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
+import { TANK_FAULTS } from "@rookmarch/shared/vehicles/tank-faults";
 
 /** Browsers may round sines differently, by far less than this. */
 const TOLERANCE = 1e-3;
@@ -29,8 +30,17 @@ export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
     soldier.arms.outfit.kit === other.soldier.arms.outfit.kit &&
     soldier.arms.outfit.team === other.soldier.arms.outfit.team &&
     !isRestocked(soldier.arms, other.soldier.arms) &&
-    berthOf(ride) === berthOf(other.ride)
+    berthOf(ride) === berthOf(other.ride) &&
+    !isBroken(ride, other.ride)
   );
+}
+
+/** Whether something in the player's tank is broken `later` that worked before. */
+function isBroken(ride: Ride | null, later: Ride | null): boolean {
+  if (ride?.seat !== Seat.driver || later?.seat !== Seat.driver) {
+    return false;
+  }
+  return TANK_FAULTS.some((fault) => later.tank.faults[fault] > ride.tank.faults[fault]);
 }
 
 function isSamePair({ weapons: one }: Arms, { weapons: other }: Arms): boolean {
@@ -123,6 +133,7 @@ function isSameTank(one: TankState, other: TankState): boolean {
   return (
     one.kind === other.kind &&
     one.isGrounded === other.isGrounded &&
+    TANK_FAULTS.every((fault) => one.faults[fault] === other.faults[fault]) &&
     isSameFirearm(one.gun, other.gun) &&
     isNear(one.place, other.place) &&
     isNear([one.speed, one.turn, one.fall], [other.speed, other.turn, other.fall]) &&

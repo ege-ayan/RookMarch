@@ -7,6 +7,7 @@ import type { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { Seat, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank, type TankState } from "@rookmarch/shared/vehicles/tank";
+import { type TankFault, withFaults } from "@rookmarch/shared/vehicles/tank-faults";
 import type { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { type TankTraits, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -161,6 +162,13 @@ export class Tank {
     this.#idleTicks = 0;
     this.#waitTicks = this.traits.replacementTicks;
     return true;
+  }
+
+  /** These parts no longer work until the crew has mended them. */
+  fail(broken: readonly TankFault[]): void {
+    if (broken.length > 0) {
+      this.#state = { ...this.#state, faults: withFaults(this.#state.faults, broken) };
+    }
   }
 
   /** Lets one tick pass. */

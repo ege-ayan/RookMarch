@@ -1,4 +1,5 @@
 import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { NightState } from "@rookmarch/shared/night/night-state";
@@ -22,6 +23,7 @@ import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messag
 import {
   type BurstNews,
   type ChunkChecksum,
+  type CrushNews,
   decodeServerMessage,
   type HitNews,
   type HordeNews,
@@ -31,6 +33,7 @@ import {
   ServerMessageType,
   type ShotNews,
   type Snapshot,
+  type StrikeNews,
   type Welcome,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
@@ -58,6 +61,12 @@ export type RoomEvents = {
   killed: (news: KillNews) => void;
   wrecked: (news: WreckNews) => void;
   burst: (news: BurstNews) => void;
+  /** A tank has driven through blocks. */
+  crushed: (news: CrushNews) => void;
+  /** A shot of the player has hit a tank. */
+  struck: (news: StrikeNews) => void;
+  /** The player is praised for a deed. */
+  honoured: (medals: readonly Medal[]) => void;
   /** Someone has built with these blocks, or taken them away. */
   built: (blocks: readonly Block[]) => void;
   chunkChanged: (changes: ChunkChanges) => void;
@@ -231,6 +240,15 @@ export class RoomConnection {
         break;
       case ServerMessageType.burst:
         this.#events.burst(message);
+        break;
+      case ServerMessageType.crush:
+        this.#events.crushed(message);
+        break;
+      case ServerMessageType.strike:
+        this.#events.struck(message);
+        break;
+      case ServerMessageType.medals:
+        this.#events.honoured(message.medals);
         break;
       case ServerMessageType.blocks:
         this.#events.built(message.blocks);

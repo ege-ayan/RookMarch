@@ -1,0 +1,139 @@
+/* Under the score and the zones, and well above the middle, where the player aims. */
+.tags {
+  position: fixed;
+  top: 8.4rem;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.75);
+  translate: -50%;
+  pointer-events: none;
+}
+
+.tags li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  height: 2.5rem;
+  margin-bottom: 0.25rem;
+  overflow: hidden;
+  line-height: 1;
+}
+
+.tags strong {
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.tags .slain {
+  height: 2rem;
+  font-size: 1.6rem;
+  text-transform: uppercase;
+  animation:
+    slam 0.16s steps(4) backwards,
+    fold 0.4s 3.2s ease-in forwards;
+}
+
+/* Several medals for one deed come one after the other. `--turn` is the place of each. */
+.tags .medal {
+  --wait: calc(var(--turn) * 0.32s);
+
+  padding: 0 0.9rem 0 0.7rem;
+  color: var(--metal);
+  background: linear-gradient(90deg, transparent, rgb(20 22 16 / 0.86) 12%, rgb(20 22 16 / 0.86) 88%, transparent);
+  border-block: 2px solid var(--metal);
+  animation:
+    slam 0.2s var(--wait) steps(5) backwards,
+    fold 0.4s calc(3.4s + var(--wait)) ease-in forwards;
+}
+
+.tags .medal strong {
+  font-size: 1.9rem;
+}
+
+.tags .medal .icon {
+  font-size: 1.35rem;
+}
+
+.tags small {
+  color: var(--paper);
+  font-size: 1rem;
+}
+
+.medal.bronze {
+  --metal: #d99a5b;
+}
+
+.medal.silver {
+  --metal: #dfe6ea;
+}
+
+.medal.gold {
+  --metal: #ffd23e;
+}
+
+.medal.legend {
+  --metal: #ff6a3c;
+}
+
+.tags .legend strong {
+  animation: glow 0.3s steps(2) 8;
+}
+
+.medal.title {
+  --metal: #8fe0ff;
+}
+
+.honour {
+  color: #8fe0ff;
+}
+
+@keyframes slam {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+
+@keyframes fold {
+  60% {
+    opacity: 0;
+  }
+
+  to {
+    height: 0;
+    margin-bottom: 0;
+    border-width: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes glow {
+  to {
+    color: #fff3c4;
+  }
+}
+
+/* What has broken in the player's tank, above how much is left of it. */
+.faults {
+  position: fixed;
+  bottom: 6.7rem;
+  left: 1.5rem;
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.faults li {
+  padding: 0.1rem 0.5rem;
+  color: #ffd9c2;
+  line-height: 1.3;
+  background: rgb(150 40 20 / 0.9);
+  animation: glow 0.4s steps(2) 4;
+}

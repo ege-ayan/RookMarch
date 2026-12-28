@@ -1,6 +1,6 @@
 import { ARSENAL, HAND_WEAPONS, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import { buttOf } from "@rookmarch/shared/combat/butts";
-import type { Firearm } from "@rookmarch/shared/combat/firearm";
+import { type ArmourDamage, armourDamageOf, type Firearm } from "@rookmarch/shared/combat/firearm";
 import { ZOMBIE_TRAITS, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS } from "@rookmarch/shared/team";
@@ -18,7 +18,7 @@ import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 export type Trait = { label: string; value: string; share: number | null };
 
 /** The best of all, for the length of the bars. */
-const BEST = { damage: 135, roundsPerMinute: 1200, magazine: 71, metres: 360, armour: 700 } as const;
+const BEST = { damage: 170, blast: 320, roundsPerMinute: 1200, magazine: 71, metres: 360, armour: 1000 } as const;
 const ALL_TANKS = TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make })));
 const ALL_PLANES = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => planeTraits({ kind, make })));
 const BEST_TANK = {
@@ -141,12 +141,12 @@ function bladeTraits({ force, ticksPerShot }: Firearm): Trait[] {
   ];
 }
 
-function harm({ force, blast, pellets }: Firearm): Trait[] {
+function harm({ force, blast, pellets, pierces }: Firearm): Trait[] {
   if (blast !== null) {
     const { damage, metres, armour } = blast;
     return [
-      { label: "Damage", value: `${damage} within ${metres} m`, share: damage / BEST.damage },
-      { label: "Anti-tank", value: `${armour.front} to ${armour.rear}`, share: armour.rear / BEST.armour },
+      { label: "Damage", value: `${damage} within ${metres} m`, share: damage / BEST.blast },
+      ...againstTanks(armour),
     ];
   }
   const { damage, to } = force ?? { damage: 0, to: 0 };
@@ -157,7 +157,14 @@ function harm({ force, blast, pellets }: Firearm): Trait[] {
       share: (damage * pellets) / BEST.damage,
     },
     { label: "Reach", value: `${to} m`, share: Math.sqrt(to / BEST.metres) },
+    ...againstTanks(armourDamageOf({ blast, force })),
+    ...(pierces === 0 ? [] : [plain("Goes through", pierces === 1 ? "1 person" : `${pierces} people`)]),
   ];
+}
+
+/** Nothing for what does not hurt a tank. */
+function againstTanks({ front, rear }: ArmourDamage): Trait[] {
+  return rear === 0 ? [] : [{ label: "Anti-tank", value: `${front} to ${rear}`, share: rear / BEST.armour }];
 }
 
 function handling(arm: Firearm): Trait[] {

@@ -1,5 +1,6 @@
 import { ARSENAL, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { GRAVITY } from "@rookmarch/shared/combat/bullet";
+import { armourDamageOf } from "@rookmarch/shared/combat/firearm";
 import { LIFT } from "@rookmarch/shared/combat/grenade";
 import { gearOf, Kit } from "@rookmarch/shared/combat/kits";
 import { eyesOf, heldFirearm, idle, THROW_TICKS } from "@rookmarch/shared/combat/soldier";
@@ -79,7 +80,7 @@ const REST_SECONDS = { least: 3, spread: 9 } as const;
 /** Whoever has less health than this gets out of sight, if they are brave enough only later. */
 const SHAKEN_HEALTH = { least: 25, spread: 35 } as const;
 /** Whoever is this near is struck down, which is quicker than to aim. */
-const BLOW_METRES = 1.8;
+const BLOW_METRES = 2.6;
 /** How long someone stays behind cover to recover, and how long they need to reload there. */
 const HIDING_TICKS = { hurt: TICKS_PER_SECOND * 7, reloading: TICKS_PER_SECOND * 3 } as const;
 /** After hiding once, a bot fights on for so long. */
@@ -301,7 +302,7 @@ export class Bot {
     const { outfit, second } = this.fighter.soldier.arms;
     const weapon = gearOf(outfit).second;
     const hasRocket = second.rounds > 0 || second.reloadTicks > 0;
-    return weapon !== null && ARSENAL[weapon].blast !== null && hasRocket ? weapon : null;
+    return weapon !== null && armourDamageOf(ARSENAL[weapon]).side > 0 && hasRocket ? weapon : null;
   }
 
   #hunt(launcher: Weapon, tank: TankPose, eyes: Position, scene: Scene): Keys {

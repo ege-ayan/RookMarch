@@ -1,13 +1,16 @@
 import { ARSENAL } from "../combat/arsenal.ts";
-import { stepFirearm } from "../combat/firearm.ts";
+import { type FirearmState, stepFirearm, type Trigger } from "../combat/firearm.ts";
+import { resistanceOf } from "../destruction/shatter.ts";
 import { directionOf, lookAlong, shortestTurn, wrapped } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
 import type { Hull } from "../movement/hulls.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { turnedIn } from "./attitude.ts";
-import { obstruction, overlaps, restOf } from "./footprint.ts";
+import { crushedOnWay, obstruction, overlaps, restOf } from "./footprint.ts";
 import type { TankOrders, TankState } from "./tank.ts";
+import { FAULTY_SHARE, mended, TankFault } from "./tank-faults.ts";
+import { TankKind } from "./tank-kinds.ts";
 import { tankTraits } from "./tank-traits.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
@@ -26,6 +29,15 @@ const TURN_ACCELERATION = 3.2;
 /** A tank against a wall may move this far to be able to turn. */
 const NUDGE_METRES = 0.06;
 
+/** What each broken block takes from the square of the speed, times its resistance. The heavier the tank, the less. */
+const CRUSHING_LOSS: Readonly<Record<TankKind, number>> = {
+  [TankKind.medium]: 0.42,
+  [TankKind.heavy]: 0.26,
+  [TankKind.flak]: 0.48,
+};
+/** Nothing that breaks slows a tank down further than to this, in metres per second. */
+const CRUSHING_SPEED = 1.6;
+
 /** Higher above the ground than this, the tracks grip nothing. */
 const GRIP_METRES = 0.4;
 /** How much of the way to where it rests a tank goes in one tick, as if on springs. */
@@ -43,9 +55,25 @@ export function stepTank(
   others: readonly Hull[],
 ): { tank: TankState; hasFired: boolean } {
   const site = new Site(world, others);
-  const driven = drive(site, turned(site, tank, orders.right), orders.forward);
-  const { state: gun, hasFired } = stepFirearm(ARSENAL[tankTraits(tank).gun], tank.gun, orders.trigger);
-  return { tank: rounded({ ...aimed(settled(world, driven), orders.aim), gun }), hasFired };
+  const canDrive = tank.faults[TankFault.tracks] === 0;
+  const driven = drive(site, turned(site, tank, canDrive ? orders.right : 0), canDrive ? orders.forward : 0);
+  const { state: gun, hasFired } = worked(tank, orders.trigger);
+  const next = aimed(settled(world, driven), orders.aim);
+  return { tank: rounded({ ...next, gun, faults: mended(tank.faults) }), hasFired };
+}
+
+/** Lets the crew serve the gun. With one of them wounded it takes twice as long to load. */
+function worked({ gun, faults, ...type }: TankState, trigger: Trigger): { state: FirearmState; hasFired: boolean } {
+  if (gun.reloadTicks > 0 && faults[TankFault.crew] % 2 === 1) {
+    return { state: gun, hasFired: false };
+  }
+  const fire = trigger.fire && faults[TankFault.gun] === 0;
+  return stepFirearm(ARSENAL[tankTraits(type).gun], gun, { ...trigger, fire });
+}
+
+/** How fast a tank may go, forwards. */
+function topSpeed(tank: TankState): number {
+  return tankTraits(tank).speed * (tank.faults[TankFault.engine] > 0 ? FAULTY_SHARE.engine : 1);
 }
 
 /** Knows where a tank may go. */
@@ -65,6 +93,17 @@ class Site {
       return false;
     }
     return this.#others.every((other) => !overlaps(to, other) || isLeaving(from, to, other));
+  }
+
+  /** What is left of the speed of a tank that breaks through something on its way. */
+  speedThrough(from: TankState, to: TankState): number {
+    const pace = Math.abs(to.speed);
+    if (pace <= CRUSHING_SPEED) {
+      return to.speed;
+    }
+    const weight = crushedOnWay(this.#world, from, to).reduce((sum, { material }) => sum + resistanceOf(material), 0);
+    const left = Math.sqrt(Math.max(CRUSHING_SPEED ** 2, pace ** 2 - weight * CRUSHING_LOSS[to.kind]));
+    return Math.sign(to.speed) * left;
   }
 }
 
@@ -105,11 +144,10 @@ function drive(site: Site, tank: TankState, forward: number): TankState {
   const metres = speed * Math.cos(tank.pitch) * TICK_SECONDS;
   const ahead = shifted({ ...tank, speed }, aheadX * metres, aheadZ * metres);
   if (site.allows(tank, ahead)) {
-    return ahead;
+    return { ...ahead, speed: site.speedThrough(tank, ahead) };
   }
   // Along a wall a tank slides on, as fast as its tracks still push it that way.
-  const slowed = (share: number): number =>
-    Math.sign(speed) * Math.min(Math.abs(speed), tankTraits(tank).speed * share);
+  const slowed = (share: number): number => Math.sign(speed) * Math.min(Math.abs(speed), topSpeed(tank) * share);
   const slides = [
     shifted({ ...tank, speed: slowed(Math.abs(aheadX)) }, aheadX * metres, 0),
     shifted({ ...tank, speed: slowed(Math.abs(aheadZ)) }, 0, aheadZ * metres),
@@ -123,7 +161,7 @@ function speedAfter(tank: TankState, forward: number): number {
   const { speed, pitch } = tank;
   const traits = tankTraits(tank);
   const uphill = Math.max(0, Math.sin(pitch) * Math.sign(forward));
-  const wanted = forward * (forward > 0 ? traits.speed : traits.reverseSpeed) * (1 - LOST_UPHILL * uphill);
+  const wanted = forward * (forward > 0 ? topSpeed(tank) : traits.reverseSpeed) * (1 - LOST_UPHILL * uphill);
   const isSpeedingUp = Math.abs(wanted) > Math.abs(speed) && wanted * speed >= 0;
   return approach(speed, wanted, (isSpeedingUp ? traits.acceleration : BRAKING) * TICK_SECONDS);
 }
@@ -151,13 +189,14 @@ function aimed(tank: TankState, aim: TankOrders["aim"]): TankState {
     return tank;
   }
   const { turretRate, gunRate, gunReach } = tankTraits(tank);
+  const share = tank.faults[TankFault.turret] > 0 ? FAULTY_SHARE.turret : 1;
   const wanted = lookAlong(turnedIn(tank, directionOf(aim.yaw, aim.pitch)));
   const yaw = tank.turretYaw + shortestTurn(tank.turretYaw, wanted.yaw);
   const pitch = Math.min(gunReach.up, Math.max(gunReach.down, wanted.pitch));
   return {
     ...tank,
-    turretYaw: wrapped(approach(tank.turretYaw, yaw, turretRate * TICK_SECONDS)),
-    gunPitch: approach(tank.gunPitch, pitch, gunRate * TICK_SECONDS),
+    turretYaw: wrapped(approach(tank.turretYaw, yaw, turretRate * share * TICK_SECONDS)),
+    gunPitch: approach(tank.gunPitch, pitch, gunRate * share * TICK_SECONDS),
   };
 }
 

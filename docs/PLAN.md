@@ -1,7 +1,7 @@
 # Rookmarch: Game and Technical Plan
 
 An online 12v12 WW2 team shooter with a voxel, pixelated look that runs in the browser.
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 ## 1. Settled decisions
 
@@ -15,7 +15,7 @@ Last updated: 27 December 2026
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
-| Destruction | Partial: explosives breach structures, bullets break nothing, deep ground and core structures never break |
+| Destruction | Partial: explosives and tanks breach structures, bullets break nothing, deep ground and core structures never break |
 | Feel | Battlefield 1942 / BF1: bullet drop, simple vehicles, regenerating health |
 | Platform | Desktop browsers with keyboard and mouse. No mobile |
 | Language | Everything is in English: the game, documentation, code and comments |
@@ -50,6 +50,10 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 **On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons.
 
 **Kills** are reported at the top right: who, with what, whom. Every weapon and vehicle has its own icon, and so has every way to die: a head shot, a blade, the butt of a weapon, an explosion, fire, a crash, a fall, being run over. The icons are pixel art made in code (`packages/client/src/icons`).
+
+**Medals:** whoever kills reads so in the middle of the screen, and below it for what they get a medal: one of 46, from "Double kill" to "Duck hunt" for an aircraft that falls to a rifle. Each has an icon, a colour by how rare it is, and a fanfare of its own. The server decides (`server/src/match/honours.ts`) and tells only the player concerned. Of one deed at most the four rarest show. A series breaks off after 5 seconds without a kill.
+
+**Titles:** whoever keeps doing the same thing gets one of 15 for the rest of the match, such as Tank Hunter for two tanks destroyed on foot. It shows beside their name in the standings, and everybody is told. In matches between bots most people end without one, which is how it should be. Both are for the moment only, so nothing here is progression. All numbers are in `shared/src/honours.ts`.
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
@@ -100,9 +104,9 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 
 - **Choosing:** beside the Play button, remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life. A third sniper of a team gets the bolt-action rifle without the scope.
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
-- **MG 42:** steady only for someone who aims and crouches.
-- **Blades:** the spade kills with two blows and the knife with one from up close; neither needs ammunition.
-- **Striking (V):** a blow with the butt of whatever is in the hands, or with the blade itself. A heavy rifle hits harder and takes longer: 62 damage in 0.8 s for a Garand, 40 in 0.6 s for an MP 40, 34 in 0.5 s for a Luger, 90 in 1.2 s for the PTRS-41. It lands a third of the way through, works on the run, and breaks off a reload. Bots strike whoever is within reach.
+- **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches.
+- **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Neither needs ammunition.
+- **Striking (V):** a blow with the butt of whatever is in the hands, or with the blade itself. A heavy rifle hits harder and takes longer: 78 damage in 0.8 s for a Garand, 56 in 0.6 s for an MP 40, 48 in 0.5 s for a Luger, 96 in 1.2 s for the PTRS-41. It reaches 3.1 m, lands a third of the way through, works on the run, and breaks off a reload. Bots strike whoever is within reach.
 - **Reloading** shows a bar with the seconds left, and a ring that fills around the mark for the guns of tanks and aircraft. Every weapon is loaded the way it was: clips, loose rounds, magazines, drums, belts, shells, rockets.
 - **Ammo box:** stands for 90 seconds and serves its team 10 times with rockets and grenades. Bullets never run out.
 - **Sandbags (F):** Support puts up 2 walls per life, 1.5 m wide and 1 m high: whoever crouches behind one shoots over it. Explosions break them. Nobody builds where vehicles and soldiers start.
@@ -129,19 +133,36 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 
 | Weapon | Damage | Rounds/min | Magazine | Shots to kill | TTK |
 |---|---|---|---|---|---|
-| Thompson | 26 | 700 | 30 | 4 | 257 ms |
-| MP 40 | 34 | 500 | 32 | 3 | 240 ms |
+| Thompson | 26 | 720 | 30 | 4 | 250 ms |
+| MP 40 | 34 | 514 | 32 | 3 | 233 ms |
 | PPSh-41 | 22 | 900 | 71 | 5 | 267 ms |
-| BAR | 34 | 600 | 20 | 3 | 200 ms |
-| MG 42 | 20 | 1200 | 50 | 5 | 200 ms |
-| DP-27 | 34 | 514 | 47 | 3 | 233 ms |
+| BAR | 44 | 600 | 20 | 3 | 200 ms |
+| MG 42 | 28 | 1200 | 50 | 4 | 150 ms |
+| DP-27 | 46 | 514 | 47 | 3 | 233 ms |
 | M1 Garand | 50 | 240 | 8 | 2 | 250 ms |
-| Gewehr 43, SVT-40 | 50 | 220 | 10 | 2 | 273 ms |
-| Bolt-action rifles | 100 | 46 | 5 | 1 | - |
+| Gewehr 43, SVT-40 | 50 | 225 | 10 | 2 | 267 ms |
+| Bolt-action rifles | 115 | 62 | 5 | 1 | - |
+| Scoped rifles | 130 | 51 | 5 | 1 | - |
 
-TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 and the DP-27 are only controllable when deployed.
+TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 and the DP-27 are at their best when deployed. All of this is data, tuned without code changes.
 
-The PTRS-41 is a rifle, not a launcher: 15 rounds that arrive at once, each worth a quarter of a rocket, fired from one knee. All of this is data, tuned without code changes.
+**Through people:** a strong bullet goes on into whoever stands behind, and loses a fifth of its force each time. Bolt-action rifles and machine guns go through one person, scoped rifles and aircraft guns through two, the PTRS-41 through four. Blocks stop every bullet.
+
+The PTRS-41 is a rifle, not a launcher: five rounds before each reload, each worth a quarter of a rocket against armour, fired from one knee.
+
+**Explosions** are what everybody has to respect. The damage falls evenly from the middle to the edge, and blocks in between shield from it.
+
+| Explosive | Damage | Reaches | Kills within |
+|---|---|---|---|
+| Grenade | 220 | 9 m | 5 m |
+| Rocket | 240 | 7 m | 4 m |
+| Shell of a medium tank | 230 to 265 | 7.5 to 8.5 m | 5 m |
+| Shell of a Tiger or a Pershing | 285 | 9 m | 6 m |
+| Shell of an IS-2 | 400 | 13 m | 10 m |
+| Bomb of a fighter | 320 to 430 | 13 to 18 m | 9 to 14 m |
+| Bomb of a dive bomber | 560 to 650 | 22 to 25 m | 18 to 21 m |
+
+They are heard before anything else: the sound of one bypasses the limiter, everything else becomes quieter for a moment, one close by deafens, and the camera shakes by how large and how near it was. How large it looks follows from its power too.
 
 **Health:** starts regenerating after 5 seconds without damage.
 
@@ -155,15 +176,15 @@ Every kind has a use and a counter, and every nation builds it in its own way.
 
 | Tank | Health | Rocket from the front | Speed | Turret | Reload | Shell: front, side, rear | Back after |
 |---|---|---|---|---|---|---|---|
-| Sherman | 1000 | 350 | 8.8 m/s | 92°/s | 3.2 s | 240, 340, 480 | 55 s |
-| Panzer IV | 960 | 298 | 8 m/s | 52°/s | 4.2 s | 295, 400, 560 | 90 s |
-| T-34 | 980 | 315 | 10.6 m/s | 63°/s | 4.7 s | 285, 385, 545 | 60 s |
-| Pershing | 1450 | 308 | 7.4 m/s | 57°/s | 5 s | 380, 520, 760 | 110 s |
-| Tiger | 1600 | 252 | 5.6 m/s | 29°/s | 6 s | 430, 590, 860 | 170 s |
-| IS-2 | 1500 | 259 | 6.8 m/s | 38°/s | 9.5 s | 560, 760, 1000 | 140 s |
-| Skink, 4 x 20 mm | 820 | 350 | 8.8 m/s | 120°/s | 4 s | 120 rounds, 10 a second | 75 s |
-| Wirbelwind, 4 x 20 mm | 680 | 315 | 8 m/s | 97°/s | 4.5 s | 80 rounds, 15 a second | 90 s |
-| ZSU-37 | 540 | 350 | 10.2 m/s | 103°/s | 3 s | 30 heavy rounds, 3 a second | 60 s |
+| Sherman | 1000 | 430 | 8.8 m/s | 92°/s | 3.2 s | 290, 410, 580 | 55 s |
+| Panzer IV | 960 | 366 | 8 m/s | 52°/s | 4.2 s | 350, 480, 670 | 90 s |
+| T-34 | 980 | 387 | 10.6 m/s | 63°/s | 4.7 s | 340, 460, 650 | 60 s |
+| Pershing | 1450 | 378 | 7.4 m/s | 57°/s | 5 s | 450, 620, 900 | 110 s |
+| Tiger | 1600 | 310 | 5.6 m/s | 29°/s | 6 s | 510, 700, 1030 | 170 s |
+| IS-2 | 1500 | 318 | 6.8 m/s | 38°/s | 9.5 s | 660, 900, 1200 | 140 s |
+| Skink, 4 x 20 mm | 820 | 430 | 8.8 m/s | 120°/s | 4 s | 120 rounds, 10 a second | 75 s |
+| Wirbelwind, 4 x 20 mm | 680 | 387 | 8 m/s | 97°/s | 4.5 s | 80 rounds, 15 a second | 90 s |
+| ZSU-37 | 540 | 430 | 10.2 m/s | 103°/s | 3 s | 30 heavy rounds, 3 a second | 60 s |
 
 Medium tanks can do everything, heavy ones hold a place against tanks, and flak tanks are for aircraft and people. Rockets from behind and dive bombers beat them all.
 
@@ -188,8 +209,11 @@ Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tan
 - **Whose it is:** a tank belongs to whoever is in it. One that is left behind can be taken by the first to get in, enemies too. After 60 seconds alone it is gone, and its team can choose it again.
 - **Blowing it up:** holding E on the way out sets a charge that goes off 5 seconds later.
 - **Driving:** the driver sees the tank from behind and looks through the gun sight with the right mouse button. The turret follows the view at its own pace, and a round mark shows where the shell would land. Tanks climb one block, push through leaves and crush enemies.
+- **Through walls:** a tank breaks whatever is too high to climb, as long as it is no harder than brick or stone: houses, garden walls, sandbags, trees, wagons. Concrete, steel and the ground itself stop it, and what it takes the support from comes down. Every block costs it some speed, a heavy tank less than a light one. The rule is in `vehicles/footprint.ts`.
 - **Against people:** the driver is safe inside, and the whole crew dies when the tank is destroyed. The gunner looks out of the hatch and can be shot, but explosions do not reach them there.
-- **Armour:** a rocket does 350 from the front, 500 from the side and 700 from the rear, before the plates of the tank take their share. Bullets do nothing.
+- **Armour:** a rocket does 430 from the front, 620 from the side and 880 from the rear, before the plates of the tank take their share. What comes in at less than about 16° to a plate glances off and does 15 % of that. Ordinary bullets do nothing.
+- **Inside:** whatever gets through goes on as a shell and a cone of splinters, and what these reach is broken for a while: tracks (stands still, 6 s), engine (crawls, 12 s), gun (cannot fire, 5 s), turret ring (hardly turns, 10 s), crew (loads slowly, 10 s). A hit on the ammunition does 1.6 times the damage. The crew mends all of it by itself, and signs above the health say what is broken (`vehicles/tank-insides.ts`, `tank-faults.ts`).
+- **The picture of a hit:** whoever hits a tank sees it at the edge of the screen with its insides, the way of the shell, the splinters, what is broken, and what the tank has left. The server sends where and how, and the client works out the splinters with the same rule.
 - **Tracers:** every second round of a flak tank is neon green.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds.
@@ -206,12 +230,12 @@ Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tan
 - **Shot down:** whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. Small arms do a little and a tank shell destroys it.
 
 **Fixed guns**
-- **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 45.
+- **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 60.
 - **Machine-gun nest:** rules a street, 54° to each side. It cannot be raised at aircraft.
 - Whoever steps up to one can fire it, whichever side set it up. The gunner stands in the open. The guns themselves cannot be destroyed, so that no team loses its defence against aircraft for good.
 
 **Thrown and carried**
-- **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 2 m and hurts up to 7 m away.
+- **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 5 m and hurts up to 9 m away.
 - **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
 
 After v1: jeeps, half-tracks, the United Kingdom, Italy and Japan.
@@ -295,19 +319,20 @@ Every explosion has a power and every material a resistance. Power drops by 0.5 
 
 | Material | Resistance | | Explosive | Power |
 |---|---|---|---|---|
-| Foliage | 0.5 | | Grenade | 2 |
-| Wood | 1 | | Rocket | 4 |
-| Roof tile | 1.5 | | Tank shell | 5 |
-| Snow | 2 | | Aircraft bomb | 8 |
+| Foliage | 0.5 | | Grenade | 2.5 |
+| Wood | 1 | | Rocket | 5 |
+| Roof tile | 1.5 | | Tank shell | 6 to 9 |
+| Snow | 2 | | Aircraft bomb | 8 to 13.5 |
 | Plaster | 2.5 | | | |
 | Brick, stone, sandbags | 3 | | | |
 | Soil, grass, gravel, ice | 3.5 | | | |
 | Concrete | 5 | | | |
 | Core | Unbreakable | | | |
 
-Example: in a brick wall a rocket opens a hole of 1 m radius and a tank shell one of 2 m. A grenade does nothing to brick and breaks 1 m of wood. The edges of holes are ragged by up to half a block, by a rule and not by chance.
+Example: in a brick wall a rocket opens a hole of 2 m radius and the shell of a Tiger one of 4 m. A grenade does nothing to brick and breaks 1.5 m of wood. Steel resists with 4.5. The edges of holes are ragged by up to half a block, by a rule and not by chance.
 
 - **Synchronisation:** the server sends the explosion itself, not a list of blocks (tick, shooter, weapon, position: 13 bytes). The client runs the same integer arithmetic and reaches the same result.
+- **What a tank breaks** cannot be worked out by the others, who see it only now and then, so the server names the blocks (5 bytes each, in the tick in which they break). What falls after them everybody works out. The driver's own client breaks them at once by the same rule, or it would predict a tank that stops at every wall. When the server's news comes, it puts back what it has broken by itself, applies the news, and breaks again what the server has not answered yet (`client/src/play/ruins.ts`).
 - **When it shows:** the client breaks its blocks as soon as it hears of an explosion, because movement depends on them. It draws that only once the rocket or shell is seen to arrive, as the server is ahead of what is shown.
 - **Verification:** four times a second the server sends the checksum of one damaged chunk, each in its turn. A client whose chunk differs asks for it and gets it again.
 - **Late joiners:** receive only what the damaged chunks have lost. After 400 explosions that is about 30 KB.
@@ -354,7 +379,7 @@ Bots run on the server and give the same commands as players, so no rule is diff
 - **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up, to a machine gun when enemies come in front of it, and to a heavy gun when it can reach a tank. They leave after a while without a target.
 - **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and go home for fuel and repairs. About four aircraft are up at a time, each for a minute or more among regular bots.
 - **At the sky** bots fire in salvos with long pauses, at every difficulty. Otherwise nobody stays up for longer than 20 seconds, and there are no dogfights.
-- **Cost:** 24 bots take about 1 ms per tick, and under 3 ms in 99% of the ticks.
+- **Cost:** 24 bots take about 1 ms per tick, and under 3 ms in 99% of the ticks. A large bomb takes about 15 ms once, most of it for finding out what has lost its support.
 - **Pace:** a match between bots alone takes 8 to 12 minutes.
 
 ### 4.7 Cheat prevention

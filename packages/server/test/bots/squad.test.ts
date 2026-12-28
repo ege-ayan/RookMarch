@@ -34,7 +34,8 @@ const nothing = (): void => undefined;
 /** For battles that nobody is told of. */
 const DEAF: BattleEvents = {
   ...{ fired: nothing, hit: nothing, hurt: nothing, killed: nothing, wrecked: nothing, burst: nothing },
-  ...{ built: nothing, respawned: nothing, restarted: nothing },
+  ...{ built: nothing, crushed: nothing, struck: nothing, honoured: nothing },
+  ...{ respawned: nothing, restarted: nothing },
 };
 
 /** The same numbers in every run. */

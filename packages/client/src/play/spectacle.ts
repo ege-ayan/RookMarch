@@ -40,15 +40,18 @@ import {
   muzzleBurst,
   trailPuff,
 } from "./burst-looks.ts";
-import { Surface } from "./first-met.ts";
+import { type Met, Surface } from "./first-met.ts";
 import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, muzzleOf, pelletsOf, streakOf } from "./shot-looks.ts";
+import { Tremor } from "./tremor.ts";
 
-/** Drawn as large as the drawing says for something as strong as a shell, but never smaller than this. */
-const SHELL_POWER = 5;
-const LEAST_BURST_SCALE = 0.7;
-/** What has no more power than this only strikes hard, and does not go up in smoke. */
-const HARD_HIT_POWER = 1;
+/** Drawn as large as the drawing says for something as strong as a shell, and never smaller or larger than this. */
+const SHELL_POWER = 6;
+const BURST_SCALE = { least: 0.6, most: 2.1 } as const;
+/** With what power the ammunition and the fuel of a vehicle go up. */
+const WRECK_POWER = 9;
+/** How strongly the driver of a tank feels its gun, and a wall that it breaks through, from 0 to 1. */
+const JOLTS = { gun: 0.35, wall: 0.4, wallMetres: 9 } as const;
 
 /** The dead use these. What they break or splash is all that is to be seen. */
 const QUIET: ReadonlySet<Weapon> = new Set([Weapon.horns, Weapon.bile]);
@@ -89,7 +92,7 @@ const HOWL = { from: 0.45, to: 1.1 } as const;
 /** What shots and explosions light up at night, and for how long. */
 const FLASH = {
   muzzle: { metres: 11, seconds: 0.07, color: new Color("#ffd89a").multiplyScalar(1.5) },
-  explosion: { metres: 30, seconds: 0.55, color: new Color("#ff9a48").multiplyScalar(2.4) },
+  explosion: { metres: 42, seconds: 0.7, color: new Color("#ff9a48").multiplyScalar(2.4) },
 } as const;
 
 /** Everything that is seen and heard of the fighting. None of it decides anything. */
@@ -104,6 +107,8 @@ export class Spectacle {
   #nextMuzzle = 0;
   #smoke: SmokeCloud[] = [];
   #flashes: (Light & { age: number; seconds: number })[] = [];
+  /** What the eyes of the player feel of it. */
+  readonly tremor = new Tremor();
 
   constructor(world: VoxelWorld, view: WorldView) {
     this.#view = view;
@@ -130,6 +135,7 @@ export class Spectacle {
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
+      this.tremor.jolt(marksman.isOwn ? recoil * JOLTS.gun : 0);
     }
     if (ARSENAL[weapon].isBlade) {
       this.#view.strike(marksman.id);
@@ -146,6 +152,20 @@ export class Spectacle {
     const [first] = blocks;
     if (first !== undefined) {
       sounds?.thud(middleOf(first));
+    }
+  }
+
+  /** A tank breaks through something. */
+  crush(breach: Breach, { sounds, ears }: Hearing): void {
+    const [first] = breach.broken;
+    if (first === undefined) {
+      return;
+    }
+    const place = middleOf(first);
+    this.#breach(breach, place, { sounds, ears });
+    sounds?.crunch(place, breach.broken.length);
+    if (distance(place, ears) < JOLTS.wallMetres) {
+      this.tremor.jolt(JOLTS.wall);
     }
   }
 
@@ -168,6 +188,7 @@ export class Spectacle {
     for (const impact of this.#bullets.advance(seconds, scenery)) {
       this.#strike(impact, hearing);
     }
+    this.tremor.advance(seconds);
     this.#untilPuff -= seconds * PUFFS_PER_SECOND;
     if (this.#untilPuff <= 0) {
       this.#untilPuff = 1;
@@ -213,12 +234,19 @@ export class Spectacle {
   }
 
   /** A vehicle blows up. */
-  wreck(place: Position, { sounds, ears }: Hearing): void {
-    for (const burst of explosionBursts({ place, normal: [0, 1, 0], surface: Surface.armour, material: null })) {
-      this.#view.burst({ ...burst, count: burst.count * 2 });
+  wreck(place: Position, hearing: Hearing): void {
+    this.#explode({ place, normal: [0, 1, 0], surface: Surface.armour, material: null }, WRECK_POWER, hearing);
+  }
+
+  #explode(met: Met, power: number, { sounds, ears }: Hearing): void {
+    const scale = Math.min(BURST_SCALE.most, Math.max(BURST_SCALE.least, power / SHELL_POWER));
+    for (const burst of explosionBursts(met, scale)) {
+      this.#view.burst(burst);
     }
-    this.#flash(place, FLASH.explosion);
-    sounds?.explosion(place, distance(place, ears));
+    this.#flash(met.place, FLASH.explosion);
+    const metres = distance(met.place, ears);
+    sounds?.explosion(met.place, metres, power);
+    this.tremor.feel(power, metres);
   }
 
   #strike(impact: Impact, { sounds, ears }: Hearing): void {
@@ -235,12 +263,8 @@ export class Spectacle {
     if (QUIET.has(impact.weapon)) {
       return;
     }
-    if (blast !== null && blast.power > HARD_HIT_POWER) {
-      for (const burst of explosionBursts(impact, Math.max(LEAST_BURST_SCALE, blast.power / SHELL_POWER))) {
-        this.#view.burst(burst);
-      }
-      this.#flash(impact.place, FLASH.explosion);
-      sounds?.explosion(impact.place, distance(impact.place, ears));
+    if (blast !== null) {
+      this.#explode(impact, blast.power, { sounds, ears });
       return;
     }
     if (fuseMetres > 0 && impact.surface !== Surface.block) {

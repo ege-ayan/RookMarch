@@ -1,0 +1,65 @@
+/* On the right, under the news of the battle. The scene draws the tank into `.strike-picture`. */
+.strike,
+.strike-picture {
+  --strike-top: 14.5rem;
+  --strike-head: 2.2rem;
+  --strike-width: 21rem;
+  --strike-height: 12rem;
+
+  position: fixed;
+  right: 1rem;
+  width: var(--strike-width);
+  pointer-events: none;
+}
+
+.strike-picture {
+  top: calc(var(--strike-top) + var(--strike-head));
+  height: var(--strike-height);
+}
+
+.strike {
+  top: var(--strike-top);
+  animation: fade 0.35s 4s ease-in forwards;
+}
+
+.strike p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--strike-head);
+  padding: 0 0.7rem;
+  background: rgb(20 22 16 / 0.94);
+}
+
+.strike strong {
+  color: #ff7a4d;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.strike.glancing strong {
+  color: #b9c4c9;
+}
+
+.strike .strike-foot {
+  position: absolute;
+  inset: calc(var(--strike-head) + var(--strike-height)) 0 auto;
+  height: 2.6rem;
+}
+
+.strike .organs {
+  color: #ff7a4d;
+}
+
+/* What the tank had before, and what is left of it. */
+.strike .bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.35rem;
+  background: linear-gradient(
+    90deg,
+    var(--allies) calc(var(--left) * 100%),
+    #ff4b2e calc(var(--left) * 100%) calc(var(--before) * 100%),
+    rgb(0 0 0 / 0.6) calc(var(--before) * 100%)
+  );
+}

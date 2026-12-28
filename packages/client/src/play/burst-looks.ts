@@ -11,6 +11,9 @@ const UP: Position = [0, 1, 0];
 /** Metres per second, per second. Smoke is lighter than air. */
 const RISING = -1.1;
 
+/** Of so many pieces is the ring of dust around a blast. */
+const RING_PARTS = 14;
+
 /** The colour of what flies off each material. */
 export const DUST: Readonly<Record<Material, string>> = {
   [Material.air]: "#ffffff",
@@ -65,35 +68,51 @@ export function dustBurst(place: Position): Burst {
   };
 }
 
-/** What is seen where a rocket, a shell or a bomb bursts. `scale` is 1 for a rocket. */
-export function explosionBursts(met: Met, scale = 1): Burst[] {
-  return explosionOf(met).map((burst) => {
-    return {
-      ...burst,
-      size: burst.size * scale,
-      speed: burst.speed * scale,
-      seconds: burst.seconds * Math.sqrt(scale),
-    };
+/** What is seen where something goes off. `scale` is 1 for the shell of a tank. */
+export function explosionBursts(met: Met, scale: number): Burst[] {
+  return [...fireOf(met), ...smokeOf(met), ...fragmentsOf(met)].map((burst) => {
+    const count = Math.round(burst.count * Math.sqrt(scale));
+    const [size, speed] = [burst.size * scale, burst.speed * Math.sqrt(scale)];
+    return { ...burst, count, size, speed, seconds: burst.seconds * Math.sqrt(scale) };
   });
 }
 
-function explosionOf({ place, normal, material }: Met): Burst[] {
-  const debris = material === null ? "#3b3a36" : DUST[material];
+/** A flash, and a ball of fire that rises out of it. */
+function fireOf({ place, normal }: Met): Burst[] {
+  const fire = { place, shines: true, gravity: 0 };
   return [
-    { place, towards: UP, color: "#fff0b8", shines: true, count: 16, size: 0.9, speed: 4, seconds: 0.16, gravity: 0 },
-    {
-      place,
-      towards: normal,
-      color: "#f08a2c",
-      shines: true,
-      count: 46,
-      size: 0.5,
-      speed: 8,
-      seconds: 0.42,
-      gravity: 0,
-    },
-    { place, towards: UP, color: "#3d3a36", count: 34, size: 0.85, speed: 2.4, seconds: 2.2, gravity: RISING },
-    { place, towards: UP, color: debris, count: 40, size: 0.2, speed: 9, seconds: 1.2 },
+    { ...fire, towards: UP, color: "#fff6d2", count: 14, size: 1.7, speed: 4, seconds: 0.13 },
+    { ...fire, towards: normal, color: "#ffb347", count: 34, size: 0.95, speed: 9, seconds: 0.34 },
+    { ...fire, towards: normal, color: "#ee7420", count: 40, size: 0.8, speed: 6.5, seconds: 0.62 },
+    { ...fire, towards: UP, color: "#a83a14", count: 20, size: 0.9, speed: 3.6, seconds: 0.95, gravity: RISING * 2 },
+  ];
+}
+
+/** A column of smoke, and dust that rolls away over the ground on all sides. */
+function smokeOf({ place, material }: Met): Burst[] {
+  const dust = material === null ? "#6b655b" : DUST[material];
+  const ring = Array.from({ length: RING_PARTS }, (_, index): Burst => {
+    const turn = (index / RING_PARTS) * Math.PI * 2;
+    const towards: Position = [Math.cos(turn) * 1.6, 0.25, Math.sin(turn) * 1.6];
+    return { place, towards, color: dust, count: 3, size: 0.75, speed: 6.5, seconds: 1.1, gravity: 0 };
+  });
+  return [
+    { place, towards: UP, color: "#2e2b28", count: 30, size: 1.25, speed: 3, seconds: 2.8, gravity: RISING },
+    { place, towards: UP, color: "#5a554d", count: 16, size: 1.5, speed: 1.8, seconds: 3.8, gravity: RISING / 2 },
+    ...ring,
+  ];
+}
+
+/** Hot splinters that fly far, and what they were under. */
+function fragmentsOf({ place, material }: Met): Burst[] {
+  const debris = material === null ? "#3b3a36" : DUST[material];
+  const [splinters, clods] = [
+    { count: 34, size: 0.09, speed: 24, seconds: 0.75 },
+    { count: 46, size: 0.26 },
+  ];
+  return [
+    { place, towards: [0, 0.35, 0], color: "#ffd070", shines: true, ...splinters },
+    { place, towards: UP, color: debris, ...clods, speed: 11, seconds: 1.5 },
   ];
 }
 

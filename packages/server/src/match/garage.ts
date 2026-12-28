@@ -5,13 +5,13 @@ import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type TankPose } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
 import { type Arrival, isArrivalIn } from "@rookmarch/shared/vehicles/arrival";
-import { overlaps } from "@rookmarch/shared/vehicles/footprint";
+import { crushedOnTheMove, overlaps } from "@rookmarch/shared/vehicles/footprint";
 import { Seat, type TankBerth, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { stepTank } from "@rookmarch/shared/vehicles/step-tank";
 import { NO_ORDERS, type TankState } from "@rookmarch/shared/vehicles/tank";
 import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
+import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Kept } from "./depot.ts";
 import { Tank } from "./tank.ts";
@@ -111,6 +111,14 @@ export class Garage {
       }
     }
     return this.#present().filter(({ blownUpBy, isWhole }) => blownUpBy !== null && isWhole);
+  }
+
+  /** What each tank that moves is driving through, or only this one. */
+  breaking(tankId: number | null = null): { tank: Tank; blocks: Block[] }[] {
+    return this.#present()
+      .filter(({ id }) => tankId === null || id === tankId)
+      .map((tank) => ({ tank, blocks: crushedOnTheMove(this.#world, tank.state) }))
+      .filter(({ blocks }) => blocks.length > 0);
   }
 
   /** The tank that is running someone over who stands there, or null. */

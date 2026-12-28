@@ -1,7 +1,7 @@
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { Firearm } from "./firearm.ts";
 
-const PLAIN = { spares: null, needsRest: false, hasScope: false, pellets: 1, isBlade: false } as const;
+const PLAIN = { spares: null, needsRest: false, hasScope: false, pellets: 1, pierces: 0, isBlade: false } as const;
 
 /** On top of a tank, for its second seat. */
 export const MACHINE_GUN = {
@@ -14,12 +14,13 @@ export const MACHINE_GUN = {
   muzzleSpeed: 800,
   lifetimeTicks: TICKS_PER_SECOND,
   bounces: false,
-  spread: { aimed: 0.004, hip: 0.009 },
-  force: { damage: 30, from: 60, to: 180, leastShare: 0.6 },
+  spread: { aimed: 0.003, hip: 0.007 },
+  force: { damage: 34, from: 90, to: 220, leastShare: 0.7 },
   blast: null,
-  planeDamage: 14,
+  planeDamage: 16,
   fuseMetres: 0,
   ...PLAIN,
+  pierces: 1,
 } as const satisfies Firearm;
 
 /** An emplacement with a long gun against tanks. */
@@ -34,7 +35,7 @@ export const HEAVY_CANNON = {
   bounces: false,
   spread: { aimed: 0, hip: 0 },
   force: null,
-  blast: { damage: 170, metres: 6, armour: { front: 400, side: 540, rear: 800 }, nearArmour: 0, power: 6 },
+  blast: { damage: 320, metres: 10, armour: { front: 500, side: 680, rear: 1000 }, nearArmour: 100, power: 7 },
   planeDamage: 400,
   fuseMetres: 0,
   ...PLAIN,
@@ -60,14 +61,14 @@ export const CARGO = {
 /** Goes off in a tank that nobody else is to have. */
 export const CHARGE = {
   ...CARGO,
-  blast: { damage: 140, metres: 7, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 250, power: 4 },
+  blast: { damage: 300, metres: 12, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 400, power: 7 },
 } as const satisfies Firearm;
 
 /** What is left in an aircraft goes off with it. */
 export const RAM = {
   ...CARGO,
   /** Enough for anything but a heavy tank. */
-  blast: { damage: 190, metres: 8, armour: { front: 700, side: 900, rear: 1100 }, nearArmour: 1900, power: 7 },
+  blast: { damage: 320, metres: 13, armour: { front: 700, side: 900, rear: 1100 }, nearArmour: 1900, power: 9 },
 } as const satisfies Firearm;
 
 /** A fixed gun against aircraft, for one. */
@@ -82,9 +83,10 @@ export const FLAK = {
   lifetimeTicks: TICKS_PER_SECOND * 1.1,
   bounces: false,
   spread: { aimed: 0.005, hip: 0.007 },
-  force: { damage: 45, from: 60, to: 200, leastShare: 0.5 },
+  force: { damage: 60, from: 60, to: 200, leastShare: 0.5 },
   blast: null,
   planeDamage: 45,
   fuseMetres: 1.5,
   ...PLAIN,
+  pierces: 2,
 } as const satisfies Firearm;

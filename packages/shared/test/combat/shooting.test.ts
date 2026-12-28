@@ -82,11 +82,12 @@ describe("the rifle", () => {
 describe("other weapons", () => {
   it("kill about as fast as each other up close, whoever carries them", () => {
     const quick = [
-      ...[Weapon.garand, Weapon.thompson, Weapon.bar],
-      ...[Weapon.gewehr43, Weapon.mp40, Weapon.mg42],
-      ...[Weapon.svt40, Weapon.ppsh, Weapon.dp27],
-    ];
-    for (const weapon of quick) {
+      ...[Weapon.garand, Weapon.thompson, Weapon.gewehr43],
+      ...[Weapon.mp40, Weapon.svt40, Weapon.ppsh],
+    ].map((weapon) => ({ weapon, least: 200 }));
+    // Whoever lugs a machine gun around gets something for it.
+    const heavy = [Weapon.bar, Weapon.mg42, Weapon.dp27].map((weapon) => ({ weapon, least: 140 }));
+    for (const { weapon, least } of [...quick, ...heavy]) {
       const { force, magazine, isAutomatic } = ARSENAL[weapon];
       const { shots } = play(
         during(120, (tick) => ({ fire: isAutomatic || tick % 2 === 0 })),
@@ -95,7 +96,7 @@ describe("other weapons", () => {
       const hits = Math.ceil(FULL_HEALTH / (force === null ? 0 : damageAt(force, 10)));
       expect(hits).toBeLessThan(magazine);
       const milliseconds = ((shots[hits - 1] ?? 0) * 1000) / 60;
-      expect(milliseconds).toBeGreaterThanOrEqual(200);
+      expect(milliseconds).toBeGreaterThanOrEqual(least);
       expect(milliseconds).toBeLessThan(300);
     }
   });
@@ -113,8 +114,8 @@ describe("other weapons", () => {
 
   it("kill with one hit in the chest and then take their time, with a bolt", () => {
     const { force, ticksPerShot } = ARSENAL[Weapon.kar98k];
-    expect(force === null ? 0 : damageAt(force, 80)).toBe(FULL_HEALTH);
-    expect(ticksPerShot).toBeGreaterThan(60);
+    expect(force === null ? 0 : damageAt(force, 200)).toBeGreaterThanOrEqual(FULL_HEALTH);
+    expect(ticksPerShot).toBeGreaterThan(50);
   });
 
   it("are handed out loaded, with everything that belongs to them", () => {
@@ -186,9 +187,9 @@ describe("a blast", () => {
 
   it("hurts less with distance and not at all beyond its reach", () => {
     expect(from(10)).toBe(BAZOOKA.blast.damage);
-    expect(from(12)).toBeLessThan(BAZOOKA.blast.damage * 0.7);
-    expect(from(12)).toBeGreaterThan(0);
-    expect(from(14.4)).toBe(0);
+    expect(from(12)).toBeLessThan(BAZOOKA.blast.damage * 0.8);
+    expect(from(14.4)).toBeGreaterThan(0);
+    expect(from(10.4 + BAZOOKA.blast.metres)).toBe(0);
   });
 
   it("does not reach behind a wall", () => {
@@ -302,7 +303,7 @@ describe("the MG 42", () => {
       return Math.max(...strays);
     };
     expect(strayOf(true)).toBeLessThan(0.005);
-    expect(strayOf(false)).toBeGreaterThan(0.03);
+    expect(strayOf(false)).toBeGreaterThan(strayOf(true) * 3);
   });
 });
 

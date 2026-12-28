@@ -34,9 +34,14 @@ const enemy: PlayerPose = {
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */
-function fireAt(poses: readonly PlayerPose[], tanks: readonly TankPose[] = [], planes: readonly PlanePose[] = []) {
+function fireAt(
+  poses: readonly PlayerPose[],
+  tanks: readonly TankPose[] = [],
+  planes: readonly PlanePose[] = [],
+  weapon: Weapon = Weapon.garand,
+) {
   const bullets = new BulletsInFlight(world);
-  bullets.add(1, bulletTowards(Weapon.garand, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
+  bullets.add(1, bulletTowards(weapon, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
   return Array.from({ length: 72 }, () =>
     bullets.advance(1 / 144, { poses, tanks, planes, guns: [], crates: [], zombies: [] }),
   ).flat();
@@ -54,6 +59,13 @@ describe("bullets in flight", () => {
     expect(fireAt([enemy])).toMatchObject([{ material: null }]);
     expect(fireAt([{ ...enemy, isAlive: false }])).toMatchObject([{ material: Material.brick }]);
     expect(fireAt([{ ...enemy, id: 1 }])).toMatchObject([{ material: Material.brick }]);
+  });
+
+  it("go through people, if the weapon is strong enough", () => {
+    const line = [enemy, { ...enemy, id: 3, feet: [34, 5, 20] as const }];
+    expect(fireAt(line)).toMatchObject([{ material: null }]);
+    const through = fireAt(line, [], [], Weapon.springfieldScoped);
+    expect(through).toMatchObject([{ material: null }, { material: null }, { material: Material.brick }]);
   });
 
   it("strike tanks, but not the one that they are fired from", () => {

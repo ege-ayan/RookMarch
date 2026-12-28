@@ -6,7 +6,7 @@ import type { Firearm } from "./firearm.ts";
  * ones in the nose.
  */
 
-const PLAIN = { spares: null, needsRest: false, hasScope: false, pellets: 1, isBlade: false } as const;
+const PLAIN = { spares: null, needsRest: false, hasScope: false, pellets: 1, pierces: 0, isBlade: false } as const;
 
 const GUNS = {
   reloadTicks: TICKS_PER_SECOND * 5,
@@ -17,6 +17,7 @@ const GUNS = {
   blast: null,
   fuseMetres: 0,
   ...PLAIN,
+  pierces: 2,
 } as const;
 
 /** Six Brownings in the wings. */
@@ -118,7 +119,7 @@ export const STUKA_GUNS = {
   planeDamage: 8,
 } as const satisfies Firearm;
 
-/** Two long cannons made for armoured cars. Whoever stands in the open has no time to notice. */
+/** Two long cannons that go through the roof of a tank, little by little. Whoever stands in the open has no time to notice. */
 export const IL2_GUNS = {
   ...GUNS,
   magazine: 120,
@@ -126,7 +127,7 @@ export const IL2_GUNS = {
   ticksPerShot: 7,
   muzzleSpeed: 900,
   spread: { aimed: 0.004, hip: 0.004 },
-  force: { damage: 64, from: 120, to: 400, leastShare: 0.6 },
+  force: { damage: 64, from: 120, to: 400, leastShare: 0.6, armour: { front: 6, side: 14, rear: 26 } },
   planeDamage: 30,
 } as const satisfies Firearm;
 
@@ -150,13 +151,7 @@ export const MUSTANG_BOMB = {
   ...BOMB,
   magazine: 2,
   reloadTicks: TICKS_PER_SECOND * 20,
-  blast: {
-    damage: 170,
-    metres: 9,
-    armour: { front: 600, side: 700, rear: 800 },
-    nearArmour: 500,
-    power: 8,
-  },
+  blast: { damage: 380, metres: 16, armour: { front: 800, side: 950, rear: 1100 }, nearArmour: 800, power: 10 },
 } as const satisfies Firearm;
 
 /** A single one of 250 kg under the belly. */
@@ -164,13 +159,7 @@ export const MESSERSCHMITT_BOMB = {
   ...BOMB,
   magazine: 1,
   reloadTicks: TICKS_PER_SECOND * 16,
-  blast: {
-    damage: 190,
-    metres: 10,
-    armour: { front: 800, side: 900, rear: 1000 },
-    nearArmour: 620,
-    power: 8.5,
-  },
+  blast: { damage: 430, metres: 18, armour: { front: 1000, side: 1150, rear: 1300 }, nearArmour: 950, power: 10.5 },
 } as const satisfies Firearm;
 
 /** Two small ones of 100 kg. */
@@ -178,13 +167,7 @@ export const YAK9_BOMB = {
   ...BOMB,
   magazine: 2,
   reloadTicks: TICKS_PER_SECOND * 14,
-  blast: {
-    damage: 150,
-    metres: 7.5,
-    armour: { front: 450, side: 550, rear: 650 },
-    nearArmour: 360,
-    power: 7,
-  },
+  blast: { damage: 320, metres: 13, armour: { front: 600, side: 720, rear: 850 }, nearArmour: 560, power: 8.5 },
 } as const satisfies Firearm;
 
 /** 1000 pounds, let go in a steep dive. */
@@ -192,13 +175,7 @@ export const DAUNTLESS_BOMB = {
   ...BOMB,
   magazine: 1,
   reloadTicks: TICKS_PER_SECOND * 13,
-  blast: {
-    damage: 230,
-    metres: 12,
-    armour: { front: 1200, side: 1450, rear: 1700 },
-    nearArmour: 850,
-    power: 10,
-  },
+  blast: { damage: 560, metres: 22, armour: { front: 1500, side: 1800, rear: 2100 }, nearArmour: 1250, power: 12.5 },
 } as const satisfies Firearm;
 
 /** 500 kg. No tank survives it from above, whatever it is called. */
@@ -206,13 +183,7 @@ export const STUKA_BOMB = {
   ...BOMB,
   magazine: 1,
   reloadTicks: TICKS_PER_SECOND * 17,
-  blast: {
-    damage: 250,
-    metres: 14,
-    armour: { front: 1700, side: 2000, rear: 2200 },
-    nearArmour: 1100,
-    power: 11,
-  },
+  blast: { damage: 650, metres: 25, armour: { front: 2100, side: 2500, rear: 2700 }, nearArmour: 1550, power: 13.5 },
 } as const satisfies Firearm;
 
 /** Four small ones, made to be strewn over a column of tanks. */
@@ -220,11 +191,5 @@ export const IL2_BOMB = {
   ...BOMB,
   magazine: 4,
   reloadTicks: TICKS_PER_SECOND * 20,
-  blast: {
-    damage: 150,
-    metres: 8,
-    armour: { front: 520, side: 680, rear: 850 },
-    nearArmour: 420,
-    power: 6.5,
-  },
+  blast: { damage: 320, metres: 14, armour: { front: 700, side: 880, rear: 1080 }, nearArmour: 640, power: 8 },
 } as const satisfies Firearm;

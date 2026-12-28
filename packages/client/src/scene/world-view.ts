@@ -1,6 +1,7 @@
 import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { CratePose, PlanePose } from "@rookmarch/shared/protocol/poses";
+import type { StrikeNews } from "@rookmarch/shared/protocol/server-message";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
@@ -17,6 +18,7 @@ import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
 import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
 import { type ShownStore, StoresView } from "./stores/stores-view.ts";
+import { type PictureArea, StrikeView } from "./tanks/strike-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
 import { type ShownPiece, type ShownZombie, ZombiesView } from "./zombies/zombies-view.ts";
@@ -69,6 +71,8 @@ export type Frame = {
   weapon: Handling | null;
   /** Null by day. */
   night: ShownNight | null;
+  /** Where the inside of a tank goes that the player has hit, null while there is none. */
+  strikeArea: PictureArea | null;
   /** Since the last frame. */
   seconds: number;
 };
@@ -118,6 +122,7 @@ export class WorldView {
   readonly #crates = new CratesView(this.#haze);
   readonly #zones = new ZonesView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
+  readonly #strike = new StrikeView();
   readonly #resizes: ResizeObserver;
   #renderHeight: number;
 
@@ -213,6 +218,20 @@ export class WorldView {
     this.#tanks.fire(tankId, strength);
   }
 
+  /** Looks into a tank that the player has hit, for a few seconds. */
+  showStrike(strike: StrikeNews): void {
+    this.#strike.show(strike);
+  }
+
+  hideStrike(): void {
+    this.#strike.hide();
+  }
+
+  /** Whether the inside of a tank is shown. It is then drawn into the `strikeArea` of each frame. */
+  get showsStrike(): boolean {
+    return this.#strike.isShown;
+  }
+
   draw(frame: Frame): FrameCost {
     const { eyes, yaw, pitch } = frame.viewpoint;
     this.#show(frame);
@@ -230,6 +249,9 @@ export class WorldView {
     this.#renderer.render(this.#scene, this.#camera);
     this.#renderer.clearDepth();
     this.#renderer.render(this.#foreground, this.#camera);
+    if (frame.strikeArea !== null) {
+      this.#strike.draw(this.#renderer, frame.strikeArea, frame.seconds);
+    }
     const { calls, triangles } = this.#renderer.info.render;
     return { drawCalls: calls, triangles };
   }
@@ -244,6 +266,7 @@ export class WorldView {
   dispose(): void {
     this.#resizes.disconnect();
     this.#weapon.dispose();
+    this.#strike.dispose();
     this.#effects.dispose();
     this.#smoke.dispose();
     this.#crates.dispose();

@@ -1,30 +1,37 @@
 import { Weapon } from "../combat/arsenal.ts";
 import { KITS, type Kit, type Outfit } from "../combat/kits.ts";
+import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
 import type { MapId } from "../maps/game-map.ts";
 import { MAP_IDS } from "../maps/maps.ts";
+import { directionOf, lookAlong } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
 import type { NightState } from "../night/night-state.ts";
 import { MODES, type Mode } from "../rules.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
 import type { Actor } from "../vehicles/actor.ts";
+import type { ArmourSide } from "../vehicles/armour.ts";
 import type { Stock } from "../vehicles/arrival.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { VehicleKind } from "../vehicles/seats.ts";
-import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
+import { type Breakthrough, TANK_ORGANS, type TankOrgan } from "../vehicles/tank-insides.ts";
+import { TANK_KINDS, type TankType } from "../vehicles/tank-kinds.ts";
 import { planeModel, tankModel, type VehicleModel } from "../vehicles/vehicle-model.ts";
-import type { Block } from "../world/voxel-world.ts";
+import type { Block, BlockPlace } from "../world/voxel-world.ts";
 import type { ZoneState } from "../zones.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import {
   BLOCK_BYTES,
+  BLOCK_PLACE_BYTES,
   type ChunkChanges,
   chunkChangesBytes,
   readBlock,
+  readBlockPlace,
   readChunkChanges,
   readChunkNumber,
   writeBlock,
+  writeBlockPlace,
   writeChunkChanges,
 } from "./chunk-changes.ts";
 import {
@@ -91,6 +98,9 @@ export const ServerMessageType = {
   plan: 21,
   stock: 22,
   zones: 23,
+  crush: 24,
+  strike: 25,
+  medals: 26,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -161,6 +171,23 @@ export type WreckNews = { killerId: number; vehicleId: number; vehicle: VehicleM
  */
 export type BurstNews = { tick: number; shooterId: number; weapon: Weapon; place: Position };
 
+/** A tank has driven through these blocks. What falls because of that every world works out for itself. */
+export type CrushNews = { tick: number; tankId: number; places: readonly BlockPlace[] };
+
+/**
+ * Where a shot of the receiver has hit a tank, and what it did inside. `place` and `way` are as seen from its hull.
+ * `health` is what the tank has left.
+ */
+export type StrikeNews = Breakthrough & {
+  tank: TankType;
+  weapon: Weapon;
+  side: ArmourSide;
+  damage: number;
+  health: number;
+  isGlancing: boolean;
+  organs: readonly TankOrgan[];
+};
+
 /** The dead of a night at one tick. */
 export type HordeNews = { tick: number; zombies: ZombiePose[] };
 
@@ -202,6 +229,10 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.chunkChecksum } & ChunkChecksum)
   /** Someone has built with these blocks, or taken them away. */
   | { type: typeof ServerMessageType.blocks; blocks: Block[] }
+  | ({ type: typeof ServerMessageType.crush } & CrushNews)
+  | ({ type: typeof ServerMessageType.strike } & StrikeNews)
+  /** The receiver has earned these with one deed. */
+  | { type: typeof ServerMessageType.medals; medals: Medal[] }
   /** Sent whenever it changes. The first word of a room to whoever has joined it. */
   | ({ type: typeof ServerMessageType.plan } & PlanNews)
   /** Sent whenever it changes, but not for every kill. */
@@ -230,11 +261,14 @@ const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 /** Speeds are told to a fiftieth of a metre per second. */
 const SPEED_STEPS = 50;
 
-const SCORE_BYTES = 7;
+const ARMOUR_SIDES: readonly ArmourSide[] = ["front", "side", "rear"];
+
+const SCORE_BYTES = 8;
 const STOCK_BYTES = 9;
 /** Stands for no weapon, and for no tick. */
 const NO_WEAPON = 0xff;
 const NEVER = 0xffff_ffff;
+const NO_TITLE = 0xff;
 const ZONE_BYTES = 3;
 /** Stands for no flag. */
 const NO_TEAM = 0xff;
@@ -373,6 +407,37 @@ export function encodeBlocks(blocks: readonly Block[]): Uint8Array<ArrayBuffer> 
   return writer.finish();
 }
 
+export function encodeCrush({ tick, tankId, places }: CrushNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(8 + places.length * BLOCK_PLACE_BYTES).uint8(ServerMessageType.crush).uint32(tick);
+  writer.uint8(tankId).uint16(places.length);
+  for (const place of places) {
+    writeBlockPlace(writer, place);
+  }
+  return writer.finish();
+}
+
+export function encodeStrike(news: StrikeNews): Uint8Array<ArrayBuffer> {
+  const { tank, weapon, side, place, way, turretYaw, damage, health, isGlancing, organs } = news;
+  const writer = new ByteWriter(23).uint8(ServerMessageType.strike).uint8(tank.kind).uint8(tank.make);
+  writer.uint8(weapon).uint8(ARMOUR_SIDES.indexOf(side));
+  writePlace(writer, place);
+  const { yaw, pitch } = lookAlong(way);
+  for (const angle of [yaw, pitch, turretYaw]) {
+    writeAngle(writer, angle);
+  }
+  writer.uint16(Math.round(damage)).uint16(health);
+  writer.uint8(isGlancing ? 1 : 0).uint8(organs.reduce((bits: number, organ) => bits | (1 << organ), 0));
+  return writer.finish();
+}
+
+export function encodeMedals(medals: readonly Medal[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(2 + medals.length).uint8(ServerMessageType.medals).uint8(medals.length);
+  for (const medal of medals) {
+    writer.uint8(medal);
+  }
+  return writer.finish();
+}
+
 export function encodeStandings({ isOver, endsAt, points, scores }: Standings): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(7 + TEAMS.length * 2 + scores.length * SCORE_BYTES)
     .uint8(ServerMessageType.standings)
@@ -382,8 +447,9 @@ export function encodeStandings({ isOver, endsAt, points, scores }: Standings): 
     writer.uint16(points[team]);
   }
   writer.uint8(scores.length);
-  for (const { playerId, points: own, kills, deaths } of scores) {
+  for (const { playerId, points: own, kills, deaths, title } of scores) {
     writer.uint8(playerId).uint16(own).uint16(kills).uint16(deaths);
+    writer.uint8(title ?? NO_TITLE);
   }
   return writer.finish();
 }
@@ -517,6 +583,17 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, chunk: readChunkNumber(reader), checksum: reader.uint32() };
     case ServerMessageType.blocks:
       return { type, blocks: Array.from({ length: reader.uint8() }, () => readBlock(reader)) };
+    case ServerMessageType.crush:
+      return {
+        type,
+        tick: reader.uint32(),
+        tankId: reader.uint8(),
+        places: Array.from({ length: reader.uint16() }, () => readBlockPlace(reader)),
+      };
+    case ServerMessageType.strike:
+      return { type, ...readStrike(reader) };
+    case ServerMessageType.medals:
+      return { type, medals: Array.from({ length: reader.uint8() }, () => readMember(reader, MEDALS)) };
     case ServerMessageType.standings:
       return { type, ...readStandings(reader) };
     case ServerMessageType.horde:
@@ -555,8 +632,25 @@ function readStandings(reader: ByteReader): Standings {
       points: reader.uint16(),
       kills: reader.uint16(),
       deaths: reader.uint16(),
+      title: readTitle(reader),
     })),
   };
+}
+
+function readTitle(reader: ByteReader): Title | null {
+  const title = reader.uint8();
+  return title === NO_TITLE ? null : memberAt(TITLES, title);
+}
+
+function readStrike(reader: ByteReader): StrikeNews {
+  const tank = { kind: readMember(reader, TANK_KINDS), make: readMember(reader, TEAMS) };
+  const [weapon, side] = [readMember(reader, WEAPONS), readMember(reader, ARMOUR_SIDES)];
+  const [place, way] = [readPlace(reader), directionOf(readAngle(reader), readAngle(reader))];
+  const turretYaw = readAngle(reader);
+  const [damage, health] = [reader.uint16(), reader.uint16()];
+  const [isGlancing, organs] = [reader.uint8() === 1, reader.uint8()];
+  const isHit = (organ: TankOrgan): boolean => (organs & (1 << organ)) !== 0;
+  return { tank, weapon, side, place, way, turretYaw, damage, health, isGlancing, organs: TANK_ORGANS.filter(isHit) };
 }
 
 function readZone(reader: ByteReader): ZoneState {

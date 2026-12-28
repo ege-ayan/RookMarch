@@ -14,7 +14,7 @@ export const KIT_STORIES: Readonly<Record<Kit, Story>> = {
   },
   [Kit.boltRifleman]: {
     role: "Marksman",
-    text: "One hit in the chest is enough, but the next shot takes more than a second. For people who do not miss.",
+    text: "One hit in the chest is enough, and the bullet goes on into whoever stands behind. Then you work the bolt for a second. For people who do not miss.",
   },
   [Kit.shockTrooper]: {
     role: "Assault",
@@ -26,7 +26,7 @@ export const KIT_STORIES: Readonly<Record<Kit, Story>> = {
   },
   [Kit.support]: {
     role: "Machine gunner",
-    text: "Holds a street from behind their own sandbags, and keeps friends in ammunition. Steady only on one knee.",
+    text: "Holds a street from behind their own sandbags, and keeps friends in ammunition. Hits hard, and best on one knee.",
   },
   [Kit.antiTank]: {
     role: "Tank hunter",
@@ -50,7 +50,7 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   [Weapon.svt40]: { role: "Rifle", text: "Ten rounds and a sharp crack. The self-loading rifle of the east." },
   [Weapon.springfield]: {
     role: "Bolt-action rifle",
-    text: "Five rounds, each of them enough. Take your time with every one.",
+    text: "Five rounds, each of them enough, and sometimes enough for two.",
   },
   [Weapon.kar98k]: {
     role: "Bolt-action rifle",
@@ -62,7 +62,7 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   },
   [Weapon.springfieldScoped]: {
     role: "Sniper rifle",
-    text: "The Springfield with a telescope. Useless from the hip, frightening from a church tower.",
+    text: "The Springfield with a telescope. Useless from the hip, frightening from a church tower, above all for people who queue.",
   },
   [Weapon.kar98kScoped]: {
     role: "Sniper rifle",
@@ -109,13 +109,16 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   },
   [Weapon.ptrs]: {
     role: "Anti-tank rifle",
-    text: "No rocket, but five rounds that go through armour. It has to be rested on a knee.",
+    text: "No rocket, but five rounds that go through armour, and through everybody in between. It has to be rested on a knee.",
   },
   [Weapon.colt]: { role: "Pistol", text: "Seven rounds that hit harder than any other pistol." },
   [Weapon.luger]: { role: "Pistol", text: "Light, exact, and everybody's favourite souvenir." },
   [Weapon.tokarev]: { role: "Pistol", text: "A fast little round. It carries further than you would think." },
-  [Weapon.spade]: { role: "Blade", text: "Digs, chops and settles quarrels in two blows. Never needs to be loaded." },
-  [Weapon.knife]: { role: "Blade", text: "One stab in the chest is enough, if you get that close." },
+  [Weapon.spade]: { role: "Blade", text: "Digs, chops and settles any quarrel in one blow. Never needs to be loaded." },
+  [Weapon.knife]: {
+    role: "Blade",
+    text: "Quicker than the spade. One stab leaves hardly anything, and one in the back leaves nothing.",
+  },
 };
 
 export const GUN_STORIES: Readonly<Record<GunKind, Story>> = {

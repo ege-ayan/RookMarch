@@ -13,6 +13,9 @@ export const GRAVITY = 9.81;
 /** How much further a shot may stray from the most unsteady hands, in radians. */
 const UNREST_RADIANS = 0.065;
 
+/** What is left of the spread of a weapon that needs rest, for someone who aims it standing. */
+const AIMED_STANDING_SHARE = 0.3;
+
 /** Sets the pellets of a shot apart from those of the next ones. */
 const PELLET_SEED = 7919;
 
@@ -46,7 +49,8 @@ export function firedBullets(
 export function spreadOf({ body, arms }: Soldier, input: Pick<PlayerInput, "aim">): number {
   const weapon = heldWeapon(arms);
   const { isBlade, spread } = ARSENAL[weapon];
-  const steady = isSteady(weapon, body, input) ? spread.aimed : spread.hip;
+  const unsteady = input.aim ? spread.hip * AIMED_STANDING_SHARE : spread.hip;
+  const steady = isSteady(weapon, body, input) ? spread.aimed : unsteady;
   return isBlade ? 0 : steady + (arms.unrest / MOST_UNREST) * UNREST_RADIANS;
 }
 

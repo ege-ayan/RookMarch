@@ -12,6 +12,7 @@ import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
+import { TANK_FAULTS, type TankFault } from "@rookmarch/shared/vehicles/tank-faults";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
@@ -45,6 +46,8 @@ export type HudVehicle = {
   seat: Seat;
   /** Null for what does not break. */
   condition: { model: VehicleModel; health: number; full: number } | null;
+  /** What is broken in it, as far as its driver knows, and for how many seconds more. */
+  faults: readonly { fault: TankFault; seconds: number }[];
   /** Somebody else sits in it, too. */
   hasCompany: boolean;
 };
@@ -176,21 +179,28 @@ export function hudVehicle(ride: Ride, { tanks, planes }: VehiclePoses): HudVehi
     case Seat.gunner: {
       const tank = tanks.find(({ id }) => id === ride.tankId);
       if (tank === undefined) {
-        return { seat, condition: null, hasCompany: false };
+        return { seat, condition: null, faults: [], hasCompany: false };
       }
       const { health } = tankTraits(tank);
       const companion = seat === Seat.driver ? tank.gunnerId : tank.driverId;
       const condition = { model: tankModel(tank), health: tank.health, full: health };
-      return { seat, condition, hasCompany: companion !== null };
+      const faults = ride.seat === Seat.driver ? ride.tank.faults : null;
+      const broken = faults === null ? [] : TANK_FAULTS.filter((fault) => faults[fault] > 0);
+      return {
+        seat,
+        condition,
+        faults: broken.map((fault) => ({ fault, seconds: secondsLeft(faults?.[fault] ?? 0) })),
+        hasCompany: companion !== null,
+      };
     }
     case Seat.pilot: {
       const plane = planes.find(({ id }) => id === ride.planeId);
       const { health: full } = planeTraits(ride.plane);
       const condition = plane === undefined ? null : { model: planeModel(plane), health: plane.health, full };
-      return { seat, condition, hasCompany: false };
+      return { seat, condition, faults: [], hasCompany: false };
     }
     case Seat.gun:
-      return { seat, condition: null, hasCompany: false };
+      return { seat, condition: null, faults: [], hasCompany: false };
   }
 }
 

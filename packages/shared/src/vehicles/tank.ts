@@ -4,6 +4,7 @@ import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
 import { Team } from "../team.ts";
 import type { Attitude } from "./attitude.ts";
+import { NO_FAULTS, type TankFaults } from "./tank-faults.ts";
 import { TankKind, type TankType } from "./tank-kinds.ts";
 import { tankTraits } from "./tank-traits.ts";
 
@@ -24,6 +25,7 @@ export type TankState = Attitude &
     /** As measured in the hull, 0 level with it. */
     gunPitch: number;
     gun: FirearmState;
+    faults: TankFaults;
   };
 
 /** What a driver asks for in one tick. Without an `aim` the turret stays as it is. */
@@ -41,5 +43,5 @@ const SHERMAN: TankType = { kind: TankKind.medium, make: Team.allies };
 export function parkedTank(place: Position, yaw: number, { kind, make }: TankType = SHERMAN): TankState {
   const still = { speed: 0, turn: 0, fall: 0, isGrounded: true, turretYaw: 0, gunPitch: 0 };
   const gun = loaded(ARSENAL[tankTraits({ kind, make }).gun]);
-  return { kind, make, place, yaw: Math.fround(yaw), pitch: 0, roll: 0, ...still, gun };
+  return { kind, make, place, yaw: Math.fround(yaw), pitch: 0, roll: 0, ...still, gun, faults: NO_FAULTS };
 }

@@ -1,5 +1,5 @@
 import type { Position } from "../movement/collision.ts";
-import { entryInto, type HitBox } from "./boxes.ts";
+import { entryInto, grown, type HitBox } from "./boxes.ts";
 
 export const BodyPart = {
   head: 0,
@@ -60,18 +60,28 @@ const CROUCHED_BOXES: readonly PartBox[] = [
   { part: BodyPart.leg, from: [-0.2, 0, -0.5], to: [0.2, 0.4, 0.2] },
 ];
 
-/** The first part of a body on the straight line between two places, or null. */
-export function firstBodyPart(target: Target, from: Position, to: Position): BodyHit | null {
+/** The first part of a body on the straight line between two places, or within `margin` metres of it, or null. */
+export function firstBodyPart(target: Target, from: Position, to: Position, margin = 0): BodyHit | null {
   const { size = 1, extras = [], isCrouched } = target;
   const [start, end] = [seenFrom(target, from, size), seenFrom(target, to, size)];
   let first: BodyHit | null = null;
   for (const { part, ...box } of [...(isCrouched ? CROUCHED_BOXES : STANDING_BOXES), ...extras]) {
-    const entry = entryInto(box, start, end);
+    const entry = entryInto(margin === 0 ? box : grown(box, margin), start, end);
     if (entry !== null && (first === null || entry.share < first.share)) {
       first = { part, share: entry.share };
     }
   }
   return first;
+}
+
+/** How far to the side a blow still lands, in metres. A stock or a spade is no needle. */
+const BLOW_MARGIN = 0.4;
+
+/** Where a blow lands that is swung along a line. One that only brushes past counts for the chest. */
+export function firstStruckPart(target: Target, from: Position, to: Position): BodyHit | null {
+  const straight = firstBodyPart(target, from, to);
+  const brushed = straight === null ? firstBodyPart(target, from, to, BLOW_MARGIN) : null;
+  return brushed === null ? straight : { ...brushed, part: BodyPart.chest };
 }
 
 /** A place as measured from the target's feet, turned and shrunk so that it is a soldier who looks along -z. */

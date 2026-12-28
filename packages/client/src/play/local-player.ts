@@ -7,7 +7,7 @@ import { deckUnder, type Hull, hullAfter } from "@rookmarch/shared/movement/hull
 import type { PlayerCommand, PlayerInput } from "@rookmarch/shared/movement/player";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
+import { type Actor, type Deed, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
@@ -20,6 +20,7 @@ import { agree, isSameRole } from "./agreement.ts";
 import { planeOnWay, tankOnWay } from "./others.ts";
 import { OwnEyes } from "./own-eyes.ts";
 import { OwnVehicle, type Travel } from "./own-vehicle.ts";
+import type { Ruins } from "./ruins.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -45,6 +46,7 @@ export class LocalPlayer {
   /** The room that vehicles take up, by the newest word of the server. */
   hulls: readonly Hull[] = [];
   readonly #world: VoxelWorld;
+  readonly #ruins: Ruins;
   readonly #id: number;
   /** The player after the last command that the server has answered. */
   #confirmed: { sequence: number; actor: Actor };
@@ -59,8 +61,10 @@ export class LocalPlayer {
   #plane: OwnVehicle<Airborne> | null = null;
   #corrections = 0;
 
-  constructor(world: VoxelWorld, id: number, { feet, outfit }: { feet: Position; outfit: Outfit }) {
+  /** `ruins` are those of the same world. */
+  constructor(world: VoxelWorld, ruins: Ruins, { id, feet, outfit }: { id: number; feet: Position; outfit: Outfit }) {
     this.#world = world;
+    this.#ruins = ruins;
     this.#id = id;
     this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, outfit), ride: null } };
     this.#eyes = new OwnEyes(feet);
@@ -113,9 +117,12 @@ export class LocalPlayer {
     const predicted = answered?.actor ?? this.#confirmed.actor;
     this.#confirmed = { sequence, actor };
     this.#predictions = this.#predictions.filter(({ command }) => command.sequence > sequence);
+    this.#ruins.settle(sequence);
     if (!agree(predicted, actor)) {
       this.#corrections += isSameRole(predicted, actor) ? 1 : 0;
-      this.#replay(seen);
+      this.#ruins.retrace(() => {
+        this.#replay(seen);
+      });
     }
   }
 
@@ -162,7 +169,7 @@ export class LocalPlayer {
   /** Returns what the player fired. */
   #tick(command: PlayerCommand): readonly Weapon[] {
     const before = this.actor;
-    const { actor, fired } = stepActor(this.#world, before, command.input, this.#hullsAfter(this.#predictions.length));
+    const { actor, fired } = this.#step(before, command, this.#predictions.length);
     this.#predictions.push({ command, actor });
     this.#eyes.tick(before.soldier, actor.soldier);
     const [tank, plane] = [tankOf(before), planeOf(before)];
@@ -175,13 +182,23 @@ export class LocalPlayer {
     return fired;
   }
 
+  /** Plays a command, `ticks` after the last one that the server has answered. */
+  #step(before: Actor, { sequence, input }: PlayerCommand, ticks: number): Deed {
+    const deed = stepActor(this.#world, before, input, this.#hullsAfter(ticks));
+    const tank = tankOf(deed.actor);
+    if (tank !== null) {
+      this.#ruins.foresee(sequence, tank);
+    }
+    return deed;
+  }
+
   /** Predicts the unanswered commands again from what the server said. `seen` is how all this was shown so far. */
   #replay(seen: Seen): void {
     let { actor } = this.#confirmed;
     let before = actor;
     this.#predictions = this.#predictions.map(({ command }, index) => {
       before = actor;
-      ({ actor } = stepActor(this.#world, actor, command.input, this.#hullsAfter(index)));
+      ({ actor } = this.#step(actor, command, index));
       return { command, actor };
     });
     this.#eyes.correct(seen.eyes, before.soldier, actor.soldier, this.#share);

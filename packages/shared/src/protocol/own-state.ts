@@ -9,13 +9,14 @@ import type { PlaneState } from "../vehicles/plane.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { type Berth, Seat } from "../vehicles/seats.ts";
 import type { TankState } from "../vehicles/tank.ts";
+import { TANK_FAULTS, TankFault } from "../vehicles/tank-faults.ts";
 import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 104;
+export const MOST_ACTOR_BYTES = 114;
 
 const Flag = {
   grounded: 1,
@@ -181,6 +182,9 @@ function writeTank(writer: ByteWriter, tank: TankState): void {
     .float32(tank.gunPitch)
     .uint8(tank.isGrounded ? 1 : 0);
   writeFirearm(writer, tank.gun);
+  for (const fault of TANK_FAULTS) {
+    writer.uint16(tank.faults[fault]);
+  }
 }
 
 function readTank(reader: ByteReader): TankState {
@@ -198,6 +202,13 @@ function readTank(reader: ByteReader): TankState {
     gunPitch: reader.float32(),
     isGrounded: reader.uint8() === 1,
     gun: readFirearm(reader),
+    faults: {
+      [TankFault.engine]: reader.uint16(),
+      [TankFault.tracks]: reader.uint16(),
+      [TankFault.gun]: reader.uint16(),
+      [TankFault.turret]: reader.uint16(),
+      [TankFault.crew]: reader.uint16(),
+    },
   };
 }
 

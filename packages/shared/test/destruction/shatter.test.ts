@@ -60,7 +60,8 @@ describe("a blast", () => {
     expect(holeIn(Material.wood, GRENADE.blast.power)).toBeGreaterThanOrEqual(1);
     expect(holeIn(Material.brick, BAZOOKA.blast.power)).toBeGreaterThanOrEqual(1.5);
     expect(holeIn(Material.brick, CANNON.blast.power)).toBeGreaterThanOrEqual(3);
-    expect(holeIn(Material.concrete, CANNON.blast.power)).toBe(0);
+    expect(holeIn(Material.concrete, BAZOOKA.blast.power)).toBe(0);
+    expect(holeIn(Material.concrete, CANNON.blast.power)).toBeLessThan(2);
     expect(holeIn(Material.concrete, BOMB.blast.power)).toBeGreaterThanOrEqual(4);
     expect(holeIn(Material.core, BOMB.blast.power)).toBe(0);
   });

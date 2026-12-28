@@ -38,6 +38,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   const loadingBar = useRef<HTMLDivElement>(null);
   const map = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<HTMLDivElement>(null);
+  const strikePicture = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
   const firstSettings = useRef(settings);
   // The game lasts longer than any of these.
@@ -64,6 +65,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       loadingBar: loadingBar.current,
       map: map.current,
       pointer: pointer.current,
+      strikePicture: strikePicture.current,
     });
     if (surface === null) {
       return;
@@ -148,6 +150,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       )}
       <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       <div ref={pointer} class="pointer" hidden />
+      <div ref={strikePicture} class="strike-picture" />
       {isLocked && !showsStatistics && (
         <Meters
           framesPerSecond={settings.showsFrameRate ? (report?.framesPerSecond ?? null) : null}
@@ -184,15 +187,15 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
 type Unmounted<Surface> = { [Part in keyof Surface]: Surface[Part] | null };
 
 /** Null until everything is on the page. */
-function surfaceOf({ canvas, map, pointer, ...marks }: Unmounted<GameSurface>): GameSurface | null {
+function surfaceOf({ canvas, map, pointer, strikePicture, ...marks }: Unmounted<GameSurface>): GameSurface | null {
   const { nameTags, crosshair, gunMark, bombMark, loadingBar } = marks;
-  if (canvas === null || map === null || nameTags === null || crosshair === null) {
+  if (canvas === null || map === null || nameTags === null || crosshair === null || strikePicture === null) {
     return null;
   }
   if (gunMark === null || bombMark === null || loadingBar === null || pointer === null) {
     return null;
   }
-  return { canvas, map, pointer, nameTags, crosshair, gunMark, bombMark, loadingBar };
+  return { canvas, map, pointer, strikePicture, nameTags, crosshair, gunMark, bombMark, loadingBar };
 }
 
 function Statistics({ report }: { report: GameReport }): JSX.Element {

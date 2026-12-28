@@ -40,6 +40,8 @@ type Flying = {
   muzzleOffset: Position;
   ticks: number;
   ending: Ending | null;
+  /** Whom it has gone through. */
+  pierced: Set<string>;
 };
 
 /** What has burst here before the server said so. */
@@ -64,7 +66,8 @@ export class BulletsInFlight {
     const muzzleOffset: Position = [muzzle[0] - x, muzzle[1] - y, muzzle[2] - z];
     const number = (this.#shots.get(shooterId) ?? 0) + 1;
     this.#shots.set(shooterId, number);
-    this.#flying.push({ bullet, next: bullet, shooterId, number, muzzleOffset, ticks: 0, ending: null });
+    const start = { bullet, next: bullet, ticks: 0, ending: null, pierced: new Set<string>() };
+    this.#flying.push({ ...start, shooterId, number, muzzleOffset });
   }
 
   /**
@@ -141,12 +144,25 @@ export class BulletsInFlight {
       }
       return !isThere;
     }
-    const way = { from: flying.bullet.position, to: flying.next.position, fuse: fuseMetres };
-    const met = firstMet(this.#world, scenery, flying.shooterId, way);
-    if (met !== null) {
-      this.#strike(flying, met, impacts);
+    return this.#pass(flying, scenery, impacts);
+  }
+
+  /** Shows whatever a bullet meets on its way through a tick. False when that has stopped it. */
+  #pass(flying: Flying, scenery: Scenery, impacts: Impact[]): boolean {
+    const { bullet, next, shooterId, pierced } = flying;
+    const { fuseMetres, pierces } = ARSENAL[bullet.weapon];
+    const way = { from: bullet.position, to: next.position, fuse: fuseMetres, pierced };
+    let met = firstMet(this.#world, scenery, shooterId, way);
+    while (met !== null) {
+      const { victim, ...where } = met;
+      this.#strike(flying, where, impacts);
+      if (victim === null || pierced.size >= pierces) {
+        return false;
+      }
+      pierced.add(victim);
+      met = firstMet(this.#world, scenery, shooterId, way);
     }
-    return met === null;
+    return true;
   }
 
   /** Ends a shot before the server has said anything of it. */

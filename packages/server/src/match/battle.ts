@@ -2,7 +2,8 @@ import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { Outfit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH, heldWeapon, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
-import { type Breach, shatter } from "@rookmarch/shared/destruction/shatter";
+import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
+import type { Medal } from "@rookmarch/shared/honours";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -13,12 +14,14 @@ import type { CratePose, PlayerPose, VehiclePoses } from "@rookmarch/shared/prot
 import { asSentPlace } from "@rookmarch/shared/protocol/quantities";
 import {
   type BurstNews,
+  type CrushNews,
   DEAD_OF_THE_NIGHT,
   type HitNews,
   HitPart,
   KillMeans,
   type KillNews,
   type ShotNews,
+  type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import { type Standings, WRECK_POINTS } from "@rookmarch/shared/standings";
@@ -26,6 +29,7 @@ import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { type Berth, Seat, type TankBerth } from "@rookmarch/shared/vehicles/seats";
+import { faultsFrom } from "@rookmarch/shared/vehicles/tank-insides";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -36,6 +40,7 @@ import { CAPTURE_POINTS, type ZoneState } from "@rookmarch/shared/zones";
 import type { SeenCommand } from "./command-queue.ts";
 import { FieldWork } from "./field-work.ts";
 import { Fighter } from "./fighter.ts";
+import { Honours } from "./honours.ts";
 import { MotorPool } from "./motor-pool.ts";
 import type { Plane } from "./plane.ts";
 import {
@@ -66,6 +71,11 @@ export type BattleEvents = {
   wrecked: (news: WreckNews) => void;
   /** Called once the world has broken there. */
   burst: (news: BurstNews, breach: Breach) => void;
+  /** A tank has driven through something. The world has broken there already. */
+  crushed: (news: CrushNews, breach: Breach) => void;
+  /** Where somebody has hit a tank, and what that has done. */
+  struck: (shooterId: number, news: StrikeNews) => void;
+  honoured: (playerId: number, medals: readonly Medal[]) => void;
   /** Someone has built something. The world has changed there already. */
   built: (blocks: readonly Block[]) => void;
   respawned: (playerId: number, spawn: Spawn) => void;
@@ -112,6 +122,7 @@ export class Battle {
   /** Null in a match that is not about them. */
   #zones: Zones | null = null;
   readonly #scoreboard = new Scoreboard();
+  #honours: Honours;
   readonly #fighters = new Map<number, Fighter>();
   #tick = 0;
 
@@ -124,6 +135,16 @@ export class Battle {
     this.#vehicles = new MotorPool(stage);
     this.#projectiles = new Projectiles(stage.world);
     this.#fieldWork = new FieldWork(stage);
+    this.#honours = this.#newHonours();
+  }
+
+  #newHonours(): Honours {
+    return new Honours({
+      honoured: this.#events.honoured,
+      entitled: (id, title) => {
+        this.#scoreboard.entitle(id, title);
+      },
+    });
   }
 
   /** Where the match takes place. Another one after a restart. */
@@ -238,6 +259,7 @@ export class Battle {
     this.#vehicles.leave(fighter);
     this.#fighters.delete(fighter.id);
     this.#scoreboard.remove(fighter.id);
+    this.#honours.forget(fighter.id);
   }
 
   /** Lets somebody go on for another team, from its base and with the next life. */
@@ -267,6 +289,7 @@ export class Battle {
     this.#fieldWork = new FieldWork(this.#stage);
     this.#zones = this.#zones === null ? null : new Zones(this.#stage);
     this.#scoreboard.restart(this.#tick);
+    this.#honours = this.#newHonours();
     this.#events.restarted();
     for (const fighter of this.#fighters.values()) {
       fighter.berth = null;
@@ -297,6 +320,7 @@ export class Battle {
     for (const plane of this.#vehicles.hangar.step(isHeard, hulls)) {
       this.#crash(plane);
     }
+    this.#breakThrough();
     this.#crush();
     for (const fighter of this.#fighters.values()) {
       if (fighter.recover()) {
@@ -322,6 +346,7 @@ export class Battle {
     const { captors, earners } = this.#zones.step(this.fighters, this.#tick);
     for (const captor of captors) {
       this.#scoreboard.award(captor, CAPTURE_POINTS);
+      this.#honours.tookZone(captor.id);
     }
     for (const team of earners) {
       this.#scoreboard.grant(team, 1);
@@ -353,6 +378,10 @@ export class Battle {
     }
     if (actor.ride !== null) {
       this.#vehicles.become(actor.ride);
+      if (actor.ride.seat === Seat.driver) {
+        // At once, as its driver has foreseen it: the next command may follow in the same tick.
+        this.#breakThrough(actor.ride.tankId);
+      }
     }
     if (hasCrashed && actor.ride?.seat === Seat.pilot) {
       this.#crash(this.#vehicles.hangar.planeOf(actor.ride.planeId));
@@ -468,7 +497,7 @@ export class Battle {
 
   /** Hurts someone, whoever or whatever has done it. */
   injure(injury: Injury): void {
-    const { shooter, from, victimId, damage, means, weapon } = injury;
+    const { shooter, from, victimId, damage, means, weapon, isFromBehind } = injury;
     if (victimId >= FIRST_FOE_ID) {
       this.#injureFoe(injury);
       return;
@@ -489,7 +518,7 @@ export class Battle {
     }
     this.#events.hurt(victimId, from);
     if (isKill) {
-      this.#bury(victim, { killerId: Math.min(shooter.id, DEAD_OF_THE_NIGHT), victimId, means, weapon });
+      this.#bury(victim, { killerId: Math.min(shooter.id, DEAD_OF_THE_NIGHT), victimId, means, weapon }, isFromBehind);
     }
   }
 
@@ -510,13 +539,18 @@ export class Battle {
     this.#bury(victim, news);
   }
 
-  #dent({ shooter, weapon, from, tankId, damage }: Dent): void {
+  #dent({ shooter, weapon, from, tankId, damage, strike }: Dent): void {
     const tank = this.#vehicles.garage.tankOf({ tankId });
     if (!tank.isWhole || this.standings.isOver) {
       return;
     }
     const isKill = tank.suffer(damage);
     this.#events.hit(shooter.id, { part: HitPart.armour, isKill });
+    if (strike !== null) {
+      const { kind, make } = tank.site;
+      tank.fail(faultsFrom(strike.organs));
+      this.#events.struck(shooter.id, { ...strike, tank: { kind, make }, weapon, health: tank.pose.health });
+    }
     for (const { id } of this.#crewOf(tank)) {
       this.#events.hurt(id, from);
     }
@@ -526,6 +560,9 @@ export class Battle {
       const { id, team } = shooter;
       if (crew.length > 0 && team !== null) {
         this.#scoreboard.award({ id, team }, WRECK_POINTS.tank);
+        this.#praise(id, crew[0], (killer) => {
+          this.#honours.wreckedTank({ killer, weapon }, strike?.organs ?? []);
+        });
       }
       for (const victim of crew) {
         victim.suffer(FULL_HEALTH);
@@ -547,7 +584,7 @@ export class Battle {
     }
     if (isKill) {
       this.#events.wrecked({ killerId: shooter.id, vehicleId: planeId, vehicle: planeModel(plane.site), weapon });
-      this.#awardPlane(shooter.id, pilot);
+      this.#awardPlane(shooter.id, pilot, weapon);
       this.#lose(pilot, { killerId: shooter.id, means: KillMeans.downed, weapon });
     }
   }
@@ -604,15 +641,26 @@ export class Battle {
     const { shooterId: killerId, weapon } = lastHit;
     if (isWhole) {
       this.#events.wrecked({ killerId, vehicleId: id, vehicle: planeModel(plane.site), weapon });
-      this.#awardPlane(killerId, pilot);
+      this.#awardPlane(killerId, pilot, weapon);
     }
     this.#lose(pilot, { killerId, means: KillMeans.downed, weapon });
   }
 
-  #awardPlane(shooterId: number, pilot: Fighter | undefined): void {
+  #awardPlane(shooterId: number, pilot: Fighter | undefined, weapon: Weapon): void {
     const shooter = this.#fighters.get(shooterId);
     if (shooter !== undefined && pilot !== undefined) {
       this.#scoreboard.award(shooter, WRECK_POINTS.plane);
+      this.#praise(shooterId, pilot, (killer) => {
+        this.#honours.shotDown({ killer, weapon });
+      });
+    }
+  }
+
+  /** Lets somebody be praised for what they have done to an enemy. At night nobody counts medals. */
+  #praise(killerId: number, victim: Fighter | undefined, praise: (killer: Fighter) => void): void {
+    const killer = this.#fighters.get(killerId);
+    if (this.#foes === null && killer !== undefined && victim !== undefined && killer.team !== victim.team) {
+      praise(killer);
     }
   }
 
@@ -627,6 +675,22 @@ export class Battle {
   #placeOf(playerId: number): Position | null {
     const fighter = this.#fighters.get(playerId);
     return fighter === undefined ? null : this.#vehicles.feetOf(fighter);
+  }
+
+  /** Lets tanks drive through walls, or only this one. */
+  #breakThrough(tankId: number | null = null): void {
+    for (const { tank, blocks } of this.#vehicles.garage.breaking(tankId)) {
+      const breach = takeOut(this.#world, blocks);
+      this.#vehicles.settle();
+      this.#fieldWork.settle();
+      this.#foes?.groundChanged([...breach.broken, ...breach.fallen]);
+      const places = blocks.map(({ place }) => place);
+      this.#events.crushed({ tick: this.#tick, tankId: tank.id, places }, breach);
+      const driverId = tank.crew[Seat.driver];
+      if (driverId !== null && this.#foes === null) {
+        this.#honours.broke(driverId, blocks.length);
+      }
+    }
   }
 
   /** Lets tanks run over the enemies in front of them. */
@@ -647,11 +711,34 @@ export class Battle {
   }
 
   /** What follows a death. */
-  #bury(victim: Fighter, news: KillNews): void {
+  #bury(victim: Fighter, news: KillNews, isFromBehind = false): void {
+    this.#events.killed(news);
+    this.#remark(victim, news, isFromBehind);
     this.#vehicles.leave(victim);
     this.#fieldWork.forget(victim.id);
     this.#scoreboard.kill(this.#fighters.get(news.killerId), victim);
-    this.#events.killed(news);
+  }
+
+  /** Remembers a death, and what was remarkable about it. */
+  #remark(victim: Fighter, { killerId, means, weapon }: KillNews, isFromBehind: boolean): void {
+    const place = this.#vehicles.feetOf(victim);
+    this.#praise(killerId, victim, (killer) => {
+      const { berth } = killer;
+      const from = this.#vehicles.feetOf(killer);
+      this.#honours.killed({
+        killer,
+        victim,
+        tick: this.#tick,
+        means,
+        weapon,
+        metres: Math.hypot(place[0] - from[0], place[1] - from[1], place[2] - from[2]),
+        victimBerth: victim.berth,
+        isFromBehind,
+        tankMake: isInTank(berth) ? this.#vehicles.garage.tankOf(berth).site.make : null,
+        isInZone: this.#zones?.covers(place) === true,
+      });
+    });
+    this.#honours.died(victim.id, killerId === victim.id ? null : killerId);
   }
 
   #crewOf({ crew }: Tank): Fighter[] {

@@ -47,7 +47,7 @@ type Speck = {
   gravity: number;
 };
 
-const CAPACITY = 4096;
+const CAPACITY = 8192;
 const GRAVITY = 9.81;
 const WHITE = new Color("#ffffff");
 const GLOWS: Readonly<Record<Glow, Color>> = {

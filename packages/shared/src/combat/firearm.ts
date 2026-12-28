@@ -1,7 +1,10 @@
 import type { PlayerInput } from "../movement/player.ts";
 
-/** What a weapon does to whom it hits. Damage sinks evenly between the two distances, to `leastShare` of it. */
-export type BulletForce = { damage: number; from: number; to: number; leastShare: number };
+/**
+ * What a weapon does to whom it hits. Damage sinks evenly between the two distances, to `leastShare` of it.
+ * Only what has `armour` hurts a tank.
+ */
+export type BulletForce = { damage: number; from: number; to: number; leastShare: number; armour?: ArmourDamage };
 
 /**
  * What a weapon does where it bursts: `damage` in the middle, sinking to nothing at `metres`. So does
@@ -44,6 +47,8 @@ export type Firearm = {
   hasScope: boolean;
   /** How many bullets leave it at once. */
   pellets: number;
+  /** So many people does a bullet go through before one stops it. */
+  pierces: number;
   /** Strikes whoever is within reach. Never needs to be loaded. */
   isBlade: boolean;
 };
@@ -107,6 +112,20 @@ function reloading({ magazine }: Firearm, state: FirearmState): FirearmState {
     return { ...state, reloadTicks };
   }
   return { ...state, reloadTicks, rounds: magazine, spares: state.spares === null ? null : state.spares - 1 };
+}
+
+const NO_ARMOUR_DAMAGE: ArmourDamage = { front: 0, side: 0, rear: 0 };
+
+/** What a hit takes from a tank, whether the weapon bursts there or not. */
+export function armourDamageOf({ blast, force }: Pick<Firearm, "blast" | "force">): ArmourDamage {
+  return blast?.armour ?? force?.armour ?? NO_ARMOUR_DAMAGE;
+}
+
+/** What is left of the force of a bullet each time that it has gone through someone. */
+const PIERCED_SHARE = 0.8;
+
+export function shareAfter(pierced: number): number {
+  return PIERCED_SHARE ** pierced;
 }
 
 /** What a hit takes at a distance in metres, before the part of the body counts. */

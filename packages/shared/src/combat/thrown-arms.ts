@@ -18,6 +18,7 @@ const THROWN = {
   needsRest: false,
   hasScope: false,
   pellets: 1,
+  pierces: 0,
   isBlade: false,
 } as const;
 
@@ -26,7 +27,7 @@ export const GRENADE = {
   ...THROWN,
   muzzleSpeed: 17,
   lifetimeTicks: TICKS_PER_SECOND * 3.5,
-  blast: { damage: 150, metres: 7, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 60, power: 2 },
+  blast: { damage: 220, metres: 9, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 100, power: 2.5 },
   planeDamage: 80,
 } as const satisfies Firearm;
 

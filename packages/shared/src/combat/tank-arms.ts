@@ -6,7 +6,7 @@ import type { Firearm } from "./firearm.ts";
  * shells and wait the longest for the next one.
  */
 
-const PLAIN = { spares: null, needsRest: false, hasScope: false, pellets: 1, isBlade: false } as const;
+const PLAIN = { spares: null, needsRest: false, hasScope: false, pellets: 1, pierces: 0, isBlade: false } as const;
 
 const CANNON = {
   magazine: 1,
@@ -26,28 +26,28 @@ export const SHERMAN_GUN = {
   ...CANNON,
   reloadTicks: TICKS_PER_SECOND * 3.2,
   muzzleSpeed: 430,
-  blast: { damage: 140, metres: 5, armour: { front: 240, side: 340, rear: 480 }, nearArmour: 0, power: 5 },
+  blast: { damage: 240, metres: 8, armour: { front: 290, side: 410, rear: 580 }, nearArmour: 60, power: 6 },
 } as const satisfies Firearm;
 
 export const PANZER4_GUN = {
   ...CANNON,
   reloadTicks: TICKS_PER_SECOND * 4.2,
   muzzleSpeed: 500,
-  blast: { damage: 130, metres: 4.5, armour: { front: 295, side: 400, rear: 560 }, nearArmour: 0, power: 5 },
+  blast: { damage: 230, metres: 7.5, armour: { front: 350, side: 480, rear: 670 }, nearArmour: 60, power: 6 },
 } as const satisfies Firearm;
 
 export const T34_GUN = {
   ...CANNON,
   reloadTicks: TICKS_PER_SECOND * 4.7,
   muzzleSpeed: 440,
-  blast: { damage: 155, metres: 5.5, armour: { front: 285, side: 385, rear: 545 }, nearArmour: 0, power: 5.5 },
+  blast: { damage: 265, metres: 8.5, armour: { front: 340, side: 460, rear: 650 }, nearArmour: 70, power: 6.5 },
 } as const satisfies Firearm;
 
 export const PERSHING_GUN = {
   ...CANNON,
   reloadTicks: TICKS_PER_SECOND * 5,
   muzzleSpeed: 480,
-  blast: { damage: 165, metres: 6, armour: { front: 380, side: 520, rear: 760 }, nearArmour: 0, power: 6 },
+  blast: { damage: 285, metres: 9, armour: { front: 450, side: 620, rear: 900 }, nearArmour: 80, power: 7 },
 } as const satisfies Firearm;
 
 /** The best of all against armour, and so fast that hardly anything has to be led. */
@@ -55,7 +55,7 @@ export const TIGER_GUN = {
   ...CANNON,
   reloadTicks: TICKS_PER_SECOND * 6,
   muzzleSpeed: 580,
-  blast: { damage: 165, metres: 5.5, armour: { front: 430, side: 590, rear: 860 }, nearArmour: 0, power: 6 },
+  blast: { damage: 285, metres: 9, armour: { front: 510, side: 700, rear: 1030 }, nearArmour: 80, power: 7 },
 } as const satisfies Firearm;
 
 /** Its shell and its charge are loaded one after the other. What it hits is gone. */
@@ -63,7 +63,7 @@ export const IS2_GUN = {
   ...CANNON,
   reloadTicks: TICKS_PER_SECOND * 9.5,
   muzzleSpeed: 440,
-  blast: { damage: 220, metres: 8, armour: { front: 560, side: 760, rear: 1000 }, nearArmour: 120, power: 8 },
+  blast: { damage: 400, metres: 13, armour: { front: 660, side: 900, rear: 1200 }, nearArmour: 200, power: 9 },
 } as const satisfies Firearm;
 
 /** Shells against aircraft burst beside them. */
@@ -75,6 +75,7 @@ const AUTOCANNON = {
   bounces: false,
   blast: null,
   ...PLAIN,
+  pierces: 1,
 } as const;
 
 /** Four Polsten guns. */
@@ -113,7 +114,7 @@ export const ZSU37_GUN = {
   reloadTicks: TICKS_PER_SECOND * 3,
   muzzleSpeed: 880,
   spread: { aimed: 0.004, hip: 0.004 },
-  force: { damage: 70, from: 70, to: 220, leastShare: 0.6 },
+  force: { damage: 80, from: 70, to: 220, leastShare: 0.6, armour: { front: 5, side: 12, rear: 22 } },
   planeDamage: 80,
   fuseMetres: 2,
 } as const satisfies Firearm;

@@ -1,16 +1,23 @@
+import { resistanceOf } from "../destruction/shatter.ts";
 import { alongHull, HULL, type Hull } from "../movement/hulls.ts";
 import { BLOCK_METRES } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
-import type { VoxelWorld } from "../world/voxel-world.ts";
+import type { Block, VoxelWorld } from "../world/voxel-world.ts";
 import type { TankState } from "./tank.ts";
 
 type Placed = Pick<TankState, "place" | "yaw" | "pitch" | "roll">;
 
 /** What rises further than this above the tracks stops a tank: it climbs one block, but not two. */
 const CLIMB_METRES = 0.9;
+/** A wall is broken down to this far above the tracks. What is lower still holds the tank up. */
+const SCRAPE_METRES = 0.3;
+/** A tank breaks through brick and stone. */
+const MOST_RESISTANCE = resistanceOf(Material.brick);
 
 /** Sides may touch without being in each other's way. */
 const CLEARANCE_METRES = 0.05;
+const HALF_WIDTH = HULL.halfWidth - CLEARANCE_METRES;
+const HALF_LENGTH = HULL.halfLength - CLEARANCE_METRES;
 
 /** How far below its tracks a tank looks for ground. */
 const DEPTH_BLOCKS = 14;
@@ -22,36 +29,73 @@ const CONTACTS = TRACK_ACROSS.flatMap((across) => TRACK_ALONG.map((along) => ({ 
 const SPREAD_ACROSS = CONTACTS.reduce((sum, { across }) => sum + across ** 2, 0);
 const SPREAD_ALONG = CONTACTS.reduce((sum, { along }) => sum + along ** 2, 0);
 
+/** `underside` is how high the tank is over it, in metres. */
+type Column = { x: number; z: number; underside: number };
+
 type Outline = Pick<Hull, "place" | "yaw" | "size">;
 
 /** How a tank would come to rest where it is. */
 export type Rest = { height: number; pitch: number; roll: number };
 
-/** How many columns of blocks are in the way of a tank there. */
+/** How many columns of blocks are in the way of a tank there that it cannot break. */
 export function obstruction(world: VoxelWorld, tank: Placed): number {
+  return columnsUnder(tank).filter((column) => {
+    return blocksAhead(world, column, CLIMB_METRES).some((block) => !isCrushable(world, block));
+  }).length;
+}
+
+/** Everything that a tank breaks where it is, just by driving there. */
+export function crushedBy(world: VoxelWorld, tank: Placed): Block[] {
+  return columnsUnder(tank).flatMap((column) => {
+    // What it can climb, it leaves alone.
+    const isInTheWay = blocksAhead(world, column, CLIMB_METRES).length > 0;
+    return isInTheWay ? blocksAhead(world, column, SCRAPE_METRES).filter((block) => isCrushable(world, block)) : [];
+  });
+}
+
+/** The same for a tank that was just played for a tick. One that stands still breaks nothing. */
+export function crushedOnTheMove(world: VoxelWorld, tank: TankState): Block[] {
+  return tank.speed === 0 && tank.turn === 0 && tank.fall === 0 ? [] : crushedBy(world, tank);
+}
+
+/** What a tank breaks that has just moved. Blocks that it was in already do not count, broken or not. */
+export function crushedOnWay(world: VoxelWorld, from: Placed, to: Placed): Block[] {
+  const isCovered = coverOf(from);
+  return crushedBy(world, to).filter(({ place: [x, , z] }) => isCovered(x, z) === null);
+}
+
+/** All columns of blocks that the hull of a tank reaches into. */
+function columnsUnder(tank: Placed): Column[] {
   const { place, yaw } = tank;
-  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  const [absSin, absCos] = [Math.abs(sin), Math.abs(cos)];
-  const halfWidth = HULL.halfWidth - CLEARANCE_METRES;
-  const halfLength = HULL.halfLength - CLEARANCE_METRES;
-  const reachX = halfWidth * absCos + halfLength * absSin;
-  const reachZ = halfWidth * absSin + halfLength * absCos;
-  // How far a block reaches from its own middle, along the sides of the hull.
-  const blockReach = (BLOCK_METRES / 2) * (absSin + absCos);
-  let columns = 0;
+  const [absSin, absCos] = [Math.abs(Math.sin(yaw)), Math.abs(Math.cos(yaw))];
+  const reachX = HALF_WIDTH * absCos + HALF_LENGTH * absSin;
+  const reachZ = HALF_WIDTH * absSin + HALF_LENGTH * absCos;
+  const undersideAt = coverOf(tank);
+  const columns: Column[] = [];
   for (let z = blockOf(place[2] - reachZ); z <= blockOf(place[2] + reachZ); z += 1) {
-    const awayZ = middleOf(z) - place[2];
     for (let x = blockOf(place[0] - reachX); x <= blockOf(place[0] + reachX); x += 1) {
-      const awayX = middleOf(x) - place[0];
-      const across = awayX * cos - awayZ * sin;
-      const along = awayX * sin + awayZ * cos;
-      const isUnder = Math.abs(across) < halfWidth + blockReach && Math.abs(along) < halfLength + blockReach;
-      if (isUnder && isBlocked(world, x, z, heightAt(tank, across, along))) {
-        columns += 1;
+      const underside = undersideAt(x, z);
+      if (underside !== null) {
+        columns.push({ x, z, underside });
       }
     }
   }
   return columns;
+}
+
+/** Tells how high the underside of a tank is over a column, or null where the hull does not reach. */
+function coverOf(tank: Placed): (x: number, z: number) => number | null {
+  const { place, yaw } = tank;
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  // How far a block reaches from its own middle, along the sides of the hull.
+  const blockReach = (BLOCK_METRES / 2) * (Math.abs(sin) + Math.abs(cos));
+  return (x, z) => {
+    const [awayX, awayZ] = [middleOf(x) - place[0], middleOf(z) - place[2]];
+    const across = awayX * cos - awayZ * sin;
+    const along = awayX * sin + awayZ * cos;
+    const isUnder = Math.abs(across) < HALF_WIDTH + blockReach && Math.abs(along) < HALF_LENGTH + blockReach;
+    return isUnder ? heightAt(tank, across, along) : null;
+  };
 }
 
 /** Whether a tank would be in the hull of something else. */
@@ -92,14 +136,22 @@ function heightAt({ place, pitch, roll }: Placed, across: number, along: number)
   return place[1] + Math.max(0, across * Math.tan(roll) - along * Math.tan(pitch));
 }
 
-function isBlocked(world: VoxelWorld, x: number, z: number, underside: number): boolean {
+/** The firm blocks of a column from so many metres above the underside of a tank up to its roof. */
+function blocksAhead(world: VoxelWorld, { x, z, underside }: Column, above: number): Block[] {
+  const blocks: Block[] = [];
   const top = blockOf(underside + HULL.height);
-  for (let y = blockOf(underside + CLIMB_METRES); y <= top; y += 1) {
+  for (let y = blockOf(underside + above); y <= top; y += 1) {
     if (isFirm(world, x, y, z)) {
-      return true;
+      blocks.push({ place: [x, y, z], material: world.materialAt(x, y, z) });
     }
   }
-  return false;
+  return blocks;
+}
+
+/** Whether a tank breaks a block by driving into it: what people have built, but not of steel or concrete. */
+function isCrushable(world: VoxelWorld, { place: [x, y, z], material }: Block): boolean {
+  const isWeak = resistanceOf(material) <= MOST_RESISTANCE || material === Material.rust;
+  return isWeak && y >= world.groundAt(x, z);
 }
 
 /** Whether a block holds or stops a tank. It drives through hedges and branches. */

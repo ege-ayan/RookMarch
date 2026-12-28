@@ -1,5 +1,7 @@
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
 import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { Breach } from "@rookmarch/shared/destruction/shatter";
+import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
@@ -11,7 +13,14 @@ import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
-import type { HitNews, KillNews, RosterEntry, ShotNews, WreckNews } from "@rookmarch/shared/protocol/server-message";
+import type {
+  HitNews,
+  KillNews,
+  RosterEntry,
+  ShotNews,
+  StrikeNews,
+  WreckNews,
+} from "@rookmarch/shared/protocol/server-message";
 import { Side } from "@rookmarch/shared/room-plan";
 import { Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { leaderOf, MATCH_TICKS, POINTS_TO_WIN, type Standings } from "@rookmarch/shared/standings";
@@ -72,6 +81,14 @@ export type MatchEvents = {
   wrecked: (news: WreckNews) => void;
   /** Something bursts. The world has broken there already. */
   burst: (ending: Ending) => void;
+  /** A tank is seen to break through something. The world has broken there already. */
+  crushed: (breach: Breach) => void;
+  /** These blocks were not broken after all. */
+  restored: (blocks: readonly Block[]) => void;
+  /** A shot of this computer's player has hit a tank. */
+  struck: (news: StrikeNews) => void;
+  /** This computer's player is praised. */
+  honoured: (medals: readonly Medal[]) => void;
   /** These blocks were put up or taken away. */
   built: (blocks: readonly Block[]) => void;
   /** These chunks are not what they were. */
@@ -108,6 +125,8 @@ export class Match {
   #comingShots: ShotNews[] = [];
   /** How those shots end. */
   #comingEndings: (Ending & { tick: number })[] = [];
+  /** What the tanks of others are not seen to have broken through yet. */
+  #comingBreaches: { tick: number; breach: Breach }[] = [];
   #standings: Standings | null = null;
   #stocks: readonly Stock[] = [];
   /** Whether the player has been in the battle since it began for them. */
@@ -126,6 +145,8 @@ export class Match {
       isAstray: (chunk) => {
         this.#connection.requestChunk(chunk);
       },
+      foreseen: events.crushed,
+      mistaken: events.restored,
     });
     this.#connection = new RoomConnection(code, entrant, conditions, {
       planChanged: (plan) => {
@@ -139,7 +160,7 @@ export class Match {
         this.#others = new Others();
         events.mapEntered(map);
         this.#ruins.rebuild();
-        this.#player = new LocalPlayer(world, playerId, { feet, outfit });
+        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, outfit });
         this.#hasLived = false;
         events.spawned(yaw);
         this.#update({ lineup: { mode, map, playerId, players: [] } });
@@ -170,6 +191,18 @@ export class Match {
       burst: (news) => {
         this.#end({ ...news, breach: this.#ruins.burst(news) });
       },
+      crushed: ({ tick, tankId, places }) => {
+        const breach = this.#ruins.crush({ places });
+        const ride = this.#player?.actor.ride ?? null;
+        if (ride?.seat === Seat.driver && ride.tankId === tankId) {
+          // What the player drives is shown in the present.
+          events.crushed(breach);
+        } else {
+          this.#comingBreaches.push({ tick, breach });
+        }
+      },
+      struck: events.struck,
+      honoured: events.honoured,
       built: (blocks) => {
         this.#ruins.build(blocks);
         events.built(blocks);
@@ -214,6 +247,7 @@ export class Match {
         // What was still to be shown belongs to the last match.
         this.#comingShots = [];
         this.#comingEndings = [];
+        this.#comingBreaches = [];
         this.#hasLived = false;
       },
       closed: events.closed,
@@ -312,6 +346,11 @@ export class Match {
     this.#comingEndings = this.#comingEndings.filter(({ tick }) => tick > shownTick);
     for (const ending of endings) {
       this.#events.burst(ending);
+    }
+    const breaches = this.#comingBreaches.filter(({ tick }) => tick <= shownTick);
+    this.#comingBreaches = this.#comingBreaches.filter(({ tick }) => tick > shownTick);
+    for (const { breach } of breaches) {
+      this.#events.crushed(breach);
     }
     const { commands, shots } = this.#player?.advance(seconds, input, this.#ownTankAt(now)) ?? {
       commands: [],
@@ -432,6 +471,7 @@ export class Match {
     this.#horde.forget();
     this.#comingShots = [];
     this.#comingEndings = [];
+    this.#comingBreaches = [];
     this.#events.gathered();
     this.#events.mapEntered(map);
   }

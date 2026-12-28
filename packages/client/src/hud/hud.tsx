@@ -5,6 +5,7 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { JSX } from "preact";
 
+import { Tags } from "../honours/tags.tsx";
 import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
@@ -15,6 +16,7 @@ import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, ty
 import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
+import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
 import { ZoneBar } from "./zone-bar.tsx";
@@ -48,6 +50,8 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
     <>
       <Signs state={state} news={news} />
       <KillFeed feed={news.feed} />
+      <Tags deeds={news.deeds} />
+      {news.strike !== null && <StrikeReport key={news.strike.number} strike={news.strike} />}
       {isOver ? null : <Progress state={state} teams={teams} standings={standings} />}
       {state.respawnSeconds === null && (
         <>
@@ -143,6 +147,7 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: H
     <>
       {flight !== null && <Flight flight={flight} />}
       {vehicle !== null && vehicle.condition !== null && <VehicleHealth {...vehicle.condition} />}
+      {vehicle !== null && vehicle.faults.length > 0 && <Faults faults={vehicle.faults} />}
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
         {health}
       </output>
@@ -183,6 +188,18 @@ function VehicleHealth({ model, health, full }: NonNullable<HudVehicle["conditio
         <Icon outline={vehicleOutline(model)} name="" /> {vehicleName(model)} {health}
       </span>
     </output>
+  );
+}
+
+function Faults({ faults }: Pick<HudVehicle, "faults">): JSX.Element {
+  return (
+    <ul class="faults" aria-label="Broken">
+      {faults.map(({ fault, seconds }) => (
+        <li key={fault}>
+          {FAULT_NAMES[fault]} {seconds}
+        </li>
+      ))}
+    </ul>
   );
 }
 

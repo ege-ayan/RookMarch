@@ -6,6 +6,7 @@ import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import { SMOKE } from "@rookmarch/shared/combat/smoke";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
+import { Medal } from "@rookmarch/shared/honours";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { gunSites, planeSites, tankSites, zoneSites } from "@rookmarch/shared/maps/stage";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
@@ -14,9 +15,11 @@ import { type PlayerInput, Slot, standingAt } from "@rookmarch/shared/movement/p
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import {
   type BurstNews,
+  type CrushNews,
   HitPart,
   KillMeans,
   type KillNews,
+  type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import { INTERMISSION_TICKS, MATCH_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
@@ -88,6 +91,9 @@ class Stage {
   readonly bursts: BurstNews[] = [];
   readonly hits: HitPart[] = [];
   readonly built: Block[] = [];
+  readonly crushed: CrushNews[] = [];
+  readonly strikes: StrikeNews[] = [];
+  readonly medals: Medal[] = [];
   restarts = 0;
   readonly battle = new Battle(
     { map, world: repaired() },
@@ -99,6 +105,9 @@ class Stage {
       wrecked: (news) => this.wrecks.push(news),
       burst: (news) => this.bursts.push(news),
       built: (blocks) => this.built.push(...blocks),
+      crushed: (news) => this.crushed.push(news),
+      struck: (_, news) => this.strikes.push(news),
+      honoured: (_, medals) => this.medals.push(...medals),
       respawned: () => undefined,
       restarted: () => {
         this.restarts += 1;
@@ -226,7 +235,11 @@ describe("tanks in a battle", () => {
       pitch: -0.01,
     });
     stage.play(1000, [driver, (tick) => ({ ...aimAt(alliedTank, axisTank), fire: tick > 60 && tick % 10 === 0 })]);
-    expect(stage.hits.filter((part) => part === HitPart.armour)).toHaveLength(5);
+    expect(stage.hits.filter((part) => part === HitPart.armour)).toHaveLength(4);
+    expect(stage.strikes).toHaveLength(4);
+    expect(stage.strikes.map(({ health }) => health).at(-1)).toBe(0);
+    expect(stage.strikes[0]).toMatchObject({ tank: { make: Team.axis }, side: "front", weapon: Weapon.shermanGun });
+    expect(stage.medals).toEqual(expect.arrayContaining([Medal.tankDuel, Medal.firstBlood]));
     const by = { killerId: driver.id, weapon: Weapon.shermanGun };
     expect(stage.wrecks).toEqual([{ ...by, vehicleId: axisTankId, vehicle: PANZER }]);
     expect(stage.kills).toEqual([{ ...by, victimId: enemy.id, means: KillMeans.blast }]);
@@ -242,6 +255,25 @@ describe("tanks in a battle", () => {
     stage.play(1);
     expect(stock()).toEqual({ model: PANZER, ready: 1, total: 1, nextAt: null });
     expect(nextAt).toBeGreaterThan(PANZER_TRAITS.replacementTicks);
+  });
+
+  it("drive through a wall of sandbags, which everyone is told of", () => {
+    const { stage, driver } = withDriver();
+    const [x, z] = blockUnder([alliedTank[0] + 12, 0, alliedTank[2]]);
+    const y = Math.round(alliedTank[1] * 2);
+    const wall: Block[] = Array.from({ length: 12 * 3 }, (_, index) => ({
+      place: [x, y + (index % 3), z - 6 + Math.floor(index / 3)],
+      material: Material.sandbag,
+    }));
+    for (const block of wall) {
+      stage.battle.stage.world.setBlock(block);
+    }
+    stage.play(240, [driver, () => ({ forward: 1 })]);
+    expect(stage.tank(0).place[0]).toBeGreaterThan(alliedTank[0] + 14);
+    const broken = stage.crushed.flatMap(({ places }) => places);
+    expect(broken.length).toBeGreaterThan(10);
+    expect(broken.every(([column]) => column === x)).toBe(true);
+    expect(stage.crushed[0]).toMatchObject({ tankId: 0 });
   });
 
   it("shrug off rifles but not rockets", () => {

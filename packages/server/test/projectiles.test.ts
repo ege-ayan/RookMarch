@@ -10,6 +10,7 @@ import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
+import { TankOrgan } from "@rookmarch/shared/vehicles/tank-insides";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { Material } from "@rookmarch/shared/world/material";
@@ -68,6 +69,7 @@ describe("bullets", () => {
       part: BodyPart.chest,
       from,
       shooter,
+      isFromBehind: false,
     };
     expect(hits).toEqual([hit]);
   });
@@ -114,6 +116,63 @@ describe("bullets", () => {
   });
 });
 
+describe("bullets of a high calibre", () => {
+  /** Fires at people who stand in a row, 2 m from each other, and tells who is hit how hard. */
+  function harmInRow(weapon: Weapon, count: number, tanks: Moment["tanks"] = []) {
+    const bullets = new Projectiles(world);
+    const row = Array.from({ length: count }, (_, index) => ({ ...enemyAt(12 + index * 2, 100), id: 10 + index }));
+    bullets.step(moment(0, row, tanks));
+    const harms = [bullets.fire(shooter, bulletTowards(weapon, [10, 6.25, 100], -Math.PI / 2, 0), 0)];
+    harms.push(...Array.from({ length: 10 }, (_, tick) => bullets.step(moment(tick + 1, row, tanks))));
+    return { injuries: harms.flatMap(({ injuries }) => injuries), dents: harms.flatMap(({ dents }) => dents) };
+  }
+
+  it("go through one person into the next, and lose some of their force", () => {
+    const { injuries } = harmInRow(Weapon.kar98kScoped, 5);
+    expect(injuries.map(({ victimId }) => victimId)).toEqual([10, 11, 12]);
+    const [first, second] = injuries;
+    expect(second?.damage).toBeCloseTo((first?.damage ?? 0) * 0.8, 5);
+    expect(harmInRow(Weapon.kar98k, 5).injuries).toHaveLength(2);
+    expect(harmInRow(Weapon.thompson, 5).injuries).toHaveLength(1);
+    expect(harmInRow(Weapon.ptrs, 5).injuries).toHaveLength(5);
+  });
+
+  it("dent a tank only from an anti-tank rifle", () => {
+    const tanks = [tankAt([30, 5, 100], 0)];
+    expect(harmInRow(Weapon.kar98kScoped, 0, tanks).dents).toEqual([]);
+    const [dent] = harmInRow(Weapon.ptrs, 1, tanks).dents;
+    expect(dent).toMatchObject({ weapon: Weapon.ptrs, tankId: 0, strike: { side: "side", isGlancing: false } });
+    expect(harmInRow(Weapon.ptrs, 0, [tankAt([30, 5, 100], 0, Team.allies)]).dents).toEqual([]);
+  });
+});
+
+describe("blades", () => {
+  /** Strikes eastwards at somebody 2.6 m away who looks this way. */
+  function blowOn(weapon: Weapon, yaw: number, aside = 0, height = 6.25) {
+    const bullets = new Projectiles(world);
+    const victim = { ...enemyAt(12.6, 100 + aside), yaw };
+    bullets.step(moment(0, [victim]));
+    return bullets.fire(shooter, bulletTowards(weapon, [10, height, 100], -Math.PI / 2, 0), 0).injuries[0] ?? null;
+  }
+  const facing = Math.PI / 2;
+
+  it("reach far, kill with a spade wherever it lands, and nearly with a knife", () => {
+    expect(blowOn(Weapon.spade, facing)?.damage).toBeGreaterThanOrEqual(100);
+    expect(blowOn(Weapon.spade, facing, 0, 5.4)?.damage).toBeGreaterThanOrEqual(100);
+    expect(blowOn(Weapon.knife, facing)?.damage).toBe(80);
+  });
+
+  it("need not be aimed well", () => {
+    expect(blowOn(Weapon.knife, facing, 0.55)?.damage).toBe(80);
+    expect(blowOn(Weapon.knife, facing, 1.2)).toBeNull();
+  });
+
+  it("kill from behind", () => {
+    const stab = blowOn(Weapon.knife, -Math.PI / 2);
+    expect(stab).toMatchObject({ isFromBehind: true, damage: 160 });
+  });
+});
+
 describe("rockets", () => {
   const rocket = bulletTowards(Weapon.bazooka, [10, 6.25, 100], -Math.PI / 2, 0);
 
@@ -129,20 +188,24 @@ describe("rockets", () => {
   it("hurt everyone around but friends, and whoever fired if they stand too close", () => {
     const self = { ...enemyAt(23, 101), id: 1, team: Team.allies };
     const friend = { ...self, id: 3 };
-    const { injuries } = harmTo([enemyAt(25, 100), { ...enemyAt(26, 102), id: 4 }, self, friend]);
+    const { injuries } = harmTo([enemyAt(25, 100), { ...enemyAt(26, 105), id: 4 }, self, friend]);
     const damages = new Map(injuries.map(({ victimId, damage }) => [victimId, damage]));
     expect([...damages.keys()].toSorted((one, other) => one - other)).toEqual([1, 2, 4]);
     expect(damages.get(2)).toBeGreaterThan(100);
-    expect(damages.get(4)).toBeLessThan(90);
+    expect(damages.get(4)).toBeLessThan(110);
     expect(injuries.every(({ means }) => means === KillMeans.blast)).toBe(true);
   });
 
   it("dent enemy tanks by the side they hit and its plates, and no friendly ones", () => {
     const { front, side, rear } = BAZOOKA.blast.armour;
-    const damageOf = (yaw: number) => harmTo([], [tankAt([30, 5, 100], yaw)]).dents.map(({ damage }) => damage);
+    const damageOf = (yaw: number) => {
+      return harmTo([], [tankAt([30, 5, 100], yaw)]).dents.map(({ damage, strike }) => {
+        return strike?.organs.includes(TankOrgan.ammunition) === true ? damage / 1.6 : damage;
+      });
+    };
     const plates = tankTraits({ kind: TankKind.medium, make: Team.axis }).armour;
     expect(damageOf(Math.PI / 2)).toEqual([front * plates.front]);
-    expect(damageOf(0)).toEqual([side * plates.side]);
+    expect(damageOf(0)[0]).toBeCloseTo(side * plates.side, 5);
     expect(damageOf(-Math.PI / 2)).toEqual([rear * plates.rear]);
     expect(harmTo([], [tankAt([30, 5, 100], 0, Team.allies)]).dents).toEqual([]);
   });

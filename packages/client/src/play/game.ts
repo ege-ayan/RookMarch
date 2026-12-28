@@ -2,6 +2,7 @@ import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import { gearOf, type Kit } from "@rookmarch/shared/combat/kits";
 import { heldWeapon } from "@rookmarch/shared/combat/soldier";
+import type { Medal, Title } from "@rookmarch/shared/honours";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { isAtBase } from "@rookmarch/shared/maps/stage";
@@ -16,6 +17,7 @@ import {
   HitPart,
   KillMeans,
   type KillNews,
+  type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -36,6 +38,8 @@ import { cueFor, Scene } from "../audio/programme.ts";
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
 import { Pointer } from "../controls/pointer.ts";
+import { Flourish, fanfare, Tier } from "../honours/fanfares.ts";
+import { MEDAL_LOOKS, rarest } from "../honours/medal-looks.ts";
 import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
 import { type HudState, hudFlight, hudGear, hudVehicle, hudWeapon, secondsLeft, weaponOf } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
@@ -45,7 +49,8 @@ import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
-import { chunksAround } from "../scene/chunks/stale-chunks.ts";
+import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
+import type { PictureArea } from "../scene/tanks/strike-view.ts";
 import { Countdown } from "../scene/weapons/countdown.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { reloadOf } from "../scene/weapons/reloads.ts";
@@ -85,6 +90,8 @@ import { ZoneScene, zoneSigns } from "./zone-scene.ts";
 /** When the breech of a mounted gun is heard while it is loaded, and the clip of a Garand, in shares of the time. */
 const MOUNTED_CLICKS = [0.06, 0.55, 0.62, 0.93] as const;
 const PING_AFTER = 0.06;
+/** Several medals for one deed are heard so many seconds after each other. */
+const PRAISE_SECONDS = 0.32;
 
 export type GameReport = FrameReport & {
   /** Null while nobody plays. */
@@ -121,6 +128,8 @@ export type GameSurface = {
   loadingBar: HTMLElement;
   map: HTMLCanvasElement;
   pointer: HTMLElement;
+  /** The inside of a tank is drawn where this is. */
+  strikePicture: HTMLElement;
 };
 
 /** Shown until the player enters a room, which may be on another map. */
@@ -152,6 +161,7 @@ export class Game {
   readonly #gunMark: Mark;
   readonly #bombMark: Mark;
   readonly #loadingBar: LoadingBar;
+  readonly #strikePicture: HTMLElement;
   /** How far the weapon that the player fires is loaded. */
   readonly #loading = new Countdown();
   #loaded: number | null = null;
@@ -180,6 +190,8 @@ export class Game {
   readonly #map: BattleMap;
   readonly #deployment = new Deployment();
   readonly #aftermath = new Aftermath();
+  /** What everyone is known for, by their ids. */
+  readonly #titles = new Map<number, Title>();
   /** The player has the whole map before them. */
   #isMapOpen = false;
   /** The aircraft or the gun that the player had a frame ago. */
@@ -207,6 +219,7 @@ export class Game {
     this.#gunMark = new Mark(surface.gunMark);
     this.#bombMark = new Mark(surface.bombMark);
     this.#loadingBar = new LoadingBar(surface.loadingBar);
+    this.#strikePicture = surface.strikePicture;
     this.#map = new BattleMap(surface.map, this.#world);
     this.#pointer = new Pointer(surface.pointer);
     this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.lockChanged);
@@ -246,7 +259,10 @@ export class Game {
     this.#isServerHasty = this.#respawnsAutomatically;
     this.#match = new Match(this.#world, entrant, this.#conditions, {
       roomChanged: this.#events.roomChanged,
-      standingsChanged: this.#events.standingsChanged,
+      standingsChanged: (standings) => {
+        this.#tellTitles(standings);
+        this.#events.standingsChanged(standings);
+      },
       closed: this.#events.closed,
       mapEntered: (map) => {
         if (this.#battlefield.enter(map, this.#view)) {
@@ -267,6 +283,7 @@ export class Game {
       restarted: () => {
         this.#night?.forget();
         this.#zoneScene.forget();
+        this.#titles.clear();
       },
       nextMapKnown: (map) => {
         this.#battlefield.expect(map, this.#view);
@@ -299,6 +316,18 @@ export class Game {
       },
       burst: (ending) => {
         this.#spectacle.burst(ending, this.#hearing());
+      },
+      crushed: (breach) => {
+        this.#spectacle.crush(breach, this.#hearing());
+      },
+      restored: (blocks) => {
+        this.#view.spoil(chunksShowing(blocks));
+      },
+      struck: (news) => {
+        this.#tellStrike(news);
+      },
+      honoured: (medals) => {
+        this.#praise(medals);
       },
       built: (blocks) => {
         this.#spectacle.build(blocks, this.#hearing());
@@ -341,6 +370,8 @@ export class Game {
     this.#shown = NOTHING_SHOWN;
     this.#zoneScene.forget();
     this.#aftermath.forget();
+    this.#titles.clear();
+    this.#view.hideStrike();
     this.#isMapOpen = false;
     this.#events.newsArrived({ kind: HudNewsKind.left });
     this.#events.standingsChanged(null);
@@ -384,7 +415,7 @@ export class Game {
     const zones = this.#shownZones(seconds);
     this.#zones = zones;
     const cost = this.#view.draw({
-      viewpoint,
+      viewpoint: this.#spectacle.tremor.shaken(viewpoint),
       soldiers,
       tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
       planes: this.#shown.planes,
@@ -395,6 +426,7 @@ export class Game {
       bullets: this.#spectacle.streaks(),
       weapon: this.#handling(),
       night,
+      strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
       seconds,
     });
     this.#controls.zoom = this.#view.zoom;
@@ -611,6 +643,39 @@ export class Game {
       const tank = this.#shown.tanks.find(({ id }) => id === vehicleId);
       if (tank !== undefined) {
         this.#spectacle.wreck(aboveTank(tank), this.#hearing());
+      }
+    }
+  }
+
+  #tellStrike(news: StrikeNews): void {
+    this.#view.showStrike(news);
+    this.#sounds?.strike({ isGlancing: news.isGlancing, isDestroyed: news.health === 0 });
+    this.#events.newsArrived({ kind: HudNewsKind.strike, ...news });
+  }
+
+  #strikeArea(): PictureArea {
+    const { left, top, width, height } = this.#strikePicture.getBoundingClientRect();
+    return { left: left / innerWidth, top: top / innerHeight, width: width / innerWidth, height: height / innerHeight };
+  }
+
+  #praise(medals: readonly Medal[]): void {
+    for (const [turn, medal] of rarest(medals).entries()) {
+      const { tier, flourish } = MEDAL_LOOKS[medal];
+      this.#sounds?.praise(fanfare(tier, flourish), turn * PRAISE_SECONDS);
+      this.#events.newsArrived({ kind: HudNewsKind.medal, medal, turn });
+    }
+  }
+
+  /** Whoever is known for something new is announced to all. */
+  #tellTitles({ scores }: Standings): void {
+    for (const { playerId, title } of scores) {
+      if (title !== null && this.#titles.get(playerId) !== title) {
+        this.#titles.set(playerId, title);
+        const party = this.#partyOf(playerId);
+        this.#events.newsArrived({ kind: HudNewsKind.title, party, title });
+        if (party.isSelf) {
+          this.#sounds?.praise(fanfare(Tier.legend, Flourish.drums), PRAISE_SECONDS);
+        }
       }
     }
   }

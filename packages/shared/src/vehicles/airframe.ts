@@ -1,4 +1,4 @@
-import { entryInto, type HitBox } from "../combat/boxes.ts";
+import { entryInto, grown, type HitBox } from "../combat/boxes.ts";
 import type { Position } from "../movement/collision.ts";
 import { turnedIn } from "./attitude.ts";
 import type { PlaneState } from "./plane.ts";
@@ -17,13 +17,6 @@ export function firstAirframe(plane: Airborne, from: Position, to: Position, fus
   const [start, end] = [seenFrom(plane, from), seenFrom(plane, to)];
   const shares = BOXES.flatMap((box) => entryInto(grown(box, fuse), start, end)?.share ?? []);
   return shares.length === 0 ? null : Math.min(...shares);
-}
-
-function grown({ from, to }: HitBox, metres: number): HitBox {
-  return {
-    from: [from[0] - metres, from[1] - metres, from[2] - metres],
-    to: [to[0] + metres, to[1] + metres, to[2] + metres],
-  };
 }
 
 function seenFrom(plane: Airborne, [x, y, z]: Position): Position {

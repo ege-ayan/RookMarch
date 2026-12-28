@@ -1,7 +1,9 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 
+import type { Fanfare } from "../honours/fanfares.ts";
 import { type Cry, type DeadVoice, deadVoice } from "../night/dead-voices.ts";
+import { blastVoice } from "./blast-voices.ts";
 import { Engines, type RunningEngine } from "./engines.ts";
 import { mixer } from "./mixer.ts";
 import { SHOTS, type Voice, workVoices } from "./shot-voices.ts";
@@ -36,6 +38,13 @@ const BELL_PARTIALS = [
   [2.74, 0.12],
 ] as const;
 
+/** What is left of all other sounds next to a blast, and for how many seconds. */
+const DUCKED = { least: 0.3, seconds: 0.35 } as const;
+/** For so many seconds the ears ring of whoever was too near, at this pitch. */
+const RINGING = { seconds: 2.4, hertz: 3650, volume: 0.07 } as const;
+/** A tank that breaks through a wall is not heard more often than this, in seconds. */
+const CRUNCH_SECONDS = 0.13;
+
 /** Where a sound comes from. `loudness` is what is left of it at the ears. */
 type Outlet = { node: AudioNode; loudness: number };
 
@@ -47,6 +56,7 @@ export class Sounds {
   readonly #own: Outlet = { node: this.#mixer.input, loudness: 1 };
   readonly #engines = new Engines(this.#context, this.#noise, this.#mixer.input);
   #ears: Position = [0, 0, 0];
+  #crunchedAt = Number.NEGATIVE_INFINITY;
   /** How many sounds are being played. */
   #voices = 0;
 
@@ -105,11 +115,79 @@ export class Sounds {
     }
   }
 
-  explosion(place: Position, metres: number): void {
-    const output = this.#outputAt(place, NEAR_METRES * 3);
+  /** Something goes off that breaks blocks with this power. */
+  explosion(place: Position, metres: number, power: number): void {
+    const { hisses, tones, loudMetres, deafMetres } = blastVoice(power);
+    const output = this.#outputAt(place, loudMetres, this.#mixer.blasts);
     const delay = metres / METRES_PER_SECOND;
-    this.#hiss(output, { from: 1900, to: 60, seconds: 1.3, volume: 1.1, delay });
-    this.#tone(output, { from: 70, to: 22, seconds: 0.8, volume: 1, delay });
+    const later = (voice: Voice): Voice => ({ ...voice, delay: delay + (voice.delay ?? 0) });
+    for (const hiss of hisses) {
+      this.#hiss(output, later(hiss));
+    }
+    for (const tone of tones) {
+      this.#tone(output, later(tone));
+    }
+    this.#mixer.duck(1 - (1 - DUCKED.least) * output.loudness, DUCKED.seconds, delay);
+    if (metres < deafMetres) {
+      const seconds = RINGING.seconds * (1 - (metres / deafMetres) * 0.6);
+      this.#mixer.deafen(seconds);
+      const ringing = { from: RINGING.hertz, to: RINGING.hertz, seconds, volume: RINGING.volume };
+      this.#tone({ node: this.#mixer.blasts, loudness: 1 }, ringing);
+    }
+  }
+
+  /** A tank breaks through so many blocks. */
+  crunch(place: Position, blocks: number): void {
+    const { currentTime } = this.#context;
+    if (currentTime - this.#crunchedAt < CRUNCH_SECONDS) {
+      return;
+    }
+    this.#crunchedAt = currentTime;
+    const output = this.#outputAt(place, NEAR_METRES * 2);
+    const volume = Math.min(1.3, 0.5 + blocks * 0.07);
+    this.#hiss(output, { from: 1300, to: 110, seconds: 0.42, volume });
+    this.#tone(output, { from: 92, to: 34, seconds: 0.3, volume });
+    for (const delay of [0.02, 0.09, 0.19]) {
+      const from = 2200 + Math.random() * 1800;
+      this.#hiss(output, { from, to: 600, seconds: 0.05, volume: volume * 0.6, delay });
+    }
+  }
+
+  /** What a gunner hears of their own hit on a tank: it glances off, goes through, or destroys it. */
+  strike({ isGlancing, isDestroyed }: { isGlancing: boolean; isDestroyed: boolean }): void {
+    if (isGlancing) {
+      this.#tone(this.#own, { from: 1500, to: 3400, seconds: 0.5, volume: 0.12 });
+      this.#tone(this.#own, { from: 2250, to: 2190, seconds: 0.3, volume: 0.1 });
+      return;
+    }
+    this.#hiss(this.#own, { from: 6400, to: 500, seconds: 0.12, volume: 0.5 });
+    for (const [pitch, volume] of [
+      [140, 0.5],
+      [331, 0.24],
+      [742, 0.13],
+    ] as const) {
+      this.#tone(this.#own, { from: pitch, to: pitch * 0.96, seconds: 0.5, volume });
+    }
+    if (isDestroyed) {
+      this.#hiss(this.#own, { from: 900, to: 60, seconds: 1.1, volume: 0.6, delay: 0.16 });
+      this.#tone(this.#own, { from: 74, to: 22, seconds: 0.9, volume: 0.7, delay: 0.16 });
+    }
+  }
+
+  /** The player is praised, `delay` seconds from now. */
+  praise({ hisses, tones, throats }: Fanfare, delay: number): void {
+    const later = (voice: Voice): Voice => ({ ...voice, delay: delay + (voice.delay ?? 0) });
+    for (const hiss of hisses) {
+      this.#hiss(this.#own, later(hiss));
+    }
+    for (const tone of tones) {
+      this.#tone(this.#own, later(tone));
+    }
+    for (const throat of throats) {
+      for (const pause of [0, 0.26]) {
+        this.#throat(this.#own, throat, delay + pause);
+      }
+    }
   }
 
   /** Walls come down. */
@@ -257,13 +335,13 @@ export class Sounds {
     await this.#context.close();
   }
 
-  #outputAt(place: Position | null, refDistance = NEAR_METRES): Outlet {
+  #outputAt(place: Position | null, refDistance = NEAR_METRES, into = this.#mixer.input): Outlet {
     if (place === null) {
       return this.#own;
     }
     const [positionX, positionY, positionZ] = place;
     const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance });
-    panner.connect(this.#mixer.input);
+    panner.connect(into);
     const metres = Math.hypot(positionX - this.#ears[0], positionY - this.#ears[1], positionZ - this.#ears[2]);
     return { node: panner, loudness: refDistance / Math.max(refDistance, metres) };
   }
@@ -280,11 +358,11 @@ export class Sounds {
   }
 
   /** A buzz and some breath, shaped by a mouth. */
-  #throat(outlet: Outlet, { pitches, vowels, seconds, volume, rasp }: DeadVoice): void {
+  #throat(outlet: Outlet, { pitches, vowels, seconds, volume, rasp }: DeadVoice, delay = 0): void {
     if (this.#isLost(outlet, { from: 0, to: 0, seconds, volume })) {
       return;
     }
-    const start = this.#context.currentTime;
+    const start = this.#context.currentTime + delay;
     const end = start + seconds;
     const through = (parameter: AudioParam, values: readonly number[], factor = 1): void => {
       for (const [index, value] of values.entries()) {

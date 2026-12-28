@@ -9,11 +9,13 @@ import {
   encodeBurst,
   encodeChunkChanges,
   encodeChunkChecksum,
+  encodeCrush,
   encodeFall,
   encodeHit,
   encodeHorde,
   encodeHurt,
   encodeKill,
+  encodeMedals,
   encodeNextMap,
   encodeNight,
   encodeRestart,
@@ -23,6 +25,7 @@ import {
   encodeSpawn,
   encodeStandings,
   encodeStock,
+  encodeStrike,
   encodeWelcome,
   encodeWreck,
   encodeZones,
@@ -138,6 +141,16 @@ export class Match {
       burst: (news, breach) => {
         this.#sendTo(() => true, encodeBurst(news));
         this.#squad?.changed([...breach.broken, ...breach.fallen].map(({ place }) => place));
+      },
+      crushed: (news, breach) => {
+        this.#sendTo(() => true, encodeCrush(news));
+        this.#squad?.changed([...breach.broken, ...breach.fallen].map(({ place }) => place));
+      },
+      struck: (shooterId, news) => {
+        this.#sendTo((id) => id === shooterId, encodeStrike(news));
+      },
+      honoured: (playerId, medals) => {
+        this.#sendTo((id) => id === playerId, encodeMedals(medals));
       },
       built: (blocks) => {
         this.#sendTo(() => true, encodeBlocks(blocks));

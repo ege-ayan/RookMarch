@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Weapon } from "../src/combat/arsenal.ts";
 import { Kit } from "../src/combat/kits.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
+import { MEDALS, Title } from "../src/honours.ts";
 import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
@@ -35,11 +36,13 @@ import {
   encodeBurst,
   encodeChunkChanges,
   encodeChunkChecksum,
+  encodeCrush,
   encodeFall,
   encodeHit,
   encodeHorde,
   encodeHurt,
   encodeKill,
+  encodeMedals,
   encodeNextMap,
   encodeNight,
   encodePlan,
@@ -51,6 +54,7 @@ import {
   encodeSpawn,
   encodeStandings,
   encodeStock,
+  encodeStrike,
   encodeWelcome,
   encodeWreck,
   encodeZones,
@@ -69,6 +73,8 @@ import { PlaneKind } from "../src/vehicles/plane-kinds.ts";
 import { Seat, VehicleKind } from "../src/vehicles/seats.ts";
 import { stepTank } from "../src/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank } from "../src/vehicles/tank.ts";
+import { NO_FAULTS, TankFault, withFaults } from "../src/vehicles/tank-faults.ts";
+import { TankOrgan } from "../src/vehicles/tank-insides.ts";
 import { TankKind } from "../src/vehicles/tank-kinds.ts";
 import { CHUNK_COUNT, WORLD_BLOCKS } from "../src/world/dimensions.ts";
 import { Material } from "../src/world/material.ts";
@@ -261,8 +267,8 @@ describe("messages arrive as they were sent", () => {
       endsAt: 70_000,
       points: { [Team.allies]: 150, [Team.axis]: 149, [Team.comintern]: 0 },
       scores: [
-        { playerId: 23, points: 400, kills: 390, deaths: 3 },
-        { playerId: 0, points: 0, kills: 0, deaths: 300 },
+        { playerId: 23, points: 400, kills: 390, deaths: 3, title: Title.tankHunter },
+        { playerId: 0, points: 0, kills: 0, deaths: 300, title: null },
       ],
     };
     const arrived = decodeServerMessage(encodeStandings(standings));
@@ -313,7 +319,41 @@ describe("messages arrive as they were sent", () => {
   });
 });
 
+describe("news of a hit on a tank", () => {
+  it("say what it did, and where to a centimetre, also behind and below the middle of the tank", () => {
+    const what = {
+      tank: { kind: TankKind.heavy, make: Team.axis },
+      weapon: Weapon.pershingGun,
+      side: "rear",
+      damage: 620,
+      health: 0,
+      isGlancing: false,
+      organs: [TankOrgan.engine, TankOrgan.ammunition],
+    } as const;
+    const news = decodeServerMessage(
+      encodeStrike({ ...what, place: [-1.2, 0.8, 3.1], way: [0.6, 0, -0.8], turretYaw: -2 }),
+    );
+    expect(news).toMatchObject({ type: ServerMessageType.strike, ...what });
+    const sent = news.type === ServerMessageType.strike ? [...news.place, ...news.way, news.turretYaw] : [];
+    for (const [index, expected] of [-1.2, 0.8, 3.1, 0.6, 0, -0.8, -2].entries()) {
+      expect(sent[index]).toBeCloseTo(expected, 1);
+    }
+  });
+
+  it("name every medal", () => {
+    expect(decodeServerMessage(encodeMedals(MEDALS))).toEqual({ type: ServerMessageType.medals, medals: MEDALS });
+    expect(() => decodeServerMessage(new Uint8Array([ServerMessageType.medals, 1, MEDALS.length]))).toThrow(
+      MalformedPacketError,
+    );
+  });
+});
+
 describe("news of destruction", () => {
+  it("name the blocks that a tank has driven through", () => {
+    const crush = { tick: 9, tankId: 2, places: [[0, 0, 0] as const, [511, 127, 300] as const] };
+    expect(decodeServerMessage(encodeCrush(crush))).toEqual({ type: ServerMessageType.crush, ...crush });
+  });
+
   it("say to the bit where something burst", () => {
     const burst = { tick: 9, shooterId: 3, weapon: Weapon.grenade, place: asSentPlace([128.123, 14.05, 99.9]) };
     expect(decodeServerMessage(encodeBurst(burst))).toEqual({ type: ServerMessageType.burst, ...burst });
@@ -383,7 +423,8 @@ describe("snapshots", () => {
   });
 
   it("carry a tank exactly to its driver, and to a centimetre to everyone", () => {
-    let tank = { ...parkedTank([20, 20, 20], 1), speed: 3 };
+    const faults = withFaults(NO_FAULTS, [TankFault.turret, TankFault.crew]);
+    let tank = { ...parkedTank([20, 20, 20], 1), speed: 3, faults };
     for (let tick = 0; tick < 40; tick += 1) {
       ({ tank } = stepTank(new VoxelWorld(), tank, { ...NO_ORDERS, right: 1, aim: { yaw: 2, pitch: 0.3 } }, []));
     }

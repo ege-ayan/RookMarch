@@ -130,6 +130,9 @@ export class FakePlayer {
       case ServerMessageType.kill:
       case ServerMessageType.wreck:
       case ServerMessageType.burst:
+      case ServerMessageType.crush:
+      case ServerMessageType.strike:
+      case ServerMessageType.medals:
       case ServerMessageType.blocks:
       case ServerMessageType.chunkChanges:
       case ServerMessageType.chunkChecksum:

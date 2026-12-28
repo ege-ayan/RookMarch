@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { takeOut } from "#/destruction/shatter.ts";
 import { CROSSROADS } from "#/maps/crossroads.ts";
 import { buildStage, tankSites, teamsOf } from "#/maps/stage.ts";
 import { directionOf } from "#/movement/angles.ts";
@@ -7,11 +8,13 @@ import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
 import { standingAt } from "#/movement/player.ts";
 import { TEAMS, Team } from "#/team.ts";
-import { firstArmour } from "#/vehicles/armour.ts";
-import { obstruction, overlaps } from "#/vehicles/footprint.ts";
+import { firstArmour, woundOf } from "#/vehicles/armour.ts";
+import { crushedBy, obstruction, overlaps } from "#/vehicles/footprint.ts";
 import { stepTank } from "#/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank, type TankOrders, type TankState } from "#/vehicles/tank.ts";
 import { tankBuild } from "#/vehicles/tank-builds.ts";
+import { NO_FAULTS, TankFault, withFaults } from "#/vehicles/tank-faults.ts";
+import { faultsFrom, splintersIn, TankOrgan } from "#/vehicles/tank-insides.ts";
 import { TANK_KINDS, TankKind, type TankType } from "#/vehicles/tank-kinds.ts";
 import { tankTraits } from "#/vehicles/tank-traits.ts";
 import { gunDirection } from "#/vehicles/turret.ts";
@@ -90,7 +93,7 @@ describe("a tank on the move", () => {
   it("climbs one block but not two", () => {
     const ends = [1, 2].map((blocks) => {
       const world = field((built) => {
-        built.fill({ from: [60, 10, 0], to: [200, 10 + blocks, 100] }, Material.stone);
+        built.fill({ from: [60, 10, 0], to: [200, 10 + blocks, 100] }, Material.concrete);
       });
       return last(drive(world, parkedTank([20, 5, 20], EAST), 240, () => FORWARD));
     });
@@ -128,7 +131,7 @@ describe("a tank on the move", () => {
 
   it("slides along a wall instead of sticking to it", () => {
     const world = field((built) => {
-      built.fill({ from: [0, 10, 60], to: [400, 20, 62] }, Material.brick);
+      built.fill({ from: [0, 10, 60], to: [400, 20, 62] }, Material.concrete);
     });
     const states = drive(world, parkedTank([20, 5, 25], EAST - 0.5), 300, () => FORWARD);
     expect(last(states).place[0]).toBeGreaterThan(40);
@@ -184,6 +187,136 @@ describe("a turret", () => {
     const [wanted, pointed] = [directionOf(aim.yaw, aim.pitch), gunDirection(last(states))];
     for (const axis of [0, 1, 2] as const) {
       expect(pointed[axis]).toBeCloseTo(wanted[axis], 5);
+    }
+  });
+});
+
+/** Drives through everything that breaks, which goes as the server takes it away. */
+function plough(world: VoxelWorld, start: TankState, ticks: number, ordersAt: (tick: number) => TankOrders) {
+  let tank = start;
+  return Array.from({ length: ticks }, (_, tick) => {
+    ({ tank } = stepTank(world, tank, ordersAt(tick), []));
+    takeOut(world, crushedBy(world, tank));
+    return tank;
+  });
+}
+
+describe("a tank against a wall", () => {
+  const walled = (material: Material) =>
+    field((built) => {
+      built.fill({ from: [60, 10, 20], to: [61, 18, 60] }, material);
+    });
+
+  it("breaks through brick and sandbags, and is slowed down by the weight of them", () => {
+    const slowest = [Material.brick, Material.sandbag, Material.wood].map((material) => {
+      const states = plough(walled(material), parkedTank([20, 5, 20], EAST), 240, () => FORWARD);
+      expect(last(states).place[0]).toBeGreaterThan(40);
+      return Math.min(...states.slice(120).map(({ speed }) => speed));
+    });
+    expect(slowest[0]).toBeGreaterThan(1);
+    expect(slowest[0]).toBeLessThan(6.5);
+    expect(slowest[2]).toBeGreaterThan(slowest[0] ?? 0);
+  });
+
+  it("goes on in the same way where the wall is still seen to stand", () => {
+    const start = parkedTank([20, 5, 20], EAST);
+    const broken = plough(walled(Material.brick), start, 240, () => FORWARD);
+    const standing = drive(walled(Material.brick), start, 240, () => FORWARD);
+    expect(last(standing).place[0]).toBeCloseTo(last(broken).place[0], 1);
+  });
+
+  it("leaves what it can climb, and the ground", () => {
+    const world = field((built) => {
+      built.fill({ from: [60, 10, 20], to: [64, 11, 60] }, Material.stone);
+    });
+    plough(world, parkedTank([20, 5, 20], EAST), 240, () => FORWARD);
+    expect(world.isSolidAt(62, 10, 40)).toBe(true);
+    expect(world.isSolidAt(62, 9, 40)).toBe(true);
+  });
+
+  it("comes out of every house on the other side", () => {
+    const { world } = buildStage(CROSSROADS);
+    let [tank, idleLegs] = [parkedTank([221, 20, 153.5], EAST), 0];
+    const draw = repeatable(5);
+    for (let leg = 0; leg < 40; leg += 1) {
+      const turning = draw() * 60;
+      const right = draw() < 0.5 ? -1 : 1;
+      const states = plough(world, tank, 150, (tick) => ({ ...FORWARD, right: tick < turning ? right : 0 }));
+      const end = last(states);
+      idleLegs = Math.hypot(end.place[0] - tank.place[0], end.place[2] - tank.place[2]) > 0.5 ? 0 : idleLegs + 1;
+      expect(idleLegs).toBeLessThan(5);
+      tank = end;
+    }
+  });
+});
+
+describe("a tank with broken parts", () => {
+  const broken = (...faults: TankFault[]) => {
+    return { ...parkedTank([20, 5, 20], EAST), faults: withFaults(NO_FAULTS, faults) };
+  };
+
+  it("stands still without its tracks until they are mended", () => {
+    const states = drive(field(), broken(TankFault.tracks), 600, () => ({ ...FORWARD, right: 1 }));
+    expect(states[300]).toMatchObject({ place: [20, 5, 20], yaw: states[0]?.yaw });
+    expect(last(states).speed).toBeGreaterThan(5);
+    expect(last(states).faults).toEqual(NO_FAULTS);
+  });
+
+  it("crawls without its engine, and does not fire without its gun", () => {
+    const states = drive(field(), broken(TankFault.engine, TankFault.gun), 240, () => {
+      return { ...FORWARD, trigger: { fire: true, reload: false } };
+    });
+    expect(last(states).speed).toBeCloseTo(tankTraits(last(states)).speed * 0.4, 3);
+    expect(last(states).gun.rounds).toBe(1);
+  });
+
+  it("takes twice as long to load with a wounded crew", () => {
+    const ticksToLoad = (start: TankState): number => {
+      const fired = { ...start, gun: { ...start.gun, rounds: 0, reloadTicks: 200 } };
+      return drive(field(), fired, 600, () => NO_ORDERS).filter(({ gun }) => gun.reloadTicks > 0).length;
+    };
+    expect(ticksToLoad(broken(TankFault.crew)) / ticksToLoad(broken())).toBeCloseTo(2, 1);
+  });
+});
+
+describe("the inside of a tank", () => {
+  const tank = parkedTank([20, 5, 20], EAST);
+  const Strong = { front: 300, side: 400, rear: 600 };
+  /** What a shot between two places does. */
+  const shot = (from: Position, to: Position, strength = Strong) => {
+    const hit = firstArmour(tank, from, to);
+    return hit === null ? null : woundOf(tank, hit, strength);
+  };
+
+  it("loses the engine to a shell from behind, and a track to one from the side", () => {
+    expect(shot([0, 6.2, 20], [40, 6.2, 20])?.organs).toContain(TankOrgan.engine);
+    const flank = shot([20, 5.5, 40], [20, 5.5, 0]);
+    expect(faultsFrom(flank?.organs ?? [])).toContain(TankFault.tracks);
+  });
+
+  it("goes up when the ammunition is hit, which does far more damage", () => {
+    const rack = shot([20.2, 5.8, 40], [20.2, 5.8, 0]);
+    expect(rack?.organs).toContain(TankOrgan.ammunition);
+    expect(rack?.damage).toBeGreaterThan(Strong.side * 1.5);
+  });
+
+  it("is safe from what glances off, and from what is too weak", () => {
+    const glancing = shot([40, 6.2, 21.6], [0, 6.2, 18]);
+    expect(glancing?.isGlancing).toBe(false);
+    const flat = shot([40, 6.2, 23.3], [0, 6.2, 19.5]);
+    expect(flat).toMatchObject({ isGlancing: true, organs: [] });
+    expect(flat?.damage).toBeLessThan(Strong.side * 0.2);
+    expect(shot([0, 6.2, 20], [40, 6.2, 20], { front: 5, side: 12, rear: 25 })?.organs).toEqual([]);
+  });
+
+  it("is full of splinters, each of which ends where it hits something", () => {
+    const hit = firstArmour(tank, [20, 6, 40], [20, 6, 0]);
+    expect(hit).not.toBeNull();
+    const splinters = hit === null ? [] : splintersIn(tank, hit);
+    expect(splinters.length).toBeGreaterThan(8);
+    expect(splinters.some(({ organ }) => organ !== null)).toBe(true);
+    for (const { from, to } of splinters) {
+      expect(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])).toBeLessThan(3.5);
     }
   });
 });
@@ -260,8 +393,8 @@ describe("the tanks of the three armies", () => {
 });
 
 describe("driving through the village", () => {
-  it("goes through hedges but not through trees", () => {
-    const ends = [Material.foliage, Material.wood].map((material) => {
+  it("goes through hedges but not through pillboxes", () => {
+    const ends = [Material.foliage, Material.concrete].map((material) => {
       const world = field((built) => {
         built.fill({ from: [60, 10, 38], to: [62, 14, 42] }, material);
       });
@@ -303,7 +436,8 @@ describe("driving through the village", () => {
 
   it("counts what is in a tank's way", () => {
     const world = field((built) => {
-      built.fill({ from: [40, 10, 40], to: [41, 12, 41] }, Material.wood);
+      built.fill({ from: [40, 10, 40], to: [41, 12, 41] }, Material.concrete);
+      built.fill({ from: [43, 10, 40], to: [44, 12, 41] }, Material.brick);
     });
     expect(obstruction(world, parkedTank([20, 5, 20], 0.7))).toBe(1);
     expect(obstruction(world, parkedTank([25, 5, 20], 0.7))).toBe(0);

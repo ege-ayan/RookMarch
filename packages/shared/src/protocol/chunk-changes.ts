@@ -1,6 +1,6 @@
 import { CHUNK_COUNT, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
-import { type Block, CHUNK_VOLUME, type Change } from "../world/voxel-world.ts";
+import { type Block, type BlockPlace, CHUNK_VOLUME, type Change } from "../world/voxel-world.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readMember } from "./quantities.ts";
@@ -42,16 +42,26 @@ export function readChunkNumber(reader: ByteReader): number {
   return chunk;
 }
 
-export const BLOCK_BYTES = 6;
+export const BLOCK_PLACE_BYTES = 5;
+export const BLOCK_BYTES = BLOCK_PLACE_BYTES + 1;
 
-export function writeBlock(writer: ByteWriter, { place: [x, y, z], material }: Block): void {
-  writer.uint16(x).uint8(y).uint16(z).uint8(material);
+export function writeBlock(writer: ByteWriter, { place, material }: Block): void {
+  writeBlockPlace(writer, place);
+  writer.uint8(material);
 }
 
 export function readBlock(reader: ByteReader): Block {
+  return { place: readBlockPlace(reader), material: readMember(reader, MATERIALS) };
+}
+
+export function writeBlockPlace(writer: ByteWriter, [x, y, z]: BlockPlace): void {
+  writer.uint16(x).uint8(y).uint16(z);
+}
+
+export function readBlockPlace(reader: ByteReader): BlockPlace {
   const [x, y, z] = [reader.uint16(), reader.uint8(), reader.uint16()];
   if (x >= WORLD_BLOCKS.x || y >= WORLD_BLOCKS.y || z >= WORLD_BLOCKS.z) {
     throw new MalformedPacketError("A block lies outside of the world.");
   }
-  return { place: [x, y, z], material: readMember(reader, MATERIALS) };
+  return [x, y, z];
 }

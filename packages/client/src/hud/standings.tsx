@@ -1,9 +1,11 @@
+import type { Title } from "@rookmarch/shared/honours";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { leaderOf, type Score, type Standings } from "@rookmarch/shared/standings";
 import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 
-import { EmblemIcon } from "../icons/icon.tsx";
+import { TITLE_LOOKS } from "../honours/title-looks.ts";
+import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 
 /** The one in the west first. */
@@ -61,7 +63,7 @@ export function Scoreboard({ standings, teams, players, playerId }: ScoreboardPr
 type Deeds = Omit<Score, "playerId">;
 type Row = { player: RosterEntry; score: Deeds };
 
-const NOTHING_YET: Deeds = { points: 0, kills: 0, deaths: 0 };
+const NOTHING_YET: Deeds = { points: 0, kills: 0, deaths: 0, title: null };
 
 function byDeeds(one: Deeds, other: Deeds): number {
   return other.points - one.points || other.kills - one.kills || one.deaths - other.deaths;
@@ -86,7 +88,9 @@ function TeamTable({ team, points, rows, playerId }: TeamTableProps): JSX.Elemen
       <tbody>
         {rows.map(({ player, score }) => (
           <tr key={player.id} class={rowClass(player, playerId)}>
-            <td>{player.name}</td>
+            <td>
+              {player.name} {score.title !== null && <TitleSign title={score.title} />}
+            </td>
             <td>{score.points}</td>
             <td>{score.kills}</td>
             <td>{score.deaths}</td>
@@ -94,6 +98,15 @@ function TeamTable({ team, points, rows, playerId }: TeamTableProps): JSX.Elemen
         ))}
       </tbody>
     </table>
+  );
+}
+
+function TitleSign({ title }: { title: Title }): JSX.Element {
+  const { name, icon } = TITLE_LOOKS[title];
+  return (
+    <small class="honour">
+      <Icon outline={icon} name="" /> {name}
+    </small>
   );
 }
 
