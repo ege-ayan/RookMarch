@@ -34,4 +34,28 @@ describe("the legs of a soldier", () => {
       expect([stride, effort, sprint]).toEqual([0, 0, 0]);
     }
   });
+
+  it("turn towards where they go, and step backwards when that is behind them", () => {
+    const aside = nextMotion(BEFORE, { pose: { ...POSE, yaw: Math.PI / 2 }, isCarried: false }, 1);
+    expect(aside.stride).toBeLessThan(0);
+    expect(aside.ahead).toBeLessThan(-0.9);
+    const right = nextMotion(BEFORE, { pose: POSE, isCarried: false }, 1);
+    expect(right.heading).toBeLessThan(-0.5);
+    expect(right.aside).toBeGreaterThan(0.9);
+  });
+
+  it("hang in the air through a jump, and give way when it ends", () => {
+    let last = { feet: BEFORE.feet as PlayerPose["feet"], motion: AT_REST };
+    const stepTo = (height: number): void => {
+      const pose: PlayerPose = { ...POSE, feet: [0, height, 0] };
+      last = { feet: pose.feet, motion: nextMotion(last, { pose, isCarried: false }, 0.05) };
+    };
+    for (const height of [0.2, 0.4, 0.55, 0.6, 0.605, 0.55, 0.4, 0.2]) {
+      stepTo(height);
+    }
+    expect(last.motion.air).toBeGreaterThan(0.9);
+    stepTo(0.2);
+    expect(last.motion.air).toBeLessThan(0.6);
+    expect(last.motion.landing).toBeGreaterThan(0.5);
+  });
 });

@@ -2,15 +2,15 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZOMBIE_TRAITS, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { MathUtils, type Matrix4, Object3D } from "three";
 
-import {
-  HIP_ACROSS,
-  SHIN_LENGTH,
-  SHOULDER,
-  SOLDIER_VOXEL_METRES,
-  THIGH_LENGTH,
-  TORSO_LENGTH,
-} from "../soldiers/soldier-model.ts";
+import { SOLDIER_VOXEL_METRES } from "../soldiers/soldier-model.ts";
 import type { ZombiePart } from "./zombie-model.ts";
+
+/** Lengths between joints, in voxels. */
+const THIGH_LENGTH = 7;
+const SHIN_LENGTH = 6;
+const TORSO_LENGTH = 10;
+const SHOULDER = { across: 4, up: 9 } as const;
+const HIP_ACROSS = 1.5;
 
 /** What is left of one of the dead. */
 export type Body = { hasHead: boolean; hasLeftArm: boolean; hasRightArm: boolean; hasLegs: boolean };

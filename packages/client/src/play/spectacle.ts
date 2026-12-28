@@ -1,4 +1,4 @@
-import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, HAND_WEAPONS, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { cloudOver, SMOKE } from "@rookmarch/shared/combat/smoke";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
@@ -31,6 +31,7 @@ import { breachBursts, COLLAPSE_BLOCKS, middleOf } from "./breach-looks.ts";
 import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
 import {
   burningPuffs,
+  caseBurst,
   dustBurst,
   explosionBursts,
   falteringPuffs,
@@ -38,12 +39,14 @@ import {
   fuseSparks,
   impactBurst,
   muzzleBurst,
+  muzzleSmoke,
   trailPuff,
 } from "./burst-looks.ts";
 import { type Met, Surface } from "./first-met.ts";
 import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, muzzleOf, pelletsOf, streakOf } from "./shot-looks.ts";
 import { Tremor } from "./tremor.ts";
+import { tipVapour, trackDust } from "./wakes.ts";
 
 /** Drawn as large as the drawing says for something as strong as a shell, and never smaller or larger than this. */
 const SHELL_POWER = 6;
@@ -67,6 +70,9 @@ const FLAK_MUZZLE = { below: 0.45, ahead: 2.6 } as const;
 const HEAVY_MUZZLE = { below: 0.2, ahead: 6 } as const;
 /** Where a grenade leaves the hand, in metres from the eyes. */
 const THROWING_HAND: Position = [0.3, 0.05, -0.4];
+const IN_HANDS: ReadonlySet<Weapon> = new Set(HAND_WEAPONS);
+/** Where a weapon throws out its cases, in metres from the eyes. */
+const BREECH: Position = [0.16, -0.12, -0.42];
 /** Where smoke leaves an aircraft, in metres from its middle. */
 const ENGINE: Position = [0, 0.3, -2];
 
@@ -97,7 +103,9 @@ const FLASH = {
 
 /** Everything that is seen and heard of the fighting. None of it decides anything. */
 export class Spectacle {
+  readonly #world: VoxelWorld;
   readonly #view: WorldView;
+  readonly #spoil: (chunks: ReadonlySet<number>) => void;
   readonly #bullets: BulletsInFlight;
   /** Everything as it was a frame ago. */
   #before: Scenery = NOTHING_SHOWN;
@@ -110,8 +118,11 @@ export class Spectacle {
   /** What the eyes of the player feel of it. */
   readonly tremor = new Tremor();
 
-  constructor(world: VoxelWorld, view: WorldView) {
+  /** `spoil` is told which chunks have changed. */
+  constructor(world: VoxelWorld, view: WorldView, spoil: (chunks: ReadonlySet<number>) => void) {
+    this.#world = world;
     this.#view = view;
+    this.#spoil = spoil;
     this.#bullets = new BulletsInFlight(world);
   }
 
@@ -137,15 +148,37 @@ export class Spectacle {
       this.#view.fireTank(tank.id, recoil);
       this.tremor.jolt(marksman.isOwn ? recoil * JOLTS.gun : 0);
     }
-    if (ARSENAL[weapon].isBlade) {
-      this.#view.strike(marksman.id);
+    if (IN_HANDS.has(weapon)) {
+      this.#handle(marksman, first, muzzle);
     }
     sounds?.shot(weapon, marksman.isOwn ? null : muzzle, marksman.isOwn ? 0 : distance(muzzle, ears));
   }
 
+  /** Shows what a weapon does in the hands of a soldier. */
+  #handle({ id }: Marksman, bullet: Bullet, muzzle: Position): void {
+    if (ARSENAL[bullet.weapon].isBlade) {
+      this.#view.strike(id);
+    }
+    if (!hasNoMuzzle(bullet.weapon)) {
+      const { yaw, pitch } = lookAlong(bullet.velocity);
+      this.#view.fireSoldier(id);
+      this.#view.burst(muzzleSmoke(muzzle, directionOf(yaw, pitch)));
+      this.#eject(bullet, { yaw, pitch });
+    }
+  }
+
+  /** Lets the case of a cartridge fly out of a weapon. Rockets leave none. */
+  #eject({ weapon, position }: Bullet, { yaw, pitch }: { yaw: number; pitch: number }): void {
+    if (ARSENAL[weapon].blast === null) {
+      const attitude = { yaw, pitch, roll: 0 };
+      const towards = turnedOut(attitude, [1, 0.75, 0.15]);
+      this.#view.burst(caseBurst(plus(position, turnedOut(attitude, BREECH)), towards));
+    }
+  }
+
   /** Somebody has put up these blocks, or taken them away. */
   build(blocks: readonly Block[], { sounds }: Hearing): void {
-    this.#view.spoil(chunksShowing(blocks));
+    this.#spoil(chunksShowing(blocks));
     for (const block of blocks) {
       this.#view.burst(dustBurst(middleOf(block)));
     }
@@ -199,11 +232,7 @@ export class Spectacle {
       this.#untilTrailPuff = 1;
       this.#trail(scenery.planes);
     }
-    for (const plane of this.#before.planes) {
-      if (!scenery.planes.some(({ id }) => id === plane.id)) {
-        this.wreck(plane.place, hearing);
-      }
-    }
+    this.#follow(scenery.planes, seconds, hearing);
     this.#smoke = this.#smoke
       .map((cloud) => ({ ...cloud, age: cloud.age + seconds }))
       .filter(({ age, seconds: life }) => age < life);
@@ -283,6 +312,9 @@ export class Spectacle {
     for (const burst of surface === Surface.dead ? woundBurst(place, normal) : [impactBurst(impact)]) {
       this.#view.burst(burst);
     }
+    if (surface === Surface.body) {
+      this.#view.wince(place);
+    }
     if (surface === Surface.armour) {
       sounds?.ricochet(place);
     } else {
@@ -292,7 +324,7 @@ export class Spectacle {
 
   /** Shows what has broken and what falls. */
   #breach(breach: Breach, place: Position, { sounds, ears }: Hearing): void {
-    this.#view.spoil(chunksShowing([...breach.broken, ...breach.fallen]));
+    this.#spoil(chunksShowing([...breach.broken, ...breach.fallen]));
     for (const burst of breachBursts(breach, place)) {
       this.#view.burst(burst);
     }
@@ -308,6 +340,9 @@ export class Spectacle {
       }
     }
     for (const tank of tanks) {
+      for (const burst of trackDust(this.#world, tank)) {
+        this.#view.burst(burst);
+      }
       if (tank.health < tankTraits(tank).health * SMOKING.tank) {
         for (const burst of burningPuffs(aboveTank(tank), tank.health === 0)) {
           this.#view.burst(burst);
@@ -315,6 +350,20 @@ export class Spectacle {
       }
       if (tank.isFused) {
         this.#view.burst(fuseSparks(aboveTank(tank)));
+      }
+    }
+  }
+
+  /** Aircraft that are gone have hit something. The others may draw mist behind them. */
+  #follow(planes: readonly PlanePose[], seconds: number, hearing: Hearing): void {
+    for (const before of this.#before.planes) {
+      const plane = planes.find(({ id }) => id === before.id);
+      if (plane === undefined) {
+        this.wreck(before.place, hearing);
+        continue;
+      }
+      for (const burst of seconds > 0 ? tipVapour(plane, before, seconds) : []) {
+        this.#view.burst(burst);
       }
     }
   }

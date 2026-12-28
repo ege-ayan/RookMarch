@@ -1,22 +1,26 @@
 import { PAPER_WHITE, sideCross, sideNumber } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
-import { GLASS, GREY, MACHINE_GUN, muzzleBrake, runningGear, STEEL, type TankModel, TRACK } from "./tank-parts.ts";
+import { GREY, STEEL, TRACK } from "./paints.ts";
+import type { Gear } from "./running-gear.ts";
+import { GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
+
+const TIGER_GEAR: Gear = {
+  x: [9, 15.4],
+  z: [-30, 30],
+  top: 10.6,
+  cut: 5,
+  wheels: [-20.6, -14.8, -9, -3.2, 2.6, 8.4, 14.2, 20],
+  radius: 4,
+  isOverlapping: true,
+  drivesAhead: true,
+  paint: GREY,
+};
 
 /** The Tiger: a huge box of upright plates on overlapping wheels, with a turret like a horseshoe and the longest gun. */
 export const TIGER: TankModel = {
+  gear: TIGER_GEAR,
   hull: [
-    ...runningGear({
-      x: [9, 15.4],
-      z: [-30, 30],
-      top: 10.6,
-      cut: 5,
-      wheels: [-20.6, -14.8, -9, -3.2, 2.6, 8.4, 14.2, 20],
-      radius: 4,
-      isOverlapping: true,
-      drivesAhead: true,
-      paint: GREY,
-    }),
     box([-9, 3, -24], [9, 10.6, 28], GREY.dark),
     ribs(
       [

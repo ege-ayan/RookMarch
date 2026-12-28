@@ -2,10 +2,12 @@ import { Climate } from "@rookmarch/shared/maps/game-map";
 import { Material } from "@rookmarch/shared/world/material";
 
 import type { Repaint } from "./chunks/block-textures.ts";
+import type { Air } from "./sun/sun.ts";
 
 /** The colours of the land around a map, and of the air above it. */
 export type ClimateLook = {
   haze: string;
+  air: Air;
   /** As in the world of blocks, where that ends. */
   common: string;
   fields: readonly string[];
@@ -22,7 +24,8 @@ export type ClimateLook = {
 const GRASS = "#6a743e";
 
 const SUMMER: ClimateLook = {
-  haze: "#b9b38f",
+  haze: "#c3bf9f",
+  air: { zenith: "#6d95b8", glow: "#6b5a34", shade: 1 },
   common: GRASS,
   // Meadows, corn, stubble and ploughed soil.
   fields: [GRASS, "#727c44", "#9a8a4c", "#8d8450", "#7a6444", "#667040"],
@@ -35,10 +38,12 @@ export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
   [Climate.smoke]: {
     ...SUMMER,
     haze: "#a9a496",
+    air: { zenith: "#7c8790", glow: "#59422a", shade: 0.8 },
     fields: [GRASS, "#6f7046", "#7f7650", "#75694b", "#665a42", "#626441"],
   },
   [Climate.desert]: {
     haze: "#dcc89c",
+    air: { zenith: "#7fa3b8", glow: "#6b542c", shade: 1 },
     common: "#c4ac7a",
     fields: ["#c4ac7a", "#bfa672", "#c9b283", "#b99f6c", "#c4ac7a", "#b59a68"],
     woods: ["#7d7a45"],
@@ -46,6 +51,7 @@ export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
   },
   [Climate.winter]: {
     haze: "#a9b6c4",
+    air: { zenith: "#74869c", glow: "#3a3a3c", shade: 0.7 },
     common: "#dfe6ec",
     fields: ["#dfe6ec", "#d8e0e8", "#e4eaef", "#d2dbe4", "#dbe3ea"],
     woods: ["#5c6f6c", "#53665f", "#74868a", "#8b9ba1"],

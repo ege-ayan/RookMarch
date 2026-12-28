@@ -1,15 +1,17 @@
 import type { Color, IUniform, Vector2 } from "three";
 
 import { MOST_LIGHTS, type NightLight } from "./night/night-light.ts";
+import type { Sun } from "./sun/sun.ts";
+import { SUNSHINE_GLSL } from "./sun/sunlight.ts";
 
 /**
  * What everything fades into with distance: not at all before the first number of `metres`, fully at the
  * second. Whoever changes these changes them for all that is drawn with this haze.
  */
-export type Haze = { color: Color; metres: Vector2; light: NightLight };
+export type Haze = { color: Color; metres: Vector2; light: NightLight; sun: Sun };
 
-export function finishUniforms({ color, metres, light }: Haze): Record<string, IUniform> {
-  return { haze: { value: color }, hazeRange: { value: metres }, ...light.uniforms };
+export function finishUniforms({ color, metres, light, sun }: Haze): Record<string, IUniform> {
+  return { haze: { value: color }, hazeRange: { value: metres }, ...light.uniforms, ...sun.uniforms };
 }
 
 /**
@@ -24,6 +26,14 @@ export const FINISH_GLSL = /* glsl */ `
   // Each at its place as the camera sees it, and how far it reaches.
   uniform vec4 lights[${MOST_LIGHTS}];
   uniform vec3 lightColors[${MOST_LIGHTS}];
+
+  // The colours of the sky high up and around the sun, and where those are as the camera sees them.
+  uniform vec3 zenith;
+  uniform vec3 glow;
+  uniform vec3 upInView;
+  uniform vec3 sunInView;
+
+  ${SUNSHINE_GLSL}
 
   // Shades per colour channel. Few enough to see, which is the look we want.
   const float SHADES = 28.0;
@@ -50,12 +60,25 @@ export const FINISH_GLSL = /* glsl */ `
     return min(light, vec3(1.35));
   }
 
+  // The colour of the air that way, which is also what things fade into with distance.
+  vec3 air(vec3 way) {
+    float height = dot(way, upInView);
+    float near = max(0.0, dot(way, sunInView));
+    float shine = pow(near, 6.0) * 0.35 + pow(near, 48.0) * 0.5;
+    return mix(haze, zenith, smoothstep(0.0, 0.62, height)) + glow * shine;
+  }
+
+  // The few shades that a pixel can have.
+  vec4 shaded(vec3 color) {
+    vec4 shown = linearToOutputTexel(vec4(color, 1.0));
+    return vec4(floor(shown.rgb * SHADES + dither(ivec2(gl_FragCoord.xy)) + 0.5) / SHADES, 1.0);
+  }
+
   vec4 finished(vec3 color, vec3 seen, float shines) {
     float metres = length(seen);
     vec3 lit = night > 0.0 ? color * mix(vec3(1.0), nightLight(seen, metres), night * (1.0 - shines)) : color;
     // What shines is seen through the haze from further away.
     float hidden = smoothstep(hazeRange.x, hazeRange.y, metres * (1.0 - 0.45 * night * shines));
-    vec4 shown = linearToOutputTexel(vec4(mix(lit, haze, hidden), 1.0));
-    return vec4(floor(shown.rgb * SHADES + dither(ivec2(gl_FragCoord.xy)) + 0.5) / SHADES, 1.0);
+    return shaded(hidden > 0.0 ? mix(lit, air(seen / metres), hidden) : lit);
   }
 `;

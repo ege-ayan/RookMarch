@@ -55,8 +55,8 @@ export class ZonesView {
     for (const mesh of [this.#poles, this.#marks]) {
       mesh.frustumCulled = false;
     }
-    const models = { [ONLY_KIND]: FLAG_MODELS };
-    this.#flags = new Fleet({ models, parts: ["cloth"] }, this.#material, ZONE_LETTERS.length);
+    const cloth = { part: "cloth", capacity: ZONE_LETTERS.length } as const;
+    this.#flags = new Fleet({ [ONLY_KIND]: FLAG_MODELS }, [cloth], this.#material);
     this.group.add(this.#poles, this.#marks, this.#flags.group);
   }
 

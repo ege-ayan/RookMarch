@@ -20,6 +20,7 @@ export class ChunksView {
   readonly #isComplete = Promise.withResolvers<undefined>();
   #world: VoxelWorld;
   #isLoading = true;
+  #hasChanged = false;
   /** What each chunk of a tile looks like, for all that have any visible face. */
   readonly #parts = new Map<number, Map<number, ChunkMesh>>();
   readonly #meshes = new Map<number, Mesh>();
@@ -40,6 +41,13 @@ export class ChunksView {
 
   get meshes(): Iterable<Mesh> {
     return this.#meshes.values();
+  }
+
+  /** Whether other tiles have been put up since this was asked last. */
+  takeChange(): boolean {
+    const hasChanged = this.#hasChanged;
+    this.#hasChanged = false;
+    return hasChanged;
   }
 
   /** Settles once every chunk of the world is shown. */
@@ -128,6 +136,7 @@ export class ChunksView {
   }
 
   #show(tile: number, geometry: BufferGeometry | null): void {
+    this.#hasChanged = true;
     const shown = this.#meshes.get(tile);
     if (shown !== undefined) {
       shown.geometry.dispose();

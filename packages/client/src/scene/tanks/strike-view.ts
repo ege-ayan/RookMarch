@@ -19,8 +19,11 @@ import {
 } from "three";
 
 import { modelGeometry } from "../solid/box-model.ts";
+import { runningGear } from "./running-gear.ts";
 import { TANK_MODELS } from "./tank-models.ts";
 import { TANK_VOXEL_METRES, type TankPart } from "./tank-parts.ts";
+
+const HULL: TankPart = "hull";
 
 /** A part of the picture, in shares of its width and height from the top left. */
 export type PictureArea = { left: number; top: number; width: number; height: number };
@@ -176,7 +179,9 @@ export class StrikeView {
 
   #shapeOf({ kind, make }: TankType, part: TankPart): BufferGeometry {
     const name = `${kind} ${make} ${part}`;
-    const shape = this.#shapes.get(name) ?? modelGeometry(TANK_MODELS[kind][make][part]);
+    const { gear, ...solids } = TANK_MODELS[kind][make];
+    const standing = part === HULL ? runningGear(gear) : [];
+    const shape = this.#shapes.get(name) ?? modelGeometry([...solids[part], ...standing]);
     this.#shapes.set(name, shape);
     return shape;
   }

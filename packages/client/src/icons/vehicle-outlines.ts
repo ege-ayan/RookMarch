@@ -7,8 +7,10 @@ import { TANK_KINDS, type TankType } from "@rookmarch/shared/vehicles/tank-kinds
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 import { PLANE_MODELS } from "../scene/planes/plane-models.ts";
+import { RUBBER, TRACK } from "../scene/tanks/paints.ts";
+import { runningGear } from "../scene/tanks/running-gear.ts";
 import { TANK_MODELS } from "../scene/tanks/tank-models.ts";
-import { RUBBER, TANK_VOXEL_METRES, TRACK } from "../scene/tanks/tank-parts.ts";
+import { TANK_VOXEL_METRES } from "../scene/tanks/tank-parts.ts";
 import {
   type Aspect,
   fromAbove,
@@ -57,7 +59,8 @@ function drawn(model: VehicleModel): Drawn {
 }
 
 function tankFrom(type: TankType, aspect: Aspect): Outline {
-  const { hull, turret, gun } = TANK_MODELS[type.kind][type.make];
+  const { hull: upper, gear, turret, gun } = TANK_MODELS[type.kind][type.make];
+  const hull = [...runningGear(gear), ...upper];
   const { ring, gun: mount } = tankBuild(type);
   const parts: readonly Part[] = [
     { solids: hull.filter(({ color }) => color !== TRACK && color !== RUBBER) },

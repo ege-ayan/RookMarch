@@ -8,6 +8,8 @@ export const VOLUME = { min: 0, max: 1, step: 0.05 } as const;
 /** What a player has set in this browser. */
 export type Settings = {
   renderHeight: number;
+  /** Whether things cast shadows in the sun. */
+  hasShadows: boolean;
   sensitivity: number;
   /** How loud everything but the music is, from 0 to 1, and how loud the music. */
   effectsVolume: number;
@@ -21,6 +23,7 @@ export type Settings = {
 
 const Key = {
   renderHeight: "rookmarch.renderHeight",
+  shadows: "rookmarch.hasShadows",
   sensitivity: "rookmarch.sensitivity",
   effectsVolume: "rookmarch.volume",
   musicVolume: "rookmarch.musicVolume",
@@ -40,6 +43,7 @@ export function loadSettings(): Settings {
   const kit = localStorage.getItem(Key.kit);
   return {
     renderHeight: RENDER_HEIGHTS.find((known) => known === height) ?? 540,
+    hasShadows: localStorage.getItem(Key.shadows) !== OFF,
     sensitivity: sensitivity >= SENSITIVITY.min && sensitivity <= SENSITIVITY.max ? sensitivity : 1,
     effectsVolume: storedVolume(Key.effectsVolume) ?? 0.8,
     musicVolume: storedVolume(Key.musicVolume) ?? 0.6,
@@ -56,9 +60,10 @@ function storedVolume(key: string): number | null {
 }
 
 export function saveSettings(settings: Settings): void {
-  const { renderHeight, sensitivity, effectsVolume, musicVolume, kit } = settings;
+  const { renderHeight, hasShadows, sensitivity, effectsVolume, musicVolume, kit } = settings;
   const { respawnsAutomatically, showsFrameRate, showsPing } = settings;
   localStorage.setItem(Key.renderHeight, String(renderHeight));
+  localStorage.setItem(Key.shadows, hasShadows ? ON : OFF);
   localStorage.setItem(Key.sensitivity, String(sensitivity));
   localStorage.setItem(Key.effectsVolume, String(effectsVolume));
   localStorage.setItem(Key.musicVolume, String(musicVolume));

@@ -12,6 +12,7 @@ import {
 
 import type { Haze } from "../scene/finish.ts";
 import { NightLight } from "../scene/night/night-light.ts";
+import { Sun } from "../scene/sun/sun.ts";
 import { type Exhibit, ExhibitType } from "./exhibit.ts";
 import {
   type Framing,
@@ -46,7 +47,12 @@ export class Showcase {
   readonly #renderer: WebGLRenderer;
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
-  readonly #haze: Haze = { color: new Color("#2f3325"), metres: new Vector2(90, 100), light: new NightLight() };
+  readonly #haze: Haze = {
+    color: new Color("#2f3325"),
+    metres: new Vector2(90, 100),
+    light: new NightLight(),
+    sun: new Sun(),
+  };
   readonly #soldiers = new OnCall(this.#scene, () => soldierHand(this.#haze));
   readonly #weapons = new OnCall(this.#scene, () => weaponHand(this.#haze));
   readonly #tanks = new OnCall(this.#scene, () => tankHand(this.#haze));

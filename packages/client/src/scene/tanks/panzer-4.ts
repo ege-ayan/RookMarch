@@ -4,7 +4,9 @@ import { PAPER_WHITE, sideCross, sideNumber } from "../solid/insignia.ts";
 import { Axis } from "../solid/loft.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel } from "../solid/shapes.ts";
-import { GLASS, MACHINE_GUN, muzzleBrake, runningGear, SAND, STEEL, type TankModel, TRACK } from "./tank-parts.ts";
+import { SAND, STEEL, TRACK } from "./paints.ts";
+import type { Gear } from "./running-gear.ts";
+import { GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
 
 /** Its camouflage: green and brown over the sand. */
 export const PATCHES = ["#5f6b3c", "#6e4630"] as const;
@@ -16,19 +18,20 @@ function stripe(x: number, [bottom, top]: readonly [number, number], z: number, 
   return { on: Axis.x, at: x, facing: 1, middle: [bottom + half, z], outline, color };
 }
 
+export const PANZER_4_GEAR: Gear = {
+  x: [8.6, 13],
+  z: [-28, 28],
+  top: 9.4,
+  cut: 4,
+  wheels: [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5],
+  radius: 2.2,
+  rollers: [-14, -4.6, 4.6, 14],
+  drivesAhead: true,
+  paint: SAND,
+};
+
 /** Everything on tracks but the skirts, which the anti-aircraft tank goes without. */
 export const PANZER_4_HULL: readonly Solid[] = [
-  ...runningGear({
-    x: [8.6, 13],
-    z: [-28, 28],
-    top: 9.4,
-    cut: 4,
-    wheels: [-17.5, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 17.5],
-    radius: 2.2,
-    rollers: [-14, -4.6, 4.6, 14],
-    drivesAhead: true,
-    paint: SAND,
-  }),
   box([-8.6, 3, -22], [8.6, 10, 27], SAND.dark),
   // A stepped bow, with spare links of track as more armour.
   ribs(
@@ -90,6 +93,7 @@ const APRON: readonly Solid[] = [
 
 /** The Panzer IV: a box with skirts of thin plates, and a long gun. */
 export const PANZER_4: TankModel = {
+  gear: PANZER_4_GEAR,
   hull: [...PANZER_4_HULL, ...SKIRTS],
   turret: [
     tiers(

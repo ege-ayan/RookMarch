@@ -79,6 +79,11 @@ export class BattleMap {
     this.#lookout.forget();
   }
 
+  /** The world has changed in these chunks. */
+  spoil(chunks: Iterable<number>): void {
+    this.#terrain.spoil(chunks);
+  }
+
   dispose(): void {
     this.#resizes.disconnect();
   }

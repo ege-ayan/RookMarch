@@ -45,7 +45,7 @@ The lobby is also what everyone sees during a match while their mouse is free, s
 
 Every weapon and vehicle is available to everyone from the start. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
-**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings. Alt+Enter or the settings fill the whole screen.
+**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen.
 
 **On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons.
 
@@ -262,10 +262,13 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 - **Low resolution:** the scene renders at 540 pixels high and is scaled up with `nearest` filtering. Options: 360, 540, 720. The HUD always stays at full resolution.
 - **Why 540:** a player 100 m away is about 10 pixels tall at 540p and 7 at 360p. With 360p as the default, long-range fights would be unreadable.
 - **Colour:** a limited palette per map, light dithering, 16x16 block textures.
-- **Light:** one directional sun, ambient occlusion baked into block corners, distance fog.
+- **Light:** one directional sun with shadows, ambient occlusion baked into block corners, distance fog, and a sky with a sun, or with stars at night. Each climate has its own colours for all of it.
+- **Shadows** come from two maps (`packages/client/src/scene/sun`): a large one of the land, drawn again only when blocks change, and a small one around the player for all that moves, drawn every frame. The settings can switch them off. Nights have none, as their light comes from lamps.
 - **Voxel sizes:** world 0.5 m, vehicles 0.1 m, characters 0.06 m, held weapons 0.02 m.
-- **Animation:** no skeletons. Head, torso, arms and legs are separate rigid parts moved by code. Weapons have parts of their own, such as a magazine and a bolt.
+- **Animation:** no skeletons. Head, torso, arms and legs are separate rigid parts moved by code, with elbows, hips and feet. Soldiers step the way they go, kneel, brace themselves on landing, flinch and fall in one of three ways. All of it is worked out from what the server sends anyway, so it costs no traffic. Weapons have parts of their own, such as a magazine and a bolt.
 - **Hands:** a movement is a list of places, each with its share of the time. Both arms reach from the shoulder to wherever the hands are, with a bend at the elbow, so an arm never comes loose from the body.
+- **Springs** (`scene/spring.ts`) give things weight: the weapon in the hands, the head of the player, the hull of a tank. They swing alike at any frame rate.
+- **Tanks** roll on wheels that turn and tracks whose links move, each side for itself. The hull rests on springs above them: it lifts when the tank drives off, dips when it stops and rocks from its gun. Links are drawn only for tanks nearby. None of this moves the tank that is hit or stood on.
 - **Telling teams apart:** uniform colour and silhouette: olive jackets and round helmets for the Americans, field grey for the Germans, long tan coats and grey fur hats for the Soviets.
 - **Telling vehicles apart:** each one is built after its original and known at first glance by its outline: the tall round Sherman, the flat box of the Tiger, the sloped T-34, the twin booms of the Lightning, the bent wings of the Stuka.
 - **Names** show above friendly players.
@@ -404,6 +407,8 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 | Explosion to updated mesh | Under 50 ms |
 | First download | Under 15 MB |
 | Server tick | Under 4 ms with 24 players (of 16.6 ms available) |
+
+Measured on 28 December 2026 on the owner's Mac, in Sainte-Aurore with 24 soldiers: 60 fps, about 2 ms of script a frame (2.7 ms in the slowest twentieth), 214 draw calls, 340,000 triangles. Three rules keep it there: the map and the shadows of the land are drawn again only where blocks have changed, only the parts of buffers in use are sent to the graphics card, and models that nobody shows cost no draw call.
 
 ### 4.9 Hosting
 

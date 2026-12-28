@@ -2,7 +2,7 @@ import { Material } from "@rookmarch/shared/world/material";
 import { DataArrayTexture, NearestFilter, NearestMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from "three";
 
 /** Pixels along one side of a block. */
-const SIZE = 16;
+export const BLOCK_PIXELS = 16;
 
 type Color = readonly [red: number, green: number, blue: number];
 
@@ -50,18 +50,18 @@ export type Repaint = ReadonlyMap<Material, Color>;
 
 export function blockTextures(repaint?: Repaint): DataArrayTexture {
   const materials = Object.values(Material);
-  const layerBytes = SIZE * SIZE * 4;
+  const layerBytes = BLOCK_PIXELS * BLOCK_PIXELS * 4;
   const pixels = new Uint8Array(layerBytes * materials.length);
   for (const material of materials) {
     const { contrast, pattern, ...look } = LOOKS[material];
     const color = repaint?.get(material) ?? look.color;
-    for (let pixel = 0; pixel < SIZE * SIZE; pixel += 1) {
-      const shift = pattern(pixel % SIZE, Math.floor(pixel / SIZE)) * contrast;
+    for (let pixel = 0; pixel < BLOCK_PIXELS * BLOCK_PIXELS; pixel += 1) {
+      const shift = pattern(pixel % BLOCK_PIXELS, Math.floor(pixel / BLOCK_PIXELS)) * contrast;
       const channels = color.map((channel) => Math.min(255, Math.max(0, channel + shift)));
       pixels.set([...channels, 255], material * layerBytes + pixel * 4);
     }
   }
-  const texture = new DataArrayTexture(pixels, SIZE, SIZE, materials.length);
+  const texture = new DataArrayTexture(pixels, BLOCK_PIXELS, BLOCK_PIXELS, materials.length);
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
@@ -75,7 +75,7 @@ export function blockTextures(repaint?: Repaint): DataArrayTexture {
 
 /** The same scattered values every time, in four steps so that they read as pixels and not as noise. */
 function speckle(x: number, y: number): number {
-  let mixed = Math.imul(x + y * SIZE + 1, 0x9e3779b1);
+  let mixed = Math.imul(x + y * BLOCK_PIXELS + 1, 0x9e3779b1);
   mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b);
   mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
   return ((mixed >>> 24) % 4) / 1.5 - 1;
@@ -89,7 +89,7 @@ function bricks(x: number, y: number): number {
 
 function cobbles(x: number, y: number): number {
   const row = Math.floor(y / 5);
-  const shifted = (x + row * 3) % SIZE;
+  const shifted = (x + row * 3) % BLOCK_PIXELS;
   const isJoint = y % 5 === 0 || shifted % 6 === 0;
   return isJoint ? -1 : speckle(Math.floor(shifted / 6), row) * 0.6 + 0.1;
 }
@@ -113,7 +113,7 @@ function plates(x: number, y: number): number {
 
 /** Clear ice with a few white lines through it. */
 function cracks(x: number, y: number): number {
-  const isCrack = (x + Math.floor(y / 3)) % SIZE === 4 || (y * 2 + x) % 32 === 21;
+  const isCrack = (x + Math.floor(y / 3)) % BLOCK_PIXELS === 4 || (y * 2 + x) % 32 === 21;
   return isCrack ? 1.8 : speckle(x >> 1, y >> 1) * 0.35;
 }
 

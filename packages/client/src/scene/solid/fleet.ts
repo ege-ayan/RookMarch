@@ -7,12 +7,13 @@ import { modelGeometry, type Solid } from "./box-model.ts";
 export type Model<Part extends string> = Readonly<Record<Part, readonly Solid[]>>;
 
 /** Every kind of a vehicle, which looks different for each side that builds it. */
-export type VehicleModels<Kind extends number, Part extends string> = Readonly<
-  Record<Kind, Readonly<Record<Team, Model<Part>>>>
->;
+export type VehicleModels<Kind extends number, Built> = Readonly<Record<Kind, Readonly<Record<Team, Built>>>>;
 
 /** Which of those something is. */
 export type Look = { kind: number; make: Team };
+
+/** A part of every model, and how many copies of it are drawn at most of one model. */
+export type FleetPart<Part extends string> = { part: Part; capacity: number };
 
 const WHOLE = new Color(1, 1, 1);
 
@@ -20,23 +21,17 @@ const WHOLE = new Color(1, 1, 1);
 export class Fleet<Part extends string> {
   readonly group = new Group();
   readonly #meshes = new Map<string, InstancedMesh>();
-  readonly #capacity: number;
 
-  /** `capacity` is how many of one model are drawn at most. */
-  constructor(
-    { models, parts }: { models: VehicleModels<number, Part>; parts: readonly Part[] },
-    material: Material,
-    capacity: number,
-  ) {
-    this.#capacity = capacity;
+  constructor(models: VehicleModels<number, Model<Part>>, parts: readonly FleetPart<Part>[], material: Material) {
     for (const [kind, makes] of Object.entries(models)) {
       for (const make of TEAMS) {
-        for (const part of parts) {
+        for (const { part, capacity } of parts) {
           const mesh = new InstancedMesh(modelGeometry(makes[make][part]), material, capacity);
           // Its bounds would have to be worked out anew every frame.
           mesh.frustumCulled = false;
           mesh.setColorAt(0, WHOLE);
           mesh.count = 0;
+          mesh.visible = false;
           this.group.add(mesh);
           this.#meshes.set(nameOf({ kind: Number(kind), make }, part), mesh);
         }
@@ -47,24 +42,28 @@ export class Fleet<Part extends string> {
   clear(): void {
     for (const mesh of this.#meshes.values()) {
       mesh.count = 0;
+      mesh.visible = false;
     }
   }
 
   /** `tint` multiplies all colours of the part. */
   add(look: Look, part: Part, at: Matrix4, tint: Color = WHOLE): void {
     const mesh = this.#meshes.get(nameOf(look, part));
-    if (mesh !== undefined && mesh.count < this.#capacity) {
+    if (mesh !== undefined && mesh.count < mesh.instanceMatrix.count) {
       mesh.setMatrixAt(mesh.count, at);
       mesh.setColorAt(mesh.count, tint);
       mesh.count += 1;
+      mesh.visible = true;
     }
   }
 
   /** Call when everything has been added, or the last frame is shown again. */
   commit(): void {
-    for (const { instanceMatrix, instanceColor } of this.#meshes.values()) {
-      instanceMatrix.needsUpdate = true;
-      if (instanceColor !== null) {
+    for (const { visible, instanceMatrix, instanceColor } of this.#meshes.values()) {
+      if (visible) {
+        instanceMatrix.needsUpdate = true;
+      }
+      if (visible && instanceColor !== null) {
         instanceColor.needsUpdate = true;
       }
     }

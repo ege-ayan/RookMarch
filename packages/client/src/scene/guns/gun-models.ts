@@ -146,7 +146,7 @@ const MAXIM: readonly Solid[] = [
   { from: [-0.2, 0.6, -2], to: [0.2, 1.3, -1.7], color: STEEL },
 ];
 
-export const GUN_MODELS: VehicleModels<GunKind, GunPart> = {
+export const GUN_MODELS: VehicleModels<GunKind, Model<GunPart>> = {
   [GunKind.flak]: {
     [Team.allies]: flakIn("#5d6239", "#474c2b"),
     [Team.axis]: flakIn("#6b706a", "#4a4f4c"),

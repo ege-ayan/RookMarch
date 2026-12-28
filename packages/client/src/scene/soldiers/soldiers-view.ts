@@ -10,11 +10,15 @@ import { modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
 import { WEAPON_MODELS } from "../weapons/weapon-models.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
-import { type Motion, SoldierRig } from "./soldier-rig.ts";
-import { AT_REST, nextMotion } from "./steps.ts";
+import { SoldierRig } from "./soldier-rig.ts";
+import { AT_REST, type Motion, nextMotion } from "./steps.ts";
 
 /** `weapon` is what they hold, null for nothing. `isCarried` tells that something moves them, not their legs. */
 export type ShownSoldier = { pose: PlayerPose; team: Team; weapon: HandWeapon | null; isCarried: boolean };
+
+/** How high the middle of a body is, and how far from there it may be hit. */
+const MIDDLE_METRES = 0.9;
+const BODY_METRES = 1.3;
 
 /** Draws all soldiers, each kind of body part of a team in one call. */
 export class SoldiersView {
@@ -38,9 +42,22 @@ export class SoldiersView {
 
   /** Lets a soldier strike with what is in their hands. */
   strike(id: number): void {
-    const seen = this.#seen.get(id);
-    if (seen !== undefined) {
-      this.#seen.set(id, { ...seen, motion: { ...seen.motion, blow: 0 } });
+    this.#jolt(id, { blow: 0 });
+  }
+
+  /** Lets the weapon of a soldier kick. */
+  fire(id: number): void {
+    this.#jolt(id, { recoil: 1 });
+  }
+
+  /** Lets whoever is hit at this place wince. */
+  wince([x, y, z]: Position): void {
+    const near = Array.from(this.#seen, ([id, { feet }]) => {
+      return { id, metres: Math.hypot(feet[0] - x, feet[1] + MIDDLE_METRES - y, feet[2] - z) };
+    }).toSorted((one, other) => one.metres - other.metres);
+    const [nearest] = near;
+    if (nearest !== undefined && nearest.metres < BODY_METRES) {
+      this.#jolt(nearest.id, { flinch: 1 });
     }
   }
 
@@ -74,6 +91,13 @@ export class SoldiersView {
     this.#armoury.dispose();
     this.#material.dispose();
   }
+
+  #jolt(id: number, change: Partial<Motion>): void {
+    const seen = this.#seen.get(id);
+    if (seen !== undefined) {
+      this.#seen.set(id, { ...seen, motion: { ...seen.motion, ...change } });
+    }
+  }
 }
 
 /** The body parts of one team's soldiers. */
@@ -93,17 +117,20 @@ class Squad {
     this.#meshes = {
       head: meshOf("head", 1),
       torso: meshOf("torso", 1),
+      hips: meshOf("hips", 1),
       parachute: meshOf("parachute", 1),
-      arm: meshOf("arm", 2),
+      upperArm: meshOf("upperArm", 2),
+      forearm: meshOf("forearm", 2),
       thigh: meshOf("thigh", 2),
       shin: meshOf("shin", 2),
+      foot: meshOf("foot", 2),
     };
   }
 
   clear(): void {
     for (const mesh of Object.values(this.#meshes)) {
       mesh.count = 0;
-      mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = false;
     }
   }
 
@@ -111,6 +138,8 @@ class Squad {
     const mesh = this.#meshes[part];
     mesh.setMatrixAt(mesh.count, at);
     mesh.count += 1;
+    mesh.visible = true;
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {

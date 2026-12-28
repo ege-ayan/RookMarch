@@ -1,17 +1,9 @@
 import { frontStar, PAPER_WHITE, sideStar } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
-import {
-  antenna,
-  CANVAS,
-  GLASS,
-  MACHINE_GUN,
-  muzzleBrake,
-  OLIVE,
-  runningGear,
-  STEEL,
-  type TankModel,
-} from "./tank-parts.ts";
+import { OLIVE, STEEL } from "./paints.ts";
+import type { Gear } from "./running-gear.ts";
+import { antenna, CANVAS, GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
 
 /** The boxes for tools on its fenders, from the front to the back of each. */
 const LOCKERS = [
@@ -20,20 +12,22 @@ const LOCKERS = [
   [8.6, 21],
 ] as const;
 
+const PERSHING_GEAR: Gear = {
+  x: [10.8, 15.8],
+  z: [-29.6, 30],
+  top: 9.6,
+  cut: 4.6,
+  wheels: [-19, -11.4, -3.8, 3.8, 11.4, 19],
+  radius: 3.4,
+  rollers: [-15, -7.6, 0, 7.6, 15],
+  drivesAhead: false,
+  paint: OLIVE,
+};
+
 /** The M26: low and wide, with a round turret that hangs far over its back. */
 export const PERSHING: TankModel = {
+  gear: PERSHING_GEAR,
   hull: [
-    ...runningGear({
-      x: [10.8, 15.8],
-      z: [-29.6, 30],
-      top: 9.6,
-      cut: 4.6,
-      wheels: [-19, -11.4, -3.8, 3.8, 11.4, 19],
-      radius: 3.4,
-      rollers: [-15, -7.6, 0, 7.6, 15],
-      drivesAhead: false,
-      paint: OLIVE,
-    }),
     // A cast bow that leans far back.
     tiers(
       [

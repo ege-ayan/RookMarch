@@ -24,7 +24,7 @@ export class CratesView {
       [Team.axis]: { crate: crateModel(Team.axis) },
       [Team.comintern]: { crate: crateModel(Team.comintern) },
     };
-    this.#fleet = new Fleet({ models: { [ONLY_KIND]: crates }, parts: ["crate"] }, this.#material, MAX_PLAYERS);
+    this.#fleet = new Fleet({ [ONLY_KIND]: crates }, [{ part: "crate", capacity: MAX_PLAYERS }], this.#material);
     this.#placed.scale.setScalar(WEAPON_VOXEL_METRES);
   }
 

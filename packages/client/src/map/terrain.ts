@@ -1,40 +1,49 @@
-import { CHUNK_BLOCKS, WORLD_BLOCKS, WORLD_CHUNKS } from "@rookmarch/shared/world/dimensions";
+import { CHUNK_BLOCKS, chunkPlaceOf, WORLD_BLOCKS, WORLD_CHUNKS } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { reliefAt } from "./relief.ts";
 
 const TILES = WORLD_CHUNKS.x * WORLD_CHUNKS.z;
-/** Tiles that are drawn in a frame: many until all have been, and then one, for what has been blown up since. */
-const PER_FRAME = { first: 8, later: 1 } as const;
+/** So many tiles are drawn in a frame at most. */
+const TILES_PER_FRAME = 6;
 
 /** The world from above, a pixel for every block. It follows the world, tile by tile. */
 export class Terrain {
   readonly picture = document.createElement("canvas");
   readonly #world: VoxelWorld;
   readonly #context: CanvasRenderingContext2D | null;
-  /** How many tiles have been drawn since the world became another one. */
-  #drawn = 0;
+  /** The tiles that do not look like the world yet. */
+  readonly #stale = new Set<number>();
 
   constructor(world: VoxelWorld) {
     this.#world = world;
     this.picture.width = WORLD_BLOCKS.x;
     this.picture.height = WORLD_BLOCKS.z;
     this.#context = this.picture.getContext("2d");
+    this.forget();
   }
 
   /** The world has become another one. */
   forget(): void {
-    this.#drawn = 0;
+    for (let tile = 0; tile < TILES; tile += 1) {
+      this.#stale.add(tile);
+    }
     this.#context?.clearRect(0, 0, WORLD_BLOCKS.x, WORLD_BLOCKS.z);
+  }
+
+  /** The world has changed in these chunks. */
+  spoil(chunks: Iterable<number>): void {
+    for (const chunk of chunks) {
+      const [x, , z] = chunkPlaceOf(chunk);
+      this.#stale.add(x + z * WORLD_CHUNKS.x);
+    }
   }
 
   /** Call once a frame. */
   refresh(): void {
-    const tiles = this.#drawn < TILES ? PER_FRAME.first : PER_FRAME.later;
-    for (let count = 0; count < tiles; count += 1) {
-      const tile = this.#drawn % TILES;
+    for (const tile of Array.from(this.#stale).slice(0, TILES_PER_FRAME)) {
+      this.#stale.delete(tile);
       this.#draw(tile % WORLD_CHUNKS.x, Math.floor(tile / WORLD_CHUNKS.x));
-      this.#drawn += 1;
     }
   }
 

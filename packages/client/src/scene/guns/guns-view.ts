@@ -3,7 +3,7 @@ import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Group, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
-import { Fleet } from "../solid/fleet.ts";
+import { Fleet, type FleetPart } from "../solid/fleet.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
 import { GUN_MODELS, GUN_VOXEL_METRES, type GunPart } from "./gun-models.ts";
 
@@ -12,9 +12,13 @@ type Look = { yaw: number; pitch: number };
 /** `gunner` is where the one behind it points it, null when nobody is there. */
 export type ShownGun = { pose: GunPose; gunner: Look | null };
 
-const PARTS: readonly GunPart[] = ["base", "mount", "barrel"];
 /** More than any map has of one kind and make. */
 const CAPACITY = 16;
+const PARTS: readonly FleetPart<GunPart>[] = [
+  { part: "base", capacity: CAPACITY },
+  { part: "mount", capacity: CAPACITY },
+  { part: "barrel", capacity: CAPACITY },
+];
 
 /** How far a gun is raised that nobody has touched, in radians. */
 const PITCH_AT_REST: Readonly<Record<GunKind, number>> = {
@@ -34,7 +38,7 @@ export class GunsView {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#fleet = new Fleet({ models: GUN_MODELS, parts: PARTS }, this.#material, CAPACITY);
+    this.#fleet = new Fleet(GUN_MODELS, PARTS, this.#material);
     this.#base.scale.setScalar(GUN_VOXEL_METRES);
     this.#base.add(this.#mount);
     this.#mount.add(this.#barrel);

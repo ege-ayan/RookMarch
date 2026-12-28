@@ -1,3 +1,4 @@
+import { heldFirearm, heldWeapon, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { DoorSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
@@ -51,6 +52,21 @@ export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: R
     }
     return [{ pose, team, weapon: pose.weapon, isCarried: false }];
   });
+}
+
+/** The player at this computer on their feet, as others see them. `eyes` is where they see from. */
+export function shownSelf(
+  { body, arms }: Soldier,
+  eyes: Position,
+  { id, look }: Viewer,
+  isAiming: boolean,
+): ShownSoldier {
+  const { isCrouched, isParachuting } = body;
+  const weapon = heldWeapon(arms);
+  const feet: Position = [eyes[0], eyes[1] - (isCrouched ? CROUCHED : STANDING).eyes, eyes[2]];
+  const state = { isAlive: true, isReloading: heldFirearm(arms).reloadTicks > 0, isMarked: false, isDown: false };
+  const pose = { id, feet, ...look, weapon, isCrouched, isAiming, isParachuting, ...state };
+  return { pose, team: arms.outfit.team, weapon, isCarried: false };
 }
 
 /** All tanks, but for `hiddenId`, through whose sight the player looks. */

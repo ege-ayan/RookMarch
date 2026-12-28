@@ -2,22 +2,25 @@ import type { Solid } from "../solid/box-model.ts";
 import { frontStar, PAPER_WHITE, sideStar } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel, wing } from "../solid/shapes.ts";
-import { antenna, CANVAS, MACHINE_GUN, OLIVE, runningGear, STEEL, type TankModel, WOOD } from "./tank-parts.ts";
+import { OLIVE, STEEL } from "./paints.ts";
+import type { Gear } from "./running-gear.ts";
+import { antenna, CANVAS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** Its wheels hang in pairs, on the middle of each of these. */
 const BOGIES = [-14.5, 0, 14.5] as const;
 
+export const SHERMAN_GEAR: Gear = {
+  x: [9.6, 14],
+  z: [-28, 28],
+  top: 10,
+  cut: 4.6,
+  wheels: BOGIES.flatMap((z) => [z - 3.1, z + 3.1]),
+  radius: 2.5,
+  drivesAhead: true,
+  paint: OLIVE,
+};
+
 export const SHERMAN_HULL: readonly Solid[] = [
-  ...runningGear({
-    x: [9.6, 14],
-    z: [-28, 28],
-    top: 10,
-    cut: 4.6,
-    wheels: BOGIES.flatMap((z) => [z - 3.1, z + 3.1]),
-    radius: 2.5,
-    drivesAhead: true,
-    paint: OLIVE,
-  }),
   ...BOGIES.flatMap((z) =>
     mirrored(
       tiers(
@@ -74,6 +77,7 @@ export const SHERMAN_HULL: readonly Solid[] = [
 
 /** The M4: tall and round, on six small wheels, with a short gun. */
 export const SHERMAN: TankModel = {
+  gear: SHERMAN_GEAR,
   hull: SHERMAN_HULL,
   turret: [
     tiers(

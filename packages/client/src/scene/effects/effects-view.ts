@@ -1,5 +1,5 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Color, InstancedMesh, Object3D } from "three";
+import { Color, InstancedMesh, Object3D, Vector3 } from "three";
 
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
@@ -38,8 +38,8 @@ export type Streak = {
 };
 
 type Speck = {
-  place: Position;
-  velocity: Position;
+  place: Vector3;
+  velocity: Vector3;
   color: Color;
   size: number;
   age: number;
@@ -49,6 +49,10 @@ type Speck = {
 
 const CAPACITY = 8192;
 const GRAVITY = 9.81;
+/** Whatever falls faster than this, in metres per second, per second, is stopped by the ground. */
+const HEAVY = 5;
+const BOUNCE = 0.35;
+const LANDING = new Vector3();
 const WHITE = new Color("#ffffff");
 const GLOWS: Readonly<Record<Glow, Color>> = {
   [Glow.none]: new Color("#33362b"),
@@ -77,8 +81,8 @@ export class EffectsView {
       const pace = speed * (0.4 + Math.random() * 0.6);
       const shade = new Color(color).multiplyScalar(0.75 + Math.random() * 0.5);
       this.#specks.push({
-        place,
-        velocity: [(towards[0] + stray()) * pace, (towards[1] + stray()) * pace, (towards[2] + stray()) * pace],
+        place: new Vector3(...place),
+        velocity: new Vector3(towards[0] + stray(), towards[1] + stray(), towards[2] + stray()).multiplyScalar(pace),
         color: shines ? shining(shade) : shade,
         size: size * (0.6 + Math.random() * 0.8),
         age: 0,
@@ -88,23 +92,35 @@ export class EffectsView {
     }
   }
 
-  /** Shows the specks `seconds` after the last frame, and exactly these streaks. */
-  show(streaks: readonly Streak[], seconds: number): void {
-    this.#specks = this.#specks.map((speck) => aged(speck, seconds)).filter((speck) => speck.age < speck.seconds);
+  /**
+   * Shows the specks `seconds` after the last frame, and exactly these streaks. Heavy specks come to rest where
+   * `isSolid` is true.
+   */
+  show(streaks: readonly Streak[], isSolid: (place: Vector3) => boolean, seconds: number): void {
+    for (const speck of this.#specks) {
+      fly(speck, isSolid, seconds);
+    }
+    this.#specks = this.#specks.filter(({ age, seconds: life }) => age < life);
     this.mesh.count = 0;
     for (const { place, color, size, age, seconds: life } of this.#specks) {
       this.#placed.rotation.set(age * 9, age * 7, 0);
       this.#placed.scale.setScalar(size * (1 - age / life));
-      this.#add(place, color);
+      this.#placed.position.copy(place);
+      this.#add(color);
     }
     for (const { place, yaw, pitch, width, length, glow } of streaks) {
       this.#placed.rotation.set(pitch, yaw, 0);
       this.#placed.scale.set(width, width, length);
-      this.#add(place, GLOWS[glow]);
+      this.#placed.position.set(...place);
+      this.#add(GLOWS[glow]);
     }
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor !== null) {
-      this.mesh.instanceColor.needsUpdate = true;
+    for (const attribute of [this.mesh.instanceMatrix, this.mesh.instanceColor]) {
+      if (attribute !== null && this.mesh.count > 0) {
+        // The rest of so much memory need not travel to the graphics card in every frame.
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, this.mesh.count * attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
     }
   }
 
@@ -113,9 +129,8 @@ export class EffectsView {
     this.mesh.dispose();
   }
 
-  #add(place: Position, color: Color): void {
+  #add(color: Color): void {
     if (this.mesh.count < CAPACITY) {
-      this.#placed.position.set(...place);
       this.#placed.updateMatrix();
       this.mesh.setMatrixAt(this.mesh.count, this.#placed.matrix);
       this.mesh.setColorAt(this.mesh.count, color);
@@ -124,13 +139,17 @@ export class EffectsView {
   }
 }
 
-function aged(speck: Speck, seconds: number): Speck {
-  const [x, y, z] = speck.place;
-  const [velocityX, velocityY, velocityZ] = speck.velocity;
-  return {
-    ...speck,
-    place: [x + velocityX * seconds, y + velocityY * seconds, z + velocityZ * seconds],
-    velocity: [velocityX, velocityY - speck.gravity * seconds, velocityZ],
-    age: speck.age + seconds,
-  };
+/** Moves a speck on, which bounces off the ground a little until it lies still. */
+function fly(speck: Speck, isSolid: (place: Vector3) => boolean, seconds: number): void {
+  const { place, velocity, gravity } = speck;
+  speck.age += seconds;
+  if (gravity >= HEAVY && velocity.y < 0) {
+    LANDING.copy(place).addScaledVector(velocity, seconds);
+    if (isSolid(LANDING)) {
+      velocity.multiplyScalar(BOUNCE);
+      velocity.y *= -1;
+    }
+  }
+  place.addScaledVector(velocity, seconds);
+  velocity.y -= gravity * seconds;
 }

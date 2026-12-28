@@ -1,40 +1,24 @@
 import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
-import { MathUtils, type Matrix4, Object3D, Vector3 } from "three";
+import { type Matrix4, Object3D, Quaternion, Vector3 } from "three";
 
 import { gripsOf } from "../weapons/holds.ts";
-import { type Spot, spotAt, type Track } from "../weapons/track.ts";
-import { Carriage, carriageOf, WEAPON_VOXEL_METRES } from "../weapons/weapon-models.ts";
+import type { Spot } from "../weapons/track.ts";
+import { WEAPON_VOXEL_METRES } from "../weapons/weapon-models.ts";
+import { fallOf, tippedAt } from "./falls.ts";
+import { joint } from "./joint.ts";
+import { LEFT, Legs, RIGHT } from "./legs.ts";
+import { Limb } from "./limbs.ts";
 import {
-  HIP_ACROSS,
-  SHIN_LENGTH,
+  FOREARM_LENGTH,
   SHOULDER,
   SOLDIER_VOXEL_METRES,
   type SoldierPart,
-  THIGH_LENGTH,
   TORSO_LENGTH,
+  UPPER_ARM_LENGTH,
 } from "./soldier-model.ts";
-
-/** What a soldier's movements have led to so far. */
-export type Motion = {
-  /** In radians. Goes on with every step. */
-  stride: number;
-  /** 0 is standing and 1 is running. */
-  effort: number;
-  /** 0 is walking at most and 1 is sprinting. */
-  sprint: number;
-  /** 0 is on their feet and 1 is on their back. */
-  fall: number;
-  /** How far a blow has gone: 0 when it begins, 1 when it is over. */
-  blow: number;
-  /** 0 is holding a weapon ready and 1 is loading it. */
-  load: number;
-  /** For how many seconds they have been loading. */
-  loading: number;
-};
-
-const LEFT = -1;
-const RIGHT = 1;
+import { between, type Stand, standOf, twistOf } from "./stands.ts";
+import type { Motion } from "./steps.ts";
 
 /** Whoever poses a soldier is told where each part of them is. The matrices are only lent. */
 export type Placing = {
@@ -42,167 +26,151 @@ export type Placing = {
   weapon: (weapon: HandWeapon, at: Matrix4) => void;
 };
 
-/** Where a weapon is gripped, in voxels from between the shoulders, and how it is turned, in radians. */
-type Stand = { at: Spot; turn: Spot };
-
-/** A rifle is pressed to the right shoulder, and a launcher lies on it. */
-const CARRIED: Readonly<Record<Carriage, Stand>> = {
-  [Carriage.long]: { at: [1.6, 0.6, -6.5], turn: [0, 0, 0] },
-  [Carriage.shoulder]: { at: [3.6, 1.2, -4], turn: [0, 0, 0] },
-  [Carriage.short]: { at: [0.6, 0.4, -9], turn: [0, 0, 0] },
-  [Carriage.blade]: { at: [4, -3.4, -6.6], turn: [-0.3, 0, 0] },
-};
-/** The butt comes around from the right, a tube is shoved ahead, and everything else comes down from above. */
-const STRUCK: Readonly<Record<Carriage, Stand>> = {
-  [Carriage.long]: { at: [-1.4, 1.4, -7.4], turn: [0, 2.35, 0.2] },
-  [Carriage.shoulder]: { at: [1.4, 1.4, -8.4], turn: [0, 0.5, 0] },
-  [Carriage.short]: { at: [-1, 0.4, -9.4], turn: [-0.7, 0.4, 0.4] },
-  [Carriage.blade]: { at: [-0.4, -0.6, -9.2], turn: [-1.7, 0.6, 0.5] },
-};
-const RAISED: Stand = { at: [5.4, 5, -3.4], turn: [0.5, -0.4, -0.5] };
-/** Held up and turned over to be loaded, on top of how it is carried. */
-const LOADED: Stand = { at: [-0.8, -0.8, -0.4], turn: [0.3, 0.35, -0.45] };
 /** The left hand goes to and fro between these while it loads, in voxels of the weapon from its grip. */
-const LOADING = { at: [-1.5, -5, -8], from: [-4, -24, 6], perSecond: 5.2 } as const satisfies Record<
+const LOADING = { at: [-1.5, -5, -8], from: [-4, -20, 6], perSecond: 5.2 } as const satisfies Record<
   "at" | "from" | "perSecond",
   Spot | number
 >;
-/** The left fist beside a blade, and both hands of whoever holds nothing, in voxels from between the shoulders. */
-const FREE_HAND: Spot = [-3.6, -4.4, -6];
+/** The left fist beside a blade, in voxels from between the shoulders. */
+const FREE_HAND: Spot = [-3.6, -3.4, -5.4];
+/** Elbows point down and out, the left one less so as it is under the weapon. */
+const ELBOWS = { left: new Vector3(-0.5, -1, 0.15), right: new Vector3(0.85, -1, 0.3) } as const;
 
-/** From the shoulder to the middle of the fist, in voxels, and how much of that an arm can be stretched or bent. */
-const ARM = { length: 8, least: 0.8, most: 1.18 } as const;
-const DOWN = new Vector3(0, -1, 0);
+/** How far somebody leans ahead, in radians: when they crouch, run, sprint, land, and get up from being hit. */
+const LEAN = { crouch: 0.5, run: 0.12, sprint: 0.16, landing: 0.3, flinch: 0.22, recoil: -0.07, down: -0.3 } as const;
+const BREATHS_PER_SECOND = 0.28;
 
-/** Whoever is down sits on the ground with the legs out, leaning back. */
-const SITTING = { lean: -0.3, height: 1.6 } as const;
+const ACROSS = new Vector3(1, 0, 0);
+const AHEAD = new Vector3(0, 0, 1);
 
 /** The joints of one soldier. Posed for each soldier in turn, so one rig is enough for all. */
 export class SoldierRig {
   readonly #root = new Object3D();
-  readonly #hips = joint(this.#root);
-  readonly #torso = joint(this.#hips);
+  readonly #body = joint(this.#root);
+  readonly #legs = new Legs(this.#body);
+  readonly #torso = joint(this.#body);
   readonly #head = joint(this.#torso, 0, TORSO_LENGTH);
-  readonly #shoulders = joint(this.#torso, 0, SHOULDER.up);
   readonly #harness = joint(this.#torso, 0, SHOULDER.up);
-  readonly #weapon = joint(this.#shoulders);
-  readonly #leftArm = joint(this.#shoulders, LEFT * SHOULDER.across);
-  readonly #rightArm = joint(this.#shoulders, RIGHT * SHOULDER.across);
-  readonly #legs = [LEFT, RIGHT].map((side) => {
-    const hip = joint(this.#hips, side * HIP_ACROSS);
-    return { side, hip, knee: joint(hip, 0, -THIGH_LENGTH) };
-  });
+  /** Between the shoulders, but turned to where the soldier looks and not as the torso is. */
+  readonly #aim = joint(this.#body);
+  readonly #weapon = joint(this.#aim);
+  readonly #leftArm = new Limb(this.#body, [UPPER_ARM_LENGTH, FOREARM_LENGTH]);
+  readonly #rightArm = new Limb(this.#body, [UPPER_ARM_LENGTH, FOREARM_LENGTH]);
 
   constructor() {
     this.#root.rotation.order = "YXZ";
     this.#root.scale.setScalar(SOLDIER_VOXEL_METRES);
+    // Twisted about the spine first, and leaning then.
+    this.#torso.rotation.order = "XZY";
     this.#weapon.scale.setScalar(WEAPON_VOXEL_METRES / SOLDIER_VOXEL_METRES);
     this.#weapon.rotation.order = "YXZ";
   }
 
   /** Places every part of a soldier who stands like this, with nothing in their hands for a null `weapon`. */
-  pose(
-    { feet, yaw, pitch, isCrouched, isDown, isAiming, isAlive, isParachuting }: PlayerPose,
-    weapon: HandWeapon | null,
-    motion: Motion,
-    place: Placing,
-  ): void {
-    this.#root.position.set(...feet);
-    this.#root.rotation.set((motion.fall * Math.PI) / 2, yaw, 0);
-    const upright = isCrouched ? 0.45 : 0.12 * motion.effort;
-    const lean = isDown ? SITTING.lean : upright;
-    this.#torso.rotation.x = -lean;
-    this.#head.rotation.x = pitch * 0.8 + lean;
-    // Carried lower while not aiming, and lowest when running. The dead have it lying on them.
-    const lowered = (isAiming ? 0 : 0.2 + 0.3 * motion.effort) + motion.fall * 1.2;
-    this.#shoulders.rotation.x = pitch * (1 - motion.fall) + lean - lowered;
-    // Across the chest in a sprint.
-    this.#shoulders.rotation.y = isAiming ? 0 : motion.sprint * 0.6;
+  pose(pose: PlayerPose, weapon: HandWeapon | null, motion: Motion, place: Placing): void {
+    this.#lay(pose, motion);
+    this.#body.position.y = this.#legs.pose(motion, pose.isDown);
+    this.#poseTorso(pose, weapon, motion);
+    this.#poseHead(pose, motion);
     this.#poseArms(weapon, motion);
-    this.#poseLegs(motion, restOf(isDown, isCrouched));
     this.#root.updateMatrixWorld();
-    place.part("torso", this.#torso.matrixWorld);
-    place.part("head", this.#head.matrixWorld);
-    if (weapon !== null) {
-      place.weapon(weapon, this.#weapon.matrixWorld);
-    }
-    if (isParachuting && isAlive) {
-      place.part("parachute", this.#harness.matrixWorld);
-    }
-    for (const { matrixWorld } of [this.#leftArm, this.#rightArm]) {
-      place.part("arm", matrixWorld);
-    }
-    for (const { hip, knee } of this.#legs) {
-      place.part("thigh", hip.matrixWorld);
-      place.part("shin", knee.matrixWorld);
-    }
+    this.#place(place, weapon, pose.isParachuting && pose.isAlive);
+  }
+
+  /** Puts the soldier on their feet, or on the ground once they have died. */
+  #lay({ feet: [x, y, z], yaw }: PlayerPose, { fall, luck }: Motion): void {
+    const { back, left, thick, turned } = fallOf(luck);
+    const tipped = tippedAt(fall);
+    this.#root.position.set(x, y + tipped * thick * SOLDIER_VOXEL_METRES, z);
+    this.#root.rotation.set(back * tipped, yaw + turned * tipped, left * tipped);
+  }
+
+  #poseTorso({ isDown }: PlayerPose, weapon: HandWeapon | null, motion: Motion): void {
+    const { stride, effort, sprint, ahead, aside, crouch, landing, flinch, recoil, heading, fall } = motion;
+    const upright = 1 - fall;
+    const running = effort * (LEAN.run + sprint * LEAN.sprint) * ahead;
+    const bent = crouch * LEAN.crouch + landing * LEAN.landing + flinch * LEAN.flinch + recoil * LEAN.recoil;
+    const lean = (isDown ? LEAN.down : 0) + (running + bent) * upright;
+    const twist = twistOf(weapon) * (1 - sprint * 0.6) * upright;
+    // The shoulders turn against the hips with every step.
+    const swing = Math.sin(stride) * effort * upright;
+    this.#torso.rotation.set(-lean, twist + heading * 0.25 * effort - swing * 0.17, -aside * effort * 0.09);
+    this.#legs.hips.rotation.set(0, heading + twist * 0.4 * (1 - effort) + swing * 0.12, 0);
+    this.#torso.updateMatrix();
+  }
+
+  /** The head looks where the soldier does, whatever the torso does. */
+  #poseHead({ pitch }: PlayerPose, { ready, flinch, fall, luck }: Motion): void {
+    const looking = new Quaternion().setFromAxisAngle(ACROSS, pitch * 0.85 - flinch * 0.3);
+    // The cheek comes down on the stock.
+    looking.multiply(new Quaternion().setFromAxisAngle(AHEAD, -0.13 * ready));
+    looking.premultiply(this.#torso.quaternion.clone().invert());
+    const limp = new Quaternion().setFromAxisAngle(ACROSS, fallOf(luck).head);
+    this.#head.quaternion.copy(looking.slerp(limp, fall));
+    this.#aim.rotation.set(pitch * (1 - fall), 0, 0);
   }
 
   /** Puts the weapon where its bearer has it now, and lets both arms reach for it. */
   #poseArms(weapon: HandWeapon | null, motion: Motion): void {
-    const carriage = weapon === null ? Carriage.long : carriageOf(weapon);
-    this.#weapon.position.set(...spotAt(swing(carriage, "at"), motion.blow));
-    this.#weapon.position.addScaledVector(new Vector3(...LOADED.at), motion.load);
-    const turn = new Vector3(...spotAt(swing(carriage, "turn"), motion.blow));
-    turn.addScaledVector(new Vector3(...LOADED.turn), motion.load);
-    this.#weapon.rotation.set(turn.x, turn.y, turn.z);
+    const { age, effort, stride, recoil, fall, blow, load, loading, luck } = motion;
+    const lying = fallOf(luck);
+    this.#aim.position.set(0, SHOULDER.up, 0).applyMatrix4(this.#torso.matrix);
+    const stand = blended(standOf(weapon, motion), lying.weapon, fall);
+    const breath = Math.sin(age * BREATHS_PER_SECOND * Math.PI * 2) * 0.14 * (1 - effort);
+    const [sway, bounce] = [Math.sin(stride) * effort, Math.cos(stride) ** 2 * effort];
+    this.#weapon.position.set(...stand.at);
+    this.#weapon.position.x += sway * 0.35;
+    this.#weapon.position.y += (breath - bounce * 0.5) * (1 - fall);
+    this.#weapon.position.z += recoil * 1.2;
+    this.#weapon.rotation.set(stand.turn[0] + recoil * 0.09, stand.turn[1] - sway * 0.05, stand.turn[2]);
     this.#weapon.updateMatrix();
+    this.#aim.updateMatrix();
+    const held = this.#aim.matrix.clone().multiply(this.#weapon.matrix);
     const grips = gripsOf(weapon ?? Weapon.garand);
-    reach(this.#rightArm, new Vector3(...grips.right).applyMatrix4(this.#weapon.matrix));
+    const right = new Vector3(...grips.right).applyMatrix4(held);
+    const left = new Vector3();
     if (grips.left === null) {
-      reach(this.#leftArm, new Vector3(...FREE_HAND));
-      return;
+      left.set(...FREE_HAND).applyMatrix4(this.#aim.matrix);
+    } else {
+      const busy = 0.5 - 0.5 * Math.cos(loading * LOADING.perSecond);
+      const fetching = new Vector3(...LOADING.at).lerp(new Vector3(...LOADING.from), busy);
+      left
+        .set(...grips.left)
+        .lerp(fetching, blow < 1 ? 0 : load)
+        .applyMatrix4(held);
     }
-    const busy = 0.5 - 0.5 * Math.cos(motion.loading * LOADING.perSecond);
-    const loading = new Vector3(...LOADING.at).lerp(new Vector3(...LOADING.from), busy);
-    const left = new Vector3(...grips.left).lerp(loading, motion.load);
-    reach(this.#leftArm, left.applyMatrix4(this.#weapon.matrix));
+    right.lerp(new Vector3(...lying.rightHand).applyMatrix4(this.#torso.matrix), fall);
+    left.lerp(new Vector3(...lying.leftHand).applyMatrix4(this.#torso.matrix), fall);
+    this.#rightArm.reach(this.#shoulder(RIGHT), right, ELBOWS.right);
+    this.#leftArm.reach(this.#shoulder(LEFT), left, ELBOWS.left);
   }
 
-  #poseLegs({ stride, effort }: Motion, rest: { thigh: number; knee: number }): void {
-    let height: number = SITTING.height;
-    for (const { side, hip, knee } of this.#legs) {
-      const thigh = rest.thigh + side * Math.sin(stride) * 0.65 * effort;
-      const bend = rest.knee + Math.max(0, side * Math.cos(stride)) * 0.9 * effort;
-      hip.rotation.x = thigh;
-      knee.rotation.x = -bend;
-      height = Math.max(height, THIGH_LENGTH * Math.cos(thigh) + SHIN_LENGTH * Math.cos(thigh - bend));
+  #shoulder(side: typeof LEFT | typeof RIGHT): Vector3 {
+    return new Vector3(side * SHOULDER.across, SHOULDER.up, 0).applyMatrix4(this.#torso.matrix);
+  }
+
+  #place(place: Placing, weapon: HandWeapon | null, hasParachute: boolean): void {
+    place.part("torso", this.#torso.matrixWorld);
+    place.part("head", this.#head.matrixWorld);
+    place.part("hips", this.#legs.hips.matrixWorld);
+    if (weapon !== null) {
+      place.weapon(weapon, this.#weapon.matrixWorld);
     }
-    // The leg that reaches lowest stands on the ground.
-    this.#hips.position.y = height;
+    if (hasParachute) {
+      place.part("parachute", this.#harness.matrixWorld);
+    }
+    for (const { upper, lower } of [this.#leftArm, this.#rightArm]) {
+      place.part("upperArm", upper.matrixWorld);
+      place.part("forearm", lower.matrixWorld);
+    }
+    for (const { hip, knee, ankle } of this.#legs.joints) {
+      place.part("thigh", hip.matrixWorld);
+      place.part("shin", knee.matrixWorld);
+      place.part("foot", ankle.matrixWorld);
+    }
   }
 }
 
-/** The way of a weapon in a blow. A butt is seen to land at once, as its bearer has swung it already. */
-function swing(carriage: Carriage, kind: keyof Stand): Track {
-  const [rest, struck] = [CARRIED[carriage][kind], STRUCK[carriage][kind]];
-  return [
-    [0, rest],
-    carriage === Carriage.blade ? [0.12, RAISED[kind]] : [0.02, rest],
-    [0.26, struck],
-    [0.44, struck],
-    [1, rest],
-  ];
-}
-
-/** Points an arm from its shoulder at a place between the shoulders and beyond, in voxels. */
-function reach(arm: Object3D, place: Vector3): void {
-  const along = place.sub(arm.position);
-  const distance = along.length();
-  arm.quaternion.setFromUnitVectors(DOWN, along.divideScalar(distance));
-  arm.scale.y = MathUtils.clamp(distance / ARM.length, ARM.least, ARM.most);
-}
-
-function restOf(isDown: boolean, isCrouched: boolean): { thigh: number; knee: number } {
-  if (isDown) {
-    return { thigh: 1.45, knee: 0.25 };
-  }
-  return isCrouched ? { thigh: 1.4, knee: 2.2 } : { thigh: 0, knee: 0 };
-}
-
-function joint(parent: Object3D, x = 0, y = 0, z = 0): Object3D {
-  const object = new Object3D();
-  object.position.set(x, y, z);
-  parent.add(object);
-  return object;
+function blended(from: Stand, to: Stand, share: number): Stand {
+  return { at: between(from.at, to.at, share), turn: between(from.turn, to.turn, share) };
 }

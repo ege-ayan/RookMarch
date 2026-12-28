@@ -2,20 +2,11 @@ import type { Solid } from "../solid/box-model.ts";
 import { PAPER_WHITE, redSideStar, sideCross, sideStar } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
-import { PANZER_4_HULL, PATCHES } from "./panzer-4.ts";
-import { SHERMAN_HULL } from "./sherman.ts";
-import {
-  antenna,
-  GLASS,
-  GREEN,
-  MACHINE_GUN,
-  OLIVE,
-  runningGear,
-  SAND,
-  STEEL,
-  type TankModel,
-  WOOD,
-} from "./tank-parts.ts";
+import { GREEN, OLIVE, SAND, STEEL } from "./paints.ts";
+import { PANZER_4_GEAR, PANZER_4_HULL, PATCHES } from "./panzer-4.ts";
+import type { Gear } from "./running-gear.ts";
+import { SHERMAN_GEAR, SHERMAN_HULL } from "./sherman.ts";
+import { antenna, GLASS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** What can be seen of the inside from above. */
 const INSIDE = "#23241f";
@@ -32,6 +23,7 @@ function lightBarrel(x: number, y: number, muzzle: number, cradle: string): Soli
 
 /** The Skink: a turret of leaning plates on the hull of a Sherman, with four barrels side by side. */
 export const SKINK: TankModel = {
+  gear: SHERMAN_GEAR,
   hull: SHERMAN_HULL,
   turret: [
     tiers(
@@ -77,6 +69,7 @@ export const SKINK: TankModel = {
 
 /** The whirlwind: nine plates without a roof, widest at half their height, around barrels in two rows. */
 export const WIRBELWIND: TankModel = {
+  gear: PANZER_4_GEAR,
   hull: PANZER_4_HULL,
   turret: [
     tiers(
@@ -140,20 +133,22 @@ export const WIRBELWIND: TankModel = {
   machineGun: MACHINE_GUN,
 };
 
+const ZSU_37_GEAR: Gear = {
+  x: [9, 13],
+  z: [-26, 27],
+  top: 8.4,
+  cut: 3.8,
+  wheels: [-17.6, -10.6, -3.6, 3.4, 10.4, 17.4],
+  radius: 2.4,
+  rollers: [-9, 0, 9],
+  drivesAhead: true,
+  paint: GREEN,
+};
+
 /** The ZSU-37: a small, light tank with a tall open box at its back, and one thin barrel. */
 export const ZSU_37: TankModel = {
+  gear: ZSU_37_GEAR,
   hull: [
-    ...runningGear({
-      x: [9, 13],
-      z: [-26, 27],
-      top: 8.4,
-      cut: 3.8,
-      wheels: [-17.6, -10.6, -3.6, 3.4, 10.4, 17.4],
-      radius: 2.4,
-      rollers: [-9, 0, 9],
-      drivesAhead: true,
-      paint: GREEN,
-    }),
     tiers(
       [
         { y: 3, half: 9, z: [-20, 25] },

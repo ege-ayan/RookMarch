@@ -112,7 +112,7 @@ export function tankHand(haze: Haze): StageHand<TankType> {
       const crew = { team: make, driverId: null, gunnerId: null, isFused: false };
       const turretYaw = Math.sin(age * 0.5) * 0.5;
       const pose = { ...parked, ...crew, id: 0, turretYaw, health: tankTraits(type).health };
-      view.show([{ pose, gunner: null }], seconds);
+      view.show([{ pose, gunner: null }], HERE, seconds);
       return { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
     },
     dispose: () => {

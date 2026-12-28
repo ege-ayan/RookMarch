@@ -1,36 +1,29 @@
 import { PAPER_WHITE, redSideStar, sideNumber } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
-import {
-  antenna,
-  fuelDrum,
-  GLASS,
-  GREEN,
-  MACHINE_GUN,
-  muzzleBrake,
-  runningGear,
-  STEEL,
-  type TankModel,
-  WOOD,
-} from "./tank-parts.ts";
+import { GREEN, STEEL } from "./paints.ts";
+import type { Gear } from "./running-gear.ts";
+import { antenna, fuelDrum, GLASS, MACHINE_GUN, muzzleBrake, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** Of the widest part of its turret: how much further in the sides are for every voxel up. */
 const LEAN = -0.32;
 
+const IS_2_GEAR: Gear = {
+  x: [9.4, 15],
+  z: [-29, 30],
+  top: 9,
+  cut: 4.2,
+  wheels: [-20, -12, -4, 4, 12, 20],
+  radius: 2.7,
+  rollers: [-13, 0, 13],
+  drivesAhead: false,
+  paint: GREEN,
+};
+
 /** The IS-2: a pointed bow, a turret like an egg far ahead, and a gun with a brake as large as a bucket. */
 export const IS_2: TankModel = {
+  gear: IS_2_GEAR,
   hull: [
-    ...runningGear({
-      x: [9.4, 15],
-      z: [-29, 30],
-      top: 9,
-      cut: 4.2,
-      wheels: [-20, -12, -4, 4, 12, 20],
-      radius: 2.7,
-      rollers: [-13, 0, 13],
-      drivesAhead: false,
-      paint: GREEN,
-    }),
     // The bow is cast in one piece, and narrower than the rest.
     tiers(
       [

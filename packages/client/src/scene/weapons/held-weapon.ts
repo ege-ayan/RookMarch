@@ -17,9 +17,10 @@ import { thrownModel } from "./thrown-models.ts";
 import { NOWHERE, type Spot, shifted, spotAt, type Track } from "./track.ts";
 import { Carriage, carriageOf, WEAPON_VOXEL_METRES } from "./weapon-models.ts";
 import { WeaponRack } from "./weapon-rack.ts";
+import { type Footwork, WeaponSway } from "./weapon-sway.ts";
 
 /** What the player does with the weapon in their hands. */
-export type Handling = {
+export type Handling = Footwork & {
   team: Team;
   weapon: HandWeapon;
   /** What they throw, null for whoever has nothing to throw. */
@@ -32,8 +33,6 @@ export type Handling = {
   blowTicks: number;
   /** Ticks until the next shot, or the next blow with a blade. */
   waitTicks: number;
-  /** Metres per second along the ground, 0 in the air. */
-  speed: number;
   isSprinting: boolean;
 };
 
@@ -48,6 +47,8 @@ const IDLE: Handling = {
   blowTicks: 0,
   waitTicks: 0,
   speed: 0,
+  aside: 0,
+  climb: 0,
   isSprinting: false,
 };
 
@@ -64,7 +65,6 @@ const SPRINT_LEFT_PER_SECOND = 1e-5;
 const KICK_LEFT_PER_SECOND = 1e-5;
 /** So quickly that nothing lags behind, but slowly enough that nothing jumps when a movement breaks off. */
 const POSE_LEFT_PER_SECOND = 1e-19;
-const STEPS_PER_METRE = 2.6;
 /** The telescope is at the eye once so much of the way to it is done. */
 const IN_SCOPE_AIM = 0.93;
 /** The free hand swings against the blade by this share of its way. */
@@ -95,11 +95,12 @@ export class HeldWeapon {
   #hasScope = false;
   #aim = 0;
   #sprint = 0;
+  /** How far the last shot has thrown the slide back, from 1 to 0. */
   #kick = 0;
-  #stride = 0;
+  readonly #sway = new WeaponSway();
 
   constructor(haze: Haze) {
-    this.#material = solidMaterial(haze);
+    this.#material = solidMaterial(haze, true);
     this.#rack = new WeaponRack(this.#material);
     this.#arms = { left: new Arm(LEFT, this.#material), right: new Arm(RIGHT, this.#material) };
     const group = new Group();
@@ -129,11 +130,15 @@ export class HeldWeapon {
     return this.#hasScope;
   }
 
-  fire(): void {
+  /** `strength` is 1 for a rifle. */
+  fire(strength: number): void {
     this.#kick = 1;
+    this.#sway.fire(strength, this.#aim);
   }
 
-  follow(eyes: Object3D): void {
+  /** `seconds` is how long ago the eyes were somewhere else. */
+  follow(eyes: Object3D, seconds: number): void {
+    this.#sway.follow(eyes, seconds);
     this.group.position.copy(eyes.position);
     this.group.quaternion.copy(eyes.quaternion);
   }
@@ -158,7 +163,7 @@ export class HeldWeapon {
 
   /** Lets everything move on that takes a while. */
   #advance(handling: Handling, seconds: number): void {
-    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, speed, isSprinting } = handling;
+    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, isSprinting } = handling;
     this.#hasScope = ARSENAL[weapon].hasScope;
     const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0 && blowTicks === 0;
     const wantedAim = isAiming && isFree ? 1 : 0;
@@ -166,7 +171,7 @@ export class HeldWeapon {
     const wantedSprint = isSprinting && isFree ? 1 : 0;
     this.#sprint = wantedSprint + (this.#sprint - wantedSprint) * SPRINT_LEFT_PER_SECOND ** seconds;
     this.#kick *= KICK_LEFT_PER_SECOND ** seconds;
-    this.#stride += speed * seconds * STEPS_PER_METRE;
+    this.#sway.advance(handling, { aim: this.#aim, sprint: this.#sprint }, seconds);
   }
 
   /** What the hands are doing now, null when they only hold the weapon. */
@@ -250,10 +255,9 @@ export class HeldWeapon {
     }
   }
 
-  #placeWeapon({ weapon, drawTicks, throwTicks, speed }: Handling): void {
+  #placeWeapon({ weapon, drawTicks, throwTicks }: Handling): void {
     const { isBlade } = ARSENAL[weapon];
-    const sway = Math.min(1, speed / 6) * (1 - this.#aim * 0.9) * (1 + this.#sprint * 1.6);
-    const [side, bounce] = [Math.sin(this.#stride) * sway, Math.abs(Math.cos(this.#stride)) * sway];
+    const { shift, turn, side, bounce } = this.#sway;
     // A weapon that is just being taken up comes from below. In one hand it sinks a little.
     const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0);
     const { hip, aimed } = holdOf(weapon);
@@ -263,20 +267,20 @@ export class HeldWeapon {
     const free = 1 - this.#aim * 0.6;
     const { group } = this.#rack;
     group.position.set(
-      between("x") + side * 0.012 + this.#shift.x * free,
-      between("y") - bounce * 0.012 - dip * 0.12 + this.#shift.y * free,
-      between("z") + this.#kick * 0.05 + this.#shift.z * free,
+      between("x") + shift.x + this.#shift.x * free,
+      between("y") + shift.y - dip * 0.12 + this.#shift.y * free,
+      between("z") + shift.z + this.#shift.z * free,
     );
     // A blade is carried upright, whoever runs with it.
     const lowering = isBlade ? this.#sprint * 0.35 : this.#sprint;
     group.rotation.set(
-      this.#kick * 0.05 * (1.3 - this.#aim) +
+      turn.x +
         dip * 0.5 +
         lowering * (SPRINTING.pitch - bounce * 0.03) +
         (isBlade ? BLADE_PITCH : 0) +
         this.#turn.x * free,
-      dip * 0.35 + lowering * (SPRINTING.yaw + side * 0.04) + this.#turn.y * free,
-      dip * 0.4 + lowering * (SPRINTING.roll + side * 0.03) + this.#turn.z * free,
+      turn.y + dip * 0.35 + lowering * (SPRINTING.yaw + side * 0.04) + this.#turn.y * free,
+      turn.z + dip * 0.4 + lowering * (SPRINTING.roll + side * 0.03) + this.#turn.z * free,
     );
   }
 }

@@ -51,6 +51,14 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
         </select>
       </label>
       <Check
+        isOn={settings.hasShadows}
+        onChange={(hasShadows) => {
+          onChange({ ...settings, hasShadows });
+        }}
+      >
+        Shadows
+      </Check>
+      <Check
         isOn={settings.respawnsAutomatically}
         onChange={(respawnsAutomatically) => {
           onChange({ ...settings, respawnsAutomatically });

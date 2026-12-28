@@ -1,6 +1,7 @@
 import { type Color, ShaderMaterial } from "three";
 
 import { FINISH_GLSL, finishUniforms, type Haze } from "../finish.ts";
+import { DAYLIGHT_GLSL } from "../sun/sunlight.ts";
 
 /** Added to the red of an instance's colour, this tells the shader that it shines by itself. */
 const SHINING = 16;
@@ -13,15 +14,12 @@ export function shining(color: Color): Color {
 
 const VERTEX_SHADER = /* glsl */ `
   out vec3 vColor;
-  out float vLight;
+  out vec2 vLight;
+  out vec3 vPlace;
   out vec3 vSeen;
   flat out float vShines;
 
-  // The sunlight that blocks get, for a surface facing any way.
-  float sunlight(vec3 facing) {
-    vec3 sun = mix(vec3(0.62, 0.42, 0.54), vec3(0.86, 1.0, 0.76), step(0.0, facing));
-    return dot(facing * facing, sun);
-  }
+  ${DAYLIGHT_GLSL}
 
   void main() {
     vColor = color;
@@ -35,8 +33,12 @@ const VERTEX_SHADER = /* glsl */ `
     #else
       mat4 placed = mat4(1.0);
     #endif
-    vLight = mix(sunlight(normalize(mat3(modelMatrix) * mat3(placed) * normal)), 1.0, vShines);
-    vec4 seen = modelViewMatrix * placed * vec4(position, 1.0);
+    vec4 place = modelMatrix * placed * vec4(position, 1.0);
+    vec3 facing = normalize(mat3(modelMatrix) * mat3(placed) * normal);
+    vLight = daylight(facing);
+    // A little off the surface, which must not shade itself.
+    vPlace = place.xyz + facing * 0.03;
+    vec4 seen = viewMatrix * place;
     vSeen = seen.xyz;
     gl_Position = projectionMatrix * seen;
   }
@@ -44,23 +46,24 @@ const VERTEX_SHADER = /* glsl */ `
 
 const FRAGMENT_SHADER = /* glsl */ `
   in vec3 vColor;
-  in float vLight;
+  in vec2 vLight;
+  in vec3 vPlace;
   in vec3 vSeen;
   flat in float vShines;
 
   ${FINISH_GLSL}
 
   void main() {
-    gl_FragColor = finished(vColor * vLight, vSeen, vShines);
+    gl_FragColor = finished(vColor * mix(lightAt(vPlace, vLight), vec3(1.0), vShines), vSeen, vShines);
   }
 `;
 
-/** Draws box models, or instances of them, in the light and haze that blocks have. */
-export function solidMaterial(haze: Haze): ShaderMaterial {
+/** Draws box models, or instances of them, in the light and haze that blocks have. What is held in front of the eyes is `isInHand`. */
+export function solidMaterial(haze: Haze, isInHand = false): ShaderMaterial {
   return new ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
-    uniforms: finishUniforms(haze),
+    uniforms: { ...finishUniforms(haze), ...(isInHand ? haze.sun.uniformsInHand : {}) },
     vertexColors: true,
   });
 }

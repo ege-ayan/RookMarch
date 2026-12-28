@@ -1,34 +1,28 @@
 import { PAPER_WHITE, redSideStar, sideNumber } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
-import {
-  antenna,
-  fuelDrum,
-  GLASS,
-  GREEN,
-  MACHINE_GUN,
-  runningGear,
-  STEEL,
-  type TankModel,
-  WOOD,
-} from "./tank-parts.ts";
+import { GREEN, STEEL } from "./paints.ts";
+import type { Gear } from "./running-gear.ts";
+import { antenna, fuelDrum, GLASS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** How much further in the sides of its turret are for every voxel up. */
 const LEAN = -0.44;
 
+const T_34_GEAR: Gear = {
+  x: [8.8, 13.8],
+  z: [-28, 29],
+  top: 9.6,
+  cut: 4.4,
+  wheels: [-18.4, -9.6, -0.8, 8.2, 17.4],
+  radius: 4.1,
+  drivesAhead: false,
+  paint: GREEN,
+};
+
 /** The T-34-85: every plate leans, five large wheels, and a turret far ahead. */
 export const T_34: TankModel = {
+  gear: T_34_GEAR,
   hull: [
-    ...runningGear({
-      x: [8.8, 13.8],
-      z: [-28, 29],
-      top: 9.6,
-      cut: 4.4,
-      wheels: [-18.4, -9.6, -0.8, 8.2, 17.4],
-      radius: 4.1,
-      drivesAhead: false,
-      paint: GREEN,
-    }),
     tiers(
       [
         { y: 3.4, half: 8.8, z: [-23, 25] },

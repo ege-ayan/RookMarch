@@ -50,6 +50,7 @@ import { type NetworkConditions, networkConditions } from "../network/simulated-
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
+import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { PictureArea } from "../scene/tanks/strike-view.ts";
 import { Countdown } from "../scene/weapons/countdown.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
@@ -64,15 +65,18 @@ import {
   friendsNames,
   marksOnEnemies,
   shownGuns,
+  shownSelf,
   shownSoldiers,
   shownTanks,
   storeSigns,
   type Tagged,
+  type Viewer,
 } from "./cast.ts";
 import { Crosshair } from "./crosshair.ts";
 import { Deployment } from "./deployment.ts";
 import { along, type Look } from "./follow-view.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
+import { HeadMotion } from "./head-motion.ts";
 import { KICKS } from "./kicks.ts";
 import { LastVehicle } from "./last-vehicle.ts";
 import { LoadingBar } from "./loading-bar.ts";
@@ -190,6 +194,7 @@ export class Game {
   readonly #map: BattleMap;
   readonly #deployment = new Deployment();
   readonly #aftermath = new Aftermath();
+  readonly #head = new HeadMotion();
   /** What everyone is known for, by their ids. */
   readonly #titles = new Map<number, Title>();
   /** The player has the whole map before them. */
@@ -212,8 +217,10 @@ export class Game {
     this.#effectsVolume = settings.effectsVolume;
     this.#music = new Music(settings.musicVolume);
     this.#conditions = networkConditions(location.search);
-    this.#view = new WorldView(canvas, this.#battlefield.stage, settings.renderHeight);
-    this.#spectacle = new Spectacle(this.#world, this.#view);
+    this.#view = new WorldView(canvas, this.#battlefield.stage, settings);
+    this.#spectacle = new Spectacle(this.#world, this.#view, (chunks) => {
+      this.#spoil(chunks);
+    });
     this.#nameTags = new NameTags(surface.nameTags);
     this.#crosshair = new Crosshair(surface.crosshair);
     this.#gunMark = new Mark(surface.gunMark);
@@ -238,11 +245,11 @@ export class Game {
   }
 
   apply(settings: Settings): void {
-    const { renderHeight, sensitivity, effectsVolume, musicVolume, kit, respawnsAutomatically } = settings;
+    const { sensitivity, effectsVolume, musicVolume, kit, respawnsAutomatically } = settings;
     this.#effectsVolume = effectsVolume;
     this.#sounds?.setVolume(effectsVolume);
     this.#music.setVolume(musicVolume);
-    this.#view.setRenderHeight(renderHeight);
+    this.#view.setQuality(settings);
     this.#controls.sensitivity = sensitivity;
     if (kit !== this.#kit) {
       this.#kit = kit;
@@ -321,7 +328,7 @@ export class Game {
         this.#spectacle.crush(breach, this.#hearing());
       },
       restored: (blocks) => {
-        this.#view.spoil(chunksShowing(blocks));
+        this.#spoil(chunksShowing(blocks));
       },
       struck: (news) => {
         this.#tellStrike(news);
@@ -333,7 +340,7 @@ export class Game {
         this.#spectacle.build(blocks, this.#hearing());
       },
       chunksReplaced: (chunks) => {
-        this.#view.spoil(chunksAround(chunks));
+        this.#spoil(chunksAround(chunks));
       },
     });
   }
@@ -360,6 +367,12 @@ export class Game {
   /** Lets the player come in who has seen enough of the map. */
   respawn(): void {
     this.#match?.respawn();
+  }
+
+  /** Shows these chunks as they are now. */
+  #spoil(chunks: ReadonlySet<number>): void {
+    this.#view.spoil(chunks);
+    this.#map.spoil(chunks);
   }
 
   /** Leaves nothing of a match on the screen. */
@@ -417,6 +430,7 @@ export class Game {
     const cost = this.#view.draw({
       viewpoint: this.#spectacle.tremor.shaken(viewpoint),
       soldiers,
+      self: this.#ownShadow(viewer),
       tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
       planes: this.#shown.planes,
       guns: shownGuns(this.#shown, viewer),
@@ -466,6 +480,9 @@ export class Game {
     const actor = this.#match?.player?.actor;
     if (!wasReloading && this.#isReloading() && actor !== undefined) {
       this.#hearReload(actor);
+    }
+    if (actor !== undefined) {
+      this.#head.advance(actor.soldier, { yaw: this.#controls.yaw, isAiming: this.#controls.read().aim }, seconds);
     }
     const reloadTicks = actor?.soldier.isAlive === true ? weaponOf(actor).state.reloadTicks : 0;
     this.#loaded = this.#loading.advance(reloadTicks, seconds);
@@ -568,6 +585,11 @@ export class Game {
     return player?.soldier.isAlive === true && player.actor.ride === null ? player : null;
   }
 
+  #ownShadow(viewer: Viewer): ShownSoldier | null {
+    const player = this.#walkingPlayer();
+    return player === null ? null : shownSelf(player.soldier, player.eyes(), viewer, this.#controls.read().aim);
+  }
+
   #handling(): Handling | null {
     const player = this.#walkingPlayer();
     if (player === null) {
@@ -588,6 +610,8 @@ export class Game {
       throwTicks: arms.throwTicks,
       blowTicks: arms.blowTicks,
       speed: body.isGrounded ? speed : 0,
+      aside: body.velocity[0] * Math.cos(this.#look.yaw) - body.velocity[2] * Math.sin(this.#look.yaw),
+      climb: body.isGrounded ? 0 : body.velocity[1],
       isSprinting: arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND,
     };
   }
@@ -601,7 +625,7 @@ export class Game {
     if (isOwn && weapon !== undefined && soldier !== undefined) {
       const { loose, steady, aside } = KICKS[weapon];
       if (loose > 0) {
-        this.#view.fireWeapon();
+        this.#view.fireWeapon(Math.min(1.5, loose / KICKS[Weapon.garand].loose));
       }
       const up = isSteady(weapon, soldier.body, input) ? steady : loose;
       this.#controls.kick(up, (Math.random() - 0.5) * 2 * aside);
@@ -1010,7 +1034,10 @@ export class Game {
       const seated = ride === null ? null : seatViewpoint(this.#world, ride, this.#shown, view);
       const watching = soldier.isAlive ? null : this.#lastVehicle.viewpoint(this.#world, this.#look);
       return (
-        this.#aftermath.viewpoint(this.#world, now) ?? seated ?? watching ?? { eyes: player.eyes(), ...this.#look }
+        this.#aftermath.viewpoint(this.#world, now) ??
+        seated ??
+        watching ??
+        this.#head.moved({ eyes: player.eyes(), ...this.#look })
       );
     }
     const angle = (now / 1000 / FLIGHT.secondsAround) * Math.PI * 2;

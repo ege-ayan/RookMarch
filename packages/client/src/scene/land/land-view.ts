@@ -1,7 +1,8 @@
 import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
-import { Group } from "three";
+import { Group, type Vector3 } from "three";
 
 import { blockMaterial } from "../chunks/block-material.ts";
 import { ChunksView } from "../chunks/chunks-view.ts";
@@ -12,6 +13,7 @@ import { hideBeyond } from "../hide-beyond.ts";
 import { LaddersView } from "../ladders/ladders-view.ts";
 import { OutskirtsView } from "../outskirts/outskirts-view.ts";
 import { Snowfall } from "../sky/snowfall.ts";
+import { Sun } from "../sun/sun.ts";
 
 /** All of a map that does not move: its blocks and ladders, and the land around it. */
 export class LandView {
@@ -22,9 +24,11 @@ export class LandView {
   readonly #outskirts: OutskirtsView;
   /** Null where it does not snow. */
   readonly #snowfall: Snowfall | null;
+  #world: VoxelWorld;
   readonly #material: ReturnType<typeof blockMaterial>;
 
   constructor({ map, world }: Stage, haze: Haze, workers: MeshWorkers) {
+    this.#world = world;
     this.look = CLIMATE_LOOKS[map.climate];
     this.#material = blockMaterial(haze, this.look.repaint);
     this.#chunks = new ChunksView(world, this.#material, workers);
@@ -43,6 +47,7 @@ export class LandView {
 
   /** From now on shows this world, which must have the same blocks as the one before. */
   follow(world: VoxelWorld): void {
+    this.#world = world;
     this.#chunks.follow(world);
     this.#ladders.follow(world);
     this.#snowfall?.follow(world);
@@ -55,10 +60,30 @@ export class LandView {
     this.#ladders.spoil();
   }
 
+  isSolidAt({ x, y, z }: Vector3): boolean {
+    return this.#world.isSolidAt(
+      Math.floor(x / BLOCK_METRES),
+      Math.floor(y / BLOCK_METRES),
+      Math.floor(z / BLOCK_METRES),
+    );
+  }
+
   /** Call for every frame. */
   refresh(): void {
     this.#chunks.refresh();
     this.#ladders.refresh();
+  }
+
+  /** Shows all blocks to the sun if they have changed since it saw them last. */
+  exposeChange(): boolean {
+    const hasChanged = this.#chunks.takeChange();
+    if (hasChanged) {
+      Sun.castFromLand(this.#chunks.meshes);
+      for (const mesh of this.#chunks.meshes) {
+        mesh.visible = true;
+      }
+    }
+    return hasChanged;
   }
 
   /** Leaves out what the haze hides. */

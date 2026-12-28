@@ -1,0 +1,52 @@
+import type { Soldier } from "@rookmarch/shared/combat/soldier";
+
+import { Spring } from "../scene/spring.ts";
+import type { Viewpoint } from "../scene/world-view.ts";
+
+const STEPS_PER_METRE = 2.6;
+const FULL_SPEED = 6;
+const PACE_LEFT_PER_SECOND = 1e-4;
+/** How far steps move the eyes, in metres. Aimed, the head is held still. */
+const STEP = { up: 0.024, aside: 0.012, aimed: 0.2 } as const;
+/** Radians that the head leans for each metre per second to the side. */
+const LEAN = -0.0026;
+/** How hard a landing bends the knees, for each metre per second of the fall. */
+const LANDING = { push: 0.16, slowest: 2.5, fastest: 11 } as const;
+
+/** Moves the eyes with the steps and landings of the player. Where they look stays the same. */
+export class HeadMotion {
+  readonly #knees = new Spring(2.4, 0.6);
+  readonly #lean = new Spring(2, 0.8);
+  #stride = 0;
+  #pace = 0;
+  #climb = 0;
+  #still = 0;
+
+  /** `yaw` is where they look. */
+  advance({ body }: Soldier, { yaw, isAiming }: { yaw: number; isAiming: boolean }, seconds: number): void {
+    const [east, up, south] = body.velocity;
+    const speed = body.isGrounded ? Math.hypot(east, south) : 0;
+    this.#stride += speed * seconds * STEPS_PER_METRE;
+    const follow = (from: number, to: number): number => to + (from - to) * PACE_LEFT_PER_SECOND ** seconds;
+    this.#pace = follow(this.#pace, Math.min(1, speed / FULL_SPEED));
+    this.#still = follow(this.#still, isAiming ? 1 : 0);
+    if (body.isGrounded && this.#climb < -LANDING.slowest) {
+      this.#knees.push(Math.max(-LANDING.fastest, this.#climb) * LANDING.push);
+    }
+    this.#climb = body.isGrounded ? 0 : up;
+    this.#knees.advance(0, seconds);
+    this.#lean.advance(east * Math.cos(yaw) - south * Math.sin(yaw), seconds);
+  }
+
+  moved(viewpoint: Viewpoint): Viewpoint {
+    const [x, y, z] = viewpoint.eyes;
+    const swing = this.#pace * (1 - this.#still * (1 - STEP.aimed));
+    const aside = Math.sin(this.#stride) * STEP.aside * swing;
+    const up = -(Math.cos(this.#stride) ** 2) * STEP.up * swing + this.#knees.value;
+    return {
+      ...viewpoint,
+      eyes: [x + Math.cos(viewpoint.yaw) * aside, y + up, z - Math.sin(viewpoint.yaw) * aside],
+      roll: this.#lean.value * LEAN,
+    };
+  }
+}

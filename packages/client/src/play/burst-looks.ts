@@ -157,6 +157,17 @@ export function muzzleBurst(place: Position, towards: Position, scale: number): 
   };
 }
 
+/** The case of a cartridge, thrown out to the right of whoever has fired. */
+export function caseBurst(place: Position, towards: Position): Burst {
+  return { place, towards, color: "#c9a04a", count: 1, size: 0.034, speed: 3.2, seconds: 1.5 };
+}
+
+/** What hangs in the air in front of a muzzle after a shot. */
+export function muzzleSmoke(place: Position, [x, y, z]: Position): Burst {
+  const towards: Position = [x * 1.6, y * 1.6 + 0.3, z * 1.6];
+  return { place, towards, color: "#aaa598", count: 2, size: 0.13, speed: 1.1, seconds: 0.75, gravity: RISING / 3 };
+}
+
 /** One puff of what a rocket leaves behind. */
 export function trailPuff(place: Position): Burst {
   const smoke = { count: 2, size: 0.26, speed: 0.5, seconds: 0.9 };
