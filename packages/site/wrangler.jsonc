@@ -9,8 +9,7 @@
     "directory": "dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // The Worker only has a say about pages. Pictures, scripts and styles are answered without it.
-    "run_worker_first": ["/*", "!/assets/*", "!/cards/*"]
+    "run_worker_first": ["/*", "!/cards/*"]
   },
   "routes": [
     { "pattern": "rookmarch.party", "custom_domain": true },

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "mkdir -p ../client/dist && wrangler dev --port 8787",
-    "deploy": "pnpm --filter @rookmarch/client build && wrangler deploy",
+    "deploy": "node scripts/release.ts",
     "generate": "wrangler types --include-runtime=false",
     "typecheck": "wrangler types --include-runtime=false --check && tsc --build",
     "test": "mkdir -p ../client/dist && vitest run"
@@ -18,6 +18,7 @@
   "dependencies": {
     "@hono/zod-validator": "^0.9.2",
     "@rookmarch/shared": "workspace:*",
+    "@rookmarch/tools": "workspace:*",
     "hono": "^5.0.5",
     "zod": "^4.6.7"
   },

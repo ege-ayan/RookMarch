@@ -424,6 +424,7 @@ Measured on 28 December 2026 on the owner's Mac, in Sainte-Aurore with 24 soldie
 - **Match:** one Durable Object per room, with a European location hint. No framework: plain WebSockets and our own loop. The loop stops when the room is empty.
 - **Cost:** 10 hours of a full 24-player match at 60 input messages per second is about 2.6 million requests, roughly $0.25 on top of the $5 Workers plan. A VPS would cost a fixed €8 or so per month for the same use.
 - **Versions:** client and server carry the same protocol version. An outdated client is told to refresh the page.
+- **While a release spreads** over Cloudflare, for a minute or two, some places hand out the former page and some do not have the new files yet. So a release takes the files of the last three along (`packages/tools/src/hosting`, listed in `releases.json`), a missing file is answered with a 404 that nobody keeps, and a page that misses a part of the game says so and loads itself again (`packages/client/public/start.js`).
 - **Known drawback:** deploying a new version disconnects running matches, so we deploy when nobody is playing.
 - **Database:** none. Without accounts or progression there is nothing to store.
 

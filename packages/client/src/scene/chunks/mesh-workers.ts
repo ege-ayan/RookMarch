@@ -19,6 +19,12 @@ export class MeshWorkers {
         this.#waiting.get(data.id)?.(data.mesh);
         this.#waiting.delete(data.id);
       });
+      worker.addEventListener("error", (event) => {
+        // An error in its code says more than this. Without its file there will be no world, see `public/start.js`.
+        if (!(event instanceof ErrorEvent)) {
+          window.dispatchEvent(new Event("rookmarch:missing"));
+        }
+      });
       return worker;
     });
   }

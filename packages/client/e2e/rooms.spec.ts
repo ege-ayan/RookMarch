@@ -464,3 +464,24 @@ test("search engines find the game, but no invitation", async ({ request }) => {
   expect(game.headers()["x-robots-tag"]).toBeUndefined();
   expect(invitation.headers()["x-robots-tag"]).toBe("noindex");
 });
+
+test("a missing file is said to be missing, and nobody keeps that answer", async ({ request }) => {
+  const [missing, page] = await Promise.all([request.get("/assets/index-former.js"), request.get("/")]);
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()["cache-control"]).toBe("no-store");
+  const [script = ""] = /\/assets\/index-[\w-]+\.js/.exec(await page.text()) ?? [];
+  const found = await request.get(script);
+  expect(found.status()).toBe(200);
+  expect(found.headers()["cache-control"]).toContain("immutable");
+});
+
+test("the page loads again by itself while a new version spreads", async ({ page }) => {
+  let misses = 1;
+  await page.route(/\/assets\/index-[\w-]+\.js/, async (route) => {
+    misses -= 1;
+    await (misses >= 0 ? route.fulfill({ status: 404 }) : route.continue());
+  });
+  await page.goto("/");
+  await expect(page.getByText("A new version is on its way")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Quick play" })).toBeVisible({ timeout: 15_000 });
+});

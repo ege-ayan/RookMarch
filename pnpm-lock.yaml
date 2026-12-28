@@ -243,6 +243,9 @@ importers:
       '@rookmarch/shared':
         specifier: workspace:*
         version: link:../shared
+      '@rookmarch/tools':
+        specifier: workspace:*
+        version: link:../tools
       hono:
         specifier: ^5.0.5
         version: 5.0.5
@@ -287,6 +290,9 @@ importers:
       '@rookmarch/shared':
         specifier: workspace:*
         version: link:../shared
+      '@rookmarch/tools':
+        specifier: workspace:*
+        version: link:../tools
     devDependencies:
       '@playwright/test':
         specifier: ^1.66.1

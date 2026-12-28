@@ -2,6 +2,9 @@
   "name": "@rookmarch/tools",
   "private": true,
   "type": "module",
+  "exports": {
+    "./hosting/*": "./src/hosting/*.ts"
+  },
   "scripts": {
     "crowd": "node src/crowd.ts",
     "load-test": "node src/load-test.ts",

@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
 
+import { keepFormerFiles } from "@rookmarch/tools/hosting/former-files";
 import { build } from "vite";
 
 import { settings } from "../settings.ts";
+import { ORIGIN } from "../src/addresses.ts";
 import { changedPaths, changesSince } from "../src/discovery/page-changes.ts";
 import { PAGES } from "../src/site.ts";
 import { liveChanges, report } from "./index-now.ts";
@@ -14,6 +16,7 @@ const before = await liveChanges();
 const after = changesSince(before, PAGES.values(), new Date().toISOString().slice(0, DAY));
 const changed = changedPaths(before, after);
 await build({ configFile: false, ...settings(after) });
+await keepFormerFiles(ORIGIN, `${import.meta.dirname}/../dist`);
 const { status } = spawnSync("wrangler", ["deploy"], { cwd: `${import.meta.dirname}/..`, stdio: "inherit" });
 if (status !== 0) {
   throw new Error("The website could not be put online.");

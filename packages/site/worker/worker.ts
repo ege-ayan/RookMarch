@@ -1,3 +1,5 @@
+import { BUILT_FILES, builtFile } from "@rookmarch/tools/hosting/built-file";
+
 type Env = { ASSETS: { fetch: (request: Request) => Promise<Response> } };
 
 const HOST = "rookmarch.party";
@@ -15,6 +17,9 @@ export default {
     const isAlias = url.hostname === WWW;
     if (!isAlias && url.pathname.endsWith("/") && wantsMarkdown(request)) {
       return inMarkdown(request, url, env);
+    }
+    if (!isAlias && url.pathname.startsWith(BUILT_FILES)) {
+      return builtFile(request, env.ASSETS);
     }
     const found = await env.ASSETS.fetch(request);
     const target = new URL(found.headers.get("Location") ?? url.href, url);

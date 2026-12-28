@@ -55,4 +55,11 @@ describe("the Worker of the website", () => {
     expect(await answer.text()).toBe("/weapons/index.md");
     expect(answer.headers.get("Vary")).toBe("Accept");
   });
+
+  test("does not let anybody keep the page that stands in for a missing file", async () => {
+    const page = { headers: { "Content-Type": "text/html", "Cache-Control": "immutable" }, status: 404 };
+    const assets = { fetch: () => Promise.resolve(new Response("Nothing here", page)) };
+    const answer = await worker.fetch(new Request("https://rookmarch.party/assets/former.css"), { ASSETS: assets });
+    expect([answer.status, answer.headers.get("Cache-Control")]).toEqual([404, "no-store"]);
+  });
 });
