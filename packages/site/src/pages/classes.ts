@@ -63,7 +63,7 @@ function overview(): Page {
     description:
       "Rifleman, shock trooper, shotgunner, support, anti-tank or sniper: what each WW2 class carries on all three sides, how to play it, and 3D models.",
     share: {
-      picture: scene("foundry-hall"),
+      picture: scene("stalingrad-hall"),
       alt: "Two Soviet soldiers run through the ruined hall of a tractor factory.",
       line: "Six ways to be useful",
     },
@@ -71,7 +71,7 @@ function overview(): Page {
     body: html`${opening(
       "Classes",
       "Six ways to be useful. Each is a fixed set, so nobody has a better one than you, only a different one.",
-      "foundry-hall",
+      "stalingrad-hall",
       "Two Soviet soldiers run through the ruined hall of a tractor factory.",
     )}
     ${KITS.map(

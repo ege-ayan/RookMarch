@@ -43,7 +43,7 @@ export function scene(name: string): string {
   return `/src/pictures/scenes/${name}.webp`;
 }
 
-/** The name of a map in an address: Eisbrück is found under `eisbruck`. */
+/** The name of a map in an address: El Guettar is found under `el-guettar`. */
 export function mapSlug(id: MapId): string {
   return slugOf(mapOf(id).name);
 }

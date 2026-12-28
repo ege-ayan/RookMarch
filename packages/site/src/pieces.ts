@@ -1,4 +1,4 @@
-import { CATALOGUE, type Entry, SECTION_IDS, type SectionId } from "@rookmarch/client/armoury/catalogue";
+import { CATALOGUE, type Entry, type SectionId } from "@rookmarch/client/armoury/catalogue";
 import type { Trait } from "@rookmarch/client/armoury/traits";
 import { TEAM_CLASSES, TEAM_NAMES } from "@rookmarch/client/hud/team-names";
 import type { Team } from "@rookmarch/shared/team";
@@ -163,10 +163,6 @@ export function table(heads: readonly string[], rows: readonly (readonly (Html |
           html`<tr><th scope="row">${first}</th>${cells.map((cell) => html`<td>${cell}</td>`)}</tr>`,
       )}</tbody>
     </table></div>`;
-}
-
-export function countOfEntries(): number {
-  return SECTION_IDS.reduce((sum, id) => sum + CATALOGUE[id].length, 0);
 }
 
 /** A small number as a word, as it is written in a sentence. */

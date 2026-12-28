@@ -97,16 +97,16 @@ function overview(): Page {
     title: titled("WW2 weapons compared: damage, fire rate, 3D models"),
     description: `All ${weapons.length} WW2 weapons of Rookmarch side by side: rifles, machine guns, snipers and rocket launchers, with damage, fire rate, reload time and a 3D model.`,
     share: {
-      picture: scene("aurore-square"),
-      alt: "Axis infantry in a village square made of voxels.",
+      picture: scene("mortain-square"),
+      alt: "Axis infantry in front of a church made of voxels.",
       line: `${weapons.length} weapons of the Second World War`,
     },
     subject: collectionOf(weapons.map(({ id, name }) => ({ name, path: pathOf(SectionId.weapons, id) }))),
     body: html`${opening(
       "Weapons",
       `There are ${weapons.length} of them, and all are yours from the first minute. Nothing has to be unlocked, and nothing can be bought.`,
-      "aurore-square",
-      "Axis infantry on the cobbles of a village square.",
+      "mortain-square",
+      "Axis infantry on the cobbles in front of a church.",
     )}
     <div class="tools">${teamFilter()}<p>Click one to turn it around and see how many hits it takes. V strikes with the butt of whatever you hold.</p></div>
     ${GROUPS.map(

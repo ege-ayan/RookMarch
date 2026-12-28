@@ -1,7 +1,7 @@
 import { CATALOGUE, SECTION_IDS } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { Showcase } from "@rookmarch/client/armoury/showcase";
-import { reliefAt } from "@rookmarch/client/map/relief";
+import { Heights, reliefAt } from "@rookmarch/client/map/relief";
 import type { Area } from "@rookmarch/shared/maps/game-map";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
@@ -108,12 +108,13 @@ function plan(world: VoxelWorld, area: Area): string {
   const [width, depth] = [area.width / BLOCK_METRES, area.depth / BLOCK_METRES];
   const context = sheet(width, depth);
   const image = context.createImageData(width, depth);
+  const heights = new Heights(world);
   for (let pixel = 0; pixel < width * depth; pixel += 1) {
     const [x, z] = [left + (pixel % width), north + Math.floor(pixel / width)];
-    image.data.set([...reliefAt(world, x, z), 255], pixel * 4);
+    image.data.set([...reliefAt(world, heights, [x, z]), 255], pixel * 4);
   }
   context.putImageData(image, 0, 0);
-  return context.canvas.toDataURL("image/webp", 0.92);
+  return context.canvas.toDataURL("image/webp", 0.78);
 }
 
 function sheet(width: number, height: number): CanvasRenderingContext2D {

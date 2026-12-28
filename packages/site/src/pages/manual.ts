@@ -74,6 +74,10 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
     "Yes. Create a room and send them the link. Strangers only come in if the host allows it.",
   ],
   ["How many people fit into a match?", "24 in a battle, twelve on each side. The Night Shift is for one to four."],
+  [
+    "Can I play at night?",
+    "Yes. Every battle map can be played by day or by night. The host of a room picks the time, and quick play has both in turns.",
+  ],
   ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
   [
     "Which game modes are there?",
@@ -105,6 +109,7 @@ const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])
   ["signs", "Who killed whom", signs],
   ["points", "Winning", points],
   ["zones", "Zone capture", zones],
+  ["night", "By night", byNight],
   ["medals", "Medals and titles", honours],
   ["walls", "Breaking things", walls],
   ["rooms", "Your own room", rooms],
@@ -156,7 +161,7 @@ function start(): Html {
 
 function choice(): Html {
   return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet with any <a href="/classes/">class</a>, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Click what you want, then go into battle.</p>
-    ${photo("choice", "The choice before a battle: a map of the village and its fields, the six classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
+    ${photo("choice", "The choice before a battle: a map of a harbour town and its bay, the six classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
       <li>A new match waits twelve seconds for you. Then you go in with whatever is chosen.</li>
@@ -217,7 +222,7 @@ function armour(): Html {
 
 function battleMap(): Html {
   return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
-    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a gunner in its hatch, a small map in the corner, and two other tanks and a burning one ahead.")}
+    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and three other tanks around it.")}
     <p>So looking at an enemy helps everybody on your side, even if you miss.</p>`;
 }
 
@@ -294,11 +299,22 @@ function walls(): Html {
       ],
     )}
     <p>So a wall is where you hide until somebody brings a rocket, or simply does not brake. The other way round, there is always one more door than you see.</p>
-    ${photo("aurore-fields", "A Sherman and two riflemen cross a ploughed field towards a village.")}`;
+    ${photo("stalingrad-hall", "Two Soviet soldiers run through a factory hall that has lost its roof.")}`;
+}
+
+function byNight(): Html {
+  return html`<p>Every battle can be fought by moonlight, with the same maps, weapons and rules. Quick play has days and nights in turns. In your own room you decide: day, night, or one after the other.</p>
+    ${photo("berlin-night", "A Soviet tank drives towards a gate with columns with its lamps on, under a sky that glows red.", "Nobody drives without lamps. Everybody sees them coming.")}
+    <ul class="advice">
+      <li>Bots see little more than half as far at night. So do you, away from the lamps.</li>
+      <li>Street lamps light up whoever stands below them. A grenade puts one out.</li>
+      <li>Every shot gives you away: the flash lights up the wall behind you.</li>
+      <li>Star shells go up over the places that are fought for. When one burns above you, get out of the street.</li>
+    </ul>`;
 }
 
 function rooms(): Html {
-  return html`<p>Whoever creates a room is its host. The host picks the game and the map, adds bots, turns friendly fire on or off, and starts the match when everybody is there. Send your friends the link: it takes them straight in.</p>
+  return html`<p>Whoever creates a room is its host. The host picks the game, the map and the time of day, adds bots, turns friendly fire on or off, and starts the match when everybody is there. Send your friends the link: it takes them straight in.</p>
     ${photo("lobby", "The lobby of a room: twelve places on each side, bots with their class and difficulty, and the player's soldier in the middle.", "Every place in a room can be somebody, a bot, or empty.")}
     <ul class="advice">
       <li>Everybody chooses their own class, and changes sides while there is a place.</li>
@@ -310,7 +326,7 @@ function rooms(): Html {
 
 function bots(): Html {
   return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and ride along in them, man the guns that stand about, fly, bomb and fight each other in the air. If you are in their team, they leave the fighter and the heavy tank to you. In quick play they fill both sides up to ${TEAM_SIZE}.</p>
-    ${photo("winter-sky", "A Mustang above a snowy town, with other aircraft in the air around it.", "Everybody else in this sky is a bot.")}
+    ${photo("winter-sky", "A Messerschmitt above the snowy roofs of a city on a frozen river.", "Everybody else down there is a bot.")}
     <dl class="terms">${Object.values(Difficulty).map(
       (difficulty) => html`<div><dt>${DIFFICULTY_NAMES[difficulty]}</dt><dd>${DIFFICULTY_TEXTS[difficulty]}</dd></div>`,
     )}</dl>`;

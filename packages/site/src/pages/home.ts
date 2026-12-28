@@ -34,6 +34,9 @@ const EXHIBITS = [
   ["Old Iron", SectionId.dead, "old-iron"],
 ] as const;
 
+/** Those for everybody at once. The small one is on the page of all maps. */
+const LARGE_MAPS = BATTLE_MAP_IDS.filter((id) => mapOf(id).night === null);
+
 export function homePage(): Page {
   return {
     path: "/",
@@ -44,7 +47,7 @@ export function homePage(): Page {
       "Free multiplayer WW2 shooter in your browser: 12 against 12 with tanks, planes and walls that break, or co-op zombies. No download, no account.",
     share: {
       picture: scene("hero"),
-      alt: "Rookmarch: a burning village square made of voxels, with a tank, soldiers and two aircraft.",
+      alt: "Rookmarch: a town square under fire, made of voxels, with a tank, soldiers and two aircraft.",
       line: "A WW2 shooter made of blocks, in your browser",
     },
     subject: { mainEntity: THE_GAME },
@@ -58,11 +61,11 @@ export function homePage(): Page {
         <p>Shells open walls, bombs bring houses down, and tanks drive right through them, so the corner you hid behind may be gone the next time you need it. Bots fill the empty places, and there is always somebody to shoot at.</p>
         <p><a href="/manual/">Read the field manual</a></p>
       </div>
-      ${photo("column", "Three Allied tanks roll towards a village while a fighter crosses above them.")}
+      ${photo("column", "A Soviet tank rolls towards a collective farm while an aircraft crosses above it.")}
       ${photo("dogfight", "A Lightning chases a Messerschmitt over a desert town.")}
     </section>
     <section class="friends">
-      ${photo("choice", "The choice before a battle: a map of the village and its fields, the six classes, and cards with pictures of tanks and aircraft and their strengths.")}
+      ${photo("choice", "The choice before a battle: a map of a harbour town and its bay, the six classes, and cards with pictures of tanks and aircraft and their strengths.")}
       <div>
         <h2>No two tanks alike</h2>
         <p>A Tiger has the thickest front and the best gun, and turns like a house. A Sherman fires twice before it can answer. A T-34 is gone before either of them has aimed.</p>
@@ -86,7 +89,8 @@ export function homePage(): Page {
     </section>
     <section class="atlas">
       <h2>Places to break</h2>
-      <div>${BATTLE_MAP_IDS.toReversed().map((id) => {
+      <p>From a hall in Stalingrad to a canal in Trieste, each a kilometre long. All of them by day, and all of them <a href="/manual/#night">by night</a>.</p>
+      <div>${LARGE_MAPS.map((id) => {
         const { pictures, setting } = MAP_STORIES[id];
         const [[picture, alt] = ["hero", ""]] = pictures;
         return html`<a href="${mapPath(id)}"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /><strong>${mapOf(id).name}</strong><span>${setting}</span></a>`;
@@ -124,7 +128,7 @@ function hero(): Html {
   return html`<header class="hero">
       <picture>
         <source media="(max-width: 44rem)" srcset="${scene("hero-narrow")}" />
-        <img src="${scene("hero")}" width="1920" height="1080" fetchpriority="high" alt="Allied infantry and a Sherman cross a village square towards a burning market stall while a fighter dives past the church." />
+        <img src="${scene("hero")}" width="1920" height="1080" fetchpriority="high" alt="Allied infantry and a Sherman cross a square towards an explosion while a fighter dives past the church." />
       </picture>
       <div class="words">
         <h1>Rookmarch <span>A free WW2 shooter made of blocks, in your browser</span></h1>

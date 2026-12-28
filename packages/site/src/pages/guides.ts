@@ -1,4 +1,5 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
+import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { DAWN_WAVE, NIGHT_PLAYERS } from "@rookmarch/shared/night/waves";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
 import { WRECK_POINTS } from "@rookmarch/shared/standings";
@@ -33,7 +34,7 @@ const GUIDES: readonly Guide[] = [
     description:
       "Where a tank is weak, how many rockets, shells or bombs each one takes, and how to get close enough without being seen.",
     text: `A tank is worth ${WRECK_POINTS.tank} points, and it cannot see what is right beside it. That is all the advantage you need.`,
-    picture: ["aurore-fields", "A Sherman and two riflemen cross a ploughed field towards a village."],
+    picture: ["guettar-fort", "Two Shermans roll past a wrecked lorry towards a desert fort with white towers."],
     chapters: [
       [
         "Know what hurts it",
@@ -71,7 +72,7 @@ const GUIDES: readonly Guide[] = [
     description:
       "What sets American, German and Soviet tanks apart: armour, speed, turret and reload time compared, and how to fight in each of the nine.",
     text: "Every nation had its own idea of a good tank. You feel it in the first corner that you take.",
-    picture: ["column", "Three Allied tanks roll towards a village while a fighter crosses above them."],
+    picture: ["column", "A Soviet tank rolls towards a collective farm while an aircraft crosses above it."],
     chapters: [
       [
         "Three ways to build a tank",
@@ -111,7 +112,7 @@ const GUIDES: readonly Guide[] = [
         "Taking off",
         html`<p>Choose an aircraft in the list that opens before you go into battle, and you are in the air already. Nobody has ever crashed on the runway here, because nobody uses it.</p>
         <p>W gives more throttle and S less. The mouse does everything else: the aircraft turns towards the point that you look at, and leans into the turn by itself. It turns tighter when it is slower.</p>
-        ${photo("cockpit", "Behind a Mustang above a desert town, with four other aircraft ahead and smoke rising from the ground.")}`,
+        ${photo("cockpit", "Behind a Mustang above the flat roofs of a desert town, with a small map in the corner.")}`,
       ],
       [
         "Hitting something",
@@ -187,7 +188,7 @@ const GUIDES: readonly Guide[] = [
     description:
       "How to open a private room, send your friends the link, choose the map and the sides, and fill the empty places with bots. No account needed.",
     text: "It takes one link. Nobody has to install anything, sign up, or remember a password.",
-    picture: ["aurore-square", "Axis infantry on the cobbles of a village square."],
+    picture: ["mortain-square", "Axis infantry on the cobbles in front of a church."],
     chapters: [
       [
         "Open a room",
@@ -197,7 +198,7 @@ const GUIDES: readonly Guide[] = [
       [
         "Decide what you play",
         html`<ul class="advice">
-          <li>A battle for up to ${TEAM_SIZE} on each side, on one of five <a href="/maps/">maps</a>.</li>
+          <li>A battle for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
           <li>The same as <a href="/manual/#zones">zone capture</a>, where three flags count instead of kills.</li>
           <li>The <a href="/night-shift/">Night Shift</a> for up to ${counted(NIGHT_PLAYERS)}, against the dead.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>
@@ -223,7 +224,7 @@ const GUIDES: readonly Guide[] = [
     description:
       "Six classes and what they are good for: which one to start with, which one your team is missing, and which one to leave for later.",
     text: "There is no best class. There is one that fits the street in front of you.",
-    picture: ["foundry-hall", "Two Soviet soldiers run through the ruined hall of a tractor factory."],
+    picture: ["stalingrad-hall", "Two Soviet soldiers run through the ruined hall of a tractor factory."],
     chapters: [
       [
         "Your first match",
@@ -232,8 +233,8 @@ const GUIDES: readonly Guide[] = [
       [
         "What the map asks for",
         html`<ul class="advice">
-          <li>Narrow streets, stairs and factory halls: a submachine gun or a shotgun, as on <a href="/maps/red-foundry/">Red Foundry</a>.</li>
-          <li>Fields, rivers and roofs with a view: a <a href="/classes/sniper/">sniper</a> if there is a place left, or else a rifleman who takes their time. Only two people per side may be one.</li>
+          <li>Narrow streets, stairs and factory halls: a submachine gun or a shotgun, as in <a href="/maps/stalingrad/">Stalingrad</a> or <a href="/maps/berlin/">Berlin</a>.</li>
+          <li>Fields, hills and roofs with a view, as at <a href="/maps/prokhorovka/">Prokhorovka</a>: a <a href="/classes/sniper/">sniper</a> if there is a place left, or else a rifleman who takes their time. Only two people per side may be one.</li>
           <li>A road that everybody has to cross: <a href="/classes/support/">support</a>, on one knee behind sandbags.</li>
         </ul>`,
       ],

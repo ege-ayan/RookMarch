@@ -38,22 +38,22 @@ function overview(): Page {
     path: "/maps/",
     name: "Maps",
     parents: [],
-    title: titled("Destructible WW2 maps: Normandy to Stalingrad"),
+    title: titled("Destructible WW2 maps: Stalingrad to Berlin"),
     description: described(
-      `${capitalized(counted(SHOWN.length))} WW2 maps made of blocks that break: a Norman village, a factory in Stalingrad, a desert town, a frozen river and more.`,
+      `${capitalized(counted(SHOWN.length))} WW2 maps made of blocks that break: Stalingrad in the snow, Berlin, a desert town, Normandy, Kursk and more, by day and by night.`,
       "With a plan of each.",
     ),
     share: {
-      picture: scene("eisbruck-bridge"),
-      alt: "Allied infantry cross a snowy bridge towards a gate tower.",
+      picture: scene("berlin-gate"),
+      alt: "Soviet infantry and a heavy tank in front of a tall gate with columns.",
       line: `${SHOWN.length} places to break`,
     },
     subject: collectionOf(SHOWN.map((id) => ({ name: mapOf(id).name, path: mapPath(id) }))),
     body: html`${opening(
       "Maps",
-      "Most are half a kilometre long, and all are made of blocks half a metre wide. Nearly every one of those breaks.",
-      "eisbruck-bridge",
-      "Allied infantry cross a snowy bridge towards a gate tower.",
+      "The large ones are a kilometre long, and all are made of blocks half a metre wide. Nearly every one of those breaks, by day and by night.",
+      "berlin-gate",
+      "Soviet infantry and a heavy tank in front of a tall gate with columns.",
     )}
     ${SHOWN.map((id) => {
       const { setting, text, pictures } = MAP_STORIES[id];

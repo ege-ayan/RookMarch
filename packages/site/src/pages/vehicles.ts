@@ -53,7 +53,7 @@ const SHELVES: readonly Shelf[] = [
     title: "WW2 tanks compared: Tiger, T-34, Sherman and more",
     description:
       "Nine WW2 tanks to drive in your browser: armour, speed, turret and reload time side by side, how many hits each one takes, and 3D models.",
-    picture: ["column", "Three Allied tanks roll towards a village while a fighter crosses above them."],
+    picture: ["column", "A Soviet tank rolls towards a collective farm while an aircraft crosses above it."],
   },
   {
     section: SectionId.aircraft,
@@ -81,7 +81,7 @@ const SHELVES: readonly Shelf[] = [
     title: "WW2 flak and machine-gun nests: the 88, Bofors and Maxim",
     description:
       "Nine fixed guns that anybody can man: anti-aircraft guns, machine-gun nests and the 88 mm, with damage, reach, history and 3D models.",
-    picture: ["aurore", "The village of Sainte-Aurore from the air, with the church at the edge of its square."],
+    picture: ["mortain-hill", "Two Allied soldiers behind sandbags on a hill above a town."],
   },
 ];
 
@@ -105,7 +105,7 @@ function overview(): Page {
     description: `${count} WW2 machines, none like another: tanks, fighters, dive bombers and flak guns of three sides, with armour, speed, fuel and 3D models.`,
     share: {
       picture: scene("column"),
-      alt: "Three Allied tanks roll towards a village while a fighter crosses above them.",
+      alt: "A Soviet tank rolls towards a collective farm while an aircraft crosses above it.",
       line: `${count} tanks, aircraft and guns`,
     },
     subject: collectionOf(SHELVES.map(({ section, name }) => ({ name, path: shelfPath(section) }))),
@@ -113,7 +113,7 @@ function overview(): Page {
       "Vehicles",
       "Nobody has to earn a tank here, or learn to take off. Choose one before you go in, and it is your problem.",
       "column",
-      "Three Allied tanks roll towards a village while a fighter crosses above them.",
+      "A Soviet tank rolls towards a collective farm while an aircraft crosses above it.",
     )}
     <div class="tools">${teamFilter()}<nav class="jumps" aria-label="On this page">${SHELVES.map(({ section, name }) => html`<a href="#${section}">${name}</a>`)}</nav></div>
     ${SHELVES.map(
