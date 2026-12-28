@@ -1,7 +1,8 @@
 import { KITS, Kit } from "@rookmarch/shared/combat/kits";
 
 /** Pixels the scene is drawn high. The first is for slow computers, the last for sharp eyes. */
-export const RENDER_HEIGHTS = [360, 540, 720] as const;
+export const RENDER_HEIGHTS = [360, 540, 720, 1080] as const;
+const USUAL_HEIGHT = 720;
 export const SENSITIVITY = { min: 0.2, max: 3, step: 0.1 } as const;
 export const VOLUME = { min: 0, max: 1, step: 0.05 } as const;
 
@@ -22,7 +23,9 @@ export type Settings = {
 };
 
 const Key = {
-  renderHeight: "rookmarch.renderHeight",
+  renderHeight: "rookmarch.pictureHeight",
+  /** Holds 540 for everybody who has ever changed any setting, so only a slow computer is known by it. */
+  formerHeight: "rookmarch.renderHeight",
   shadows: "rookmarch.hasShadows",
   sensitivity: "rookmarch.sensitivity",
   effectsVolume: "rookmarch.volume",
@@ -38,11 +41,13 @@ const ON = "on";
 const OFF = "off";
 
 export function loadSettings(): Settings {
+  const [slowest] = RENDER_HEIGHTS;
+  const isSlow = Number(localStorage.getItem(Key.formerHeight)) === slowest;
   const height = Number(localStorage.getItem(Key.renderHeight));
   const sensitivity = Number(localStorage.getItem(Key.sensitivity));
   const kit = localStorage.getItem(Key.kit);
   return {
-    renderHeight: RENDER_HEIGHTS.find((known) => known === height) ?? 540,
+    renderHeight: RENDER_HEIGHTS.find((known) => known === height) ?? (isSlow ? slowest : USUAL_HEIGHT),
     hasShadows: localStorage.getItem(Key.shadows) !== OFF,
     sensitivity: sensitivity >= SENSITIVITY.min && sensitivity <= SENSITIVITY.max ? sensitivity : 1,
     effectsVolume: storedVolume(Key.effectsVolume) ?? 0.8,

@@ -259,8 +259,8 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 
 ## 3. Visual style
 
-- **Low resolution:** the scene renders at 540 pixels high and is scaled up with `nearest` filtering. Options: 360, 540, 720. The HUD always stays at full resolution.
-- **Why 540:** a player 100 m away is about 10 pixels tall at 540p and 7 at 360p. With 360p as the default, long-range fights would be unreadable.
+- **Low resolution:** the scene renders at 720 pixels high and is scaled up with `nearest` filtering. Options: 360, 540, 720, 1080. The HUD always stays at full resolution.
+- **Why 720:** a player 100 m away is about 13 pixels tall at 720p, 10 at 540p and 7 at 360p. 540 was the default until soldiers got faces and tanks got links, which it cannot show. On a 4K screen each of its pixels was a block of 16.
 - **Colour:** a limited palette per map, light dithering, 16x16 block textures.
 - **Light:** one directional sun with shadows, ambient occlusion baked into block corners, distance fog, and a sky with a sun, or with stars at night. Each climate has its own colours for all of it.
 - **Shadows** come from two maps (`packages/client/src/scene/sun`): a large one of the land, drawn again only when blocks change, and a small one around the player for all that moves, drawn every frame. The settings can switch them off. Nights have none, as their light comes from lamps.
@@ -401,7 +401,7 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 
 | Measure | Target |
 |---|---|
-| Frame rate | 60 fps at 540p |
+| Frame rate | 60 fps at 720p, or at 540p on the slower of the two |
 | Draw calls | Under 300 |
 | Triangles | Under 1 million |
 | Explosion to updated mesh | Under 50 ms |
