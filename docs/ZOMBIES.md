@@ -34,7 +34,7 @@ The owner asked for a much larger night: 100 waves, many more weapons, dead, min
 ### What people have
 
 - **29 weapons that no class carries:** 17 real ones and 12 inventions, each with an effect of its own (chain lightning, frost, blades that go through a whole row). Molotovs and alarm clocks to throw. None of them appears in battles.
-- **Ten stores:** ammunition, gun rack, rations, armourer, quartermaster, smithy, inventor, lucky crate, field telephone (barrage, blockbuster, supplies) and mason (repair, sandbags). At most five rations at a time, of nine.
+- **Ten stores:** ammunition, gun rack, rations, armourer, quartermaster, smithy, inventor, lucky crate, field telephone (barrage, blockbuster, supplies) and mason (repair, sandbags). Nine rations, and somebody can have all of them at once.
 - **Ten machines** that people pay to start: generator, electric wires, floor saws, burner, bell, well, clockwork gunner, organ, cannon, cart. Wires, saws and organ need the generator, which is why one looks for it first.
 - **Gifts** of the dead: full load, sure shot, double pay, quiet, good as new, iron skin, cold snap, payday.
 
@@ -119,7 +119,7 @@ Booth's rule: each exists to break one habit. The Hunter punishes stragglers, th
 |---|---|---|---|---|---|---|
 | **Howler** | Ignoring priorities | Air-raid warden, red hand-crank siren on the back; heard across the map | 2 H, 2.5 | Stands off and cranks for 4 s, then calls 6-10 more dead and speeds up all within 20 m | Interrupt the crank. **Sniper**, bolt rifle | 5 |
 | **Drowned** | Shooting at arm's length; sitting in one corner | Swollen, blue-green, weeds, glowing belly; gurgle | 3 H, 1.6 | Bursts within 3 m into a puddle that blinds, slows and hurts for 8 s; throws one up to 15 m | Kill it far away or lure it into its friends. **Rifleman** | 5 |
-| **Leaper** | Walking alone; standing on roofs | Torn white parachute trailing from the shoulders; flapping cloth, then silence | 1.5 H, 5.5 | Leaps 12 m and pins one player: 10 damage/s. Alone, you shake free after 3 s | Any friend's hit or shove. **Shock trooper**, **Shotgunner** | 6 |
+| **Leaper** | Walking alone; standing on roofs | Torn white parachute trailing from the shoulders; flapping cloth, then silence | 1.5 H, 5.5 | Leaps 12 m and pins one player: 10 damage/s. Does not come for someone who plays alone | Any friend's hit or shove. **Shock trooper**, **Shotgunner** | 6 |
 | **Doorman** | Everyone firing the same way | Carries a farmhouse door; slow knocking | 2 H behind a 600-health door, 2.2 | The door stops bullets for the crowd behind it, then bashes | Flank, legs, explosives. **Anti-tank**, grenades | 8 |
 | **Cinder** | Turtling behind planks | Burnt tank crewman, embers, red fuel can on the back; crackle | 2 H, 2.8 | Lobs fire 25 m: burns wood and denies ground for 6 s | Hit the can: 5 m blast that kills commons. **Sniper**, **Support** | 11 |
 
@@ -236,7 +236,7 @@ CoD pays 10 for each hit, 50 for a kill and a bonus of 50 for the head or 80 for
 | | Get the flak gun working | 1,000 |
 | | **The tank**, from wave 8, fuel for 2 waves; a can 1,500 | 8,000 |
 
-**Rations**, our perks. At most four; death takes them, being revived does not.
+**Rations**, our perks. As many as somebody can pay for; death takes them, being revived does not.
 
 | Name | Effect | Points |
 |---|---|---|
@@ -430,12 +430,12 @@ What turned out different from the plan above:
 - Packs grow with the people and the waves: 3 to 8 are too few for a team, which then never saw more than half of what may be up at once.
 - Someone out in the fields for more than 5 s is hurt twice a second, because the dead cannot follow there.
 - Whoever comes later gets 300 points for each wave missed. Every wave gives two magazines and what the class throws.
-- Rations stack to four, and salts work after 4 s, before a friend could help.
+- All rations can be had at once, and salts work after 4 s, before a friend could help.
 - Balance by script with simulated people who shop but do not think: alone they fall in waves 8 to 10, weak teams in 7 or 8, and good teams see the dawn after about 12 minutes. With the specials and minibosses, and people who step aside when one charges, those alone fall in waves 7 and 8, and about half of the teams of four see the dawn after about 14 minutes. The others fall to the Ox.
 - At Vauclair Mill the same simulated people do as well as on Crossroads while they leave the doors shut. Those who open all of them fall one or two waves earlier, as they pay for room that they are too simple to use.
 - The Drowned come from wave 4 on, so that every wave from there on brings something new. They burst beside people and throw nothing; the pool stays for 8 s. Shot from afar they burst among their own.
 - A Howler calls 5 more, and 2 for each further person. It does not speed anybody up.
-- Nobody pushes a Leaper off yet: any hit on it by a friend frees whoever lies under it, and otherwise it lets go after 3 s alone or 8 s in company.
+- Nobody pushes a Leaper off yet: any hit on it by a friend frees whoever lies under it, and otherwise it lets go after 8 s. It never holds the only one who is still up, and in a night of one person it does not come at all: nothing there may need a friend.
 - Heavies take a multiple of the health of an ordinary one of their wave, times the player factor: the Ox 9.5, Old Iron 16. The Ox throws people aside instead of carrying one along.
 - Old Iron is one body and not a hull with six arms: plates that bullets do not pass and a gun with the power of a tank's; without the plates it has lost the gun and only charges; below 30% of its health it runs. The furnace on its back takes three times the damage in every phase.
 

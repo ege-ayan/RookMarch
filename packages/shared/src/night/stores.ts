@@ -1,6 +1,6 @@
 import { HAND_WEAPONS, type HandWeapon, type ThrownWeapon, Weapon } from "../combat/arsenal.ts";
 import { lacksSpares, lacksThrown, type Soldier } from "../combat/soldier.ts";
-import { countOf, hasRation, MOST_RATIONS, Ration } from "./rations.ts";
+import { hasRation, Ration } from "./rations.ts";
 
 /** Where points can be spent. */
 export const StoreKind = {
@@ -224,7 +224,7 @@ export function isUseful(offer: Offer, { soldier, tuning }: Customer): boolean {
     case OfferKind.weapon:
       return arms.weapons.first !== offer.weapon && arms.weapons.second !== offer.weapon;
     case OfferKind.ration:
-      return !hasRation(rations, offer.ration) && countOf(rations) < MOST_RATIONS;
+      return !hasRation(rations, offer.ration);
     case OfferKind.tuning:
       return tuning < MOST_TUNING;
     case OfferKind.lot:

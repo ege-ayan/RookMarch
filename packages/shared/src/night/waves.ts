@@ -61,9 +61,17 @@ export const FIRST_WAVES: Readonly<Record<Special, number>> = {
 export const FIRST_CREEPERS = 12;
 export const FIRST_TRENCHERS = 18;
 
+/** Whom one of these has caught can only wait for a friend. */
+const NEED_A_FRIEND: readonly ZombieKind[] = [ZombieKind.leaper];
+
+/** Whether a kind comes at all in a night of so many people. Nobody who plays alone meets what takes two. */
+export function comesFor(kind: ZombieKind, players: number): boolean {
+  return players > 1 || !NEED_A_FRIEND.includes(kind);
+}
+
 /** The kinds of special dead that may come in a wave, the newest first. */
-export function specialKinds(wave: number): Special[] {
-  return SPECIALS.filter((kind) => FIRST_WAVES[kind] <= wave).toReversed();
+export function specialKinds(wave: number, players: number): Special[] {
+  return SPECIALS.filter((kind) => FIRST_WAVES[kind] <= wave && comesFor(kind, players)).toReversed();
 }
 
 /** A few more each wave at first, and later one more every few waves. */
@@ -73,7 +81,7 @@ const SPECIALS_GROW = { from: 2, every: 3, until: 38, laterEvery: 10 } as const;
 export function specialCount(wave: number, players: number): number {
   const { from, every, until, laterEvery } = SPECIALS_GROW;
   const count = (Math.min(wave, until) - from) / every + Math.max(0, wave - until) / laterEvery;
-  return specialKinds(wave).length === 0 ? 0 : Math.max(1, Math.round(count * playerFactor(players)));
+  return specialKinds(wave, players).length === 0 ? 0 : Math.max(1, Math.round(count * playerFactor(players)));
 }
 
 /** In which waves of an hour the minibosses come: always a new one in the one, and later a known one in the other. */

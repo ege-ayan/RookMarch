@@ -33,8 +33,8 @@ export const DEAD_ADVICE: Readonly<Record<ZombieKind, readonly string[]>> = {
     "It cranks for four seconds, and one hit is enough to stop that. Killing it can wait.",
   ],
   [ZombieKind.leaper]: [
-    "It goes for whoever is alone. Do not be alone.",
-    "Pinned to the ground, you can only wait for a friend to shoot it off you. On your own, you get free after a while.",
+    "It goes for whoever has walked off. Stay where a friend can see you.",
+    "Pinned to the ground, you can only wait for a friend to shoot it off you. Any hit will do.",
   ],
   [ZombieKind.doorman]: [
     "The door stops bullets. It does not stop a grenade, and it does not cover the legs.",
@@ -157,7 +157,7 @@ export const DEAD_ADVICE: Readonly<Record<ZombieKind, readonly string[]>> = {
   [ZombieKind.baron]: [
     "He jumps higher than the houses and comes down on whoever he likes least. Watch his shadow, and run when the propeller howls.",
     "Between two jumps he fires twelve rounds in a row. A wall between you is worth more than distance.",
-    "He brings Leapers. Stay in pairs.",
+    "To a group he brings Leapers. Stay in pairs. Whoever plays alone gets ordinary ones instead.",
     "The engine is on his back, and he lands facing you. Your friend has the better view.",
   ],
   [ZombieKind.boilerman]: [
@@ -185,7 +185,7 @@ export const DEAD_ADVICE: Readonly<Record<ZombieKind, readonly string[]>> = {
   ],
   [ZombieKind.miller]: [
     "He jumps, burns, digs, calls, stamps and shells. You have met all of it before, only never within one minute.",
-    "Do not come to him with old tools. Nine visits to the armourer, five rations, and something that the inventor built.",
+    "Do not come to him with old tools. Nine visits to the armourer, every ration that there is, and something that the inventor built.",
     "Split up. He can only look at one of you, and his back is open for the others.",
     "Whatever explodes goes first, for the plates. What cuts comes after.",
     "When it gets light behind the hills, you may stop.",

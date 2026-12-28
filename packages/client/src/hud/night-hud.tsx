@@ -31,7 +31,7 @@ export function NightHud({ night }: { night: HudNight }): JSX.Element {
       {night.boons.length > 0 && <Boons boons={night.boons} />}
       {night.isPinned && self?.fate === Fate.up && (
         <p class="warning pinned" role="alert">
-          {night.survivors.length > 1 ? "Pinned down! A friend has to hit it" : "Pinned down! You are shaking it off"}
+          Pinned down! A friend has to hit it
         </p>
       )}
       <Survivors survivors={night.survivors} />

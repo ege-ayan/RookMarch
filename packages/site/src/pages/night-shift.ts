@@ -2,7 +2,7 @@ import { CATALOGUE, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { hourName } from "@rookmarch/client/hud/hour-names";
 import { clockText } from "@rookmarch/client/hud/night-words";
 import { mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
-import { MOST_RATIONS } from "@rookmarch/shared/night/rations";
+import { RATIONS } from "@rookmarch/shared/night/rations";
 import { MOST_TUNING, tunedForce } from "@rookmarch/shared/night/stores";
 import {
   blowDamage,
@@ -195,7 +195,7 @@ function goods(): Html {
   return html`<section class="stores" id="stores">
       <h2>What points can buy</h2>
       <div>${[...storeLists()]}${doors}</div>
-      <p>A door costs so much for four people, and a quarter of it for one. Everybody can put something in, from either side. At most ${counted(MOST_RATIONS)} rations work at a time. Going down does not cost you any of it. Dying does.</p>
+      <p>A door costs so much for four people, and a quarter of it for one. Everybody can put something in, from either side. All ${counted(RATIONS.length)} rations work at the same time, if you can pay for them. Going down does not cost you any of it. Dying does.</p>
     </section>
     <section class="stores machines" id="machines">
       <h2>What the place does for you</h2>

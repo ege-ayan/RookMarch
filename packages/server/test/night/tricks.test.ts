@@ -8,6 +8,7 @@ import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
+import { Director } from "#/night/director.ts";
 import { Horde, type Prey } from "#/night/horde.ts";
 import { HordeGrid } from "#/night/horde-grid.ts";
 import { type Deed, DeedKind } from "#/night/tricks/trick.ts";
@@ -92,11 +93,33 @@ describe("a leaper", () => {
     expect(scene.horde.pinned.size).toBe(0);
   });
 
-  it("lets go of someone alone by itself", () => {
+  it("lets go as soon as nobody is left who could help", () => {
+    const prey = [someone, { id: 2, feet: placed(35.5, 35.5) }];
+    const scene = sceneWith(ZombieKind.leaper, placed(10.5, 20.5), prey);
+    passUntil(scene, prey, () => scene.horde.pinned.size > 0);
+    passUntil(scene, [someone], NEVER, 0.1);
+    expect(scene.horde.pinned.size).toBe(0);
+  });
+
+  it("never holds down someone alone", () => {
     const scene = sceneWith(ZombieKind.leaper, placed(10.5, 20.5), [someone]);
-    passUntil(scene, [someone], () => scene.horde.pinned.size > 0);
-    const bites = passUntil(scene, [someone], () => scene.horde.pinned.size === 0);
-    expect(bites.length).toBeLessThanOrEqual(6);
+    passUntil(scene, [someone], () => scene.horde.pinned.size > 0, 20);
+    expect(scene.horde.pinned.size).toBe(0);
+  });
+});
+
+describe("the Baron's company", () => {
+  it.each([
+    { people: 1, kind: ZombieKind.shambler },
+    { people: 2, kind: ZombieKind.leaper },
+  ])("is fit for $people of them", ({ people, kind }) => {
+    const { horde, world, grid, zombie } = sceneWith(ZombieKind.baron, placed(10.5, 20.5), [someone]);
+    // Of the ordinary ones, the last lot is of those that walk.
+    const director = new Director(world, grid, horde, () => 0.99);
+    director.begin(50, people);
+    director.ambush(2, ZombieKind.leaper, [someone], COMMON_HEALTH);
+    const company = Array.from(horde.zombies).filter((one) => one !== zombie);
+    expect(company.map((one) => one.kind)).toEqual([kind, kind]);
   });
 });
 

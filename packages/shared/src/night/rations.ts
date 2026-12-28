@@ -23,17 +23,10 @@ export type Ration = (typeof Ration)[keyof typeof Ration];
 
 export const RATIONS: readonly Ration[] = Object.values(Ration);
 
-/** Nobody has more of them at a time. */
-export const MOST_RATIONS = 5;
-
 /** Any of them together. */
 export type Rations = number;
 export const NO_RATIONS: Rations = 0;
 
 export function hasRation(rations: Rations, ration: Ration): boolean {
   return (rations & ration) !== 0;
-}
-
-export function countOf(rations: Rations): number {
-  return RATIONS.filter((ration) => hasRation(rations, ration)).length;
 }

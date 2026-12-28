@@ -1,5 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import {
+  comesFor,
   heaviesOf,
   hourOf,
   mostAtOnce,
@@ -144,7 +145,8 @@ export class Director {
   /** Some come up right where people are, whoever sees it, as far as there is room for more. */
   ambush(count: number, of: ZombieKind | null, prey: readonly Prey[], commonHealth: number): void {
     const room = mostAtOnce(this.#wave, this.#people) + count - this.#horde.size;
-    const kinds = of === null ? this.#shuffled(count) : Array.from({ length: count }, () => of);
+    const kinds =
+      of === null || !comesFor(of, this.#people) ? this.#shuffled(count) : Array.from({ length: count }, () => of);
     for (const [index, kind] of kinds.slice(0, Math.max(0, room)).entries()) {
       const victim = prey[index % prey.length];
       const metres = AMBUSH_METRES.least + this.#random() * AMBUSH_METRES.more;
@@ -237,7 +239,7 @@ export class Director {
   /** The newest kind comes for certain, the others by chance. Those at the end come first. */
   #invited(wave: number, people: number): ZombieKind[] {
     const only = onlySpecialOf(twistOf(wave));
-    const kinds: readonly ZombieKind[] = only === null ? specialKinds(wave) : [only];
+    const kinds: readonly ZombieKind[] = only === null ? specialKinds(wave, people) : [only];
     return Array.from({ length: specialCount(wave, people) }, (_, index) => {
       return kinds[index === 0 ? 0 : Math.floor(this.#random() * kinds.length)] ?? ZombieKind.drowned;
     }).toReversed();

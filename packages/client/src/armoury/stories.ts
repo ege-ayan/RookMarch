@@ -275,7 +275,7 @@ export const DEAD_STORIES: Readonly<Record<ZombieKind, Story & { name: string }>
   [ZombieKind.leaper]: {
     name: "Leaper",
     role: "Special, from wave 6",
-    text: "Torn parachute, long jump. It pins whoever has walked off alone until a friend helps.",
+    text: "Torn parachute, long jump. It pins one of you until a friend helps, and never comes for someone who plays alone.",
   },
   [ZombieKind.doorman]: {
     name: "Doorman",

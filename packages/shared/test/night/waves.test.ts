@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clockAt,
+  comesFor,
   commonHealth,
   DAWN_WAVE,
   FIRST_WAVES,
@@ -43,10 +44,16 @@ describe("a wave", () => {
 
   it("brings every kind at some time in the night", () => {
     expect(new Set(WAVES.flatMap(heaviesOf))).toEqual(new Set(HEAVIES));
-    expect(new Set(specialKinds(DAWN_WAVE))).toEqual(new Set(SPECIALS));
-    expect(specialKinds(FIRST_WAVES[ZombieKind.cinder])[0]).toBe(ZombieKind.cinder);
+    expect(new Set(specialKinds(DAWN_WAVE, 2))).toEqual(new Set(SPECIALS));
+    expect(specialKinds(FIRST_WAVES[ZombieKind.cinder], 1)[0]).toBe(ZombieKind.cinder);
     expect(specialCount(3, 4)).toBe(0);
     expect(specialCount(100, 1)).toBeLessThan(20);
+  });
+
+  it("brings nobody to someone alone whom only a friend can shoot off them", () => {
+    expect(specialKinds(DAWN_WAVE, 1)).toEqual(specialKinds(DAWN_WAVE, 4).filter((kind) => kind !== ZombieKind.leaper));
+    expect(comesFor(ZombieKind.leaper, 1)).toBe(false);
+    expect(comesFor(ZombieKind.leaper, 2)).toBe(true);
   });
 
   it("is unlike the others every so often", () => {

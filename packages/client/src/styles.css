@@ -639,13 +639,17 @@ kbd {
   bottom: 1.6rem;
   left: 8.5rem;
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  /* All of them fit into two lines, below the names and beside the ammunition. */
+  max-width: min(44rem, 100vw - 24rem);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .boosts li {
+  white-space: nowrap;
   padding: 0 0.5rem;
   background: rgb(28 31 22 / 0.8);
 }
