@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { Room } from "../match/room.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
-import { arenaOf } from "./arenas.ts";
+import { arenaOf, loadArenas } from "./arenas.ts";
 import type { OpenRoom } from "./lobby-object.ts";
 import { lobbyStub } from "./stubs.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
@@ -46,6 +46,8 @@ export class RoomObject extends DurableObject<Env> {
     }
     await this.ctx.storage.put(RECORD_KEY, record);
     await this.#closeLater();
+    // Somebody is about to come.
+    this.ctx.waitUntil(loadArenas(this.env.ASSETS));
     return true;
   }
 
@@ -74,6 +76,7 @@ export class RoomObject extends DurableObject<Env> {
     if (record === null) {
       return new Response(null, { status: 404 });
     }
+    await loadArenas(this.env.ASSETS);
     const { 0: client, 1: server } = new WebSocketPair();
     this.#serve(server, record);
     return new Response(null, { status: 101, webSocket: client });

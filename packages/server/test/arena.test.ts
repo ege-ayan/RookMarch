@@ -1,0 +1,49 @@
+import { MapId } from "@rookmarch/shared/maps/game-map";
+import { mapOf } from "@rookmarch/shared/maps/maps";
+import { CHUNK_COUNT } from "@rookmarch/shared/world/dimensions";
+import { Material } from "@rookmarch/shared/world/material";
+import { describe, expect, it } from "vitest";
+
+import { CELL_COUNT } from "#/bots/walk-grid.ts";
+import { openArena } from "#/cloudflare/arenas.ts";
+import { Arena } from "#/match/arena.ts";
+
+async function zipped(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+const CHUNKS = Array.from({ length: CHUNK_COUNT }, (_, chunk) => chunk);
+/** Every hundredth cell, as there are more than half a million. */
+const CELLS = Array.from({ length: CELL_COUNT / 100 }, (_, index) => index * 100);
+
+describe("a saved arena", async () => {
+  const map = mapOf(MapId.crossroads);
+  const built = Arena.of(map);
+  const loaded = openArena(map, await zipped(built.save()));
+
+  it("has every block and every ladder of the one that was built", () => {
+    const [before, after] = [built.open().world, loaded.open().world];
+    expect(CHUNKS.filter((chunk) => before.checksum(chunk) !== after.checksum(chunk))).toEqual([]);
+    expect(before.ladders.length).toBeGreaterThan(0);
+    expect(after.ladders).toEqual(before.ladders);
+  });
+
+  it("knows the same ways", () => {
+    for (const grid of ["walkGrid", "driveGrid"] as const) {
+      const ways = (arena: Arena): unknown[] =>
+        CELLS.map((cell) => [arena[grid].placeOf(cell), arena[grid].waysFrom(cell)]);
+      expect(ways(loaded)).toEqual(ways(built));
+    }
+  });
+
+  it("can be shot at and repaired", () => {
+    const { world } = loaded.open();
+    const ground = world.groundAt(500, 320);
+    world.setBlock({ place: [500, ground - 1, 320], material: Material.air });
+    expect(world.materialAt(500, ground - 1, 320)).toBe(Material.air);
+    expect(loaded.open().world.materialAt(500, ground - 1, 320)).not.toBe(Material.air);
+    world.repair();
+    expect(world.materialAt(500, ground - 1, 320)).not.toBe(Material.air);
+  });
+});

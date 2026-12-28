@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 
 import { keepFormerFiles } from "@rookmarch/tools/hosting/former-files";
 import { build } from "vite";
@@ -11,6 +12,9 @@ import { liveChanges, report } from "./index-now.ts";
 
 /** Builds the website, puts it online, and tells search engines which pages say something new. */
 const DAY = "yyyy-mm-dd".length;
+
+// A slow connection takes longer than the quarter of a second that Node waits for each address.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 const before = await liveChanges();
 const after = changesSince(before, PAGES.values(), new Date().toISOString().slice(0, DAY));

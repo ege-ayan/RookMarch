@@ -12,6 +12,9 @@ const MIXED = 0x100;
 
 const MATERIALS: readonly Material[] = Object.values(Material);
 
+type Contents = { layers: Uint16Array; palette: Uint8Array; blocks: Uint8Array };
+export type PackedParts = readonly [layers: Uint8Array, palette: Uint8Array, blocks: Uint8Array];
+
 /**
  * The blocks of a chunk in a fraction of the memory. Most layers of the ground and of the sky above it are of one material,
  * and few chunks have more than sixteen, so that two blocks fit into a byte. It never changes.
@@ -24,18 +27,25 @@ export class PackedChunk {
   readonly #blocks: Uint8Array;
   readonly #isHalved: boolean;
 
-  constructor(blocks: Uint8Array) {
+  private constructor({ layers, palette, blocks }: Contents) {
+    this.#layers = layers;
+    this.#palette = palette;
+    this.#isHalved = palette.length <= MOST_IN_HALF_A_BYTE;
+    this.#blocks = blocks;
+  }
+
+  static of(blocks: Uint8Array): PackedChunk {
     const numbers = new Uint8Array(MATERIALS.length);
     const palette: number[] = [];
     let mixed = 0;
-    this.#layers = new Uint16Array(CHUNK_BLOCKS);
+    const layers = new Uint16Array(CHUNK_BLOCKS);
     for (let y = 0; y < CHUNK_BLOCKS; y += 1) {
       const start = y * LAYER_BLOCKS;
       if (isUniform(blocks, start, LAYER_BLOCKS)) {
-        this.#layers[y] = blocks[start] ?? Material.air;
+        layers[y] = blocks[start] ?? Material.air;
         continue;
       }
-      this.#layers[y] = MIXED + mixed;
+      layers[y] = MIXED + mixed;
       mixed += 1;
       for (let index = start; index < start + LAYER_BLOCKS; index += 1) {
         const material = blocks[index] ?? Material.air;
@@ -45,11 +55,22 @@ export class PackedChunk {
         }
       }
     }
-    this.#palette = Uint8Array.from(palette);
-    this.#isHalved = palette.length <= MOST_IN_HALF_A_BYTE;
-    this.#blocks = this.#isHalved
-      ? halved(blocks, numbers, this.#layers, mixed)
-      : whole(blocks, numbers, this.#layers, mixed);
+    const pack = palette.length <= MOST_IN_HALF_A_BYTE ? halved : whole;
+    return new PackedChunk({
+      layers,
+      palette: Uint8Array.from(palette),
+      blocks: pack(blocks, numbers, layers, mixed),
+    });
+  }
+
+  /** The same chunk again from what `parts` has given. */
+  static from([layers, palette, blocks]: PackedParts): PackedChunk {
+    return new PackedChunk({ layers: new Uint16Array(layers.slice().buffer), palette, blocks });
+  }
+
+  /** All that there is to it, for a file. */
+  get parts(): PackedParts {
+    return [new Uint8Array(this.#layers.buffer), this.#palette, this.#blocks];
   }
 
   /** How many bytes its blocks take. */
@@ -67,6 +88,12 @@ export class PackedChunk {
       ? ((this.#blocks[place >> 1] ?? 0) >> ((place & 1) << 2)) & 0xf
       : (this.#blocks[place] ?? 0);
     return MATERIALS[this.#palette[number] ?? Material.air] ?? Material.air;
+  }
+
+  /** The only material at a height, or null. */
+  layerMaterial(y: number): Material | null {
+    const layer = this.#layers[y] ?? Material.air;
+    return layer < MIXED ? (MATERIALS[layer] ?? Material.air) : null;
   }
 
   /** Whether any of its blocks may be of a material. */

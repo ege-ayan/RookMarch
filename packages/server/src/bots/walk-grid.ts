@@ -1,6 +1,7 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, type Hull } from "@rookmarch/shared/movement/hulls";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import { joined, parted } from "@rookmarch/shared/world/parts";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 /** A cell is a square metre, which is a little more than a soldier takes up. */
@@ -43,10 +44,26 @@ export class WalkGrid {
 
   static over(world: VoxelWorld): WalkGrid {
     const grid = new WalkGrid(world, new Uint8Array(CELL_COUNT), new Uint8Array(CELL_COUNT));
+    const tops = world.tops();
     for (let cell = 0; cell < CELL_COUNT; cell += 1) {
-      grid.#survey(cell);
+      const block = (cell % COLUMNS) * CELL_BLOCKS + Math.floor(cell / COLUMNS) * CELL_BLOCKS * WORLD_BLOCKS.x;
+      const [north, south] = [block, block + WORLD_BLOCKS.x];
+      grid.#survey(cell, Math.max(tops[north] ?? 0, tops[north + 1] ?? 0, tops[south] ?? 0, tops[south + 1] ?? 0));
     }
     return grid;
+  }
+
+  /** What was found out about a world, for a file. */
+  save(): Uint8Array<ArrayBuffer> {
+    return joined([this.#floors, this.#rooms]);
+  }
+
+  static load(world: VoxelWorld, bytes: Uint8Array): WalkGrid {
+    const [floors, rooms] = parted(bytes);
+    if (floors?.length !== CELL_COUNT || rooms?.length !== CELL_COUNT) {
+      throw new RangeError("This is no saved grid.");
+    }
+    return new WalkGrid(world, floors, rooms);
   }
 
   /** The same grid over a copy of its world, for next to nothing. */
@@ -139,13 +156,13 @@ export class WalkGrid {
     return this.#rooms[cell] ?? 0;
   }
 
-  /** Finds the lowest floor of a cell with room to stand. */
-  #survey(cell: number): void {
+  /** Finds the lowest floor of a cell with room to stand. From `top` on up there is nothing but air. */
+  #survey(cell: number, top: number = WORLD_BLOCKS.y): void {
     const x = (cell % COLUMNS) * CELL_BLOCKS;
     const z = Math.floor(cell / COLUMNS) * CELL_BLOCKS;
     let floor = Math.max(1, this.#world.groundAt(x, z) - CRATER_BLOCKS - 1);
     let room = 0;
-    while (room < HEADROOM && floor + room < WORLD_BLOCKS.y) {
+    while (room < HEADROOM && floor + room < top) {
       if (this.#isLayerFree(x, floor + room, z)) {
         room += 1;
       } else {
@@ -153,7 +170,7 @@ export class WalkGrid {
         room = 0;
       }
     }
-    while (room < MOST_ROOM && this.#isLayerFree(x, floor + room, z)) {
+    while (room < MOST_ROOM && (floor + room >= top || this.#isLayerFree(x, floor + room, z))) {
       room += 1;
     }
     this.#floors[cell] = floor;

@@ -26,10 +26,15 @@ const LANDS: Readonly<Record<Climate, { isWooded: boolean; surface: Material }>>
 };
 
 export function buildStage(map: GameMap): Stage {
+  const stage = bareStage(map);
+  map.build(stage.world);
+  return stage;
+}
+
+/** A map on which nothing has been built yet, for a world that was saved. */
+export function bareStage(map: GameMap): Stage {
   const { isWooded, surface } = LANDS[map.climate];
-  const world = new VoxelWorld(map.ground, isWooded, surface);
-  map.build(world);
-  return { map, world };
+  return { map, world: new VoxelWorld(map.ground, isWooded, surface) };
 }
 
 /** The same stage before the battle, at next to no cost. */

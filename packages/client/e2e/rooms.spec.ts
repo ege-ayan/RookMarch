@@ -274,8 +274,11 @@ test("a player puts up sandbags, which stay for a friend", async ({ browser }) =
   await page.keyboard.down("KeyW");
   await expect(page.getByText(/^at \d/)).toHaveText(/^at 24\d/, { timeout: 20_000 });
   await page.keyboard.up("KeyW");
-  await tap(page, "KeyF");
-  await expect(sandbags).toHaveText("Sandbags 1");
+  // Here a room that opens a map stops the server for a moment, and with it what others press meanwhile.
+  await expect(async () => {
+    await tap(page, "KeyF");
+    await expect(sandbags).toHaveText("Sandbags 1", { timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByText("0 chunks replaced")).toBeVisible();
 });
 

@@ -14,24 +14,29 @@ export type Line = {
   isNear: (x: number, z: number, metres: number) => boolean;
 };
 
+/** Where a stretch begins, how far it goes east and south, and the square of its length. */
+const STRETCH_NUMBERS = 5;
+
 /** From place to place in straight stretches. A single place is a line too. */
 export function lineOf(places: readonly FlatPlace[]): Line {
-  // Every block of the ground asks for this, so without anything that has to be collected afterwards.
-  const [startX, startZ, wayX, wayZ, squares] = [0, 1, 2, 3, 4].map(() => new Float64Array(places.length));
-  for (const [index, from] of places.entries()) {
-    const to = places[index + 1] ?? from;
-    startX?.set([from[0]], index);
-    startZ?.set([from[1]], index);
-    wayX?.set([to[0] - from[0]], index);
-    wayZ?.set([to[1] - from[1]], index);
-    squares?.set([(to[0] - from[0]) ** 2 + (to[1] - from[1]) ** 2], index);
-  }
+  // Every block of the ground asks for this, so all numbers of a stretch lie side by side, and nothing is left to collect.
+  const stretches = Float64Array.from(
+    places.flatMap((from, index) => {
+      const to = places[index + 1] ?? from;
+      const [wayX, wayZ] = [to[0] - from[0], to[1] - from[1]];
+      return [from[0], from[1], wayX, wayZ, wayX ** 2 + wayZ ** 2];
+    }),
+  );
   let along = 0;
   const away = (x: number, z: number): number => {
     let best = Number.POSITIVE_INFINITY;
     for (let index = 0; index < places.length; index += 1) {
-      const [restX, restZ] = [x - (startX?.[index] ?? 0), z - (startZ?.[index] ?? 0)];
-      const [stepX, stepZ, length] = [wayX?.[index] ?? 0, wayZ?.[index] ?? 0, squares?.[index] ?? 0];
+      const at = index * STRETCH_NUMBERS;
+      const restX = x - (stretches[at] ?? 0);
+      const restZ = z - (stretches[at + 1] ?? 0);
+      const stepX = stretches[at + 2] ?? 0;
+      const stepZ = stretches[at + 3] ?? 0;
+      const length = stretches[at + 4] ?? 0;
       const share = length === 0 ? 0 : Math.min(1, Math.max(0, (restX * stepX + restZ * stepZ) / length));
       const square = (restX - stepX * share) ** 2 + (restZ - stepZ * share) ** 2;
       if (square < best) {

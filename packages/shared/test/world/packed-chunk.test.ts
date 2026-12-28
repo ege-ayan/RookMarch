@@ -16,7 +16,7 @@ function chunkOf(materials: number): Uint8Array {
 describe("a packed chunk", () => {
   it.each([1, 2, 15, 26])("gives back every block of %i materials", (materials) => {
     const blocks = chunkOf(materials);
-    const packed = new PackedChunk(blocks);
+    const packed = PackedChunk.of(blocks);
     expect(packed.unpacked()).toEqual(blocks);
     expect(blocks.every((material, index) => packed.at(index) === material)).toBe(true);
     expect(packed.bytes).toBeLessThan(CHUNK_VOLUME / 2);

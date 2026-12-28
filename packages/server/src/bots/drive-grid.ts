@@ -1,6 +1,7 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { LOOSE, Material } from "@rookmarch/shared/world/material";
+import { joined, parted } from "@rookmarch/shared/world/parts";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Ground } from "./ground.ts";
@@ -18,8 +19,8 @@ const HEADROOM = 10;
 /** Blocks that a tank climbs at once. Sandbags are higher. */
 const STEP = 1;
 const BLOCKS_PER_CELL = 2;
-/** The blocks of a cell, and those that it borders on to the east and south. */
-const SURVEYED = [0, 1, 2].flatMap((z) => [0, 1, 2].map((x) => ({ x, z })));
+/** The blocks of a cell. */
+const OWN = [0, 1].flatMap((z) => [0, 1].map((x) => ({ x, z })));
 
 /** What is known of each cell. */
 type Cells = { tops: Uint8Array; lows: Uint8Array; isSteep: Uint8Array; isOpen: Uint8Array };
@@ -46,9 +47,9 @@ export class DriveGrid implements Ground {
     const cells = (): Uint8Array => new Uint8Array(CELL_COUNT);
     const grid = new DriveGrid(world, { tops: cells(), lows: cells(), isSteep: cells(), isOpen: cells() });
     // Cells share the blocks at their edges, so all are looked at once beforehand.
-    const known = new Uint8Array(WORLD_BLOCKS.x * WORLD_BLOCKS.z);
-    for (let block = 0; block < known.length; block += 1) {
-      known[block] = grid.#firmTop(block % WORLD_BLOCKS.x, Math.floor(block / WORLD_BLOCKS.x));
+    const known = world.tops();
+    for (const [block, top] of known.entries()) {
+      known[block] = grid.#firmTop(block % WORLD_BLOCKS.x, Math.floor(block / WORLD_BLOCKS.x), top);
     }
     const topAt = (x: number, z: number): number =>
       x < WORLD_BLOCKS.x && z < WORLD_BLOCKS.z ? (known[x + z * WORLD_BLOCKS.x] ?? 0) : WORLD_BLOCKS.y;
@@ -59,6 +60,19 @@ export class DriveGrid implements Ground {
       grid.#judge(cell);
     }
     return grid;
+  }
+
+  /** What was found out about a world, for a file. */
+  save(): Uint8Array<ArrayBuffer> {
+    return joined([this.#tops, this.#lows, this.#isSteep, this.#isOpen]);
+  }
+
+  static load(world: VoxelWorld, bytes: Uint8Array): DriveGrid {
+    const [tops, lows, isSteep, isOpen] = parted(bytes);
+    if (tops === undefined || lows === undefined || isSteep === undefined || isOpen?.length !== CELL_COUNT) {
+      throw new RangeError("This is no saved grid.");
+    }
+    return new DriveGrid(world, { tops, lows, isSteep, isOpen });
   }
 
   /** The same grid over a copy of its world, for next to nothing. */
@@ -125,45 +139,53 @@ export class DriveGrid implements Ground {
   #survey(cell: number, topAt: (x: number, z: number) => number): void {
     const x = (cell % COLUMNS) * BLOCKS_PER_CELL;
     const z = Math.floor(cell / COLUMNS) * BLOCKS_PER_CELL;
-    const heights = SURVEYED.map((aside) => topAt(x + aside.x, z + aside.z));
-    const heightAt = (column: number, row: number): number => heights[column + row * 3] ?? 0;
-    const own = [heightAt(0, 0), heightAt(1, 0), heightAt(0, 1), heightAt(1, 1)];
-    this.#tops[cell] = Math.max(...own);
-    this.#lows[cell] = Math.min(...own);
-    const isSteep = [0, 1].some((along) =>
-      [0, 1].some((across) => {
-        const here = heightAt(along, across);
-        return (
-          Math.abs(here - heightAt(along + 1, across)) > STEP || Math.abs(here - heightAt(along, across + 1)) > STEP
-        );
-      }),
-    );
+    let [highest, lowest] = [0, WORLD_BLOCKS.y];
+    let isSteep = false;
+    for (const aside of OWN) {
+      const [blockX, blockZ] = [x + aside.x, z + aside.z];
+      const here = topAt(blockX, blockZ);
+      highest = Math.max(highest, here);
+      lowest = Math.min(lowest, here);
+      isSteep ||=
+        Math.abs(here - topAt(blockX + 1, blockZ)) > STEP || Math.abs(here - topAt(blockX, blockZ + 1)) > STEP;
+    }
+    this.#tops[cell] = highest;
+    this.#lows[cell] = lowest;
     this.#isSteep[cell] = isSteep ? 1 : 0;
   }
 
-  /** Cells at the edge of the map are closed. */
   #judge(cell: number): void {
-    const [column, row] = [cell % COLUMNS, Math.floor(cell / COLUMNS)];
-    if (cell < 0 || cell >= CELL_COUNT) {
-      return;
+    if (cell >= 0 && cell < CELL_COUNT) {
+      this.#isOpen[cell] = this.#isLevelAround(cell) ? 1 : 0;
     }
-    let [highest, lowest] = [0, Number.POSITIVE_INFINITY];
-    let isSteep = false;
-    for (const { x, z } of COVERED) {
-      const isInside = column + x >= 0 && column + x < COLUMNS && row + z >= 0 && row + z < CELL_COUNT / COLUMNS;
-      const covered = cell + x + z * COLUMNS;
-      highest = Math.max(highest, isInside ? (this.#tops[covered] ?? 0) : Number.POSITIVE_INFINITY);
-      lowest = Math.min(lowest, this.#lows[covered] ?? 0);
-      isSteep ||= this.#isSteep[covered] === 1;
-    }
-    this.#isOpen[cell] = !isSteep && highest - lowest <= MOST_UNEVEN ? 1 : 0;
   }
 
-  /** How many blocks high the ground is at a place, or whatever stands on it but leaves and high roofs. */
-  #firmTop(x: number, z: number): number {
+  /** Whether a tank finds room at a cell. There is none at the edge of the map. */
+  #isLevelAround(cell: number): boolean {
+    const [column, row] = [cell % COLUMNS, Math.floor(cell / COLUMNS)];
+    if (column < REACH || column >= COLUMNS - REACH || row < REACH || row >= CELL_COUNT / COLUMNS - REACH) {
+      return false;
+    }
+    let [highest, lowest] = [0, WORLD_BLOCKS.y];
+    for (const { x, z } of COVERED) {
+      const covered = cell + x + z * COLUMNS;
+      if (this.#isSteep[covered] === 1) {
+        return false;
+      }
+      highest = Math.max(highest, this.#tops[covered] ?? 0);
+      lowest = Math.min(lowest, this.#lows[covered] ?? 0);
+    }
+    return highest - lowest <= MOST_UNEVEN;
+  }
+
+  /**
+   * How many blocks high the ground is at a place, or whatever stands on it but leaves and high roofs. From `top` on up
+   * there is nothing but air.
+   */
+  #firmTop(x: number, z: number, top: number = WORLD_BLOCKS.y): number {
     let floor = Math.max(1, this.#world.groundAt(x, z) - CRATER_BLOCKS - 1);
     let room = 0;
-    while (room < HEADROOM && floor + room < WORLD_BLOCKS.y) {
+    while (room < HEADROOM && floor + room < top) {
       if (this.#isLoose(x, floor + room, z)) {
         room += 1;
       } else {
