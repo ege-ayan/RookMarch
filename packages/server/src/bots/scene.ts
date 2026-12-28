@@ -24,6 +24,8 @@ export type Scene = {
   routes: Routes;
   /** The first goals of `routes`, in metres. */
   hotspots: readonly FlatPlace[];
+  /** Where both teams are drawn to for a while, so that they meet on a large map. Null on one without zones. */
+  front: FlatPlace | null;
   /** What the match is about, if it is about zones. */
   zones: readonly Objective[];
   /** The ways that tanks can take, and which goals of these are worth it. */
@@ -36,6 +38,8 @@ export type Scene = {
   isSmokeBetween: (from: Position, to: Position) => boolean;
   /** Whether shots hurt friends, so that nobody fires past them. */
   hasFriendlyFire: boolean;
+  /** How far one sees next to a clear day. */
+  clarity: number;
 };
 
 /** Where to shoot at someone. */

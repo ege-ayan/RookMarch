@@ -1,4 +1,6 @@
 import { Kit } from "@rookmarch/shared/combat/kits";
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { gunSites, isAtBase, planeSites, type Stage, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type GunPose, hullsAsSent } from "@rookmarch/shared/protocol/poses";
@@ -37,6 +39,8 @@ const GUN_CALL = 45;
 const HEAVY_GUN_CALL = 90;
 /** A gun is worth manning with an enemy so far in front of it. */
 const GUN_REACH = { least: 12, most: 110, tanks: 210 } as const;
+/** How far bots see next to a clear day. */
+const CLARITY: Readonly<Record<Hour, number>> = { [Hour.day]: 1, [Hour.night]: 0.6 };
 /** Somebody can still ride along in a tank that is this near to where it came. */
 const BOARDING_METRES = 45;
 /** The next aircraft waits until the last one is this far from where they come. */
@@ -45,8 +49,10 @@ const RUNWAY_METRES = 70;
 const CALL_TICKS = 30;
 /** A tank helps to hold a zone from this near. */
 const SHELLING_METRES = 40;
-/** Where zones count, no more than this share of a team is busy with vehicles and guns, as only those on foot take one. */
-const CREW_SHARE = 0.4;
+/** No more than this share of a team is busy with vehicles and guns, and fewer where only those on foot take a zone. */
+const CREW_SHARE = { battle: 0.5, zones: 0.4 } as const;
+/** For so long the fight is around the same place. */
+const FRONT_TICKS = TICKS_PER_SECOND * 70;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
 
@@ -77,6 +83,9 @@ export class Squad {
   readonly #random: Random;
   readonly #bots = new Map<number, Bot>();
   #terrain: Terrain;
+  /** Which of the zones' places the fight is around, and until which tick. */
+  #frontPlace = 0;
+  #frontUntil = 0;
 
   constructor(battle: Battle, arena: Arena, random: Random) {
     this.#battle = battle;
@@ -162,6 +171,7 @@ export class Squad {
 
   /** The next match begins, in a world that is whole and maybe for another team. */
   restart(arena: Arena): void {
+    this.#frontUntil = 0;
     this.#terrain = terrainOf(this.#battle.stage, arena);
     const names: string[] = [];
     for (const bot of this.#bots.values()) {
@@ -230,6 +240,7 @@ export class Squad {
       grid,
       routes,
       hotspots: stage.map.hotspots,
+      front: this.#front(stage.map.zones, tick),
       zones: this.#objectives(),
       drives: { routes: driveRoutes, goals: this.#battle.zones.length > 0 ? postsAtZones : posts },
       people,
@@ -237,7 +248,17 @@ export class Squad {
       flights,
       isSmokeBetween: (from, to) => this.#battle.isSmokeBetween(from, to),
       hasFriendlyFire: this.#battle.hasFriendlyFire,
+      clarity: CLARITY[this.#battle.hour],
     };
+  }
+
+  /** It moves on in an order that nobody can know. */
+  #front(places: readonly FlatPlace[], tick: number): FlatPlace | null {
+    if (tick >= this.#frontUntil) {
+      this.#frontPlace = Math.floor(this.#random() * places.length);
+      this.#frontUntil = tick + FRONT_TICKS;
+    }
+    return places[this.#frontPlace] ?? null;
   }
 
   #objectives(): Objective[] {
@@ -290,14 +311,12 @@ export class Squad {
 
   /** Whether a team can do without another one of those who walk. */
   #canSpare(team: Team): boolean {
-    if (this.#battle.zones.length === 0) {
-      return true;
-    }
+    const share = this.#battle.zones.length === 0 ? CREW_SHARE.battle : CREW_SHARE.zones;
     const members = this.#battle.fighters.filter((fighter) => fighter.team === team);
     const busy = members.filter(({ id, berth, arrival }) => {
       return berth !== null || arrival !== null || (this.#bots.get(id)?.post ?? null) !== null;
     });
-    return busy.length + 1 <= members.length * CREW_SHARE;
+    return busy.length + 1 <= members.length * share;
   }
 
   /** One at a time. They leave one to the people in the team: the heaviest tank, and the fighter. */

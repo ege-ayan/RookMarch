@@ -67,6 +67,9 @@ const ARRIVAL_STEPS = 3;
 const CROWD_METRES = 14;
 /** How often a bot goes to where an enemy is, and not just anywhere. */
 const CHASE_CHANCE = 0.35;
+/** How often a bot goes to the front when it is after nobody, and how far from its middle. */
+const FRONT_CHANCE = 0.8;
+const FRONT_METRES = 75;
 /** How often a bot goes to a zone when the match is about these. */
 const ZONE_CHANCE = 0.85;
 /** By how many metres a zone seems further away that the team has already, or for each friend inside. */
@@ -550,14 +553,22 @@ export class Bot {
     const enemies = people.filter(({ team }) => team !== this.fighter.team);
     const enemy = this.#random() < CHASE_CHANCE ? enemies[Math.floor(this.#random() * enemies.length)] : undefined;
     if (enemy === undefined) {
-      // Of two places the one with fewer friends, so that a team spreads out.
-      const [one, other] = [0, 1].map(() => Math.floor(this.#random() * hotspots.length));
-      const friends = people.filter(({ team, id }) => team === this.fighter.team && id !== this.fighter.id);
-      return crowdAt(hotspots[one ?? 0], friends) <= crowdAt(hotspots[other ?? 0], friends) ? (one ?? 0) : (other ?? 0);
+      return this.#choosePlace(scene);
     }
     const [x, , z] = enemy.feet;
     const metres = hotspots.map((place) => Math.hypot(place[0] - x, place[1] - z));
     return metres.indexOf(Math.min(...metres));
+  }
+
+  /** Mostly at the front. Of two places the one with fewer friends, so that a team spreads out. */
+  #choosePlace({ people, hotspots, front }: Scene): number {
+    const all = hotspots.map((place, goal) => ({ place, goal }));
+    const isAnywhere = front === null || this.#random() > FRONT_CHANCE;
+    const near = isAnywhere ? [] : all.filter(({ place }) => flatMetres(place, front) < FRONT_METRES);
+    const goals = near.length > 0 ? near : all;
+    const [one = 0, other = 0] = [0, 1].map(() => goals[Math.floor(this.#random() * goals.length)]?.goal);
+    const friends = people.filter(({ team, id }) => team === this.fighter.team && id !== this.fighter.id);
+    return crowdAt(hotspots[one], friends) <= crowdAt(hotspots[other], friends) ? one : other;
   }
 
   /** The nearest zone, unless another one needs somebody more. */

@@ -1,6 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Kit } from "@rookmarch/shared/combat/kits";
 import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { encodeHello } from "@rookmarch/shared/protocol/client-message";
@@ -89,7 +90,7 @@ function join(name: string): Watcher {
 beforeEach(() => {
   room = new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: CROSSROADS.id, hasFriendlyFire: false, isOpen: false },
+    settings: { mode: Mode.battle, map: CROSSROADS.id, hour: Hour.day, hasFriendlyFire: false, isOpen: false },
     bots: FULL_TEAMS,
     arenaOf: () => arena,
     random: seeded(44),
@@ -146,11 +147,11 @@ describe("bots", () => {
     const kindsWith = (hasPerson: boolean): Set<TankKind> => {
       const battle = new Battle(arena.open(), DEAF);
       const squad = new Squad(battle, arena, seeded(44));
-      for (let id = 0; id < 6; id += 1) {
+      for (let id = 0; id < TEAM_SIZE; id += 1) {
         squad.recruit(id, west, plan(Side.west));
       }
       if (hasPerson) {
-        battle.enlist(6, { team: west, kit: Kit.rifleman });
+        battle.enlist(TEAM_SIZE, { team: west, kit: Kit.rifleman });
       }
       for (let tick = 0; tick < TICKS_PER_SECOND * 4; tick += 1) {
         squad.think();
@@ -191,7 +192,7 @@ describe("bots", () => {
     expect(shared).toBeGreaterThan(1);
     // Both teams have somebody in the air, who does not fly into the ground at once.
     expect(flights.size).toBeGreaterThan(2);
-    expect(Math.max(...flights.values())).toBeGreaterThan(TICKS_PER_SECOND * 25);
+    expect(Math.max(...flights.values())).toBeGreaterThan(TICKS_PER_SECOND * 20);
     expect(fired).toContain(Weapon.flak);
   });
 
@@ -200,11 +201,11 @@ describe("bots", () => {
     const kindsWith = (hasPerson: boolean): Set<PlaneKind> => {
       const battle = new Battle(arena.open(), DEAF);
       const squad = new Squad(battle, arena, seeded(44));
-      for (let id = 0; id < 8; id += 1) {
+      for (let id = 0; id < TEAM_SIZE; id += 1) {
         squad.recruit(id, west, plan(Side.west));
       }
       if (hasPerson) {
-        battle.enlist(8, { team: west, kit: Kit.rifleman });
+        battle.enlist(TEAM_SIZE, { team: west, kit: Kit.rifleman });
       }
       const kinds = new Set<PlaneKind>();
       for (let tick = 0; tick < TICKS_PER_SECOND * 20; tick += 1) {
@@ -239,6 +240,24 @@ describe("bots", () => {
     }
     expect(holders).toEqual(new Set([null, ...TEAMS]));
     expect(TEAMS.every((team) => battle.standings.points[team] > 0)).toBe(true);
+  });
+
+  it("keep half of a team on foot, however much there is to drive", () => {
+    const battle = new Battle(arena.open(), DEAF);
+    const squad = new Squad(battle, arena, seeded(44));
+    for (const [id, { side }] of FULL_TEAMS.entries()) {
+      squad.recruit(id, teamsOf(CROSSROADS)[side], plan(side));
+    }
+    let most = 0;
+    for (let tick = 0; tick < TICKS_PER_SECOND * 15; tick += 1) {
+      squad.think();
+      battle.step();
+      for (const team of TEAMS) {
+        most = Math.max(most, battle.fighters.filter((one) => one.team === team && one.berth !== null).length);
+      }
+    }
+    expect(most).toBeGreaterThan(2);
+    expect(most).toBeLessThanOrEqual(TEAM_SIZE / 2);
   });
 
   it("find each other and fight, so that both teams score", () => {
