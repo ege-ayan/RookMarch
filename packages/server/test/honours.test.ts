@@ -109,7 +109,7 @@ describe("honours", () => {
     const rival = enemies[0];
     const others = enemies.slice(1, 6);
     for (const [index, victim] of others.entries()) {
-      const how = { means: KillMeans.shot, weapon: Weapon.kar98k, metres: 10, victimBerth: null, isInZone: false };
+      const how = { means: KillMeans.shot, weapon: Weapon.gewehr43, metres: 10, victimBerth: null, isInZone: false };
       honours.killed({
         killer: rival ?? hero,
         victim,

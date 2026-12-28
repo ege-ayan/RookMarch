@@ -1,1 +1,5 @@
 /r/* https://play.rookmarch.party/r/:splat 302
+/classes/bolt-action-rifleman/ /classes/sniper/ 301
+/weapons/springfield/ /weapons/scoped-springfield/ 301
+/weapons/kar98k/ /weapons/scoped-kar98k/ 301
+/weapons/mosin-nagant/ /weapons/scoped-mosin-nagant/ 301

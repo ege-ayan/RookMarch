@@ -12,10 +12,6 @@ export const KIT_STORIES: Readonly<Record<Kit, Story>> = {
     role: "All-rounder",
     text: "A quick rifle, two grenades and a spade. At home in any fight that is neither in a cellar nor a kilometre away.",
   },
-  [Kit.boltRifleman]: {
-    role: "Marksman",
-    text: "One hit in the chest is enough, and the bullet goes on into whoever stands behind. Then you work the bolt for a second. For people who do not miss.",
-  },
   [Kit.shockTrooper]: {
     role: "Assault",
     text: "A submachine gun for the rooms and smoke for the street in front of them. Deadly up close, wasteful further away.",
@@ -48,18 +44,6 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
     text: "Ten rounds in a box magazine. Slower than the Garand, but it lasts longer.",
   },
   [Weapon.svt40]: { role: "Rifle", text: "Ten rounds and a sharp crack. The self-loading rifle of the east." },
-  [Weapon.springfield]: {
-    role: "Bolt-action rifle",
-    text: "Five rounds, each of them enough, and sometimes enough for two.",
-  },
-  [Weapon.kar98k]: {
-    role: "Bolt-action rifle",
-    text: "Five rounds from a stripper clip, and a bolt that rewards a calm hand.",
-  },
-  [Weapon.mosin]: {
-    role: "Bolt-action rifle",
-    text: "Older than most people who carry it, and still enough with one hit in the chest.",
-  },
   [Weapon.springfieldScoped]: {
     role: "Sniper rifle",
     text: "The Springfield with a telescope. Useless from the hip, frightening from a church tower, above all for people who queue.",

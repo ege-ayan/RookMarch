@@ -95,14 +95,14 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 
 | Class | First weapon (1) | Second weapon (2) | Thrown (G) | Role |
 |---|---|---|---|---|
-| Rifleman | Semi-automatic or bolt-action rifle | Spade | 2 frag grenades | Medium range |
+| Rifleman | Semi-automatic rifle | Spade | 2 frag grenades | Medium range |
 | Shock trooper | Submachine gun | Pistol | 2 smoke grenades | Indoors, close range |
 | Shotgunner | Shotgun | Combat knife | 1 frag grenade | Storming rooms and trenches |
 | Support | Machine gun | Pistol | Ammo box | Suppression, supplies, building cover |
 | Anti-tank | Pistol | Rocket launcher with 5 rockets | - | Hunting vehicles |
 | Sniper | Scoped rifle | None | - | Long range, at most 2 people per team |
 
-- **Choosing:** beside the Play button, remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life. A third sniper of a team gets the bolt-action rifle without the scope.
+- **Choosing:** beside the Play button, remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life. A third sniper of a team goes as a rifleman. Everywhere a class shows by what it is chosen for, so the anti-tank class by its launcher.
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
 - **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches.
 - **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Neither needs ammunition.
@@ -120,7 +120,6 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 |---|---|---|---|
 | Submachine gun | Thompson M1A1 | MP 40 | PPSh-41 |
 | Semi-automatic | M1 Garand | Gewehr 43 | SVT-40 |
-| Bolt-action | Springfield M1903 | Kar98k | Mosin-Nagant |
 | Machine gun | BAR M1918A2 | MG 42 | DP-27 |
 | Anti-tank | Bazooka | Panzerschreck | PTRS-41 |
 | Scoped | M1903A4 | Kar98k ZF | Mosin PU |
@@ -141,7 +140,6 @@ Every class is a fixed set that is balanced as a whole. Nobody puts together the
 | DP-27 | 46 | 514 | 47 | 3 | 233 ms |
 | M1 Garand | 50 | 240 | 8 | 2 | 250 ms |
 | Gewehr 43, SVT-40 | 50 | 225 | 10 | 2 | 267 ms |
-| Bolt-action rifles | 115 | 62 | 5 | 1 | - |
 | Scoped rifles | 130 | 51 | 5 | 1 | - |
 | Trench Gun | 24 x 28 | 75 | 6 | 1 | - |
 | M30 Drilling, TOZ-B | 24 x 28 | 225 | 2 | 1 | - |
@@ -150,7 +148,7 @@ TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle veloci
 
 **Shotguns** kill with one aimed shot within 15 m, with two of three at 20 m, and seldom at 30 m, where the pellets spread over more than 3 m and hit whoever stands beside.
 
-**Through people:** a strong bullet goes on into whoever stands behind, and loses a fifth of its force each time. Bolt-action rifles and machine guns go through one person, scoped rifles and aircraft guns through two, the PTRS-41 through four. Blocks stop every bullet.
+**Through people:** a strong bullet goes on into whoever stands behind, and loses a fifth of its force each time. Machine guns go through one person, scoped rifles and aircraft guns through two, the PTRS-41 through four. Blocks stop every bullet.
 
 The PTRS-41 is a rifle, not a launcher: five rounds before each reload, each worth a quarter of a rocket against armour, fired from one knee.
 
@@ -235,6 +233,7 @@ Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tan
 
 **Fixed guns**
 - **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 60.
+- **Whoever points a gun at the ground** stands up behind it and sees over its shield (`gunnerEyes`).
 - **Machine-gun nest:** rules a street, 54° to each side. It cannot be raised at aircraft.
 - Whoever steps up to one can fire it, whichever side set it up. The gunner stands in the open. The guns themselves cannot be destroyed, so that no team loses its defence against aircraft for good.
 

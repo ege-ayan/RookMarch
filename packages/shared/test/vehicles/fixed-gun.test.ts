@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Team } from "#/team.ts";
 import { seatInReach } from "#/vehicles/boarding.ts";
-import { GUN_TRAITS, GunKind, gunLook } from "#/vehicles/fixed-gun.ts";
+import { GUN_TRAITS, GunKind, gunLook, gunnerEyes } from "#/vehicles/fixed-gun.ts";
 import { Seat } from "#/vehicles/seats.ts";
 import { parkedTank } from "#/vehicles/tank.ts";
 
@@ -16,6 +16,17 @@ describe("a fixed gun", () => {
     expect(turned.yaw).toBeCloseTo(3 + (arc ?? 0) - Math.PI * 2, 5);
     expect(turned.pitch).toBe(reach.up);
     expect(gunLook({ kind: GunKind.flak, yaw: 3 }, { yaw: 0, pitch: 1.4 })).toEqual({ yaw: 0, pitch: 1.4 });
+  });
+
+  it("has its gunner look over its shield when it points down", () => {
+    for (const kind of [GunKind.flak, GunKind.heavy]) {
+      const { mount, reach } = GUN_TRAITS[kind];
+      const [, height, z] = gunnerEyes(kind, [0, 0, 0], { yaw: 0, pitch: reach.down });
+      // Shields stand up to 0.8 m ahead and reach a quarter of a metre above the barrel.
+      expect(height + Math.tan(reach.down) * (z + 0.8)).toBeGreaterThan(mount + 0.3);
+    }
+    const level = gunnerEyes(GunKind.flak, [0, 0, 0], { yaw: 0, pitch: 0 });
+    expect(gunnerEyes(GunKind.flak, [0, 0, 0], { yaw: 0, pitch: 1 })).toEqual(level);
   });
 });
 

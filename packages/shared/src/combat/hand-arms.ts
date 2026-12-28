@@ -26,26 +26,16 @@ const SEMI_AUTOMATIC = {
 } as const;
 
 /** A hit in the body kills and goes on into whoever stands behind, but the next shot takes a second. */
-const BOLT_ACTION = {
+const SCOPED = {
   ...SMALL_ARM,
   magazine: 5,
-  /** 62 rounds a minute. */
-  ticksPerShot: 58,
-  reloadTicks: TICKS_PER_SECOND * 2.5,
-  muzzleSpeed: 840,
-  spread: { aimed: 0.0003, hip: 0.02 },
-  force: { damage: 115, from: 140, to: 300, leastShare: 0.8 },
-  planeDamage: 30,
-  pierces: 1,
-} as const;
-
-const SCOPED = {
-  ...BOLT_ACTION,
   /** 51 rounds a minute. */
   ticksPerShot: 70,
   reloadTicks: TICKS_PER_SECOND * 3.2,
+  muzzleSpeed: 840,
   spread: { aimed: 0.0001, hip: 0.07 },
   force: { damage: 130, from: 220, to: 400, leastShare: 0.85 },
+  planeDamage: 30,
   pierces: 2,
   hasScope: true,
 } as const;
@@ -144,8 +134,6 @@ export const GEWEHR_43 = {
   muzzleSpeed: 775,
 } as const satisfies Firearm;
 
-export const SPRINGFIELD = BOLT_ACTION satisfies Firearm;
-export const KAR98K = { ...BOLT_ACTION, muzzleSpeed: 760 } as const satisfies Firearm;
 export const SPRINGFIELD_SCOPED = SCOPED satisfies Firearm;
 export const KAR98K_SCOPED = { ...SCOPED, muzzleSpeed: 760 } as const satisfies Firearm;
 
@@ -269,7 +257,6 @@ export const SVT_40 = {
   muzzleSpeed: 830,
 } as const satisfies Firearm;
 
-export const MOSIN = { ...BOLT_ACTION, muzzleSpeed: 865 } as const satisfies Firearm;
 export const MOSIN_SCOPED = { ...SCOPED, muzzleSpeed: 865 } as const satisfies Firearm;
 
 /** Its drum holds more than twice what others have, but takes long to change. */

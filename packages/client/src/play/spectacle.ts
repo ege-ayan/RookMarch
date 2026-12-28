@@ -8,6 +8,7 @@ import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
+import { GUN_TRAITS, GunKind, gunnerHeight } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { TANK_KINDS, TankKind, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -65,9 +66,8 @@ const PUFFS_PER_SECOND = 12;
 /** An aircraft leaves its puffs behind so quickly that it takes more of them for a trail. */
 const TRAIL_PUFFS_PER_SECOND = 40;
 
-/** Where the barrel of a flak gun ends, in metres from the eyes of its gunner. */
-const FLAK_MUZZLE = { below: 0.45, ahead: 2.6 } as const;
-const HEAVY_MUZZLE = { below: 0.2, ahead: 6 } as const;
+/** How far ahead of the eyes of its gunner the barrel of a gun ends, in metres. */
+const MUZZLE_AHEAD = { [GunKind.flak]: 2.6, [GunKind.heavy]: 6 } as const;
 /** Where a grenade leaves the hand, in metres from the eyes. */
 const THROWING_HAND: Position = [0.3, 0.05, -0.4];
 const IN_HANDS: ReadonlySet<Weapon> = new Set(HAND_WEAPONS);
@@ -416,8 +416,9 @@ export class Spectacle {
     }
     const { yaw, pitch } = lookAlong(velocity);
     if (weapon === Weapon.flak || weapon === Weapon.heavyCannon) {
-      const { below, ahead } = weapon === Weapon.flak ? FLAK_MUZZLE : HEAVY_MUZZLE;
-      return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -below, -ahead]));
+      const kind = weapon === Weapon.flak ? GunKind.flak : GunKind.heavy;
+      const below = gunnerHeight(kind, pitch) - GUN_TRAITS[kind].mount;
+      return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -below, -MUZZLE_AHEAD[kind]]));
     }
     if (isThrown(weapon)) {
       return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));

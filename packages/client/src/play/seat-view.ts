@@ -1,6 +1,5 @@
-import { eyesOf } from "@rookmarch/shared/combat/soldier";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
-import { gunCrewFeet, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
+import { gunLook, gunnerEyes } from "@rookmarch/shared/vehicles/fixed-gun";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -37,7 +36,7 @@ export function seatViewpoint(
     }
     case Seat.gun: {
       const allowed = gunLook(ride, look);
-      const eyes = eyesOf({ feet: gunCrewFeet(ride.kind, ride.place, allowed.yaw), isCrouched: false });
+      const eyes = gunnerEyes(ride.kind, ride.place, allowed);
       return isAiming ? { eyes, ...allowed, degrees: GUN_DEGREES } : { eyes, ...allowed };
     }
   }

@@ -174,7 +174,7 @@ describe("a room of quick play", () => {
     const players = Array.from({ length: 6 }, (_, index) => join(room, `Player ${index}`, Kit.sniper));
     const roster = lastRoster(players[0] ?? new RecordedConnection());
     const kits = roster?.type === ServerMessageType.roster ? roster.players.map(({ kit }) => kit) : [];
-    expect(kits).toEqual([...Array.from({ length: 4 }, () => Kit.sniper), Kit.boltRifleman, Kit.boltRifleman]);
+    expect(kits).toEqual([...Array.from({ length: 4 }, () => Kit.sniper), Kit.rifleman, Kit.rifleman]);
   });
 
   it("gives a freed id to the next player", () => {

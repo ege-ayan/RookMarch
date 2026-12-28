@@ -132,7 +132,7 @@ describe("bullets of a high calibre", () => {
     expect(injuries.map(({ victimId }) => victimId)).toEqual([10, 11, 12]);
     const [first, second] = injuries;
     expect(second?.damage).toBeCloseTo((first?.damage ?? 0) * 0.8, 5);
-    expect(harmInRow(Weapon.kar98k, 5).injuries).toHaveLength(2);
+    expect(harmInRow(Weapon.bar, 5).injuries).toHaveLength(2);
     expect(harmInRow(Weapon.thompson, 5).injuries).toHaveLength(1);
     expect(harmInRow(Weapon.ptrs, 5).injuries).toHaveLength(5);
   });

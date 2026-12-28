@@ -77,8 +77,6 @@ const RELEASE: ShotVoice = {
 export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.garand]: RIFLE,
   [Weapon.gewehr43]: RIFLE,
-  [Weapon.springfield]: HEAVY_RIFLE,
-  [Weapon.kar98k]: HEAVY_RIFLE,
   [Weapon.springfieldScoped]: HEAVY_RIFLE,
   [Weapon.kar98kScoped]: HEAVY_RIFLE,
   [Weapon.thompson]: {
@@ -100,7 +98,6 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   },
   [Weapon.trenchGun]: SHOTGUN,
   [Weapon.svt40]: RIFLE,
-  [Weapon.mosin]: HEAVY_RIFLE,
   [Weapon.mosinScoped]: HEAVY_RIFLE,
   [Weapon.ppsh]: {
     hiss: { from: 3900, to: 640, seconds: 0.09, volume: 0.48 },
@@ -197,11 +194,8 @@ const BOLT = [0.38, 0.66] as const;
 const PUMP = [0.24, 0.44] as const;
 
 const WORKED = new Map<Weapon, readonly number[]>([
-  [Weapon.springfield, BOLT],
-  [Weapon.kar98k, BOLT],
   [Weapon.springfieldScoped, BOLT],
   [Weapon.kar98kScoped, BOLT],
-  [Weapon.mosin, BOLT],
   [Weapon.mosinScoped, BOLT],
   [Weapon.trenchGun, PUMP],
 ]);

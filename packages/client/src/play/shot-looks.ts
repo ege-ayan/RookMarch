@@ -28,8 +28,6 @@ const NOTHING: StreakLook = { width: 0, length: 0, glow: Glow.none };
 const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.garand]: RIFLE,
   [Weapon.gewehr43]: RIFLE,
-  [Weapon.springfield]: RIFLE,
-  [Weapon.kar98k]: RIFLE,
   [Weapon.springfieldScoped]: RIFLE,
   [Weapon.kar98kScoped]: RIFLE,
   [Weapon.thompson]: SMALL,
@@ -39,7 +37,6 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.trenchGun]: PELLET,
   [Weapon.drilling]: PELLET,
   [Weapon.svt40]: RIFLE,
-  [Weapon.mosin]: RIFLE,
   [Weapon.mosinScoped]: RIFLE,
   [Weapon.ppsh]: SMALL,
   [Weapon.tokarev]: SMALL,

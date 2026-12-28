@@ -108,37 +108,7 @@ function pistolReload(weapon: HandWeapon): Move {
 const ABOVE: Spot = [0, 5.4, -4.5];
 const PRESSED_IN: Spot = [0, 1.4, -4.5];
 
-/** Five rounds on a strip are pressed down into the open bolt, whose handle the right hand works. */
-function stripReload(weapon: HandWeapon): Move {
-  const { left, right } = restOf(weapon);
-  const { shift, turn } = FROM_ABOVE;
-  const bolt = middleOf(weapon, WeaponPart.bolt) ?? right;
-  const above: Track = [
-    [0.3, TO_THE_BELT],
-    [0.44, ABOVE],
-    [0.5, ABOVE],
-    [0.6, PRESSED_IN],
-  ];
-  return {
-    shift: [...presented(shift), ...jolts(shift, 0.6, [0, -0.02, 0]), ...lowered(shift)],
-    turn: [...presented(turn), ...jolts(turn, 0.6, [-0.05, 0, 0]), ...lowered(turn)],
-    left: [
-      [0.08, left],
-      [0.24, TO_THE_BELT],
-      ...above.map(([share, spot]) => [share, shifted(spot, [-1.6, 1.8, 0.6])] as const),
-      [0.64, [-1.6, 4, -4]],
-      [0.78, left],
-    ],
-    ...boltWork(bolt, right, [0.05, 0.22], [0.7, 0.93]),
-    things: [
-      { thing: Thing.clip, path: above, during: [[0.26, 0.6]] },
-      { thing: Thing.emptyClip, path: thrownOut([1, 3, -4], 0.61), during: [[0.61, 0.78]] },
-    ],
-    clicks: [0.12, 0.2, 0.57, 0.6, 0.85, 0.92],
-  };
-}
-
-/** The telescope is in the way of a strip, so every round goes in by itself, from the right. */
+/** A telescope is in the way of a clip, so every round goes in by itself, from the right. */
 function singleRounds(weapon: HandWeapon): Move {
   const { left, right } = restOf(weapon);
   const { shift, turn } = FROM_ABOVE;
@@ -324,9 +294,6 @@ function rocketReload(weapon: HandWeapon): Move {
 
 const RELOADS = new Map<HandWeapon, (weapon: HandWeapon) => Move>([
   [Weapon.garand, enBlocReload],
-  [Weapon.springfield, stripReload],
-  [Weapon.kar98k, stripReload],
-  [Weapon.mosin, stripReload],
   [Weapon.trenchGun, tubeReload],
   [Weapon.drilling, breakOpenReload],
   [Weapon.tozB, breakOpenReload],

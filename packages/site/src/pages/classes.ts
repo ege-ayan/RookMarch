@@ -23,11 +23,6 @@ const ADVICE: Readonly<Record<Kit, readonly string[]>> = {
     "Your grenades go off three and a half seconds after you let go. Bounce them off a wall and around the corner.",
     "Empty? The spade needs one blow, and reaches further than you would think.",
   ],
-  [Kit.boltRifleman]: [
-    "Keep your distance. Between two of your shots a submachine gun fires about ten.",
-    "Fire, step behind the wall, work the bolt, step out somewhere else.",
-    "A head counts double, but you do not need it. Aim for the middle, and wait until two of them stand in one line: the bullet goes through.",
-  ],
   [Kit.shockTrooper]: [
     "Throw smoke into the street and cross it. It hides you for fourteen seconds, from bots too.",
     "Inside, you are faster than anybody. Outside, keep to the walls.",
@@ -64,18 +59,18 @@ function overview(): Page {
     path: "/classes/",
     name: "Classes",
     parents: [],
-    title: titled("Seven soldier classes of a WW2 shooter"),
+    title: titled("Six soldier classes of a WW2 shooter"),
     description:
       "Rifleman, shock trooper, shotgunner, support, anti-tank or sniper: what each WW2 class carries on all three sides, how to play it, and 3D models.",
     share: {
       picture: scene("foundry-hall"),
       alt: "Two Soviet soldiers run through the ruined hall of a tractor factory.",
-      line: "Seven ways to be useful",
+      line: "Six ways to be useful",
     },
     subject: collectionOf(KITS.map((kit) => ({ name: KIT_NAMES[kit], path: classPath(kit) }))),
     body: html`${opening(
       "Classes",
-      "Seven ways to be useful. Each is a fixed set, so nobody has a better one than you, only a different one.",
+      "Six ways to be useful. Each is a fixed set, so nobody has a better one than you, only a different one.",
       "foundry-hall",
       "Two Soviet soldiers run through the ruined hall of a tractor factory.",
     )}

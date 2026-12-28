@@ -13,8 +13,6 @@ const LAUNCHER: Kick = { loose: 0.02, steady: 0.015, aside: 0.008 };
 export const KICKS: Readonly<Record<Weapon, Kick>> = {
   [Weapon.garand]: RIFLE,
   [Weapon.gewehr43]: RIFLE,
-  [Weapon.springfield]: HEAVY_RIFLE,
-  [Weapon.kar98k]: HEAVY_RIFLE,
   [Weapon.springfieldScoped]: HEAVY_RIFLE,
   [Weapon.kar98kScoped]: HEAVY_RIFLE,
   [Weapon.thompson]: { loose: 0.0085, steady: 0.006, aside: 0.005 },
@@ -22,7 +20,6 @@ export const KICKS: Readonly<Record<Weapon, Kick>> = {
   [Weapon.bar]: { loose: 0.0105, steady: 0.0055, aside: 0.004 },
   [Weapon.mg42]: { loose: 0.0065, steady: 0.002, aside: 0.003 },
   [Weapon.svt40]: RIFLE,
-  [Weapon.mosin]: HEAVY_RIFLE,
   [Weapon.mosinScoped]: HEAVY_RIFLE,
   [Weapon.ppsh]: { loose: 0.0065, steady: 0.0042, aside: 0.005 },
   [Weapon.dp27]: { loose: 0.0095, steady: 0.0042, aside: 0.003 },

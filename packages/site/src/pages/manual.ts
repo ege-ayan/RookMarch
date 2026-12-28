@@ -156,7 +156,7 @@ function start(): Html {
 
 function choice(): Html {
   return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet with any <a href="/classes/">class</a>, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Click what you want, then go into battle.</p>
-    ${photo("choice", "The choice before a battle: a map of the village and its fields, the seven classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
+    ${photo("choice", "The choice before a battle: a map of the village and its fields, the six classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
       <li>A new match waits twelve seconds for you. Then you go in with whatever is chosen.</li>
@@ -187,7 +187,7 @@ function shooting(): Html {
       <li>A head counts double. Arms and legs count three quarters.</li>
       <li>Bullets take time to arrive. Aim ahead of whoever runs, and further ahead of whatever flies.</li>
       <li>Machine guns hit hard. They are at their best when you crouch and aim.</li>
-      <li>Rifles with a bolt, machine guns and everything larger shoot through people. Two enemies in one line are one bullet's work.</li>
+      <li>Sniper rifles, machine guns and everything larger shoot through people. Two enemies in one line are one bullet's work.</li>
       <li>A bar shows how long a reload still takes. It cannot be hurried, but sprinting or a blow with the butt breaks it off.</li>
       <li>Somebody right in front of you and nothing in the magazine? V. A heavy rifle hits harder than a pistol, and takes longer to come back.</li>
       <li>A spade needs one blow. A knife leaves next to nothing, and from behind nothing at all.</li>

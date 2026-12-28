@@ -35,7 +35,6 @@ const LOOK_TICKS = 8;
 /** How far each kit likes to be from its target, in metres. */
 const REACH: Readonly<Record<Kit, number>> = {
   [Kit.rifleman]: 45,
-  [Kit.boltRifleman]: 60,
   [Kit.shockTrooper]: 12,
   [Kit.shotgunner]: 14,
   [Kit.support]: 50,

@@ -348,7 +348,7 @@ export class Room {
   /** What someone gets who wants this kit. Too many snipers would leave nobody to fight beside. */
   #kitFor(side: Side, wanted: Kit, self?: Person): Kit {
     const snipers = this.#peopleOn(side).filter((person) => person !== self && person.kit === Kit.sniper);
-    return wanted === Kit.sniper && snipers.length >= MOST_SNIPERS ? Kit.boltRifleman : wanted;
+    return wanted === Kit.sniper && snipers.length >= MOST_SNIPERS ? Kit.rifleman : wanted;
   }
 
   #dismiss(connection: Connection, code: CloseCode): void {

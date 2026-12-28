@@ -917,7 +917,7 @@ describe("a soldier in a battle", () => {
     for (const hasFriendlyFire of [false, true]) {
       const stage = new Stage();
       stage.battle.hasFriendlyFire = hasFriendlyFire;
-      const shooter = stage.join([60, 14, 60], Kit.boltRifleman);
+      const shooter = stage.join([60, 14, 60], Kit.sniper);
       stage.join([60, 14, 200]);
       const friend = stage.join([70, 14, 60]);
       stage.play(20, [shooter, () => ({ aim: true, pitch: -0.03 })], [friend, () => ({})]);

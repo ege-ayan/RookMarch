@@ -67,11 +67,10 @@ function heavyIn(body: string, dark: string): Model<GunPart> {
     mount: [
       { from: [-5, -6, -5], to: [5, -4.4, 6], color: body },
       ...mirrored({ from: [3.2, -4.4, -3], to: [4.6, 2, 3], color: body }),
-      // The shield, bent back at its sides.
-      ...mirrored({ from: [2.4, -8, -8], to: [12, 5, -7.2], color: body }),
-      ...mirrored({ from: [12, -7, -7.6], to: [15, 3.6, -5.6], color: dark }),
+      // The shield, bent back at its sides. The gunner looks over it.
+      ...mirrored({ from: [2.4, -8, -8], to: [12, 2.6, -7.2], color: body }),
+      ...mirrored({ from: [12, -7, -7.6], to: [15, 1.6, -5.6], color: dark }),
       { from: [-2.4, -8, -8], to: [2.4, -3, -7.2], color: body },
-      { from: [-2.4, 3.4, -8], to: [2.4, 5, -7.2], color: body },
       ...mirrored({ from: [4.6, -3, 2], to: [5.4, 1, 6], color: STEEL }),
       // Rounds are stacked beside it.
       ...[8, 10, 12].map((x): ModelBox => ({ from: [x, -15, 4], to: [x + 1.2, -13.6, 14], color: BRASS })),

@@ -32,38 +32,6 @@ export const WEAPON_HISTORIES: Readonly<Record<string, History>> = {
       ["Magazine", "10 rounds"],
     ],
   },
-  springfield: {
-    fullName: "M1903 Springfield",
-    article: "M1903 Springfield",
-    text: "The American rifle of the First World War borrowed so much from Mauser that the United States had to pay for it. By 1941 the Garand was taking its place, but there were not enough of those, and the Marines still landed on Guadalcanal with the Springfield. It stayed on until the end as a sniper's rifle and for firing grenades.",
-    facts: [
-      ["Made in", "United States"],
-      ["In service from", "1903"],
-      ["Cartridge", ".30-06 Springfield"],
-      ["Magazine", "5 rounds"],
-    ],
-  },
-  kar98k: {
-    fullName: "Karabiner 98k (Kar98k)",
-    article: "Karabiner 98k",
-    text: "The name means short carbine 98, after the Mauser action of 1898 inside it. That action was so sound that hunting rifles are still built around it. More than 14 million were made, and it remained the ordinary rifle of the German infantry from the first day of the war to the last.",
-    facts: [
-      ["Made in", "Germany"],
-      ["In service from", "1935"],
-      ["Cartridge", "7.92 x 57 mm Mauser"],
-      ["Built", "More than 14 million"],
-    ],
-  },
-  "mosin-nagant": {
-    article: "Mosin–Nagant",
-    text: "A Russian officer and a Belgian gunmaker both had a hand in this rifle of 1891. It was simple, it did not mind mud or frost, and some 37 million were made. The version of the Second World War is the M1891/30, a little shorter than what the soldiers of the Tsar had carried.",
-    facts: [
-      ["Made in", "Russia, then the Soviet Union"],
-      ["In service from", "1891"],
-      ["Cartridge", "7.62 x 54 mmR"],
-      ["Built", "About 37 million"],
-    ],
-  },
   thompson: {
     fullName: "Thompson M1A1",
     article: "Thompson submachine gun",

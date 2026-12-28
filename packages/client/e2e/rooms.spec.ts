@@ -244,7 +244,7 @@ test("a player chooses a class, which the browser remembers", async ({ browser }
   await expect(page.getByRole("radio", { name: "Shock trooper" })).toBeChecked();
 });
 
-test("the third sniper of a team gets another rifle", async ({ browser }) => {
+test("the third sniper of a team goes as a rifleman", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
   await createRoom(host);
   await chooseClass(host, "Sniper");
@@ -258,7 +258,7 @@ test("the third sniper of a team gets another rifle", async ({ browser }) => {
     await chooseClass(guest, "Sniper");
     guests.push(guest);
   }
-  await expect(guests[3]?.getByRole("status") ?? host.getByRole("alert")).toContainText("2 snipers already");
+  await expect(guests[3]?.getByRole("status") ?? host.getByRole("alert")).toContainText("You go as a rifleman");
   await expect(host.getByRole("status")).toHaveCount(0);
 });
 

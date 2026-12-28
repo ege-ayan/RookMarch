@@ -221,7 +221,7 @@ const GUIDES: readonly Guide[] = [
     name: "Which class to choose",
     title: "Which class to choose: a guide for beginners",
     description:
-      "Seven classes and what they are good for: which one to start with, which one your team is missing, and which one to leave for later.",
+      "Six classes and what they are good for: which one to start with, which one your team is missing, and which one to leave for later.",
     text: "There is no best class. There is one that fits the street in front of you.",
     picture: ["foundry-hall", "Two Soviet soldiers run through the ruined hall of a tractor factory."],
     chapters: [
@@ -233,7 +233,7 @@ const GUIDES: readonly Guide[] = [
         "What the map asks for",
         html`<ul class="advice">
           <li>Narrow streets, stairs and factory halls: a submachine gun or a shotgun, as on <a href="/maps/red-foundry/">Red Foundry</a>.</li>
-          <li>Fields, rivers and roofs with a view: a bolt-action rifle, or a <a href="/classes/sniper/">sniper</a> if there is a place left. Only two people per side may be one.</li>
+          <li>Fields, rivers and roofs with a view: a <a href="/classes/sniper/">sniper</a> if there is a place left, or else a rifleman who takes their time. Only two people per side may be one.</li>
           <li>A road that everybody has to cross: <a href="/classes/support/">support</a>, on one knee behind sandbags.</li>
         </ul>`,
       ],

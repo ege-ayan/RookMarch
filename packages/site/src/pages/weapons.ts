@@ -41,12 +41,7 @@ const DISTANCES = [10, 40, 80, 150] as const;
 
 /** What is found under each heading, by the roles of the armoury. */
 const GROUPS: readonly (readonly [name: string, text: string, roles: readonly string[]])[] = [
-  ["Rifles", "One pull, one shot, no working of a bolt. What most people carry, and for a reason.", ["Rifle"]],
-  [
-    "Bolt-action rifles",
-    "A single hit in the chest ends it, and the bullet goes on into whoever stands behind. A miss gives the other side a second to think.",
-    ["Bolt-action rifle"],
-  ],
+  ["Rifles", "One pull, one shot. What most people carry, and for a reason.", ["Rifle"]],
   [
     "Submachine guns",
     "For doorways, stairs and cellars. Past thirty metres they are mostly noise.",

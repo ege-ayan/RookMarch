@@ -30,7 +30,8 @@ const Key = {
   sensitivity: "rookmarch.sensitivity",
   effectsVolume: "rookmarch.volume",
   musicVolume: "rookmarch.musicVolume",
-  kit: "rookmarch.kit",
+  /** Not `rookmarch.kit`, under which older versions left other numbers. */
+  kit: "rookmarch.class",
   autoRespawn: "rookmarch.respawnsAutomatically",
   frameRate: "rookmarch.showsFrameRate",
   ping: "rookmarch.showsPing",

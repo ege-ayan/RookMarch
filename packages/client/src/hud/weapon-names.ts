@@ -3,14 +3,12 @@ import { type Gear, Kit } from "@rookmarch/shared/combat/kits";
 
 export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.garand]: "M1 Garand",
-  [Weapon.springfield]: "Springfield",
   [Weapon.thompson]: "Thompson",
   [Weapon.bar]: "BAR",
   [Weapon.bazooka]: "Bazooka",
   [Weapon.springfieldScoped]: "Scoped Springfield",
   [Weapon.colt]: "Colt M1911",
   [Weapon.gewehr43]: "Gewehr 43",
-  [Weapon.kar98k]: "Kar98k",
   [Weapon.mp40]: "MP 40",
   [Weapon.mg42]: "MG 42",
   [Weapon.panzerschreck]: "Panzerschreck",
@@ -58,7 +56,6 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.ironGun]: "Old Iron's gun",
   [Weapon.ppsh]: "PPSh-41",
   [Weapon.svt40]: "SVT-40",
-  [Weapon.mosin]: "Mosin-Nagant",
   [Weapon.dp27]: "DP-27",
   [Weapon.ptrs]: "PTRS-41",
   [Weapon.mosinScoped]: "Scoped Mosin-Nagant",
@@ -68,7 +65,6 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
 
 export const KIT_NAMES: Readonly<Record<Kit, string>> = {
   [Kit.rifleman]: "Rifleman",
-  [Kit.boltRifleman]: "Bolt-action rifleman",
   [Kit.shockTrooper]: "Shock trooper",
   [Kit.shotgunner]: "Shotgunner",
   [Kit.support]: "Support",

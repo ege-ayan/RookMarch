@@ -2,14 +2,7 @@ import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 
 import { PTRS_MODEL } from "./anti-tank-rifle-model.ts";
 import { KNIFE_MODEL, SPADE_MODEL } from "./blade-model.ts";
-import {
-  KAR98K_MODEL,
-  MOSIN_MODEL,
-  SCOPED_KAR98K_MODEL,
-  SCOPED_MOSIN_MODEL,
-  SCOPED_SPRINGFIELD_MODEL,
-  SPRINGFIELD_MODEL,
-} from "./bolt-action-model.ts";
+import { SCOPED_KAR98K_MODEL, SCOPED_MOSIN_MODEL, SCOPED_SPRINGFIELD_MODEL } from "./bolt-action-model.ts";
 import { BAZOOKA_MODEL, PANZERSCHRECK_MODEL } from "./launcher-model.ts";
 import { BAR_MODEL, DP_27_MODEL, MG42_MODEL } from "./light-machine-gun-model.ts";
 import { COLT_MODEL, LUGER_MODEL, TOKAREV_MODEL } from "./pistol-model.ts";
@@ -23,14 +16,12 @@ export const WEAPON_VOXEL_METRES = 0.02;
 
 export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> = {
   [Weapon.garand]: GARAND_MODEL,
-  [Weapon.springfield]: SPRINGFIELD_MODEL,
   [Weapon.thompson]: THOMPSON_MODEL,
   [Weapon.bar]: BAR_MODEL,
   [Weapon.bazooka]: BAZOOKA_MODEL,
   [Weapon.springfieldScoped]: SCOPED_SPRINGFIELD_MODEL,
   [Weapon.colt]: COLT_MODEL,
   [Weapon.gewehr43]: GEWEHR_43_MODEL,
-  [Weapon.kar98k]: KAR98K_MODEL,
   [Weapon.mp40]: MP40_MODEL,
   [Weapon.mg42]: MG42_MODEL,
   [Weapon.panzerschreck]: PANZERSCHRECK_MODEL,
@@ -42,7 +33,6 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> =
   [Weapon.knife]: KNIFE_MODEL,
   [Weapon.ppsh]: PPSH_MODEL,
   [Weapon.svt40]: SVT_40_MODEL,
-  [Weapon.mosin]: MOSIN_MODEL,
   [Weapon.dp27]: DP_27_MODEL,
   [Weapon.ptrs]: PTRS_MODEL,
   [Weapon.mosinScoped]: SCOPED_MOSIN_MODEL,

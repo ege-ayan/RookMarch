@@ -156,9 +156,6 @@ export function workOf(weapon: HandWeapon): Move | null {
 }
 
 const BOLT_ACTIONS: ReadonlySet<HandWeapon> = new Set<HandWeapon>([
-  Weapon.springfield,
-  Weapon.kar98k,
-  Weapon.mosin,
   Weapon.springfieldScoped,
   Weapon.kar98kScoped,
   Weapon.mosinScoped,

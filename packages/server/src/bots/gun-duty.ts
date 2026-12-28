@@ -6,7 +6,7 @@ import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { GunPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
-import { type FixedGunWeapon, GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
+import { type FixedGunWeapon, GUN_TRAITS, gunnerHeight } from "@rookmarch/shared/vehicles/fixed-gun";
 
 import { type Aim, lookToHit } from "./aim.ts";
 import { nearest, type Prey, peopleAsPrey, tanksAsPrey } from "./prey.ts";
@@ -44,7 +44,8 @@ export class GunDuty {
     if (own === undefined) {
       return { fire: false, use: false, aim: true };
     }
-    const eyes = eyesOf({ feet: own.feet, isCrouched: false });
+    const [x, y, z] = own.feet;
+    const eyes: Position = gun === null ? eyesOf(own) : [x, y + gunnerHeight(gun.kind, aim.look.pitch), z];
     this.#watch(scene, gunner, gun, eyes);
     const prey = this.#prey;
     if (prey === null) {

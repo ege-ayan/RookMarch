@@ -11,9 +11,6 @@ const BUTTS: ReadonlyMap<HandWeapon, Butt> = new Map<HandWeapon, Butt>([
   [Weapon.garand, { damage: 78, ticks: 46 }],
   [Weapon.gewehr43, { damage: 76, ticks: 46 }],
   [Weapon.svt40, { damage: 74, ticks: 44 }],
-  [Weapon.springfield, { damage: 78, ticks: 44 }],
-  [Weapon.kar98k, { damage: 78, ticks: 44 }],
-  [Weapon.mosin, { damage: 82, ticks: 48 }],
   // Nobody wants to break their telescope.
   [Weapon.springfieldScoped, { damage: 65, ticks: 48 }],
   [Weapon.kar98kScoped, { damage: 65, ticks: 48 }],

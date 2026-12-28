@@ -113,7 +113,7 @@ describe("other weapons", () => {
   });
 
   it("kill with one hit in the chest and then take their time, with a bolt", () => {
-    const { force, ticksPerShot } = ARSENAL[Weapon.kar98k];
+    const { force, ticksPerShot } = ARSENAL[Weapon.kar98kScoped];
     expect(force === null ? 0 : damageAt(force, 200)).toBeGreaterThanOrEqual(FULL_HEALTH);
     expect(ticksPerShot).toBeGreaterThan(50);
   });

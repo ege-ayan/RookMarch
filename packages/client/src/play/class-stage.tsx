@@ -23,7 +23,7 @@ type ClassStageProps = {
 /** The player's soldier as the others will see them, and the choice of what they carry. */
 export function ClassStage({ team, wanted, granted, onChange, children }: ClassStageProps): JSX.Element {
   const { exhibit, name, role, text, traits } = useMemo(() => classEntry(team, wanted), [team, wanted]);
-  const isRefused = wanted === Kit.sniper && granted === Kit.boltRifleman;
+  const isRefused = wanted === Kit.sniper && granted !== null && granted !== Kit.sniper;
   return (
     <section class="class-stage">
       <ShowcaseCanvas exhibit={exhibit} label={`${name} of the ${TEAM_NAMES[team]}`} />
@@ -54,7 +54,7 @@ export function ClassStage({ team, wanted, granted, onChange, children }: ClassS
       </fieldset>
       {isRefused && (
         <p role="status" class="notice">
-          Your team has {MOST_SNIPERS} snipers already. You get a bolt-action rifle.
+          Your team has {MOST_SNIPERS} snipers already. You go as a rifleman.
         </p>
       )}
     </section>

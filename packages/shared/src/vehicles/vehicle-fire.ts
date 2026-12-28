@@ -6,7 +6,7 @@ import { directionOf } from "../movement/angles.ts";
 import type { PlayerCommand } from "../movement/player.ts";
 import type { Actor } from "./actor.ts";
 import { plus } from "./attitude.ts";
-import { gunCrewFeet, gunLook } from "./fixed-gun.ts";
+import { gunLook, gunnerEyes } from "./fixed-gun.ts";
 import type { PlaneState } from "./plane.ts";
 import { type PlaneBombs, planeTraits } from "./plane-traits.ts";
 import { Seat } from "./seats.ts";
@@ -49,7 +49,7 @@ export function firedWith(
     case Seat.gun: {
       const { sequence, input } = command;
       const look = gunLook(ride, input);
-      const eyes = eyesOf({ feet: gunCrewFeet(ride.kind, ride.place, look.yaw), isCrouched: false });
+      const eyes = gunnerEyes(ride.kind, ride.place, look);
       const { aimed, hip } = ARSENAL[weapon].spread;
       return [strayBullet(weapon, eyes, { sequence, input: look }, { shooterId, spread: input.aim ? aimed : hip })];
     }

@@ -1,18 +1,14 @@
-import type { ModelBox } from "../solid/box-model.ts";
-import { ironSights, SIGHT_HEIGHT } from "./sights.ts";
+import { SIGHT_HEIGHT } from "./sights.ts";
 import { type WeaponBox, WeaponPart } from "./weapon-part.ts";
 
 const STEEL = "#33363a";
 const BRIGHT_STEEL = "#8a9098";
 
-/** What tells one rifle from another: its woods, how far its stock and its bare barrel reach ahead, and its bolt. */
-type Shape = { wood: string; darkWood: string; stockAhead: number; muzzleAhead: number; handle: ModelBox };
-
-const BENT_HANDLE: ModelBox = { from: [1.6, -0.9, -0.7], to: [2.4, 0.9, 0.3], color: BRIGHT_STEEL };
-const STRAIGHT_HANDLE: ModelBox = { from: [1.6, 0.6, -0.6], to: [2.8, 1.4, 0.2], color: BRIGHT_STEEL };
+/** What tells one rifle from another: its woods, how far its stock and its bare barrel reach ahead. */
+type Shape = { wood: string; darkWood: string; stockAhead: number; muzzleAhead: number };
 
 /** A rifle that is loaded by hand for every shot. Measured from its grip, in voxels of 2 cm. */
-function boltAction({ wood, darkWood, stockAhead, muzzleAhead, handle }: Shape): WeaponBox[] {
+function boltAction({ wood, darkWood, stockAhead, muzzleAhead }: Shape): WeaponBox[] {
   return [
     // Stock, from the shoulder to the grip.
     { from: [-1, -6.3, 12], to: [1, -0.7, 21], color: wood },
@@ -27,7 +23,8 @@ function boltAction({ wood, darkWood, stockAhead, muzzleAhead, handle }: Shape):
     // The bolt.
     { from: [-0.5, 0.6, -9], to: [0.5, 1.5, 0.2], color: BRIGHT_STEEL, part: WeaponPart.bolt },
     { from: [0.4, 0.7, -0.6], to: [2, 1.3, 0.2], color: BRIGHT_STEEL, part: WeaponPart.bolt },
-    { ...handle, part: WeaponPart.bolt },
+    // Its handle is bent, as a telescope leaves no room for a straight one.
+    { from: [1.6, -0.9, -0.7], to: [2.4, 0.9, 0.3], color: BRIGHT_STEEL, part: WeaponPart.bolt },
     // Forestock with its two bands, and the barrel.
     { from: [-1.05, -1.6, -stockAhead], to: [1.05, 0.4, -13], color: wood },
     { from: [-0.85, 0.4, -stockAhead], to: [0.85, 1.4, -14], color: darkWood },
@@ -53,27 +50,20 @@ const SPRINGFIELD = boltAction({
   darkWood: "#5f4022",
   stockAhead: 36,
   muzzleAhead: 42,
-  handle: BENT_HANDLE,
 });
 const KAR98K = boltAction({
   wood: "#7b4c26",
   darkWood: "#5d381c",
   stockAhead: 34,
   muzzleAhead: 42,
-  handle: BENT_HANDLE,
 });
 
-/** The longest of them, with a magazine that shows below the stock. A telescope leaves no room for a straight bolt. */
-function mosin(handle: ModelBox): WeaponBox[] {
-  return [
-    ...boltAction({ wood: "#94602f", darkWood: "#7a4a22", stockAhead: 38, muzzleAhead: 46, handle }),
-    { from: [-0.6, -4.4, -9.6], to: [0.6, -2.2, -4.6], color: STEEL },
-  ];
-}
+/** The longest of them, with a magazine that shows below the stock. */
+const MOSIN: readonly WeaponBox[] = [
+  ...boltAction({ wood: "#94602f", darkWood: "#7a4a22", stockAhead: 38, muzzleAhead: 46 }),
+  { from: [-0.6, -4.4, -9.6], to: [0.6, -2.2, -4.6], color: STEEL },
+];
 
-export const SPRINGFIELD_MODEL: readonly WeaponBox[] = [...SPRINGFIELD, ...ironSights(-41, -9)];
-export const KAR98K_MODEL: readonly WeaponBox[] = [...KAR98K, ...ironSights(-41, -13)];
 export const SCOPED_SPRINGFIELD_MODEL: readonly WeaponBox[] = [...SPRINGFIELD, ...TELESCOPE];
 export const SCOPED_KAR98K_MODEL: readonly WeaponBox[] = [...KAR98K, ...TELESCOPE];
-export const MOSIN_MODEL: readonly WeaponBox[] = [...mosin(STRAIGHT_HANDLE), ...ironSights(-45, -13)];
-export const SCOPED_MOSIN_MODEL: readonly WeaponBox[] = [...mosin(BENT_HANDLE), ...TELESCOPE];
+export const SCOPED_MOSIN_MODEL: readonly WeaponBox[] = [...MOSIN, ...TELESCOPE];
