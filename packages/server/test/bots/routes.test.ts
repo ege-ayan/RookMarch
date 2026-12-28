@@ -19,7 +19,7 @@ function find(routes: Routes, from: number): void {
 
 /** Searches until the ways to every goal are found. */
 function foundAll(routes: Routes, goals: number): Routes {
-  for (let tick = 0; tick < goals * 20; tick += 1) {
+  for (let tick = 0; tick < goals * 30; tick += 1) {
     for (let goal = 0; goal < goals; goal += 1) {
       routes.distance([0, 0, 0], goal);
     }

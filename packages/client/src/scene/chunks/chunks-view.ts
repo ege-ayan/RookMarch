@@ -1,4 +1,5 @@
-import { BLOCK_METRES, CHUNK_BLOCKS, CHUNK_COUNT, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import { BLOCK_METRES, CHUNK_BLOCKS, CHUNK_COUNT, chunkNumber, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { BufferAttribute, BufferGeometry, Group, type Material, Mesh, Sphere, Vector3 } from "three";
 
@@ -9,8 +10,14 @@ import { cornerOf, mergeChunks, TILE_CHUNKS, type TileMesh, tileOf } from "./til
 
 /** Blocks are read on the main thread, for so long in each frame: longer while nothing is there to be seen yet. */
 const FRAME_MS = { loading: 12, playing: 3 } as const;
+/** The world is there to be played in once everything this near is shown. The rest comes while the player looks around. */
+const NEAR_METRES = 200;
+/** After this many metres it is looked again at what is nearest. */
+const TURN_METRES = 40;
 /** Each tile that is put together costs up to a millisecond. */
 const TILES_PER_FRAME = 4;
+/** Fewer than this are built within a few frames, in any order. */
+const SORTED_FROM = 300;
 
 /** The world's blocks. Tiles appear one by one as their chunks are built. */
 export class ChunksView {
@@ -18,6 +25,8 @@ export class ChunksView {
   readonly #workers: MeshWorkers;
   readonly #material: Material;
   readonly #isComplete = Promise.withResolvers<undefined>();
+  /** Where everything was put in order from, eastwards and southwards. */
+  #middle: readonly [x: number, z: number] | null = null;
   #world: VoxelWorld;
   #isLoading = true;
   #hasChanged = false;
@@ -50,7 +59,7 @@ export class ChunksView {
     return hasChanged;
   }
 
-  /** Settles once every chunk of the world is shown. */
+  /** Settles once everything around the eyes is shown. */
   async complete(): Promise<void> {
     await this.#isComplete.promise;
   }
@@ -67,8 +76,9 @@ export class ChunksView {
     }
   }
 
-  /** Call for every frame. */
-  refresh(): void {
+  /** Call for every frame, with where it is seen from. */
+  refresh([x, , z]: Position): void {
+    this.#sort(x, z);
     const end = performance.now() + (this.#isLoading ? FRAME_MS.loading : FRAME_MS.playing);
     for (const chunk of this.#stale) {
       this.#stale.delete(chunk);
@@ -78,10 +88,35 @@ export class ChunksView {
       }
     }
     this.#assemble();
-    if (this.#isLoading && this.#stale.size + this.#underway.size + this.#loose.size === 0) {
+    if (this.#isLoading && !this.#isWaitingNear(x, z)) {
       this.#isLoading = false;
       this.#isComplete.resolve(undefined);
     }
+  }
+
+  /** The nearest come first. Changes always do, as they are only added to an order that is worked off by then. */
+  #sort(x: number, z: number): void {
+    const [middleX, middleZ] = this.#middle ?? [Number.POSITIVE_INFINITY, 0];
+    if (this.#stale.size < SORTED_FROM || Math.hypot(x - middleX, z - middleZ) < TURN_METRES) {
+      return;
+    }
+    this.#middle = [x, z];
+    const all = Array.from(this.#stale, (chunk) => ({ chunk, metres: metresTo(chunk, x, z) }));
+    this.#stale.clear();
+    for (const { chunk } of all.toSorted((one, other) => one.metres - other.metres)) {
+      this.#stale.add(chunk);
+    }
+  }
+
+  #isWaitingNear(x: number, z: number): boolean {
+    const isNear = (chunk: number): boolean => metresTo(chunk, x, z) < NEAR_METRES;
+    // They are in order, so the first says it for all.
+    const [next] = this.#stale;
+    return (
+      (next !== undefined && isNear(next)) ||
+      Array.from(this.#underway).some(isNear) ||
+      Array.from(this.#loose, (tile) => chunkNumber(cornerOf(tile))).some(isNear)
+    );
   }
 
   dispose(): void {
@@ -152,6 +187,13 @@ export class ChunksView {
       this.#meshes.set(tile, mesh);
     }
   }
+}
+
+/** From a place to the middle of a chunk, seen from above. */
+function metresTo(chunk: number, x: number, z: number): number {
+  const [chunkX, , chunkZ] = chunkPlaceOf(chunk);
+  const side = CHUNK_BLOCKS * BLOCK_METRES;
+  return Math.hypot((chunkX + 0.5) * side - x, (chunkZ + 0.5) * side - z);
 }
 
 function meshAt(tile: number, geometry: BufferGeometry, material: Material): Mesh {

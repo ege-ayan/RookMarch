@@ -418,7 +418,7 @@ describe("snapshots", () => {
     expect(first).toMatchObject({ id: 23, ...stance });
     expect(second?.id).toBe(0);
     for (const [axis, metres] of pose.feet.entries()) {
-      expect(Math.abs((first?.feet[axis] ?? 0) - metres)).toBeLessThan(0.01);
+      expect(Math.abs((first?.feet[axis] ?? 0) - metres)).toBeLessThan(0.012);
     }
   });
 

@@ -3,18 +3,21 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
 import type { Ground } from "./ground.ts";
-import { Search, UNREACHABLE } from "./search.ts";
+import { Search } from "./search.ts";
 import { cellOf } from "./walk-grid.ts";
+import { Ways } from "./ways.ts";
 
-/** Cells looked at in one tick, which takes less than a millisecond. */
-const CELLS_PER_TICK = 10_000;
+/** Cells looked at in one tick. 20 000 take about a millisecond. Whoever has no way at all yet is waiting for it. */
+const CELLS_PER_TICK = { again: 20_000, first: 60_000 } as const;
 /** After a blast the ways to a goal are found again, but not more often than this. */
 const REFRESH_TICKS = TICKS_PER_SECOND * 2;
 /** How far ahead a walker looks for the furthest cell that they can go straight to. */
 const LOOKAHEAD = 7;
 
-/** For every cell, how far it is from one goal. */
-type Field = { distances: Uint16Array; foundAt: number; isStale: boolean };
+/** A way that nobody has asked for in so long is forgotten, as each takes up most of a megabyte. */
+const FORGET_TICKS = TICKS_PER_SECOND * 45;
+
+type Field = { ways: Ways; foundAt: number; askedAt: number; isStale: boolean };
 
 /** Where to go next. */
 export type Leg = { place: Position; needsJump: boolean };
@@ -28,6 +31,7 @@ export class Routes {
   readonly #goals: readonly number[];
   readonly #fields = new Map<number, Field>();
   readonly #wanted = new Set<number>();
+  #tick = 0;
   /** Whether the ground has changed since the search began. */
   #isSpoilt = false;
   #search: { goal: number; search: Search } | null = null;
@@ -47,38 +51,41 @@ export class Routes {
 
   /** Finds the ways to the goals that were asked for, a part of one of them in each tick. */
   step(tick: number): void {
+    this.#tick = tick;
     this.#search ??= this.#nextSearch(tick);
-    if (this.#search?.search.advance(CELLS_PER_TICK) === true) {
+    if (this.#search === null) {
+      return;
+    }
+    const isKnown = this.#fields.has(this.#search.goal);
+    if (this.#search.search.advance(isKnown ? CELLS_PER_TICK.again : CELLS_PER_TICK.first)) {
       const { goal, search } = this.#search;
-      this.#fields.set(goal, { distances: search.distances, foundAt: tick, isStale: this.#isSpoilt });
+      this.#fields.set(goal, {
+        ways: new Ways(search.distances),
+        foundAt: tick,
+        askedAt: tick,
+        isStale: this.#isSpoilt,
+      });
       this.#search = null;
     }
   }
 
   /** Steps from a place to a goal, null while they are not known or when there is no way. */
   distance(from: Position, goal: number): number | null {
-    this.#wanted.add(goal);
-    const distances = this.#fields.get(goal)?.distances;
-    if (distances === undefined) {
-      return null;
-    }
-    const steps = distances[this.#startOf(from, distances)] ?? UNREACHABLE;
-    return steps === UNREACHABLE ? null : steps;
+    return this.#waysTo(goal)?.distance(this.#startOf(from, goal)) ?? null;
   }
 
   /** The next leg of the way to a goal, null when there is none. */
   next(from: Position, goal: number): Leg | null {
-    this.#wanted.add(goal);
-    const distances = this.#fields.get(goal)?.distances;
-    if (distances === undefined) {
+    const ways = this.#waysTo(goal);
+    if (ways === null) {
       return null;
     }
-    const start = this.#startOf(from, distances);
+    const start = this.#startOf(from, goal);
     let cell = start;
     let leg: Leg | null = start === cellOf(from) ? null : { place: this.#grid.placeOf(start), needsJump: false };
     for (let ahead = 0; ahead < LOOKAHEAD; ahead += 1) {
-      const next = this.#nearest(this.#grid.waysFrom(cell), distances);
-      if (next === null || (distances[next] ?? UNREACHABLE) >= (distances[cell] ?? UNREACHABLE)) {
+      const next = ways.nearest(this.#grid.waysFrom(cell));
+      if (next === null || ways.gain(cell, next) <= 0) {
         break;
       }
       const place = this.#grid.placeOf(next);
@@ -94,7 +101,23 @@ export class Routes {
     return leg;
   }
 
+  /** Null while they are not known. */
+  #waysTo(goal: number): Ways | null {
+    this.#wanted.add(goal);
+    const field = this.#fields.get(goal);
+    if (field === undefined) {
+      return null;
+    }
+    field.askedAt = this.#tick;
+    return field.ways;
+  }
+
   #nextSearch(tick: number): { goal: number; search: Search } | null {
+    for (const [goal, { askedAt }] of this.#fields) {
+      if (tick - askedAt > FORGET_TICKS) {
+        this.#fields.delete(goal);
+      }
+    }
     for (const goal of this.#wanted) {
       this.#wanted.delete(goal);
       const field = this.#fields.get(goal);
@@ -108,24 +131,13 @@ export class Routes {
   }
 
   /** The cell of a place. Whoever stands on an edge that is no way belongs to the best cell beside it. */
-  #startOf(from: Position, distances: Uint16Array): number {
+  #startOf(from: Position, goal: number): number {
     const cell = cellOf(from);
-    if ((distances[cell] ?? UNREACHABLE) !== UNREACHABLE) {
+    const ways = this.#fields.get(goal)?.ways;
+    if (ways === undefined || ways.leadsFrom(cell)) {
       return cell;
     }
     const around = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => cellOf([from[0] + x, 0, from[2] + z])));
-    return this.#nearest(around, distances) ?? cell;
-  }
-
-  #nearest(cells: readonly number[], distances: Uint16Array): number | null {
-    let best: number | null = null;
-    let least = UNREACHABLE;
-    for (const cell of cells) {
-      const distance = distances[cell] ?? UNREACHABLE;
-      if (distance < least) {
-        [best, least] = [cell, distance];
-      }
-    }
-    return best;
+    return ways.nearest(around) ?? cell;
   }
 }

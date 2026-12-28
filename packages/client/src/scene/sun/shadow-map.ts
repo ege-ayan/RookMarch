@@ -1,6 +1,5 @@
 import type { Scene } from "three";
 import {
-  type Box3,
   DepthTexture,
   LessEqualCompare,
   LinearFilter,
@@ -41,12 +40,6 @@ export class ShadowMap {
   /** Draws only what is on this layer. */
   set layer(layer: number) {
     this.#camera.layers.set(layer);
-  }
-
-  /** Takes in all of a box. */
-  frame(box: Box3): void {
-    const { min, max } = box.clone().applyMatrix4(this.#camera.matrixWorldInverse);
-    this.#look(min, max);
   }
 
   /** Takes in whatever shades a square around a place, or stands in it. Its shadows do not crawl as it moves. */

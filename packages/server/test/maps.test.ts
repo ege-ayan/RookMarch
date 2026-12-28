@@ -3,7 +3,6 @@ import { BATTLE_MAP_IDS, MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage, gunSites, type Stage, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { STANDING } from "@rookmarch/shared/movement/player";
-import { CHUNK_COUNT, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import { ZONE_LETTERS, ZONE_METRES } from "@rookmarch/shared/zones";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -15,8 +14,8 @@ import { cellOf, WalkGrid } from "#/bots/walk-grid.ts";
 
 /** Everybody of a team can start at once. */
 const TEAM = 12;
-/** Mixed chunks take 32 KB each, and a room has room for so many. */
-const MOST_MIXED_CHUNKS = 900;
+/** All rooms of a machine share 128 MB, and a map as long as it is the same one. */
+const MOST_BYTES = 32_000_000;
 
 function waysFrom(grid: Ground, [x, , z]: Position): Uint16Array {
   const search = new Search(grid, cellOf([x, 0, z]));
@@ -73,10 +72,8 @@ describe.each(named(BATTLE_MAP_IDS))("%s", (_, id) => {
 
 it.each(named(MAP_IDS))("%s fits into a room's memory", (_, id) => {
   const { world } = buildStage(mapOf(id));
-  const mixed = Array.from({ length: CHUNK_COUNT }, (_chunk, chunk) => chunkPlaceOf(chunk)).filter(
-    (place) => world.uniformMaterial(...place) === null,
-  );
-  expect(mixed.length).toBeLessThanOrEqual(MOST_MIXED_CHUNKS);
+  world.pack();
+  expect(world.bytes).toBeLessThanOrEqual(MOST_BYTES);
 });
 
 describe.each(named(LARGE_MAPS))("%s, as a large map,", (_, id) => {

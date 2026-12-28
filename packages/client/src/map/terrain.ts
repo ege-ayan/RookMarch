@@ -5,7 +5,7 @@ import { reliefAt } from "./relief.ts";
 
 const TILES = WORLD_CHUNKS.x * WORLD_CHUNKS.z;
 /** So many tiles are drawn in a frame at most. */
-const TILES_PER_FRAME = 6;
+const TILES_PER_FRAME = 10;
 
 /** The world from above, a pixel for every block. It follows the world, tile by tile. */
 export class Terrain {

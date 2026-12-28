@@ -45,8 +45,15 @@ export class DriveGrid implements Ground {
   static over(world: VoxelWorld): DriveGrid {
     const cells = (): Uint8Array => new Uint8Array(CELL_COUNT);
     const grid = new DriveGrid(world, { tops: cells(), lows: cells(), isSteep: cells(), isOpen: cells() });
+    // Cells share the blocks at their edges, so all are looked at once beforehand.
+    const known = new Uint8Array(WORLD_BLOCKS.x * WORLD_BLOCKS.z);
+    for (let block = 0; block < known.length; block += 1) {
+      known[block] = grid.#firmTop(block % WORLD_BLOCKS.x, Math.floor(block / WORLD_BLOCKS.x));
+    }
+    const topAt = (x: number, z: number): number =>
+      x < WORLD_BLOCKS.x && z < WORLD_BLOCKS.z ? (known[x + z * WORLD_BLOCKS.x] ?? 0) : WORLD_BLOCKS.y;
     for (let cell = 0; cell < CELL_COUNT; cell += 1) {
-      grid.#survey(cell);
+      grid.#survey(cell, topAt);
     }
     for (let cell = 0; cell < CELL_COUNT; cell += 1) {
       grid.#judge(cell);
@@ -80,7 +87,7 @@ export class DriveGrid implements Ground {
     }
     const around = new Set<number>();
     for (const cell of cells) {
-      this.#survey(cell);
+      this.#survey(cell, (x, z) => this.#firmTop(x, z));
       for (const { x, z } of COVERED) {
         around.add(cell + x + z * COLUMNS);
       }
@@ -115,10 +122,10 @@ export class DriveGrid implements Ground {
     });
   }
 
-  #survey(cell: number): void {
+  #survey(cell: number, topAt: (x: number, z: number) => number): void {
     const x = (cell % COLUMNS) * BLOCKS_PER_CELL;
     const z = Math.floor(cell / COLUMNS) * BLOCKS_PER_CELL;
-    const heights = SURVEYED.map((aside) => this.#firmTop(x + aside.x, z + aside.z));
+    const heights = SURVEYED.map((aside) => topAt(x + aside.x, z + aside.z));
     const heightAt = (column: number, row: number): number => heights[column + row * 3] ?? 0;
     const own = [heightAt(0, 0), heightAt(1, 0), heightAt(0, 1), heightAt(1, 1)];
     this.#tops[cell] = Math.max(...own);

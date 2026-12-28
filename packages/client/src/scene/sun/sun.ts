@@ -1,7 +1,5 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { BLOCK_METRES, WORLD_BLOCKS, WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import {
-  Box3,
   type Camera,
   Color,
   type IUniform,
@@ -21,19 +19,21 @@ import { SUNWARD } from "./sunlight.ts";
 /** What casts shadows: blocks, which are drawn anew only when they change, and all that moves. */
 const Layer = { land: 1, moving: 2 } as const;
 
-/** A pixel of these maps is about an eighth of a metre for blocks and less than half of that for what moves. */
-const PIXELS = { land: [4096, 2304], moving: [1024, 1024] } as const;
+/** A pixel of these maps is less than a seventh of a metre for blocks and less than half of that for what moves. */
+const PIXELS = { land: [4096, 4096], moving: [1024, 1024] } as const;
+
+/** Shadows of blocks are seen so far around, in metres. */
+const LAND_AROUND = 270;
+/** They are drawn anew when the eyes have moved this far. */
+const LAND_STEP = 36;
 
 /** How far the shadows of moving things are seen around a place ahead of the eyes, in metres, low and high up. */
 const AROUND = { low: 30, high: 75 } as const;
 const HEIGHT = { low: 32, high: 70 } as const;
 /** So far towards the sun and away from it something is looked for that casts them. */
 const REACH = 160;
-
-const WORLD_BOX = new Box3(
-  new Vector3(0, 0, 0),
-  new Vector3(WORLD_METRES.x, WORLD_BLOCKS.y * BLOCK_METRES, WORLD_METRES.z),
-);
+/** About how high the ground lies, in metres. */
+const GROUND = 20;
 
 /** What the air looks like away from the horizon. `glow` is the colour of the light around the sun. */
 export type Air = { zenith: string; glow: string; shade: number };
@@ -67,6 +67,8 @@ export class Sun {
   #maps: Maps | null = null;
   /** The blocks have changed since they were drawn. */
   #isLandStale = true;
+  /** Where they were drawn around. */
+  readonly #landMiddle = new Vector3();
 
   static castFromLand(meshes: Iterable<Object3D>): void {
     for (const mesh of meshes) {
@@ -90,6 +92,11 @@ export class Sun {
   /** The blocks have changed. */
   spoil(): void {
     this.#isLandStale = true;
+  }
+
+  /** Whether the shadows of blocks are drawn anew when it is seen from there. */
+  isStaleAt([x, , z]: Position): boolean {
+    return this.#isLandStale || Math.hypot(x - this.#landMiddle.x, z - this.#landMiddle.z) > LAND_STEP;
   }
 
   colour(zenith: Color, glow: Color): void {
@@ -124,9 +131,10 @@ export class Sun {
   ) {
     this.#maps ??= new Maps();
     const { land, moving } = this.#maps;
-    if (this.#isLandStale) {
+    if (this.isStaleAt(eyes)) {
       this.#isLandStale = false;
-      land.frame(WORLD_BOX);
+      this.#landMiddle.set(eyes[0], GROUND, eyes[2]);
+      land.follow(this.#landMiddle, LAND_AROUND, LAND_AROUND * 2);
       this.#maps.draw(renderer, scene, land);
       this.#landInSun.value = land.intoMap;
       this.#landShade.value = land.depths;

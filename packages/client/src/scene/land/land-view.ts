@@ -68,22 +68,23 @@ export class LandView {
     );
   }
 
-  /** Call for every frame. */
-  refresh(): void {
-    this.#chunks.refresh();
+  /** Call for every frame, with where it is seen from. */
+  refresh(eyes: Position): void {
+    this.#chunks.refresh(eyes);
     this.#ladders.refresh();
   }
 
-  /** Shows all blocks to the sun if they have changed since it saw them last. */
-  exposeChange(): boolean {
-    const hasChanged = this.#chunks.takeChange();
-    if (hasChanged) {
-      Sun.castFromLand(this.#chunks.meshes);
-      for (const mesh of this.#chunks.meshes) {
-        mesh.visible = true;
-      }
+  /** Whether other blocks are shown than when this was asked last. */
+  takeChange(): boolean {
+    return this.#chunks.takeChange();
+  }
+
+  /** Shows all blocks to the sun, also those that the haze hides. */
+  expose(): void {
+    Sun.castFromLand(this.#chunks.meshes);
+    for (const mesh of this.#chunks.meshes) {
+      mesh.visible = true;
     }
-    return hasChanged;
   }
 
   /** Leaves out what the haze hides. */

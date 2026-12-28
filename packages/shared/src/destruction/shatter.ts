@@ -50,6 +50,8 @@ const LEAST_RESISTANCE = RESISTANCE[Material.foliage];
 const BLOCKS_PER_POWER = 2;
 
 /** Distances are whole numbers of these, as rounding could differ between computers. */
+/** More than any two places of one hole are apart. */
+const RAGGED_ROW = 1024;
 const STEPS_PER_BLOCK = 16;
 
 /**
@@ -110,7 +112,7 @@ function isBroken(world: VoxelWorld, from: Position, power: number, { place, mat
   }
   const [awayX, awayY, awayZ] = [stepsAway(from[0], x), stepsAway(from[1], y), stepsAway(from[2], z)];
   if (y >= ground) {
-    const ragged = reach + (scatter(x + y * WORLD_BLOCKS.x, z) % STEPS_PER_BLOCK) - STEPS_PER_BLOCK / 2;
+    const ragged = reach + (scatter(x + y * RAGGED_ROW, z) % STEPS_PER_BLOCK) - STEPS_PER_BLOCK / 2;
     return awayX ** 2 + awayY ** 2 + awayZ ** 2 < ragged ** 2;
   }
   // Craters slope by a block every two blocks: the hull of a tank would catch on anything steeper.

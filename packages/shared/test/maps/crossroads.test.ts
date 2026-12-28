@@ -6,7 +6,6 @@ import { buildStage, spawnSites, teamsOf } from "#/maps/stage.ts";
 import { PLAYER_HALF_WIDTH, type PlayerInput, standingAt } from "#/movement/player.ts";
 import { stepPlayer } from "#/movement/step-player.ts";
 import { MAX_PLAYERS } from "#/rules.ts";
-import { WORLD_CHUNKS } from "#/world/dimensions.ts";
 
 const stage = buildStage(CROSSROADS);
 const { world } = stage;
@@ -33,6 +32,9 @@ function walkThrough(from: readonly [number, number, number], ...places: (readon
 /** Blocks that a jump clears. */
 const CLIMB = 2;
 
+/** Nobody has to go further around than this, in blocks. */
+const isNearby = (x: number, z: number): boolean => Math.abs(x - 512) < 240 && Math.abs(z - 320) < 160;
+
 /** Every place that can be walked to from the middle of the village, as "x y z" in blocks. */
 function reachablePlaces(): ReadonlySet<string> {
   const isStandable = (x: number, y: number, z: number): boolean =>
@@ -48,7 +50,7 @@ function reachablePlaces(): ReadonlySet<string> {
     ] as const) {
       const heights = [0, 1, CLIMB, -1, -2, -3].map((rise) => y + rise);
       const height = heights.find((candidate) => isStandable(nextX, candidate, nextZ));
-      if (height !== undefined && !reached.has(`${nextX} ${height} ${nextZ}`)) {
+      if (height !== undefined && isNearby(nextX, nextZ) && !reached.has(`${nextX} ${height} ${nextZ}`)) {
         reached.add(`${nextX} ${height} ${nextZ}`);
         open.push([nextX, height, nextZ]);
       }
@@ -110,16 +112,8 @@ describe("the village", () => {
     expect(state.feet[1]).toBe((40 + 26) / 2);
   });
 
-  it("keeps most chunks to a single material, which is what makes it small", () => {
-    let mixed = 0;
-    for (let y = 0; y < WORLD_CHUNKS.y; y += 1) {
-      for (let z = 0; z < WORLD_CHUNKS.z; z += 1) {
-        for (let x = 0; x < WORLD_CHUNKS.x; x += 1) {
-          mixed += Number(world.uniformMaterial(x, y, z) === null);
-        }
-      }
-    }
-    // Each takes 32 KB. A match may take 40 MB in all.
-    expect(mixed).toBeLessThan(900);
+  it("fits several times into the memory of a server", () => {
+    world.pack();
+    expect(world.bytes).toBeLessThan(32_000_000);
   });
 });

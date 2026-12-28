@@ -1,9 +1,13 @@
 import type { Ladder } from "../movement/ladders.ts";
-import { CHUNK_BLOCKS, CHUNK_COUNT, chunkNumber, WORLD_BLOCKS } from "./dimensions.ts";
+import { CHUNK_BLOCKS, CHUNK_COUNT, chunkNumber, chunkPlaceOf, WORLD_BLOCKS, WORLD_CHUNKS } from "./dimensions.ts";
 import { Material } from "./material.ts";
+import { CHUNK_VOLUME, isUniform, PackedChunk } from "./packed-chunk.ts";
 
-/** One value for a chunk of a single material, else a byte per block. */
-type Chunk = Material | Uint8Array;
+/** One value for a chunk of a single material, a byte per block while it changes, and else as little as possible. */
+type Chunk = Material | Uint8Array | PackedChunk;
+
+/** So many chunks may lie open while a map is built: 16 MB of them. */
+const MOST_OPEN = 512;
 
 /** Opposite corners of a box of blocks: `from` is inside it, `to` is just outside. */
 export type BlockBox = {
@@ -18,7 +22,6 @@ export type Block = { place: BlockPlace; material: Material };
 /** So many blocks of a chunk in a row are of a material that they were not built of, after others that are. */
 export type Change = { skipped: number; length: number; material: Material };
 
-export const CHUNK_VOLUME = CHUNK_BLOCKS ** 3;
 const MATERIALS: readonly Material[] = Object.values(Material);
 
 /** How many blocks of ground lie at a place before anything was dug or built, also beyond the world. */
@@ -29,6 +32,8 @@ export class VoxelWorld {
   readonly #chunks: Chunk[] = Array.from({ length: CHUNK_COUNT }, () => Material.air);
   /** How the chunks that have changed since were built. Other worlds may share these, so they never change. */
   readonly #intact = new Map<number, Chunk>();
+  /** Those with a byte per block. */
+  readonly #open = new Set<number>();
   #isShared = false;
   #ladders: readonly Ladder[] = [];
   #ground: GroundHeight;
@@ -78,6 +83,7 @@ export class VoxelWorld {
 
   /** The same world as it was built, at next to no cost. From then on neither of the two can be filled. */
   copy(): VoxelWorld {
+    this.pack();
     const copy = new VoxelWorld();
     copy.adopt(this);
     return copy;
@@ -85,6 +91,7 @@ export class VoxelWorld {
 
   /** Becomes what another world was built as, and no longer what it was itself. Neither can be filled from then on. */
   adopt(other: VoxelWorld): void {
+    this.#open.clear();
     for (const [index, chunk] of other.#chunks.entries()) {
       this.#chunks[index] = other.#intact.get(index) ?? chunk;
     }
@@ -98,6 +105,27 @@ export class VoxelWorld {
     other.#isShared = true;
   }
 
+  /** Gives back the memory that is only needed to change blocks. */
+  pack(): void {
+    for (const index of this.#open) {
+      const chunk = this.#chunks[index];
+      if (chunk instanceof Uint8Array && !this.#intact.has(index)) {
+        this.#chunks[index] = packed(chunk);
+        this.#open.delete(index);
+      }
+    }
+  }
+
+  /** How many bytes all of its blocks take. */
+  get bytes(): number {
+    return this.#chunks.reduce<number>((total, chunk) => {
+      if (chunk instanceof PackedChunk) {
+        return total + chunk.bytes;
+      }
+      return total + (chunk instanceof Uint8Array ? CHUNK_VOLUME : 0);
+    }, 0);
+  }
+
   /** Above the world is air; beneath and around it is core of any height, which nobody passes. */
   materialAt(x: number, y: number, z: number): Material {
     if (x < 0 || y < 0 || z < 0 || x >= WORLD_BLOCKS.x || z >= WORLD_BLOCKS.z) {
@@ -106,9 +134,12 @@ export class VoxelWorld {
     if (y >= WORLD_BLOCKS.y) {
       return Material.air;
     }
-    const chunk = this.#chunks[chunkNumber([x >> 5, y >> 5, z >> 5])];
-    const value = chunk instanceof Uint8Array ? chunk[blockIndex(x & 31, y & 31, z & 31)] : chunk;
-    return MATERIALS[value ?? Material.core] ?? Material.core;
+    // Asked more often than anything else, so without an array for the place of the chunk.
+    const chunk = this.#chunks[(x >> 5) + ((z >> 5) + (y >> 5) * WORLD_CHUNKS.z) * WORLD_CHUNKS.x];
+    if (chunk === undefined || typeof chunk === "number") {
+      return chunk ?? Material.core;
+    }
+    return blockIn(chunk, blockIndex(x & 31, y & 31, z & 31));
   }
 
   isSolidAt(x: number, y: number, z: number): boolean {
@@ -134,7 +165,7 @@ export class VoxelWorld {
   /** The material of a chunk that has only one, or null. */
   uniformMaterial(chunkX: number, chunkY: number, chunkZ: number): Material | null {
     const chunk = this.#chunks[chunkNumber([chunkX, chunkY, chunkZ])];
-    return chunk === undefined || chunk instanceof Uint8Array ? null : chunk;
+    return typeof chunk === "number" ? chunk : null;
   }
 
   /** Fills a box with one material. What lies outside the world is left out. */
@@ -152,6 +183,27 @@ export class VoxelWorld {
           this.#fillInChunk([x, y, z], [toX, toY, toZ], material);
         }
       }
+    }
+  }
+
+  /** Fills everything from a height that ends a chunk up to the ground, much faster than column by column. */
+  layGround(from: number, surfaceAt: (x: number, z: number) => Material, below: Material): void {
+    for (let chunk = chunkNumber([0, from >> 5, 0]); chunk < CHUNK_COUNT; chunk += 1) {
+      const [chunkX, chunkY, chunkZ] = chunkPlaceOf(chunk);
+      const [startX, startY, startZ] = [chunkX << 5, chunkY << 5, chunkZ << 5];
+      const blocks = new Uint8Array(CHUNK_VOLUME);
+      for (let column = 0; column < CHUNK_BLOCKS ** 2; column += 1) {
+        const [x, z] = [startX + (column & 31), startZ + (column >> 5)];
+        const height = this.groundAt(x, z) - startY;
+        for (let y = 0; y < Math.min(height - 1, CHUNK_BLOCKS); y += 1) {
+          blocks[column + (y << 10)] = below;
+        }
+        if (height > 0 && height <= CHUNK_BLOCKS) {
+          blocks[column + ((height - 1) << 10)] = surfaceAt(x, z);
+        }
+      }
+      this.#chunks[chunk] = packed(blocks);
+      this.#open.delete(chunk);
     }
   }
 
@@ -231,7 +283,9 @@ export class VoxelWorld {
     if (!this.#intact.has(chunk)) {
       const blocks = this.#chunks[chunk] ?? Material.air;
       this.#intact.set(chunk, blocks);
-      this.#chunks[chunk] = blocks instanceof Uint8Array ? blocks.slice() : blocks;
+      if (blocks instanceof Uint8Array) {
+        this.#chunks[chunk] = blocks.slice();
+      }
     }
   }
 
@@ -240,6 +294,7 @@ export class VoxelWorld {
     if (intact !== undefined) {
       this.#chunks[chunk] = intact;
       this.#intact.delete(chunk);
+      this.#open.delete(chunk);
     }
   }
 
@@ -252,6 +307,7 @@ export class VoxelWorld {
     const index = chunkNumber([x >> 5, y >> 5, z >> 5]);
     if ((endX - x) * (endY - y) * (endZ - z) === CHUNK_VOLUME) {
       this.#chunks[index] = material;
+      this.#open.delete(index);
       return;
     }
     const blocks = this.#blocksOf(index);
@@ -268,18 +324,30 @@ export class VoxelWorld {
     if (chunk instanceof Uint8Array) {
       return chunk;
     }
-    const blocks = new Uint8Array(CHUNK_VOLUME).fill(chunk ?? Material.air);
+    if (this.#open.size >= MOST_OPEN) {
+      this.pack();
+    }
+    const blocks =
+      chunk instanceof PackedChunk ? chunk.unpacked() : new Uint8Array(CHUNK_VOLUME).fill(chunk ?? Material.air);
     this.#chunks[index] = blocks;
+    this.#open.add(index);
     return blocks;
   }
+}
+
+function packed(blocks: Uint8Array): Chunk {
+  return isUniform(blocks) ? (MATERIALS[blocks[0] ?? 0] ?? Material.air) : new PackedChunk(blocks);
 }
 
 function isColumn(place: number, end: number): boolean {
   return Number.isInteger(place) && place >= 0 && place < end;
 }
 
-function blockIn(chunk: Chunk, index: number): number {
-  return chunk instanceof Uint8Array ? (chunk[index] ?? Material.air) : chunk;
+function blockIn(chunk: Chunk, index: number): Material {
+  if (chunk instanceof PackedChunk) {
+    return chunk.at(index);
+  }
+  return chunk instanceof Uint8Array ? (MATERIALS[chunk[index] ?? 0] ?? Material.air) : chunk;
 }
 
 function blockIndex(x: number, y: number, z: number): number {

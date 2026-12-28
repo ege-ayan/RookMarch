@@ -13,8 +13,8 @@ type Margin = { x: number; z: number };
  * How the land is drawn near and far: how many columns make a cell and how many cells a tile, and how
  * far it reaches. Tiles must fill that without a remainder.
  */
-const NEAR = { columnsPerCell: 1, cells: 32, beyond: { x: 192, z: 160 } } as const;
-const FAR = { columnsPerCell: 4, cells: 16, beyond: { x: 640, z: 608 } } as const;
+const NEAR = { columnsPerCell: 1, cells: 32, beyond: { x: 192, z: 192 } } as const;
+const FAR = { columnsPerCell: 4, cells: 16, beyond: { x: 640, z: 576 } } as const;
 const NOTHING: Margin = { x: 0, z: 0 };
 
 /** The rim of the world of blocks is drawn from this far below its top, in metres. */

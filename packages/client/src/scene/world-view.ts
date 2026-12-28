@@ -29,7 +29,7 @@ import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
 const NIGHT_HAZE = { color: new Color("#141a26"), zenith: new Color("#04060c"), metres: [14, 66] } as const;
 const NO_GLOW = new Color("#000000");
-const HAZE_METRES = { onTheGround: [70, 230], inTheAir: [150, 420], ofPlanes: [260, 850] } as const;
+const HAZE_METRES = { onTheGround: [80, 290], inTheAir: [170, 520], ofPlanes: [260, 850] } as const;
 /** Between these heights the haze thins out, in metres. */
 const HAZE_TOP = { from: 30, to: 58 } as const;
 const FARTHEST_METRES = HAZE_METRES.ofPlanes[1] + 10;
@@ -342,8 +342,8 @@ export class WorldView {
     night,
     seconds,
   }: Frame): void {
-    this.#land.refresh();
-    this.#comingLand?.refresh();
+    this.#land.refresh(viewpoint.eyes);
+    this.#comingLand?.refresh(viewpoint.eyes);
     this.#soldiers.show(soldiers, seconds);
     this.#self.show(self === null ? [] : [self], seconds);
     this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
@@ -379,8 +379,11 @@ export class WorldView {
       this.#sun.withoutShadows();
       return;
     }
-    if (this.#land.exposeChange()) {
+    if (this.#land.takeChange()) {
       this.#sun.spoil();
+    }
+    if (this.#sun.isStaleAt(eyes)) {
+      this.#land.expose();
     }
     const ahead = this.#camera.getWorldDirection(new Vector3());
     this.#sun.cast(this.#renderer, this.#scene, { eyes, ahead, depth: shade });

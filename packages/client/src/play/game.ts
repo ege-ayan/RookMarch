@@ -29,7 +29,6 @@ import { bombStrike } from "@rookmarch/shared/vehicles/bombing";
 import { GUN_TRAITS, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
-import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { holderOf, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
 
@@ -138,7 +137,7 @@ export type GameSurface = {
 
 /** Shown until the player enters a room, which may be on another map. */
 const FIRST_MAP = MapId.crossroads;
-const FLIGHT = { radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
+const FLIGHT = { middle: [256, 160], radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
 
 /** By day nobody sells anything. */
 const NO_COUNTERS = { stores: [], doors: [] } as const;
@@ -1042,9 +1041,9 @@ export class Game {
     }
     const angle = (now / 1000 / FLIGHT.secondsAround) * Math.PI * 2;
     const eyes: Position = [
-      WORLD_METRES.x / 2 + Math.sin(angle) * FLIGHT.radius,
+      FLIGHT.middle[0] + Math.sin(angle) * FLIGHT.radius,
       FLIGHT.height,
-      WORLD_METRES.z / 2 + Math.cos(angle) * FLIGHT.radius,
+      FLIGHT.middle[1] + Math.cos(angle) * FLIGHT.radius,
     ];
     return { eyes, yaw: angle, pitch: FLIGHT.pitch };
   }

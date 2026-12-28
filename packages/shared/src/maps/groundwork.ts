@@ -7,16 +7,14 @@ import { wayTo } from "./terrain.ts";
 /** Everything below is core on every map: a chunk of a single material takes no memory. */
 const CORE_BLOCKS = 32;
 
+/** What a piece of ground is covered with. It may differ from block to block. */
+export type Cover = (x: number, z: number) => Material;
+
 /** Fills the world up to its ground. */
-export function layGround(world: VoxelWorld, { surface, below }: { surface: Material; below: Material }): void {
+export function layGround(world: VoxelWorld, { surface, below }: { surface: Material | Cover; below: Material }): void {
+  const coverAt: Cover = typeof surface === "number" ? () => surface : surface;
   world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, CORE_BLOCKS, WORLD_BLOCKS.z] }, Material.core);
-  for (let z = 0; z < WORLD_BLOCKS.z; z += 1) {
-    for (let x = 0; x < WORLD_BLOCKS.x; x += 1) {
-      const height = world.groundAt(x, z);
-      world.fill({ from: [x, CORE_BLOCKS, z], to: [x + 1, height - 1, z + 1] }, below);
-      world.fill({ from: [x, height - 1, z], to: [x + 1, height, z + 1] }, surface);
-    }
-  }
+  world.layGround(CORE_BLOCKS, coverAt, below);
 }
 
 /** Gives one column of the ground another surface. */
@@ -50,9 +48,6 @@ export function buildPit(world: VoxelWorld, { x, z, reach, open }: PitPlan): voi
   const [halfX, halfZ] = [open[0] === 0 ? 2 : 0.5, open[1] === 0 ? 2 : 0.5];
   world.fill({ from: [edgeX - halfX, low, edgeZ - halfZ], to: [edgeX + halfX, high, edgeZ + halfZ] }, Material.air);
 }
-
-/** What a piece of ground is covered with. It may differ from block to block. */
-export type Cover = (x: number, z: number) => Material;
 
 /** Paves a way of so many blocks' width from place to place, in blocks. */
 export function paveWay(world: VoxelWorld, places: readonly FlatPlace[], width: number, cover: Cover): void {

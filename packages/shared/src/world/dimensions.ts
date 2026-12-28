@@ -4,7 +4,7 @@ export const BLOCK_METRES = 0.5;
 export const CHUNK_BLOCKS = 32;
 
 /** The size of the world. `y` is up, and `x` is the longer side. */
-export const WORLD_CHUNKS = { x: 32, y: 4, z: 20 } as const;
+export const WORLD_CHUNKS = { x: 64, y: 4, z: 40 } as const;
 export const WORLD_BLOCKS = {
   x: WORLD_CHUNKS.x * CHUNK_BLOCKS,
   y: WORLD_CHUNKS.y * CHUNK_BLOCKS,

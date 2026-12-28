@@ -23,7 +23,7 @@ import { groundHeight, scatter } from "./terrain.ts";
 /** The level the village stands on, in blocks. */
 const VILLAGE_LEVEL = 40;
 /** Where the two roads meet, in blocks. */
-const MIDDLE = { x: WORLD_BLOCKS.x / 2, z: WORLD_BLOCKS.z / 2 } as const;
+const MIDDLE = { x: 512, z: 320 } as const;
 /** Up to here from the middle the ground is level; from there it blends into the hills. */
 const VILLAGE_RADIUS = 100;
 const ROAD_BLOCKS = 150;

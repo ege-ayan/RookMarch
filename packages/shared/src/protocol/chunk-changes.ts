@@ -1,6 +1,7 @@
 import { CHUNK_COUNT, WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
-import { type Block, type BlockPlace, CHUNK_VOLUME, type Change } from "../world/voxel-world.ts";
+import { CHUNK_VOLUME } from "../world/packed-chunk.ts";
+import type { Block, BlockPlace, Change } from "../world/voxel-world.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readMember } from "./quantities.ts";

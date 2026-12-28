@@ -9,7 +9,7 @@ import { solidMaterial } from "../solid/solid-material.ts";
 /** There is about one cloud in every square this wide, in metres. */
 const SPACING = 190;
 /** How many of these squares there are eastwards and southwards. */
-const SQUARES = { x: 9, z: 7 } as const;
+const SQUARES = { x: 12, z: 9 } as const;
 /** No aircraft gets as high as the lowest cloud. */
 const LOWEST = CEILING_METRES + 22;
 const HEIGHTS = 45;
