@@ -60,6 +60,21 @@ describe("the site", () => {
     expect(blocked.map(([file]) => file)).toEqual([]);
   });
 
+  test("gets dark for all that belongs to the Night Shift, and for nothing else", () => {
+    const dark = DOCUMENTS.filter(([, text]) => text.includes('<html lang="en" data-sky="night">')).map(
+      ([file]) => file,
+    );
+    expect(dark).toEqual(
+      expect.arrayContaining([
+        "night-shift/index.html",
+        ...CATALOGUE.dead.map(({ id }) => `night-shift/${id}/index.html`),
+        ...["weapons/arc-lamp/index.html", "maps/hollenfels/index.html", "manual/beat-the-bosses/index.html"],
+      ]),
+    );
+    const bright = ["index.html", "weapons/index.html", "weapons/m1-garand/index.html", "maps/crossroads/index.html"];
+    expect(bright.filter((file) => dark.includes(file))).toEqual([]);
+  });
+
   test("has one main heading on every page", () => {
     const counts = DOCUMENTS.filter(([, text]) => text.split("<h1").length !== 2).map(([file]) => file);
     expect(counts).toEqual([]);

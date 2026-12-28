@@ -1,3 +1,4 @@
+import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
 import { MEDAL_LOOKS, TIER_CLASSES } from "@rookmarch/client/honours/medal-looks";
 import { TITLE_LOOKS } from "@rookmarch/client/honours/title-looks";
 import { vehicleName } from "@rookmarch/client/hud/vehicle-names";
@@ -5,6 +6,7 @@ import { EVERY_VEHICLE, vehicleOutline } from "@rookmarch/client/icons/vehicle-o
 import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
 import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
 import { MEDALS, TITLES } from "@rookmarch/shared/honours";
+import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Difficulty } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -85,7 +87,7 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
   ],
   [
     "Does it have zombies?",
-    "Yes, in the Night Shift: ten waves, nine kinds of dead, and doors, guns and rations to buy.",
+    `Yes, in the Night Shift: ${DAWN_WAVE} waves, ${CATALOGUE.dead.length} kinds of dead, a boss every ten waves, and guns, traps, doors and rations to buy.`,
   ],
   [
     "Is it historically correct?",
@@ -320,6 +322,7 @@ function rooms(): Html {
       <li>Everybody chooses their own class, and changes sides while there is a place.</li>
       <li>Each bot has a class and a difficulty of its own. Two against twelve? Go ahead.</li>
       <li>Tick "Strangers may join", and quick play sends people to you once the match runs.</li>
+      <li>For the <a href="/night-shift/">Night Shift</a> the host also picks the hour at which the night begins, from the first wave to the ninety-first.</li>
       <li>When the host leaves, the next one takes over.</li>
     </ul>`;
 }

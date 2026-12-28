@@ -25,5 +25,7 @@ export type Page = {
   share: Share;
   /** What the page is about, in the words of schema.org. */
   subject: JsonLdNode;
+  /** Whether it belongs to the Night Shift, for which the whole site gets dark. */
+  isAtNight?: boolean;
   body: Html;
 };

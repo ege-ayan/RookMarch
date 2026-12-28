@@ -1,15 +1,18 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
+import { HEAVY_NAMES } from "@rookmarch/client/hud/dead-names";
 import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
-import { DAWN_WAVE, NIGHT_PLAYERS } from "@rookmarch/shared/night/waves";
+import { DAWN_WAVE, NIGHT_PLAYERS, WAVES_PER_HOUR } from "@rookmarch/shared/night/waves";
+import { BOSSES, MINIBOSSES } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
 import { WRECK_POINTS } from "@rookmarch/shared/standings";
 
 import { pathOf } from "../addresses.ts";
+import { deadEntry } from "../dead-entries.ts";
 import { described, titled } from "../discovery/search-texts.ts";
 import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
-import { counted, opening, photo, playLink } from "../pieces.ts";
+import { counted, link, opening, photo, playLink, table } from "../pieces.ts";
 import { armour, ground, sky } from "./vehicle-tables.ts";
 
 /** Something that people want to know how to do, on a page of its own below the manual. */
@@ -22,6 +25,7 @@ type Guide = {
   text: string;
   picture: readonly [scene: string, alt: string];
   chapters: readonly (readonly [name: string, text: Html])[];
+  isAtNight?: boolean;
   /** The last words before the button. */
   farewell: string;
 };
@@ -141,12 +145,10 @@ const GUIDES: readonly Guide[] = [
     slug: "survive-the-night-shift",
     name: "How to survive the Night Shift",
     title: "How to survive the zombie waves of the Night Shift",
-    description: `What to buy first, when to open a door, and how one to ${counted(NIGHT_PLAYERS)} players get through all ${DAWN_WAVE} waves of zombies until the sun rises.`,
+    description: `What to buy first, which door to open, and how one to ${counted(NIGHT_PLAYERS)} players get through all ${DAWN_WAVE} waves of zombies until the sun rises.`,
     text: `${DAWN_WAVE} waves stand between you and the sunrise. Most people who do not see it had enough points and nothing to show for them.`,
-    picture: [
-      "horde",
-      "A soldier with a machine gun faces the dead on a village street at night, the horned Ox among them.",
-    ],
+    picture: ["hollenfels-yard", "The Butcher crosses the snowy yard of a castle towards somebody with an Arc Lamp."],
+    isAtNight: true,
     chapters: [
       [
         "The first three waves",
@@ -157,29 +159,90 @@ const GUIDES: readonly Guide[] = [
         "What to buy, and when",
         html`<ul class="advice">
           <li>First a gun with a large magazine from the rack. Later waves come in crowds, and a rifle loads too often.</li>
-          <li>Then a visit to the armourer. More damage means less ammunition for each of them.</li>
-          <li>Iron rations next: half as much health again forgives one mistake.</li>
-          <li>On your own, smelling salts let you get up once without a friend.</li>
+          <li>Then one visit to the armourer in every hour. The dead get stronger by about as much as he makes you.</li>
+          <li>Iron rations next: half as much health again forgives one mistake. On your own, smelling salts let you get up once without a friend.</li>
+          <li>From the third hour on, save for the <a href="/night-shift/#arms">inventor</a>. Between you, have one thing that stops a crowd, like the <a href="${pathOf(SectionId.weapons, "thunder-bell")}">Thunder Bell</a>, and one that hurts a boss, like the <a href="${pathOf(SectionId.weapons, "pocket-88")}">Pocket 88</a>.</li>
+          <li>The lucky crate is for whoever has points left. Nobody has ever got what they needed.</li>
         </ul>
         <p>All <a href="/night-shift/#stores">prices and effects</a> are on the page of the Night Shift.</p>`,
       ],
       [
-        "Doors",
-        html`<p>Every door gives you more room and better stores, and gives them another way in. Open the first one early, while the waves are small, and agree on where all of you will run to when it gets tight.</p>
-        <p>Everybody can put points into the same door. It opens once enough has come together.</p>`,
+        "Doors and power",
+        html`<p>Every door gives you more room and better stores, and gives them another way in. Open the first one early, while the waves are small, and agree on where all of you will run to when it gets tight. Everybody can put points into the same door.</p>
+        <p>Look for the generator, and start it before the second hour. Wires, saws and organs do nothing without it. Then fight where two traps are close together: let them come, pay, and switch on the second one when the first has to rest.</p>
+        ${photo("night-trap", "The dead burn in the gateway of a castle, where flames come out of pipes in the ground.", "They never look down.")}`,
       ],
       [
         "Who to shoot first",
-        html`<p>The <a href="${pathOf(SectionId.dead, "howler")}">Howler</a>, always. If it gets its siren going, more of them come. Then the <a href="${pathOf(SectionId.dead, "leaper")}">Leaper</a>, which picks whoever stands alone. Leave the <a href="${pathOf(SectionId.dead, "drowned")}">Drowned</a> until it is among its friends.</p>
-        <p>In wave seven the <a href="${pathOf(SectionId.dead, "the-ox")}">Ox</a> comes through the wall, and in wave ${DAWN_WAVE} <a href="${pathOf(SectionId.dead, "old-iron")}">Old Iron</a> walks up the street. Keep rockets for him.</p>
-        ${photo("iron", "Old Iron, a giant in the plates of a burnt-out tank, walks up a dark street.")}`,
+        html`<p>Whoever makes the others worse: the <a href="${pathOf(SectionId.dead, "howler")}">Howler</a>, the <a href="${pathOf(SectionId.dead, "sawbones")}">Sawbones</a>, the <a href="${pathOf(SectionId.dead, "drummer")}">Drummer</a>. Then those who hurt from afar, like the <a href="${pathOf(SectionId.dead, "spitter")}">Spitter</a> and the <a href="${pathOf(SectionId.dead, "wireman")}">Wireman</a>. Leave the <a href="${pathOf(SectionId.dead, "drowned")}">Drowned</a> until it is among its friends, and leave the <a href="${pathOf(SectionId.dead, "widow")}">Widow</a> alone altogether.</p>
+        <p>In every tenth wave somebody comes who takes a plan. There is <a href="/manual/beat-the-bosses/">a page about that</a>.</p>`,
       ],
       [
         "When somebody goes down",
-        html`<p>Clear the ground around them first, then hold E. Two people on the ground are worse than one. Whoever is not helped in time comes back with the next wave, but without what they had bought.</p>`,
+        html`<p>Clear the ground around them first, then hold E. Two people on the ground are worse than one. An alarm clock, a bell or an organ keeps the crowd busy for just long enough. Whoever is not helped in time comes back with the next wave, but without what they had bought.</p>`,
+      ],
+      [
+        "When all of you go down",
+        html`<p>Then you have lost this night, but not the hour. The next one begins with the first wave of the hour that you had reached, and you get points and tuning to match. Spend them before you look around: there are three quarters of a minute.</p>`,
       ],
     ],
     farewell: "The sun rises for whoever is still there.",
+  },
+  {
+    slug: "beat-the-bosses",
+    name: "How to beat the bosses of the night",
+    title: "How to beat all ten zombie bosses of the Night Shift",
+    description:
+      "When each boss of the Night Shift comes, where its weak spot is and what to bring: from Old Iron in wave 10 to the Miller in wave 100.",
+    text: "They are large, they are late, and they have all done this before. So should you.",
+    picture: [
+      "night-bosses",
+      "The bosses of the Night Shift in front of a castle in the snow, the Miller in the middle.",
+    ],
+    isAtNight: true,
+    chapters: [
+      [
+        "What all of them have in common",
+        html`<ul class="advice">
+          <li>Every one of them has a place that glows. A hit there counts three times.</li>
+          <li>If it wears plates, bullets do little until those are gone. Rockets, grenades and the <a href="${pathOf(SectionId.weapons, "pocket-88")}">Pocket 88</a> take them off.</li>
+          <li>It takes a breath before everything that it does. Learn what it looks like, and be somewhere else.</li>
+          <li>The crowd keeps coming. One of you looks after that, and the others look after the boss.</li>
+          <li>It gets stronger with each of you, but not as much as you do.</li>
+          <li>It always leaves something behind for everybody, and you get a longer rest.</li>
+        </ul>`,
+      ],
+      [
+        "One on every hour",
+        html`${table(
+          ["Wave", "Who", "What to do about it"],
+          BOSSES.map((kind, index) => [
+            (index + 1) * WAVES_PER_HOUR,
+            link(SectionId.dead, deadEntry(kind)),
+            HEAVY_NAMES[kind].hint,
+          ]),
+        )}
+        <p>Each of them has a page with more advice and with what it can take.</p>`,
+      ],
+      [
+        "And those in between",
+        html`<p>In the seventh wave of an hour a miniboss comes, and from wave 23 on an old acquaintance in every third. In the second half of the night the bosses bring one of them along.</p>
+        ${table(
+          ["First in wave", "Who", "What to do about it"],
+          MINIBOSSES.map((kind, index) => [
+            index * WAVES_PER_HOUR + 7,
+            link(SectionId.dead, deadEntry(kind)),
+            HEAVY_NAMES[kind].hint,
+          ]),
+        )}
+        ${photo("saltgrave-village", "The Bellringer in front of a white tavern, beside a colourful street organ.", "The Bellringer is twelve metres away. This is about right.")}`,
+      ],
+      [
+        "Try one tonight",
+        html`<p>You do not have to play for hours to meet the Miller. Open a room, choose the Night Shift, and let the night begin with its last hour. You get points and tuning for it. You will need them.</p>`,
+      ],
+    ],
+    farewell: "He is waiting at the mill.",
   },
   {
     slug: "play-with-friends",
@@ -258,7 +321,7 @@ export function guidePages(): Page[] {
   return GUIDES.map(guidePage);
 }
 
-function guidePage({ slug, name, title, description, text, picture, chapters, farewell }: Guide): Page {
+function guidePage({ slug, name, title, description, text, picture, chapters, farewell, isAtNight }: Guide): Page {
   const path = `/manual/${slug}/`;
   const [scene, alt] = picture;
   return {
@@ -269,6 +332,7 @@ function guidePage({ slug, name, title, description, text, picture, chapters, fa
     description: described(description, "A guide to Rookmarch, the free WW2 browser FPS."),
     share: { picture: `/src/pictures/scenes/${scene}.webp`, alt, line: "From the field manual of Rookmarch" },
     subject: { about: THE_GAME },
+    isAtNight: isAtNight ?? false,
     body: html`${opening(name, text, scene, alt)}
     <div class="guide">
       <nav class="trail" aria-label="Where you are"><a href="/manual/">Field manual</a> / ${name}</nav>

@@ -1,5 +1,6 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
+import { STORE_NAMES } from "@rookmarch/client/hud/store-names";
 import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import { buttOf } from "@rookmarch/shared/combat/butts";
@@ -7,17 +8,30 @@ import { armourDamageOf, damageAt, type Firearm } from "@rookmarch/shared/combat
 import { BodyPart, DAMAGE_SHARE } from "@rookmarch/shared/combat/hit-boxes";
 import { gearOf, KITS, type Kit } from "@rookmarch/shared/combat/kits";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
-import { OFFERS, OfferKind, priceOf, StoreKind } from "@rookmarch/shared/night/stores";
+import { effectOf } from "@rookmarch/shared/night/afflictions";
+import {
+  IN_CRATES,
+  MOST_TUNING,
+  OFFERS,
+  OfferKind,
+  priceOf,
+  STORE_KINDS,
+  tunedForce,
+} from "@rookmarch/shared/night/stores";
+import { commonHealth, hourOf } from "@rookmarch/shared/night/waves";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 
 import { classPath, pathOf, pictureOf, scene } from "../addresses.ts";
 import { described, thingTitle, titled } from "../discovery/search-texts.ts";
 import { collectionOf, thingOf } from "../discovery/structured-data.ts";
+import type { History } from "../histories/history.ts";
 import { WEAPON_HISTORIES } from "../histories/weapons.ts";
 import { type Html, html } from "../html.ts";
+import { BATTLE_ARMS, isInvention, isOnlyAtNight, NIGHT_ARMS } from "../night-arms.ts";
 import type { Page } from "../page.ts";
 import {
+  capitalized,
   card,
   classOf,
   counted,
@@ -38,6 +52,8 @@ import { sideName } from "../signs.ts";
 import { hitsToStop } from "./vehicle-tables.ts";
 
 const DISTANCES = [10, 40, 80, 150] as const;
+/** In which waves the page of a weapon says how many hits it takes. */
+const WAVES = [1, 10, 25, 50, 75, 100] as const;
 
 /** What is found under each heading, by the roles of the armoury. */
 const GROUPS: readonly (readonly [name: string, text: string, roles: readonly string[]])[] = [
@@ -95,16 +111,16 @@ function overview(): Page {
     name: "Weapons",
     parents: [],
     title: titled("WW2 weapons compared: damage, fire rate, 3D models"),
-    description: `All ${weapons.length} WW2 weapons of Rookmarch side by side: rifles, machine guns, snipers and rocket launchers, with damage, fire rate, reload time and a 3D model.`,
+    description: `All ${weapons.length} weapons of Rookmarch side by side: WW2 rifles, machine guns, snipers and launchers, with damage, fire rate, reload time and a 3D model.`,
     share: {
       picture: scene("mortain-square"),
       alt: "Axis infantry in front of a church made of voxels.",
-      line: `${weapons.length} weapons of the Second World War`,
+      line: `${weapons.length} weapons, from a spade to a sawn-down 88`,
     },
     subject: collectionOf(weapons.map(({ id, name }) => ({ name, path: pathOf(SectionId.weapons, id) }))),
     body: html`${opening(
       "Weapons",
-      `There are ${weapons.length} of them, and all are yours from the first minute. Nothing has to be unlocked, and nothing can be bought.`,
+      `The ${BATTLE_ARMS.length} of the battle are all yours from the first minute. Nothing has to be unlocked, and nothing can be bought. Another ${NIGHT_ARMS.length} wait for the night.`,
       "mortain-square",
       "Axis infantry on the cobbles in front of a church.",
     )}
@@ -112,9 +128,16 @@ function overview(): Page {
     ${GROUPS.map(
       ([name, text, roles]) => html`<section class="shelf">
         <header><h2>${name}</h2><p>${text}</p></header>
-        <ul class="cards">${weapons.filter(({ role }) => roles.includes(role)).map((entry) => card(SectionId.weapons, entry))}</ul>
+        <ul class="cards">${BATTLE_ARMS.filter(({ role }) => roles.includes(role)).map((entry) => card(SectionId.weapons, entry))}</ul>
       </section>`,
     )}
+    <section class="shelf after-dark" id="night">
+      <header><h2>Only at night</h2><p>No class carries these. They are sold on the <a href="/night-shift/">Night Shift</a>, for points and never for money.</p></header>
+      <ul class="people wide">${NIGHT_ARMS.map(
+        (entry) =>
+          html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}${entry.name}<small>${entry.role}</small></a></li>`,
+      )}</ul>
+    </section>
     <section class="ledger">
       <h2>Side by side</h2>
       <p>The numbers the server uses. Click a heading to sort by it.</p>
@@ -128,7 +151,7 @@ function row(entry: Entry): (Html | string | number)[] {
   const loading = arm.isBlade ? ["-", "-", "-"] : [arm.magazine, seconds(arm.reloadTicks), arm.muzzleSpeed];
   return [
     link(SectionId.weapons, entry),
-    sideName(entry.team),
+    isOnlyAtNight(entry) ? "Night" : sideName(entry.team),
     damageOf(arm),
     arm.magazine === 1 ? "-" : roundsAMinute(arm),
     ...loading,
@@ -141,35 +164,35 @@ function weaponPage(entry: Entry): Page {
   const weapon = weaponOf(entry);
   const arm = ARSENAL[weapon];
   const history = WEAPON_HISTORIES[id] ?? null;
-  const fullName = history?.fullName ?? name;
+  const isAtNight = isOnlyAtNight(entry);
+  const owner = isAtNight ? "Only on the Night Shift" : teamName(team);
   return {
     path: `/weapons/${id}/`,
     name,
     parents: PARENTS,
-    title: thingTitle(fullName, role.toLowerCase()),
-    description: described(`${fullName}, WW2 ${role.toLowerCase()}: ${inNumbers(arm)}.`, text, [
-      "With its history and a 3D model.",
-      "From the free browser FPS Rookmarch.",
-    ]),
+    ...wordsFor(entry, history),
     share: {
       picture: pictureOf(SectionId.weapons, id),
-      alt: `${fullName}, a voxel model from Rookmarch.`,
-      line: `${role}, ${teamName(team)}`,
+      alt: `${name}, a voxel model from Rookmarch.`,
+      line: `${role}, ${isAtNight ? "only on the Night Shift" : owner}`,
     },
-    subject: thingOf(fullName, text, history),
+    subject: thingOf(name, text, isInvention(entry) ? null : history),
+    isAtNight,
     body: html`<article class="exhibit">
       ${trail(PARENTS, name)}
       ${viewer(SectionId.weapons, entry)}
       <div class="about">
-        <p class="role">${role}, ${sideName(team)}</p>
+        <p class="role">${role}, ${isAtNight ? "only on the Night Shift" : sideName(team)}</p>
         <h1>${name}</h1>
         <p class="lead">${text}</p>
         ${traitList(traits)}
       </div>
       <div class="facts">
-        ${arm.isBlade ? null : hitsOnPeople(weapon)}
-        ${hitsOnTanks(weapon)}
-        ${carriers(weapon)}
+        ${arm.isBlade || isAtNight ? null : hitsOnPeople(weapon)}
+        ${isAtNight ? hitsOnTheDead(weapon) : null}
+        ${isAtNight ? sideEffects(weapon) : null}
+        ${isAtNight ? null : hitsOnTanks(weapon)}
+        ${isAtNight ? null : carriers(weapon)}
         ${atNight(weapon)}
         ${rivals(entry)}
         ${history === null ? null : historySection(name, history)}
@@ -177,6 +200,65 @@ function weaponPage(entry: Entry): Page {
       ${neighbours(SectionId.weapons, id)}
     </article>`,
   };
+}
+
+/** What search engines show of the page of a weapon. */
+function wordsFor(entry: Entry, history: History | null): Pick<Page, "title" | "description"> {
+  const { name, role, text } = entry;
+  const numbers = inNumbers(ARSENAL[weaponOf(entry)]);
+  if (isInvention(entry)) {
+    return {
+      title: titled(`${name}: wonder weapon of the Night Shift, 3D model`, `${name}: wonder weapon of the Night Shift`),
+      description: described(`${name}, a wonder weapon against zombies: ${numbers}.`, text, [
+        "Where to get it, and a 3D model.",
+        "From the free browser FPS Rookmarch.",
+      ]),
+    };
+  }
+  const fullName = capitalized(history?.fullName ?? name);
+  return {
+    title: thingTitle(fullName, role.toLowerCase()),
+    description: described(`${fullName}, WW2 ${role.toLowerCase()}: ${numbers}.`, text, [
+      "With its history and a 3D model.",
+      "From the free browser FPS Rookmarch.",
+    ]),
+  };
+}
+
+/** How long it takes to stop a Shambler, for whoever goes to the armourer once in an hour, and for whoever never does. */
+function hitsOnTheDead(weapon: HandWeapon): Html {
+  const damage = damageOf(ARSENAL[weapon]);
+  const hits = (wave: number, tuning: number): number =>
+    Math.ceil(commonHealth(wave) / (damage * tunedForce(tuning)) - 1e-6);
+  return html`<section>
+        <h2>What it takes to stop one</h2>
+        <p>Shots or blows at a Shambler's chest, if all of it hits. In the head it takes half as many.</p>
+        ${table(
+          ["Wave", "As it was sold", "Tuned once an hour"],
+          WAVES.map((wave) => [wave, hits(wave, 0), hits(wave, Math.min(MOST_TUNING, hourOf(wave) - 1))]),
+        )}
+      </section>`;
+}
+
+/** What it does to the dead besides hurting them. */
+function sideEffects(weapon: HandWeapon): Html | null {
+  const { burn, chillSeconds, shockSeconds, chain, push } = effectOf(weapon);
+  const { pierces, bounces } = ARSENAL[weapon];
+  const lines = [
+    burn === undefined ? null : `It goes on hurting them for ${burn.seconds} seconds after you have stopped.`,
+    chillSeconds === undefined ? null : `It slows them for ${chillSeconds} seconds, and holds them if you go on.`,
+    shockSeconds === undefined ? null : `They twitch on the spot for ${shockSeconds} seconds.`,
+    chain === undefined ? null : `It jumps on to ${counted(chain.targets)} others within ${chain.metres} metres.`,
+    push === undefined ? null : "It throws them back.",
+    pierces === 0 ? null : `It goes through ${counted(pierces)} of them and hits the next.`,
+    bounces ? "It bounces off walls and floors until it goes off." : null,
+  ].filter((line) => line !== null);
+  return lines.length === 0
+    ? null
+    : html`<section>
+        <h2>What else it does</h2>
+        <ul class="advice">${lines.map((line) => html`<li>${line}</li>`)}</ul>
+      </section>`;
 }
 
 function hitsOnPeople(weapon: HandWeapon): Html | null {
@@ -237,26 +319,38 @@ function carrier(team: Team, kit: Kit): Html {
 }
 
 function atNight(weapon: HandWeapon): Html | null {
-  const offer = OFFERS[StoreKind.guns].find((one) => one.kind === OfferKind.weapon && one.weapon === weapon);
-  return offer === undefined
-    ? null
-    : html`<section>
+  const sold = STORE_KINDS.flatMap((store) =>
+    OFFERS[store].flatMap((offer) =>
+      offer.kind === OfferKind.weapon && offer.weapon === weapon
+        ? [{ store: STORE_NAMES[store], price: priceOf(offer, { tuning: 0, saltsBought: 0 }) }]
+        : [],
+    ),
+  )[0];
+  if (sold === undefined && !IN_CRATES.includes(weapon)) {
+    return null;
+  }
+  return html`<section>
         <h2>On the Night Shift</h2>
-        <p>The gun rack has one for ${priceOf(offer, { tuning: 0, saltsBought: 0 })} points, whoever you are. The <a href="/night-shift/#stores">armourer</a> makes it hit up to three times as hard.</p>
+        <p>${
+          sold === undefined
+            ? "No store has it. All that you can do is open a lucky crate, and another one, and another one."
+            : `The ${sold.store.replace("The ", "").toLowerCase()} has one for ${sold.price} points, whoever you are.`
+        } The <a href="/night-shift/#stores">armourer</a> makes it hit up to ${tunedForce(MOST_TUNING)} times as hard.</p>
       </section>`;
 }
 
 /** The same thing in other hands. */
 function rivals(entry: Entry): Html | null {
   const { id, role } = entry;
-  const others = weapons.filter((other) => other.role === role && other.id !== id);
+  const shelf = isOnlyAtNight(entry) ? weapons : BATTLE_ARMS;
+  const others = shelf.filter((other) => other.role === role && other.id !== id);
   return others.length === 0
     ? null
     : html`<section class="broad">
         <h2>Against its rivals</h2>
         <ul class="people wide">${others.map(
           (other) =>
-            html`<li><a href="/weapons/${other.id}/">${portrait(SectionId.weapons, other)}${other.name}<small class="${classOf(other.team)}">${teamName(other.team)}</small></a></li>`,
+            html`<li><a href="/weapons/${other.id}/">${portrait(SectionId.weapons, other)}${other.name}<small class="${classOf(other.team)}">${isOnlyAtNight(other) ? "At night" : teamName(other.team)}</small></a></li>`,
         )}</ul>
         ${table(COLUMNS, [entry, ...others].map(row))}
       </section>`;

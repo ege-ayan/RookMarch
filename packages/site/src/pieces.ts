@@ -167,7 +167,8 @@ export function table(heads: readonly string[], rows: readonly (readonly (Html |
 
 /** A small number as a word, as it is written in a sentence. */
 export function counted(count: number): string {
-  return ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"][count] ?? String(count);
+  const words = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+  return words[count] ?? String(count);
 }
 
 export function capitalized(text: string): string {

@@ -6,6 +6,7 @@ import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { classPath, GAME, ICONS, mapPath, pathOf } from "./addresses.ts";
 import { discoveryHead, hiddenHead, iconLinks } from "./discovery/head.ts";
 import { type Html, html } from "./html.ts";
+import { BATTLE_ARMS, NIGHT_ARMS } from "./night-arms.ts";
 import type { Page } from "./page.ts";
 import { GUIDE_LINKS } from "./pages/guides.ts";
 
@@ -18,6 +19,9 @@ const PARTS: readonly (readonly [name: string, path: string])[] = [
   ["Field manual", "/manual/"],
 ];
 
+/** What a browser paints around the page, by day and on the Night Shift. */
+const THEME_COLORS = { day: "#23261c", night: "#0d1221" } as const;
+
 /** The whole document of a page. */
 export function documentOf(page: Page): string {
   return documentWith(page, discoveryHead(page));
@@ -28,15 +32,15 @@ export function hiddenDocumentOf(page: Page): string {
   return documentWith(page, hiddenHead());
 }
 
-function documentWith({ path, title, description, body }: Page, discovery: Html): string {
+function documentWith({ path, title, description, body, isAtNight = false }: Page, discovery: Html): string {
   return html`<!doctype html>
-<html lang="en">
+<html lang="en"${isAtNight ? html` data-sky="night"` : null}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
-    <meta name="theme-color" content="#23261c" />
+    <meta name="theme-color" content="${isAtNight ? THEME_COLORS.night : THEME_COLORS.day}" />
     ${discovery}
     ${iconLinks()}
     <link rel="stylesheet" href="/src/styles/site.css" />
@@ -62,17 +66,27 @@ function bar(path: string): Html {
     </header>`;
 }
 
+/** More links than this stand in two columns. */
+const LONG_LIST = 20;
+
 /** The way to every page there is. */
 function foot(): Html {
-  const list = (name: string, links: readonly (readonly [name: string, path: string])[]): Html => html`<section>
+  const list = (
+    name: string,
+    links: readonly (readonly [name: string, path: string])[],
+  ): Html => html`<section${links.length > LONG_LIST ? html` class="long"` : null}>
         <h2>${name}</h2>
         <ul>${links.map(([text, to]) => html`<li><a href="${to}">${text}</a></li>`)}</ul>
       </section>`;
-  const { weapons, tanks, aircraft, guns, dead } = CATALOGUE;
+  const { tanks, aircraft, guns, dead } = CATALOGUE;
   return html`<footer class="foot">
       ${list(
         "Weapons",
-        weapons.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
+        BATTLE_ARMS.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
+      )}
+      ${list(
+        "Only at night",
+        NIGHT_ARMS.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
       )}
       ${list(
         "Tanks",

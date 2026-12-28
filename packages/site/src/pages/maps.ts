@@ -1,5 +1,5 @@
 import { CATALOGUE, type Entry, SECTION_IDS, type SectionId } from "@rookmarch/client/armoury/catalogue";
-import type { GameMap, MapId } from "@rookmarch/shared/maps/game-map";
+import type { GameMap, MapId, NightPlan } from "@rookmarch/shared/maps/game-map";
 import { BATTLE_MAP_IDS, MAP_IDS, mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 
@@ -8,6 +8,7 @@ import { described, titled } from "../discovery/search-texts.ts";
 import { articleUrl, collectionOf, thingOf } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
+import { enginesThere, priceLine } from "../night-goods.ts";
 import type { Page } from "../page.ts";
 import { sizeOf } from "../picture-size.ts";
 import { capitalized, classOf, counted, opening, photo, playLink, portrait, teamName, trail } from "../pieces.ts";
@@ -17,7 +18,7 @@ import { isOn } from "./vehicles.ts";
 
 const PARENTS = [{ name: "Maps", path: "/maps/" }] as const;
 
-/** The large ones first, and those for the night last. */
+/** The large ones first, and those that only the dead come to last. */
 const SHOWN = [...MAP_IDS.filter((id) => !NIGHT_MAP_IDS.includes(id)), ...NIGHT_MAP_IDS];
 
 const MARKS = [
@@ -27,6 +28,7 @@ const MARKS = [
   ["Gun", "G"],
   ["Store", "$"],
   ["Door", "D"],
+  ["Machine", "M"],
 ] as const;
 
 export function mapPages(): Page[] {
@@ -76,22 +78,24 @@ function mapPage(id: MapId): Page {
   const map = mapOf(id);
   const { setting, text, lanes, moment, pictures, real } = MAP_STORIES[id];
   const [[first, alt] = ["hero", ""], ...others] = pictures;
+  const isBattlefield = BATTLE_MAP_IDS.includes(id);
   const next = SHOWN[(SHOWN.indexOf(id) + 1) % SHOWN.length] ?? id;
   return {
     path: mapPath(id),
     name: map.name,
     parents: PARENTS,
-    title: titled(`${map.name}: ${BATTLE_MAP_IDS.includes(id) ? "WW2 battle map" : "zombie map"} with plan`),
+    title: titled(`${map.name}: ${isBattlefield ? "WW2 battle map" : "zombie map"} with plan`),
     description: described(`${map.name}, ${withSmallStart(setting)}.`, text, [
       "With a plan and pictures.",
       "A map of the free browser FPS Rookmarch.",
     ]),
     share: { picture: scene(first), alt, line: setting },
     subject: thingOf(map.name, text),
+    isAtNight: !isBattlefield,
     body: html`${opening(map.name, `${setting}. ${text}`, first, alt)}
     <div class="tools">${trail(PARENTS, map.name)}</div>
     <section class="lanes">
-      <h2>${BATTLE_MAP_IDS.includes(id) ? "Three ways through" : "What the doors open"}</h2>
+      <h2>${isBattlefield ? "Three ways through" : "What the doors open"}</h2>
       <ol>${lanes.map(([name, what]) => html`<li><h3>${name}</h3><p>${what}</p></li>`)}</ol>
     </section>
     ${plan(map)}
@@ -102,7 +106,8 @@ function mapPage(id: MapId): Page {
         ? null
         : html`<section class="ledger"><h2>What really happened there</h2><p>${real.text}</p><p><a href="${articleUrl(real)}">${real.article} on Wikipedia</a></p></section>`
     }
-    ${machines(id)}
+    ${isBattlefield ? machines(id) : null}
+    ${map.night === null ? null : nightThings(map.night, isBattlefield)}
     <nav class="neighbours"><a href="${mapPath(next)}" rel="next"><img class="portrait" src="${planOf(next)}" width="${sizeOf(planOf(next)).width}" height="${sizeOf(planOf(next)).height}" loading="lazy" alt="" /><span>Next</span>${mapOf(next).name}</a></nav>`,
   };
 }
@@ -114,16 +119,16 @@ function plan(map: GameMap): Html {
   const starts = (BATTLE_MAP_IDS.includes(id) ? sides : sides.slice(0, 1)).flatMap(({ team, spawns }) =>
     spawns.flatMap(({ places: [at] }) => (at === undefined ? [] : [{ at, team }])),
   );
-  const [stores, doors] = [night?.stores ?? [], night?.doors ?? []].map((sites) =>
+  const [stores, doors, engines] = [night?.stores ?? [], night?.doors ?? [], night?.engines ?? []].map((sites) =>
     sites.map(({ at }) => ({ at, team: null })),
   );
   const [owned, open] = [[...tanks], [...planes]].map((stands) => stands.map(({ at, make }) => ({ at, team: make })));
   const emplaced = guns.map(({ at, make }) => ({ at, team: make }));
-  const marked = [starts, owned ?? [], open ?? [], emplaced, stores ?? [], doors ?? []] as const;
+  const marked = [starts, owned ?? [], open ?? [], emplaced, stores ?? [], doors ?? [], engines ?? []] as const;
   const found = MARKS.filter((_, kind) => (marked[kind] ?? []).length > 0);
   return html`<section class="plan">
       <h2>From above</h2>
-      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft arrive further out." : "You start in the south."}</p>
+      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft arrive further out." : "You start where the S is, and pay for everything else."}</p>
       <div class="sheet">
         <img src="${planOf(id)}" width="${area.width * 2}" height="${area.depth * 2}" loading="lazy" alt="Plan of ${name}" />
         ${MARKS.flatMap(([what, letter], kind) =>
@@ -136,6 +141,16 @@ function plan(map: GameMap): Html {
       <ul class="legend">${found.map(([what, letter]) => html`<li><span class="mark">${letter}</span>${what}</li>`)}${(
         BATTLE_MAP_IDS.includes(id) ? sides : []
       ).map(({ team }) => html`<li>${sideName(team)}</li>`)}</ul>
+    </section>`;
+}
+
+/** What the dead of a map find in their way, and what it costs to put it there. */
+function nightThings({ doors, engines }: NightPlan, isBattlefield: boolean): Html {
+  return html`<section class="stores machines">
+      <h2>${isBattlefield ? "When the dead come" : "What stands there"}</h2>
+      <p>${isBattlefield ? html`On the <a href="/night-shift/">Night Shift</a> traps and stranger things stand beside every road.` : html`Traps and stranger things, each of which is paid for once and works for everybody. The <a href="/night-shift/#stores">stores</a> sell the same everywhere.`}</p>
+      ${enginesThere(engines)}
+      ${doors.length === 0 ? null : html`<h3>Doors</h3><p>For four people. Fewer of you pay less.</p><ul class="wares">${doors.map(({ name, price }) => priceLine(name, price, null))}</ul>`}
     </section>`;
 }
 

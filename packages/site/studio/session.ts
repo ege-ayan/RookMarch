@@ -14,6 +14,8 @@ export async function inStudio(
 ): Promise<void> {
   const server = await createServer({ root: SITE, configFile: false, server: { port: PORT } });
   await server.listen();
+  // Another studio may be at work on the usual port.
+  const [address = `http://localhost:${PORT}/`] = server.resolvedUrls?.local ?? [];
   // The whole browser: the smaller one has no graphics to speak of.
   const browser = await chromium.launch({ channel: "chromium" });
   try {
@@ -21,7 +23,7 @@ export async function inStudio(
     page.on("pageerror", (error) => {
       console.error(error);
     });
-    await page.goto(`http://localhost:${PORT}/studio/${file}`);
+    await page.goto(`${address}studio/${file}`);
     await work(page);
   } finally {
     await browser.close();

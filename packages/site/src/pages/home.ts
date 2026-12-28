@@ -1,22 +1,26 @@
-import { CATALOGUE, SectionId } from "@rookmarch/client/armoury/catalogue";
+import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { TEAM_STORIES } from "@rookmarch/client/armoury/stories";
-import { BATTLE_MAP_IDS, MAP_IDS, mapOf, NIGHT_MAP } from "@rookmarch/shared/maps/maps";
+import { MapId } from "@rookmarch/shared/maps/game-map";
+import { BATTLE_MAP_IDS, MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
+import { BOSSES } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 
 import { GAME, mapPath, pathOf, scene } from "../addresses.ts";
+import { deadEntry } from "../dead-entries.ts";
 import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
+import { BATTLE_ARMS, NIGHT_ARMS } from "../night-arms.ts";
 import type { Page } from "../page.ts";
 import { entryOf, photo, playLink, portrait, viewer } from "../pieces.ts";
 import { sideName } from "../signs.ts";
 import { GUIDE_LINKS } from "./guides.ts";
 
-const { weapons, tanks, aircraft, dead } = CATALOGUE;
+const { tanks, aircraft, dead } = CATALOGUE;
 
 const COUNTS: readonly (readonly [count: number, what: string, path: string])[] = [
-  [weapons.length, "weapons", "/weapons/"],
+  [CATALOGUE.weapons.length, "weapons", "/weapons/"],
   [tanks.length, "tanks", "/vehicles/tanks/"],
   [aircraft.length, "aircraft", "/vehicles/aircraft/"],
   [MAP_IDS.length, "maps", "/maps/"],
@@ -31,7 +35,8 @@ const EXHIBITS = [
   ["PPSh-41", SectionId.weapons, "ppsh-41"],
   ["Sniper", SectionId.classes, "allies-sniper"],
   ["88 mm gun", SectionId.guns, "fixed-88-mm-gun"],
-  ["Old Iron", SectionId.dead, "old-iron"],
+  ["The Miller", SectionId.dead, "the-miller"],
+  ["Thunder Bell", SectionId.weapons, "thunder-bell"],
 ] as const;
 
 /** Those for everybody at once. The small one is on the page of all maps. */
@@ -84,8 +89,8 @@ export function homePage(): Page {
       <div>${TEAMS.map(sideOf)}</div>
     </section>
     <section class="wall">
-      <header><h2>The gun rack</h2><p>All of it is yours from the first minute.</p></header>
-      <ul>${weapons.map((entry) => html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}<span>${entry.name}</span></a></li>`)}</ul>
+      <header><h2>The gun rack</h2><p>All of it is yours from the first minute. <a href="/weapons/#night">${NIGHT_ARMS.length} more</a> come out at night.</p></header>
+      <ul>${BATTLE_ARMS.map((entry) => html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}<span>${entry.name}</span></a></li>`)}</ul>
     </section>
     <section class="atlas">
       <h2>Places to break</h2>
@@ -97,14 +102,14 @@ export function homePage(): Page {
       })}</div>
     </section>
     <section class="night">
-      <img src="${scene("night")}" width="1280" height="720" loading="lazy" alt="A crowd of the dead comes up a village street at night, one with a glowing belly, one with ox horns." />
+      <img src="${scene("night-bosses")}" width="1280" height="720" loading="lazy" alt="Six giants among the dead in front of a castle in the snow, one with the sails of a mill on his back." />
       <div class="words">
         <h2>Night Shift</h2>
-        <p>One to four of you, <a href="${mapPath(NIGHT_MAP)}">a dark mill village</a>, and the dead in waves. Earn points, spend them on guns, rations and doors, and pick your friends up when they go down.</p>
-        <p>Something large comes in wave seven. Whoever still stands after wave ${DAWN_WAVE} sees the sun rise.</p>
+        <p>One to four of you, and the dead in ${DAWN_WAVE} waves: at <a href="${mapPath(MapId.vauclairMill)}">a mill</a>, in <a href="${mapPath(MapId.hollenfels)}">a castle in the snow</a>, or on <a href="${mapPath(MapId.saltgrave)}">an island at low tide</a>. Earn points, open doors, switch on traps, and pick your friends up when they go down.</p>
+        <p>There are ${dead.length} kinds of them, and ${NIGHT_ARMS.length} weapons that nobody would hand out by day. On every hour somebody large comes. Whoever outlives all ten of these sees the sun rise.</p>
         <p><a href="/night-shift/">Meet the dead</a></p>
       </div>
-      <ul>${dead.map((entry) => html`<li><a href="${pathOf(SectionId.dead, entry.id)}">${portrait(SectionId.dead, entry)}<span>${entry.name}</span></a></li>`)}</ul>
+      <ul>${BOSSES.map(deadEntry).map((entry) => html`<li><a href="${pathOf(SectionId.dead, entry.id)}">${portrait(SectionId.dead, entry)}<span>${entry.name}</span></a></li>`)}</ul>
     </section>
     <section class="friends">
       ${photo("lobby", "The lobby of a room, with twelve places on each side and a soldier in the middle.")}
@@ -141,8 +146,7 @@ function hero(): Html {
 
 /** A side with its soldier in front of its machines. */
 function sideOf(team: Team): Html {
-  const theirs = (section: SectionId): (typeof weapons)[number][] =>
-    CATALOGUE[section].filter((entry) => entry.team === team);
+  const theirs = (section: SectionId): Entry[] => CATALOGUE[section].filter((entry) => entry.team === team);
   const [soldier] = theirs(SectionId.classes);
   const machines = [
     ...theirs(SectionId.tanks).map((entry) => [SectionId.tanks, entry] as const),

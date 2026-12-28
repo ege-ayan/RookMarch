@@ -34,6 +34,10 @@
 @import "./pages/manual.css" layer(site);
 @import "./pages/guide.css" layer(site);
 @import "./pages/history.css" layer(site);
+@import "./night/hours.css" layer(site);
+@import "./night/wares.css" layer(site);
+@import "./night/torch.css" layer(site);
+@import "./night/sky.css" layer(site);
 
 /* Outside of the layer, so that it wins over whatever says how a thing is laid out. */
 [hidden] {

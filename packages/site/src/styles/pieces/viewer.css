@@ -12,10 +12,6 @@
   background: var(--sky);
 }
 
-.dark .stage {
-  background: #55604f;
-}
-
 .stage .portrait {
   width: 78%;
   height: 78%;

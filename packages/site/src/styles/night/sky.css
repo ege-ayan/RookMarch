@@ -1,0 +1,64 @@
+/* On the Night Shift the whole site gets dark: moonlight instead of khaki, and the glow of the dead instead of rust. */
+[data-sky="night"] {
+  --ink: #0d1221;
+  --panel: #161e36;
+  --field: #080b16;
+  --line: #334168;
+  --paper: #dce7f3;
+  --faded: #92a3c8;
+  --signal: #8ce05a;
+  --sky: #47587c;
+  --night: #111830;
+
+  scrollbar-color: var(--line) var(--field);
+}
+
+/* Stars, each a spot of its own that comes again after a while. Neither width goes into the other. */
+[data-sky="night"] body {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(220 231 243 / 0.75) 1.5px, transparent 2px),
+    radial-gradient(circle at 71% 42%, rgb(220 231 243 / 0.5) 1.5px, transparent 2px),
+    radial-gradient(circle at 38% 77%, rgb(220 231 243 / 0.35) 1px, transparent 1.5px),
+    radial-gradient(circle at 88% 91%, rgb(140 224 90 / 0.3) 1.5px, transparent 2px);
+  background-size:
+    347px 421px,
+    283px 367px,
+    191px 233px,
+    557px 613px;
+}
+
+[data-sky="night"] .bar {
+  background: linear-gradient(to right, var(--field) 60%, #14204a);
+}
+
+[data-sky="night"] .play:hover {
+  color: var(--field);
+}
+
+/* What is dead has eyes that glow, and stands in a little moonlight. */
+[data-sky="night"] :is(.stand, .stage, .people .portrait, .neighbours .portrait, .hours .portrait) {
+  background: radial-gradient(circle at 50% 38%, #6a7fa8, #33426a 78%);
+}
+
+[data-sky="night"] :is(.card a:hover .stand, .people a:hover .portrait, .hours a:hover .portrait) {
+  background: radial-gradient(circle at 50% 38%, #b8f08e, #3f7a3c 85%);
+}
+
+/* The last of them has the last row to himself. */
+#bosses .card:last-child {
+  grid-column: 1 / -1;
+}
+
+#bosses .card:last-child .stand {
+  height: 22rem;
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}

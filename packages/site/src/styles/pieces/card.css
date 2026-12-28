@@ -50,11 +50,6 @@
   height: 14rem;
 }
 
-/* The dead stand in worse light. */
-[id="dead"] .stand {
-  background: #55604f;
-}
-
 .card a:hover .stand {
   background: var(--paper);
 }

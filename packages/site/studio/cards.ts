@@ -10,7 +10,7 @@ const [wanted = "/"] = process.argv.slice(2);
 const NAME = { largest: 128, room: 1080 } as const;
 
 await inStudio("card.html", CARD_SIZE, async (page) => {
-  for (const { path, name, share } of PAGES.values()) {
+  for (const { path, name, share, isAtNight = false } of PAGES.values()) {
     if (!path.startsWith(wanted)) {
       continue;
     }
@@ -33,7 +33,7 @@ await inStudio("card.html", CARD_SIZE, async (page) => {
         heading.style.fontSize = `${size.largest}px`;
         heading.style.fontSize = `${Math.min(size.largest, (size.largest * size.room) / heading.offsetWidth)}px`;
       },
-      { picture: share.picture, title: name, line: share.line, isDark: path.startsWith("/night-shift/"), size: NAME },
+      { picture: share.picture, title: name, line: share.line, isDark: isAtNight, size: NAME },
     );
     const file = join(SITE, "public", cardOf(path));
     await mkdir(dirname(file), { recursive: true });

@@ -209,16 +209,16 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
   },
   [MapId.vauclairMill]: {
     setting: "In the north of France, at night",
-    text: "A walled village with a mill, a church and six closed doors. You start on the farm, and every door that you pay for makes it larger.",
+    text: "A walled village with a mill, a church and six closed doors. You start on the farm, and every door that you pay for makes it larger. It belongs to somebody, by the way.",
     lanes: [
       ["The street", "A bakery with rations and an inn with a view. The cheapest way out of the farm."],
       [
         "The mill and its workshops",
-        "The armourer has his forge here. The stream behind it slows you down, and the dead too.",
+        "The armourer has his forge here, the inventor his bench, and the generator its shed. The stream behind it slows you down, and the dead too.",
       ],
       [
         "The churchyard",
-        "Rations, graves and a tower that you can climb. There is one ladder, and Leapers do not need it.",
+        "Rations, graves, a bell that calls them all, and a tower that you can climb. There is one ladder, and Leapers do not need it.",
       ],
       [
         "The flak hill",
@@ -231,6 +231,68 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["mill-street", "The dead between a bakery and an inn, in the light of a lamp."],
       ["mill-church", "The dead come out of a graveyard beside a stone church."],
       ["mill-farm", "Two soldiers hold the yard of the farm against a crowd at its wall."],
+      ["mill-yard", "The Miller stands in front of his mill, with sails on his back and a scythe in his hand."],
+      ["mill-guns", "The Stoker climbs over sandbags in the farmyard, in front of somebody with a Thunder Bell."],
+    ],
+  },
+  [MapId.hollenfels]: {
+    setting: "In the mountains, in the deepest winter",
+    text: "A castle on three terraces, with a frozen moat before it and a mountain behind. You begin at the bottom. The best things are at the top, and so are the best places to die.",
+    lanes: [
+      [
+        "The kitchen court",
+        "Rations, blades and a crate, behind the cheapest gate. Saws come out of the ramp if you ask them to.",
+      ],
+      [
+        "The great hall",
+        "Long tables under half a roof, the armourer by the fire, and the generator that wakes everything else up.",
+      ],
+      ["The armoury court", "The quartermaster, a cannon and two ways in. Hold the ramp, and it is yours."],
+      [
+        "The chapel garden",
+        "Snowed-in hedges, a bell that calls them, and an organ that makes them dance. The windows are large. That works both ways.",
+      ],
+      [
+        "The keep",
+        "The inventor lives here, next to a telephone. There is a gunner on the roof, and a chute down to the gate for whoever has to leave quickly.",
+      ],
+    ],
+    moment: "The generator starts, every lamp in the castle comes on, and now you see how many there are.",
+    pictures: [
+      ["hollenfels", "General Winter and his followers on the road below a castle gate with two snowed-in towers."],
+      ["hollenfels-yard", "The Butcher crosses the snowy yard of the castle towards somebody with an Arc Lamp."],
+      ["hollenfels-hall", "The Colossus fills the great hall, between long tables and under a broken roof."],
+      ["hollenfels-garden", "The Undertaker, a Widow and a crowd of the dead beside the chapel."],
+      ["hollenfels-keep", "General Winter in front of the keep, whose roof is covered with snow."],
+      ["night-trap", "The dead burn in the main gate, where flames come out of pipes in the ground."],
+    ],
+  },
+  [MapId.saltgrave]: {
+    setting: "An island in the North Sea, at low tide",
+    text: "A fishing port that nobody has sailed to for a while. The sea has gone out, and what lay at its bottom comes up the slipway. Walls stand on both sides of you, so you know where they come from. At first.",
+    lanes: [
+      [
+        "The cannery",
+        "Brick, belts and the generator, with the armourer in the corner. From its gangway one can see the ship.",
+      ],
+      ["The freighter", "It lies out in the mud with a crate in its hold. You can wade there. So can everybody else."],
+      ["The boatyard", "The quartermaster between two hulls, and room to run in circles."],
+      [
+        "The village",
+        "A tavern with rations, a green with small houses around it, and a street organ that still plays for whoever has power.",
+      ],
+      [
+        "The lighthouse",
+        "The inventor, the telephone, and a ladder to the top. The view is worth it. The dead can climb it, too.",
+      ],
+    ],
+    moment: "Something large walks out of the sea, and the water runs off it for a long time.",
+    pictures: [
+      ["saltgrave", "The Millpond and a few of the Drowned come over the sand towards the slipway of a small port."],
+      ["saltgrave-quay", "The dead climb onto the fish quay in front of somebody with a flamethrower."],
+      ["saltgrave-village", "The Bellringer in front of a white tavern, beside a colourful street organ."],
+      ["saltgrave-rock", "Saint Elmo and three Wiremen on the rock below a red and white lighthouse."],
+      ["saltgrave-ship", "The dead wade through shallow water in front of a stranded freighter and a brick cannery."],
     ],
   },
   [MapId.crossroads]: {
