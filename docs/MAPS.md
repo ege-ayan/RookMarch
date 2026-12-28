@@ -1,6 +1,6 @@
 # Maps: design of the large maps for 12v12
 
-The maps as they stand are in section 3. The rest is the research behind them: the plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. The map of the night, Vauclair Mill, is designed in section 5 of [ZOMBIES.md](ZOMBIES.md). Section 2 was done for 512 x 320 m, and then again for four times that ground: chunks are packed now, at half a byte a block or less.
+The maps as they stand are in section 3. The rest is the research behind them: the plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. The maps of the night, Vauclair Mill, Hollenfels and Saltgrave, are described in sections 0 and 5 of [ZOMBIES.md](ZOMBIES.md). Section 2 was done for 512 x 320 m, and then again for four times that ground: chunks are packed now, at half a byte a block or less.
 
 Written 2026-12-27. Status of every number: **[S]** comes from a source, **[C]** was read from or measured with the code, **[D]** is my own derivation and must be proven by playing. Coordinates are metres from the north-west corner, x east, z south.
 

@@ -2,6 +2,59 @@
 
 The plan for the zombies and missions of M12 in [PLAN.md](PLAN.md). Numbers marked † were worked out or measured with small scripts. They are starting values for playtests, not truths.
 
+**Section 0 is the mode as it stands. The sections after it are the plan that it grew from:** where they differ, section 0 and the code are right.
+
+## 0. As it stands since 28 December 2026: a hundred waves
+
+The owner asked for a much larger night: 100 waves, many more weapons, dead, minibosses and bosses, and maps that take part. All numbers are in `packages/shared/src/night/`, and [the website](https://rookmarch.party/night-shift/) reads them from there.
+
+### The night
+
+- **Ten hours of ten waves**, from 20:00 to 06:00 on the church clock. Each hour has a name, brings something new and ends with a boss. After wave 100 the sun rises, and the next night begins. A hundred waves in one sitting are hours of play, so two things keep them within reach:
+  - whoever opens a room picks the hour at which the night begins (`nightHour`, 1 to 10). A later one gives points and tuning to match, and 45 s before the first wave to spend them;
+  - when everybody is down, the next night begins with the first wave of the hour that was reached.
+- **Growth.** Up to wave 10 as planned in section 3. After that the count grows with the square root of the wave, and health by 18 a wave, so that late waves are harder but not longer: 84 dead for one and 286 for four in wave 100, with 1,855 health each. The armourer's nine steps, up to 11 times the damage, follow the same curve at about one step an hour.
+- **Rests** are 12 s before the first wave, 16 s between waves and 35 s after a boss.
+- **Twisted waves** come from wave 9 on, every fifth: a stampede, fog, only crawlers, helmets for all, satchels for all, or no lamps.
+
+### The dead: 38 kinds
+
+| Group | Who | When |
+|---|---|---|
+| Common | Shambler, Jogger, Sprinter, Creeper, Trencher | From waves 1, 2, 4, 12, 18 |
+| Special | Drowned, Howler, Leaper, Doorman, Conscript, Cinder, Courier, Digger, Sawbones, Drummer, Spitter, Frostbite, Wireman, Shade, Widow | One or more new ones in each of the first eight hours |
+| Miniboss | Ox, Butcher, Undertaker, Stoker, Bellringer, Sapper, Matron, Hussar | A new one in each wave that ends in 7, a known one in each that ends in 3 from wave 23 on; two in wave 87, three in wave 97 |
+| Boss | Old Iron, Organist, Millpond, Big Bertha, Baron, Boilerman, Saint Elmo, Colossus, General Winter, Miller | Every tenth wave; from the sixth hour on with a miniboss |
+
+- What they can do is put together from ten **moves** (`server/src/night/tricks/moves.ts`): charge, shoot, pounce, quake, breathe, call, sink, mend, spit, drum. A new kind is a row in a table, a model and a story.
+- A move begins only while its owner walks. One that began on a wall let go of it, and the wave never ended.
+- Every heavy one has a **sore place** that takes three times the damage, and some wear plates that only explosives open.
+- **Afflictions:** burning, chill and shock. Bosses shrug off some of them.
+
+### What people have
+
+- **29 weapons that no class carries:** 17 real ones and 12 inventions, each with an effect of its own (chain lightning, frost, blades that go through a whole row). Molotovs and alarm clocks to throw. None of them appears in battles.
+- **Ten stores:** ammunition, gun rack, rations, armourer, quartermaster, smithy, inventor, lucky crate, field telephone (barrage, blockbuster, supplies) and mason (repair, sandbags). At most five rations at a time, of nine.
+- **Ten machines** that people pay to start: generator, electric wires, floor saws, burner, bell, well, clockwork gunner, organ, cannon, cart. Wires, saws and organ need the generator, which is why one looks for it first.
+- **Gifts** of the dead: full load, sure shot, double pay, quiet, good as new, iron skin, cold snap, payday.
+
+### The places
+
+Four, each with its own stores, machines and, but for Crossroads, doors. A room without a chosen map begins on one of the three with walls.
+
+| Map | What it asks |
+|---|---|
+| **Vauclair Mill** | Section 5. Five quarters around a mill, six doors, one great loop |
+| **Hollenfels** | A castle in the snow on three terraces. People start at the bottom and buy their way up through seven doors: kitchen or armoury, the great hall between them, then chapel garden or keep. The dead come over the walls of every ward. A chute leads back down |
+| **Saltgrave** | A fishing port at low tide. Only the slipway leads up from the sea, so the first waves come from one side; every door opens another. A stranded freighter lies outside the walls, with a crate for whoever wades there |
+| **Crossroads** | The open village, without doors |
+
+- Rules for all of them, checked by `night-plans.test.ts` and `walled-maps.test.ts`: every store and machine can be reached, every trap lies across a way that has to be held, no store is within reach of another, and the dead reach every place that people can. The top of the lighthouse was safe until ladders of up to 30 m counted.
+
+### Still open
+
+Planks, building, the vote at dawn, flak and tank for the night, events such as the glider, a setting for blood. The balance was tried with simulated people at hours 1, 5, 7 and 9, not yet with friends.
+
 ## 1. Pillars and loop
 
 **The pitch:** the dead of a buried front line get up again. One to four soldiers hold a village until dawn, buy better toys between waves, and slowly blow their own shelter to pieces.
@@ -10,7 +63,7 @@ The plan for the zombies and missions of M12 in [PLAN.md](PLAN.md). Numbers mark
 2. **Your house is the third health bar.** Explosives save you now and open a door for the dead later. No CoD or Left 4 Dead does this; it is our one real advantage.
 3. **Weapons stay satisfying.** A rifle headshot kills any ordinary zombie in all 20 waves, if upgrades are bought on time†. In late Call of Duty rounds little but the wonder weapons still kills reliably [1].
 4. **Nobody watches for long.** Down means crawling and shooting. Dead means back at the next wave.
-5. **You can win.** Dawn comes at wave 10, after about 15-20 minutes. Endless is an offer, not the only end.
+5. **You can win.** Dawn came at wave 10 in this plan, and comes at wave 100 now. Each hour is a win of its own, and nobody has to play one twice.
 
 **What we take, and what we leave**
 
@@ -366,7 +419,7 @@ They need objectives (reach, hold, destroy, escort), bot spawns by trigger, and 
 
 Each step can be played, and each ends with friends in a room.
 
-**Where it stands:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place at Vauclair Mill, with doors that people open together; planks, digging and the builder's yard are still missing. Crossroads keeps its night, without vehicles but with its fixed guns, for whoever asks for that map. There the stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
+**Where it stood before section 0:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place at Vauclair Mill, with doors that people open together; planks, digging and the builder's yard are still missing. Crossroads keeps its night, without vehicles but with its fixed guns, for whoever asks for that map. There the stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
 
 What turned out different from the plan above:
 
@@ -402,7 +455,7 @@ Step 1 is small on purpose: it answers fun and server time together.
 
 **Decided on 2026-12-27**
 
-1. The night is won at dawn after wave 10; staying on is an offer.
+1. The night is won at dawn after wave 10; staying on is an offer. *Changed on 2026-12-28: dawn comes after wave 100, and a night can begin with any of its ten hours.*
 2. Everyone starts with the full kit of a class.
 3. Ammunition is limited in this mode only.
 4. Four players at most.

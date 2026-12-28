@@ -11,7 +11,7 @@ Last updated: 28 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Team deathmatch and zone capture, 12v12. Night Shift for one to four ([ZOMBIES.md](ZOMBIES.md)) |
+| Modes | Team deathmatch and zone capture, 12v12. Night Shift for one to four: 100 waves of the dead, ten hours with a boss each ([ZOMBIES.md](ZOMBIES.md)) |
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -39,11 +39,12 @@ Last updated: 28 December 2026
 - the host picks the game, the map, friendly fire, and whether strangers may join by quick play once a match runs,
 - the host adds bots one by one or fills a side, and gives each a class and a difficulty (4.6),
 - everybody picks their class and changes sides as long as there is a place,
+- for a night the host picks the hour at which it begins, from the first to the last of ten,
 - the host starts the match, may end it and come back to the lobby, and may send people away.
 
 The lobby is also what everyone sees during a match while their mouse is free, so classes, sides and bots can be changed at any time. The rules stay as they are during a match. Quick play has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
 
-Every weapon and vehicle is available to everyone from the start. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
+Every weapon and vehicle of a battle is available to everyone from the start. The 29 weapons that only the Night Shift has are bought there with the points of that night. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
 **On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen.
 
@@ -82,7 +83,7 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 
 These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
 
-Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill is for the night of the dead alone: it has no sides to hold, so teams are never sent there. Later candidate: the Ardennes.
+Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill, Hollenfels and Saltgrave are for the night of the dead alone: they have no sides to hold, so teams are never sent there. Later candidate: the Ardennes.
 
 **Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick play has them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
 
@@ -426,7 +427,7 @@ Measured on 28 December 2026 on the owner's Mac with 24 soldiers, by night, when
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
 - **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show the website. That is a Worker of its own (`packages/site`), so that changing it never disconnects a match. All it does is leave one address for every page: `www` and a missing slash at the end lead there for good. An invite link typed without `play.` is sent on to the game.
-- **Website:** a static page for every weapon, class, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture.
+- **Website:** a static page for every weapon, class, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. All that belongs to the Night Shift (its own pages, its maps, guides and weapons) is shown in other colours, with stars and a torch that follows the mouse: a page says so itself with `isAtNight`.
 - **Being found:** every page has a title and a description of its own (built in `src/discovery`, with the real name of a thing, as people search for "Bf 109" and not for "Messerschmitt"), structured data, a share card and a Markdown version for language models, listed in `/llms.txt`. Weapons and machines also have the history of the real one, and the manual has guides, because a page with nothing but our numbers is not worth finding. A release compares what each page says with what is online, dates the changed ones in the sitemap and reports them to IndexNow. Invitations (`/r/…`) are not indexed.
 - **Headers:** `_headers` of both lets a page run and load only what comes from its own address and Cloudflare's visitor counter, and nobody may put it into a frame. A game portal that wants to embed the game needs an exception there (`frame-ancestors`, `X-Frame-Options`).
 - **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.
@@ -471,7 +472,7 @@ Additions for the game:
 - **Model viewer:** a development page that shows any model on a turntable.
 - **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 1 to 1.5 seconds, so no player ever downloads a map. A server at Cloudflare took 5 to 16 seconds for it, with what bots must know of the ground. So the release script works all maps out beforehand and puts them online as files of 1 to 2 MB (`cloudflare/arenas.ts`), which a room opens in about 20 ms. Without these files, as in development, it builds them itself. `packages/server/test/maps` holds every map to the rules of [MAPS.md](MAPS.md).
 - **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
-- **Music:** all of it is our own. The scores are written as code in `packages/tools/src/music`, where a synthesiser plays them into MP3 files. No real anthem, march or song is quoted: several from that time are banned in Germany, and the rest would need a licence. Every faction has an anthem. It is heard in the lobby, at the start of a match, every few minutes during it, and without a break near its end. The winner's anthem is heard with the result. A night has one piece for the waves and one for the rest between them, and the menu has a theme. A file is loaded only when it is needed, and not at all while the music is turned off. Effects and music each have a volume of their own.
+- **Music:** all of it is our own. The scores are written as code in `packages/tools/src/music`, where a synthesiser plays them into MP3 files. No real anthem, march or song is quoted: several from that time are banned in Germany, and the rest would need a licence. Every faction has an anthem. It is heard in the lobby, at the start of a match, every few minutes during it, and without a break near its end. The winner's anthem is heard with the result. A night has one piece for the waves, one for the bosses and one for the rest between the waves, and the menu has a theme. A file is loaded only when it is needed, and not at all while the music is turned off. Effects and music each have a volume of their own.
 
 ## 6. Roadmap
 
@@ -512,7 +513,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It has a map of its own, Vauclair Mill, whose quarters people open with their points.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. Since 28 December 2026 it has 100 waves, 38 kinds of dead, 29 weapons of its own, and three walled maps whose quarters people open with their points; section 0 there describes it.
 
 ## 7. Risks
 
