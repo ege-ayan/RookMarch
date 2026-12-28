@@ -217,7 +217,7 @@ function armour(): Html {
 
 function battleMap(): Html {
   return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
-    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a gunner in its hatch, a small map in the corner and four aircraft fighting ahead.")}
+    ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a gunner in its hatch, a small map in the corner, and two other tanks and a burning one ahead.")}
     <p>So looking at an enemy helps everybody on your side, even if you miss.</p>`;
 }
 
@@ -236,7 +236,7 @@ const SIGNS: readonly (readonly [KillMeans, string])[] = [
 
 function signs(): Html {
   return html`<p>The top right of the screen tells who killed whom. Between the two names stands what did it: every weapon, tank and aircraft has a sign of its own, and so has every way to die.</p>
-    ${photo("killer", "The camera shows a grey Tiger on a village road, and under it: killed by Vogel, Tiger, 88 mm KwK 36, 32 m.", "Now you know where to go next.")}
+    ${photo("killer", "The camera shows a Wirbelwind in front of a farmhouse, and under it: killed by Weber, Wirbelwind, 4 × 20 mm Flak 38, 24 m.", "Now you know where to go next.")}
     <ul class="signs">${SIGNS.map(([means, text]) => html`<li>${icon(MEANS_OUTLINES[means])}${text}</li>`)}</ul>
     <p>And these are the tanks and aircraft:</p>
     <ul class="signs">${EVERY_VEHICLE.map((model) => html`<li>${icon(vehicleOutline(model))}${vehicleName(model)}</li>`)}</ul>`;
@@ -310,7 +310,7 @@ function rooms(): Html {
 
 function bots(): Html {
   return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and ride along in them, man the guns that stand about, fly, bomb and fight each other in the air. If you are in their team, they leave the fighter and the heavy tank to you. In quick play they fill both sides up to ${TEAM_SIZE}.</p>
-    ${photo("winter-sky", "A Mustang above a snowy town, a Lightning beside it and two enemy aircraft ahead.", "Everybody else in this sky is a bot.")}
+    ${photo("winter-sky", "A Mustang above a snowy town, with other aircraft in the air around it.", "Everybody else in this sky is a bot.")}
     <dl class="terms">${Object.values(Difficulty).map(
       (difficulty) => html`<div><dt>${DIFFICULTY_NAMES[difficulty]}</dt><dd>${DIFFICULTY_TEXTS[difficulty]}</dd></div>`,
     )}</dl>`;
@@ -318,7 +318,7 @@ function bots(): Html {
 
 function screen(): Html {
   return html`<ul class="advice">
-      <li>The game draws 540 lines and makes them larger. That is how it is meant to look. On a slow computer choose 360 in the settings, on a fast one 720.</li>
+      <li>The game draws 540 lines and makes them larger. That is how it is meant to look. On a slow computer choose 360 in the settings and switch the shadows off, on a fast one choose 720.</li>
       <li>A corner of the screen shows frames a second and your ping. Switch either of them off if it makes you nervous.</li>
       <li>Alt and Enter fill the whole screen.</li>
       <li>Every faction has an anthem, and so have the dead, in their way. Effects and music each have a volume of their own in the settings, all the way down to off.</li>
