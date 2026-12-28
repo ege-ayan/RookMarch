@@ -1,7 +1,8 @@
 import { ARSENAL, HAND_WEAPONS, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import { buttOf } from "@rookmarch/shared/combat/butts";
 import { type ArmourDamage, armourDamageOf, type Firearm } from "@rookmarch/shared/combat/firearm";
-import { ZOMBIE_TRAITS, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import type { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS } from "@rookmarch/shared/team";
 import { GUN_TRAITS, type GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
@@ -34,7 +35,7 @@ const BEST_PLANE = {
   agility: bestOf(ALL_PLANES, ({ agility }) => agility),
   firepower: bestOf(ALL_PLANES, firepowerOf),
 };
-const BEST_DEAD = { health: 16, speed: 6, force: 2.4 } as const;
+const BEST_DEAD = { health: 76, speed: 7.2, force: 3 } as const;
 
 /** The longest reload that anything in the hands takes, and the widest spread that is still worth a bar. */
 const WORST = { reloadSeconds: 6.5, spread: 0.05 } as const;

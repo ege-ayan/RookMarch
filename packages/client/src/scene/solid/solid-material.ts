@@ -12,6 +12,12 @@ export function shining(color: Color): Color {
   return color.clone().setRGB(r + SHINING, g, b);
 }
 
+/** The light that something throws which has a colour that shines. */
+export function lightOf(color: Color): Color {
+  const { r, g, b } = color;
+  return color.clone().setRGB(r >= SHINING ? r - SHINING : r, g, b);
+}
+
 const VERTEX_SHADER = /* glsl */ `
   out vec3 vColor;
   out vec2 vLight;

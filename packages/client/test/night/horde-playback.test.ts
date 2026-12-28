@@ -5,7 +5,13 @@ import { describe, expect, it } from "vitest";
 import { HordePlayback } from "#/night/horde-playback.ts";
 
 function zombie(id: number, x: number, yaw = 0): ZombiePose {
-  const looks = { kind: ZombieKind.shambler, action: ZombieAction.walk, hasHelmet: true, hasLegs: true };
+  const looks = {
+    kind: ZombieKind.shambler,
+    action: ZombieAction.walk,
+    hasHelmet: true,
+    hasLegs: true,
+    afflictions: 0,
+  };
   return { id, feet: [x, 5, 5], yaw, ...looks };
 }
 

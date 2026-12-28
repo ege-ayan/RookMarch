@@ -1,7 +1,8 @@
 import { heldFirearm, heldWeapon, type Soldier } from "@rookmarch/shared/combat/soldier";
-import type { DoorSite } from "@rookmarch/shared/maps/game-map";
+import type { DoorSite, EngineSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
+import { type EngineState, EngineStatus } from "@rookmarch/shared/night/engines";
 import type { GunPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
@@ -9,7 +10,7 @@ import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 
-import { doorSign, STORE_NAMES } from "../hud/store-names.ts";
+import { doorSign, engineSign, STORE_NAMES } from "../hud/store-names.ts";
 import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownStore } from "../scene/stores/stores-view.ts";
@@ -21,11 +22,13 @@ import { planeOf, type Scenery, tankOf } from "./scenery.ts";
 /** Names are written so far above heads and vehicles, and seen from so far away, in metres. */
 const NAME_TAG = { aboveHead: 0.25, overTank: 3.3, overPlane: 2.6, visible: 60, visibleInTheAir: 450 } as const;
 const STORE_SIGN = { above: 2.5, visible: 32 } as const;
+const ENGINE_SIGN = { above: 2.8, visible: 24 } as const;
 /** A door's name hangs in front of its planks, not above them, where a low roof would hide it. */
 const DOOR_SIGN = { above: 2.6, visible: 26 } as const;
 
 /** Signs have numbers below 0, as no player has. Those of stores come first. */
 const FIRST_DOOR_ID = -100;
+const FIRST_ENGINE_ID = -200;
 
 export type Roster = ReadonlyMap<number, RosterEntry>;
 
@@ -112,6 +115,21 @@ export function storeSigns(stores: readonly ShownStore[], eyes: Position): Tagge
     const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < STORE_SIGN.visible;
     const place: Position = [x, y + STORE_SIGN.above, z];
     return isNear ? [{ id: -1 - index, name: STORE_NAMES[kind], place, look: TagLook.plain }] : [];
+  });
+}
+
+/** What each engine that is near enough is called, and how it stands with it. */
+export function engineSigns(
+  engines: readonly (Pick<EngineSite, "name"> & { place: Position })[],
+  states: readonly EngineState[],
+  { eyes, secondsUntil }: { eyes: Position; secondsUntil: (tick: number) => number },
+): Tagged[] {
+  return engines.flatMap(({ name, place: [x, y, z] }, index) => {
+    const { status, until } = states[index] ?? { status: EngineStatus.dead, until: 0 };
+    const isNear = Math.hypot(x - eyes[0], z - eyes[2]) < ENGINE_SIGN.visible;
+    const place: Position = [x, y + ENGINE_SIGN.above, z];
+    const sign = engineSign(name, status, until === 0 ? 0 : secondsUntil(until));
+    return isNear ? [{ id: FIRST_ENGINE_ID - index, name: sign, place, look: TagLook.plain }] : [];
   });
 }
 

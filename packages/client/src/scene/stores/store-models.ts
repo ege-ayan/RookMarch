@@ -1,6 +1,7 @@
 import { StoreKind } from "@rookmarch/shared/night/stores";
 
 import type { ModelBox } from "../solid/box-model.ts";
+import { BLADES, CRATE, INVENTOR, MASON, QUARTERMASTER, TELEPHONE } from "./night-store-models.ts";
 
 const WOOD = { light: "#8a6a40", dark: "#5d452a", old: "#6f5837" } as const;
 const STEEL = { dark: "#33383c", light: "#6c757a" } as const;
@@ -98,4 +99,10 @@ export const STORE_MODELS: Readonly<Record<StoreKind, readonly ModelBox[]>> = {
   [StoreKind.guns]: GUNS,
   [StoreKind.rations]: RATIONS,
   [StoreKind.armourer]: ARMOURER,
+  [StoreKind.quartermaster]: QUARTERMASTER,
+  [StoreKind.blades]: BLADES,
+  [StoreKind.inventor]: INVENTOR,
+  [StoreKind.crate]: CRATE,
+  [StoreKind.telephone]: TELEPHONE,
+  [StoreKind.mason]: MASON,
 };

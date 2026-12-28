@@ -166,7 +166,7 @@ export function hudGear({ soldier: { arms }, ride }: Actor, sandbags: number): H
   const gear = gearOf(arms.outfit);
   return ride === null
     ? {
-        thrown: gear.thrown === null ? null : { weapon: gear.thrown.weapon, left: arms.thrownLeft },
+        thrown: arms.thrown === null ? null : { weapon: arms.thrown, left: arms.thrownLeft },
         sandbags: gear.sandbags === 0 ? null : sandbags,
       }
     : null;

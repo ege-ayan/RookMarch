@@ -444,7 +444,7 @@ test("a player holds out in a night of their own", async ({ browser }) => {
   await takeControl(page, null);
   const dead = page.getByLabel("The dead");
   await expect(dead).toHaveText(/^in \d+$/);
-  await expect(page.getByText("Wave 1", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Wave 1 of 100", { exact: true })).toBeVisible();
   await expect(dead).toHaveText(/^\d+ left$/, { timeout: 30_000 });
 });
 

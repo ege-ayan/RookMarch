@@ -2,6 +2,7 @@ import { Team } from "@rookmarch/shared/team";
 
 import alliesUrl from "./music/allies.mp3";
 import axisUrl from "./music/axis.mp3";
+import colossusUrl from "./music/colossus.mp3";
 import cominternUrl from "./music/comintern.mp3";
 import graveyardUrl from "./music/graveyard.mp3";
 import onslaughtUrl from "./music/onslaught.mp3";
@@ -29,6 +30,8 @@ export const THEME = track(rookmarchUrl, 80, { all: 24, before: 8 });
 /** Between the waves of a night. */
 export const GRAVEYARD = track(graveyardUrl, 60, { all: 16, before: 0 });
 export const ONSLAUGHT = track(onslaughtUrl, 144, { all: 40, before: 8 });
+/** For a boss. */
+export const COLOSSUS = track(colossusUrl, 96, { all: 32, before: 16 });
 
 export const ANTHEMS: Readonly<Record<Team, Track>> = {
   [Team.allies]: track(alliesUrl, 112, { all: 32, before: 20 }),
@@ -36,4 +39,4 @@ export const ANTHEMS: Readonly<Record<Team, Track>> = {
   [Team.comintern]: track(cominternUrl, 100, { all: 32, before: 20 }),
 };
 
-export const TRACKS: readonly Track[] = [THEME, GRAVEYARD, ONSLAUGHT, ...Object.values(ANTHEMS)];
+export const TRACKS: readonly Track[] = [THEME, GRAVEYARD, ONSLAUGHT, COLOSSUS, ...Object.values(ANTHEMS)];

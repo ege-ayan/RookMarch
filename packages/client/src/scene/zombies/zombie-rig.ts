@@ -1,8 +1,10 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZOMBIE_TRAITS, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { MathUtils, type Matrix4, Object3D } from "three";
 
 import { SOLDIER_VOXEL_METRES } from "../soldiers/soldier-model.ts";
+import { GAITS, type Gait } from "./zombie-gaits.ts";
 import type { ZombiePart } from "./zombie-model.ts";
 
 /** Lengths between joints, in voxels. */
@@ -41,28 +43,22 @@ export type Placing = (part: ZombiePart | "torso" | "helmet" | "hips" | "rightAr
 /** How long the arms go up before they come down, and how long all of it takes, in seconds. */
 const SWIPE = { up: 0.5, over: 0.85 } as const;
 const RISE_SECONDS = 1.3;
+const SINK_SECONDS = 0.8;
+/** When what it has lifted comes down on the ground, when its breath begins, and when it lets go of what it throws. */
+const LANDS_SECONDS = 1;
+const INHALES_SECONDS = 0.65;
+const THROWS_SECONDS = 0.62;
 /** How deep one stands in the ground before it comes out, in metres. */
 const GRAVE_METRES = 1.8;
 /** The hips of one without legs are this far above the ground, in voxels. */
 const CRAWLING_HIPS = 2.4;
-/** When the gun of Old Iron goes off after it has begun to aim, in seconds. */
+/** How low the hips of one are that runs on its hands, in voxels. */
+const PROWLING_HIPS = 8.4;
+/** When a gun of the dead goes off after it has begun to aim, in seconds. */
 const FIRED_SECONDS = 1.3;
 /** How long a leaper crouches before it flies, in seconds. */
 const CROUCH_SECONDS = 0.55;
 const JAW: Position = [0, 1.7, 0.6];
-
-/** How each kind carries itself: how far it leans, and how high its arms are, in radians. */
-const GAIT: Readonly<Record<ZombieKind, { lean: number; arms: number; swing: number; legs: number }>> = {
-  [ZombieKind.shambler]: { lean: 0.24, arms: 0.5, swing: 0.16, legs: 0.42 },
-  [ZombieKind.jogger]: { lean: 0.36, arms: 1.35, swing: 0.2, legs: 0.7 },
-  [ZombieKind.sprinter]: { lean: 0.55, arms: 0.9, swing: 0.95, legs: 1 },
-  [ZombieKind.drowned]: { lean: 0.05, arms: 0.3, swing: 0.14, legs: 0.36 },
-  [ZombieKind.howler]: { lean: 0.16, arms: 0.2, swing: 0.3, legs: 0.5 },
-  [ZombieKind.leaper]: { lean: 0.8, arms: 1.1, swing: 0.8, legs: 0.95 },
-  [ZombieKind.doorman]: { lean: 0.14, arms: 1.3, swing: 0.04, legs: 0.42 },
-  [ZombieKind.ox]: { lean: 0.5, arms: 0.45, swing: 0.45, legs: 0.6 },
-  [ZombieKind.oldIron]: { lean: 0.22, arms: 0.35, swing: 0.3, legs: 0.5 },
-};
 
 /** The joints of one of the dead. Posed for each in turn, so one rig is enough for all. */
 export class ZombieRig {
@@ -129,13 +125,18 @@ export class ZombieRig {
   }
 
   /** How far it is still in the ground, in metres. */
-  #depth({ action, age }: Stance): number {
-    return action === ZombieAction.rise ? GRAVE_METRES * (1 - MathUtils.smoothstep(age / RISE_SECONDS, 0, 1)) : 0;
+  #depth({ kind, action, age }: Stance): number {
+    if (action === ZombieAction.sink) {
+      return GRAVE_METRES * ZOMBIE_TRAITS[kind].size * MathUtils.smoothstep(age / SINK_SECONDS, 0, 1);
+    }
+    const isRising = action === ZombieAction.rise;
+    return isRising ? GRAVE_METRES * (1 - MathUtils.smoothstep(age / RISE_SECONDS, 0, 1)) : 0;
   }
 
   #walk(stance: Stance): void {
     const { kind, action, age, stride, effort, luck } = stance;
-    const { lean, arms, swing, legs } = GAIT[kind];
+    const gait = GAITS[kind];
+    const { lean, arms, swing, legs } = gait;
     const sway = Math.sin(stride * 0.5 + luck * 6);
     this.#torso.rotation.set(-lean * (0.6 + 0.4 * effort), sway * 0.12, sway * 0.07);
     this.#head.rotation.set(lean * 0.8, -sway * 0.16, (luck - 0.5) * 0.9);
@@ -144,7 +145,29 @@ export class ZombieRig {
     this.#arms.left.rotation.set(arms - 0.25 + luck * 0.5 + pump, 0, -0.1 - luck * 0.16);
     this.#arms.right.rotation.set(arms + 0.25 - luck * 0.5 - pump, 0, 0.1 + (1 - luck) * 0.16);
     this.#step(stride, effort * legs, kind === ZombieKind.shambler ? 0.45 + luck * 0.4 : 1);
+    this.#carry(gait, stride, effort);
     this.#act(action, age, stride);
+  }
+
+  /** For those that do not go on two legs. */
+  #carry({ isOnAllFours, isCarried }: Gait, stride: number, effort: number): void {
+    if (isOnAllFours === true) {
+      this.#hips.position.y = PROWLING_HIPS + Math.abs(Math.sin(stride)) * 1.4 * effort;
+      this.#head.rotation.x = 1.15;
+      for (const { side, hip, knee } of this.#legs) {
+        hip.rotation.x = 0.95 + side * Math.sin(stride) * 0.7 * effort;
+        knee.rotation.x = -1.7 - side * Math.cos(stride) * 0.4 * effort;
+      }
+    }
+    if (isCarried === true) {
+      // Up and down, as a horse on a pole goes.
+      this.#hips.position.y += 1.6 + Math.sin(stride * 1.2) * 1.4 * effort;
+      this.#hips.rotation.x = Math.cos(stride * 1.2) * 0.12 * effort;
+      for (const { side, hip, knee } of this.#legs) {
+        hip.rotation.set(0.7, 0, side * 0.5);
+        knee.rotation.x = -1;
+      }
+    }
   }
 
   /** `limp` is how far the right leg still swings next to the left one. */
@@ -233,7 +256,99 @@ export class ZombieRig {
         this.#torso.rotation.set(0.1 * recoilAt(age), 0, 0);
         this.#head.rotation.set(0, 0, 0);
         break;
+      case ZombieAction.slam:
+        this.#slam(age);
+        break;
+      case ZombieAction.breathe:
+        this.#breathe(age);
+        break;
+      case ZombieAction.sink:
+        left.rotation.set(2.9, 0, -0.15);
+        right.rotation.set(2.9, 0, 0.15);
+        this.#torso.rotation.set(-0.1, age * 5, 0);
+        break;
+      case ZombieAction.cast: {
+        const trembling = Math.sin(age * 24) * 0.06;
+        left.rotation.set(2.1 + trembling, 0, -0.75);
+        right.rotation.set(2.1 - trembling, 0, 0.75);
+        this.#torso.rotation.set(0.24, 0, 0);
+        this.#head.rotation.set(0.4, 0, 0);
+        this.#jaw.rotation.x = -0.7;
+        break;
+      }
+      case ZombieAction.weep:
+        this.#weep(age);
+        break;
+      case ZombieAction.hurl:
+        this.#hurl(age);
+        break;
+      case ZombieAction.dance:
+        this.#dance(age);
+        break;
     }
+  }
+
+  /** Lifts both fists as high as they go, and drops everything on the ground. */
+  #slam(age: number): void {
+    const { left, right } = this.#arms;
+    const raised = MathUtils.smoothstep(age / (LANDS_SECONDS * 0.8), 0, 1);
+    const dropped = MathUtils.smoothstep((age - LANDS_SECONDS * 0.85) / (LANDS_SECONDS * 0.15), 0, 1);
+    const height = 3 * raised - 2.2 * dropped;
+    left.rotation.set(height, 0, 0.3);
+    right.rotation.set(height, 0, -0.3);
+    this.#torso.rotation.set(0.35 * raised - 1.3 * dropped, 0, 0);
+    this.#head.rotation.set(0.3 + 0.4 * dropped, 0, 0);
+    this.#jaw.rotation.x = -0.8;
+    if (dropped > 0) {
+      this.#fold(0.45 * dropped);
+    }
+  }
+
+  /** Leans back for air, and then lets it all out from one side to the other. */
+  #breathe(age: number): void {
+    const { left, right } = this.#arms;
+    const isOut = age > INHALES_SECONDS;
+    const shiver = isOut ? Math.sin(age * 40) * 0.03 : 0;
+    const drawn = Math.min(1, age / INHALES_SECONDS);
+    this.#torso.rotation.set(isOut ? -0.35 : 0.4 * drawn, isOut ? Math.sin(age * 2.6) * 0.3 : 0, 0);
+    this.#head.rotation.set((isOut ? 0.25 : 0.4) + shiver, 0, 0);
+    this.#jaw.rotation.x = isOut ? -1 : -0.2;
+    left.rotation.set(-0.4, 0, -0.7 - shiver);
+    right.rotation.set(-0.4, 0, 0.7 + shiver);
+  }
+
+  /** Sits on the ground with its face in its hands. */
+  #weep(age: number): void {
+    const { left, right } = this.#arms;
+    const sob = Math.max(0, Math.sin(age * 2.4)) * Math.sin(age * 17) * 0.06;
+    this.#fold(1);
+    this.#torso.rotation.set(-0.75 + sob, 0, 0);
+    this.#head.rotation.set(-0.35 + sob * 2, 0, 0);
+    left.rotation.set(2.25 + sob, 0, 0.45);
+    right.rotation.set(2.25 + sob, 0, -0.45);
+  }
+
+  #hurl(age: number): void {
+    const { left, right } = this.#arms;
+    const drawn = MathUtils.smoothstep(age / (THROWS_SECONDS * 0.75), 0, 1);
+    const thrown = MathUtils.smoothstep((age - THROWS_SECONDS * 0.8) / (THROWS_SECONDS * 0.35), 0, 1);
+    right.rotation.set(3.4 * drawn - 2.4 * thrown, 0, 0.3 * drawn);
+    left.rotation.set(1.3 * drawn - 0.9 * thrown, 0, -0.2);
+    this.#torso.rotation.set(0.35 * drawn - 0.85 * thrown, -0.5 * drawn + 0.9 * thrown, 0);
+    this.#head.rotation.set(0.2 * thrown, 0, 0);
+    this.#jaw.rotation.x = -0.2 - 0.8 * thrown;
+  }
+
+  /** It would rather not. */
+  #dance(age: number): void {
+    const { left, right } = this.#arms;
+    const beat = age * 7.4;
+    left.rotation.set(1.6 + Math.sin(beat) * 1.2, 0, -0.5);
+    right.rotation.set(1.6 - Math.sin(beat) * 1.2, 0, 0.5);
+    this.#torso.rotation.set(0.08, Math.sin(beat * 0.5) * 0.5, Math.sin(beat) * 0.16);
+    this.#head.rotation.set(0.1, Math.sin(beat) * 0.4, 0);
+    this.#step(beat, 0.8, 1);
+    this.#hips.position.y += Math.abs(Math.sin(beat)) * 1.8;
   }
 
   /** Turns the handle on its back, and howls along. */

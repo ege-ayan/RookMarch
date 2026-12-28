@@ -19,7 +19,9 @@ import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
 
 import { EngineKind, type RunningEngine } from "../audio/engines.ts";
+import { NightSound } from "../audio/night-voices.ts";
 import type { Sounds } from "../audio/sounds.ts";
+import { Cry } from "../night/dead-voices.ts";
 import { woundBurst } from "../night/gore-looks.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Streak } from "../scene/effects/effects-view.ts";
@@ -48,6 +50,7 @@ import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, muzzleOf, pelletsOf, streakOf } from "./shot-looks.ts";
 import { Tremor } from "./tremor.ts";
 import { tipVapour, trackDust } from "./wakes.ts";
+import { clockworkBursts, wonderOf } from "./wonder-looks.ts";
 
 /** Drawn as large as the drawing says for something as strong as a shell, and never smaller or larger than this. */
 const SHELL_POWER = 6;
@@ -59,6 +62,16 @@ const JOLTS = { gun: 0.35, wall: 0.4, wallMetres: 9 } as const;
 
 /** The dead use these. What they break or splash is all that is to be seen. */
 const QUIET: ReadonlySet<Weapon> = new Set([Weapon.horns, Weapon.bile]);
+/** What leaves a trail of smoke. */
+const SMOKY: ReadonlySet<Weapon> = new Set([
+  Weapon.bazooka,
+  Weapon.panzerschreck,
+  Weapon.panzerfaust,
+  Weapon.pocketOrgan,
+  Weapon.berthaGun,
+  Weapon.satchel,
+  Weapon.barrage,
+]);
 
 /** The share of its health below which a vehicle smokes. */
 const SMOKING = { tank: 0.4, plane: 0.5 } as const;
@@ -100,6 +113,8 @@ const FLASH = {
   muzzle: { metres: 11, seconds: 0.07, color: new Color("#ffd89a").multiplyScalar(1.5) },
   explosion: { metres: 42, seconds: 0.7, color: new Color("#ff9a48").multiplyScalar(2.4) },
 } as const;
+/** What a bottle of petrol lights up. */
+const SPLASH_METRES = 16;
 
 /** Everything that is seen and heard of the fighting. None of it decides anything. */
 export class Spectacle {
@@ -141,8 +156,7 @@ export class Spectacle {
       this.#bullets.add(marksman.id, bullet, muzzle);
     }
     if (!hasNoMuzzle(weapon)) {
-      this.#view.burst(muzzleBurst(muzzle, directionOf(yaw, pitch), isTankGun(weapon) ? flash : 1));
-      this.#flash(muzzle, FLASH.muzzle);
+      this.#flare(weapon, muzzle, directionOf(yaw, pitch), isTankGun(weapon) ? flash : 1);
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
@@ -154,6 +168,15 @@ export class Spectacle {
     sounds?.shot(weapon, marksman.isOwn ? null : muzzle, marksman.isOwn ? 0 : distance(muzzle, ears));
   }
 
+  /** Shows what comes out of a muzzle. `size` is 1 for a rifle. */
+  #flare(weapon: Weapon, muzzle: Position, towards: Position, size: number): void {
+    const wonder = wonderOf(weapon);
+    for (const burst of wonder?.muzzle(muzzle, towards) ?? [muzzleBurst(muzzle, towards, size)]) {
+      this.#view.burst(burst);
+    }
+    this.#flash(muzzle, { ...FLASH.muzzle, color: wonder?.light ?? FLASH.muzzle.color });
+  }
+
   /** Shows what a weapon does in the hands of a soldier. */
   #handle({ id }: Marksman, bullet: Bullet, muzzle: Position): void {
     if (ARSENAL[bullet.weapon].isBlade) {
@@ -162,6 +185,9 @@ export class Spectacle {
     if (!hasNoMuzzle(bullet.weapon)) {
       const { yaw, pitch } = lookAlong(bullet.velocity);
       this.#view.fireSoldier(id);
+      if (wonderOf(bullet.weapon) !== null) {
+        return;
+      }
       this.#view.burst(muzzleSmoke(muzzle, directionOf(yaw, pitch)));
       this.#eject(bullet, { yaw, pitch });
     }
@@ -292,6 +318,10 @@ export class Spectacle {
     if (QUIET.has(impact.weapon)) {
       return;
     }
+    if (blast?.power === 0) {
+      this.#splash(impact, sounds);
+      return;
+    }
     if (blast !== null) {
       this.#explode(impact, blast.power, { sounds, ears });
       return;
@@ -306,10 +336,26 @@ export class Spectacle {
     this.#nick(impact, sounds);
   }
 
+  /** Something that breaks without tearing anything down. */
+  #splash({ weapon, place, normal }: Impact, sounds: Hearing["sounds"]): void {
+    const wonder = wonderOf(weapon);
+    for (const burst of wonder?.impact(place, normal) ?? clockworkBursts(place)) {
+      this.#view.burst(burst);
+    }
+    if (weapon === Weapon.gob) {
+      sounds?.cry(Cry.gurgle, place);
+      return;
+    }
+    this.#flash(place, { ...FLASH.explosion, metres: SPLASH_METRES, color: wonder?.light ?? FLASH.muzzle.color });
+    sounds?.night(NightSound.shatter, place);
+  }
+
   /** Shows where a bullet has hit. */
   #nick(impact: Impact, sounds: Hearing["sounds"]): void {
     const { surface, place, normal } = impact;
-    for (const burst of surface === Surface.dead ? woundBurst(place, normal) : [impactBurst(impact)]) {
+    const wonder = wonderOf(impact.weapon);
+    const usual = surface === Surface.dead ? woundBurst(place, normal) : [impactBurst(impact)];
+    for (const burst of wonder?.impact(place, normal) ?? usual) {
       this.#view.burst(burst);
     }
     if (surface === Surface.body) {
@@ -335,7 +381,7 @@ export class Spectacle {
 
   #puff(tanks: readonly TankPose[]): void {
     for (const { weapon, place } of this.#bullets.tracers()) {
-      if (weapon === Weapon.bazooka || weapon === Weapon.panzerschreck) {
+      if (SMOKY.has(weapon)) {
         this.#view.burst(trailPuff(place));
       }
     }
@@ -423,7 +469,7 @@ export class Spectacle {
     if (isThrown(weapon)) {
       return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));
     }
-    return isBomb(weapon) ? position : muzzleOf(marksman, bullet);
+    return IN_HANDS.has(weapon) || weapon === Weapon.machineGun ? muzzleOf(marksman, bullet) : position;
   }
 }
 

@@ -187,6 +187,134 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
     tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },
   },
+  [Weapon.sten]: {
+    hiss: { from: 3100, to: 560, seconds: 0.1, volume: 0.5 },
+    tone: { from: 190, to: 82, seconds: 0.07, volume: 0.55 },
+  },
+  [Weapon.greaseGun]: {
+    hiss: { from: 2300, to: 300, seconds: 0.14, volume: 0.55 },
+    tone: { from: 150, to: 58, seconds: 0.1, volume: 0.7 },
+  },
+  [Weapon.m1Carbine]: {
+    hiss: { from: 4400, to: 380, seconds: 0.2, volume: 0.7 },
+    tone: { from: 170, to: 56, seconds: 0.11, volume: 0.6 },
+  },
+  [Weapon.webley]: {
+    hiss: { from: 3000, to: 180, seconds: 0.3, volume: 0.85 },
+    tone: { from: 150, to: 42, seconds: 0.17, volume: 0.95 },
+  },
+  [Weapon.mauserC96]: {
+    hiss: { from: 4100, to: 640, seconds: 0.09, volume: 0.5 },
+    tone: { from: 230, to: 96, seconds: 0.06, volume: 0.5 },
+  },
+  [Weapon.sawnOff]: {
+    hiss: { from: 3200, to: 100, seconds: 0.62, volume: 1.5 },
+    tone: { from: 110, to: 24, seconds: 0.36, volume: 1.6 },
+  },
+  [Weapon.stg44]: {
+    hiss: { from: 3900, to: 320, seconds: 0.15, volume: 0.68 },
+    tone: { from: 150, to: 52, seconds: 0.1, volume: 0.75 },
+  },
+  [Weapon.fg42]: {
+    hiss: { from: 4600, to: 300, seconds: 0.17, volume: 0.72 },
+    tone: { from: 140, to: 46, seconds: 0.11, volume: 0.78 },
+  },
+  [Weapon.bren]: {
+    hiss: { from: 4200, to: 240, seconds: 0.2, volume: 0.74 },
+    tone: { from: 124, to: 42, seconds: 0.14, volume: 0.82 },
+  },
+  [Weapon.browning]: {
+    hiss: { from: 4000, to: 260, seconds: 0.18, volume: 0.76 },
+    tone: { from: 112, to: 38, seconds: 0.13, volume: 0.88 },
+  },
+  [Weapon.auto5]: SHOTGUN,
+  [Weapon.panzerfaust]: {
+    hiss: { from: 1500, to: 240, seconds: 0.6, volume: 1 },
+    tone: { from: 88, to: 36, seconds: 0.32, volume: 0.9 },
+  },
+  [Weapon.grenadePistol]: {
+    hiss: { from: 1400, to: 220, seconds: 0.22, volume: 0.65 },
+    tone: { from: 140, to: 48, seconds: 0.2, volume: 0.85 },
+  },
+  [Weapon.axe]: BLADE,
+  [Weapon.sabre]: {
+    hiss: { from: 3800, to: 1200, seconds: 0.14, volume: 0.32 },
+    tone: { from: 420, to: 240, seconds: 0.05, volume: 0.05 },
+  },
+  [Weapon.sledgehammer]: BLOW,
+  [Weapon.pitchfork]: BLADE,
+  [Weapon.flamethrower]: {
+    hiss: { from: 900, to: 420, seconds: 0.2, volume: 0.34 },
+    tone: { from: 70, to: 52, seconds: 0.12, volume: 0.16 },
+  },
+  [Weapon.arcLamp]: {
+    hiss: { from: 7600, to: 1500, seconds: 0.34, volume: 0.8 },
+    tone: { from: 880, to: 90, seconds: 0.26, volume: 0.4 },
+  },
+  [Weapon.icebox]: {
+    hiss: { from: 5200, to: 3000, seconds: 0.22, volume: 0.22 },
+    tone: { from: 300, to: 180, seconds: 0.12, volume: 0.05 },
+  },
+  [Weapon.thunderBell]: {
+    hiss: { from: 1100, to: 60, seconds: 0.9, volume: 1.1 },
+    tone: { from: 196, to: 180, seconds: 1.6, volume: 1.1 },
+  },
+  [Weapon.nailer]: {
+    hiss: { from: 5200, to: 1400, seconds: 0.06, volume: 0.4 },
+    tone: { from: 330, to: 150, seconds: 0.05, volume: 0.4 },
+  },
+  [Weapon.turnipGun]: {
+    hiss: { from: 900, to: 180, seconds: 0.2, volume: 0.6 },
+    tone: { from: 190, to: 62, seconds: 0.24, volume: 0.9 },
+  },
+  [Weapon.sawmill]: {
+    hiss: { from: 6200, to: 2600, seconds: 0.7, volume: 0.55 },
+    tone: { from: 310, to: 220, seconds: 0.4, volume: 0.4 },
+  },
+  [Weapon.pocket88]: {
+    hiss: { from: 3700, to: 70, seconds: 1.5, volume: 1.5 },
+    tone: { from: 90, to: 20, seconds: 0.9, volume: 1.6 },
+  },
+  [Weapon.scythe]: {
+    hiss: { from: 3000, to: 600, seconds: 0.24, volume: 0.42 },
+    tone: { from: 300, to: 140, seconds: 0.12, volume: 0.1 },
+  },
+  [Weapon.moonbeam]: {
+    hiss: { from: 6400, to: 5200, seconds: 0.1, volume: 0.05 },
+    tone: { from: 523, to: 520, seconds: 0.12, volume: 0.12 },
+  },
+  [Weapon.pocketOrgan]: {
+    hiss: { from: 2600, to: 700, seconds: 0.5, volume: 0.6 },
+    tone: { from: 330, to: 120, seconds: 0.3, volume: 0.35 },
+  },
+  [Weapon.beehive]: {
+    hiss: { from: 2400, to: 900, seconds: 0.4, volume: 0.4 },
+    tone: { from: 232, to: 208, seconds: 0.9, volume: 0.4 },
+  },
+  [Weapon.molotov]: THROW,
+  [Weapon.alarmClock]: THROW,
+  [Weapon.clockwork]: RELEASE,
+  [Weapon.barrage]: RELEASE,
+  [Weapon.blockbuster]: RELEASE,
+  [Weapon.grapeshot]: SHOTGUN,
+  [Weapon.clockGun]: {
+    hiss: { from: 3900, to: 420, seconds: 0.12, volume: 0.6 },
+    tone: { from: 150, to: 60, seconds: 0.09, volume: 0.6 },
+  },
+  [Weapon.berthaGun]: HEAVY_GUN,
+  [Weapon.satchel]: THROW,
+  [Weapon.musket]: {
+    hiss: { from: 2600, to: 180, seconds: 0.4, volume: 0.6 },
+    tone: { from: 120, to: 40, seconds: 0.18, volume: 0.6 },
+  },
+  [Weapon.spark]: {
+    hiss: { from: 7000, to: 1200, seconds: 0.3, volume: 0.6 },
+    tone: { from: 700, to: 80, seconds: 0.22, volume: 0.3 },
+  },
+  [Weapon.gob]: {
+    hiss: { from: 700, to: 160, seconds: 0.24, volume: 0.5 },
+    tone: { from: 120, to: 60, seconds: 0.16, volume: 0.4 },
+  },
 };
 
 /** When the bolt or the pump of a weapon is heard after a shot, in seconds: back, and home again. */

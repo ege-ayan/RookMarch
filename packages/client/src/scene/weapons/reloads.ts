@@ -304,6 +304,26 @@ const RELOADS = new Map<HandWeapon, (weapon: HandWeapon) => Move>([
     Weapon.dp27,
     (weapon) => changeOfMagazine(weapon, FROM_ABOVE, { grab: [-5.6, 0.6, -7], near: [-1, 5, 0], far: [-9, -26, 8] }),
   ],
+  [
+    Weapon.bren,
+    (weapon) => changeOfMagazine(weapon, FROM_ABOVE, { grab: [-2.2, 10, -11], near: [-1, 5, 0], far: [-9, -30, 8] }),
+  ],
+  [
+    Weapon.sten,
+    (weapon) =>
+      changeOfMagazine(weapon, FROM_THE_SIDE, { grab: [-10, -0.8, -11], near: [-6, 0, 0], far: [-9, -24, 8] }),
+  ],
+  [
+    Weapon.fg42,
+    (weapon) =>
+      changeOfMagazine(weapon, FROM_THE_SIDE, { grab: [-7.6, -0.8, -7], near: [-6, 0, 0], far: [-9, -24, 8] }),
+  ],
+  [Weapon.auto5, tubeReload],
+  [Weapon.sawnOff, breakOpenReload],
+  [Weapon.browning, beltReload],
+  [Weapon.panzerfaust, rocketReload],
+  [Weapon.pocket88, rocketReload],
+  [Weapon.pocketOrgan, rocketReload],
 ]);
 
 const made = new Map<HandWeapon, Move>();

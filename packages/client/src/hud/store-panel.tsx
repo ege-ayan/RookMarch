@@ -3,7 +3,10 @@ import type { JSX } from "preact";
 import type { HudOffer, HudStore } from "../night/shopper.ts";
 
 /** A store that somebody stands in front of, with all that it has once it is open. */
-export function StorePanel({ store: { name, offers } }: { store: HudStore }): JSX.Element {
+export function StorePanel({ store: { name, offers, deal } }: { store: HudStore }): JSX.Element {
+  if (deal !== null) {
+    return <DealHint name={name} deal={deal} />;
+  }
   if (offers === null) {
     return (
       <p class="hint">
@@ -25,6 +28,18 @@ export function StorePanel({ store: { name, offers } }: { store: HudStore }): JS
         <kbd>E</kbd> Close
       </p>
     </section>
+  );
+}
+
+/** What a single key pays for. */
+function DealHint({ name, deal }: { name: string; deal: HudOffer }): JSX.Element {
+  return (
+    <p class="hint deal">
+      <span>
+        <kbd>E</kbd> {name}: {deal.name} <strong class={classOf(deal)}>{deal.price}</strong>
+        {deal.effect !== null && <small>{deal.effect}</small>}
+      </span>
+    </p>
   );
 }
 

@@ -24,7 +24,17 @@ export type Burst = {
 };
 
 /** What the streak of something looks like: dark metal, or burning powder in one of its colours. */
-export const Glow = { none: 0, warm: 1, green: 2 } as const;
+export const Glow = {
+  none: 0,
+  warm: 1,
+  green: 2,
+  fire: 3,
+  lightning: 4,
+  frost: 5,
+  moon: 6,
+  honey: 7,
+  steel: 8,
+} as const;
 export type Glow = (typeof Glow)[keyof typeof Glow];
 
 /** Something quick, drawn as a line along its way. Sizes are in metres. */
@@ -58,6 +68,12 @@ const GLOWS: Readonly<Record<Glow, Color>> = {
   [Glow.none]: new Color("#33362b"),
   [Glow.warm]: shining(new Color("#ffe2a0").multiplyScalar(1.6)),
   [Glow.green]: shining(new Color("#4dff5a").multiplyScalar(2)),
+  [Glow.fire]: shining(new Color("#ff7a26").multiplyScalar(1.9)),
+  [Glow.lightning]: shining(new Color("#8fd4ff").multiplyScalar(2.2)),
+  [Glow.frost]: shining(new Color("#c9ecf6").multiplyScalar(1.1)),
+  [Glow.moon]: shining(new Color("#e8f0ff").multiplyScalar(2)),
+  [Glow.honey]: new Color("#c98f1e"),
+  [Glow.steel]: new Color("#a9b2b5"),
 };
 
 /** Short-lived things: specks of whatever was hit, muzzle flashes and the streaks of bullets. */

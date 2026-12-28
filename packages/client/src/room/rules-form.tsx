@@ -1,10 +1,12 @@
 import { HOURS } from "@rookmarch/shared/maps/hour";
-import { BATTLE_MAP_IDS, mapOf, NIGHT_MAP, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { firstWaveOf, NIGHT_HOURS } from "@rookmarch/shared/night/waves";
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
 import { MODES, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
+import { hourName } from "../hud/hour-names.ts";
 import { HOUR_NAMES, MODE_NAMES } from "./plan-names.ts";
 
 type RulesFormProps = {
@@ -20,7 +22,6 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
   const isNight = mode === Mode.night;
   const maps = isNight ? NIGHT_MAP_IDS : BATTLE_MAP_IDS;
-  const shown = map ?? (isNight ? NIGHT_MAP : null);
   return (
     <form class="rules" aria-label="Rules">
       <label>
@@ -42,14 +43,14 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
       <label>
         Map
         <select
-          value={shown === null ? "" : mapOf(shown).name}
+          value={map === null ? "" : mapOf(map).name}
           disabled={isDisabled}
           onChange={(event) => {
             const wanted = event.currentTarget.value;
             onChange({ map: maps.find((id) => mapOf(id).name === wanted) ?? null });
           }}
         >
-          {!isNight && <option value="">Large maps in turns</option>}
+          <option value="">{isNight ? "Any place with walls" : "Large maps in turns"}</option>
           {maps.map((id) => (
             <option key={id} value={mapOf(id).name}>
               {mapOf(id).name}
@@ -57,6 +58,24 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           ))}
         </select>
       </label>
+      {isNight && (
+        <label>
+          Begins with
+          <select
+            value={String(settings.nightHour)}
+            disabled={isDisabled}
+            onChange={(event) => {
+              onChange({ nightHour: Number(event.currentTarget.value) });
+            }}
+          >
+            {NIGHT_HOURS.map((one) => (
+              <option key={one} value={String(one)}>
+                Wave {firstWaveOf(one)}: {hourName(one)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {!isNight && (
         <label>
           Time

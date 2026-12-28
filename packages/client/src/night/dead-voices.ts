@@ -11,6 +11,16 @@ export const Cry = {
   bellow: 6,
   /** Of iron under strain. */
   grind: 7,
+  sob: 8,
+  /** Hardly more than breath. */
+  whisper: 9,
+  cackle: 10,
+  /** Teeth, in the cold. */
+  chatter: 11,
+  wheeze: 12,
+  /** Somebody who once had a good voice. */
+  aria: 13,
+  gale: 14,
 } as const;
 export type Cry = (typeof Cry)[keyof typeof Cry];
 
@@ -57,6 +67,58 @@ const VOICES: Readonly<Record<Cry, readonly DeadVoice[]>> = {
     { pitches: [38, 52, 34, 46], vowels: [180, 1400, 300, 900], seconds: 1.9, volume: 1.3, rasp: 0.9 },
     { pitches: [33, 41, 47, 30], vowels: [220, 800, 1700, 260], seconds: 2.3, volume: 1.3, rasp: 0.9 },
   ],
+  [Cry.sob]: [
+    {
+      pitches: [330, 290, 340, 260, 300, 220],
+      vowels: [700, 420, 720, 400, 640, 340],
+      seconds: 2.1,
+      volume: 0.5,
+      rasp: 0.25,
+    },
+    { pitches: [360, 310, 240, 290, 210], vowels: [760, 460, 380, 600, 320], seconds: 1.8, volume: 0.5, rasp: 0.25 },
+  ],
+  [Cry.whisper]: [
+    { pitches: [70, 64, 74], vowels: [1500, 2300, 1100, 1900], seconds: 1.3, volume: 0.4, rasp: 3 },
+    { pitches: [62, 70, 58], vowels: [1900, 1200, 2500, 1400], seconds: 1.6, volume: 0.4, rasp: 3 },
+  ],
+  [Cry.cackle]: [
+    {
+      pitches: [150, 210, 140, 200, 130, 190, 110],
+      vowels: [500, 1100, 480, 1050, 460, 980, 400],
+      seconds: 1.5,
+      volume: 1.2,
+      rasp: 0.35,
+    },
+    {
+      pitches: [120, 180, 110, 170, 100, 90],
+      vowels: [460, 980, 440, 900, 420, 300],
+      seconds: 1.7,
+      volume: 1.2,
+      rasp: 0.4,
+    },
+  ],
+  [Cry.chatter]: [
+    {
+      pitches: [130, 90, 135, 88, 128, 86, 120],
+      vowels: [1300, 500, 1350, 480, 1280, 500, 900],
+      seconds: 0.9,
+      volume: 0.5,
+      rasp: 0.8,
+    },
+    { pitches: [110, 80, 115, 78, 108], vowels: [1200, 460, 1240, 450, 1000], seconds: 0.75, volume: 0.5, rasp: 0.9 },
+  ],
+  [Cry.wheeze]: [
+    { pitches: [140, 170, 120], vowels: [900, 1500, 700], seconds: 1.4, volume: 0.6, rasp: 1.3 },
+    { pitches: [120, 150, 100], vowels: [800, 1350, 620], seconds: 1.6, volume: 0.6, rasp: 1.4 },
+  ],
+  [Cry.aria]: [
+    { pitches: [147, 175, 220, 196, 147], vowels: [560, 720, 820, 640, 420], seconds: 2.4, volume: 1.2, rasp: 0.12 },
+    { pitches: [131, 156, 131, 98], vowels: [520, 760, 600, 380], seconds: 2.2, volume: 1.2, rasp: 0.14 },
+  ],
+  [Cry.gale]: [
+    { pitches: [48, 66, 54, 42], vowels: [380, 1100, 700, 300], seconds: 2.3, volume: 1.2, rasp: 2.2 },
+    { pitches: [44, 58, 70, 40], vowels: [340, 820, 1300, 320], seconds: 2.6, volume: 1.2, rasp: 2.2 },
+  ],
   [Cry.gasp]: [
     { pitches: [110, 74, 46], vowels: [640, 380, 220], seconds: 0.7, volume: 0.55, rasp: 0.5 },
     { pitches: [86, 60, 40], vowels: [520, 330, 200], seconds: 0.85, volume: 0.55, rasp: 0.6 },
@@ -85,4 +147,33 @@ export const CALLS: Readonly<Record<ZombieKind, Cry>> = {
   [ZombieKind.doorman]: Cry.groan,
   [ZombieKind.ox]: Cry.bellow,
   [ZombieKind.oldIron]: Cry.grind,
+  [ZombieKind.creeper]: Cry.hiss,
+  [ZombieKind.trencher]: Cry.groan,
+  [ZombieKind.conscript]: Cry.groan,
+  [ZombieKind.cinder]: Cry.gasp,
+  [ZombieKind.courier]: Cry.shriek,
+  [ZombieKind.digger]: Cry.snarl,
+  [ZombieKind.sawbones]: Cry.wheeze,
+  [ZombieKind.drummer]: Cry.groan,
+  [ZombieKind.spitter]: Cry.gurgle,
+  [ZombieKind.frostbite]: Cry.chatter,
+  [ZombieKind.wireman]: Cry.hiss,
+  [ZombieKind.shade]: Cry.whisper,
+  [ZombieKind.widow]: Cry.sob,
+  [ZombieKind.butcher]: Cry.bellow,
+  [ZombieKind.undertaker]: Cry.wheeze,
+  [ZombieKind.stoker]: Cry.bellow,
+  [ZombieKind.bellringer]: Cry.bellow,
+  [ZombieKind.sapper]: Cry.grind,
+  [ZombieKind.matron]: Cry.wheeze,
+  [ZombieKind.hussar]: Cry.bellow,
+  [ZombieKind.organist]: Cry.aria,
+  [ZombieKind.millpond]: Cry.gurgle,
+  [ZombieKind.bertha]: Cry.grind,
+  [ZombieKind.baron]: Cry.cackle,
+  [ZombieKind.boilerman]: Cry.grind,
+  [ZombieKind.elmo]: Cry.gale,
+  [ZombieKind.colossus]: Cry.bellow,
+  [ZombieKind.winter]: Cry.gale,
+  [ZombieKind.miller]: Cry.cackle,
 };

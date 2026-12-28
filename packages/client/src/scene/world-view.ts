@@ -10,11 +10,14 @@ import type { NightAir } from "./climates.ts";
 import { CratesView } from "./crates/crates-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
+import { EnginesView, type ShownEngine } from "./engines/engines-view.ts";
 import type { Haze } from "./finish.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
+import { DeadOfNight, type NightSky } from "./night/dead-of-night.ts";
 import { type Light, NightLight } from "./night/night-light.ts";
-import { PoolsView } from "./night/pools-view.ts";
+import { PoolsView, type ShownPuddle } from "./night/pools-view.ts";
+import { type ShownGift, TrinketsView } from "./night/trinkets-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
 import { SkyDome } from "./sky/sky-dome.ts";
@@ -32,14 +35,7 @@ type HazeMetres = Readonly<Record<"onTheGround" | "inTheAir" | "ofPlanes", reado
 const HAZE_METRES = {
   day: { onTheGround: [80, 290], inTheAir: [170, 520], ofPlanes: [260, 850] },
   night: { onTheGround: [55, 230], inTheAir: [130, 430], ofPlanes: [200, 700] },
-  dead: { onTheGround: [14, 66], inTheAir: [14, 66], ofPlanes: [14, 66] },
 } as const satisfies Record<string, HazeMetres>;
-/** The darkest of nights, in which the dead come. */
-const DEAD_OF_NIGHT: NightAir = {
-  haze: "#141a26",
-  air: { zenith: "#04060c", glow: "#000000", shade: 0 },
-  moonlight: `#${new Color(0.085, 0.11, 0.18).getHexString()}`,
-};
 /** Between these heights the haze thins out, in metres. */
 const HAZE_TOP = { from: 30, to: 58 } as const;
 const FARTHEST_METRES = HAZE_METRES.day.ofPlanes[1] + 10;
@@ -64,8 +60,12 @@ export type ShownNight = {
   lights: readonly Light[];
   torch: number;
   stores: readonly ShownStore[];
-  /** Where a drowned one has burst. */
-  pools: readonly Position[];
+  engines: readonly ShownEngine[];
+  puddles: readonly ShownPuddle[];
+  gifts: readonly ShownGift[];
+  /** Alarm clocks that ring. */
+  clocks: readonly Position[];
+  sky: NightSky;
 };
 
 /** What the air is like, which colours the light and hides what is far away. */
@@ -77,7 +77,7 @@ type Weather = Omit<NightAir, "moonlight"> & {
 
 const NO_STORES: readonly ShownStore[] = [];
 const NO_LIGHTS: readonly Light[] = [];
-const NO_POOLS: readonly Position[] = [];
+const NO_PUDDLES: readonly ShownPuddle[] = [];
 
 /** What a frame shows. */
 export type Frame = {
@@ -146,6 +146,9 @@ export class WorldView {
   readonly #zombies = new ZombiesView(this.#haze);
   readonly #pools = new PoolsView(this.#haze);
   readonly #stores = new StoresView(this.#haze);
+  readonly #engines = new EnginesView(this.#haze);
+  readonly #trinkets = new TrinketsView(this.#haze);
+  readonly #deadOfNight = new DeadOfNight();
   readonly #tanks = new TanksView(this.#haze);
   readonly #planes = new PlanesView(this.#skyHaze);
   readonly #guns = new GunsView(this.#haze);
@@ -171,6 +174,7 @@ export class WorldView {
     this.#renderer.info.autoReset = false;
     this.#land = new LandView(stage, this.#haze, this.#workers);
     this.#scene.add(this.#zombies.group, this.#pools.mesh, this.#stores.group);
+    this.#scene.add(this.#engines.group, this.#trinkets.group);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh, this.#sky.mesh);
     this.#dyeClouds();
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
@@ -338,6 +342,8 @@ export class WorldView {
     this.#zombies.dispose();
     this.#pools.dispose();
     this.#stores.dispose();
+    this.#engines.dispose();
+    this.#trinkets.dispose();
     this.#land.dispose();
     this.#comingLand?.dispose();
     this.#workers.dispose();
@@ -369,7 +375,9 @@ export class WorldView {
     this.#self.show(self === null ? [] : [self], seconds);
     this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
     this.#stores.show(night?.stores ?? NO_STORES);
-    this.#pools.show(night?.pools ?? NO_POOLS);
+    this.#engines.show(night?.engines ?? [], seconds);
+    this.#trinkets.show(night?.gifts ?? [], night?.clocks ?? [], seconds);
+    this.#pools.show(night?.puddles ?? NO_PUDDLES);
     this.#tanks.show(tanks, viewpoint.eyes, seconds);
     this.#planes.show(planes, seconds);
     this.#guns.show(guns);
@@ -380,10 +388,11 @@ export class WorldView {
     this.#weapon.show(weapon, seconds);
   }
 
-  #weatherOf({ night, lights }: Frame): Weather {
+  #weatherOf({ night, lights, seconds }: Frame): Weather {
     const { look } = this.#land;
     if (night !== null) {
-      return { ...DEAD_OF_NIGHT, metres: HAZE_METRES.dead };
+      const { metres, ...air } = this.#deadOfNight.advance(night.sky, seconds);
+      return { ...air, metres: { onTheGround: metres, inTheAir: metres, ofPlanes: metres } };
     }
     return lights === null
       ? { haze: look.haze, air: look.air, moonlight: null, metres: HAZE_METRES.day }

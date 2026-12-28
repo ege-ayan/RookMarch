@@ -1,19 +1,8 @@
-import type { ModelBox } from "../solid/box-model.ts";
-import { SIGHT_HEIGHT } from "./sights.ts";
+import { beadSight } from "./sights.ts";
 import { asPart, type WeaponBox, WeaponPart } from "./weapon-part.ts";
 
 const STEEL = "#33363a";
 const DARK = "#22252a";
-const BRASS = "#b08a3c";
-
-/** A bead in front and a groove behind it: all that a shotgun has to aim with. */
-function beadSight(front: number, rear: number, top: number): ModelBox[] {
-  return [
-    { from: [-0.22, top, front], to: [0.22, SIGHT_HEIGHT, front + 0.5], color: BRASS },
-    { from: [-0.7, top, rear], to: [-0.3, SIGHT_HEIGHT - 0.2, rear + 0.8], color: DARK },
-    { from: [0.3, top, rear], to: [0.7, SIGHT_HEIGHT - 0.2, rear + 0.8], color: DARK },
-  ];
-}
 
 const STOCK = "#6e4424";
 

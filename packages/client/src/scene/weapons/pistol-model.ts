@@ -1,20 +1,9 @@
-import type { ModelBox } from "../solid/box-model.ts";
-import { SIGHT_HEIGHT } from "./sights.ts";
+import { smallSights } from "./sights.ts";
 import { type WeaponBox, WeaponPart } from "./weapon-part.ts";
 
 const STEEL = "#3b3f44";
 const DARK = "#24272b";
 const BRIGHT_STEEL = "#7d838b";
-
-/** Low sights on a riser, so that the eye finds them where it does on every other weapon. */
-function smallSights(front: number, rear: number, top: number): ModelBox[] {
-  return [
-    { from: [-0.16, top, front], to: [0.16, SIGHT_HEIGHT, front + 0.5], color: BRIGHT_STEEL },
-    { from: [-0.55, top, rear], to: [0.55, SIGHT_HEIGHT - 0.6, rear + 0.6], color: DARK },
-    { from: [-0.55, top, rear], to: [-0.25, SIGHT_HEIGHT, rear + 0.6], color: DARK },
-    { from: [0.25, top, rear], to: [0.55, SIGHT_HEIGHT, rear + 0.6], color: DARK },
-  ];
-}
 
 /** Square and heavy. Measured from its grip, in voxels of 2 cm. */
 export const COLT_MODEL: readonly WeaponBox[] = [

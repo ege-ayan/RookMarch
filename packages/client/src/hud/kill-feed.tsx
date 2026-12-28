@@ -5,10 +5,11 @@ import type { ComponentChildren, JSX } from "preact";
 
 import { TITLE_LOOKS } from "../honours/title-looks.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
-import { EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
+import { BOLT, EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { meansOutline, vehicleArmedWith, weaponOutline } from "../icons/weapon-outlines.ts";
 import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews, type Wreck } from "./hud-news.ts";
+import { BOON_NAMES } from "./night-words.ts";
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
@@ -43,6 +44,20 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
       return (
         <li>
           <Icon outline={OPEN_DOOR} name="Open" /> {entry.name}
+        </li>
+      );
+    case HudNewsKind.boon: {
+      const { name, effect } = BOON_NAMES[entry.boon];
+      return (
+        <li>
+          <span class="honour">{name}</span> {effect}
+        </li>
+      );
+    }
+    case HudNewsKind.engine:
+      return (
+        <li>
+          <Icon outline={BOLT} name="Started" /> {entry.name}
         </li>
       );
     case HudNewsKind.zone:

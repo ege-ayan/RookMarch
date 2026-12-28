@@ -1,7 +1,8 @@
 import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import type { Outfit } from "@rookmarch/shared/combat/kits";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZOMBIE_TRAITS, ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import type { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
@@ -162,7 +163,7 @@ export function zombieHand(haze: Haze): StageHand<ZombieKind> {
     show: (kind, _seconds, age) => {
       const stride = age * WALK_RADIANS_PER_SECOND;
       const gait = { action: ZombieAction.walk, age, stride, effort: 0.35, fall: 0, luck: 0.3, isArmoured: true };
-      view.show([{ stance: { feet: HERE, yaw: 0, kind, ...gait }, body, hasHelmet: true }], []);
+      view.show([{ stance: { feet: HERE, yaw: 0, kind, ...gait }, body, hasHelmet: true, afflictions: 0 }], []);
       const height = ZOMBIE_TRAITS[kind].size * SOLDIER_METRES;
       return { middle: [0, height / 2, 0], radius: height * 0.62, height: height * 0.62, floor: height * 0.4 };
     },

@@ -44,7 +44,14 @@ function village(): VoxelWorld {
 function openRoom(): Room {
   return new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: CROSSROADS.id, hour: Hour.day, hasFriendlyFire: false, isOpen: true },
+    settings: {
+      mode: Mode.battle,
+      map: CROSSROADS.id,
+      hour: Hour.day,
+      nightHour: 1,
+      hasFriendlyFire: false,
+      isOpen: true,
+    },
     bots: [],
     arenaOf: () => arena,
     random: Math.random,

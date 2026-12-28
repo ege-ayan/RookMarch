@@ -13,9 +13,13 @@ import { type Aspect, fromTheRight, laidDown, laidOnEdge, type Outline, outlineO
 import {
   AMMO_BOX,
   BLOW,
+  BOLT,
   BOMB,
+  BOTTLE,
   BULLET,
+  CANNON,
   CLAWS,
+  CLOCK,
   CRASH,
   DAGGER,
   DEMOLITION,
@@ -25,6 +29,7 @@ import {
   FALLING_AIRCRAFT,
   GRENADE,
   HORNS,
+  SHELLS,
   SKULL,
   SMOKE_CAN,
   TRACK_OVER,
@@ -49,6 +54,11 @@ export const MEANS_OUTLINES: Readonly<Record<KillMeans, Outline>> = {
 const OTHER_ASPECTS = new Map<HandWeapon, Aspect>([
   [Weapon.spade, laidDown],
   [Weapon.knife, laidOnEdge],
+  [Weapon.axe, laidOnEdge],
+  [Weapon.sabre, laidOnEdge],
+  [Weapon.sledgehammer, laidOnEdge],
+  [Weapon.pitchfork, laidDown],
+  [Weapon.scythe, laidOnEdge],
 ]);
 
 /** Guns that stand on the ground, by the best known of each kind. */
@@ -69,6 +79,18 @@ const AS_PIXELS: readonly (readonly [Weapon, Outline])[] = [
   [Weapon.bile, DROP],
   [Weapon.ironGun, BULLET],
   [Weapon.butt, BLOW],
+  [Weapon.molotov, BOTTLE],
+  [Weapon.alarmClock, CLOCK],
+  [Weapon.clockwork, CLOCK],
+  [Weapon.barrage, SHELLS],
+  [Weapon.blockbuster, BOMB],
+  [Weapon.grapeshot, CANNON],
+  [Weapon.clockGun, BULLET],
+  [Weapon.berthaGun, EXPLOSION],
+  [Weapon.satchel, DEMOLITION],
+  [Weapon.musket, BULLET],
+  [Weapon.spark, BOLT],
+  [Weapon.gob, DROP],
 ];
 
 const VEHICLES_BY_ARMS: ReadonlyMap<Weapon, VehicleModel> = new Map(

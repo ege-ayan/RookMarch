@@ -1,22 +1,26 @@
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZOMBIE_TRAITS, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { Affliction } from "@rookmarch/shared/night/afflictions";
+import { isBoss, isHeavy, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Burst } from "../scene/effects/effects-view.ts";
-import { Prop } from "../scene/zombies/zombie-props.ts";
+import { LOOKS, WOODEN } from "../scene/zombies/zombie-looks.ts";
 import type { ShownPiece, ShownZombie } from "../scene/zombies/zombies-view.ts";
-import { bileBursts, doorBursts, furnaceBursts, goreBursts, graveBurst, scrapedBurst } from "./gore-looks.ts";
+import { bileBursts, doorBursts, goreBursts, graveBurst } from "./gore-looks.ts";
 import { Remains } from "./remains.ts";
+import { cinderBursts, farewellBursts, quakeBursts, shardBursts } from "./spell-looks.ts";
+import { stirred } from "./stirring.ts";
 
 const STRIDE_RADIANS_PER_METRE = 3.4;
 /** How quickly the swing of the legs follows a change of speed: this share is left after a second. */
 const EASING_LEFT_PER_SECOND = 1e-4;
 /** One blow follows another after so many seconds, though nobody tells where the first ends. */
 const SWIPE_SECONDS = 0.87;
-/** One that rises throws up earth about so many times a second. */
-const GRAVE_BURSTS_PER_SECOND = 14;
+/** When everything comes down that a large one has lifted. */
+const SLAM_SECONDS = 1;
 
 const HEIGHT = { head: 1.6, chest: 1.1, leg: 0.4 } as const;
 const WHOLE = { hasHead: true, hasLeftArm: true, hasRightArm: true } as const;
@@ -28,7 +32,22 @@ export type Happenings = {
   /** Where one fell, or lost its helmet. */
   fallen: readonly Position[];
   clanged: readonly Position[];
+  /** Where something heavy has come down, and how large it was. */
+  landed: readonly { place: Position; size: number }[];
+  /** Those that lightning has just struck. */
+  struck: readonly Position[];
+  /** Where something has burst that was frozen. */
+  shattered: readonly Position[];
 };
+
+/** What nothing is left of, and what flies about then. */
+const SPLASHES = new Map<ZombieKind, (place: Position) => Burst[]>([
+  [ZombieKind.drowned, bileBursts],
+  [ZombieKind.spitter, bileBursts],
+  [ZombieKind.millpond, (place) => [...bileBursts(place), ...farewellBursts(place, 2)]],
+  [ZombieKind.cinder, cinderBursts],
+  [ZombieKind.frostbite, shardBursts],
+]);
 
 /** How the dead move, fall and come apart, as this computer shows it. */
 export class DeadBodies {
@@ -67,8 +86,14 @@ export class DeadBodies {
 
   /** Goes on to where the dead are now, `seconds` after the last frame. */
   advance(poses: readonly ZombiePose[], falls: readonly FallNews[], seconds: number): Happenings {
+    const shattered = falls.flatMap(({ zombieId }) => {
+      const stance = this.#up.get(zombieId)?.stance;
+      return stance?.kind === ZombieKind.frostbite ? [stance.feet] : [];
+    });
     const fallen = falls.flatMap((fall) => this.#fell(fall));
     const [begun, clanged] = [new Set<number>(), [] as Position[]];
+    const landed: { place: Position; size: number }[] = [];
+    const struck: Position[] = [];
     const up = new Map<number, ShownZombie>();
     for (const pose of poses) {
       const before = this.#up.get(pose.id);
@@ -83,36 +108,30 @@ export class DeadBodies {
       if (before?.body.hasLegs === true && !pose.hasLegs) {
         this.#loseLegs(shown);
       }
-      this.#stir(pose, seconds);
+      if (before !== undefined && hasLanded(before, shown)) {
+        const { size } = ZOMBIE_TRAITS[pose.kind];
+        landed.push({ place: pose.feet, size });
+        this.#bursts.push(...quakeBursts(pose.feet, size));
+      }
+      if (((before?.afflictions ?? 0) & Affliction.shock) < (pose.afflictions & Affliction.shock)) {
+        struck.push(above(pose.feet, HEIGHT.chest * ZOMBIE_TRAITS[pose.kind].size));
+      }
+      this.#bursts.push(...stirred(shown, seconds));
     }
     this.#up = up;
     this.#remains.advance(seconds);
-    return { begun, fallen, clanged };
-  }
-
-  /** Throws up earth where one rises or scrapes, and smoke where one burns. */
-  #stir({ kind, action, feet, yaw }: ZombiePose, seconds: number): void {
-    const isDue = (perSecond: number): boolean => Math.random() < seconds * perSecond;
-    if (action === ZombieAction.rise && isDue(GRAVE_BURSTS_PER_SECOND)) {
-      this.#bursts.push(graveBurst(feet));
-    }
-    const isScraping = action === ZombieAction.stamp || action === ZombieAction.charge;
-    if (isScraping && isDue(GRAVE_BURSTS_PER_SECOND)) {
-      this.#bursts.push(scrapedBurst(feet));
-    }
-    if (kind === ZombieKind.oldIron && isDue(GRAVE_BURSTS_PER_SECOND)) {
-      this.#bursts.push(...furnaceBursts(feet, yaw, ZOMBIE_TRAITS[kind].size));
-    }
+    return { begun, fallen, clanged, landed, struck, shattered };
   }
 
   /** What it held or wore comes off. Returns where. */
   #disarm({ stance: { kind, feet, yaw, luck } }: ShownZombie): Position {
     const { size } = ZOMBIE_TRAITS[kind];
     const [front, back] = [directionOf(yaw, 0), directionOf(yaw + Math.PI, 0)];
-    if (kind === ZombieKind.doorman || kind === ZombieKind.oldIron) {
+    const { shield } = LOOKS[kind];
+    if (shield !== undefined) {
       const chest = above(feet, HEIGHT.chest * size);
-      this.#remains.fling(kind === ZombieKind.doorman ? Prop.door : Prop.plates, chest, front, { luck, size });
-      this.#bursts.push(...doorBursts(chest, front, kind === ZombieKind.doorman));
+      this.#remains.fling(shield, chest, front, { luck, size });
+      this.#bursts.push(...doorBursts(chest, front, WOODEN.has(shield)));
       return chest;
     }
     const head = above(feet, HEIGHT.head);
@@ -133,10 +152,14 @@ export class DeadBodies {
     }
     const push = directionOf(yaw, 0);
     const [head, chest] = [above(feet, HEIGHT.head * size), above(feet, HEIGHT.chest * size)];
-    if (kind === ZombieKind.drowned) {
-      this.#bursts.push(...bileBursts(chest));
+    const splash = SPLASHES.get(kind);
+    if (splash !== undefined) {
+      this.#bursts.push(...splash(chest));
       this.#tornApart(zombie, push);
       return [feet];
+    }
+    if (isHeavy(kind)) {
+      this.#bursts.push(...farewellBursts(feet, isBoss(kind) ? size : size * 0.7));
     }
     let left = zombie;
     if (means === FallMeans.headshot) {
@@ -191,13 +214,13 @@ export class DeadBodies {
 }
 
 function moved(before: ShownZombie | undefined, pose: ZombiePose, seconds: number): ShownZombie {
-  const { id, kind, action, feet, yaw, hasHelmet, hasLegs } = pose;
+  const { id, kind, action, feet, yaw, hasHelmet, hasLegs, afflictions } = pose;
   const body = { ...WHOLE, hasLegs };
   const last = before?.stance;
   const isArmoured = hasHelmet && ZOMBIE_TRAITS[kind].armour > 0;
   if (last === undefined || seconds <= 0) {
     const stance = { feet, yaw, kind, action, age: 0, stride: id, effort: 0, fall: 0, luck: luckOf(id), isArmoured };
-    return { stance: last ?? stance, body, hasHelmet };
+    return { stance: last ?? stance, body, hasHelmet, afflictions };
   }
   const metres = Math.hypot(feet[0] - last.feet[0], feet[2] - last.feet[2]);
   const eased = 1 - EASING_LEFT_PER_SECOND ** seconds;
@@ -217,7 +240,16 @@ function moved(before: ShownZombie | undefined, pose: ZombiePose, seconds: numbe
     },
     body,
     hasHelmet,
+    afflictions,
   };
+}
+
+/** Whether something heavy has just hit the ground: its fists, or all of it after a jump. */
+function hasLanded({ stance: before }: ShownZombie, { stance: now }: ShownZombie): boolean {
+  if (now.action === ZombieAction.slam) {
+    return before.action === ZombieAction.slam && before.age < SLAM_SECONDS && now.age >= SLAM_SECONDS;
+  }
+  return before.action === ZombieAction.leap && now.action !== ZombieAction.leap && isHeavy(now.kind);
 }
 
 function above([x, y, z]: Position, metres: number): Position {

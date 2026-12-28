@@ -452,19 +452,34 @@ kbd {
   line-height: 1;
 }
 
+.night-bar small {
+  color: var(--faded);
+  font-size: 1.1rem;
+}
+
+.night-bar time {
+  margin-right: 0.75rem;
+  color: #ffd94a;
+}
+
 .night-bar output {
   color: var(--faded);
 }
 
 /* The largest of the dead, under the wave. */
-.heavy {
+.heavies {
   position: fixed;
   inset: 5.4rem 0 auto;
+  display: grid;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.heavy {
   display: grid;
   justify-items: center;
   gap: 0.2rem;
   text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
-  pointer-events: none;
 }
 
 .heavy strong {
@@ -504,12 +519,55 @@ kbd {
   animation: fade 1.5s 7s ease-in forwards;
 }
 
-/* In front of the eyes of someone who wades through what a drowned one has left. */
-.bile {
+/* In front of the eyes of someone who stands in something that they should not stand in. */
+.puddle {
   position: fixed;
   inset: 0;
-  background: radial-gradient(circle at center, rgb(96 150 40 / 0.18) 20%, rgb(70 120 24 / 0.72));
   pointer-events: none;
+}
+
+.puddle.bile {
+  background: radial-gradient(circle at center, rgb(96 150 40 / 0.18) 20%, rgb(70 120 24 / 0.72));
+}
+
+.puddle.fire {
+  background: radial-gradient(circle at center, rgb(255 120 30 / 0.12) 30%, rgb(200 60 10 / 0.7));
+}
+
+.puddle.frost {
+  background: radial-gradient(circle at center, rgb(190 230 245 / 0.1) 30%, rgb(170 215 235 / 0.62));
+}
+
+/* What helps everybody. */
+.boons {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 9rem;
+  display: grid;
+  justify-items: end;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boons li {
+  padding: 0.1rem 0.6rem;
+  background: rgb(28 31 22 / 0.8);
+  animation: appear 0.3s steps(3);
+}
+
+.boons strong,
+.boons .seconds {
+  color: #ffd94a;
+  font-weight: 400;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 1.5rem 0;
+  }
 }
 
 /* Appears as a wave begins or ends, and is gone after a moment. */
@@ -522,7 +580,28 @@ kbd {
   text-align: center;
   text-shadow: 4px 4px 0 rgb(0 0 0 / 0.6);
   pointer-events: none;
-  animation: fade 1.2s 1.8s ease-in forwards;
+  animation: fade 1.2s 2.6s ease-in forwards;
+}
+
+.announcement small {
+  display: block;
+  margin-top: 0.4rem;
+  color: #ffd94a;
+  font-size: 1.75rem;
+}
+
+.deal strong {
+  color: #ffd94a;
+  font-weight: 400;
+}
+
+.deal strong.dear {
+  color: var(--signal);
+}
+
+.deal small {
+  display: block;
+  color: var(--faded);
 }
 
 .survivors {

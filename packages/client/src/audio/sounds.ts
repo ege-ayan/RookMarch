@@ -6,6 +6,7 @@ import { type Cry, type DeadVoice, deadVoice } from "../night/dead-voices.ts";
 import { blastVoice } from "./blast-voices.ts";
 import { Engines, type RunningEngine } from "./engines.ts";
 import { mixer } from "./mixer.ts";
+import { NIGHT_SOUNDS, type NightSound } from "./night-voices.ts";
 import { SHOTS, type Voice, workVoices } from "./shot-voices.ts";
 
 const METRES_PER_SECOND = 343;
@@ -244,6 +245,18 @@ export class Sounds {
       this.#tone(output, { from: pitch, to: pitch * 0.97, seconds: 0.4, volume });
     }
     this.#hiss(output, { from: 6000, to: 2400, seconds: 0.04, volume: 0.5 });
+  }
+
+  /** Something of the night, heard from a place, or by everybody. */
+  night(sound: NightSound, place: Position | null = null): void {
+    const { hisses, tones } = NIGHT_SOUNDS[sound];
+    const output = this.#outputAt(place, NEAR_METRES * 2);
+    for (const hiss of hisses) {
+      this.#hiss(output, hiss);
+    }
+    for (const tone of tones) {
+      this.#tone(output, tone);
+    }
   }
 
   /** The church bell tolls, for everyone to hear. */

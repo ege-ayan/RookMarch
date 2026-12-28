@@ -1,6 +1,6 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
-import { gearOf, type Kit } from "@rookmarch/shared/combat/kits";
+import type { Kit } from "@rookmarch/shared/combat/kits";
 import { heldWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
 import { MapId } from "@rookmarch/shared/maps/game-map";
@@ -10,7 +10,11 @@ import { isAtBase } from "@rookmarch/shared/maps/stage";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import { NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
+import { EngineStatus } from "@rookmarch/shared/night/engines";
+import { type Gift, NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
+import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
+import { firstWaveOf, hourOf } from "@rookmarch/shared/night/waves";
+import { isBoss } from "@rookmarch/shared/night/zombie-kinds";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import {
@@ -34,6 +38,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { holderOf, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
 
 import { Music } from "../audio/music.ts";
+import { NightSound } from "../audio/night-voices.ts";
 import { cueFor, Scene } from "../audio/programme.ts";
 import { Sounds } from "../audio/sounds.ts";
 import { Controls } from "../controls/controls.ts";
@@ -64,6 +69,7 @@ import { Aftermath } from "./aftermath.ts";
 import { Battlefield } from "./battlefield.ts";
 import {
   doorSigns,
+  engineSigns,
   friendsNames,
   marksOnEnemies,
   shownGuns,
@@ -142,8 +148,11 @@ export type GameSurface = {
 const FIRST_MAP = MapId.crossroads;
 const FLIGHT = { middle: [256, 160], radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
 
+/** How hard the ground shakes when something comes down on it that is as large as a man. */
+const QUAKE_POWER = 3.5;
+
 /** By day nobody sells anything. */
-const NO_COUNTERS = { stores: [], doors: [] } as const;
+const NO_COUNTERS = { stores: [], doors: [], engines: [] } as const;
 
 /** Faster than anyone walks. */
 const SPRINT_METRES_PER_SECOND = 5;
@@ -443,7 +452,7 @@ export class Game {
       crates: this.#shown.crates,
       zones,
       smoke: this.#spectacle.smoke,
-      bullets: this.#spectacle.streaks(),
+      bullets: [...this.#spectacle.streaks(), ...(this.#night?.streaks() ?? [])],
       weapon: this.#handling(),
       night,
       lights: this.#battleLights(now, seconds, viewpoint.eyes),
@@ -453,13 +462,15 @@ export class Game {
     this.#controls.zoom = this.#view.zoom;
     const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
     this.#nameTags.show(
-      [...names, ...marksOnEnemies(this.#shown), ...this.#signs(viewpoint.eyes)].flatMap(({ place, ...tagged }) => {
-        const inPicture = this.#view.inPicture(place);
-        return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
-      }),
+      [...names, ...marksOnEnemies(this.#shown), ...this.#signs(viewpoint.eyes, now)].flatMap(
+        ({ place, ...tagged }) => {
+          const inPicture = this.#view.inPicture(place);
+          return inPicture === null ? [] : [{ ...tagged, place: inPicture }];
+        },
+      ),
     );
     this.#showMarks();
-    this.#shop();
+    this.#shop(now);
     this.#deploy(now);
     this.#showMap(now, seconds, viewpoint.eyes);
     this.#showHud(now);
@@ -609,7 +620,7 @@ export class Game {
     return {
       team: arms.outfit.team,
       weapon: heldWeapon(arms),
-      thrown: gearOf(arms.outfit).thrown?.weapon ?? null,
+      thrown: arms.thrown,
       isAiming,
       reloadTicks,
       waitTicks,
@@ -720,13 +731,18 @@ export class Game {
     }
   }
 
-  /** Over the stores and the closed doors of a night. */
-  #signs(eyes: Position): Tagged[] {
+  /** Over the stores, the closed doors and the engines of a night. */
+  #signs(eyes: Position, now: number): Tagged[] {
     const { night } = this.#battlefield.map;
     const missing = this.#match?.night?.doors ?? [];
+    const states = this.#match?.night?.engines ?? [];
     return [
       ...storeSigns(this.#night?.stores ?? [], eyes),
       ...doorSigns(night?.doors ?? [], missing, eyes),
+      ...engineSigns(this.#night?.engines ?? [], states, {
+        eyes,
+        secondsUntil: (tick) => this.#match?.secondsUntil(tick, now) ?? 0,
+      }),
       ...zoneSigns(this.#zones, eyes),
     ];
   }
@@ -749,12 +765,14 @@ export class Game {
   }
 
   /** Lets the player buy with the number keys while a store is open. */
-  #shop(): void {
+  #shop(now: number): void {
     const soldier = this.#walkingPlayer()?.soldier ?? null;
     const use = this.#controls.takeUse();
     const number = this.#shopper.isOpen ? this.#controls.takeNumber() : null;
     const selfId = this.#match?.playerId ?? -1;
-    const { hud, purchase } = this.#shopper.visit(soldier, this.#match?.night ?? null, selfId, { use, number });
+    const visitor = { soldier, night: this.#match?.night ?? null, selfId };
+    const secondsUntil = (tick: number): number => this.#match?.secondsUntil(tick, now) ?? 0;
+    const { hud, purchase } = this.#shopper.visit(visitor, { use, number }, secondsUntil);
     this.#store = hud;
     if (purchase !== null) {
       this.#match?.buy(purchase);
@@ -839,16 +857,25 @@ export class Game {
     if (this.#night === null || this.#match === null) {
       return null;
     }
-    const falls = this.#match.takeFalls(now);
-    const pools = (this.#match.night?.pools ?? []).map(({ place }) => place);
-    const news = { zombies: this.#shown.zombies, falls, pools };
-    for (const burst of this.#night.advance(news, seconds, this.#hearing())) {
+    const match = this.#match;
+    const news = {
+      zombies: this.#shown.zombies,
+      falls: match.takeFalls(now),
+      state: match.night,
+      secondsUntil: (tick: number) => match.secondsUntil(tick, now),
+    };
+    const { bursts, landed } = this.#night.advance(news, seconds, this.#hearing());
+    for (const burst of bursts) {
       this.#view.burst(burst);
+    }
+    for (const { place, size } of landed) {
+      this.#spectacle.tremor.feel(QUAKE_POWER * size, Math.hypot(place[0] - eyes[0], place[2] - eyes[2]));
     }
     return this.#night.shown(eyes, {
       others: this.#shown.poses,
       flashes: this.#spectacle.flashes,
       torch: this.#walkingPlayer() === null ? 0.35 : 1,
+      hasNightEyes: hasRation(match.player?.soldier.rations ?? NO_RATIONS, Ration.carrots),
     });
   }
 
@@ -869,13 +896,60 @@ export class Game {
     const { phase } = night;
     this.#tellPoints(this.#self(before), this.#self(night));
     this.#tellDoors(night, before);
+    if (before !== null) {
+      this.#tellHeavies(night, before);
+      this.#tellBoons(night, before);
+      this.#tellEngines(night, before);
+    }
     if (before === null || before.phase === phase) {
       return;
     }
     if (phase === NightPhase.wave) {
       this.#sounds?.toll(1);
+    } else if (phase === NightPhase.rest && night.wave === firstWaveOf(hourOf(night.wave))) {
+      this.#sounds?.night(NightSound.hour);
     } else if (phase === NightPhase.dawn) {
       this.#sounds?.toll(4);
+    }
+  }
+
+  /** Everybody hears when one of the large ones comes, and when one of the great ones is no more. */
+  #tellHeavies({ heavies }: NightState, before: NightState): void {
+    if (heavies.length > before.heavies.length) {
+      this.#sounds?.night(NightSound.herald);
+    }
+    const countOf = (all: NightState["heavies"]): number => all.filter(({ kind }) => isBoss(kind)).length;
+    if (countOf(heavies) < countOf(before.heavies)) {
+      this.#sounds?.night(NightSound.triumph);
+    }
+  }
+
+  /** Something new lies about, or somebody has found it. */
+  #tellBoons({ gifts }: NightState, before: NightState): void {
+    const isAmong = (all: NightState["gifts"], { kind, until }: Gift): boolean => {
+      return all.some((gift) => gift.kind === kind && gift.until === until);
+    };
+    for (const gift of gifts.filter((one) => !isAmong(before.gifts, one))) {
+      this.#sounds?.night(NightSound.gift, gift.place);
+    }
+    // Whatever nobody has found in time is gone without a word.
+    const now = performance.now();
+    const found = before.gifts.filter((one) => {
+      return !isAmong(gifts, one) && (this.#match?.secondsUntil(one.until, now) ?? 0) > 1;
+    });
+    for (const { kind } of found) {
+      this.#sounds?.night(NightSound.boon);
+      this.#events.newsArrived({ kind: HudNewsKind.boon, boon: kind });
+    }
+  }
+
+  #tellEngines({ engines }: NightState, before: NightState): void {
+    const sites = this.#battlefield.map.night?.engines ?? [];
+    for (const [engine, { name }] of sites.entries()) {
+      const last = before.engines[engine]?.status;
+      if (last === EngineStatus.ready && engines[engine]?.status === EngineStatus.works) {
+        this.#events.newsArrived({ kind: HudNewsKind.engine, name });
+      }
     }
   }
 

@@ -103,6 +103,122 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
     role: "Blade",
     text: "Quicker than the spade. One stab leaves hardly anything, and one in the back leaves nothing.",
   },
+  [Weapon.sten]: {
+    role: "Submachine gun",
+    text: "A few pipes and a spring, and its magazine on the left. The cheapest gun of the night, and nobody has ever complained twice.",
+  },
+  [Weapon.greaseGun]: {
+    role: "Submachine gun",
+    text: "So slow that you can count the rounds. Every one of them counts too.",
+  },
+  [Weapon.m1Carbine]: {
+    role: "Rifle",
+    text: "Light, handy, and fifteen rounds long. For whoever wants a rifle and has stairs to climb.",
+  },
+  [Weapon.stg44]: {
+    role: "Assault rifle",
+    text: "Half a rifle and half a submachine gun, and better than both. There is nothing that it cannot do.",
+  },
+  [Weapon.sawnOff]: {
+    role: "Shotgun",
+    text: "Two barrels and hardly any of either. Whatever stands within arm's reach is gone. Whatever stands further away is not.",
+  },
+  [Weapon.auto5]: {
+    role: "Shotgun",
+    text: "Five shots without a pump. It fires as fast as you can be afraid.",
+  },
+  [Weapon.fg42]: {
+    role: "Automatic rifle",
+    text: "Made for people who jump out of aeroplanes. Twenty heavy rounds, gone in two seconds.",
+  },
+  [Weapon.bren]: {
+    role: "Machine gun",
+    text: "Its magazine sits on top, and hardly a round goes astray. The most exact way to hold a door.",
+  },
+  [Weapon.browning]: {
+    role: "Machine gun",
+    text: "Meant for a tripod. A hundred and fifty rounds, and then the longest reload of the night.",
+  },
+  [Weapon.panzerfaust]: {
+    role: "Rocket launcher",
+    text: "One shot, a large head and a short range. Something heavy is coming? Hand it this.",
+  },
+  [Weapon.grenadePistol]: {
+    role: "Grenade launcher",
+    text: "Small grenades out of a large pistol. Never point it at your own feet.",
+  },
+  [Weapon.webley]: {
+    role: "Revolver",
+    text: "Six arguments, each of which goes through two of them. Then a long silence.",
+  },
+  [Weapon.mauserC96]: {
+    role: "Machine pistol",
+    text: "Twenty rounds, and a trigger that does not know when to stop. Hold it low.",
+  },
+  [Weapon.axe]: {
+    role: "Blade",
+    text: "From behind the glass of the fire station. Takes two of them at a time.",
+  },
+  [Weapon.sabre]: {
+    role: "Blade",
+    text: "Somebody's grandfather rode with it. Quick and long, and it cuts right through a pair of them.",
+  },
+  [Weapon.sledgehammer]: {
+    role: "Blade",
+    text: "Slow to lift. Whoever is still on their feet after it stands somewhere else.",
+  },
+  [Weapon.pitchfork]: {
+    role: "Blade",
+    text: "The longest reach that a farm has. Keeps them at the other end of the stick.",
+  },
+  [Weapon.flamethrower]: {
+    role: "Wonder",
+    text: "A stream of fire that goes through everybody and stays with them. Wet ones and burnt ones do not mind.",
+  },
+  [Weapon.arcLamp]: {
+    role: "Wonder",
+    text: "The coil of a tram and a trigger. Its lightning jumps from one of them to the next, and all of them stand still for it.",
+  },
+  [Weapon.icebox]: {
+    role: "Wonder",
+    text: "The heart of a cold store. Whoever stands in its wind walks slower, and slower, and then not at all.",
+  },
+  [Weapon.thunderBell]: {
+    role: "Wonder",
+    text: "A church bell with a trigger. One stroke empties a whole room, and moves the furniture.",
+  },
+  [Weapon.nailer]: {
+    role: "Wonder",
+    text: "Built by carpenters. Its nails hurt, and they fasten feet to the floor.",
+  },
+  [Weapon.turnipGun]: {
+    role: "Wonder",
+    text: "Last year's harvest, filled with this year's powder. It bounces around the corner and goes off there.",
+  },
+  [Weapon.sawmill]: {
+    role: "Wonder",
+    text: "Throws blades of the mill, which do not stop for the first dozen of them. Line them up.",
+  },
+  [Weapon.pocket88]: {
+    role: "Wonder",
+    text: "The gun that everybody was afraid of, sawn down until one person could lift it. Bosses notice.",
+  },
+  [Weapon.scythe]: {
+    role: "Wonder",
+    text: "It was somebody's before. One sweep mows down whatever stands in the row. They will want it back.",
+  },
+  [Weapon.moonbeam]: {
+    role: "Wonder",
+    text: "A searchlight that has been told what it is looking for. It goes through all of them, and never strays.",
+  },
+  [Weapon.pocketOrgan]: {
+    role: "Wonder",
+    text: "Twelve small rockets, which nobody has ever fired singly. It plays only one tune.",
+  },
+  [Weapon.beehive]: {
+    role: "Wonder",
+    text: "Nobody has ever looked inside for long. The bees know whom to go for.",
+  },
 };
 
 export const GUN_STORIES: Readonly<Record<GunKind, Story>> = {
@@ -136,35 +252,180 @@ export const DEAD_STORIES: Readonly<Record<ZombieKind, Story & { name: string }>
     role: "From wave 4",
     text: "Orange eyes that come around the flank. You cannot walk away from it, and you cannot fire on the run.",
   },
+  [ZombieKind.creeper]: {
+    name: "Creeper",
+    role: "From wave 12",
+    text: "Runs on all fours, below where everybody aims. Lower your sights, or let the sandbags stop it.",
+  },
+  [ZombieKind.trencher]: {
+    name: "Trencher",
+    role: "From wave 18",
+    text: "Dug in once and never took off the breastplate. Aim for the head, or for the legs.",
+  },
   [ZombieKind.drowned]: {
     name: "Drowned",
-    role: "Special",
+    role: "Special, from wave 4",
     text: "Swollen and glowing. It bursts into a puddle that hurts and slows. Shoot it far away, or among its friends.",
   },
   [ZombieKind.howler]: {
     name: "Howler",
-    role: "Special",
+    role: "Special, from wave 5",
     text: "An air-raid warden with a siren on the back. If it finishes cranking, more of them come. Interrupt it.",
   },
   [ZombieKind.leaper]: {
     name: "Leaper",
-    role: "Special",
+    role: "Special, from wave 6",
     text: "Torn parachute, long jump. It pins whoever has walked off alone until a friend helps.",
   },
   [ZombieKind.doorman]: {
     name: "Doorman",
-    role: "Special",
+    role: "Special, from wave 8",
     text: "Carries a farmhouse door, and a crowd behind it. Go around, aim for the legs, or use a grenade.",
+  },
+  [ZombieKind.conscript]: {
+    name: "Conscript",
+    role: "Special, from wave 11",
+    text: "Nobody told it to stop firing. Its bullets are slow enough to step aside, and its rifle was never cleaned.",
+  },
+  [ZombieKind.cinder]: {
+    name: "Cinder",
+    role: "Special, from wave 13",
+    text: "Burns, and does not mind. Where it falls the ground burns too, so do not let it fall at your feet.",
+  },
+  [ZombieKind.courier]: {
+    name: "Courier",
+    role: "Special, from wave 16",
+    text: "Still has a parcel to deliver. Hit the satchel on its side, and it is delivered early.",
+  },
+  [ZombieKind.digger]: {
+    name: "Digger",
+    role: "Special, from wave 21",
+    text: "Goes under the ground and comes up beside you. When the earth shakes, take a step back.",
+  },
+  [ZombieKind.sawbones]: {
+    name: "Sawbones",
+    role: "Special, from wave 25",
+    text: "Sews the others together again while you look elsewhere. Find it behind the crowd, and first.",
+  },
+  [ZombieKind.drummer]: {
+    name: "Drummer",
+    role: "Special, from wave 31",
+    text: "Whoever hears its drum walks faster. Kill the music, and they remember how tired they are.",
+  },
+  [ZombieKind.spitter]: {
+    name: "Spitter",
+    role: "Special, from wave 35",
+    text: "Keeps its distance and lobs puddles at your favourite corner. Move, or have a rifle ready.",
+  },
+  [ZombieKind.frostbite]: {
+    name: "Frostbite",
+    role: "Special, from wave 41",
+    text: "Frozen through. It breaks like glass, and leaves ice on which nobody gets anywhere. Fire suits it badly.",
+  },
+  [ZombieKind.wireman]: {
+    name: "Wireman",
+    role: "Special, from wave 51",
+    text: "Touched the wrong wire once. Throws lightning around, and takes none itself. Break its line of sight.",
+  },
+  [ZombieKind.shade]: {
+    name: "Shade",
+    role: "Special, from wave 61",
+    text: "Dark before the dark. Only its eyes give it away, and your torch. Listen for the whispers.",
+  },
+  [ZombieKind.widow]: {
+    name: "Widow",
+    role: "Special, from wave 71",
+    text: "Sits and weeps. Let her. Whoever shoots at her or comes too close will wish that they had not.",
   },
   [ZombieKind.ox]: {
     name: "The Ox",
-    role: "Miniboss",
+    role: "Miniboss of wave 7",
     text: "Charges in a straight line, and straight through brick. Step aside, then shoot the lantern on its back.",
+  },
+  [ZombieKind.butcher]: {
+    name: "The Butcher",
+    role: "Miniboss of wave 17",
+    text: "Jumps into the room with a cleaver and asks what it may be. Keep moving, and aim for the glow in his belly.",
+  },
+  [ZombieKind.undertaker]: {
+    name: "The Undertaker",
+    role: "Miniboss of wave 27",
+    text: "Digs up others right where you stand, and leaves through the ground when it gets hot. The coffin is his weak spot.",
+  },
+  [ZombieKind.stoker]: {
+    name: "The Stoker",
+    role: "Miniboss of wave 37",
+    text: "Breathes fire and shovels more of it across the street. Fight from afar, and get behind the furnace.",
+  },
+  [ZombieKind.bellringer]: {
+    name: "The Bellringer",
+    role: "Miniboss of wave 47",
+    text: "One stroke of his bell throws everybody on their backs. Be further away than he thinks, or up some stairs.",
+  },
+  [ZombieKind.sapper]: {
+    name: "The Sapper",
+    role: "Miniboss of wave 57",
+    text: "Throws one satchel after the other from behind steel plates. Two kegs of powder on the back are asking for it.",
+  },
+  [ZombieKind.matron]: {
+    name: "The Matron",
+    role: "Miniboss of wave 67",
+    text: "Makes all the others whole again, and throws her medicine at you. Aim for the light in her chest before you aim at anybody else.",
+  },
+  [ZombieKind.hussar]: {
+    name: "The Hussar",
+    role: "Miniboss of wave 77",
+    text: "Has not let go of the merry-go-round, and charges on it again and again. Let the horse pass, then shoot the music box.",
   },
   [ZombieKind.oldIron]: {
     name: "Old Iron",
     role: "Boss of wave 10",
     text: "Something large that wears a burnt-out tank. Blow its plates off, or get behind it and shoot the furnace.",
+  },
+  [ZombieKind.organist]: {
+    name: "The Organist",
+    role: "Boss of wave 20",
+    text: "Was interrupted during evensong. Every pipe on his back fires, and the choir comes when he calls. Stay behind something thick.",
+  },
+  [ZombieKind.millpond]: {
+    name: "The Millpond",
+    role: "Boss of wave 30",
+    text: "Everything that ever fell into it, on two legs. Fire goes out on it. It floods the ground, so fight uphill.",
+  },
+  [ZombieKind.bertha]: {
+    name: "Big Bertha",
+    role: "Boss of wave 40",
+    text: "A siege gun that has learned to walk. Three shells at a time, and no wall lasts. Move from house to house, and shoot the shells on her back.",
+  },
+  [ZombieKind.baron]: {
+    name: "The Baron",
+    role: "Boss of wave 50",
+    text: "Fell out of the sky, and jumps back into it at midnight. When the propeller howls, leave the spot where you stand.",
+  },
+  [ZombieKind.boilerman]: {
+    name: "The Boilerman",
+    role: "Boss of wave 60",
+    text: "Forty years under a steam boiler, and now inside it. He turns the whole yard into fire. Rockets open the plates, and fire only feeds him.",
+  },
+  [ZombieKind.elmo]: {
+    name: "Saint Elmo",
+    role: "Boss of wave 70",
+    text: "Came down from a mast in a storm. Is here, then there, then behind you, and lightning all the while. Aim for the light in his chest.",
+  },
+  [ZombieKind.colossus]: {
+    name: "The Colossus",
+    role: "Boss of wave 80",
+    text: "There are several people in there, and none of them agree on anything but you. Its fists shake the whole village.",
+  },
+  [ZombieKind.winter]: {
+    name: "General Winter",
+    role: "Boss of wave 90",
+    text: "Has never lost a war. His breath freezes the ground and whoever stands on it. Break the ice on his chest, and keep moving.",
+  },
+  [ZombieKind.miller]: {
+    name: "The Miller",
+    role: "Boss of wave 100",
+    text: "It was his mill, and he wants it back. He can do whatever all the others can. Hold out until he falls, and the sun rises.",
   },
 };
 

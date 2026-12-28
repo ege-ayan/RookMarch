@@ -1,7 +1,7 @@
 import { NightPhase } from "@rookmarch/shared/night/night-state";
 import type { Team } from "@rookmarch/shared/team";
 
-import { ANTHEMS, GRAVEYARD, ONSLAUGHT, THEME, type Track } from "./tracks.ts";
+import { ANTHEMS, COLOSSUS, GRAVEYARD, ONSLAUGHT, THEME, type Track } from "./tracks.ts";
 
 /** What is to be heard: a track, how loud from 0 to 1, and where in it to begin, in seconds. */
 export type Cue = { track: Track; loudness: number; from: number };
@@ -22,7 +22,7 @@ export type Occasion =
       progress: number;
     }
   | { scene: typeof Scene.result; winner: Team | null }
-  | { scene: typeof Scene.night; team: Team; phase: NightPhase };
+  | { scene: typeof Scene.night; team: Team; phase: NightPhase; hasBoss: boolean };
 
 /** In a battle the anthem is heard now and then, so that nobody gets tired of it, and steps can be heard. */
 const SILENCE_SECONDS = 150;
@@ -31,7 +31,15 @@ const LAST_SECONDS = 3;
 /** From here on it does not stop any more. */
 const FINALE = { secondsLeft: 100, progress: 0.85 } as const;
 
-const LOUDNESS = { full: 1, lobby: 0.8, battle: 0.5, finale: 0.7, graveyard: 0.9, onslaught: 0.6 } as const;
+const LOUDNESS = {
+  full: 1,
+  lobby: 0.8,
+  battle: 0.5,
+  finale: 0.7,
+  graveyard: 0.9,
+  onslaught: 0.6,
+  colossus: 0.75,
+} as const;
 
 /** What to play on an occasion, or null for silence. */
 export function cueFor(occasion: Occasion): Cue | null {
@@ -47,7 +55,7 @@ export function cueFor(occasion: Occasion): Cue | null {
         ? { track: THEME, loudness: LOUDNESS.full, from: 0 }
         : triumph(ANTHEMS[occasion.winner]);
     case Scene.night:
-      return nightCue(occasion.phase, ANTHEMS[occasion.team]);
+      return nightCue(occasion, ANTHEMS[occasion.team]);
   }
 }
 
@@ -62,13 +70,15 @@ function battleCue(
   return from < track.seconds - LAST_SECONDS ? { track, loudness: LOUDNESS.battle, from } : null;
 }
 
-function nightCue(phase: NightPhase, anthem: Track): Cue {
+function nightCue({ phase, hasBoss }: { phase: NightPhase; hasBoss: boolean }, anthem: Track): Cue {
   switch (phase) {
     case NightPhase.rest:
     case NightPhase.lost:
       return { track: GRAVEYARD, loudness: LOUDNESS.graveyard, from: 0 };
     case NightPhase.wave:
-      return { track: ONSLAUGHT, loudness: LOUDNESS.onslaught, from: 0 };
+      return hasBoss
+        ? { track: COLOSSUS, loudness: LOUDNESS.colossus, from: 0 }
+        : { track: ONSLAUGHT, loudness: LOUDNESS.onslaught, from: 0 };
     case NightPhase.dawn:
       return triumph(anthem);
   }

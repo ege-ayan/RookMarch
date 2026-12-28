@@ -1,5 +1,6 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Medal, Title } from "@rookmarch/shared/honours";
+import type { Boon } from "@rookmarch/shared/night/boons";
 import type { HitNews, KillMeans, StrikeNews } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -12,6 +13,8 @@ export const HudNewsKind = {
   wreck: "wreck",
   points: "points",
   door: "door",
+  boon: "boon",
+  engine: "engine",
   zone: "zone",
   medal: "medal",
   title: "title",
@@ -33,6 +36,10 @@ export type Kill = {
 };
 export type Wreck = { killer: KillParty; vehicle: VehicleModel; weapon: Weapon | null };
 export type OpenDoor = { name: string };
+/** The dead have left something for everybody. */
+export type FoundBoon = { boon: Boon };
+/** People have started an engine. */
+export type StartedEngine = { name: string };
 /** A team has taken a zone. */
 export type TakenZone = { letter: string; team: Team };
 
@@ -50,6 +57,8 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.wreck } & Wreck)
   /** People have opened a door at night. */
   | ({ kind: typeof HudNewsKind.door } & OpenDoor)
+  | ({ kind: typeof HudNewsKind.boon } & FoundBoon)
+  | ({ kind: typeof HudNewsKind.engine } & StartedEngine)
   | ({ kind: typeof HudNewsKind.zone } & TakenZone)
   | ({ kind: typeof HudNewsKind.medal } & Praise)
   | ({ kind: typeof HudNewsKind.title } & Renown)
@@ -63,7 +72,7 @@ export type HudNews =
 /** The number tells one piece of news from the next one like it. */
 type Numbered<News> = News & { number: number };
 
-export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor | TakenZone | Renown>;
+export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor | FoundBoon | StartedEngine | TakenZone | Renown>;
 /** What the player themselves has done. */
 export type Deed = Extract<HudNews, Kill | Wreck | Praise | Renown>;
 
@@ -121,6 +130,8 @@ function withNews(recent: RecentNews, news: HudNews): RecentNews {
     case HudNewsKind.medal:
       return withDeed(recent, news);
     case HudNewsKind.door:
+    case HudNewsKind.boon:
+    case HudNewsKind.engine:
     case HudNewsKind.zone:
       return withEntry(recent, news);
     case HudNewsKind.left:

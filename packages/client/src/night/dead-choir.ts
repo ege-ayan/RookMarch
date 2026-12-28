@@ -1,6 +1,7 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { isHeavy, ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
+import { isHeavy, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
+import { NightSound } from "../audio/night-voices.ts";
 import type { Sounds } from "../audio/sounds.ts";
 import type { Stance } from "../scene/zombies/zombie-rig.ts";
 import type { ShownZombie } from "../scene/zombies/zombies-view.ts";
@@ -56,7 +57,7 @@ export class DeadChoir {
     const { action, kind, feet } = stance;
     switch (action) {
       case ZombieAction.howl:
-        sounds.handSiren(feet);
+        this.#call(kind, feet, sounds);
         break;
       case ZombieAction.swell:
         sounds.cry(Cry.gurgle, feet);
@@ -78,11 +79,39 @@ export class DeadChoir {
           sounds.cry(CALLS[kind], feet);
         }
         break;
+      case ZombieAction.slam:
+      case ZombieAction.hurl:
+        sounds.cry(kind === ZombieKind.spitter ? Cry.gurgle : CALLS[kind], feet);
+        break;
+      case ZombieAction.breathe:
+        sounds.night(NightSound.breath, feet);
+        break;
+      case ZombieAction.sink:
+        sounds.night(NightSound.burrow, feet);
+        break;
+      case ZombieAction.cast:
+        sounds.night(NightSound.mend, feet);
+        break;
+      case ZombieAction.weep:
+        sounds.cry(Cry.sob, feet);
+        break;
       case ZombieAction.walk:
       case ZombieAction.swipe:
       case ZombieAction.climb:
       case ZombieAction.stagger:
+      case ZombieAction.dance:
         break;
+    }
+  }
+
+  /** Each has its own way to bring others along. */
+  #call(kind: ZombieKind, feet: Position, sounds: Sounds): void {
+    if (kind === ZombieKind.howler) {
+      sounds.handSiren(feet);
+    } else if (kind === ZombieKind.drummer) {
+      sounds.night(NightSound.drumRoll, feet);
+    } else {
+      sounds.cry(CALLS[kind], feet);
     }
   }
 }

@@ -61,6 +61,70 @@ const KNIFE_SWINGS: readonly Swing[] = [
   },
 ];
 
+/** Lifted over the head with both arms, and dropped on somebody. */
+const HEAVY_SWINGS: readonly Swing[] = [
+  {
+    back: { shift: [-0.08, 0.3, 0.12], turn: [0.95, 0.1, 0.05] },
+    strike: { shift: [-0.17, 0, -0.24], turn: [-0.95, 0.12, 0.1] },
+    through: { shift: [-0.18, -0.12, -0.2], turn: [-1.25, 0.14, 0.12] },
+    at: AT_ONCE,
+  },
+  {
+    back: { shift: [0.12, 0.16, 0.08], turn: [0.3, -0.75, -0.8] },
+    strike: { shift: [-0.26, 0.02, -0.2], turn: [-0.75, 0.7, 0.95] },
+    through: { shift: [-0.4, -0.06, -0.08], turn: [-0.7, 1.25, 1.2] },
+    at: AT_ONCE,
+  },
+];
+
+/** Two cuts that run into each other, and a thrust. */
+const SABRE_SWINGS: readonly Swing[] = [
+  {
+    back: { shift: [0.1, 0.16, 0.04], turn: [0.1, -0.7, -0.7] },
+    strike: { shift: [-0.24, 0.04, -0.2], turn: [-1, 0.55, 0.9] },
+    through: { shift: [-0.38, -0.04, -0.08], turn: [-0.95, 1.2, 1.2] },
+    at: AT_ONCE,
+  },
+  {
+    back: { shift: [-0.36, 0.12, 0], turn: [-0.2, 1.1, 1] },
+    strike: { shift: [-0.06, 0.02, -0.22], turn: [-1.05, -0.05, -0.8] },
+    through: { shift: [0.12, -0.05, -0.1], turn: [-1, -0.8, -1.1] },
+    at: AT_ONCE,
+  },
+  {
+    back: { shift: [0, 0.04, 0.16], turn: [-1.2, 0, 0.3] },
+    strike: { shift: [-0.17, 0.1, -0.34], turn: [-1.4, 0.12, 0.5] },
+    through: { shift: [-0.16, 0.09, -0.28], turn: [-1.35, 0.14, 0.6] },
+    at: AT_ONCE,
+  },
+];
+
+/** Always straight ahead, as with hay. */
+const PITCHFORK_SWINGS: readonly Swing[] = [
+  {
+    back: { shift: [0.02, 0.02, 0.24], turn: [-1.25, 0, 0.05] },
+    strike: { shift: [-0.17, 0.08, -0.36], turn: [-1.42, 0.08, 0.1] },
+    through: { shift: [-0.17, 0.1, -0.3], turn: [-1.3, 0.1, 0.14] },
+    at: AT_ONCE,
+  },
+];
+
+/** From one side of the field to the other, and back. */
+const SCYTHE_SWINGS: readonly Swing[] = [
+  {
+    back: { shift: [0.2, 0.06, 0.02], turn: [-0.75, -1.05, -0.9] },
+    strike: { shift: [-0.2, 0, -0.24], turn: [-1.05, 0.45, 0.95] },
+    through: { shift: [-0.46, -0.02, -0.06], turn: [-0.9, 1.5, 1.3] },
+    at: AT_ONCE,
+  },
+  {
+    back: { shift: [-0.42, 0.06, 0], turn: [-0.8, 1.35, 1.1] },
+    strike: { shift: [-0.04, 0, -0.24], turn: [-1.05, -0.15, -0.9] },
+    through: { shift: [0.2, -0.02, -0.08], turn: [-0.9, -1.1, -1.25] },
+    at: AT_ONCE,
+  },
+];
+
 /** The muzzle swings back to the left, and the butt comes around from the right into whoever is there. */
 const BUTT_STROKE: Swing = {
   back: { shift: [0.07, 0.02, 0.09], turn: [0.2, 0.3, -0.25] },
@@ -90,9 +154,18 @@ const SWINGS: Readonly<Record<Carriage, readonly Swing[]>> = {
   [Carriage.blade]: SPADE_SWINGS,
 };
 
+const OWN_SWINGS = new Map<HandWeapon, readonly Swing[]>([
+  [Weapon.knife, KNIFE_SWINGS],
+  [Weapon.axe, HEAVY_SWINGS],
+  [Weapon.sledgehammer, HEAVY_SWINGS],
+  [Weapon.sabre, SABRE_SWINGS],
+  [Weapon.pitchfork, PITCHFORK_SWINGS],
+  [Weapon.scythe, SCYTHE_SWINGS],
+]);
+
 /** How somebody strikes with what they hold. `count` is how often they have done so, as blows take turns. */
 export function blowOf(weapon: HandWeapon, count: number): Move {
-  const swings = weapon === Weapon.knife ? KNIFE_SWINGS : SWINGS[carriageOf(weapon)];
+  const swings = OWN_SWINGS.get(weapon) ?? SWINGS[carriageOf(weapon)];
   const swing = swings[count % swings.length] ?? BUTT_STROKE;
   return { shift: track(swing, "shift"), turn: track(swing, "turn"), clicks: [] };
 }

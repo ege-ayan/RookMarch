@@ -33,13 +33,13 @@ export class Lamps {
     return this.#world.materialAt(x, y, z) === Material.lamp;
   }
 
-  /** The light of those that matter to someone's eyes and of `others`, the nearest first. */
-  lights(eyes: Position, others: readonly Light[]): Light[] {
+  /** The light of those that matter to someone's eyes and of `others`, the nearest first. Only of these while the lamps are out. */
+  lights(eyes: Position, others: readonly Light[], areOut = false): Light[] {
     const near: { light: Light; metres: number }[] = others.map((light) => ({
       light,
       metres: apart(eyes, light.place),
     }));
-    for (const block of this.#blocks) {
+    for (const block of areOut ? [] : this.#blocks) {
       const [x, y, z] = block;
       const place: Position = [(x + 0.5) * BLOCK_METRES, (y + 0.5) * BLOCK_METRES, (z + 0.5) * BLOCK_METRES];
       const metres = apart(eyes, place);

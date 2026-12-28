@@ -1,7 +1,7 @@
 import { firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { extrasOf, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-kinds";
+import { extrasOf, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { firstArmour } from "@rookmarch/shared/vehicles/armour";
