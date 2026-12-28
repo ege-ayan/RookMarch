@@ -73,18 +73,29 @@ Every weapon and vehicle is available to everyone from the start. The **armoury*
 
 | Map | Sides | Character |
 |---|---|---|
-| Sainte-Aurore, Normandy 1944 | Allies vs Axis | Hedgerows, stone houses, a church tower. The balanced first map |
-| Stalingrad factory, 1942 | Comintern vs Axis | Ruined factory, trenches, close quarters |
-| Kasr el-Wadi, Tunisia 1943 | Allies vs Axis | A walled desert town, a dry river bed and a plain for tanks and aircraft |
-| Eisbrück, on the Elbe | Allies vs Comintern | Alternate history ("Operation Unthinkable"), in the winter after the war. A town on both banks of a frozen river: bridges, ice that carries tanks, a forest |
+| Stalingrad, winter 1942 | Axis v Comintern | Ruined streets between a hill and the frozen Volga, which carries tanks. Factory halls, a square with a fountain, a goods yard |
+| El Guettar, Tunisia 1943 | Allies v Axis | A walled desert town between bare hills, an oasis, a fort, a Roman theatre |
+| Berlin, April 1945 | Comintern v Axis | The parliament, the gate, the park with its column, courtyards and a flak tower |
+| Mortain, Normandy 1944 | Allies v Axis | A town of granite on a slope, an abbey, hedgerows, and a wooded hill that sees all of it |
+| Prokhorovka, July 1943 | Axis v Comintern | Ripe fields for tanks between a railway bank and a river, with a collective farm and villages |
+| Trieste, 1946 | Allies v Comintern | Alternate history: a harbour town with a canal, a castle, ships and a wide white square |
 
-These maps cover every pairing of the three factions. Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill is for the night alone: it has no sides to hold, so teams are never sent there. Later candidates: the Ardennes, Kursk.
+These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
+
+Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill is for the night of the dead alone: it has no sides to hold, so teams are never sent there. Later candidate: the Ardennes.
+
+**Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick play has them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
+
+- The moon lights everything a little and throws shadows. Over Berlin the sky glows from the fires.
+- Street lamps burn until something breaks them. Tanks with a driver have their lamps on. Every shot lights up what is around the muzzle.
+- A star shell goes up every 24 seconds over one of the places that are fought for, and burns for 17 on its parachute. Everybody sees the same ones, as they follow from the time that is left.
+- Bots see 60 % as far as by day. The haze is nearer for people, too.
 
 ### 2.3 Map size and aircraft
 
-512 m is still small for an aircraft: at 40 m/s it takes about 13 seconds to cross. So there are two layers:
+Even a kilometre is small for an aircraft: at 40 m/s it takes about 25 seconds to cross. So there are two layers:
 
-- **Ground area:** 512 x 320 m on every map, full voxels, destructible. The fight on foot takes place in the middle of it, tanks start 160 m and aircraft 230 m from there.
+- **Ground area:** 1024 x 640 m on every map, full voxels, destructible. The fight on foot takes place in the middle of it, over about 350 x 350 m. Those on foot start some 160-190 m from the middle, tanks 320 m and aircraft 430 m.
 - **Air area:** 150 m beyond the ground area on every side and 140 m high. The land around the ground area is made of columns 4 m wide, drawn as far as the haze lets anyone see, and indestructible. Only aircraft get there: the ground area ends in an invisible wall, and an aircraft that flies too far turns back by itself.
 
 Aircraft fly at 27-86 m/s and turn at about 60°/s, so dogfights fit. Whoever comes in one starts in the air above their base; v1 has no take-off or landing.
@@ -313,8 +324,8 @@ Rule: `shared` imports only itself and Zod. Game rules live there and nowhere el
 
 ### 4.3 Voxel world
 
-- 512 x 128 x 512 blocks at 1 byte of material each: 32 MB uncompressed. Downloads are compressed.
-- The server also keeps the map compressed in memory (a chunk of one material is stored as a single value). Several matches may share the 128 MB limit of Durable Objects.
+- 2048 x 128 x 1280 blocks. At 1 byte each that would be 335 MB, so chunks are packed (`packed-chunk.ts`): a chunk or a layer of one material is a single number, and where at most 16 materials meet, two blocks share a byte. The maps take 10-24 MB. A chunk is unpacked when something in it breaks.
+- Maps are built from code on both sides, within 1-1.5 s, so nothing of them is downloaded. Several matches may share the 128 MB limit of Durable Objects, and rooms on the same map share it until something breaks.
 - 1024 chunks of 32³ blocks. Empty and fully buried ones are not drawn.
 - Meshing (greedy meshing + ambient occlusion) runs in a Web Worker.
 - Bullets and line of sight use a DDA ray through the grid.
@@ -377,16 +388,17 @@ Bots run on the server and give the same commands as players, so no rule is diff
 - **Next match:** where the next map belongs to other countries, everybody changes to the one on their own side of the map. Friends stay together, and bots get new names.
 - **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has regular bots. In a room with a host there are only those the host has added, and they give way to people in the same manner.
 - **Difficulty:** recruit, regular, veteran and ace. They differ in how steadily and quickly a bot aims, how far it sees, how soon it notices and how long it hesitates, never in what its weapons do. In matches of 12 against 12, regulars get a third to almost half of the points against veterans.
-- **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of 17 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
+- **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of the 17 to 19 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
-- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide and at several who stand together. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding.
+- **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide and at several who stand together. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding, most of them around **the front**: one of the three zones, another one every 70 seconds. Without it 24 people hardly ever meet on maps of this size.
 - **Driving:** tanks have a grid of their own, of ground wide and flat enough for them. A driver goes from one post to the next, stops to fire for at most 7 seconds, and backs out of wherever it gets stuck. After five attempts in a row the crew gets out. Flak tanks look for aircraft first and leave other tanks alone.
 - **Riding along:** a bot at the base gets into the hatch of each tank that has just come. If there are other people in the team, that seat is left to them.
 - **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up, to a machine gun when enemies come in front of it, and to a heavy gun when it can reach a tank. They leave after a while without a target.
-- **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and go home for fuel and repairs. About four aircraft are up at a time, each for a minute or more among regular bots.
+- **On foot:** no more than half of a team is busy with vehicles and guns, and 40 % where zones count. Before that rule two thirds were, as there is so much to drive, and hardly anybody died of a bullet.
+- **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and go home for fuel and repairs. Two to four aircraft are up at a time, each for a minute or more among regular bots.
 - **At the sky** bots fire in salvos with long pauses, at every difficulty. Otherwise nobody stays up for longer than 20 seconds, and there are no dogfights.
 - **Cost:** 24 bots take about 1 ms per tick, and under 3 ms in 99% of the ticks. A large bomb takes about 15 ms once, most of it for finding out what has lost its support.
-- **Pace:** a match between bots alone takes 8 to 12 minutes.
+- **Pace:** bots alone get about 40 points a side in the first four minutes, so a match takes 12 to 15 minutes. They kill at 25-40 m and need about 20-30 s from their start to the first shot (medians, all six maps).
 
 ### 4.7 Cheat prevention
 
@@ -407,7 +419,7 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 | First download | Under 15 MB |
 | Server tick | Under 4 ms with 24 players (of 16.6 ms available) |
 
-Measured on 28 December 2026 on the owner's Mac, in Sainte-Aurore with 24 soldiers: 60 fps, about 2 ms of script a frame (2.7 ms in the slowest twentieth), 214 draw calls, 340,000 triangles. Three rules keep it there: the map and the shadows of the land are drawn again only where blocks have changed, only the parts of buffers in use are sent to the graphics card, and models that nobody shows cost no draw call.
+Measured on 28 December 2026 on the owner's Mac with 24 soldiers, by night, when lamps, flares and the moon are drawn too: 60 fps in Berlin and in Mortain, about 2 ms of script a frame (2.8 ms in the slowest twentieth), 230-240 draw calls, 530,000-610,000 triangles. A tick of the server with 24 bots takes 1.3-1.6 ms on the same machine. Three rules keep it there: the map and the shadows of the land are drawn again only where blocks have changed, only the parts of buffers in use are sent to the graphics card, and models that nobody shows cost no draw call.
 
 ### 4.9 Hosting
 
@@ -457,7 +469,7 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 0.3 to 0.4 seconds, so no map is ever downloaded. `packages/server/test/maps.test.ts` holds every map to the rules of [MAPS.md](MAPS.md).
+- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 1 to 1.5 seconds, so no map is ever downloaded. `packages/server/test/maps` holds every map to the rules of [MAPS.md](MAPS.md).
 - **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 - **Music:** all of it is our own. The scores are written as code in `packages/tools/src/music`, where a synthesiser plays them into MP3 files. No real anthem, march or song is quoted: several from that time are banned in Germany, and the rest would need a licence. Every faction has an anthem. It is heard in the lobby, at the start of a match, every few minutes during it, and without a break near its end. The winner's anthem is heard with the result. A night has one piece for the waves and one for the rest between them, and the menu has a theme. A file is loaded only when it is needed, and not at all while the music is turned off. Effects and music each have a volume of their own.
 
@@ -495,7 +507,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: the larger world, Sainte-Aurore, the Comintern, Red Foundry, Kasr el-Wadi, Eisbrück. The large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead, also Crossroads, which suits a few people without bots.
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: a world of 1024 x 640 m, and six maps that fill it. The large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead, also Crossroads, which suits a few people without bots.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**
