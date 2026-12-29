@@ -146,7 +146,7 @@
 
 /* The game does not run on phones and tablets. */
 @media (max-width: 44rem), (hover: none) {
-  .bar .play {
+  .play {
     display: none;
   }
 }
