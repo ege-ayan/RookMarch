@@ -258,15 +258,16 @@ test("a player puts up sandbags, which stay for a friend", async ({ browser }) =
   const sandbags = page.getByLabel("Sandbags");
   await expect(sandbags).toHaveText("G Sandbags 3");
   // Nobody can build where others start.
-  // Where the computer is busy, the server loses some of the steps and puts the player back, who then walks on.
+  // Where the computer is busy, the server loses some of what the player does and puts them back, who then tries again.
   await expect(async () => {
     await page.keyboard.down("KeyW");
     await expect(page.getByText(/^at \d/)).toHaveText(/^at 36\d/, { timeout: 20_000 });
     await page.keyboard.up("KeyW");
     await tap(page, "KeyG");
-    await expect(sandbags).toHaveText("G Sandbags 2", { timeout: 2000 });
+    // The number goes down at once, but only the server puts up a wall.
+    await expect(page.getByText("Steadied by sandbags")).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 40_000 });
-  await expect(page.getByText("Steadied by sandbags")).toBeVisible();
+  await expect(sandbags).toHaveText(/^G Sandbags [012]/);
   await expect(page.getByText("0 chunks replaced")).toBeVisible();
 });
 
