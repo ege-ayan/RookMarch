@@ -1,14 +1,14 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
-import type { Outfit } from "@rookmarch/shared/combat/kits";
-import { FULL_HEALTH, heldWeapon, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
+import { idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
+import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { fallDamage } from "@rookmarch/shared/movement/falls";
+import { healthAfterFall } from "@rookmarch/shared/movement/falls";
 import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
 import type { CratePose, PlayerPose, VehiclePoses } from "@rookmarch/shared/protocol/poses";
@@ -26,6 +26,7 @@ import {
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import { type Standings, WRECK_POINTS } from "@rookmarch/shared/standings";
+import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
@@ -40,8 +41,8 @@ import type { Block, BlockBox, BlockPlace, VoxelWorld } from "@rookmarch/shared/
 import { CAPTURE_POINTS, type ZoneState } from "@rookmarch/shared/zones";
 
 import type { SeenCommand } from "./command-queue.ts";
-import { FieldWork } from "./field-work.ts";
-import { Fighter } from "./fighter.ts";
+import { FieldWork, type Fire } from "./field-work.ts";
+import { Fighter, type Outfit } from "./fighter.ts";
 import { Honours } from "./honours.ts";
 import { MotorPool } from "./motor-pool.ts";
 import type { Plane } from "./plane.ts";
@@ -53,11 +54,13 @@ import {
   type Hole,
   type Injury,
   Projectiles,
+  type Scrap,
   type Shooter,
   together,
 } from "./projectiles.ts";
-import { Scoreboard } from "./scoreboard.ts";
+import { type MatchLength, Scoreboard } from "./scoreboard.ts";
 import { type Spawn, Spawns } from "./spawns.ts";
+import { Strongholds } from "./strongholds.ts";
 import type { Tank } from "./tank.ts";
 import { Zones } from "./zones.ts";
 
@@ -133,9 +136,21 @@ export class Battle {
   #fieldWork: FieldWork;
   /** Null in a match that is not about them. */
   #zones: Zones | null = null;
+  #strongholds: Strongholds;
   readonly #scoreboard = new Scoreboard();
   #honours: Honours;
   readonly #fighters = new Map<number, Fighter>();
+  readonly #fire: Omit<Fire, "hasFriendlyFire"> = {
+    injure: (injury) => {
+      this.injure(injury);
+    },
+    explodeFor: (shooter, weapon, place) => {
+      this.explodeFor(shooter, weapon, place);
+    },
+    fireFor: (shooter, bullet) => {
+      this.fireFor(shooter, bullet);
+    },
+  };
   #tick = 0;
 
   /** `nextStage` tells where the match after one on the last stage takes place, which must be as it was built. */
@@ -147,6 +162,7 @@ export class Battle {
     this.#vehicles = new MotorPool(stage);
     this.#projectiles = new Projectiles(stage.world);
     this.#fieldWork = new FieldWork(stage);
+    this.#strongholds = new Strongholds(stage);
     this.#honours = this.#newHonours();
   }
 
@@ -176,6 +192,11 @@ export class Battle {
     this.#scoreboard.isByGrants = true;
   }
 
+  /** How long a match takes at most, and how many points end it before that. */
+  limit(length: MatchLength): void {
+    this.#scoreboard.limit(length);
+  }
+
   /** Ends the fight. The next one begins after a while. */
   finish(): void {
     this.#scoreboard.finish(this.#tick);
@@ -196,6 +217,10 @@ export class Battle {
   /** None in a match that is not about them. */
   get zones(): readonly ZoneState[] {
     return this.#zones?.states ?? NO_ZONES;
+  }
+
+  get strongholds(): readonly ZoneState[] {
+    return this.#strongholds.states;
   }
 
   get fighters(): Fighter[] {
@@ -282,7 +307,7 @@ export class Battle {
     if (fighter.getsToChoose) {
       this.askFirst(fighter);
     } else if (fighter.isAlive) {
-      fighter.suffer(FULL_HEALTH);
+      fighter.die();
     }
   }
 
@@ -299,6 +324,7 @@ export class Battle {
     this.#vehicles = new MotorPool(this.#stage);
     this.#projectiles = new Projectiles(this.#world);
     this.#fieldWork = new FieldWork(this.#stage);
+    this.#strongholds = new Strongholds(this.#stage);
     this.#zones = this.#zones === null ? null : new Zones(this.#stage);
     this.#scoreboard.restart(this.#tick);
     this.#honours = this.#newHonours();
@@ -306,7 +332,7 @@ export class Battle {
     for (const fighter of this.#fighters.values()) {
       fighter.berth = null;
       // Nobody is in the way of anybody before they have been given a place.
-      fighter.suffer(FULL_HEALTH);
+      fighter.die();
     }
     for (const fighter of this.#fighters.values()) {
       if (fighter.getsToChoose) {
@@ -329,7 +355,8 @@ export class Battle {
     for (const tank of this.#vehicles.garage.step(isHeard)) {
       this.#blowUp(tank);
     }
-    for (const plane of this.#vehicles.hangar.step(isHeard, hulls)) {
+    const hasKit = (id: number): boolean => this.#fighters.get(id)?.loadout.utility === Weapon.repairKit;
+    for (const plane of this.#vehicles.hangar.step({ isFlown: isHeard, hasKit }, hulls)) {
       this.#crash(plane);
     }
     this.#breakThrough();
@@ -341,13 +368,19 @@ export class Battle {
     }
     this.#foes?.step();
     this.#holdZones();
+    this.#holdStrongholds();
     const soldiers = this.#combatants();
-    this.#fieldWork.step(this.#tick, this.fighters, soldiers);
-    const combatants = [...soldiers, ...(this.#foes?.targets ?? [])];
+    const foes = this.#foes?.targets ?? [];
+    this.#fieldWork.step(
+      this.#tick,
+      { fighters: this.fighters, soldiers, foes },
+      { ...this.#fire, hasFriendlyFire: this.hasFriendlyFire },
+    );
+    const combatants = [...soldiers, ...foes];
     const moment = { tick: this.#tick, combatants, ...this.vehicles, hasFriendlyFire: this.hasFriendlyFire };
     this.#settle(this.#projectiles.step(moment));
     for (const shot of shots) {
-      this.#fire(shot);
+      this.#shoot(shot);
     }
   }
 
@@ -362,6 +395,30 @@ export class Battle {
     }
     for (const team of earners) {
       this.#scoreboard.grant(team, 1);
+    }
+  }
+
+  /** Whoever holds a stronghold gets its help, wherever they are. */
+  #holdStrongholds(): void {
+    if (this.standings.isOver) {
+      return;
+    }
+    const before = this.#strongholds.states;
+    const { captors, informed } = this.#strongholds.step(this.fighters, this.#tick);
+    for (const { id } of captors) {
+      this.#scoreboard.credit(id, STRONGHOLD_POINTS);
+    }
+    if (before !== this.#strongholds.states) {
+      for (const fighter of this.#fighters.values()) {
+        fighter.relyOn(this.#strongholds.heldBy(fighter.team));
+      }
+    }
+    if (informed !== null) {
+      const enemies = this.fighters.filter(({ isAlive, team }) => isAlive && team !== informed);
+      this.#fieldWork.reveal(
+        enemies.map(({ id }) => id),
+        this.#tick,
+      );
     }
   }
 
@@ -385,9 +442,6 @@ export class Battle {
     const { actor, fired, hasCrashed } = stepActor(this.#world, this.actorOf(fighter), input, hulls);
     fighter.become(actor.soldier, input);
     this.#land(fighter, body);
-    if (fighter.hasPressedBuild(input)) {
-      this.#build(fighter, hulls);
-    }
     if (actor.ride !== null) {
       this.#vehicles.become(actor.ride);
       if (actor.ride.seat === Seat.driver) {
@@ -402,15 +456,30 @@ export class Battle {
     // A gunner is carried along by a tank that they see a little in the past.
     const { ride } = actor;
     const carrier = ride?.seat === Seat.gunner ? this.#tankSeen(ride.tankId, seenTick) : null;
-    return fired.map((weapon) => {
+    return fired.flatMap((weapon) => {
+      if (this.#doByHand(fighter, weapon, hulls)) {
+        return [];
+      }
       const bullets = firedWith(weapon, fighter.id, actor, command, carrier);
-      return { fighter, bullets, seenTick };
+      return [{ fighter, bullets, seenTick }];
     });
+  }
+
+  /** Whether that is something which is done on the spot. Whoever can do nothing with it there keeps it. */
+  #doByHand(fighter: Fighter, weapon: Weapon, hulls: readonly Hull[]): boolean {
+    if (!isHandiwork(weapon)) {
+      return false;
+    }
+    const isDone = weapon === Weapon.sandbags ? this.#build(fighter, hulls) : this.#vehicles.mend(fighter);
+    if (!isDone) {
+      fighter.returnThrown();
+    }
+    return true;
   }
 
   /** Hurts whoever has just come down too hard. */
   #land(fighter: Fighter, before: PlayerState): void {
-    const damage = fallDamage(before, fighter.soldier.body);
+    const damage = fighter.health - healthAfterFall(before, fighter.soldier.body, fighter.health);
     if (damage > 0) {
       const { id, team, soldier } = fighter;
       const from = soldier.body.feet;
@@ -424,12 +493,13 @@ export class Battle {
       this.#vehicles.enterOrLeave(fighter);
     } else if (fighter.wantsScuttling) {
       this.#vehicles.scuttle(fighter);
-    } else if (input.slot !== Slot.none) {
+    } else if (input.slot === Slot.first || input.slot === Slot.second) {
       this.#vehicles.changeSeat(fighter, input.slot === Slot.first ? Seat.driver : Seat.gunner);
     }
   }
 
-  #build(fighter: Fighter, hulls: readonly Hull[]): void {
+  /** False where there is no room for a wall. */
+  #build(fighter: Fighter, hulls: readonly Hull[]): boolean {
     const bodies = this.fighters.filter(({ isAlive, berth }) => isAlive && berth === null);
     const feet = bodies.map(({ soldier }) => soldier.body.feet);
     const changes = this.#fieldWork.build(fighter, { bodies: feet, hulls });
@@ -437,6 +507,7 @@ export class Battle {
       this.#foes?.groundChanged(changes);
       this.#events.built(changes);
     }
+    return changes.length > 0;
   }
 
   /** Takes away everything in a box, such as a door that opens. */
@@ -468,6 +539,7 @@ export class Battle {
 
   #respawn(fighter: Fighter): void {
     const spawn = this.#spawnFor(fighter.team);
+    fighter.relyOn(this.#strongholds.heldBy(fighter.team));
     fighter.respawn(spawn);
     this.#foes?.equip(fighter);
     const yaw = this.#vehicles.arrive(fighter) ?? spawn.yaw;
@@ -479,7 +551,7 @@ export class Battle {
   }
 
   /** Everyone is told of a shot only once, however many pellets leave the muzzle. */
-  #fire({ fighter: { id, team, berth, soldier }, bullets, seenTick }: Shot): void {
+  #shoot({ fighter: { id, team, berth }, bullets, seenTick }: Shot): void {
     const [first] = bullets;
     if (first === undefined) {
       return;
@@ -487,11 +559,11 @@ export class Battle {
     const { weapon, position, velocity } = first;
     const speed = Math.hypot(...velocity);
     this.#events.fired({ tick: this.#tick, shooterId: id, weapon, from: position, ...lookAlong(velocity), speed });
-    const shooter = { id, team, tankId: isInTank(berth) ? berth.tankId : null, held: heldWeapon(soldier.arms) };
+    const shooter = { id, team, tankId: isInTank(berth) ? berth.tankId : null };
     this.#settle(together(bullets.map((bullet) => this.#projectiles.fire(shooter, bullet, seenTick))));
   }
 
-  #settle({ injuries, dents, holes, bursts }: Harm): void {
+  #settle({ injuries, dents, holes, scraps, bursts }: Harm): void {
     for (const injury of injuries) {
       this.injure(injury);
     }
@@ -500,6 +572,9 @@ export class Battle {
     }
     for (const hole of holes) {
       this.#pierce(hole);
+    }
+    for (const scrap of scraps) {
+      this.#scrap(scrap);
     }
     for (const burst of bursts) {
       this.#end(burst);
@@ -517,6 +592,10 @@ export class Battle {
       this.#fieldWork.settle();
       this.#foes?.groundChanged([...breach.broken, ...breach.fallen]);
       this.#events.burst(news, breach);
+      // A night has fires of its own, which burn the dead as well.
+      if (weapon === Weapon.molotov && this.#foes === null) {
+        this.#fieldWork.ignite(shooter, place, this.#tick);
+      }
     } else if (this.#fieldWork.land(shooter, weapon, place, this.#tick)) {
       this.#events.burst(news, NOTHING_BROKEN);
     }
@@ -539,7 +618,7 @@ export class Battle {
       this.#events.hurt(victimId, from);
       return;
     }
-    const isKill = victim.suffer(damage);
+    const isKill = victim.suffer(damage, means !== KillMeans.fall);
     if (shooter.id !== victimId && shooter.id < FIRST_FOE_ID) {
       const part = means === KillMeans.headshot ? HitPart.head : HitPart.body;
       this.#events.hit(shooter.id, { part, isKill });
@@ -562,7 +641,7 @@ export class Battle {
 
   /** Someone who is down has not been helped in time. */
   giveUp(victim: Fighter): void {
-    victim.suffer(FULL_HEALTH);
+    victim.die();
     const news = { killerId: DEAD_OF_THE_NIGHT, victimId: victim.id, means: KillMeans.mauled, weapon: null };
     this.#bury(victim, news);
   }
@@ -593,9 +672,21 @@ export class Battle {
         });
       }
       for (const victim of crew) {
-        victim.suffer(FULL_HEALTH);
+        victim.die();
         this.#bury(victim, { killerId: shooter.id, victimId: victim.id, means: KillMeans.blast, weapon });
       }
+    }
+  }
+
+  /** Nobody can stay at a gun that is broken. */
+  #scrap({ shooter, gunId, damage }: Scrap): void {
+    const { isBroken, gunnerId } = this.#vehicles.scrap(gunId, damage);
+    if (isBroken && shooter.id < FIRST_FOE_ID) {
+      this.#events.hit(shooter.id, { part: HitPart.armour, isKill: true });
+    }
+    const gunner = this.#fighters.get(gunnerId ?? -1);
+    if (gunner !== undefined) {
+      this.#vehicles.leave(gunner);
     }
   }
 
@@ -695,7 +786,7 @@ export class Battle {
   /** The pilot of a lost aircraft dies with it. */
   #lose(pilot: Fighter | undefined, news: Omit<KillNews, "victimId">): void {
     if (pilot !== undefined) {
-      pilot.suffer(FULL_HEALTH);
+      pilot.die();
       this.#bury(pilot, { ...news, victimId: pilot.id });
     }
   }
@@ -731,7 +822,7 @@ export class Battle {
         victim.isAlive && victim.berth === null ? this.#vehicles.garage.crushing(victim.soldier.body.feet) : null;
       const driver = this.#fighters.get(tank?.crew[Seat.driver] ?? -1);
       if (driver !== undefined && (this.hasFriendlyFire || driver.team !== victim.team)) {
-        victim.suffer(FULL_HEALTH);
+        victim.die();
         this.#events.hit(driver.id, { part: HitPart.body, isKill: true });
         this.#bury(victim, { killerId: driver.id, victimId: victim.id, means: KillMeans.crush, weapon: null });
       }
@@ -773,16 +864,19 @@ export class Battle {
     return Object.values(crew).flatMap((id) => this.#fighters.get(id ?? -1) ?? []);
   }
 
-  /** Everyone alive but drivers and pilots, who are inside. */
+  /** Everyone alive but those who are shut in. */
   #combatants(): Combatant[] {
     return Array.from(this.#fighters.values()).flatMap((fighter) => {
       const { id, team, isAlive, berth, pose } = fighter;
-      if (!isAlive || berth?.seat === Seat.driver || berth?.seat === Seat.pilot) {
+      const isInTheOpen = berth === null || this.#vehicles.isInTheOpen(berth);
+      // Whoever looks out of a hatch can be shot, but no blast reaches the rest of them.
+      if (!isAlive || (!isInTheOpen && berth.seat !== Seat.gunner)) {
         return [];
       }
-      const isSheltered = berth?.seat === Seat.gunner;
+      const { yaw, lean } = pose;
       const feet = this.#vehicles.feetOf(fighter);
-      return [{ id, team, feet, yaw: pose.yaw, isCrouched: berth === null && pose.isCrouched, isSheltered }];
+      const isCrouched = berth === null && pose.isCrouched;
+      return [{ id, team, feet, yaw, lean, isCrouched, isSheltered: !isInTheOpen }];
     });
   }
 

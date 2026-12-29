@@ -1,5 +1,5 @@
 import { ARSENAL } from "../combat/arsenal.ts";
-import { type FirearmState, loaded, type Trigger } from "../combat/firearm.ts";
+import { type FirearmState, loaded, NO_FIREARM, type Trigger } from "../combat/firearm.ts";
 import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
 import { Team } from "../team.ts";
@@ -42,6 +42,7 @@ const SHERMAN: TankType = { kind: TankKind.medium, make: Team.allies };
 /** One that has just come, on level ground. */
 export function parkedTank(place: Position, yaw: number, { kind, make }: TankType = SHERMAN): TankState {
   const still = { speed: 0, turn: 0, fall: 0, isGrounded: true, turretYaw: 0, gunPitch: 0 };
-  const gun = loaded(ARSENAL[tankTraits({ kind, make }).gun]);
+  const weapon = tankTraits({ kind, make }).gun;
+  const gun = weapon === null ? NO_FIREARM : loaded(ARSENAL[weapon]);
   return { kind, make, place, yaw: Math.fround(yaw), pitch: 0, roll: 0, ...still, gun, faults: NO_FAULTS };
 }

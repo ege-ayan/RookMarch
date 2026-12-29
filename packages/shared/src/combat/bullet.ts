@@ -1,6 +1,6 @@
 import { directionOf } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
-import type { PlayerCommand, PlayerInput, PlayerState } from "../movement/player.ts";
+import type { PlayerCommand, PlayerInput } from "../movement/player.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import { ARSENAL, type Weapon } from "./arsenal.ts";
 import { eyesOf, heldWeapon, MOST_UNREST, type Soldier } from "./soldier.ts";
@@ -15,6 +15,9 @@ const UNREST_RADIANS = 0.065;
 
 /** What is left of the spread of a weapon that needs rest, for someone who aims it standing. */
 const AIMED_STANDING_SHARE = 0.3;
+
+/** What sandbags nearby leave of any spread. */
+const BRACED_SHARE = 0.5;
 
 /** Sets the pellets of a shot apart from those of the next ones. */
 const PELLET_SEED = 7919;
@@ -50,17 +53,18 @@ export function spreadOf({ body, arms }: Soldier, input: Pick<PlayerInput, "aim"
   const weapon = heldWeapon(arms);
   const { isBlade, spread } = ARSENAL[weapon];
   const unsteady = input.aim ? spread.hip * AIMED_STANDING_SHARE : spread.hip;
-  const steady = isSteady(weapon, body, input) ? spread.aimed : unsteady;
-  return isBlade ? 0 : steady + (arms.unrest / MOST_UNREST) * UNREST_RADIANS;
+  const steady = isSteady(weapon, { body, arms }, input) ? spread.aimed : unsteady;
+  const share = arms.isBraced ? BRACED_SHARE : 1;
+  return isBlade ? 0 : (steady + (arms.unrest / MOST_UNREST) * UNREST_RADIANS) * share;
 }
 
 /** Whether a weapon shoots as well as it can. */
 export function isSteady(
   weapon: Weapon,
-  { isCrouched }: Pick<PlayerState, "isCrouched">,
+  { body, arms }: Pick<Soldier, "body" | "arms">,
   { aim }: Pick<PlayerInput, "aim">,
 ): boolean {
-  return aim && (isCrouched || !ARSENAL[weapon].needsRest);
+  return aim && (body.isCrouched || arms.isBraced || !ARSENAL[weapon].needsRest);
 }
 
 /** A bullet that strays by up to `spread` radians from where the command looks. */

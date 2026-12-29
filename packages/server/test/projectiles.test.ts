@@ -8,6 +8,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
+import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TankOrgan } from "@rookmarch/shared/vehicles/tank-insides";
@@ -45,7 +46,7 @@ function tankAt(place: Position, yaw: number, team: Team = Team.axis): TankPose 
 }
 
 function moment(tick: number, combatants: Combatant[], tanks: Moment["tanks"] = [], planes: PlanePose[] = []): Moment {
-  return { tick, combatants, tanks, planes, hasFriendlyFire: false };
+  return { tick, combatants, tanks, planes, guns: [], hasFriendlyFire: false };
 }
 
 /** Lets 30 ticks pass in which an enemy runs across the line of fire, crossing it at tick 20. */
@@ -111,7 +112,7 @@ describe("bullets", () => {
       bullets.step(now);
       return bullets.fire({ ...shooter, tankId }, eastward, 0);
     };
-    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [], holes: [], bursts: [] });
+    expect(injuriesBy(null)).toEqual({ injuries: [], dents: [], holes: [], bursts: [], scraps: [] });
     expect(injuriesBy(0).injuries).toMatchObject([{ victimId: 2 }]);
   });
 });
@@ -208,6 +209,19 @@ describe("rockets", () => {
     expect(damageOf(0)[0]).toBeCloseTo(side * plates.side, 5);
     expect(damageOf(-Math.PI / 2)).toEqual([rear * plates.rear]);
     expect(harmTo([], [tankAt([30, 5, 100], 0, Team.allies)]).dents).toEqual([]);
+  });
+
+  it("burst on a gun that stands in the way, and break it in two", () => {
+    const { flak } = GunKind;
+    const gun = { id: 7, kind: flak, make: Team.axis, place: [40, 5, 100], yaw: 0, gunnerId: null } as const;
+    const place = { ...moment(0, []), guns: [{ ...gun, health: GUN_TRAITS[flak].health }] };
+    const rockets = new Projectiles(world);
+    rockets.step(place);
+    rockets.fire(shooter, rocket, 0);
+    const harms = Array.from({ length: 120 }, (_, tick) => rockets.step({ ...place, tick: tick + 1 }));
+    expect(harms.flatMap(({ bursts }) => bursts)[0]?.place[0]).toBeCloseTo(39.4, 0);
+    const [scrap] = harms.flatMap(({ scraps }) => scraps);
+    expect(scrap?.damage).toBeGreaterThan(GUN_TRAITS[flak].health / 2);
   });
 
   it("do not reach a gunner in their hatch", () => {

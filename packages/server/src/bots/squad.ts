@@ -1,22 +1,24 @@
-import { Kit } from "@rookmarch/shared/combat/kits";
-import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
+import type { FlatPlace, VehicleSite } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
-import { gunSites, isAtBase, planeSites, type Stage, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
+import { carSites, gunSites, isAtBase, planeSites, type Stage, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { type GunPose, hullsAsSent } from "@rookmarch/shared/protocol/poses";
+import { type GunPose, hullsAsSent, type TankPose } from "@rookmarch/shared/protocol/poses";
 import { asSent } from "@rookmarch/shared/protocol/quantities";
 import type { ShotNews } from "@rookmarch/shared/protocol/server-message";
 import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import { arrivalIn } from "@rookmarch/shared/vehicles/arrival";
-import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
-import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { isSameBerth, Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
+import { tankHull } from "@rookmarch/shared/vehicles/tank-hulls";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import type { BlockPlace } from "@rookmarch/shared/world/voxel-world";
-import { holderOf } from "@rookmarch/shared/zones";
+import { holderOf, type ZoneState } from "@rookmarch/shared/zones";
 
 import type { Arena } from "../match/arena.ts";
 import type { Battle } from "../match/battle.ts";
@@ -30,13 +32,19 @@ import type { Flight } from "./plane-duty.ts";
 import { peopleAsPrey, tanksAsPrey } from "./prey.ts";
 import { Routes } from "./routes.ts";
 import { flatMetres, metresBetween, type Objective, type Person, type Scene } from "./scene.ts";
-import type { WalkGrid } from "./walk-grid.ts";
+import { cellOf, type WalkGrid } from "./walk-grid.ts";
 
 /** Metres. */
 const EARSHOT = 40;
 const FLAK_CALL = 130;
 const GUN_CALL = 45;
 const HEAVY_GUN_CALL = 90;
+const REPAIR_CALL = 60;
+const CAR_CALL = 45;
+/** A light vehicle is still where it came within this many metres. */
+const PARKED_METRES = 5;
+/** Between a light vehicle and whoever is about to get into it. */
+const BOARDING_ROOM = 1.3;
 /** A gun is worth manning with an enemy so far in front of it. */
 const GUN_REACH = { least: 12, most: 110, tanks: 210 } as const;
 /** How far bots see next to a clear day. */
@@ -51,20 +59,24 @@ const CALL_TICKS = 30;
 const SHELLING_METRES = 40;
 /** No more than this share of a team is busy with vehicles and guns, and fewer where only those on foot take a zone. */
 const CREW_SHARE = { battle: 0.5, zones: 0.4 } as const;
+/** Besides these, so many of a team take a light vehicle, which is of no use to anybody where it stands. */
+const CAR_CREW = 2;
 /** For so long the fight is around the same place. */
 const FRONT_TICKS = TICKS_PER_SECOND * 70;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
 
-/** What bots without a kit of their own choose from. They leave the scopes to people. */
-const BOT_KITS = [Kit.rifleman, Kit.shockTrooper, Kit.support, Kit.antiTank, Kit.shotgunner] as const;
+/** What bots without a trade of their own choose from. They leave the scopes to people. */
+const BOT_TRADES = [Trade.rifleman, Trade.assault, Trade.gunner, Trade.tankHunter, Trade.shotgunner] as const;
 
 /** What bots know of the ground that they fight on, which changes with every blast. */
 type Terrain = {
   stage: Stage;
   grid: WalkGrid;
-  /** The ways to the hotspots, and then to the guns. */
+  /** The ways to the hotspots, then to the guns, the strongholds and the light vehicles. */
   routes: Routes;
+  firstGoal: { guns: number; strongholds: number; cars: number };
+  supplies: readonly number[];
   driveGrid: DriveGrid;
   driveRoutes: Routes;
   /** All goals of tanks, and those from which they reach a zone with their guns. */
@@ -73,6 +85,7 @@ type Terrain = {
   /** Where each tank comes and each aircraft is served, by their numbers. */
   tanksAt: readonly Position[];
   planesAt: readonly Position[];
+  carsAt: readonly Position[];
 };
 
 type Call = { team: Team; isNeeded: boolean; place: Position; reach: number };
@@ -119,16 +132,17 @@ export class Squad {
   }
 
   recruit(id: number, team: Team, plan: BotPlan): void {
-    const { fighter } = this.#battle.enlist(id, { team, kit: plan.kit ?? this.#missingKit(team) });
+    const { fighter } = this.#battle.enlist(id, { team, loadouts: PRESETS[plan.trade ?? this.#missingTrade(team)] });
+    fighter.respawnsByItself = true;
     const taken = this.bots.map(({ name }) => name);
     this.#bots.set(id, new Bot(freeName(team, taken), fighter, { plan, random: this.#random }));
   }
 
-  /** The kit that the fewest bots of a team have. */
-  #missingKit(team: Team): Kit {
-    const kits = this.bots.filter(({ fighter }) => fighter.team === team).map(({ fighter }) => fighter.kit);
-    const countOf = (kit: Kit): number => kits.filter((other) => other === kit).length;
-    return BOT_KITS.reduce<Kit>((least, kit) => (countOf(kit) < countOf(least) ? kit : least), BOT_KITS[0]);
+  /** The trade that the fewest bots of a team have. */
+  #missingTrade(team: Team): Trade {
+    const trades = this.bots.filter(({ fighter }) => fighter.team === team).map(({ fighter }) => fighter.trade);
+    const countOf = (trade: Trade): number => trades.filter((other) => other === trade).length;
+    return BOT_TRADES.reduce<Trade>((least, one) => (countOf(one) < countOf(least) ? one : least), BOT_TRADES[0]);
   }
 
   /** Takes one bot out of a team, someone who waits to come back if there is one. */
@@ -196,6 +210,8 @@ export class Squad {
     const scene = this.#scene();
     if (tick % CALL_TICKS === 0) {
       this.#manFlaks(scene);
+      this.#mendGuns(scene);
+      this.#manCars(scene);
       this.#manGuns(scene);
       this.#manVehicles();
       this.#crewTanks(scene);
@@ -210,8 +226,9 @@ export class Squad {
   #scene(): Scene {
     const { tick, fighters, poses, vehicles } = this.#battle;
     const places = new Map(poses.map(({ id, feet }) => [id, feet]));
+    const cars = new Set(vehicles.tanks.filter(({ kind }) => kind === TankKind.car).map(({ id }) => id));
     const people = fighters.flatMap(({ id, team, isAlive, berth, soldier }): Person[] => {
-      const isHidden = berth?.seat === Seat.driver || berth?.seat === Seat.pilot;
+      const isHidden = berth?.seat === Seat.pilot || (berth?.seat === Seat.driver && !cars.has(berth.tankId));
       const { feet, velocity, isCrouched } = soldier.body;
       const isWalking = berth === null;
       return isAlive && !isHidden
@@ -226,7 +243,7 @@ export class Squad {
           ]
         : [];
     });
-    const { stage, grid, routes, driveRoutes, posts, postsAtZones, planesAt } = this.#terrain;
+    const { stage, grid, routes, driveRoutes, posts, postsAtZones, planesAt, supplies } = this.#terrain;
     const flights = new Map(
       this.bots.flatMap(({ fighter }): [number, Flight][] => {
         const { ride } = this.#battle.actorOf(fighter);
@@ -242,6 +259,8 @@ export class Squad {
       hotspots: stage.map.hotspots,
       front: this.#front(stage.map.zones, tick),
       zones: this.#objectives(),
+      strongholds: this.#strongholds(),
+      supplies,
       drives: { routes: driveRoutes, goals: this.#battle.zones.length > 0 ? postsAtZones : posts },
       people,
       vehicles,
@@ -270,12 +289,20 @@ export class Squad {
     });
   }
 
+  #strongholds(): Objective[] {
+    const { stage, firstGoal } = this.#terrain;
+    return this.#battle.strongholds.flatMap((state: ZoneState, index) => {
+      const place = stage.map.strongholds[index]?.at;
+      return place === undefined ? [] : [{ goal: firstGoal.strongholds + index, place, holder: holderOf(state) }];
+    });
+  }
+
   /** Sends the nearest bot to each free gun of a team with enemy aircraft above it. */
   #manFlaks(scene: Scene): void {
-    for (const { id, kind, make, place, gunnerId } of scene.vehicles.guns) {
+    for (const { id, kind, make, place, gunnerId, health } of scene.vehicles.guns) {
       if (kind === GunKind.flak) {
-        const isNeeded = gunnerId === null && raiders(scene, make).length > 0;
-        const post = { goal: scene.hotspots.length + id, berth: { seat: Seat.gun, gunId: id } };
+        const isNeeded = gunnerId === null && health > 0 && raiders(scene, make).length > 0;
+        const post = { goal: this.#terrain.firstGoal.guns + id, berth: { seat: Seat.gun, gunId: id } };
         this.#man(post, { team: make, isNeeded, place, reach: FLAK_CALL });
       }
     }
@@ -284,12 +311,41 @@ export class Squad {
   /** Sends somebody to a machine gun or a heavy gun that enemies come in front of, whichever side set it up. */
   #manGuns(scene: Scene): void {
     for (const gun of scene.vehicles.guns.filter(({ kind }) => kind !== GunKind.flak)) {
-      const post = { goal: scene.hotspots.length + gun.id, berth: { seat: Seat.gun, gunId: gun.id } };
+      const post = { goal: this.#terrain.firstGoal.guns + gun.id, berth: { seat: Seat.gun, gunId: gun.id } };
       for (const team of teamsOf(this.#terrain.stage.map)) {
-        const isNeeded = gun.gunnerId === null && isThreatened(scene, gun, team);
+        const isNeeded = gun.gunnerId === null && gun.health > 0 && isThreatened(scene, gun, team);
         const reach = gun.kind === GunKind.heavy ? HEAVY_GUN_CALL : GUN_CALL;
         this.#man(post, { team, isNeeded, place: gun.place, reach });
       }
+    }
+  }
+
+  /** Sends somebody with a repair kit to a gun that nobody can use any more. */
+  #mendGuns({ vehicles }: Scene): void {
+    const hasKit = ({ fighter: { soldier } }: Bot): boolean => {
+      return soldier.arms.thrown === Weapon.repairKit && soldier.arms.thrownLeft > 0;
+    };
+    for (const { id, kind, make, place, health } of vehicles.guns) {
+      const post = { goal: this.#terrain.firstGoal.guns + id, berth: null };
+      const isNeeded = health < GUN_TRAITS[kind].health / 2;
+      this.#man(post, { team: make, isNeeded, place, reach: REPAIR_CALL }, hasKit);
+    }
+  }
+
+  /** Two at a time take a light vehicle: one to drive, and one for its gun. */
+  #manCars({ vehicles }: Scene): void {
+    const { carsAt, firstGoal } = this.#terrain;
+    for (const [index, from] of carsAt.entries()) {
+      const car = vehicles.tanks.find((tank) => isParkedAt(tank, from));
+      const goal = firstGoal.cars + index;
+      if (car === undefined) {
+        this.#callOff(goal);
+        continue;
+      }
+      const call = { team: car.team ?? car.make, place: from, reach: CAR_CALL };
+      const { id: tankId, driverId, gunnerId } = car;
+      this.#man({ goal, berth: { seat: Seat.driver, tankId } }, { ...call, isNeeded: driverId === null });
+      this.#man({ goal, berth: { seat: Seat.gunner, tankId } }, { ...call, isNeeded: gunnerId === null });
     }
   }
 
@@ -313,10 +369,29 @@ export class Squad {
   #canSpare(team: Team): boolean {
     const share = this.#battle.zones.length === 0 ? CREW_SHARE.battle : CREW_SHARE.zones;
     const members = this.#battle.fighters.filter((fighter) => fighter.team === team);
+    // Whoever mends something is soon back.
     const busy = members.filter(({ id, berth, arrival }) => {
-      return berth !== null || arrival !== null || (this.#bots.get(id)?.post ?? null) !== null;
+      return berth !== null || arrival !== null || (this.#bots.get(id)?.post?.berth ?? null) !== null;
     });
-    return busy.length + 1 <= members.length * share;
+    return busy.length - this.#carCrew(team) + 1 <= members.length * share;
+  }
+
+  #canSend(team: Team, { goal, berth }: Post): boolean {
+    if (goal >= this.#terrain.firstGoal.cars) {
+      return this.#carCrew(team) < CAR_CREW;
+    }
+    return berth === null || this.#canSpare(team);
+  }
+
+  /** How many of a team are in light vehicles or on their way to one. */
+  #carCrew(team: Team): number {
+    const { fighters, vehicles } = this.#battle;
+    const cars = new Set(vehicles.tanks.filter(({ kind }) => kind === TankKind.car).map(({ id }) => id));
+    const { firstGoal } = this.#terrain;
+    return fighters.filter(({ id, team: own, berth }) => {
+      const isAboard = berth !== null && "tankId" in berth && cars.has(berth.tankId);
+      return own === team && (isAboard || (this.#bots.get(id)?.post?.goal ?? 0) >= firstGoal.cars);
+    }).length;
   }
 
   /** One at a time. They leave one to the people in the team: the heaviest tank, and the fighter. */
@@ -375,20 +450,27 @@ export class Squad {
     return this.#battle.fighters.some((fighter) => fighter.team === team && !this.#bots.has(fighter.id));
   }
 
+  /** Nobody has to go there any more. */
+  #callOff(goal: number): void {
+    for (const bot of this.bots.filter(({ post }) => post?.goal === goal)) {
+      bot.post = null;
+    }
+  }
+
   /** Lets somebody of a team go to a post within `reach` of them, or calls them back when nobody is needed there. */
-  #man(post: Post, { team, isNeeded, place, reach }: Call): void {
-    const sent = this.bots.find((bot) => bot.fighter.team === team && bot.post?.goal === post.goal);
+  #man(post: Post, { team, isNeeded, place, reach }: Call, isFit: (bot: Bot) => boolean = () => true): void {
+    const sent = this.bots.find((bot) => bot.fighter.team === team && bot.post !== null && isSamePost(bot.post, post));
     const isWayTo = ({ fighter }: Bot): boolean =>
       this.#terrain.routes.distance(fighter.soldier.body.feet, post.goal) !== null;
     if (sent !== undefined) {
       sent.post = isNeeded && isWayTo(sent) ? sent.post : null;
       return;
     }
-    if (!(isNeeded && this.#canSpare(team))) {
+    if (!(isNeeded && this.#canSend(team, post))) {
       return;
     }
     const [nearest] = this.bots
-      .filter((bot) => bot.fighter.team === team && bot.isFree && isWayTo(bot))
+      .filter((bot) => bot.fighter.team === team && bot.isFree && isFit(bot) && isWayTo(bot))
       .map((bot) => ({ bot, metres: metresBetween(bot.fighter.soldier.body.feet, place) }))
       .filter(({ metres }) => metres < reach)
       .toSorted((one, other) => one.metres - other.metres);
@@ -396,6 +478,15 @@ export class Squad {
       nearest.bot.post = post;
     }
   }
+}
+
+function isSamePost(one: Post, other: Post): boolean {
+  return one.goal === other.goal && (one.berth === other.berth || isSameBerth(one.berth, other.berth));
+}
+
+/** Whether something is a light vehicle that has not been driven away from there. */
+function isParkedAt({ kind, health, place }: TankPose, from: Position): boolean {
+  return kind === TankKind.car && health > 0 && metresBetween(place, from) < PARKED_METRES;
 }
 
 /** What bots leave to people if they can. */
@@ -414,16 +505,38 @@ function isThreatened(scene: Scene, gun: GunPose, team: Team): boolean {
   });
 }
 
+/** Where to get into a light vehicle. Nobody finds a way to its own place while it stands there. */
+function besideCar(grid: WalkGrid, { kind, make, place: [x, , z], yaw }: VehicleSite<TankKind>): FlatPlace {
+  const { halfWidth } = tankHull({ kind, make }).size;
+  const metres = halfWidth + BOARDING_ROOM;
+  const sides = [metres, -metres].map((across) => [x + Math.cos(yaw) * across, z - Math.sin(yaw) * across] as const);
+  return sides.find(([sideX, sideZ]) => grid.waysFrom(cellOf([sideX, 0, sideZ])).length > 0) ?? [x, z];
+}
+
 function terrainOf(stage: Stage, arena: Arena): Terrain {
   const grid = arena.walkGrid.over(stage.world);
   const driveGrid = arena.driveGrid.over(stage.world);
-  const { hotspots, tankPosts, zones } = stage.map;
+  const { hotspots, tankPosts, zones, supplies, strongholds } = stage.map;
   const posts = Array.from(tankPosts.keys());
   const guns = gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const);
   return {
     stage,
     grid,
-    routes: new Routes(grid, [...hotspots, ...guns]),
+    routes: new Routes(grid, [
+      ...hotspots,
+      ...guns,
+      ...strongholds.map(({ at }) => at),
+      ...carSites(stage).map((site) => besideCar(grid, site)),
+    ]),
+    firstGoal: {
+      guns: hotspots.length,
+      strongholds: hotspots.length + guns.length,
+      cars: hotspots.length + guns.length + strongholds.length,
+    },
+    supplies: supplies.flatMap((place) => {
+      const goal = hotspots.findIndex((spot) => flatMetres(spot, place) === 0);
+      return goal < 0 ? [] : [goal];
+    }),
     driveGrid,
     driveRoutes: new Routes(driveGrid, tankPosts),
     posts,
@@ -432,5 +545,6 @@ function terrainOf(stage: Stage, arena: Arena): Terrain {
     ),
     tanksAt: tankSites(stage).map(({ place }) => place),
     planesAt: planeSites(stage).map(({ place }) => place),
+    carsAt: carSites(stage).map(({ place }) => place),
   };
 }

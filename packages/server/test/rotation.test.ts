@@ -7,7 +7,7 @@ import { hoursFor, mapsFor } from "#/match/rotation.ts";
 
 describe("the maps of a room", () => {
   it("are the one that was asked for", () => {
-    expect(mapsFor({ mode: Mode.battle, map: MapId.crossroads }, () => 0.5)).toEqual([MapId.crossroads]);
+    expect(mapsFor({ mode: Mode.battle, map: MapId.trieste }, () => 0.5)).toEqual([MapId.trieste]);
   });
 
   it("are the large ones in turns, from any of them on", () => {
@@ -26,7 +26,7 @@ describe("the maps of a room", () => {
     const { vauclairMill, hollenfels, saltgrave } = MapId;
     expect(atNight(null)).toEqual([vauclairMill, hollenfels, saltgrave]);
     expect(atNight(MapId.berlin)).toEqual([vauclairMill, hollenfels, saltgrave]);
-    expect(atNight(MapId.crossroads)).toEqual([MapId.crossroads]);
+    expect(atNight(saltgrave)).toEqual([saltgrave]);
   });
 });
 

@@ -8,7 +8,8 @@ export const SMALL_ARM = {
   bounces: false,
   blast: null,
   fuseMetres: 0,
-  spares: null,
+  /** A box of ammunition is never far. */
+  spares: 3,
   needsRest: false,
   hasScope: false,
   pellets: 1,
@@ -22,6 +23,7 @@ export const SEMI_AUTOMATIC = {
   spread: { aimed: 0.0005, hip: 0.022 },
   force: { damage: 50, from: 80, to: 200, leastShare: 0.7 },
   planeDamage: 12,
+  spares: 5,
 } as const;
 
 /** A hit in the body kills and goes on into whoever stands behind, but the next shot takes a second. */
@@ -78,6 +80,7 @@ export const BLADE = {
   lifetimeTicks: 1,
   spread: { aimed: 0, hip: 0 },
   planeDamage: 0,
+  spares: null,
   isBlade: true,
 } as const;
 
@@ -98,7 +101,7 @@ export const LAUNCHER = {
   blast: { damage: 240, metres: 7, armour: { front: 430, side: 620, rear: 880 }, nearArmour: 60, power: 5 },
   planeDamage: 400,
   fuseMetres: 0,
-  spares: 4,
+  spares: 3,
   needsRest: false,
   hasScope: false,
   pellets: 1,

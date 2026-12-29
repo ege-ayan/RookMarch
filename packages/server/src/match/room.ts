@@ -1,5 +1,7 @@
-import { Kit, MOST_SNIPERS } from "@rookmarch/shared/combat/kits";
+import { isIssued, type LoadoutSet, PRESETS, Trade, tradeOf } from "@rookmarch/shared/combat/loadouts";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
+import { mapOf } from "@rookmarch/shared/maps/maps";
+import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { parsePlayerName } from "@rookmarch/shared/player-name";
 import { MalformedPacketError } from "@rookmarch/shared/protocol/byte-reader";
 import { type ClientMessage, ClientMessageType, decodeClientMessage } from "@rookmarch/shared/protocol/client-message";
@@ -15,6 +17,7 @@ import {
   Side,
 } from "@rookmarch/shared/room-plan";
 import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { Team } from "@rookmarch/shared/team";
 
 import type { Random } from "../bots/aim.ts";
 import type { Arena } from "./arena.ts";
@@ -26,9 +29,7 @@ type Person = {
   id: number;
   name: string;
   side: Side;
-  kit: Kit;
-  /** Whether they come back as soon as they may, and not only once they ask for it. */
-  respawnsByItself: boolean;
+  loadouts: LoadoutSet;
   /** Whether what they send may still be meant for a match that has ended. */
   isSettling: boolean;
 };
@@ -115,7 +116,7 @@ export class Room {
   #handle(connection: Connection, message: ClientMessage): void {
     switch (message.type) {
       case ClientMessageType.hello:
-        this.#join(connection, message.name, message.kit);
+        this.#join(connection, message.name, message.loadouts);
         break;
       case ClientMessageType.outdatedHello:
         this.#dismiss(connection, CloseCode.outdatedClient);
@@ -124,10 +125,7 @@ export class Room {
         connection.send(encodePong(message.sentAt, this.#match?.tick ?? 0));
         break;
       case ClientMessageType.loadout:
-        this.#equip(connection, message.kit);
-        break;
-      case ClientMessageType.autoRespawn:
-        this.#pace(connection, message.isOn);
+        this.#equip(connection, message.loadouts);
         break;
       case ClientMessageType.order:
         this.#obey(connection, message);
@@ -142,7 +140,7 @@ export class Room {
     }
   }
 
-  #join(connection: Connection, typedName: string, wanted: Kit): void {
+  #join(connection: Connection, typedName: string, wanted: LoadoutSet): void {
     const name = parsePlayerName(typedName);
     if (name === null || this.#people.has(connection)) {
       this.#dismiss(connection, CloseCode.malformedPacket);
@@ -157,8 +155,7 @@ export class Room {
       return;
     }
     const side = this.#emptierSide();
-    const kit = this.#kitFor(side, wanted);
-    const person = { id: this.#freeId(), name, side, kit, respawnsByItself: true, isSettling: false };
+    const person = { id: this.#freeId(), name, side, loadouts: issued(wanted), isSettling: false };
     this.#people.set(connection, person);
     if (!this.#setup.hasHost) {
       this.#match ??= this.#newMatch();
@@ -183,20 +180,12 @@ export class Room {
     }
   }
 
-  #equip(connection: Connection, wanted: Kit): void {
+  #equip(connection: Connection, wanted: LoadoutSet): void {
     const person = this.#people.get(connection);
     if (person !== undefined) {
-      person.kit = this.#kitFor(this.#sideOf(person), wanted, person);
-      this.#match?.equip(connection, person.kit);
+      person.loadouts = issued(wanted);
+      this.#match?.equip(connection, person.loadouts);
       this.#announce();
-    }
-  }
-
-  #pace(connection: Connection, respawnsByItself: boolean): void {
-    const person = this.#people.get(connection);
-    if (person !== undefined) {
-      person.respawnsByItself = respawnsByItself;
-      this.#match?.pace(connection, respawnsByItself);
     }
   }
 
@@ -291,9 +280,11 @@ export class Room {
 
   #newMatch(): Match {
     const { arenaOf, random } = this.#setup;
-    const { mode, nightHour, hasFriendlyFire } = this.#settings;
+    const { mode, nightHour, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
+    const length = { matchMinutes, pointsToWin };
     const [maps, hours] = [this.#maps, this.#hours];
-    return new Match({ mode, maps, hours, nightHour, arenaOf, bots: this.#botPlans, hasFriendlyFire, random });
+    const bots = this.#botPlans;
+    return new Match({ mode, maps, hours, nightHour, length, arenaOf, bots, hasFriendlyFire, random });
   }
 
   #move(connection: Connection, person: Person, side: Side): void {
@@ -301,7 +292,6 @@ export class Room {
       return;
     }
     person.side = side;
-    person.kit = this.#kitFor(side, person.kit, person);
     this.#match?.move(connection, person);
   }
 
@@ -351,12 +341,6 @@ export class Room {
     return (west ?? 0) <= (east ?? 0) ? Side.west : Side.east;
   }
 
-  /** What someone gets who wants this kit. Too many snipers would leave nobody to fight beside. */
-  #kitFor(side: Side, wanted: Kit, self?: Person): Kit {
-    const snipers = this.#peopleOn(side).filter((person) => person !== self && person.kit === Kit.sniper);
-    return wanted === Kit.sniper && snipers.length >= MOST_SNIPERS ? Kit.rifleman : wanted;
-  }
-
   #dismiss(connection: Connection, code: CloseCode): void {
     connection.close(code);
     this.leave(connection);
@@ -371,9 +355,17 @@ export class Room {
     return free;
   }
 
+  /** The people of a side, and what each is for the country that the first match gives it. */
+  #membersOn(side: Side): RoomMember[] {
+    const team = teamsOf(mapOf(this.#maps[0]))[side];
+    return this.#peopleOn(side).map(({ id, name, loadouts }) => {
+      return { id, side, trade: tradeOf(loadouts[team]), name, difficulty: null };
+    });
+  }
+
   get #plan(): RoomPlan {
     const members = SIDES.flatMap((side): RoomMember[] => [
-      ...this.#peopleOn(side).map(({ id, name, kit }) => ({ id, side, kit, name, difficulty: null })),
+      ...this.#membersOn(side),
       ...this.#botsOn(side).map(([id, bot]) => ({ id, ...bot, name: null })),
     ]);
     return {
@@ -392,4 +384,15 @@ export class Room {
       connection.send(encodePlan({ ...plan, selfId: id }));
     }
   }
+}
+
+/** What of this each country really has. No honest client asks for anything else. */
+function issued(wanted: LoadoutSet): LoadoutSet {
+  const usual = PRESETS[Trade.rifleman];
+  const ifIssued = (team: Team): LoadoutSet[Team] => (isIssued(team, wanted[team]) ? wanted[team] : usual[team]);
+  return {
+    [Team.allies]: ifIssued(Team.allies),
+    [Team.axis]: ifIssued(Team.axis),
+    [Team.comintern]: ifIssued(Team.comintern),
+  };
 }

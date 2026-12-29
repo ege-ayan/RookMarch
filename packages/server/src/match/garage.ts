@@ -1,6 +1,6 @@
-import { type Stage, tankSites } from "@rookmarch/shared/maps/stage";
+import { carSites, type Stage, tankSites } from "@rookmarch/shared/maps/stage";
 import { isFree, type Position } from "@rookmarch/shared/movement/collision";
-import { alongHull, HULL, type Hull } from "@rookmarch/shared/movement/hulls";
+import { alongHull, type Hull, type HullSize } from "@rookmarch/shared/movement/hulls";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
 import { hullsAsSent, type TankPose } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
@@ -9,6 +9,8 @@ import { crushedOnTheMove, overlaps } from "@rookmarch/shared/vehicles/footprint
 import { Seat, type TankBerth, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { stepTank } from "@rookmarch/shared/vehicles/step-tank";
 import { NO_ORDERS, type TankState } from "@rookmarch/shared/vehicles/tank";
+import { tankHull } from "@rookmarch/shared/vehicles/tank-hulls";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -32,7 +34,7 @@ const EXITS = [
 const EXIT_RISES = [0.1, 0.6, 1.1, 1.6] as const;
 
 /** Slower than this a tank only pushes people. */
-const CRUSHING_SPEED = 2.5;
+const CRUSHING_SPEED = { tank: 2.5, car: 7 } as const;
 
 /** All tanks of a match. */
 export class Garage {
@@ -41,11 +43,23 @@ export class Garage {
 
   constructor(stage: Stage) {
     this.#world = stage.world;
-    this.#tanks = new Map(tankSites(stage).map((site, id) => [id, new Tank(id, site)]));
+    const sites = [...tankSites(stage), ...carSites(stage)];
+    this.#tanks = new Map(sites.map((site, id) => [id, new Tank(id, site)]));
+    this.#parkCars();
   }
 
   get poses(): TankPose[] {
     return this.#present().map(({ pose }) => pose);
+  }
+
+  /** Puts every car that is gone, or that has been left somewhere, back to where it belongs. */
+  #parkCars(): void {
+    for (const tank of this.#tanks.values()) {
+      const isWaiting = tank.site.kind === TankKind.car && tank.isReady;
+      if (isWaiting && this.#hullsBut(tank.id).every((other) => !overlaps(tank.site, other))) {
+        tank.deploy(tank.site);
+      }
+    }
   }
 
   /** What a team has in all, in the field or not. */
@@ -110,6 +124,7 @@ export class Garage {
         tank.roll(stepTank(this.#world, tank.state, NO_ORDERS, this.#hullsBut(tank.id)).tank);
       }
     }
+    this.#parkCars();
     return this.#present().filter(({ blownUpBy, isWhole }) => blownUpBy !== null && isWhole);
   }
 
@@ -135,13 +150,16 @@ export class Garage {
   }
 
   #ownedBy(team: Team): Tank[] {
-    return Array.from(this.#tanks.values()).filter(({ site }) => site.make === team);
+    return Array.from(this.#tanks.values()).filter(({ site }) => {
+      return site.make === team && site.kind !== TankKind.car;
+    });
   }
 
   #exitOf({ id, state }: Tank): Position {
     const { place, yaw } = state;
+    const { height } = tankHull(state).size;
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const inside: Position = [place[0], place[1] + HULL.height - 0.5, place[2]];
+    const inside: Position = [place[0], place[1] + height - 0.5, place[2]];
     const others = this.#hullsBut(id);
     const exits = EXITS.flatMap(([across, along]) =>
       EXIT_RISES.map((rise): Position => {
@@ -153,23 +171,25 @@ export class Garage {
         isFree(this.#world, { feet, halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height }) &&
         // Not through a wall into the house behind it.
         firstBlock(this.#world, inside, [feet[0], feet[1] + STANDING.eyes, feet[2]]) === null &&
-        others.every((hull) => !isWithin(hull, feet, PLAYER_HALF_WIDTH)),
+        others.every((hull) => !isWithin(hull, hull.size, feet, PLAYER_HALF_WIDTH)),
     );
     // From the top they slide down on whichever side there is room.
-    return free ?? [place[0], place[1] + HULL.height, place[2]];
+    return free ?? [place[0], place[1] + height, place[2]];
   }
 }
 
 /** Whether the front of a tank, or its rear when it backs up, runs into someone there. */
 function isRunOver(tank: TankState, feet: Position): boolean {
   const hull = { place: tank.place, yaw: tank.yaw };
+  const { size } = tankHull(tank);
+  const isFast = Math.abs(tank.speed) > (tank.kind === TankKind.car ? CRUSHING_SPEED.car : CRUSHING_SPEED.tank);
   const [, along] = alongHull(hull, feet[0], feet[2]);
-  const isAtEnd = -along * Math.sign(tank.speed) > HULL.halfLength - 1;
+  const isAtEnd = -along * Math.sign(tank.speed) > size.halfLength - 1;
   const isLevel = Math.abs(feet[1] - tank.place[1]) < 1.5;
-  return Math.abs(tank.speed) > CRUSHING_SPEED && isAtEnd && isLevel && isWithin(hull, feet, 0.4);
+  return isFast && isAtEnd && isLevel && isWithin(hull, size, feet, 0.4);
 }
 
-function isWithin(hull: Pick<Hull, "place" | "yaw">, feet: Position, margin: number): boolean {
+function isWithin(hull: Pick<Hull, "place" | "yaw">, size: HullSize, feet: Position, margin: number): boolean {
   const [across, along] = alongHull(hull, feet[0], feet[2]);
-  return Math.abs(across) < HULL.halfWidth + margin && Math.abs(along) < HULL.halfLength + margin;
+  return Math.abs(across) < size.halfWidth + margin && Math.abs(along) < size.halfLength + margin;
 }

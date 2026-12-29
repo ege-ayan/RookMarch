@@ -1,4 +1,4 @@
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier, idle, type Soldier, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { Team } from "@rookmarch/shared/team";
@@ -24,7 +24,7 @@ function commands(first: number, count: number) {
 /** Plays 130 ticks. For the first 120, as many commands arrive before each as `arrivals` says for it. */
 function play(arrivals: (tick: number) => number): { queue: CommandQueue; soldier: Soldier } {
   const queue = new CommandQueue();
-  let soldier = freshSoldier([20, 5, 20], { team: Team.allies, kit: Kit.rifleman });
+  let soldier = freshSoldier([20, 5, 20], PRESETS[Trade.rifleman][Team.allies]);
   let next = 1;
   for (let tick = 0; tick < 130; tick += 1) {
     const count = tick < 120 ? arrivals(tick) : 0;

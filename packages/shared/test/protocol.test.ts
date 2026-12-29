@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Hour } from "#/maps/hour.ts";
 
 import { Weapon } from "../src/combat/arsenal.ts";
-import { Kit } from "../src/combat/kits.ts";
+import { PRESETS, Trade } from "../src/combat/loadouts.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
 import { MEDALS, Title } from "../src/honours.ts";
 import { MapId } from "../src/maps/game-map.ts";
@@ -22,7 +22,6 @@ import {
   ClientMessageType,
   decodeClientMessage,
   encodeArrival,
-  encodeAutoRespawn,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -33,7 +32,7 @@ import {
   encodeRespawn,
 } from "../src/protocol/client-message.ts";
 import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
-import { hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
+import { CrateKind, hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
 import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import { OrderType, type PlanNews, type RoomOrder } from "../src/protocol/room-messages.ts";
 import {
@@ -61,6 +60,7 @@ import {
   encodeStandings,
   encodeStock,
   encodeStrike,
+  encodeStrongholds,
   encodeWelcome,
   encodeWreck,
   encodeZones,
@@ -107,8 +107,8 @@ const planePose = {
 };
 
 const roster = [
-  { id: 0, name: "Şükrü", team: Team.allies, kit: Kit.sniper, isBot: false },
-  { id: 23, name: "🎖️ Ace", team: Team.axis, kit: Kit.support, isBot: true },
+  { id: 0, name: "Şükrü", team: Team.allies, trade: Trade.marksman, isBot: false },
+  { id: 23, name: "🎖️ Ace", team: Team.axis, trade: Trade.gunner, isBot: true },
 ];
 
 const settings = {
@@ -118,8 +118,10 @@ const settings = {
   nightHour: 3,
   hasFriendlyFire: true,
   isOpen: false,
-};
-const bot = { side: Side.east, kit: null, difficulty: Difficulty.ace };
+  matchMinutes: 30,
+  pointsToWin: 400,
+} as const;
+const bot = { side: Side.east, trade: null, difficulty: Difficulty.ace };
 const plan: PlanNews = {
   selfId: 0,
   hostId: 0,
@@ -128,9 +130,9 @@ const plan: PlanNews = {
   firstMap: MapId.stalingrad,
   firstHour: Hour.night,
   members: [
-    { id: 0, side: Side.west, kit: Kit.sniper, name: "Şükrü", difficulty: null },
+    { id: 0, side: Side.west, trade: Trade.marksman, name: "Şükrü", difficulty: null },
     { id: 7, ...bot, name: null },
-    { id: 8, ...bot, kit: Kit.support, difficulty: Difficulty.recruit, name: null },
+    { id: 8, ...bot, trade: Trade.gunner, difficulty: Difficulty.recruit, name: null },
   ],
 };
 
@@ -146,8 +148,8 @@ const input: PlayerInput = {
   aim: false,
   reload: true,
   use: true,
-  grenade: true,
-  build: true,
+  utility: true,
+  lean: -1,
   melee: true,
   slot: Slot.second,
 };
@@ -160,12 +162,13 @@ const self: Soldier = {
     isCrouched: false,
     isParachuting: false,
     hasParachute: true,
+    lean: [Math.fround(0.3), Math.fround(-0.2)],
+    climbTicks: 13,
   },
   arms: {
-    outfit: { team: Team.axis, kit: Kit.antiTank },
-    weapons: { first: Weapon.luger, second: Weapon.panzerschreck },
+    weapons: { first: Weapon.panzerschreck, second: Weapon.luger, blade: Weapon.sabre },
     isRationed: true,
-    holdsSecond: true,
+    slot: Slot.second,
     drawTicks: 20,
     thrown: Weapon.alarmClock,
     thrownLeft: 1,
@@ -173,8 +176,10 @@ const self: Soldier = {
     blowTicks: 31,
     raiseTicks: 9,
     unrest: 60,
-    first: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true, spares: null },
-    second: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false, spares: 3 },
+    isBraced: true,
+    first: { rounds: 3, waitTicks: 14, reloadTicks: 126, isTriggerFree: true, reserve: null },
+    second: { rounds: 0, waitTicks: 0, reloadTicks: 300, isTriggerFree: false, reserve: 3 },
+    blade: { rounds: 1, waitTicks: 2, reloadTicks: 0, isTriggerFree: true, reserve: null },
   },
   isAlive: true,
   isDown: true,
@@ -182,8 +187,8 @@ const self: Soldier = {
   slowTicks: 7,
   rations: Ration.coffee | Ration.horseshoe,
 };
-const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, sandbags: 2 };
-const crates = [{ id: 7, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
+const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, plates: 50 };
+const crates = [{ id: 7, kind: CrateKind.medicine, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
 const stance = {
   isCrouched: true,
   isAiming: true,
@@ -193,6 +198,8 @@ const stance = {
   isReloading: true,
   isMarked: true,
   isDown: true,
+  isClimbing: true,
+  lean: 0.55,
 };
 
 function pick(hull: Hull | undefined) {
@@ -201,8 +208,8 @@ function pick(hull: Hull | undefined) {
 
 describe("messages arrive as they were sent", () => {
   it("from the client", () => {
-    const hello = { name: "Şükrü", kit: Kit.shockTrooper };
-    expect(decodeClientMessage(encodeHello(hello.name, hello.kit))).toEqual({
+    const hello = { name: "Şükrü", loadouts: PRESETS[Trade.assault] };
+    expect(decodeClientMessage(encodeHello(hello.name, hello.loadouts))).toEqual({
       type: ClientMessageType.hello,
       ...hello,
     });
@@ -213,13 +220,10 @@ describe("messages arrive as they were sent", () => {
     ] as const) {
       expect(decodeClientMessage(encodeArrival(arrival))).toEqual({ type: ClientMessageType.arrival, arrival });
     }
-    for (const isOn of [true, false]) {
-      expect(decodeClientMessage(encodeAutoRespawn(isOn))).toEqual({ type: ClientMessageType.autoRespawn, isOn });
-    }
     expect(decodeClientMessage(encodeRespawn())).toEqual({ type: ClientMessageType.respawn });
-    expect(decodeClientMessage(encodeLoadout(Kit.sniper))).toEqual({
+    expect(decodeClientMessage(encodeLoadout(PRESETS[Trade.marksman]))).toEqual({
       type: ClientMessageType.loadout,
-      kit: Kit.sniper,
+      loadouts: PRESETS[Trade.marksman],
     });
     expect(decodeClientMessage(encodePing(4_000_000_000))).toEqual({
       type: ClientMessageType.ping,
@@ -230,11 +234,12 @@ describe("messages arrive as they were sent", () => {
   it("from the server", () => {
     const welcome = {
       mode: Mode.night,
-      map: MapId.crossroads,
+      map: MapId.mortain,
       hour: Hour.night,
       playerId: 7,
       tick: 123_456,
-      outfit: { team: Team.axis, kit: Kit.support },
+      team: Team.axis,
+      loadout: PRESETS[Trade.gunner][Team.axis],
       feet: [1.5, 2, -3] as const,
       yaw: -Math.PI / 2,
     };
@@ -251,6 +256,10 @@ describe("messages arrive as they were sent", () => {
       { flag: Team.axis, raised: 0.6, isHeld: true, isContested: false },
     ];
     expect(decodeServerMessage(encodeZones(zones))).toEqual({ type: ServerMessageType.zones, zones });
+    expect(decodeServerMessage(encodeStrongholds(zones))).toEqual({
+      type: ServerMessageType.strongholds,
+      strongholds: zones,
+    });
   });
 
   it("about what people plan in a room", () => {
@@ -266,9 +275,11 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.settle, settings: { hour: Hour.night } },
       { order: OrderType.settle, settings: { isOpen: false } },
       { order: OrderType.settle, settings: { nightHour: 10 } },
+      { order: OrderType.settle, settings: { matchMinutes: 5 } },
+      { order: OrderType.settle, settings: { pointsToWin: 600 } },
       { order: OrderType.addBot, bot },
-      { order: OrderType.changeBot, id: 7, bot: { ...bot, kit: Kit.support } },
-      { order: OrderType.changeBot, id: 7, bot: { kit: null } },
+      { order: OrderType.changeBot, id: 7, bot: { ...bot, trade: Trade.gunner } },
+      { order: OrderType.changeBot, id: 7, bot: { trade: null } },
       { order: OrderType.changeBot, id: 7, bot: { difficulty: Difficulty.recruit } },
       { order: OrderType.remove, id: 7 },
       { order: OrderType.move, side: Side.east },
@@ -283,6 +294,7 @@ describe("messages arrive as they were sent", () => {
   it("about how the match stands", () => {
     const standings = {
       isOver: true,
+      goal: 400,
       endsAt: 70_000,
       points: { [Team.allies]: 150, [Team.axis]: 149, [Team.comintern]: 0 },
       scores: [
@@ -292,7 +304,7 @@ describe("messages arrive as they were sent", () => {
     };
     const arrived = decodeServerMessage(encodeStandings(standings));
     expect(arrived).toEqual({ type: ServerMessageType.standings, ...standings });
-    const map = MapId.crossroads;
+    const map = MapId.trieste;
     expect(decodeServerMessage(encodeNextMap(map))).toEqual({ type: ServerMessageType.nextMap, map });
     expect(decodeServerMessage(encodeRestart(map, Hour.night))).toEqual({
       type: ServerMessageType.restart,
@@ -456,7 +468,8 @@ describe("snapshots", () => {
       {
         seat: Seat.gunner,
         tankId: 3,
-        machineGun: { rounds: 40, waitTicks: 3, reloadTicks: 0, isTriggerFree: false, spares: null },
+        weapon: Weapon.quadMaxim,
+        machineGun: { rounds: 40, waitTicks: 3, reloadTicks: 0, isTriggerFree: false, reserve: null },
       },
     ] as const;
     for (const ride of rides) {
@@ -490,7 +503,7 @@ describe("snapshots", () => {
   });
 
   it("carry an aircraft and a fixed gun exactly to whoever works them", () => {
-    const gun = { rounds: 12, waitTicks: 5, reloadTicks: 0, isTriggerFree: true, spares: null };
+    const gun = { rounds: 12, waitTicks: 5, reloadTicks: 0, isTriggerFree: true, reserve: null };
     const rides = [
       {
         seat: Seat.pilot,
@@ -499,7 +512,7 @@ describe("snapshots", () => {
       },
       { seat: Seat.gun, gunId: 3, kind: GunKind.machineGun, place: [81, 14, 126], yaw: Math.fround(-1.5), gun },
     ] as const;
-    const nest = { id: 3, kind: GunKind.machineGun, make: Team.axis, gunnerId: 9 };
+    const nest = { id: 3, kind: GunKind.machineGun, make: Team.axis, gunnerId: 9, health: 0 };
     const guns = [{ ...nest, place: [81, 14, 126] as const, yaw: -1.5 }];
     for (const ride of rides) {
       const actor = { soldier: self, ride };
@@ -527,7 +540,7 @@ describe("snapshots", () => {
     }));
     const tanks = Array.from({ length: 6 }, () => tankPose);
     const planes = Array.from({ length: 6 }, () => planePose);
-    const gun = { kind: GunKind.flak, make: Team.axis, place: self.body.feet, yaw: 0, gunnerId: 1 };
+    const gun = { kind: GunKind.flak, make: Team.axis, place: self.body.feet, yaw: 0, gunnerId: 1, health: 260 };
     const guns = Array.from({ length: 6 }, (_, id) => ({ ...gun, id }));
     const vehicles = { tanks, planes, guns };
     expect(encodeSnapshot({ tick: 1, lastCommand: 1, ...own, others, vehicles, crates }).length * 30).toBeLessThan(
@@ -565,7 +578,7 @@ describe("packets that are not of this protocol", () => {
 
   it("refuses every truncated packet", () => {
     for (const packet of [
-      encodeHello("Ege", Kit.rifleman),
+      encodeHello("Ege", PRESETS[Trade.rifleman]),
       encodePing(1),
       encodeOrder({ order: OrderType.settle, settings }),
       encodeCommands({ seenTick: 1, commands: [{ sequence: 1, input }] }),

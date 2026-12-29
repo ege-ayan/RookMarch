@@ -8,6 +8,7 @@ import { beside, plantAt, raisePoles } from "../kit/along.ts";
 import { buildBases, vehiclesOf } from "../kit/bases.ts";
 import { growBanks } from "../kit/bocage.ts";
 import { lineWithBags, pourBunker, roofTrench } from "../kit/fieldworks.ts";
+import { buildStrongholds } from "../kit/outskirts.ts";
 import { Front, plotOf } from "../kit/plot.ts";
 import { Prop } from "../kit/props.ts";
 import { reserve } from "../kit/reserve.ts";
@@ -29,7 +30,20 @@ import {
 import { digPits, gunsIn, Heading, type Nest, spawnsAt } from "../layout.ts";
 import { rolling } from "../terrain.ts";
 import { ground, layLand } from "./land.ts";
-import { BASES, FIELDS, HILL, HOTSPOTS, RIVER, ROADS, STREETS, TANK_POSTS, TRACKS, TRENCHES, ZONES } from "./plan.ts";
+import {
+  BASES,
+  FIELDS,
+  HILL,
+  HOTSPOTS,
+  OUTSKIRTS,
+  RIVER,
+  ROADS,
+  STREETS,
+  TANK_POSTS,
+  TRACKS,
+  TRENCHES,
+  ZONES,
+} from "./plan.ts";
 import { buildAbbey, buildBridges, buildChapel, buildFarms, buildStation, buildTown } from "./town.ts";
 
 const { east, north, south, west } = Heading;
@@ -106,6 +120,7 @@ export const MORTAIN: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   zones: ZONES,
+  ...OUTSKIRTS,
   tankPosts: TANK_POSTS,
   night: null,
 };
@@ -125,6 +140,7 @@ function build(world: VoxelWorld): void {
     hotspots: HOTSPOTS,
     tankPosts: TANK_POSTS,
     nests: NESTS,
+    outskirts: OUTSKIRTS,
   });
   buildTown(world, plan);
   buildAbbey(world, plan);
@@ -133,6 +149,7 @@ function build(world: VoxelWorld): void {
   buildFarms(world, plan);
   buildBridges(world, plan);
   buildBases(world, plan, BASES);
+  buildStrongholds(world, plan, OUTSKIRTS.strongholds);
   placeAll(world, plan, PLACED);
   fortify(world, plan);
   growBanks(world, plan, FIELDS);

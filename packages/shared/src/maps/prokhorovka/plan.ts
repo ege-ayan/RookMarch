@@ -1,7 +1,12 @@
+import { StrongholdKind } from "#/strongholds.ts";
+import { Team } from "#/team.ts";
+
 import type { FlatPlace } from "../game-map.ts";
 import type { Bases } from "../kit/bases.ts";
 import type { Rect } from "../kit/lines.ts";
+import { apartFrom, carsOf, type Outskirts } from "../kit/outskirts.ts";
 import type { Street } from "../kit/streets.ts";
+import { Heading } from "../layout.ts";
 
 /** Where everything lies, in metres: villages and ripe fields between a railway on its bank and a small river. */
 
@@ -182,3 +187,27 @@ export const TANK_POSTS: readonly FlatPlace[] = [
   [512, 226],
   [600, 224],
 ];
+
+export const OUTSKIRTS: Outskirts = {
+  strongholds: [
+    { kind: StrongholdKind.hospital, at: [430, 96] },
+    { kind: StrongholdKind.radioMast, at: [542, 80] },
+    { kind: StrongholdKind.armoury, at: [454, 536] },
+    { kind: StrongholdKind.armsDealer, at: [558, 560] },
+  ],
+  supplies: apartFrom(ZONES, HOTSPOTS),
+  cars: [
+    ...carsOf(Team.axis, Heading.east, [
+      [349, 326],
+      [336, 238],
+      [345, 424],
+      [416, 96],
+    ]),
+    ...carsOf(Team.comintern, Heading.west, [
+      [675, 322],
+      [687, 228],
+      [683, 416],
+      [544, 560],
+    ]),
+  ],
+};

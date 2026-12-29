@@ -1,7 +1,7 @@
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { spawnSites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { Spawns } from "../src/match/spawns.ts";
 
 /** Level ground, and a wall in front of each area where the Allies start: 160 m, 138 m and 182 m south. */
-const map = { ...CROSSROADS, ground: () => 28 };
+const map = { ...VILLAGE, ground: () => 28 };
 const world = new VoxelWorld(map.ground);
 world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, 28, WORLD_BLOCKS.z] }, Material.soil);
 world.fill({ from: [440, 28, 200], to: [442, 40, 440] }, Material.brick);

@@ -1,4 +1,4 @@
-import type { Kit } from "./combat/kits.ts";
+import type { Trade } from "./combat/loadouts.ts";
 import type { MapId } from "./maps/game-map.ts";
 import type { Hour } from "./maps/hour.ts";
 import type { Mode } from "./rules.ts";
@@ -15,6 +15,12 @@ export type Difficulty = (typeof Difficulty)[keyof typeof Difficulty];
 
 export const DIFFICULTIES: readonly Difficulty[] = Object.values(Difficulty);
 
+/** What the host of a room can choose from for the length of a match, and for the points that win it. */
+export const MATCH_MINUTES = [5, 10, 15, 20, 30, 45] as const;
+export const WINNING_POINTS = [50, 100, 150, 250, 400, 600] as const;
+/** What a match is like where nobody has decided about that. */
+export const USUAL_LENGTH = { matchMinutes: 15, pointsToWin: 150 } as const;
+
 /** What the host of a room decides about its matches. */
 export type RoomSettings = {
   mode: Mode;
@@ -24,18 +30,22 @@ export type RoomSettings = {
   hour: Hour | null;
   /** The hour of the night that people start in when they hold out against the dead, from 1 to 10. */
   nightHour: number;
+  /** How long a match takes at most. */
+  matchMinutes: number;
+  /** The first team with this many points wins. */
+  pointsToWin: number;
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire: boolean;
   /** Whether quick play may send anyone here during a match. */
   isOpen: boolean;
 };
 
-/** A bot that somebody has put on a side. Without a kit it takes what its team lacks. */
-export type BotPlan = { side: Side; kit: Kit | null; difficulty: Difficulty };
+/** A bot that somebody has put on a side. Without a trade it takes one that its team lacks. */
+export type BotPlan = { side: Side; trade: Trade | null; difficulty: Difficulty };
 
 /** Someone who has a place in a room: a person by their name, or a bot by how well it plays. */
 export type RoomMember = { id: number } & (
-  | { side: Side; kit: Kit; name: string; difficulty: null }
+  | { side: Side; trade: Trade; name: string; difficulty: null }
   | (BotPlan & { name: null })
 );
 

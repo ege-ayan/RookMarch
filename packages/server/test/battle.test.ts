@@ -1,18 +1,15 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { buttOf } from "@rookmarch/shared/combat/butts";
-import { BodyPart, DAMAGE_SHARE } from "@rookmarch/shared/combat/hit-boxes";
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { type Loadout, PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import { SMOKE } from "@rookmarch/shared/combat/smoke";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { Medal } from "@rookmarch/shared/honours";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
-import { gunSites, planeSites, tankSites, zoneSites } from "@rookmarch/shared/maps/stage";
+import { gunSites, planeSites, strongholdSites, supplySites, tankSites, zoneSites } from "@rookmarch/shared/maps/stage";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { type PlayerInput, Slot, standingAt } from "@rookmarch/shared/movement/player";
-import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
+import { CrateKind, type PlanePose, type TankPose } from "@rookmarch/shared/protocol/poses";
 import {
   type BurstNews,
   type CrushNews,
@@ -22,8 +19,12 @@ import {
   type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
-import { INTERMISSION_TICKS, MATCH_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
+import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { INTERMISSION_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
+import { BANDAGED_HEALTH, PLATES } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
@@ -41,10 +42,12 @@ import { Battle } from "../src/match/battle.ts";
 import type { Fighter } from "../src/match/fighter.ts";
 
 /** The vehicles of the village on nothing but level ground. */
-const map = { ...CROSSROADS, ground: () => 28 };
+const map = { ...VILLAGE, ground: () => 28, cars: [] };
 const world = new VoxelWorld(map.ground);
 world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, 28, WORLD_BLOCKS.z] }, Material.soil);
 const field = { map, world };
+
+const MATCH_TICKS = USUAL_LENGTH.matchMinutes * 60 * TICKS_PER_SECOND;
 
 type Site = { kind: number; make: Team; place: Position; yaw: number };
 
@@ -95,31 +98,38 @@ class Stage {
   readonly strikes: StrikeNews[] = [];
   readonly medals: Medal[] = [];
   restarts = 0;
-  readonly battle = new Battle(
-    { map, world: repaired() },
-    {
-      fired: () => undefined,
-      hit: (_, { part }) => this.hits.push(part),
-      hurt: () => undefined,
-      killed: (news) => this.kills.push(news),
-      wrecked: (news) => this.wrecks.push(news),
-      burst: (news) => this.bursts.push(news),
-      built: (blocks) => this.built.push(...blocks),
-      crushed: (news) => this.crushed.push(news),
-      struck: (_, news) => this.strikes.push(news),
-      honoured: (_, medals) => this.medals.push(...medals),
-      respawned: () => undefined,
-      restarted: () => {
-        this.restarts += 1;
-      },
-    },
-  );
+  readonly battle: Battle;
   #count = 0;
 
+  constructor(cars: typeof VILLAGE.cars = []) {
+    this.battle = new Battle(
+      { map: { ...map, cars }, world: repaired() },
+      {
+        fired: () => undefined,
+        hit: (_, { part }) => this.hits.push(part),
+        hurt: () => undefined,
+        killed: (news) => this.kills.push(news),
+        wrecked: (news) => this.wrecks.push(news),
+        burst: (news) => this.bursts.push(news),
+        built: (blocks) => this.built.push(...blocks),
+        crushed: (news) => this.crushed.push(news),
+        struck: (_, news) => this.strikes.push(news),
+        honoured: (_, medals) => this.medals.push(...medals),
+        respawned: () => undefined,
+        restarted: () => {
+          this.restarts += 1;
+        },
+      },
+    );
+  }
+
   /** The first joins the Allies, the second the Axis, and so on. */
-  join(feet?: Position, kit: Kit = Kit.antiTank): Fighter {
+  join(feet?: Position, trade: Trade = Trade.tankHunter, changes: Partial<Loadout> = {}): Fighter {
     const team = this.#count % 2 === 0 ? Team.allies : Team.axis;
-    const { fighter } = this.battle.enlist(this.#count, { team, kit });
+    const loadouts = PRESETS[trade];
+    const own = { ...loadouts, [team]: { ...loadouts[team], ...changes } };
+    const { fighter } = this.battle.enlist(this.#count, { team, loadouts: own });
+    fighter.respawnsByItself = true;
     this.#count += 1;
     if (feet !== undefined) {
       fighter.place(standingAt(feet));
@@ -160,6 +170,10 @@ class Stage {
 
 function blockUnder([x, , z]: Position): [x: number, z: number] {
   return [Math.floor(x * 2), Math.floor(z * 2)];
+}
+
+function metresApart(one: Position, other: Position): number {
+  return Math.hypot(one[0] - other[0], one[2] - other[2]);
 }
 
 const use = (tick: number) => ({ use: tick < 5 });
@@ -281,9 +295,9 @@ describe("tanks in a battle", () => {
     const hunter = stage.join(southOf(axisTank));
     const driver = stage.joinIn(IN_TANK);
     const look = { yaw: 0, pitch: -0.05, aim: true };
-    stage.play(120, [hunter, (tick) => ({ ...look, fire: tick % 20 === 0 })]);
+    stage.play(120, [hunter, (tick) => ({ ...look, slot: Slot.second, fire: tick % 20 === 0 })]);
     expect(stage.tank(axisTankId).health).toBe(PANZER_TRAITS.health);
-    stage.play(500, [hunter, (tick) => ({ ...look, slot: Slot.second, fire: tick % 20 === 0 })]);
+    stage.play(500, [hunter, (tick) => ({ ...look, slot: Slot.first, fire: tick % 20 === 0 })]);
     expect(stage.tank(axisTankId).health).toBe(0);
     const by = { killerId: hunter.id, weapon: Weapon.bazooka };
     expect(stage.wrecks).toEqual([{ ...by, vehicleId: axisTankId, vehicle: PANZER }]);
@@ -294,7 +308,7 @@ describe("tanks in a battle", () => {
     const stage = new Stage();
     const gunner = stage.joinIn(IN_TANK);
     stage.play(2, [gunner, () => ({ slot: Slot.second })]);
-    const enemy = stage.join([alliedTank[0] + 30, alliedTank[1], alliedTank[2]], Kit.rifleman);
+    const enemy = stage.join([alliedTank[0] + 30, alliedTank[1], alliedTank[2]], Trade.rifleman);
     const [from, to] = [stage.battle.poses[0]?.feet ?? alliedTank, enemy.soldier.body.feet];
     const yaw = Math.atan2(to[0] - from[0], to[2] - from[2]);
     const rise = from[1] + 1.4 - (to[1] + 1.62);
@@ -548,9 +562,9 @@ describe("grenades in a battle", () => {
   it("roll to an enemy, hurt them and break what is weak, but not the ground", () => {
     world.fill({ from: [230, 28, 250], to: [300, 29, 262] }, Material.wood);
     const stage = new Stage();
-    const thrower = stage.join([110, 14, 128], Kit.rifleman);
+    const thrower = stage.join([110, 14, 128], Trade.rifleman);
     const enemy = stage.join([128, 14.5, 128]);
-    stage.play(300, [thrower, (tick) => ({ grenade: tick < 3, pitch: -0.05 })]);
+    stage.play(300, [thrower, (tick) => ({ utility: tick < 3, pitch: -0.05 })]);
     const [burst] = stage.bursts;
     expect(burst).toMatchObject({ shooterId: thrower.id, weapon: Weapon.grenade });
     expect(stage.bursts).toHaveLength(1);
@@ -568,17 +582,17 @@ function withWreck(): Stage {
   const hunter = stage.join(southOf(axisTank));
   stage.joinIn(IN_TANK);
   stage.play(10);
-  const look = { yaw: 0, pitch: -0.05, aim: true, slot: Slot.second };
+  const look = { yaw: 0, pitch: -0.05, aim: true };
   stage.play(500, [hunter, (tick) => ({ ...look, fire: tick % 20 === 0 })]);
   expect(stage.wrecks).toHaveLength(1);
   return stage;
 }
 
-describe("the kits in a battle", () => {
+describe("utilities in a battle", () => {
   it("hide from marksmen in smoke, which clears", () => {
     const stage = new Stage();
-    const trooper = stage.join([110, 14, 128], Kit.shockTrooper);
-    stage.play(300, [trooper, (tick) => ({ grenade: tick < 3, pitch: -0.05 })]);
+    const trooper = stage.join([110, 14, 128], Trade.assault);
+    stage.play(300, [trooper, (tick) => ({ utility: tick < 3, pitch: -0.05 })]);
     const [burst] = stage.bursts;
     expect(burst).toMatchObject({ weapon: Weapon.smokeGrenade });
     const [x] = burst?.place ?? [0];
@@ -595,14 +609,14 @@ describe("the kits in a battle", () => {
 
   it("give their friends, but not their enemies, new ammunition", () => {
     const stage = new Stage();
-    const gunner = stage.join([110, 14, 128], Kit.support);
-    const enemy = stage.join([20, 14, 20], Kit.rifleman);
-    const friend = stage.join([20, 14, 40], Kit.rifleman);
-    const spend = (tick: number) => ({ grenade: tick % 80 < 3 });
-    stage.play(300, [enemy, spend], [friend, spend], [gunner, (tick) => ({ grenade: tick < 3, pitch: -0.9 })]);
+    const gunner = stage.join([110, 14, 128], Trade.gunner);
+    const enemy = stage.join([20, 14, 20], Trade.rifleman);
+    const friend = stage.join([20, 14, 40], Trade.rifleman);
+    const spend = (tick: number) => ({ utility: tick % 80 < 3 });
+    stage.play(300, [enemy, spend], [friend, spend], [gunner, (tick) => ({ utility: tick < 3, pitch: -0.9 })]);
     expect([enemy, friend].map(({ soldier }) => soldier.arms.thrownLeft)).toEqual([0, 0]);
     const [crate] = stage.battle.crates;
-    expect(crate).toMatchObject({ team: Team.allies });
+    expect(crate).toMatchObject({ kind: CrateKind.ammunition, team: Team.allies });
     const [x, y, z] = crate?.place ?? [0, 0, 0];
     expect(y).toBe(14);
     for (const fighter of [enemy, friend]) {
@@ -614,26 +628,98 @@ describe("the kits in a battle", () => {
     expect(stage.battle.crates).toEqual([]);
   });
 
-  it("put up two walls of sandbags in one life, but not on top of somebody", () => {
+  it("put up three walls of sandbags in one life, but not on top of somebody", () => {
     const stage = new Stage();
-    const builder = stage.join([110, 14, 128], Kit.support);
+    const builder = stage.join([110, 14, 128], Trade.shotgunner);
     const enemy = stage.join([111.5, 14, 128]);
-    const press = (tick: number) => ({ build: tick % 10 < 3 });
-    stage.play(20, [builder, press]);
+    const press = (tick: number) => ({ utility: tick % 50 < 3 });
+    stage.play(50, [builder, press]);
     expect(stage.built).toEqual([]);
+    expect(builder.soldier.arms.thrownLeft).toBe(3);
     enemy.place(standingAt([20, 14, 20]));
-    stage.play(10, [builder, press]);
+    stage.play(50, [builder, press]);
     expect(stage.built).toHaveLength(6);
-    stage.play(40, [builder, (tick) => ({ ...press(tick), yaw: -EAST })]);
-    expect(stage.built).toHaveLength(12);
+    stage.play(50, [builder, (tick) => ({ ...press(tick), yaw: -EAST })]);
+    stage.play(100, [builder, (tick) => ({ ...press(tick), yaw: 0 })]);
+    expect(stage.built).toHaveLength(18);
+    expect(builder.soldier.arms.thrownLeft).toBe(0);
     expect(world.materialAt(223, 28, 256)).toBe(Material.sandbag);
     stage.battle.restart();
     expect(world.materialAt(223, 28, 256)).toBe(Material.air);
   });
 
+  it("make friends feel better, out of a box of medicine", () => {
+    const stage = new Stage();
+    const medic = stage.join([110, 14, 128], Trade.rifleman, { utility: Weapon.medicineBox });
+    const enemy = stage.join([20, 14, 20]);
+    const friend = stage.join([20, 14, 40]);
+    stage.play(200, [medic, (tick) => ({ utility: tick < 3, pitch: -0.9 })]);
+    const [crate] = stage.battle.crates;
+    expect(crate).toMatchObject({ kind: CrateKind.medicine });
+    const [x, y, z] = crate?.place ?? [0, 0, 0];
+    for (const fighter of [enemy, friend]) {
+      fighter.place(standingAt([x + 1, y, z]));
+      fighter.suffer(60);
+    }
+    stage.play(120);
+    expect(friend.health).toBeGreaterThan(70);
+    expect(enemy.health).toBe(40);
+  });
+
+  it("call bombs down on wherever red smoke rises", () => {
+    const stage = new Stage();
+    const caller = stage.join([110, 14, 128], Trade.rifleman, { utility: Weapon.signalSmoke });
+    stage.play(300, [caller, (tick) => ({ utility: tick < 3, pitch: 0.4 })]);
+    const [signal] = stage.bursts;
+    expect(signal).toMatchObject({ weapon: Weapon.signalSmoke });
+    const [x, y, z] = signal?.place ?? [0, 0, 0];
+    const enemy = stage.join([x, y, z + 2]);
+    stage.play(60 * 9);
+    const bombs = stage.bursts.slice(1);
+    expect(bombs.length).toBeGreaterThan(3);
+    expect(bombs.every(({ weapon, shooterId }) => weapon === Weapon.airStrike && shooterId === caller.id)).toBe(true);
+    expect(stage.kills).toMatchObject([{ killerId: caller.id, victimId: enemy.id, weapon: Weapon.airStrike }]);
+  });
+
+  it("wait in the ground for enemies, but let friends pass", () => {
+    const stage = new Stage();
+    stage.join([20, 14, 20]);
+    const sapper = stage.join([110, 14, 128], Trade.shotgunner);
+    const [enemy, friend] = [stage.join([20, 14, 40]), stage.join([20, 14, 60])];
+    stage.play(300, [sapper, (tick) => ({ utility: tick < 3, pitch: -0.9 })]);
+    const [mine] = stage.battle.crates;
+    expect(mine).toMatchObject({ kind: CrateKind.mine, team: Team.axis });
+    const [x, y, z] = mine?.place ?? [0, 0, 0];
+    sapper.place(standingAt([20, 14, 80]));
+    friend.place(standingAt([x + 0.5, y, z]));
+    stage.play(60);
+    expect(stage.battle.crates).toHaveLength(1);
+    friend.place(standingAt([20, 14, 60]));
+    enemy.place(standingAt([x + 2.5, y, z]));
+    stage.play(90, [enemy, () => ({ yaw: -EAST, forward: 1 })]);
+    expect(stage.kills).toMatchObject([{ killerId: sapper.id, victimId: enemy.id, weapon: Weapon.mineBurst }]);
+    expect(stage.battle.crates).toEqual([]);
+  });
+
+  it("burn whoever stays where a molotov has burst", () => {
+    const stage = new Stage();
+    const thrower = stage.join([110, 14, 128], Trade.rifleman, { utility: Weapon.molotov });
+    stage.play(200, [thrower, (tick) => ({ utility: tick < 3, pitch: 0.1 })]);
+    const [burst] = stage.bursts;
+    expect(burst).toMatchObject({ weapon: Weapon.molotov });
+    const [x, , z] = burst?.place ?? [0, 0, 0];
+    const enemy = stage.join([x + 1, 14, z]);
+    stage.play(60);
+    expect(enemy.health).toBeLessThan(90);
+    enemy.place(standingAt([20, 14, 20]));
+    const { health } = enemy;
+    stage.play(60 * 4);
+    expect(enemy.health).toBeGreaterThanOrEqual(health);
+  });
+
   it("mark whom a sniper has in their scope", () => {
     const stage = new Stage();
-    const sniper = stage.join([60, 14, 128], Kit.sniper);
+    const sniper = stage.join([60, 14, 128], Trade.marksman);
     const enemy = stage.join([160, 14, 128]);
     const isMarked = ({ id }: Fighter) => stage.battle.poses.find((pose) => pose.id === id)?.isMarked;
     stage.play(30, [sniper, () => ({ pitch: -0.005 })]);
@@ -647,11 +733,11 @@ describe("the kits in a battle", () => {
 
   it("kill silently from near by, and with one shell of shot", () => {
     const stage = new Stage();
-    const shotgunner = stage.join([110, 14, 128], Kit.shotgunner);
+    const shotgunner = stage.join([110, 14, 128], Trade.shotgunner);
     const enemy = stage.join([111.3, 14, 128]);
-    stage.play(60, [shotgunner, (tick) => ({ slot: Slot.second, fire: tick === 50 })]);
+    stage.play(60, [shotgunner, (tick) => ({ slot: Slot.blade, fire: tick === 50 })]);
     expect(stage.kills).toEqual([
-      { killerId: shotgunner.id, victimId: enemy.id, means: KillMeans.blade, weapon: Weapon.knife },
+      { killerId: shotgunner.id, victimId: enemy.id, means: KillMeans.blade, weapon: Weapon.axe },
     ]);
     stage.play(60 * 6);
     enemy.place(standingAt([114, 14, 128]));
@@ -662,20 +748,151 @@ describe("the kits in a battle", () => {
   });
 });
 
-describe("a blow with the butt", () => {
-  const strike = (tick: number) => ({ pitch: -0.3, melee: tick === 1 });
-
-  it("hurts as much as the weapon is heavy, and names it", () => {
+describe("a stab with the key for it", () => {
+  it("does what the blade does, and names it", () => {
     const stage = new Stage();
-    const rifleman = stage.join([110, 14, 128], Kit.rifleman);
+    const rifleman = stage.join([110, 14, 128], Trade.rifleman);
     const enemy = stage.join([111.3, 14, 128]);
-    const garand = buttOf(Weapon.garand)?.damage ?? 0;
-    stage.play(50, [rifleman, strike]);
-    expect(enemy.health).toBe(100 - Math.ceil(garand * DAMAGE_SHARE[BodyPart.chest]));
-    stage.play(100, [rifleman, (tick) => strike(tick % 50)]);
+    stage.play(50, [rifleman, (tick) => ({ pitch: -0.3, melee: tick === 1 })]);
     expect(stage.kills).toEqual([
-      { killerId: rifleman.id, victimId: enemy.id, means: KillMeans.struck, weapon: Weapon.garand },
+      { killerId: rifleman.id, victimId: enemy.id, means: KillMeans.blade, weapon: Weapon.spade },
     ]);
+  });
+});
+
+describe("a repair kit", () => {
+  const work = () => ({ utility: true });
+
+  it("mends a tank, which nothing else does", () => {
+    const { stage, driver } = withDriver();
+    stage.play(10, [driver, use]);
+    const hunter = stage.join(southOf(alliedTank), Trade.rifleman, { primary: Weapon.panzerschreck });
+    stage.play(60, [hunter, (tick) => ({ yaw: 0, pitch: -0.05, aim: true, fire: tick === 30 })]);
+    const hurt = stage.tank(0).health;
+    expect(hurt).toBeLessThan(SHERMAN_HEALTH);
+    stage.play(60 * 10);
+    expect(stage.tank(0).health).toBe(hurt);
+    const mechanic = stage.join(beside(alliedTank), Trade.rifleman);
+    stage.play(100, [mechanic, work]);
+    expect(stage.tank(0).health).toBe(hurt);
+    const engineer = stage.join([20, 14, 20]);
+    expect(engineer.team).toBe(Team.axis);
+    const friend = stage.join(beside(alliedTank));
+    stage.play(200, [friend, work]);
+    expect(stage.tank(0).health).toBeGreaterThan(hurt + SHERMAN_HEALTH * 0.35);
+  });
+
+  it("brings a gun back that has been shot to pieces", () => {
+    const stage = new Stage();
+    const nest = siteOf(gunSites(field), { kind: GunKind.machineGun, team: Team.axis });
+    const [x, y, z] = nest.place;
+    const hunter = stage.join([x - 20, y, z]);
+    const gunner = stage.join([x + 1.2, y, z]);
+    stage.play(10, [gunner, use]);
+    const health = () => stage.battle.vehicles.guns.find(({ id }) => id === nest.id)?.health ?? 0;
+    expect(health()).toBe(GUN_TRAITS[GunKind.machineGun].health);
+    const shoot = (tick: number): Partial<PlayerInput> => ({ pitch: -0.06, aim: true, fire: tick === 30 });
+    stage.play(60, [hunter, shoot]);
+    expect(health()).toBe(0);
+    expect(gunner.berth).toBeNull();
+    stage.play(60 * 6);
+    gunner.place(standingAt([x + 1.2, y, z]));
+    stage.play(10, [gunner, use]);
+    expect(gunner.berth).toBeNull();
+    stage.play(120, [gunner, work]);
+    expect(health()).toBeGreaterThan(0);
+    stage.play(60, [gunner, () => ({})]);
+    stage.play(10, [gunner, use]);
+    expect(gunner.berth).toEqual({ gunId: nest.id, seat: Seat.gun });
+  });
+});
+
+describe("light vehicles", () => {
+  it("wait for whoever comes by, and are back where they were some time after they were left or lost", () => {
+    const stage = new Stage(VILLAGE.cars);
+    const [jeep] = stage.battle.vehicles.tanks;
+    expect(stage.battle.vehicles.tanks.map(({ kind }) => kind)).toEqual([TankKind.car, TankKind.car]);
+    expect(stage.battle.stocksOf(Team.allies).some(({ model }) => model.kind === TankKind.car)).toBe(false);
+    const place = jeep?.place ?? [0, 0, 0];
+    const driver = stage.join(beside(place));
+    stage.play(10, [driver, use]);
+    expect(driver.berth).toEqual({ tankId: jeep?.id, seat: Seat.driver });
+    stage.play(120, [driver, () => ({ forward: 1 })]);
+    const id = jeep?.id ?? -1;
+    expect(metresApart(stage.tank(id).place, place)).toBeGreaterThan(12);
+    stage.play(10, [driver, use]);
+    stage.play(60 * 130);
+    expect(metresApart(stage.tank(id).place, place)).toBeLessThan(0.5);
+  });
+
+  it("are no shelter: whoever drives one can be shot", () => {
+    const stage = new Stage(VILLAGE.cars);
+    const [jeep] = stage.battle.vehicles.tanks;
+    const [x, y, z] = jeep?.place ?? [0, 0, 0];
+    const driver = stage.join([x, y, z + 2.2]);
+    stage.play(10, [driver, use]);
+    const { feet = [0, 0, 0] } = stage.battle.poses.find(({ id }) => id === driver.id) ?? {};
+    const enemy = stage.join([feet[0], y, feet[2] - 12], Trade.marksman);
+    const pitch = Math.atan2(feet[1] + 1.2 - (y + 1.62), 12);
+    stage.play(60, [enemy, (tick) => ({ yaw: Math.PI, pitch, aim: true, fire: tick === 40 })]);
+    expect(stage.hits).toEqual([HitPart.body]);
+    expect(driver.health).toBeLessThan(40);
+  });
+});
+
+describe("strongholds", () => {
+  const [hospital = [0, 0, 0], armoury = [0, 0, 0]] = strongholdSites(field);
+
+  it("help a whole team for as long as it holds them, and go over to whoever takes them", () => {
+    const stage = new Stage();
+    const taker = stage.join(hospital);
+    const enemy = stage.join([20, 14, 20]);
+    const friend = stage.join([20, 14, 40]);
+    stage.play(400);
+    expect(stage.battle.strongholds.map(holderOf)).toEqual([Team.allies, null]);
+    expect([taker, friend, enemy].map(({ health }) => health)).toEqual([
+      FULL_HEALTH + BANDAGED_HEALTH,
+      FULL_HEALTH + BANDAGED_HEALTH,
+      FULL_HEALTH,
+    ]);
+    taker.place(standingAt([20, 14, 60]));
+    enemy.place(standingAt(hospital));
+    stage.play(800);
+    expect(stage.battle.strongholds.map(holderOf)).toEqual([Team.axis, null]);
+    expect([taker, friend, enemy].map(({ health }) => health)).toEqual([
+      FULL_HEALTH,
+      FULL_HEALTH,
+      FULL_HEALTH + BANDAGED_HEALTH,
+    ]);
+  });
+
+  it("put plates on everybody, which stop bullets first but no fall", () => {
+    const stage = new Stage();
+    const taker = stage.join(armoury);
+    stage.play(400);
+    expect(taker.plates).toBe(PLATES);
+    taker.suffer(30);
+    expect(taker).toMatchObject({ plates: PLATES - 30, health: FULL_HEALTH });
+    taker.suffer(30, false);
+    expect(taker).toMatchObject({ plates: PLATES - 30, health: FULL_HEALTH - 30 });
+    taker.suffer(60);
+    expect(taker).toMatchObject({ plates: 0, health: FULL_HEALTH - 30 - 40 });
+  });
+});
+
+describe("the ammunition of a map", () => {
+  it("is there for both sides", () => {
+    const stage = new Stage();
+    const [depot = [0, 0, 0]] = supplySites(field);
+    const all = [stage.join([20, 14, 20], Trade.rifleman), stage.join([20, 14, 40], Trade.rifleman)];
+    const spend = (tick: number) => ({ utility: tick % 80 < 3 });
+    stage.play(300, ...all.map((fighter) => [fighter, spend] as const));
+    expect(all.map(({ soldier }) => soldier.arms.thrownLeft)).toEqual([0, 0]);
+    for (const fighter of all) {
+      fighter.place(standingAt(depot));
+    }
+    stage.play(5);
+    expect(all.map(({ soldier }) => soldier.arms.thrownLeft)).toEqual([2, 2]);
   });
 });
 
@@ -726,6 +943,9 @@ describe("coming in a vehicle", () => {
   it("is what people are asked for first, whom nobody sees before", () => {
     const stage = new Stage();
     const [quick, slow] = [stage.join(), stage.join()];
+    for (const fighter of [quick, slow]) {
+      fighter.respawnsByItself = false;
+    }
     stage.battle.askFirst(quick);
     stage.battle.askFirst(slow);
     expect(stage.battle.poses).toEqual([]);
@@ -736,7 +956,10 @@ describe("coming in a vehicle", () => {
     stage.play(1);
     expect(quick).toMatchObject({ isAlive: true, berth: { seat: Seat.driver } });
     expect(slow.isAlive).toBe(false);
-    stage.play(60 * 12);
+    stage.play(60 * 20);
+    expect(slow).toMatchObject({ isAlive: false, isChoosing: true });
+    slow.ask();
+    stage.play(1);
     expect(slow).toMatchObject({ isAlive: true, berth: null });
     expect(stage.battle.standings.scores.every(({ deaths }) => deaths === 0)).toBe(true);
     stage.battle.restart();
@@ -752,7 +975,7 @@ describe("coming back only when asked to", () => {
     fighter.suffer(FULL_HEALTH);
     stage.play(60 * 20);
     expect(fighter).toMatchObject({ isAlive: false, respawnTicks: 0 });
-    fighter.choose(Kit.support);
+    fighter.choose(PRESETS[Trade.gunner]);
     fighter.ask();
     stage.play(1);
     expect(fighter.isAlive).toBe(true);
@@ -761,17 +984,6 @@ describe("coming back only when asked to", () => {
     fighter.ask();
     stage.play(60 * 5 - 1);
     expect(fighter.isAlive).toBe(false);
-    stage.play(1);
-    expect(fighter.isAlive).toBe(true);
-  });
-
-  it("ends when the player wants to come back by themselves again", () => {
-    const stage = new Stage();
-    const fighter = stage.join();
-    fighter.respawnsByItself = false;
-    fighter.suffer(FULL_HEALTH);
-    stage.play(60 * 6);
-    fighter.respawnsByItself = true;
     stage.play(1);
     expect(fighter.isAlive).toBe(true);
   });
@@ -801,7 +1013,7 @@ describe("the score of a battle", () => {
   // A whole match passes in it.
   it("harms nobody between two matches", { timeout: 20_000 }, () => {
     const stage = new Stage();
-    const shooter = stage.join([20, 14, 20], Kit.rifleman);
+    const shooter = stage.join([20, 14, 20], Trade.rifleman);
     const victim = stage.join([30, 14, 20]);
     const shoot = (tick: number) => ({ pitch: -0.03, aim: true, fire: tick % 60 === 30 });
     stage.play(MATCH_TICKS - 1);
@@ -878,13 +1090,13 @@ describe("a battle for zones", () => {
 });
 
 describe("a soldier in a battle", () => {
-  it("changes their kit at once at their base, and elsewhere when they come back", () => {
+  it("changes their loadout at once at their base, and elsewhere when they come back", () => {
     const stage = new Stage();
     const fighter = stage.join();
-    fighter.choose(Kit.shockTrooper);
+    fighter.choose(PRESETS[Trade.assault]);
     expect(fighter.pose.weapon).toBe(Weapon.thompson);
     fighter.place(standingAt([20, 14, 20]));
-    fighter.choose(Kit.support);
+    fighter.choose(PRESETS[Trade.gunner]);
     expect(fighter.pose.weapon).toBe(Weapon.thompson);
     fighter.suffer(100);
     stage.play(60 * 6);
@@ -895,10 +1107,10 @@ describe("a soldier in a battle", () => {
   it("is hurt by a fall and killed by a deep one, for which nobody gets a point", () => {
     const stage = new Stage();
     const lucky = stage.join([100, 20, 100]);
-    const unlucky = stage.join([110, 24, 100]);
+    const unlucky = stage.join([110, 27, 100]);
     stage.play(120, [lucky, () => ({})], [unlucky, () => ({})]);
-    expect(lucky.health).toBeGreaterThan(40);
-    expect(lucky.health).toBeLessThan(60);
+    expect(lucky.health).toBeGreaterThan(55);
+    expect(lucky.health).toBeLessThan(80);
     expect(stage.kills).toEqual([{ killerId: unlucky.id, victimId: unlucky.id, means: KillMeans.fall, weapon: null }]);
     expect(stage.battle.standings.points).toEqual({ [Team.allies]: 0, [Team.axis]: 0, [Team.comintern]: 0 });
   });
@@ -917,7 +1129,7 @@ describe("a soldier in a battle", () => {
     for (const hasFriendlyFire of [false, true]) {
       const stage = new Stage();
       stage.battle.hasFriendlyFire = hasFriendlyFire;
-      const shooter = stage.join([60, 14, 60], Kit.sniper);
+      const shooter = stage.join([60, 14, 60], Trade.marksman);
       stage.join([60, 14, 200]);
       const friend = stage.join([70, 14, 60]);
       stage.play(20, [shooter, () => ({ aim: true, pitch: -0.03 })], [friend, () => ({})]);

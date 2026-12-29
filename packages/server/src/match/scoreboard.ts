@@ -1,15 +1,12 @@
 import type { Title } from "@rookmarch/shared/honours";
-import {
-  INTERMISSION_TICKS,
-  leaderOf,
-  MATCH_TICKS,
-  POINTS_TO_WIN,
-  type Score,
-  type Standings,
-} from "@rookmarch/shared/standings";
+import { type RoomSettings, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { INTERMISSION_TICKS, leaderOf, type Score, type Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 
 import type { Fighter } from "./fighter.ts";
+
+export type MatchLength = Pick<RoomSettings, "matchMinutes" | "pointsToWin">;
 
 type Side = Pick<Fighter, "id" | "team">;
 
@@ -18,7 +15,9 @@ const POINTLESS: Readonly<Record<Team, number>> = { [Team.allies]: 0, [Team.axis
 /** Keeps the score and the time of one match after the other. */
 export class Scoreboard {
   #isOver = false;
-  #endsAt = MATCH_TICKS;
+  #ticks = ticksIn(USUAL_LENGTH.matchMinutes);
+  #goal: number = USUAL_LENGTH.pointsToWin;
+  #endsAt = this.#ticks;
   #points = { ...POINTLESS };
   /** Goes on until `finish` ends it, whatever the time and the points. */
   isEndless = false;
@@ -33,9 +32,18 @@ export class Scoreboard {
       isOver: this.#isOver,
       endsAt: this.isEndless && !this.#isOver ? 0 : this.#endsAt,
       points: this.#points,
+      goal: this.#goal,
       scores: Array.from(this.#scores.values()),
     };
     return this.#standings;
+  }
+
+  /** Has to be said before a match begins. */
+  limit({ matchMinutes, pointsToWin }: MatchLength): void {
+    this.#ticks = ticksIn(matchMinutes);
+    this.#endsAt = this.#ticks;
+    this.#goal = pointsToWin;
+    this.#standings = null;
   }
 
   add(playerId: number): void {
@@ -68,6 +76,11 @@ export class Scoreboard {
     if (!this.isByGrants) {
       this.grant(team, points);
     }
+    this.credit(id, points);
+  }
+
+  /** For a deed that only counts for whoever has done it. */
+  credit(id: number, points: number): void {
     this.#change(id, (score) => ({ points: score.points + points }));
   }
 
@@ -86,7 +99,7 @@ export class Scoreboard {
 
   /** Ends the match when it is decided. True when the result has been shown for long enough. */
   advance(tick: number): boolean {
-    const isDecided = Math.max(...Object.values(this.#points)) >= POINTS_TO_WIN && leaderOf(this.standings) !== null;
+    const isDecided = Math.max(...Object.values(this.#points)) >= this.#goal && leaderOf(this.standings) !== null;
     if (!(this.#isOver || this.isEndless) && (isDecided || tick >= this.#endsAt)) {
       this.finish(tick);
       return false;
@@ -102,7 +115,7 @@ export class Scoreboard {
 
   restart(tick: number): void {
     this.#isOver = false;
-    this.#endsAt = tick + MATCH_TICKS;
+    this.#endsAt = tick + this.#ticks;
     this.#points = { ...POINTLESS };
     for (const playerId of this.#scores.keys()) {
       this.add(playerId);
@@ -116,4 +129,8 @@ export class Scoreboard {
       this.#standings = null;
     }
   }
+}
+
+function ticksIn(minutes: number): number {
+  return minutes * 60 * TICKS_PER_SECOND;
 }

@@ -4,6 +4,7 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { type Body, isFree, moved, type Position, sweep } from "./collision.ts";
 import { deckUnder, type Hull, isInHull, motionAt } from "./hulls.ts";
 import { type Ladder, ladderAt, topOf } from "./ladders.ts";
+import { leanAfter } from "./leaning.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerInput, type PlayerState, STANDING } from "./player.ts";
 import { paceAt } from "./wading.ts";
 
@@ -41,13 +42,23 @@ const DECK_REACH = 0.1;
 /** How far ahead someone who jumps looks for something to vault, and what is too high for a mere jump. */
 const VAULT = { ahead: 0.45, over: 1.05, upTo: 1.76 } as const;
 
+/**
+ * Whoever runs and jumps against something pulls themselves up on it, up to `upTo` metres. Then they go
+ * on for `overTicks`, which is enough to come down behind a wall. Metres per second.
+ */
+const CLIMB = { ahead: 0.55, over: 1.05, upTo: 2.6, up: 4.4, across: 4.2, mostTicks: 60, overTicks: 13 } as const;
+/** Whoever has just jumped still gets hold of an edge that high above their feet, unless they already fall this fast. */
+const GRASP = { upTo: 1.6, mostFall: 5 } as const;
+/** Something is in the way of a climber who is this near to it. */
+const CLIMB_REACH = 0.12;
+
 /** Climbers keep this share of their speed along the wall. */
 const SHARE_ALONG_WALL = 0.4;
 /** Whoever moves towards a wall or away from it faster than this climbs up or down, in metres per second. */
 const CLIMBING_SPEED = 0.5;
 
 /** Nobody climbs with a parachute. */
-const ON_LADDER = { isParachuting: false, hasParachute: false } as const;
+const ON_LADDER = { isParachuting: false, hasParachute: false, climbTicks: 0 } as const;
 
 type Horizontal = readonly [x: number, z: number];
 
@@ -63,34 +74,83 @@ export function stepPlayer(
   hulls: readonly Hull[] = [],
   pace = 1,
 ): PlayerState {
+  const next = stepBody(world, state, input, hulls, pace);
+  return { ...next, lean: leanAfter(world, state.lean, next, input) };
+}
+
+function stepBody(
+  world: VoxelWorld,
+  state: PlayerState,
+  input: PlayerInput,
+  hulls: readonly Hull[],
+  pace: number,
+): PlayerState {
   const isCrouched = input.crouch || !hasRoomToStand(world, state);
   const body: Body = {
     feet: state.feet,
     halfWidth: PLAYER_HALF_WIDTH,
     height: (isCrouched ? CROUCHED : STANDING).height,
   };
+  if (state.climbTicks > 0) {
+    return pulledUp(world, body, { ...state, isCrouched }, input, hulls);
+  }
   const wish = wantedVelocity(input, isCrouched, state.isGrounded ? pace * paceAt(world, state.feet) : pace);
   const ladder = input.jump || state.isParachuting || state.hasParachute ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
-    return climbed(world, body, ladder, wish, isCrouched);
+    return climbed(world, body, ladder, wish, { ...state, isCrouched });
   }
   const next = { ...state, isCrouched };
-  if (!state.isGrounded) {
-    const isParachuting = state.isParachuting || opensParachute(world, state, input);
-    const hasParachute = state.hasParachute && !isParachuting;
-    const rise = riseAfter(state.velocity[1], isParachuting);
-    return inTheAir(world, body, { ...next, isParachuting, hasParachute }, { wish, rise, hulls });
+  return state.isGrounded
+    ? fromTheGround(world, body, next, input, { wish, hulls })
+    : flying(world, body, next, input, { wish, hulls });
+}
+
+function flying(
+  world: VoxelWorld,
+  body: Body,
+  state: PlayerState,
+  input: PlayerInput,
+  { wish, hulls }: Omit<Flight, "rise">,
+): PlayerState {
+  if (wantsToClimb(input) && canGrasp(state) && isAtClimb(world, body, { wish, hulls, upTo: GRASP.upTo })) {
+    return pulledUp(world, body, { ...state, climbTicks: CLIMB.mostTicks }, input, hulls);
   }
+  const isParachuting = state.isParachuting || opensParachute(world, state, input);
+  const hasParachute = state.hasParachute && !isParachuting;
+  const rise = riseAfter(state.velocity[1], isParachuting);
+  return inTheAir(world, body, { ...state, isParachuting, hasParachute }, { wish, rise, hulls });
+}
+
+function wantsToClimb({ jump, sprint }: PlayerInput): boolean {
+  return jump && sprint;
+}
+
+/** Nobody saves themselves from a deep fall by an edge. */
+function canGrasp({ velocity, isParachuting, hasParachute }: PlayerState): boolean {
+  return !(isParachuting || hasParachute) && velocity[1] > -GRASP.mostFall;
+}
+
+/** Walks on, jumps or begins to climb. */
+function fromTheGround(
+  world: VoxelWorld,
+  body: Body,
+  state: PlayerState,
+  input: PlayerInput,
+  { wish, hulls }: Omit<Flight, "rise">,
+): PlayerState {
   const ride = rideOn(hulls, state.feet);
   const carried = slide(world, body, ride).body;
+  if (wantsToClimb(input) && isAtClimb(world, carried, { wish, hulls, upTo: CLIMB.upTo })) {
+    return pulledUp(world, carried, { ...state, climbTicks: CLIMB.mostTicks }, input, hulls);
+  }
   if (input.jump) {
     // Whoever jumps off a moving vehicle keeps its speed.
     const [x, y, z] = state.velocity;
     const velocity: Position = [x + ride[0], y, z + ride[1]];
     const rise = isAtVault(world, carried, wish, hulls) ? VAULT_SPEED : JUMP_SPEED;
-    return inTheAir(world, carried, { ...next, velocity }, { wish, rise, hulls });
+    return inTheAir(world, carried, { ...state, velocity }, { wish, rise, hulls });
   }
-  return onTheGround(world, carried, next, wish, hulls);
+  return onTheGround(world, carried, state, wish, hulls);
 }
 
 /** Whoever has bailed out may open their parachute early, but never too late. */
@@ -118,7 +178,8 @@ function onTheGround(
   hulls: readonly Hull[],
 ): PlayerState {
   const walk = walkAlong(world, body, accelerate(state, wish));
-  const stance = { isGrounded: true, isCrouched: state.isCrouched, isParachuting: false, hasParachute: false };
+  const { isCrouched, lean } = state;
+  const stance = { ...ON_LADDER, isGrounded: true, isCrouched, lean };
   const settled = fallen(world, walk.body, -STEP_DOWN, hulls, STEP_METRES);
   if (settled.isStopped) {
     return stateOf(settled.body, walk.velocity, 0, stance);
@@ -136,7 +197,8 @@ function inTheAir(world: VoxelWorld, body: Body, state: PlayerState, { wish, ris
   const isGrounded = isStopped && rise <= 0;
   const isParachuting = state.isParachuting && !isGrounded;
   const hasParachute = state.hasParachute && !isGrounded;
-  const stance = { isGrounded, isCrouched: state.isCrouched, isParachuting, hasParachute };
+  const { isCrouched, lean } = state;
+  const stance = { isGrounded, isCrouched, isParachuting, hasParachute, lean, climbTicks: 0 };
   return stateOf(landed, walk.velocity, isStopped ? 0 : rise, stance);
 }
 
@@ -164,21 +226,71 @@ function rideOn(hulls: readonly Hull[], feet: Position): Horizontal {
 }
 
 /** Whether something ahead is too high to jump onto, but low enough to be vaulted. */
-function isAtVault(world: VoxelWorld, body: Body, [x, z]: Horizontal, hulls: readonly Hull[]): boolean {
-  const speed = Math.hypot(x, z);
-  if (speed === 0) {
+function isAtVault(world: VoxelWorld, body: Body, wish: Horizontal, hulls: readonly Hull[]): boolean {
+  const ahead = bodyAhead(body, wish, VAULT.ahead);
+  return ahead !== null && !hasRoomAt(world, ahead, VAULT.over, hulls) && hasRoomAt(world, ahead, VAULT.upTo, hulls);
+}
+
+/** Whether something ahead can be climbed, with room above it and above whoever climbs. */
+function isAtClimb(
+  world: VoxelWorld,
+  body: Body,
+  { wish, hulls, upTo }: Omit<Flight, "rise"> & { upTo: number },
+): boolean {
+  const ahead = bodyAhead(body, wish, CLIMB.ahead);
+  if (ahead === null || hasRoomAt(world, ahead, CLIMB.over, hulls)) {
     return false;
   }
-  const ahead = moved(moved(body, 0, (x / speed) * VAULT.ahead), 2, (z / speed) * VAULT.ahead);
-  const isFreeAt = (metres: number): boolean => {
-    const raised = moved(ahead, 1, metres);
-    return isFree(world, raised) && !isInHull(hulls, raised);
-  };
-  return !isFreeAt(VAULT.over) && isFreeAt(VAULT.upTo);
+  for (let metres = CLIMB.over + STEP_METRES; metres < upTo + STEP_METRES; metres += STEP_METRES) {
+    const height = Math.min(upTo, metres);
+    if (hasRoomAt(world, ahead, height, hulls)) {
+      return sweep(world, body, 1, height) === height;
+    }
+  }
+  return false;
+}
+
+/** The body so many metres further on its way, null for one that does not want to go anywhere. */
+function bodyAhead(body: Body, [x, z]: Horizontal, metres: number): Body | null {
+  const speed = Math.hypot(x, z);
+  return speed === 0 ? null : moved(moved(body, 0, (x / speed) * metres), 2, (z / speed) * metres);
+}
+
+function hasRoomAt(world: VoxelWorld, body: Body, metres: number, hulls: readonly Hull[]): boolean {
+  const raised = moved(body, 1, metres);
+  return isFree(world, raised) && !isInHull(hulls, raised);
+}
+
+/** Up for as long as something is ahead, and then on over it. Whoever turns away or runs out of time falls. */
+function pulledUp(
+  world: VoxelWorld,
+  body: Body,
+  state: PlayerState,
+  { yaw }: PlayerInput,
+  hulls: readonly Hull[],
+): PlayerState {
+  const across: Horizontal = [-Math.sin(yaw) * CLIMB.across, -Math.cos(yaw) * CLIMB.across];
+  const ahead = bodyAhead(body, across, CLIMB_REACH);
+  const isOver = ahead === null || hasRoomAt(world, ahead, 0, hulls);
+  const climbTicks = Math.min(state.climbTicks, isOver ? CLIMB.overTicks : CLIMB.mostTicks) - 1;
+  const stance = { ...ON_LADDER, isGrounded: false, isCrouched: state.isCrouched, lean: state.lean, climbTicks };
+  if (isOver) {
+    const walk = slide(world, body, across);
+    return stateOf(walk.body, walk.velocity, 0, stance);
+  }
+  const rise = CLIMB.up / TICKS_PER_SECOND;
+  const free = sweep(world, body, 1, rise);
+  return stateOf(moved(body, 1, free), [0, 0], 0, { ...stance, climbTicks: free < rise ? 0 : climbTicks });
 }
 
 /** Up a ladder for whoever moves towards its wall, down for whoever moves away. A jump lets go of it. */
-function climbed(world: VoxelWorld, body: Body, ladder: Ladder, wish: Horizontal, isCrouched: boolean): PlayerState {
+function climbed(
+  world: VoxelWorld,
+  body: Body,
+  ladder: Ladder,
+  wish: Horizontal,
+  { isCrouched, lean }: PlayerState,
+): PlayerState {
   const inwards = towards(ladder, wish);
   const left = topOf(ladder) - body.feet[1];
   const up = Math.min(CLIMB_SPEED.up, Math.max(0, left / TICK_SECONDS));
@@ -193,7 +305,7 @@ function climbed(world: VoxelWorld, body: Body, ladder: Ladder, wish: Horizontal
   const walk = slide(world, body, velocity);
   const free = sweep(world, walk.body, 1, rise * TICK_SECONDS);
   const isGrounded = rise < 0 && free !== rise * TICK_SECONDS;
-  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, { ...ON_LADDER, isGrounded, isCrouched });
+  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, { ...ON_LADDER, isGrounded, isCrouched, lean });
 }
 
 /** The part of a velocity that leads to the wall of a ladder. */

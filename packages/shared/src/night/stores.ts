@@ -36,7 +36,6 @@ export const OfferKind = {
   lot: 6,
   call: 7,
   repair: 8,
-  sandbags: 9,
 } as const;
 export type OfferKind = (typeof OfferKind)[keyof typeof OfferKind];
 
@@ -66,9 +65,7 @@ export type Offer =
   | { kind: typeof OfferKind.lot }
   | { kind: typeof OfferKind.call; call: Call }
   /** Every wall stands again as it was built. */
-  | { kind: typeof OfferKind.repair }
-  /** Two more walls of sandbags. */
-  | { kind: typeof OfferKind.sandbags };
+  | { kind: typeof OfferKind.repair };
 
 /** Who wants to buy something. */
 export type Customer = {
@@ -79,7 +76,7 @@ export type Customer = {
   saltsBought: number;
 };
 
-const PRICES = { spares: 300, thrown: 200, saltsRise: 500, lot: 950, repair: 600, sandbags: 250 } as const;
+const PRICES = { spares: 300, thrown: 200, saltsRise: 500, lot: 950, repair: 600 } as const;
 
 const RATION_PRICES: Readonly<Record<Ration, number>> = {
   [Ration.iron]: 2000,
@@ -155,9 +152,12 @@ const NOT_IN_CRATES: readonly HandWeapon[] = [
   Weapon.colt,
   Weapon.luger,
   Weapon.tokarev,
+  Weapon.p38,
+  Weapon.nagant,
+  Weapon.welrod,
+  Weapon.webley,
   Weapon.knife,
   Weapon.spade,
-  Weapon.webley,
 ];
 
 /** What may be in a crate, some of it nowhere else. */
@@ -184,7 +184,7 @@ export const OFFERS: Readonly<Record<StoreKind, readonly Offer[]>> = {
   [StoreKind.inventor]: forSale(INVENTIONS),
   [StoreKind.crate]: [{ kind: OfferKind.lot }],
   [StoreKind.telephone]: Object.values(Call).map((call) => ({ kind: OfferKind.call, call })),
-  [StoreKind.mason]: [{ kind: OfferKind.repair }, { kind: OfferKind.sandbags }],
+  [StoreKind.mason]: [{ kind: OfferKind.repair }, { kind: OfferKind.throwable, weapon: Weapon.sandbags, price: 250 }],
 };
 
 export function priceOf(offer: Offer, { tuning, saltsBought }: Pick<Customer, "tuning" | "saltsBought">): number {
@@ -206,8 +206,6 @@ export function priceOf(offer: Offer, { tuning, saltsBought }: Pick<Customer, "t
       return CALL_PRICES[offer.call];
     case OfferKind.repair:
       return PRICES.repair;
-    case OfferKind.sandbags:
-      return PRICES.sandbags;
   }
 }
 
@@ -222,7 +220,7 @@ export function isUseful(offer: Offer, { soldier, tuning }: Customer): boolean {
     case OfferKind.throwable:
       return arms.thrown !== offer.weapon;
     case OfferKind.weapon:
-      return arms.weapons.first !== offer.weapon && arms.weapons.second !== offer.weapon;
+      return !Object.values(arms.weapons).includes(offer.weapon);
     case OfferKind.ration:
       return !hasRation(rations, offer.ration);
     case OfferKind.tuning:
@@ -230,7 +228,6 @@ export function isUseful(offer: Offer, { soldier, tuning }: Customer): boolean {
     case OfferKind.lot:
     case OfferKind.call:
     case OfferKind.repair:
-    case OfferKind.sandbags:
       return true;
   }
 }

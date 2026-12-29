@@ -1,6 +1,6 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { Kit } from "@rookmarch/shared/combat/kits";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { isIssued, PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
+import { idle } from "@rookmarch/shared/combat/soldier";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -11,10 +11,11 @@ import {
   type ServerMessage,
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
-import { type BotPlan, Difficulty, SIDES, Side } from "@rookmarch/shared/room-plan";
+import { type BotPlan, Difficulty, SIDES, Side, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { MAX_PLAYERS, Mode, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -28,8 +29,8 @@ import { Battle, type BattleEvents } from "#/match/battle.ts";
 import type { Connection } from "#/match/match.ts";
 import { Room } from "#/match/room.ts";
 
-const arena = new Arena(buildStage(CROSSROADS));
-const TEAMS = teamsOf(CROSSROADS);
+const arena = new Arena(buildStage(VILLAGE));
+const TEAMS = teamsOf(VILLAGE);
 
 const nothing = (): void => undefined;
 /** For battles that nobody is told of. */
@@ -76,14 +77,14 @@ class Watcher implements Connection {
   }
 }
 
-const plan = (side: Side): BotPlan => ({ side, kit: null, difficulty: Difficulty.regular });
+const plan = (side: Side): BotPlan => ({ side, trade: null, difficulty: Difficulty.regular });
 const FULL_TEAMS = SIDES.flatMap((side) => Array.from({ length: TEAM_SIZE }, () => plan(side)));
 
 let room: Room;
 
 function join(name: string): Watcher {
   const watcher = new Watcher();
-  room.receive(watcher, encodeHello(name, Kit.rifleman));
+  room.receive(watcher, encodeHello(name, PRESETS[Trade.rifleman]));
   return watcher;
 }
 
@@ -92,11 +93,12 @@ beforeEach(() => {
     hasHost: false,
     settings: {
       mode: Mode.battle,
-      map: CROSSROADS.id,
+      map: VILLAGE.id,
       hour: Hour.day,
       nightHour: 1,
       hasFriendlyFire: false,
       isOpen: false,
+      ...USUAL_LENGTH,
     },
     bots: FULL_TEAMS,
     arenaOf: () => arena,
@@ -123,9 +125,9 @@ describe("bots", () => {
   });
 
   it("fight for another country where the next map wants that, on the same side and under a new name", () => {
-    const [west, east] = CROSSROADS.sides;
+    const [west, east] = VILLAGE.sides;
     const front = {
-      ...CROSSROADS,
+      ...VILLAGE,
       sides: [
         { ...west, team: Team.axis },
         { ...east, team: Team.comintern },
@@ -141,7 +143,7 @@ describe("bots", () => {
     squad.restart(arena);
     const after = [Team.axis, Team.comintern, Team.axis, Team.comintern];
     expect(squad.bots.map(({ fighter }) => fighter.team)).toEqual(after);
-    expect(squad.bots.map(({ fighter }) => fighter.soldier.arms.outfit.team)).toEqual(after);
+    expect(squad.bots.every(({ fighter }) => isIssued(fighter.team, fighter.loadout))).toBe(true);
     for (const { fighter } of squad.bots) {
       expect(spawnSites(stage, fighter.team).map(({ feet }) => feet)).toContainEqual(fighter.soldier.body.feet);
     }
@@ -158,13 +160,13 @@ describe("bots", () => {
         squad.recruit(id, west, plan(Side.west));
       }
       if (hasPerson) {
-        battle.enlist(TEAM_SIZE, { team: west, kit: Kit.rifleman });
+        battle.enlist(TEAM_SIZE, { team: west, loadouts: PRESETS[Trade.rifleman] });
       }
       for (let tick = 0; tick < TICKS_PER_SECOND * 4; tick += 1) {
         squad.think();
         battle.step();
       }
-      return new Set(battle.vehicles.tanks.map(({ kind }) => kind));
+      return new Set(battle.vehicles.tanks.map(({ kind }) => kind).filter((kind) => kind !== TankKind.car));
     };
     expect(kindsWith(false)).toEqual(new Set([TankKind.medium, TankKind.heavy, TankKind.flak]));
     expect(kindsWith(true)).toEqual(new Set([TankKind.medium, TankKind.flak]));
@@ -175,7 +177,7 @@ describe("bots", () => {
     const battle = new Battle(arena.open(), { ...DEAF, fired: ({ weapon }) => fired.add(weapon) });
     const squad = new Squad(battle, arena, seeded(44));
     for (const [id, { side }] of FULL_TEAMS.entries()) {
-      squad.recruit(id, teamsOf(CROSSROADS)[side], plan(side));
+      squad.recruit(id, teamsOf(VILLAGE)[side], plan(side));
     }
     const manned = new Set<GunKind>();
     const flights = new Map<number, number>();
@@ -203,6 +205,56 @@ describe("bots", () => {
     expect(fired).toContain(Weapon.flak);
   });
 
+  it("take the light vehicles that stand about, and the strongholds", () => {
+    const battle = new Battle(arena.open(), DEAF);
+    const squad = new Squad(battle, arena, seeded(44));
+    for (const [id, { side }] of FULL_TEAMS.entries()) {
+      squad.recruit(id, TEAMS[side], plan(side));
+    }
+    let [mostAboard, hasHeld] = [0, false];
+    for (let tick = 0; tick < TICKS_PER_SECOND * 60; tick += 1) {
+      squad.think();
+      battle.step();
+      const cars = battle.vehicles.tanks.filter(({ kind }) => kind === TankKind.car);
+      const aboard = cars.map(({ driverId, gunnerId }) => Number(driverId !== null) + Number(gunnerId !== null));
+      mostAboard = Math.max(mostAboard, ...aboard);
+      hasHeld ||= battle.strongholds.some((stronghold) => holderOf(stronghold) !== null);
+    }
+    expect(mostAboard).toBe(2);
+    expect(hasHeld).toBe(true);
+  });
+
+  it("mend a gun that has been shot to pieces, if one of them with a repair kit is free", () => {
+    const battle = new Battle(arena.open(), DEAF);
+    const squad = new Squad(battle, arena, seeded(44));
+    const nest = battle.vehicles.guns.find(({ kind, make }) => kind === GunKind.machineGun && make === Team.axis);
+    if (nest === undefined) {
+      throw new Error("There is no nest.");
+    }
+    const { fighter: enemy } = battle.enlist(1, { team: Team.allies, loadouts: PRESETS[Trade.tankHunter] });
+    const [x, y, z] = nest.place;
+    enemy.place({ ...enemy.soldier.body, feet: [x - 20, y, z] });
+    // One rocket leaves something of it, and the next takes a while to load.
+    for (let sequence = 1; sequence <= 540; sequence += 1) {
+      const look = idle({ yaw: -Math.PI / 2, pitch: -0.06 }, { isCrouched: false });
+      const input = { ...look, aim: true, fire: sequence % 420 === 30 };
+      enemy.commands.add({ seenTick: battle.tick, commands: [{ sequence, input }] });
+      battle.step();
+    }
+    battle.discharge(enemy);
+    // Two of them take the light vehicle.
+    for (const id of [2, 3, 4]) {
+      squad.recruit(id, nest.make, { ...plan(Side.east), trade: Trade.tankHunter });
+    }
+    const health = (): number => battle.vehicles.guns.find(({ id }) => id === nest.id)?.health ?? 0;
+    expect(health()).toBe(0);
+    for (let tick = 0; tick < TICKS_PER_SECOND * 60 && health() === 0; tick += 1) {
+      squad.think();
+      battle.step();
+    }
+    expect(health()).toBeGreaterThan(0);
+  });
+
   it("leave the fighter to the people in their team", () => {
     const [west] = TEAMS;
     const kindsWith = (hasPerson: boolean): Set<PlaneKind> => {
@@ -212,7 +264,7 @@ describe("bots", () => {
         squad.recruit(id, west, plan(Side.west));
       }
       if (hasPerson) {
-        battle.enlist(TEAM_SIZE, { team: west, kit: Kit.rifleman });
+        battle.enlist(TEAM_SIZE, { team: west, loadouts: PRESETS[Trade.rifleman] });
       }
       const kinds = new Set<PlaneKind>();
       for (let tick = 0; tick < TICKS_PER_SECOND * 20; tick += 1) {
@@ -253,7 +305,7 @@ describe("bots", () => {
     const battle = new Battle(arena.open(), DEAF);
     const squad = new Squad(battle, arena, seeded(44));
     for (const [id, { side }] of FULL_TEAMS.entries()) {
-      squad.recruit(id, teamsOf(CROSSROADS)[side], plan(side));
+      squad.recruit(id, teamsOf(VILLAGE)[side], plan(side));
     }
     let most = 0;
     for (let tick = 0; tick < TICKS_PER_SECOND * 15; tick += 1) {
@@ -264,7 +316,8 @@ describe("bots", () => {
       }
     }
     expect(most).toBeGreaterThan(2);
-    expect(most).toBeLessThanOrEqual(TEAM_SIZE / 2);
+    // Two more may be in a light vehicle.
+    expect(most).toBeLessThanOrEqual(TEAM_SIZE / 2 + 2);
   });
 
   it("find each other and fight, so that both teams score", () => {

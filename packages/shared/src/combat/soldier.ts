@@ -1,14 +1,23 @@
+import { isNearSandbags } from "../building/sandbags.ts";
 import type { Position } from "../movement/collision.ts";
 import { type Hull, keptOut } from "../movement/hulls.ts";
-import { CROUCHED, type PlayerInput, type PlayerState, Slot, STANDING, standingAt } from "../movement/player.ts";
+import {
+  CROUCHED,
+  type PlayerInput,
+  type PlayerState,
+  Slot,
+  STANDING,
+  standingAt,
+  UPRIGHT,
+} from "../movement/player.ts";
 import { isSprinting, stepPlayer } from "../movement/step-player.ts";
-import { nightSpares } from "../night/ammunition.ts";
+import { nightMagazines } from "../night/ammunition.ts";
 import { hasRation, NO_RATIONS, Ration, type Rations } from "../night/rations.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { ARSENAL, type HandWeapon, type ThrownWeapon, Weapon } from "./arsenal.ts";
-import { type Butt, buttOf, landingTicks } from "./butts.ts";
+import { ARSENAL, type HandWeapon, type ThrownWeapon, type Weapon } from "./arsenal.ts";
 import { type Firearm, type FirearmState, loaded, NO_FIREARM, stepFirearm } from "./firearm.ts";
-import { gearOf, type Outfit } from "./kits.ts";
+import type { Loadout } from "./loadouts.ts";
+import { UTILITIES } from "./utilities.ts";
 
 export const FULL_HEALTH = 100;
 const IRON_HEALTH = 150;
@@ -26,6 +35,9 @@ const UNREST = { perSpeed: 8, gain: 6, loss: 1 } as const;
 /** How long a throw takes. The grenade leaves the hand once there are only `released` ticks left. */
 export const THROW_TICKS = { all: 40, released: 22 } as const;
 
+/** A stab lands once this share of its time is over. */
+const LANDS_AFTER = 0.34;
+
 /** How fast someone moves whom a blow has just hit, and who crawls because they cannot stand, as shares of their speed. */
 const PACE = { slowed: 0.6, down: 0.45, socks: 1.1 } as const;
 /** How long a blow slows someone down. */
@@ -33,33 +45,37 @@ export const SLOW_TICKS = 24;
 /** The share of the time to load and to draw that is left to whoever is wide awake. */
 const AWAKE_SHARE = 0.65;
 
-/** The one or two weapons that someone carries. */
-export type Pair = { first: HandWeapon; second: HandWeapon | null };
+/** The weapons that someone carries. The first one is null for whoever has only a pistol. */
+export type Carried = { first: HandWeapon | null; second: HandWeapon; blade: HandWeapon };
+
+/** The slots that hold a weapon. */
+export type HeldSlot = Exclude<Slot, typeof Slot.none>;
 
 export type Arms = {
-  outfit: Outfit;
-  /** Those of the outfit, unless they have got others since. */
-  weapons: Pair;
-  /** Has only so much ammunition, as in the night. */
+  weapons: Carried;
+  /** Carries as much ammunition as in the night. */
   isRationed: boolean;
-  /** Whether the second weapon of the gear is in their hands, and not the first. */
-  holdsSecond: boolean;
+  /** Which of the weapons is in their hands. */
+  slot: HeldSlot;
   /** Ticks until the held weapon is ready. */
   drawTicks: number;
   first: FirearmState;
   second: FirearmState;
-  /** That of the outfit, unless they have got something else since. Null for nothing. */
+  blade: FirearmState;
+  /** What the utility key is for. Null for nothing. */
   thrown: ThrownWeapon | null;
-  /** How many grenades, or whatever else they throw, are left. */
+  /** How many of these are left. */
   thrownLeft: number;
   /** Ticks until a throw is over, 0 when there is none. Stands still while a grenade is held ready. */
   throwTicks: number;
-  /** Ticks until a blow with the butt is over, 0 when there is none. */
+  /** Ticks until a stab from behind another weapon is over, 0 when there is none. */
   blowTicks: number;
   /** Ticks until the weapon is up again after a sprint. */
   raiseTicks: number;
   /** How unsteady the last steps have made the hands, from 0 to `MOST_UNREST`. */
   unrest: number;
+  /** Sandbags are near on which to rest the weapon. */
+  isBraced: boolean;
 };
 
 /** Everything about a soldier that their player predicts. */
@@ -76,8 +92,8 @@ export type Soldier = {
   rations: Rations;
 };
 
-export function freshSoldier(feet: Position, outfit: Outfit): Soldier {
-  return { body: standingAt(feet), arms: fullArms(outfit), isAlive: true, ...UNHURT };
+export function freshSoldier(feet: Position, loadout: Loadout): Soldier {
+  return { body: standingAt(feet), arms: armsOf(loadout), isAlive: true, ...UNHURT };
 }
 
 const UNHURT = { isDown: false, isPinned: false, slowTicks: 0, rations: NO_RATIONS } as const;
@@ -87,19 +103,45 @@ export function fullHealth({ rations }: Pick<Soldier, "rations">): number {
   return hasRation(rations, Ration.iron) ? IRON_HEALTH : FULL_HEALTH;
 }
 
-/** Hands a soldier the whole gear of an outfit, loaded. */
-export function rearmed(soldier: Soldier, outfit: Outfit): Soldier {
-  return { ...soldier, arms: fullArms(outfit) };
+/** Hands a soldier everything that belongs to a loadout. */
+export function rearmed(soldier: Soldier, loadout: Loadout): Soldier {
+  return { ...soldier, arms: armsOf(loadout) };
+}
+
+function armsOf({ primary, secondary, blade, utility }: Loadout): Arms {
+  const weapons = { first: primary, second: secondary, blade };
+  return fullArms({ weapons, isRationed: false, thrown: utility, rations: NO_RATIONS });
+}
+
+/** A soldier at the beginning of a night: with nothing but a pistol, a blade and something to throw. */
+export function forNight(soldier: Soldier, weapons: Omit<Carried, "first">, thrown: ThrownWeapon): Soldier {
+  const { rations } = soldier;
+  return { ...soldier, arms: fullArms({ weapons: { first: null, ...weapons }, isRationed: true, thrown, rations }) };
 }
 
 /** Replaces what a soldier has used up. What they are doing with their weapons goes on. */
 export function resupplied(soldier: Soldier): Soldier {
-  return withSpares(lacksThrown(soldier) ? withThrown(soldier) : soldier);
+  return withSpares(lacksRefill(soldier) ? withThrown(soldier) : soldier);
+}
+
+/** Gives a soldier more than they carry by default: one magazine for each weapon, and one more for the utility key. */
+export function enriched(soldier: Soldier): Soldier {
+  const { arms } = soldier;
+  const more = (now: FirearmState, weapon: HandWeapon | null): FirearmState => ({
+    ...now,
+    reserve: now.reserve === null || weapon === null ? now.reserve : now.reserve + ARSENAL[weapon].magazine,
+  });
+  const { first, second } = arms.weapons;
+  const thrownLeft = arms.thrown === null ? 0 : arms.thrownLeft + 1;
+  return {
+    ...soldier,
+    arms: { ...arms, first: more(arms.first, first), second: more(arms.second, second), thrownLeft },
+  };
 }
 
 /** Whether `resupplied` would give this soldier anything. */
 export function needsSupplies(soldier: Soldier): boolean {
-  return lacksThrown(soldier) || lacksSpares(soldier);
+  return lacksRefill(soldier) || lacksSpares(soldier);
 }
 
 /** Gives a soldier so many magazines for each weapon, but no more than they can carry. */
@@ -108,105 +150,119 @@ export function withSpares(soldier: Soldier, magazines: number = Number.POSITIVE
   const full = fullOf(soldier);
   const more = (now: FirearmState, most: FirearmState): FirearmState => ({
     ...now,
-    spares: now.spares === null || most.spares === null ? most.spares : Math.min(most.spares, now.spares + magazines),
+    reserve:
+      now.reserve === null || most.reserve === null
+        ? most.reserve
+        : Math.max(now.reserve, Math.min(most.reserve, now.reserve + magazines * most.rounds)),
   });
   return { ...soldier, arms: { ...arms, first: more(arms.first, full.first), second: more(arms.second, full.second) } };
 }
 
 export function lacksSpares(soldier: Soldier): boolean {
-  const { arms } = soldier;
+  const { first, second } = soldier.arms;
   const full = fullOf(soldier);
-  return arms.first.spares !== full.first.spares || arms.second.spares !== full.second.spares;
+  return isShort(first, full.first) || isShort(second, full.second);
 }
 
-/** Gives a soldier all the grenades of their kit, or whatever else belongs to it. */
+function isShort({ reserve }: FirearmState, full: FirearmState): boolean {
+  return reserve !== null && full.reserve !== null && reserve < full.reserve;
+}
+
+/** Gives a soldier all the grenades that they can carry, or whatever else they throw. */
 export function withThrown(soldier: Soldier): Soldier {
-  const { thrownLeft } = fullOf(soldier);
-  return { ...soldier, arms: { ...soldier.arms, thrownLeft } };
-}
-
-/** Never true for boxes of ammunition, as none holds further ones. */
-export function lacksThrown(soldier: Soldier): boolean {
   const { arms } = soldier;
-  return arms.thrown !== Weapon.ammoBox && arms.thrownLeft < fullOf(soldier).thrownLeft;
+  return { ...soldier, arms: { ...arms, thrownLeft: Math.max(arms.thrownLeft, fullOf(soldier).thrownLeft) } };
 }
 
-/** Puts a weapon into a soldier's hands, instead of the one that is there if they already have two. */
+export function lacksThrown(soldier: Soldier): boolean {
+  return soldier.arms.thrownLeft < fullOf(soldier).thrownLeft;
+}
+
+/** Whether a box of ammunition holds what they have thrown. */
+function lacksRefill(soldier: Soldier): boolean {
+  const { thrown } = soldier.arms;
+  return thrown !== null && UTILITIES[thrown].isRefilled && lacksThrown(soldier);
+}
+
+/** Puts a weapon into a soldier's hands. It takes an empty place, or else that of the one in their hands. */
 export function takenUp(soldier: Soldier, weapon: HandWeapon): Soldier {
   const { arms, rations } = soldier;
-  const isSecond = arms.holdsSecond || arms.weapons.second === null;
-  const state = stocked(weapon, arms.isRationed, rations);
-  const changed = isSecond
-    ? { weapons: { ...arms.weapons, second: weapon }, second: state }
-    : { weapons: { ...arms.weapons, first: weapon }, first: state };
+  const slot = placeFor(arms, weapon);
+  const name = NAMES[slot];
   return {
     ...soldier,
-    arms: { ...arms, ...changed, holdsSecond: isSecond, drawTicks: DRAW_TICKS, throwTicks: 0, blowTicks: 0 },
+    arms: {
+      ...arms,
+      weapons: { ...arms.weapons, [name]: weapon },
+      [name]: stocked(weapon, arms.isRationed, rations),
+      slot,
+      drawTicks: DRAW_TICKS,
+      throwTicks: 0,
+      blowTicks: 0,
+    },
   };
 }
 
-function fullOf({ arms, rations }: Soldier): Arms {
-  return fullArms(arms.outfit, { ...arms, rations });
+const NAMES = { [Slot.first]: "first", [Slot.second]: "second", [Slot.blade]: "blade" } as const;
+
+function placeFor({ weapons, slot }: Arms, weapon: HandWeapon): HeldSlot {
+  if (ARSENAL[weapon].isBlade) {
+    return Slot.blade;
+  }
+  return weapons.first !== null && slot === Slot.second ? Slot.second : Slot.first;
 }
 
-/** How many somebody carries of what they do not have from their kit. */
-const THROWN_CARRIED = 3;
+function fullOf({ arms, rations }: Soldier): Arms {
+  return fullArms({ ...arms, rations });
+}
 
 /** Lets a soldier throw something else from now on. */
 export function throwing(soldier: Soldier, thrown: ThrownWeapon): Soldier {
-  return withThrown({ ...soldier, arms: { ...soldier.arms, thrown } });
+  return withThrown({ ...soldier, arms: { ...soldier.arms, thrown, thrownLeft: 0 } });
 }
 
-/** Everything that belongs to an outfit, or to one whose weapons are not the usual ones. */
-function fullArms(
-  outfit: Outfit,
-  changed?: Pick<Arms, "weapons" | "isRationed" | "thrown"> & Pick<Soldier, "rations">,
-): Arms {
-  const { thrown: usualThrown, ...usual } = gearOf(outfit);
-  const thrown = changed === undefined ? (usualThrown?.weapon ?? null) : changed.thrown;
-  const thrownCarried = usualThrown !== null && thrown === usualThrown.weapon ? usualThrown.count : THROWN_CARRIED;
-  const { first, second } = changed?.weapons ?? usual;
-  const isRationed = changed?.isRationed ?? false;
-  const rations = changed?.rations ?? NO_RATIONS;
+type Kept = Pick<Arms, "weapons" | "isRationed" | "thrown"> & Pick<Soldier, "rations">;
+
+/** These weapons, with everything that belongs to them. */
+function fullArms({ weapons, isRationed, thrown, rations }: Kept): Arms {
+  const { first, second, blade } = weapons;
+  const pockets = hasRation(rations, Ration.pockets) ? 1 : 0;
   return {
-    outfit,
-    weapons: { first, second },
+    weapons: { first, second, blade },
     isRationed,
-    holdsSecond: false,
+    slot: first === null ? Slot.second : Slot.first,
     drawTicks: 0,
-    first: stocked(first, isRationed, rations),
-    second: second === null ? NO_FIREARM : stocked(second, isRationed, rations),
+    first: first === null ? NO_FIREARM : stocked(first, isRationed, rations),
+    second: stocked(second, isRationed, rations),
+    blade: stocked(blade, isRationed, rations),
     thrown,
-    thrownLeft: thrown === null ? 0 : thrownCarried + (hasRation(rations, Ration.pockets) ? 1 : 0),
+    thrownLeft: thrown === null ? 0 : UTILITIES[thrown].count + pockets,
     throwTicks: 0,
     blowTicks: 0,
     raiseTicks: 0,
     unrest: 0,
+    isBraced: false,
   };
 }
 
 /** A loaded weapon and all the ammunition that belongs to it. */
 export function stocked(weapon: HandWeapon, isRationed: boolean, rations: Rations): FirearmState {
   const firearm = ARSENAL[weapon];
-  return { ...loaded(firearm), spares: isRationed ? nightSpares(firearm, rations) : firearm.spares };
-}
-
-/** The same soldier for a night, with only so much ammunition. */
-export function rationed(soldier: Soldier): Soldier {
-  const { arms, rations } = soldier;
-  return { ...soldier, arms: fullArms(arms.outfit, { ...arms, isRationed: true, rations }) };
+  return loaded(isRationed ? { ...firearm, spares: nightMagazines(firearm, rations) } : firearm);
 }
 
 /** The weapon in a soldier's hands. */
-export function heldWeapon({
-  weapons: { first, second },
-  holdsSecond,
-}: Pick<Arms, "weapons" | "holdsSecond">): HandWeapon {
-  return holdsSecond && second !== null ? second : first;
+export function heldWeapon({ weapons, slot }: Pick<Arms, "weapons" | "slot">): HandWeapon {
+  return weapons[NAMES[slot]] ?? weapons.second;
+}
+
+/** The weapon that others see: the blade for as long as they stab with it. */
+export function shownWeapon(arms: Pick<Arms, "weapons" | "slot" | "blowTicks">): HandWeapon {
+  return arms.blowTicks > 0 ? arms.weapons.blade : heldWeapon(arms);
 }
 
 export function heldFirearm(arms: Arms): FirearmState {
-  return arms.holdsSecond ? arms.second : arms.first;
+  return arms[NAMES[arms.slot]];
 }
 
 /**
@@ -227,9 +283,11 @@ export function stepSoldier(
   const input = wishOf(soldier, wish);
   const stepped = stepPlayer(world, body, input, hulls, paceOf(soldier, input));
   const moved = keptOut(world, stepped, hulls);
-  const raiseTicks = isSprinting(input, moved) ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
+  const isBusy = isSprinting(input, moved) || moved.climbTicks > 0;
+  const raiseTicks = isBusy ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
+  const isBraced = moved.isGrounded && isNearSandbags(world, moved.feet);
   const { arms: next, fired } = stepArms(
-    { ...arms, raiseTicks, unrest: unrestAfter(arms.unrest, moved) },
+    { ...arms, raiseTicks, isBraced, unrest: unrestAfter(arms.unrest, moved) },
     input,
     hasRation(rations, Ration.coffee) ? AWAKE_SHARE : 1,
   );
@@ -252,9 +310,9 @@ function crawling(input: PlayerInput): PlayerInput {
     crouch: true,
     jump: false,
     sprint: false,
-    grenade: false,
+    utility: false,
     melee: false,
-    build: false,
+    lean: 0,
     slot: Slot.none,
   };
 }
@@ -282,9 +340,9 @@ function unrestAfter(unrest: number, { velocity, isGrounded }: PlayerState): num
 
 /** `share` is how much of the usual time it takes them to load and to draw. */
 function stepArms(arms: Arms, input: PlayerInput, share: number): ArmsStep {
-  const holdsSecond = slotAfter(arms, input) === Slot.second;
-  if (holdsSecond !== arms.holdsSecond) {
-    const changed = { ...unloading(arms), blowTicks: 0, holdsSecond, drawTicks: Math.round(DRAW_TICKS * share) };
+  const slot = slotAfter(arms, input);
+  if (slot !== arms.slot) {
+    const changed = { ...unloading(arms), blowTicks: 0, slot, drawTicks: Math.round(DRAW_TICKS * share) };
     return changed.throwTicks > 0 ? stepThrow(changed, input) : { arms: changed, fired: null };
   }
   if (arms.throwTicks > 0) {
@@ -294,27 +352,30 @@ function stepArms(arms: Arms, input: PlayerInput, share: number): ArmsStep {
     return { arms: { ...arms, drawTicks: arms.drawTicks - 1 }, fired: null };
   }
   const held = heldWeapon(arms);
-  const butt = buttOf(held);
-  if (butt !== null && (arms.blowTicks > 0 || input.melee)) {
-    return stepBlow(arms, butt);
+  const { isBlade } = ARSENAL[held];
+  if (!isBlade && (arms.blowTicks > 0 || input.melee)) {
+    return stepBlow(arms);
   }
-  if (input.grenade && arms.thrownLeft > 0) {
+  if (input.utility && arms.thrownLeft > 0) {
     return { arms: { ...unloading(arms), throwTicks: THROW_TICKS.all }, fired: null };
   }
   // Nobody fires on the run, but a blade is always at hand.
-  const isUp = arms.raiseTicks === 0 || ARSENAL[held].isBlade;
-  const isPulled = input.fire || (input.melee && butt === null);
+  const isUp = arms.raiseTicks === 0 || isBlade;
+  const isPulled = input.fire || (input.melee && isBlade);
   const trigger = { fire: isPulled && isUp, reload: input.reload };
   const { state, hasFired } = stepFirearm(quickened(ARSENAL[held], share), heldFirearm(arms), trigger);
   return { arms: withHeld(arms, state), fired: hasFired ? held : null };
 }
 
-/** A blow goes on whatever its holder does. It costs them what they have loaded so far. */
-function stepBlow(arms: Arms, butt: Butt): ArmsStep {
-  const blowTicks = (arms.blowTicks > 0 ? arms.blowTicks : butt.ticks) - 1;
+/** A stab goes on whatever its holder does. It costs them what they have loaded so far. */
+function stepBlow(arms: Arms): ArmsStep {
+  const { blade } = arms.weapons;
+  const { ticksPerShot } = ARSENAL[blade];
+  const blowTicks = (arms.blowTicks > 0 ? arms.blowTicks : ticksPerShot) - 1;
   const firearm = heldFirearm(arms);
   const next = withHeld(arms, { ...firearm, reloadTicks: 0, waitTicks: Math.max(0, firearm.waitTicks - 1) });
-  return { arms: { ...next, blowTicks }, fired: blowTicks === landingTicks(butt) ? Weapon.butt : null };
+  const hasLanded = blowTicks === Math.round(ticksPerShot * (1 - LANDS_AFTER));
+  return { arms: { ...next, blowTicks }, fired: hasLanded ? blade : null };
 }
 
 /** Whoever stops loading starts that over. */
@@ -326,17 +387,16 @@ function quickened(firearm: Firearm, share: number): Firearm {
   return share === 1 ? firearm : { ...firearm, reloadTicks: Math.round(firearm.reloadTicks * share) };
 }
 
-/** The weapon that is wanted now. Whoever has only one keeps it. */
-function slotAfter({ weapons, holdsSecond }: Arms, { slot }: PlayerInput): Slot {
-  const wanted = slot === Slot.none ? holdsSecond : slot === Slot.second;
-  return wanted && weapons.second !== null ? Slot.second : Slot.first;
+/** The slot that is wanted now. Whoever has nothing there keeps what they hold. */
+function slotAfter({ weapons, slot: now }: Arms, { slot }: PlayerInput): HeldSlot {
+  return slot === Slot.none || weapons[NAMES[slot]] === null ? now : slot;
 }
 
-function stepThrow(arms: Arms, { grenade }: PlayerInput): ArmsStep {
+function stepThrow(arms: Arms, { utility }: PlayerInput): ArmsStep {
   if (arms.throwTicks !== THROW_TICKS.released) {
     return { arms: { ...arms, throwTicks: arms.throwTicks - 1 }, fired: null };
   }
-  if (grenade) {
+  if (utility && arms.thrown !== null && !UTILITIES[arms.thrown].isWork) {
     return { arms, fired: null };
   }
   const next = { ...arms, thrownLeft: arms.thrownLeft - 1, throwTicks: arms.throwTicks - 1 };
@@ -344,7 +404,7 @@ function stepThrow(arms: Arms, { grenade }: PlayerInput): ArmsStep {
 }
 
 function withHeld(arms: Arms, state: FirearmState): Arms {
-  return arms.holdsSecond ? { ...arms, second: state } : { ...arms, first: state };
+  return { ...arms, [NAMES[arms.slot]]: state };
 }
 
 /** Looks the same way and keeps the stance, but does nothing. */
@@ -363,14 +423,19 @@ export function idle(
     fire: false,
     aim: false,
     reload: false,
-    grenade: false,
+    utility: false,
     melee: false,
     use: false,
-    build: false,
+    lean: 0,
     slot: Slot.none,
   };
 }
 
-export function eyesOf({ feet: [x, y, z], isCrouched }: Pick<PlayerState, "feet" | "isCrouched">): Position {
-  return [x, y + (isCrouched ? CROUCHED : STANDING).eyes, z];
+/** Where someone looks out of, who may lean out to a side. */
+export function eyesOf({
+  feet: [x, y, z],
+  isCrouched,
+  lean: [leanX, leanZ] = UPRIGHT,
+}: Pick<PlayerState, "feet" | "isCrouched"> & Partial<Pick<PlayerState, "lean">>): Position {
+  return [x + leanX, y + (isCrouched ? CROUCHED : STANDING).eyes, z + leanZ];
 }

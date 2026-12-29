@@ -22,44 +22,43 @@ export const Medal = {
   gravedigger: 16,
   cutthroat: 17,
   backstab: 18,
-  lightsOut: 19,
   /** A rocket or a shell for somebody on foot. */
-  overkill: 20,
+  overkill: 19,
   /** One blast for three or more. */
-  fireInTheHole: 21,
-  tankHunter: 22,
-  tankDuel: 23,
-  tankBuster: 24,
+  fireInTheHole: 20,
+  tankHunter: 21,
+  tankDuel: 22,
+  tankBuster: 23,
   /** The ammunition of a tank has gone off. */
-  cookOff: 25,
-  dogfight: 26,
-  flakMaster: 27,
+  cookOff: 24,
+  dogfight: 25,
+  flakMaster: 26,
   /** An aircraft brought down with a rifle or a machine gun. */
-  duckHunt: 28,
+  duckHunt: 27,
   /** The same with the main gun of a tank, or with a rocket. */
-  skeetShooting: 29,
-  deathFromAbove: 30,
-  roadkill: 31,
-  kamikaze: 32,
+  skeetShooting: 28,
+  deathFromAbove: 29,
+  roadkill: 30,
+  kamikaze: 31,
   /** Somebody under a parachute. */
-  clayPigeon: 33,
-  payback: 34,
-  closeCall: 35,
-  fromTheGrave: 36,
+  clayPigeon: 32,
+  payback: 33,
+  closeCall: 34,
+  fromTheGrave: 35,
   /** The end of somebody's rampage. */
-  buzzkill: 37,
-  lastRound: 38,
+  buzzkill: 36,
+  lastRound: 37,
   /** The gunner in the hatch of a tank. */
-  knockKnock: 39,
+  knockKnock: 38,
   /** In a tank of the enemy. */
-  grandTheftPanzer: 40,
-  comeback: 41,
-  gunslinger: 42,
+  grandTheftPanzer: 39,
+  comeback: 40,
+  gunslinger: 41,
   /** Somebody who stood in a zone. */
-  evictionNotice: 43,
-  zoneTaken: 44,
+  evictionNotice: 42,
+  zoneTaken: 43,
   /** For driving through walls. */
-  bulldozer: 45,
+  bulldozer: 44,
 } as const;
 export type Medal = (typeof Medal)[keyof typeof Medal];
 

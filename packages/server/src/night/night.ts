@@ -6,6 +6,7 @@ import { effectOf, type WeaponEffect } from "@rookmarch/shared/night/afflictions
 import { BOON_TICKS, Boon } from "@rookmarch/shared/night/boons";
 import { CounterType, counterAt, counterInReach } from "@rookmarch/shared/night/counters";
 import { doorOffers } from "@rookmarch/shared/night/doors";
+import { FIRST_ARMS } from "@rookmarch/shared/night/first-arms";
 import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
 import { hasRation, Ration } from "@rookmarch/shared/night/rations";
 import { Call, IN_CRATES, OFFERS, type Offer, OfferKind, tunedForce } from "@rookmarch/shared/night/stores";
@@ -16,7 +17,6 @@ import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { type HitNews, HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { Team } from "@rookmarch/shared/team";
 import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import type { Random } from "../bots/aim.ts";
@@ -69,12 +69,6 @@ const SURE_SHOT_FORCE = 2;
 const GIFT_POINTS = { quiet: 400, payday: 750 } as const;
 /** The blow of the first waves, by which all that the special ones do is measured. */
 const USUAL_BLOW = 25;
-
-const PISTOLS: Readonly<Record<Team, typeof Weapon.colt | typeof Weapon.luger | typeof Weapon.tokarev>> = {
-  [Team.allies]: Weapon.colt,
-  [Team.axis]: Weapon.luger,
-  [Team.comintern]: Weapon.tokarev,
-};
 
 /** How long it takes until the first wave of a night, whichever that is. */
 function firstRest(wave: number): number {
@@ -195,7 +189,7 @@ export class Night implements Foes {
   }
 
   equip(fighter: Fighter): void {
-    fighter.ration();
+    fighter.strip({ second: FIRST_ARMS.pistols[fighter.team], blade: FIRST_ARMS.blade }, FIRST_ARMS.thrown);
     this.#state = null;
   }
 
@@ -207,7 +201,7 @@ export class Night implements Foes {
       return true;
     }
     person.goDown(victim, this.#battle.tick, this.#battle.fighters.length === 1);
-    victim.goDown(PISTOLS[victim.team]);
+    victim.goDown(FIRST_ARMS.pistols[victim.team]);
     this.#director.wentDown(victim.id);
     this.#state = null;
     return true;
@@ -705,7 +699,6 @@ function fallMeansOf(means: KillMeans): FallMeans {
     case KillMeans.headshot:
       return FallMeans.headshot;
     case KillMeans.blade:
-    case KillMeans.struck:
       return FallMeans.blade;
     case KillMeans.blast:
     case KillMeans.crush:

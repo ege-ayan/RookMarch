@@ -1,6 +1,7 @@
 import type { Position } from "../movement/collision.ts";
 import type { EngineKind } from "../night/engines.ts";
 import type { StoreKind } from "../night/stores.ts";
+import type { StrongholdKind } from "../strongholds.ts";
 import type { Team } from "../team.ts";
 import type { GunKind } from "../vehicles/fixed-gun.ts";
 import type { PlaneKind } from "../vehicles/plane-kinds.ts";
@@ -74,22 +75,23 @@ export type VehicleStand<Kind> = Omit<VehicleSite<Kind>, "place"> & { at: FlatPl
 export type MapSide = { team: Team; spawns: readonly SpawnArea[] };
 
 export const MapId = {
-  crossroads: 0,
-  stalingrad: 1,
-  elGuettar: 2,
-  berlin: 3,
-  mortain: 4,
-  prokhorovka: 5,
-  trieste: 6,
-  vauclairMill: 7,
-  hollenfels: 8,
-  saltgrave: 9,
+  stalingrad: 0,
+  elGuettar: 1,
+  berlin: 2,
+  mortain: 3,
+  prokhorovka: 4,
+  trieste: 5,
+  vauclairMill: 6,
+  hollenfels: 7,
+  saltgrave: 8,
 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 
 /** What grows around a map, and what the air is like. */
 export const Climate = { summer: 0, smoke: 1, desert: 2, winter: 3 } as const;
 export type Climate = (typeof Climate)[keyof typeof Climate];
+
+export type Stronghold = { kind: StrongholdKind; at: FlatPlace };
 
 /** All that makes one map differ from another. */
 export type GameMap = {
@@ -107,6 +109,12 @@ export type GameMap = {
   hotspots: readonly FlatPlace[];
   /** The three places that a match can be fought for, from the west to the east. Each is one of the hotspots. */
   zones: readonly FlatPlace[];
+  /** Where boxes of ammunition stand, for whoever comes by. */
+  supplies: readonly FlatPlace[];
+  /** Places on the outskirts that help the team that holds them. */
+  strongholds: readonly Stronghold[];
+  /** Light vehicles that stand about for whoever comes by. */
+  cars: readonly VehicleStand<typeof TankKind.car>[];
   /** Where tanks have room to fight. */
   tankPosts: readonly FlatPlace[];
   /** Null for a map without a night. */

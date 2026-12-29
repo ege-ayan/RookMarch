@@ -49,7 +49,7 @@ const FLAK: ReadonlySet<Weapon | null> = new Set([
   Weapon.zsu37Gun,
 ]);
 const FROM_TANK: ReadonlySet<Weapon | null> = new Set(
-  TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make }).gun)),
+  TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make }).gun).filter((gun) => gun !== null)),
 );
 const FROM_PLANE: ReadonlySet<Weapon | null> = new Set([
   Weapon.ram,
@@ -60,7 +60,16 @@ const FROM_PLANE: ReadonlySet<Weapon | null> = new Set([
     }),
   ),
 ]);
-const PISTOLS: ReadonlySet<Weapon | null> = new Set([Weapon.colt, Weapon.luger, Weapon.tokarev]);
+const PISTOLS: ReadonlySet<Weapon | null> = new Set([
+  Weapon.colt,
+  Weapon.webley,
+  Weapon.welrod,
+  Weapon.luger,
+  Weapon.p38,
+  Weapon.mauserC96,
+  Weapon.tokarev,
+  Weapon.nagant,
+]);
 
 /** What one player has done to another. */
 export type Slaying = {
@@ -115,12 +124,11 @@ const RULES: readonly { medal: Medal; isDue: (kill: Case) => boolean }[] = [
   { medal: Medal.backstab, isDue: ({ isFromBehind }) => isFromBehind },
   { medal: Medal.gravedigger, isDue: ({ means, weapon }) => means === KillMeans.blade && weapon === Weapon.spade },
   { medal: Medal.cutthroat, isDue: ({ means, weapon }) => means === KillMeans.blade && weapon === Weapon.knife },
-  { medal: Medal.lightsOut, isDue: ({ means }) => means === KillMeans.struck },
   { medal: Medal.roadkill, isDue: ({ means }) => means === KillMeans.crush },
   { medal: Medal.kamikaze, isDue: ({ weapon }) => weapon === Weapon.ram },
   { medal: Medal.deathFromAbove, isDue: ({ weapon }) => FROM_PLANE.has(weapon) && weapon !== Weapon.ram },
   { medal: Medal.overkill, isDue: isOverkill },
-  { medal: Medal.gunslinger, isDue: ({ means, weapon }) => PISTOLS.has(weapon) && means !== KillMeans.struck },
+  { medal: Medal.gunslinger, isDue: ({ weapon }) => PISTOLS.has(weapon) },
   { medal: Medal.clayPigeon, isDue: ({ victim }) => victim.soldier.body.isParachuting },
   { medal: Medal.knockKnock, isDue: (kill) => isShot(kill) && kill.victimBerth?.seat === Seat.gunner },
   { medal: Medal.lastRound, isDue: isLastRound },
@@ -139,7 +147,7 @@ const FAME: readonly { title: Title; isDue: (kill: Slaying, medals: ReadonlySet<
   { title: Title.headhunter, isDue: (_, medals) => medals.has(Medal.headshot) },
   {
     title: Title.gravedigger,
-    isDue: ({ means }) => means === KillMeans.blade || means === KillMeans.struck,
+    isDue: ({ means }) => means === KillMeans.blade,
   },
   { title: Title.steamroller, isDue: ({ means }) => means === KillMeans.crush },
   { title: Title.bombardier, isDue: ({ weapon }) => FROM_PLANE.has(weapon) },

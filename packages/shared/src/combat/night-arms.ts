@@ -12,10 +12,7 @@ import {
 } from "./arm-presets.ts";
 import type { Firearm } from "./firearm.ts";
 
-/**
- * What only the stores of the night have. Most of these were carried by somebody; no class of ours has them,
- * so that they are worth their points.
- */
+/** What the stores of the night have. Some of it can be had by day as well. */
 
 /** Cheap in every way, and it fires. */
 export const STEN = {
@@ -36,7 +33,7 @@ export const GREASE_GUN = {
   reloadTicks: TICKS_PER_SECOND * 2.3,
   muzzleSpeed: 280,
   spread: { aimed: 0.005, hip: 0.015 },
-  force: { damage: 44, from: 14, to: 65, leastShare: 0.5 },
+  force: { damage: 40, from: 14, to: 65, leastShare: 0.5 },
 } as const satisfies Firearm;
 
 export const M1_CARBINE = {
@@ -47,6 +44,7 @@ export const M1_CARBINE = {
   muzzleSpeed: 600,
   spread: { aimed: 0.0012, hip: 0.014 },
   force: { damage: 42, from: 50, to: 150, leastShare: 0.6 },
+  spares: 4,
 } as const satisfies Firearm;
 
 /** Six arguments, and then a long silence. */
@@ -70,7 +68,7 @@ export const MAUSER_C96 = {
   reloadTicks: TICKS_PER_SECOND * 2,
   muzzleSpeed: 440,
   spread: { aimed: 0.009, hip: 0.026 },
-  force: { damage: 28, from: 14, to: 60, leastShare: 0.5 },
+  force: { damage: 24, from: 14, to: 60, leastShare: 0.5 },
 } as const satisfies Firearm;
 
 /** Two barrels and hardly any of either. Whatever stands within arm's reach is gone. */
@@ -82,14 +80,16 @@ export const SAWN_OFF = {
   spread: { aimed: 0.1, hip: 0.12 },
   force: { damage: 34, from: 9, to: 30, leastShare: 0.2 },
   pellets: 28,
+  spares: 5,
 } as const satisfies Firearm;
 
 export const AUTO_5 = {
   ...SHOTGUN,
   magazine: 5,
-  ticksPerShot: 18,
+  ticksPerShot: 24,
   reloadTicks: TICKS_PER_SECOND * 3,
-  pellets: 22,
+  pellets: 16,
+  spares: 4,
 } as const satisfies Firearm;
 
 /** Half a rifle and half a submachine gun, and better than both. */
@@ -100,7 +100,8 @@ export const STG_44 = {
   reloadTicks: TICKS_PER_SECOND * 2.4,
   muzzleSpeed: 685,
   spread: { aimed: 0.0018, hip: 0.018 },
-  force: { damage: 46, from: 50, to: 160, leastShare: 0.65 },
+  force: { damage: 42, from: 50, to: 160, leastShare: 0.65 },
+  spares: 2,
 } as const satisfies Firearm;
 
 export const FG_42 = {
@@ -110,7 +111,8 @@ export const FG_42 = {
   reloadTicks: TICKS_PER_SECOND * 2.3,
   muzzleSpeed: 740,
   spread: { aimed: 0.0024, hip: 0.024 },
-  force: { damage: 48, from: 80, to: 200, leastShare: 0.7 },
+  force: { damage: 40, from: 80, to: 200, leastShare: 0.7 },
+  spares: 5,
 } as const satisfies Firearm;
 
 /** Its magazine sits on top, and hardly a round of it goes astray. */
@@ -122,6 +124,8 @@ export const BREN = {
   muzzleSpeed: 745,
   spread: { aimed: 0.001, hip: 0.022 },
   force: { damage: 58, from: 100, to: 240, leastShare: 0.75 },
+  needsRest: true,
+  spares: 4,
 } as const satisfies Firearm;
 
 /** Meant for a tripod. At night nobody minds. */
@@ -134,6 +138,8 @@ export const BROWNING = {
   spread: { aimed: 0.004, hip: 0.022 },
   force: { damage: 48, from: 100, to: 240, leastShare: 0.75 },
   pierces: 2,
+  spares: 1,
+  needsRest: true,
 } as const satisfies Firearm;
 
 export const PANZERFAUST = {
@@ -142,7 +148,8 @@ export const PANZERFAUST = {
   muzzleSpeed: 60,
   spread: { aimed: 0.004, hip: 0.03 },
   blast: { damage: 420, metres: 8, armour: { front: 520, side: 700, rear: 900 }, nearArmour: 80, power: 5 },
-  spares: 6,
+  spares: 1,
+  nightSpares: 6,
 } as const satisfies Firearm;
 
 /** Small grenades, one after the other. */
@@ -153,7 +160,8 @@ export const GRENADE_PISTOL = {
   spread: { aimed: 0.004, hip: 0.02 },
   blast: { damage: 210, metres: 6, armour: { front: 40, side: 80, rear: 120 }, nearArmour: 20, power: 1.6 },
   planeDamage: 80,
-  spares: 14,
+  spares: 4,
+  nightSpares: 14,
 } as const satisfies Firearm;
 
 /** Bites into two at a time. */
@@ -169,7 +177,7 @@ export const SABRE = {
   ...BLADE,
   muzzleSpeed: reaching(3.9),
   ticksPerShot: 24,
-  force: { damage: 115, from: 4, to: 5, leastShare: 1 },
+  force: { damage: 95, from: 4, to: 5, leastShare: 1 },
   pierces: 2,
 } as const satisfies Firearm;
 

@@ -52,6 +52,8 @@ export const Material = {
   copper: 33,
   /** A house front that has seen a fire. */
   ash: 34,
+  /** Pale and coarse: tents, and what covers a lorry. */
+  canvas: 35,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];
 

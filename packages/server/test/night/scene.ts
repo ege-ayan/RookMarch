@@ -1,6 +1,5 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
-import { Kit } from "@rookmarch/shared/combat/kits";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import type { GameMap } from "@rookmarch/shared/maps/game-map";
 import { atNight, buildStage } from "@rookmarch/shared/maps/stage";
 import { NightPhase } from "@rookmarch/shared/night/night-state";
@@ -8,6 +7,7 @@ import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 
 import { Battle, type BattleEvents, FIRST_FOE_ID } from "#/match/battle.ts";
 import type { Fighter } from "#/match/fighter.ts";
@@ -32,7 +32,7 @@ function seeded(seed: number): () => number {
 export type Scene = { battle: Battle; night: Night; people: Fighter[]; falls: FallNews[] };
 
 /** A night with so many people, who stand where they start. */
-export function nightWith(count: number, map: GameMap = CROSSROADS, hour = 1): Scene {
+export function nightWith(count: number, map: GameMap = VILLAGE, hour = 1): Scene {
   const stage = atNight(buildStage(map));
   const { night: plan } = map;
   if (plan === null) {
@@ -42,7 +42,7 @@ export function nightWith(count: number, map: GameMap = CROSSROADS, hour = 1): S
   const falls: FallNews[] = [];
   const night = new Night(battle, plan, seeded(7), { fell: (news) => falls.push(news) }, hour);
   const people = Array.from({ length: count }, (_, id) => {
-    return battle.enlist(id, { team: Team.allies, kit: Kit.rifleman }).fighter;
+    return battle.enlist(id, { team: Team.allies, loadouts: PRESETS[Trade.rifleman] }).fighter;
   });
   return { battle, night, people, falls };
 }

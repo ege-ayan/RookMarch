@@ -1,5 +1,15 @@
 import type { GameMap } from "@rookmarch/shared/maps/game-map";
-import { buildStage, gunSites, type Stage, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
+import {
+  buildStage,
+  carSites,
+  gunSites,
+  type Stage,
+  spawnSites,
+  strongholdSites,
+  supplySites,
+  tankSites,
+  teamsOf,
+} from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { STANDING } from "@rookmarch/shared/movement/player";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
@@ -58,9 +68,11 @@ export function checkMemory(map: GameMap): void {
 export function checkBattlefield(map: GameMap): () => Field {
   const fieldOf = built(map);
 
-  it("has a way from every start to every place worth holding and to every gun", () => {
+  it("has a way from every start to every place worth going to", () => {
     const { stage, grid } = fieldOf();
-    const places = [...stage.map.hotspots, ...gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const)];
+    const things = [...gunSites(stage), ...carSites(stage)].map(({ place }) => place);
+    const grounds = [...things, ...strongholdSites(stage), ...supplySites(stage)];
+    const places = [...stage.map.hotspots, ...grounds.map(([x, , z]) => [x, z] as const)];
     for (const team of teamsOf(stage.map)) {
       const sites = spawnSites(stage, team);
       expect(sites.length).toBeGreaterThanOrEqual(TEAM);
@@ -89,7 +101,7 @@ export function checkBattlefield(map: GameMap): () => Field {
   return fieldOf;
 }
 
-/** What must hold of a map for everyone at once, too. Crossroads is too small to hide one team from the other. */
+/** What must hold of a map for everyone at once, too. The village of the tests is too small to hide one team from the other. */
 export function checkLargeBattlefield(map: GameMap): void {
   const fieldOf = checkBattlefield(map);
 

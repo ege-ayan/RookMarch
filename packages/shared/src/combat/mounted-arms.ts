@@ -23,6 +23,17 @@ export const MACHINE_GUN = {
   pierces: 1,
 } as const satisfies Firearm;
 
+/** Four guns on one mount, which were made for aircraft and hit anything else as well, somewhere. */
+export const QUAD_MAXIM = {
+  ...MACHINE_GUN,
+  magazine: 240,
+  ticksPerShot: 3,
+  reloadTicks: TICKS_PER_SECOND * 6,
+  spread: { aimed: 0.007, hip: 0.012 },
+  force: { damage: 27, from: 80, to: 200, leastShare: 0.6 },
+  planeDamage: 13,
+} as const satisfies Firearm;
+
 /** An emplacement with a long gun against tanks. */
 export const HEAVY_CANNON = {
   magazine: 1,

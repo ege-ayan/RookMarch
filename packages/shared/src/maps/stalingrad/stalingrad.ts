@@ -7,6 +7,7 @@ import { Climate, type GameMap, MapId } from "../game-map.ts";
 import { beside, plantAt, raisePoles } from "../kit/along.ts";
 import { buildBases, takeBases, vehiclesOf } from "../kit/bases.ts";
 import { heapAlong, lineWithBags, pourBunker, roofTrench } from "../kit/fieldworks.ts";
+import { buildStrongholds, takeOutskirts } from "../kit/outskirts.ts";
 import { Front, plotOf } from "../kit/plot.ts";
 import { Prop } from "../kit/props.ts";
 import { SitePlan, strewn } from "../kit/site-plan.ts";
@@ -19,7 +20,7 @@ import { letItSnow } from "../snow.ts";
 import { rolling } from "../terrain.ts";
 import { buildCity, buildRiver } from "./city.ts";
 import { ground, layLand } from "./land.ts";
-import { BASES, HOTSPOTS, ICE_ROAD, ROADS, STREETS, TANK_POSTS, TRENCHES, ZONES } from "./plan.ts";
+import { BASES, HOTSPOTS, ICE_ROAD, OUTSKIRTS, ROADS, STREETS, TANK_POSTS, TRENCHES, ZONES } from "./plan.ts";
 
 const { east, north, south, west } = Heading;
 
@@ -146,6 +147,7 @@ export const STALINGRAD: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   zones: ZONES,
+  ...OUTSKIRTS,
   tankPosts: TANK_POSTS,
   night: null,
 };
@@ -164,9 +166,11 @@ function build(world: VoxelWorld): void {
     NESTS.map(({ at }) => at),
     6,
   );
+  takeOutskirts(plan, OUTSKIRTS);
   buildCity(world, plan);
   buildRiver(world, plan);
   buildBases(world, plan, BASES);
+  buildStrongholds(world, plan, OUTSKIRTS.strongholds);
   placeAll(world, plan, PLACED);
   fortify(world, plan);
   litterStreets(world, STREETS, {

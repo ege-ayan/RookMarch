@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { Weapon } from "#/combat/arsenal.ts";
 import { flown } from "#/combat/bullet.ts";
-import { CROSSROADS } from "#/maps/crossroads.ts";
 import { firstObstacle, isOverGround, surfaceAt } from "#/maps/landscape.ts";
 import { buildStage, planeSites } from "#/maps/stage.ts";
 import { shortestTurn } from "#/movement/angles.ts";
@@ -19,7 +18,9 @@ import { stepPlane } from "#/vehicles/step-plane.ts";
 import { droppedBomb } from "#/vehicles/vehicle-fire.ts";
 import { WORLD_METRES } from "#/world/dimensions.ts";
 
-const stage = buildStage(CROSSROADS);
+import { VILLAGE } from "../fixtures/village.ts";
+
+const stage = buildStage(VILLAGE);
 const { world } = stage;
 const PLANES: readonly PlaneType[] = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => ({ kind, make })));
 const [site] = planeSites(stage);

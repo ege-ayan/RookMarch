@@ -355,10 +355,9 @@ export class VoxelWorld {
 
   /** The same for two chunks only if every block of them is, as good as certainly. */
   checksum(chunk: number): number {
-    const blocks = this.#chunks[chunk] ?? Material.air;
     let sum = 0x81_1c_9d_c5;
-    for (let index = 0; index < CHUNK_VOLUME; index += 1) {
-      sum = Math.imul(sum ^ blockIn(blocks, index), 0x01_00_01_93);
+    for (const material of bytesOf(this.#chunks[chunk] ?? Material.air)) {
+      sum = Math.imul(sum ^ material, 0x01_00_01_93);
     }
     return sum >>> 0;
   }
@@ -436,8 +435,7 @@ export class VoxelWorld {
     if (this.#open.size >= MOST_OPEN) {
       this.pack();
     }
-    const blocks =
-      chunk instanceof PackedChunk ? chunk.unpacked() : new Uint8Array(CHUNK_VOLUME).fill(chunk ?? Material.air);
+    const blocks = bytesOf(chunk ?? Material.air);
     this.#chunks[index] = blocks;
     this.#open.add(index);
     return blocks;
@@ -466,6 +464,14 @@ function packed(blocks: Uint8Array): Chunk {
 
 function isColumn(place: number, end: number): boolean {
   return Number.isInteger(place) && place >= 0 && place < end;
+}
+
+/** A byte for each block. Those of an open chunk are its own. */
+function bytesOf(chunk: Chunk): Uint8Array {
+  if (chunk instanceof PackedChunk) {
+    return chunk.unpacked();
+  }
+  return chunk instanceof Uint8Array ? chunk : new Uint8Array(CHUNK_VOLUME).fill(chunk);
 }
 
 function blockIn(chunk: Chunk, index: number): Material {

@@ -34,6 +34,8 @@ const ROLL_TICKS = TICKS_PER_SECOND * 5;
 /** Steps from a goal that count as being there. */
 const ARRIVAL_STEPS = 6;
 const HOLD_SECONDS = { least: 6, spread: 10 } as const;
+/** The driver of a light vehicle waits so long for somebody at its gun. */
+const BOARDING_TICKS = TICKS_PER_SECOND * 12;
 /** Radians that the hull may be off its way while it drives, and that are not worth a turn. */
 const HEADING = { most: 0.75, good: 0.06 } as const;
 
@@ -59,6 +61,7 @@ export class TankDuty {
   #rollsUntil = 0;
   #backing: { until: number; side: -1 | 1 } = { until: 0, side: 1 };
   #attempts = 0;
+  #boardedAt: number | null = null;
   /** Where it was a second ago, and whether it has tried to drive on ever since. */
   #from: { place: Position; tick: number } | null = null;
 
@@ -72,6 +75,10 @@ export class TankDuty {
   serve(scene: Scene, driver: Driver, tank: TankPose, aim: Aim): Keys {
     if (this.#attempts > MOST_ATTEMPTS) {
       return { use: scene.tick % 10 === 0 };
+    }
+    this.#boardedAt ??= scene.tick;
+    if (tank.kind === TankKind.car && tank.gunnerId === null && scene.tick - this.#boardedAt < BOARDING_TICKS) {
+      return {};
     }
     if ((scene.tick + driver.id) % LOOK_TICKS === 0) {
       this.#look(scene, driver.team, tank);
@@ -91,12 +98,12 @@ export class TankDuty {
   #aimGun(scene: Scene, driver: Driver, tank: TankPose, aim: Aim): boolean {
     const mount = gunMount(tank);
     const prey = this.#prey;
-    if (prey === null) {
+    const { gun } = tankTraits(tank);
+    if (prey === null || gun === null) {
       const ahead = this.#leg === null ? tank.yaw : yawTo(tank.place, this.#leg.place);
       aim.turnTo({ yaw: ahead, pitch: 0 }, TICKS_PER_SECOND);
       return false;
     }
-    const { gun } = tankTraits(tank);
     const practice = scene.tick - prey.since;
     const wanted = lookToHit(gun, mount, prey.place, prey.velocity);
     aim.turnTo(wanted, practice);
@@ -133,7 +140,9 @@ export class TankDuty {
     }
     const turn = shortestTurn(tank.yaw, yawTo(tank.place, this.#leg.place));
     const right = Math.abs(turn) < HEADING.good ? 0 : -Math.sign(turn);
-    return { forward: Math.abs(turn) < HEADING.most ? 1 : 0, right };
+    // Wheels turn nothing while they stand.
+    const rolls = tank.kind === TankKind.car || Math.abs(turn) < HEADING.most;
+    return { forward: rolls ? 1 : 0, right };
   }
 
   #standsToFire(place: Position, tick: number): boolean {

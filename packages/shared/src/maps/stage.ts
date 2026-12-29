@@ -58,6 +58,7 @@ export function atNight({ map, world }: Stage): Stage {
         { ...east, spawns },
       ],
       tanks: [],
+      cars: [],
       planes: [],
     },
     world,
@@ -95,10 +96,27 @@ export function isAtBase({ map }: Pick<Stage, "map">, team: Team, [x, , z]: Posi
 
 /** The middle of each zone, on the ground as it was before anything was dug or built. */
 export function zoneSites({ map, world }: Stage): Position[] {
-  return map.zones.map(([x, z]) => {
-    const blocks = world.groundAt(Math.floor(x / BLOCK_METRES), Math.floor(z / BLOCK_METRES));
-    return [x, blocks * BLOCK_METRES, z];
-  });
+  return map.zones.map((place) => onSoil(world, place));
+}
+
+/** The middle of each stronghold, in the same way. */
+export function strongholdSites({ map, world }: Stage): Position[] {
+  return map.strongholds.map(({ at }) => onSoil(world, at));
+}
+
+function onSoil(world: VoxelWorld, [x, z]: FlatPlace): Position {
+  const blocks = world.groundAt(Math.floor(x / BLOCK_METRES), Math.floor(z / BLOCK_METRES));
+  return [x, blocks * BLOCK_METRES, z];
+}
+
+/** Where light vehicles stand until somebody takes them. */
+export function carSites({ map, world }: Stage): VehicleSite<typeof TankKind.car>[] {
+  return map.cars.map((stand) => siteOf(world, stand));
+}
+
+/** Where boxes of ammunition stand, on the ground as it is now. */
+export function supplySites({ map, world }: Stage): Position[] {
+  return map.supplies.map((place) => groundedAt(world, place));
 }
 
 function siteOf<Kind>(world: VoxelWorld, { at, ...stand }: VehicleStand<Kind>): VehicleSite<Kind> {

@@ -1,5 +1,5 @@
 import { Weapon } from "../combat/arsenal.ts";
-import { KITS, type Kit, type Outfit } from "../combat/kits.ts";
+import { type Loadout, TRADES, type Trade } from "../combat/loadouts.ts";
 import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
 import type { MapId } from "../maps/game-map.ts";
 import { HOURS, type Hour } from "../maps/hour.ts";
@@ -35,6 +35,7 @@ import {
   writeBlockPlace,
   writeChunkChanges,
 } from "./chunk-changes.ts";
+import { readLoadout, writeLoadout } from "./loadout-bytes.ts";
 import {
   FALL_BYTES,
   type FallNews,
@@ -102,11 +103,12 @@ export const ServerMessageType = {
   crush: 24,
   strike: 25,
   medals: 26,
+  strongholds: 27,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
-/** `kit` is what they carry from their next life on, if not now already. */
-export type RosterEntry = { id: number; name: string; team: Team; kit: Kit; isBot: boolean };
+/** `trade` is that of what they carry from their next life on, if not now already. */
+export type RosterEntry = { id: number; name: string; team: Team; trade: Trade; isBot: boolean };
 
 /** What a player is told when they join: who they are, what they carry, and where they start. */
 export type Welcome = {
@@ -115,7 +117,8 @@ export type Welcome = {
   hour: Hour;
   playerId: number;
   tick: number;
-  outfit: Outfit;
+  team: Team;
+  loadout: Loadout;
   feet: Position;
   yaw: number;
 };
@@ -153,8 +156,6 @@ export const KillMeans = {
   blade: 6,
   fall: 7,
   mauled: 8,
-  /** With the butt of the weapon that is named. */
-  struck: 9,
 } as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 
@@ -205,8 +206,8 @@ export type Snapshot = {
   health: number;
   /** Ticks until the receiver may be back in the match. 0 while they live, and while it is theirs to ask for it. */
   respawnTicks: number;
-  /** How many walls of sandbags the receiver can still put up. */
-  sandbags: number;
+  /** What is left of the plates from an armoury. */
+  plates: number;
   others: PlayerPose[];
   /** All of them and the wrecks of tanks, the receiver's own too. */
   vehicles: VehiclePoses;
@@ -215,7 +216,7 @@ export type Snapshot = {
 
 export type ServerMessage =
   | ({ type: typeof ServerMessageType.welcome } & Welcome)
-  /** Everyone in the room, sent whenever someone joins, leaves or takes another kit. */
+  /** Everyone in the room, sent whenever someone joins, leaves or takes another loadout. */
   | { type: typeof ServerMessageType.roster; players: RosterEntry[] }
   | { type: typeof ServerMessageType.pong; sentAt: number; tick: number }
   | ({ type: typeof ServerMessageType.snapshot } & Snapshot)
@@ -248,6 +249,8 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.stock; stocks: Stock[] }
   /** All zones of the map, in its order. Sent whenever one changes. */
   | { type: typeof ServerMessageType.zones; zones: ZoneState[] }
+  /** The same for the strongholds. */
+  | { type: typeof ServerMessageType.strongholds; strongholds: ZoneState[] }
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
@@ -263,7 +266,7 @@ const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 /** Speeds are told to a fiftieth of a metre per second. */
 const SPEED_STEPS = 50;
 
-const ARMOUR_SIDES: readonly ArmourSide[] = ["front", "side", "rear"];
+const ARMOUR_SIDES: readonly ArmourSide[] = ["front", "side", "rear", "top"];
 
 const SCORE_BYTES = 8;
 const STOCK_BYTES = 9;
@@ -284,13 +287,14 @@ export function encodeWelcome({
   hour,
   playerId,
   tick,
-  outfit,
+  team,
+  loadout,
   feet,
   yaw,
 }: Welcome): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(25).uint8(ServerMessageType.welcome).uint8(MODES.indexOf(mode));
+  const writer = new ByteWriter(28).uint8(ServerMessageType.welcome).uint8(MODES.indexOf(mode));
   writer.uint8(map).uint8(hour).uint8(playerId).uint32(tick);
-  writer.uint8(outfit.team).uint8(outfit.kit);
+  writeLoadout(writer.uint8(team), loadout);
   writeExact(writer, feet);
   writeAngle(writer, yaw);
   return writer.finish();
@@ -305,11 +309,11 @@ export function encodePlan(news: PlanNews): Uint8Array<ArrayBuffer> {
 export function encodeRoster(players: readonly RosterEntry[]): Uint8Array<ArrayBuffer> {
   const size = players.reduce((total, { name }) => total + 5 + name.length * 2, 2);
   const writer = new ByteWriter(size).uint8(ServerMessageType.roster).uint8(players.length);
-  for (const { id, name, team, kit, isBot } of players) {
+  for (const { id, name, team, trade, isBot } of players) {
     writer
       .uint8(id)
       .uint8(team)
-      .uint8(kit)
+      .uint8(trade)
       .uint8(isBot ? 1 : 0)
       .text(name);
   }
@@ -321,12 +325,12 @@ export function encodePong(sentAt: number, tick: number): Uint8Array<ArrayBuffer
 }
 
 export function encodeSnapshot(snapshot: Snapshot): Uint8Array<ArrayBuffer> {
-  const { tick, lastCommand, self, health, respawnTicks, sandbags, others, vehicles, crates } = snapshot;
+  const { tick, lastCommand, self, health, respawnTicks, plates, others, vehicles, crates } = snapshot;
   const posesBytes = others.length * PLAYER_POSE_BYTES + vehiclesBytes(vehicles) + crates.length * CRATE_POSE_BYTES;
   const size = SNAPSHOT_BYTES + posesBytes;
   const writer = new ByteWriter(size).uint8(ServerMessageType.snapshot).uint32(tick).uint32(lastCommand);
   writeActor(writer, self);
-  writer.uint8(health).uint16(respawnTicks).uint8(sandbags).uint8(others.length);
+  writer.uint8(health).uint16(respawnTicks).uint8(plates).uint8(others.length);
   for (const pose of others) {
     writePlayerPose(writer, pose);
   }
@@ -384,7 +388,18 @@ export function encodeStock(stocks: readonly Stock[]): Uint8Array<ArrayBuffer> {
 }
 
 export function encodeZones(zones: readonly ZoneState[]): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(2 + zones.length * ZONE_BYTES).uint8(ServerMessageType.zones).uint8(zones.length);
+  return encodeFlags(ServerMessageType.zones, zones);
+}
+
+export function encodeStrongholds(strongholds: readonly ZoneState[]): Uint8Array<ArrayBuffer> {
+  return encodeFlags(ServerMessageType.strongholds, strongholds);
+}
+
+function encodeFlags(
+  type: typeof ServerMessageType.zones | typeof ServerMessageType.strongholds,
+  zones: readonly ZoneState[],
+): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(2 + zones.length * ZONE_BYTES).uint8(type).uint8(zones.length);
   for (const { flag, raised, isHeld, isContested } of zones) {
     writer
       .uint8(flag ?? NO_TEAM)
@@ -449,11 +464,12 @@ export function encodeMedals(medals: readonly Medal[]): Uint8Array<ArrayBuffer> 
   return writer.finish();
 }
 
-export function encodeStandings({ isOver, endsAt, points, scores }: Standings): Uint8Array<ArrayBuffer> {
-  const writer = new ByteWriter(7 + TEAMS.length * 2 + scores.length * SCORE_BYTES)
+export function encodeStandings({ isOver, endsAt, points, goal, scores }: Standings): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(9 + TEAMS.length * 2 + scores.length * SCORE_BYTES)
     .uint8(ServerMessageType.standings)
     .uint8(isOver ? 1 : 0)
-    .uint32(endsAt);
+    .uint32(endsAt)
+    .uint16(goal);
   for (const team of TEAMS) {
     writer.uint16(points[team]);
   }
@@ -520,7 +536,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         hour: readMember(reader, HOURS),
         playerId: reader.uint8(),
         tick: reader.uint32(),
-        outfit: { team: readMember(reader, TEAMS), kit: readMember(reader, KITS) },
+        team: readMember(reader, TEAMS),
+        loadout: readLoadout(reader),
         feet: readExact(reader),
         yaw: readAngle(reader),
       };
@@ -530,7 +547,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         players: Array.from({ length: reader.uint8() }, () => ({
           id: reader.uint8(),
           team: readMember(reader, TEAMS),
-          kit: readMember(reader, KITS),
+          trade: readMember(reader, TRADES),
           isBot: reader.uint8() === 1,
           name: reader.text(),
         })),
@@ -545,7 +562,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         self: readActor(reader),
         health: reader.uint8(),
         respawnTicks: reader.uint16(),
-        sandbags: reader.uint8(),
+        plates: reader.uint8(),
         others: Array.from({ length: reader.uint8() }, () => readPlayerPose(reader)),
         vehicles: readVehicles(reader),
         crates: Array.from({ length: reader.uint8() }, () => readCratePose(reader)),
@@ -622,6 +639,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, stocks: Array.from({ length: reader.uint8() }, () => readStock(reader)) };
     case ServerMessageType.zones:
       return { type, zones: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
+    case ServerMessageType.strongholds:
+      return { type, strongholds: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
     case ServerMessageType.nextMap:
       return { type, map: readMember(reader, MAP_IDS) };
     case ServerMessageType.restart:
@@ -635,10 +654,13 @@ function readServerMessage(reader: ByteReader): ServerMessage {
   }
 }
 
+function readClock(reader: ByteReader): Pick<Standings, "isOver" | "endsAt" | "goal"> {
+  return { isOver: reader.uint8() === 1, endsAt: reader.uint32(), goal: reader.uint16() };
+}
+
 function readStandings(reader: ByteReader): Standings {
   return {
-    isOver: reader.uint8() === 1,
-    endsAt: reader.uint32(),
+    ...readClock(reader),
     points: { [Team.allies]: reader.uint16(), [Team.axis]: reader.uint16(), [Team.comintern]: reader.uint16() },
     scores: Array.from({ length: reader.uint8() }, () => ({
       playerId: reader.uint8(),

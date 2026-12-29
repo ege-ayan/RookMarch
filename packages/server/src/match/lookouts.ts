@@ -34,6 +34,10 @@ export class Lookouts {
     return (this.#markedUntil.get(id) ?? 0) > tick;
   }
 
+  mark(id: number, tick: number): void {
+    this.#markedUntil.set(id, tick + MARKED_TICKS);
+  }
+
   /** Whoever dies is not marked any more when they come back. */
   forget(id: number): void {
     this.#markedUntil.delete(id);

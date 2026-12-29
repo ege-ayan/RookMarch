@@ -1,4 +1,4 @@
-import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
@@ -28,6 +28,7 @@ import {
   encodeStandings,
   encodeStock,
   encodeStrike,
+  encodeStrongholds,
   encodeWelcome,
   encodeWreck,
   encodeZones,
@@ -47,6 +48,7 @@ import { Night } from "../night/night.ts";
 import type { Arena } from "./arena.ts";
 import { Battle, type BattleEvents } from "./battle.ts";
 import type { Fighter } from "./fighter.ts";
+import type { MatchLength } from "./scoreboard.ts";
 
 type Packet = Uint8Array<ArrayBuffer>;
 
@@ -60,7 +62,7 @@ export type Connection = {
 type Player = { name: string; fighter: Fighter; toldStock: string };
 
 /** Someone who comes into a match. */
-export type Entrant = { name: string; kit: Kit; side: Side; respawnsByItself: boolean };
+export type Entrant = { name: string; loadouts: LoadoutSet; side: Side };
 
 /** What the players of a match send while it lasts. */
 export type MatchMessage = Extract<
@@ -96,6 +98,7 @@ export type MatchSetup = {
   arenaOf: (map: MapId) => Arena;
   /** The bots at first. */
   bots: readonly BotPlan[];
+  length: MatchLength;
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire: boolean;
   random: Random;
@@ -120,6 +123,7 @@ export class Match {
   #toldNight: NightState | null = null;
   #toldStandings: Standings | null = null;
   #toldZones: readonly ZoneState[] | null = null;
+  #toldStrongholds: readonly ZoneState[] | null = null;
 
   constructor(setup: MatchSetup) {
     this.#setup = setup;
@@ -175,6 +179,7 @@ export class Match {
     this.#battle = new Battle(this.#open(), events, (last) => this.#nextStage(last));
     this.#battle.hasFriendlyFire = setup.hasFriendlyFire;
     this.#battle.hour = this.#hour;
+    this.#battle.limit(setup.length);
     if (setup.mode === Mode.zones) {
       this.#battle.contestZones();
     }
@@ -251,7 +256,8 @@ export class Match {
     if (this.#battle.tick % TICKS_PER_STANDINGS === 0 && this.#toldStandings !== this.#battle.standings) {
       this.#sendStandings();
     }
-    if (this.#battle.tick % TICKS_PER_ZONE_NEWS === 0 && this.#setup.mode === Mode.zones) {
+    if (this.#battle.tick % TICKS_PER_ZONE_NEWS === 0) {
+      this.#sendStrongholds();
       this.#sendZones();
     }
     if (this.#night !== null) {
@@ -277,9 +283,17 @@ export class Match {
 
   #sendZones(): void {
     const { zones } = this.#battle;
-    if (this.#toldZones !== zones) {
+    if (this.#setup.mode === Mode.zones && this.#toldZones !== zones) {
       this.#toldZones = zones;
       this.#sendTo(() => true, encodeZones(zones));
+    }
+  }
+
+  #sendStrongholds(): void {
+    const { strongholds } = this.#battle;
+    if (strongholds.length > 0 && this.#toldStrongholds !== strongholds) {
+      this.#toldStrongholds = strongholds;
+      this.#sendTo(() => true, encodeStrongholds(strongholds));
     }
   }
 
@@ -295,13 +309,11 @@ export class Match {
   }
 
   /** Lets someone in, who starts at the base of their team. */
-  admit(connection: Connection, { name, kit, side, respawnsByItself }: Entrant): void {
+  admit(connection: Connection, { name, loadouts, side }: Entrant): void {
     const team = this.#teamOn(side);
     this.#squad?.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team) - 1, () => this.#freeId());
-    const outfit = { team, kit };
-    const { fighter, spawn } = this.#battle.enlist(this.#freeId(), outfit);
+    const { fighter, spawn } = this.#battle.enlist(this.#freeId(), { team, loadouts });
     if (this.#night === null) {
-      fighter.respawnsByItself = respawnsByItself;
       this.#battle.askFirst(fighter);
     }
     this.#players.set(connection, { name, fighter, toldStock: "" });
@@ -312,7 +324,8 @@ export class Match {
         hour: this.#battle.hour,
         playerId: fighter.id,
         tick: this.#battle.tick,
-        outfit,
+        team,
+        loadout: fighter.loadout,
         ...spawn,
       }),
     );
@@ -324,6 +337,7 @@ export class Match {
     this.#sendStandings();
     this.#toldNight = null;
     this.#toldZones = null;
+    this.#toldStrongholds = null;
   }
 
   leave(connection: Connection): void {
@@ -337,29 +351,24 @@ export class Match {
   }
 
   /** Lets someone go on for the other team. */
-  move(connection: Connection, { side, kit }: Pick<Entrant, "side" | "kit">): void {
+  move(connection: Connection, { side, loadouts }: Pick<Entrant, "side" | "loadouts">): void {
     const fighter = this.#players.get(connection)?.fighter;
     if (fighter !== undefined) {
       this.#battle.transfer(fighter, this.#teamOn(side));
-      fighter.choose(kit);
+      fighter.choose(loadouts);
       this.#fillUp();
       this.#sendRoster();
     }
   }
 
-  equip(connection: Connection, kit: Kit): void {
+  equip(connection: Connection, loadouts: LoadoutSet): void {
     const fighter = this.#players.get(connection)?.fighter;
-    if (fighter !== undefined && fighter.kit !== kit) {
-      fighter.choose(kit);
-      this.#sendRoster();
-    }
-  }
-
-  /** Lets someone come back by themselves from now on, or only when they ask. At night the waves decide that. */
-  pace(connection: Connection, respawnsByItself: boolean): void {
-    const fighter = this.#players.get(connection)?.fighter;
-    if (fighter !== undefined && this.#night === null) {
-      fighter.respawnsByItself = respawnsByItself;
+    if (fighter !== undefined) {
+      const { trade } = fighter;
+      fighter.choose(loadouts);
+      if (fighter.trade !== trade) {
+        this.#sendRoster();
+      }
     }
   }
 
@@ -459,20 +468,20 @@ export class Match {
     const { tick, poses, vehicles, crates } = this.#battle;
     const teams = new Map(this.#battle.fighters.map(({ id, team }) => [id, team]));
     for (const [connection, { fighter }] of this.#players) {
-      const { id, team, commands, health, respawnTicks, sandbags } = fighter;
+      const { id, team, commands, health, plates, respawnTicks } = fighter;
       const self = this.#battle.actorOf(fighter);
       const others = poses
         .filter((pose) => pose.id !== id)
         // Nobody is told that they or their friends are marked.
         .map((pose) => ({ ...pose, isMarked: pose.isMarked && teams.get(pose.id) !== team }));
-      const own = { lastCommand: commands.lastCommand, self, health, respawnTicks, sandbags };
+      const own = { lastCommand: commands.lastCommand, self, health, plates, respawnTicks };
       connection.send(encodeSnapshot({ tick, ...own, others, vehicles, crates }));
     }
   }
 
   #sendRoster(): void {
     const entries = (members: Iterable<Omit<Player, "toldStock">>, isBot: boolean): RosterEntry[] =>
-      Array.from(members, ({ name, fighter: { id, team, kit } }) => ({ id, name, team, kit, isBot }));
+      Array.from(members, ({ name, fighter: { id, team, trade } }) => ({ id, name, team, trade, isBot }));
     const roster = [...entries(this.#players.values(), false), ...entries(this.#squad?.bots ?? [], true)];
     this.#sendTo(() => true, encodeRoster(roster));
   }

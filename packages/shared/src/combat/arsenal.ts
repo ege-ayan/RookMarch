@@ -4,7 +4,6 @@ import type { Firearm } from "./firearm.ts";
 import {
   BAR,
   BAZOOKA,
-  BUTT,
   COLT,
   DP_27,
   DRILLING,
@@ -27,11 +26,12 @@ import {
   TOZ_B,
   TRENCH_GUN,
 } from "./hand-arms.ts";
-import { CHARGE, FLAK, HEAVY_CANNON, MACHINE_GUN, RAM } from "./mounted-arms.ts";
+import * as issued from "./issued-arms.ts";
+import { CHARGE, FLAK, HEAVY_CANNON, MACHINE_GUN, QUAD_MAXIM, RAM } from "./mounted-arms.ts";
 import * as night from "./night-arms.ts";
 import * as planes from "./plane-arms.ts";
 import * as tanks from "./tank-arms.ts";
-import { AMMO_BOX, GRENADE, SMOKE_GRENADE } from "./thrown-arms.ts";
+import * as thrown from "./thrown-arms.ts";
 
 export const Weapon = {
   garand: 0,
@@ -101,9 +101,7 @@ export const Weapon = {
   bile: 56,
   /** The gun that Old Iron carries. */
   ironGun: 57,
-  /** Whatever is in someone's hands, when they strike with it instead of firing. */
-  butt: 58,
-  /** What only the stores of the night have. */
+  owen: 58,
   sten: 59,
   greaseGun: 60,
   m1Carbine: 61,
@@ -150,6 +148,29 @@ export const Weapon = {
   musket: 97,
   spark: 98,
   gob: 99,
+  piat: 100,
+  welrod: 101,
+  mg34: 102,
+  beretta38: 103,
+  p38: 104,
+  volkssturmgewehr: 105,
+  avs36: 106,
+  fedorov: 107,
+  pps43: 108,
+  maximTokarev: 109,
+  nagant: 110,
+  obrez: 111,
+  /** What the G key does besides throwing something that bursts. */
+  medicineBox: 112,
+  repairKit: 113,
+  sandbags: 114,
+  signalSmoke: 115,
+  bouncingMine: 116,
+  /** What follows a signal, and what a mine does when somebody has stepped on it. */
+  airStrike: 117,
+  mineBurst: 118,
+  /** On the bed of a lorry. */
+  quadMaxim: 119,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -169,7 +190,7 @@ export const WONDERS = [
   Weapon.beehive,
 ] as const;
 
-/** All that no class carries. They can be had at night, for points. */
+/** All that the stores of the night sell. */
 export const NIGHT_WEAPONS = [
   Weapon.sten,
   Weapon.greaseGun,
@@ -216,17 +237,35 @@ export const HAND_WEAPONS = [
   Weapon.mosinScoped,
   Weapon.tozB,
   Weapon.tokarev,
+  Weapon.owen,
+  Weapon.piat,
+  Weapon.welrod,
+  Weapon.mg34,
+  Weapon.beretta38,
+  Weapon.p38,
+  Weapon.volkssturmgewehr,
+  Weapon.avs36,
+  Weapon.fedorov,
+  Weapon.pps43,
+  Weapon.maximTokarev,
+  Weapon.nagant,
+  Weapon.obrez,
   ...NIGHT_WEAPONS,
 ] as const;
 export type HandWeapon = (typeof HAND_WEAPONS)[number];
 
-/** What a soldier throws without putting their weapon away. */
+/** What a soldier throws, sets down or puts up without putting their weapon away. */
 export const THROWN_WEAPONS = [
   Weapon.grenade,
   Weapon.smokeGrenade,
   Weapon.ammoBox,
   Weapon.molotov,
   Weapon.alarmClock,
+  Weapon.medicineBox,
+  Weapon.repairKit,
+  Weapon.sandbags,
+  Weapon.signalSmoke,
+  Weapon.bouncingMine,
 ] as const;
 export type ThrownWeapon = (typeof THROWN_WEAPONS)[number];
 
@@ -247,10 +286,11 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.drilling]: DRILLING,
   [Weapon.spade]: SPADE,
   [Weapon.knife]: KNIFE,
-  [Weapon.grenade]: GRENADE,
-  [Weapon.smokeGrenade]: SMOKE_GRENADE,
-  [Weapon.ammoBox]: AMMO_BOX,
+  [Weapon.grenade]: thrown.GRENADE,
+  [Weapon.smokeGrenade]: thrown.SMOKE_GRENADE,
+  [Weapon.ammoBox]: thrown.AMMO_BOX,
   [Weapon.machineGun]: MACHINE_GUN,
+  [Weapon.quadMaxim]: QUAD_MAXIM,
   [Weapon.flak]: FLAK,
   [Weapon.heavyCannon]: HEAVY_CANNON,
   [Weapon.shermanGun]: tanks.SHERMAN_GUN,
@@ -289,7 +329,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.horns]: dead.HORNS,
   [Weapon.bile]: dead.BILE,
   [Weapon.ironGun]: dead.IRON_GUN,
-  [Weapon.butt]: BUTT,
+  [Weapon.owen]: issued.OWEN,
   [Weapon.sten]: night.STEN,
   [Weapon.greaseGun]: night.GREASE_GUN,
   [Weapon.m1Carbine]: night.M1_CARBINE,
@@ -331,4 +371,23 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.musket]: dead.MUSKET,
   [Weapon.spark]: dead.SPARK,
   [Weapon.gob]: dead.GOB,
+  [Weapon.piat]: issued.PIAT,
+  [Weapon.welrod]: issued.WELROD,
+  [Weapon.mg34]: issued.MG34,
+  [Weapon.beretta38]: issued.BERETTA_38,
+  [Weapon.p38]: issued.P38,
+  [Weapon.volkssturmgewehr]: issued.VOLKSSTURMGEWEHR,
+  [Weapon.avs36]: issued.AVS_36,
+  [Weapon.fedorov]: issued.FEDOROV,
+  [Weapon.pps43]: issued.PPS_43,
+  [Weapon.maximTokarev]: issued.MAXIM_TOKAREV,
+  [Weapon.nagant]: issued.NAGANT,
+  [Weapon.obrez]: issued.OBREZ,
+  [Weapon.medicineBox]: thrown.MEDICINE_BOX,
+  [Weapon.repairKit]: thrown.REPAIR_KIT,
+  [Weapon.sandbags]: thrown.SANDBAGS,
+  [Weapon.signalSmoke]: thrown.SIGNAL_SMOKE,
+  [Weapon.bouncingMine]: thrown.BOUNCING_MINE,
+  [Weapon.airStrike]: thrown.AIR_STRIKE,
+  [Weapon.mineBurst]: thrown.MINE_BURST,
 };

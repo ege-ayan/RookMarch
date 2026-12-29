@@ -47,6 +47,9 @@ export const SALTGRAVE: GameMap = {
   planes: [],
   guns: gunsIn(NESTS),
   hotspots: [],
+  supplies: [],
+  strongholds: [],
+  cars: [],
   zones: [],
   tankPosts: [],
   night: {

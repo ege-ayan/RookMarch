@@ -1,20 +1,22 @@
 import type { HandWeapon, ThrownWeapon } from "@rookmarch/shared/combat/arsenal";
 import { NO_FIREARM } from "@rookmarch/shared/combat/firearm";
-import { gearOf, type Kit, type Outfit } from "@rookmarch/shared/combat/kits";
+import { type Loadout, type LoadoutSet, type Trade, tradeOf } from "@rookmarch/shared/combat/loadouts";
 import {
   type Arms,
+  type Carried,
   DRAW_TICKS,
+  enriched,
   FULL_HEALTH,
+  forNight,
   freshSoldier,
   fullHealth,
   heldFirearm,
-  heldWeapon,
   needsSupplies,
-  rationed,
   rearmed,
   resupplied,
   SLOW_TICKS,
   type Soldier,
+  shownWeapon,
   stocked,
   takenUp,
   throwing,
@@ -22,10 +24,12 @@ import {
   withThrown,
 } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player";
+import { leanToRight } from "@rookmarch/shared/movement/leaning";
+import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
 import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { BANDAGED_HEALTH, PLATES, StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import type { Berth } from "@rookmarch/shared/vehicles/seats";
@@ -34,8 +38,6 @@ import { CommandQueue } from "./command-queue.ts";
 import type { Spawn } from "./spawns.ts";
 
 const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
-/** Whoever does not choose what to come in begins on foot after this. */
-const CHOICE_TICKS = TICKS_PER_SECOND * 12;
 
 /** Health comes back after this long without a hit, and sooner with a medic's flask. */
 const RECOVERY_DELAY_TICKS = { usual: TICKS_PER_SECOND * 5, short: TICKS_PER_SECOND * 3 } as const;
@@ -44,8 +46,13 @@ const TICKS_PER_RECOVERED_HEALTH = 3;
 /** Whoever gets out of their tank and holds the key for so long sets a charge in it. */
 const SCUTTLING_TICKS = Math.round(TICKS_PER_SECOND * 0.8);
 
-/** A soldier this close to where they started may still change their kit, in metres. */
+/** A soldier this close to where they started may still change what they carry, in metres. */
 const BASE_METRES = 6;
+
+const NO_STRONGHOLDS: ReadonlySet<StrongholdKind> = new Set();
+
+/** Whose side somebody is on, and what they carry on each of them. */
+export type Outfit = { team: Team; loadouts: LoadoutSet };
 
 type Look = Pick<PlayerInput, "yaw" | "pitch" | "aim">;
 
@@ -63,15 +70,12 @@ export class Fighter {
   arrival: Arrival = null;
   /** Whether they are asked what to come in before a match begins for them. Bots are not. */
   getsToChoose = false;
-  /** Whether they come back as soon as they may, and not only once they ask for it. */
-  respawnsByItself = true;
-  /** How many walls of sandbags they can still put up. */
-  sandbags: number;
+  /** Whether they come back as soon as they may, and not only once they ask for it, as people have to. */
+  respawnsByItself = false;
   #soldier: Soldier;
   #look: Look;
   #isUsing = false;
   #usingTicks = 0;
-  #isBuilding = false;
   #health = FULL_HEALTH;
   #respawnTicks = 0;
   #isChoosing = false;
@@ -80,16 +84,19 @@ export class Fighter {
   #ticksSinceHit = 0;
   /** What they had in their hands before they went down. */
   #putAway: Arms | null = null;
-  #kit: Kit;
+  #loadouts: LoadoutSet;
+  /** Which strongholds help them. */
+  #allies: ReadonlySet<StrongholdKind> = NO_STRONGHOLDS;
+  /** What is left of the plates that an armoury has put on them. */
+  #plates = 0;
   #base: Position;
 
-  constructor(id: number, { team, kit }: Outfit, { feet, yaw }: Spawn) {
+  constructor(id: number, { team, loadouts }: Outfit, { feet, yaw }: Spawn) {
     this.id = id;
     this.team = team;
-    this.#kit = kit;
+    this.#loadouts = loadouts;
     this.#base = feet;
-    this.#soldier = freshSoldier(feet, { team, kit });
-    this.sandbags = gearOf({ team, kit }).sandbags;
+    this.#soldier = freshSoldier(feet, loadouts[team]);
     this.#look = { yaw, pitch: 0, aim: false };
   }
 
@@ -98,8 +105,12 @@ export class Fighter {
   }
 
   /** What they carry from their next life on, if not now already. */
-  get kit(): Kit {
-    return this.#kit;
+  get loadout(): Loadout {
+    return this.#loadouts[this.team];
+  }
+
+  get trade(): Trade {
+    return tradeOf(this.loadout);
   }
 
   get look(): Look {
@@ -108,6 +119,10 @@ export class Fighter {
 
   get health(): number {
     return this.#health;
+  }
+
+  get plates(): number {
+    return this.#plates;
   }
 
   /** Ticks until the soldier may come back, 0 while they live or could come at any time. */
@@ -147,7 +162,9 @@ export class Fighter {
       isAiming: aim,
       isAlive: this.isAlive,
       isReloading: heldFirearm(arms).reloadTicks > 0,
-      weapon: heldWeapon(arms),
+      weapon: shownWeapon(arms),
+      lean: this.berth === null ? leanToRight(body.lean, yaw) : 0,
+      isClimbing: body.climbTicks > 0,
       isParachuting: body.isParachuting,
       isDown: this.#soldier.isDown,
     };
@@ -177,11 +194,8 @@ export class Fighter {
     return this.isAlive && this.lastTankId !== null && this.#usingTicks === SCUTTLING_TICKS;
   }
 
-  /** True once each time that a living player on foot presses the key to build. */
-  hasPressedBuild({ build }: Pick<PlayerInput, "build">): boolean {
-    const isNew = build && !this.#isBuilding;
-    this.#isBuilding = build;
-    return isNew && this.isAlive && this.berth === null;
+  get isHurt(): boolean {
+    return this.isAlive && !this.isDown && this.#health < this.#fullHealth;
   }
 
   /** Replaces what they have used up. False when they lack nothing. */
@@ -193,14 +207,20 @@ export class Fighter {
     return isInNeed;
   }
 
-  /** Hands over another kit, at once at the soldier's base and else when they come back. */
-  choose(kit: Kit): void {
-    this.#kit = kit;
-    const { body, arms } = this.#soldier;
+  /** Gives them back what they could not use where they are. */
+  returnThrown(): void {
+    const { arms } = this.#soldier;
+    this.#soldier = { ...this.#soldier, arms: { ...arms, thrownLeft: arms.thrownLeft + 1 } };
+  }
+
+  /** Hands over something else to carry, at once at the soldier's base and else when they come back. */
+  choose(loadouts: LoadoutSet): void {
+    const before = this.loadout;
+    this.#loadouts = loadouts;
+    const { body } = this.#soldier;
     const metres = Math.hypot(body.feet[0] - this.#base[0], body.feet[2] - this.#base[2]);
-    if (this.isAlive && this.berth === null && metres < BASE_METRES && arms.outfit.kit !== kit) {
-      this.#soldier = rearmed(this.#soldier, { team: this.team, kit });
-      this.sandbags = gearOf({ team: this.team, kit }).sandbags;
+    if (this.isAlive && this.berth === null && metres < BASE_METRES && !isSameLoadout(before, this.loadout)) {
+      this.#soldier = rearmed(this.#soldier, this.loadout);
     }
   }
 
@@ -209,9 +229,9 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, body };
   }
 
-  /** Leaves them only so much ammunition from now on. */
-  ration(): void {
-    this.#soldier = rationed(this.#soldier);
+  /** Leaves them nothing but these for the night. */
+  strip(weapons: Omit<Carried, "first">, thrown: ThrownWeapon): void {
+    this.#soldier = forNight(this.#soldier, weapons, thrown);
   }
 
   /** Gives them so many magazines for each weapon, all that they can carry by default. */
@@ -255,7 +275,8 @@ export class Fighter {
   }
 
   get #fullHealth(): number {
-    return fullHealth(this.#soldier);
+    const bandaged = this.#allies.has(StrongholdKind.hospital) ? BANDAGED_HEALTH : 0;
+    return fullHealth(this.#soldier) + bandaged;
   }
 
   get #recoveryDelay(): number {
@@ -290,10 +311,10 @@ export class Fighter {
       isPinned: false,
       arms: {
         ...arms,
-        weapons: { first: pistol, second: null },
-        first: { ...stocked(pistol, false, NO_RATIONS), spares: null },
-        second: NO_FIREARM,
-        holdsSecond: false,
+        weapons: { ...arms.weapons, first: null, second: pistol },
+        first: NO_FIREARM,
+        second: { ...stocked(pistol, false, NO_RATIONS), reserve: null },
+        slot: Slot.second,
         throwTicks: 0,
         blowTicks: 0,
         drawTicks: DRAW_TICKS,
@@ -320,7 +341,7 @@ export class Fighter {
     this.#health = 0;
     this.#soldier = { ...this.#soldier, isAlive: false };
     this.#isChoosing = true;
-    this.#respawnTicks = CHOICE_TICKS;
+    this.#respawnTicks = 0;
   }
 
   /** They want to come in, at once if they have not been in the match yet and else as soon as they may. */
@@ -346,10 +367,42 @@ export class Fighter {
     return false;
   }
 
-  /** True when they die of it. */
-  suffer(damage: number): boolean {
+  /** From now on these strongholds help them, and no others. What is new does so at once. */
+  relyOn(strongholds: ReadonlySet<StrongholdKind>): void {
+    const before = this.#allies;
+    this.#allies = strongholds;
+    if (!strongholds.has(StrongholdKind.armoury)) {
+      this.#plates = 0;
+    }
+    this.#health = Math.min(this.#health, this.#fullHealth);
+    if (this.isAlive) {
+      this.#equipFrom(new Set(Array.from(strongholds).filter((kind) => !before.has(kind))));
+    }
+  }
+
+  #equipFrom(strongholds: ReadonlySet<StrongholdKind>): void {
+    if (strongholds.has(StrongholdKind.hospital) && !this.isDown) {
+      this.#health += BANDAGED_HEALTH;
+    }
+    if (strongholds.has(StrongholdKind.armoury)) {
+      this.#plates = PLATES;
+    }
+    if (strongholds.has(StrongholdKind.armsDealer)) {
+      this.#soldier = enriched(this.#soldier);
+    }
+  }
+
+  die(): void {
+    this.#plates = 0;
+    this.suffer(this.#health);
+  }
+
+  /** True when they die of it. Plates stop bullets, but break nobody's fall. */
+  suffer(damage: number, isStoppedByPlates = true): boolean {
     this.#ticksSinceHit = 0;
-    this.#health = Math.max(0, this.#health - Math.round(damage));
+    const stopped = isStoppedByPlates ? Math.min(this.#plates, Math.round(damage)) : 0;
+    this.#plates -= stopped;
+    this.#health = Math.max(0, this.#health - Math.round(damage) + stopped);
     if (this.isAlive) {
       return false;
     }
@@ -366,9 +419,16 @@ export class Fighter {
     this.#respawnTicks = 0;
     this.#ticksSinceHit = 0;
     this.#base = feet;
-    const outfit = { team: this.team, kit: this.#kit };
-    this.#soldier = freshSoldier(feet, outfit);
-    this.sandbags = gearOf(outfit).sandbags;
+    this.#soldier = freshSoldier(feet, this.loadout);
     this.#look = { yaw, pitch: 0, aim: false };
+    this.#plates = 0;
+    this.#equipFrom(this.#allies);
   }
+}
+
+function isSameLoadout(one: Loadout, other: Loadout): boolean {
+  const { primary, secondary, blade, utility } = one;
+  return (
+    primary === other.primary && secondary === other.secondary && blade === other.blade && utility === other.utility
+  );
 }

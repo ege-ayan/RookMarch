@@ -10,7 +10,7 @@ import { gunLook, gunnerEyes } from "./fixed-gun.ts";
 import type { PlaneState } from "./plane.ts";
 import { type PlaneBombs, planeTraits } from "./plane-traits.ts";
 import { Seat } from "./seats.ts";
-import { tankTraits } from "./tank-traits.ts";
+import { type TankMachineGun, tankTraits } from "./tank-traits.ts";
 import { type Aimed, gunDirection, gunMount, gunnerFeet } from "./turret.ts";
 
 /** How far below its middle an aircraft carries bombs, in metres. */
@@ -41,9 +41,9 @@ export function firedWith(
   }
   switch (ride.seat) {
     case Seat.driver:
-      return [firedShell(ride.tank)];
+      return firedShell(ride.tank);
     case Seat.gunner:
-      return carrier === null ? [] : [firedByGunner(shooterId, carrier, command)];
+      return carrier === null ? [] : [firedByGunner(shooterId, carrier, ride.weapon, command)];
     case Seat.pilot:
       return isBomb(weapon) ? [droppedBomb(ride.plane, weapon)] : [firedFromWings(shooterId, ride.plane, command)];
     case Seat.gun: {
@@ -66,8 +66,9 @@ export function isBomb(weapon: Weapon): weapon is PlaneBombs {
 }
 
 /** What a tank fires from its main gun. */
-export function firedShell(tank: Aimed): Bullet {
-  return bulletAlong(tankTraits(tank).gun, gunMount(tank), gunDirection(tank));
+export function firedShell(tank: Aimed): Bullet[] {
+  const { gun } = tankTraits(tank);
+  return gun === null ? [] : [bulletAlong(gun, gunMount(tank), gunDirection(tank))];
 }
 
 /** What an aircraft drops. It goes on as fast as the aircraft did, and falls. */
@@ -75,10 +76,10 @@ export function droppedBomb({ place: [x, y, z], yaw, pitch, speed }: PlaneState,
   return bulletAlong(weapon, [x, y - BOMB_RACK, z], directionOf(yaw, pitch), speed);
 }
 
-function firedByGunner(shooterId: number, tank: Aimed, command: PlayerCommand): Bullet {
+function firedByGunner(shooterId: number, tank: Aimed, weapon: TankMachineGun, command: PlayerCommand): Bullet {
   const eyes = eyesOf({ feet: gunnerFeet(tank), isCrouched: false });
-  const { aimed, hip } = ARSENAL[Weapon.machineGun].spread;
-  return strayBullet(Weapon.machineGun, eyes, command, { shooterId, spread: command.input.aim ? aimed : hip });
+  const { aimed, hip } = ARSENAL[weapon].spread;
+  return strayBullet(weapon, eyes, command, { shooterId, spread: command.input.aim ? aimed : hip });
 }
 
 /** The guns in both wings fire as one, from the nose. */

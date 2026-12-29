@@ -1,9 +1,10 @@
 import { HAND_WEAPONS, type HandWeapon } from "../combat/arsenal.ts";
 import type { Position } from "../movement/collision.ts";
-import { HULL, type Hull, TANK_DECKS } from "../movement/hulls.ts";
+import type { Hull } from "../movement/hulls.ts";
 import { TEAMS, type Team } from "../team.ts";
 import { GUN_KINDS, type GunKind } from "../vehicles/fixed-gun.ts";
 import { PLANE_KINDS, type PlaneKind } from "../vehicles/plane-kinds.ts";
+import { tankHull } from "../vehicles/tank-hulls.ts";
 import { TANK_KINDS, type TankKind } from "../vehicles/tank-kinds.ts";
 import type { Aimed } from "../vehicles/turret.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
@@ -28,6 +29,8 @@ export type PlayerPose = {
   yaw: number;
   pitch: number;
   weapon: HandWeapon;
+  /** How far their head is out to their right, in metres. */
+  lean: number;
 } & PoseFlags;
 
 type PoseFlags = {
@@ -40,6 +43,8 @@ type PoseFlags = {
   isMarked: boolean;
   /** Lies on the ground, badly hurt. */
   isDown: boolean;
+  /** Pulls themselves up on something. */
+  isClimbing: boolean;
 };
 
 /** `make` is the side that built a vehicle, and `team` the one that it belongs to now, null for nobody. */
@@ -80,6 +85,8 @@ export type GunPose = {
   place: Position;
   yaw: number;
   gunnerId: number | null;
+  /** Without any it is broken until somebody repairs it. */
+  health: number;
 };
 
 export type VehiclePoses = {
@@ -88,18 +95,34 @@ export type VehiclePoses = {
   guns: readonly GunPose[];
 };
 
-/** A box of ammunition on the ground. It serves only the team that it belongs to. */
-export type CratePose = { id: number; team: Team; place: Position };
+/** What somebody can set down for their team. */
+export const CrateKind = { ammunition: 0, medicine: 1, mine: 2 } as const;
+export type CrateKind = (typeof CrateKind)[keyof typeof CrateKind];
+const CRATE_KINDS: readonly CrateKind[] = Object.values(CrateKind);
+
+/** Something on the ground that serves only the team that it belongs to. */
+export type CratePose = { id: number; kind: CrateKind; team: Team; place: Position };
 
 export const NO_VEHICLES: VehiclePoses = { tanks: [], planes: [], guns: [] };
 
-export const PLAYER_POSE_BYTES = 13;
+export const PLAYER_POSE_BYTES = 14;
 const TANK_POSE_BYTES = 26;
 const PLANE_POSE_BYTES = 17;
-const GUN_POSE_BYTES = 11;
-export const CRATE_POSE_BYTES = 8;
+const GUN_POSE_BYTES = 13;
+export const CRATE_POSE_BYTES = 9;
 
-const Flag = { crouched: 1, aiming: 2, alive: 4, parachuting: 8, marked: 16, down: 32, reloading: 64 } as const;
+const Flag = {
+  crouched: 1,
+  aiming: 2,
+  alive: 4,
+  parachuting: 8,
+  marked: 16,
+  down: 32,
+  reloading: 64,
+  climbing: 128,
+} as const;
+/** A lean is told in centimetres, from this far to the left on. */
+const LEAN = { steps: 100, zero: 128 } as const;
 const NOBODY = 0xff;
 /** Where each part of a vehicle's model begins in its byte. */
 const ModelBit = { make: 3, team: 5, fused: 7 } as const;
@@ -119,9 +142,10 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isParachuting ? Flag.parachuting : 0) |
       (pose.isMarked ? Flag.marked : 0) |
       (pose.isDown ? Flag.down : 0) |
-      (pose.isReloading ? Flag.reloading : 0),
+      (pose.isReloading ? Flag.reloading : 0) |
+      (pose.isClimbing ? Flag.climbing : 0),
   );
-  writer.uint8(HAND_WEAPONS.indexOf(pose.weapon));
+  writer.uint8(HAND_WEAPONS.indexOf(pose.weapon)).uint8(Math.round(pose.lean * LEAN.steps) + LEAN.zero);
 }
 
 export function readPlayerPose(reader: ByteReader): PlayerPose {
@@ -130,6 +154,7 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
   return {
     ...pose,
     weapon: readMember(reader, HAND_WEAPONS),
+    lean: (reader.uint8() - LEAN.zero) / LEAN.steps,
     isCrouched: (flags & Flag.crouched) !== 0,
     isAiming: (flags & Flag.aiming) !== 0,
     isAlive: (flags & Flag.alive) !== 0,
@@ -137,6 +162,7 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
     isMarked: (flags & Flag.marked) !== 0,
     isDown: (flags & Flag.down) !== 0,
     isReloading: (flags & Flag.reloading) !== 0,
+    isClimbing: (flags & Flag.climbing) !== 0,
   };
 }
 
@@ -224,16 +250,29 @@ function readPlanePose(reader: ByteReader): PlanePose {
 function readGunPose(reader: ByteReader): GunPose {
   const id = reader.uint8();
   const { kind, make } = readModel(reader, GUN_KINDS);
-  return { id, kind, make, place: readPlace(reader), yaw: readAngle(reader), gunnerId: readCrew(reader) };
+  return {
+    id,
+    kind,
+    make,
+    place: readPlace(reader),
+    yaw: readAngle(reader),
+    gunnerId: readCrew(reader),
+    health: reader.uint16(),
+  };
 }
 
-export function writeCratePose(writer: ByteWriter, { id, team, place }: CratePose): void {
-  writer.uint8(id).uint8(team);
+export function writeCratePose(writer: ByteWriter, { id, kind, team, place }: CratePose): void {
+  writer.uint8(id).uint8(kind).uint8(team);
   writePlace(writer, place);
 }
 
 export function readCratePose(reader: ByteReader): CratePose {
-  return { id: reader.uint8(), team: readMember(reader, TEAMS), place: readPlace(reader) };
+  return {
+    id: reader.uint8(),
+    kind: readMember(reader, CRATE_KINDS),
+    team: readMember(reader, TEAMS),
+    place: readPlace(reader),
+  };
 }
 
 export function vehiclesBytes({ tanks, planes, guns }: VehiclePoses): number {
@@ -248,12 +287,12 @@ export function writeVehicles(writer: ByteWriter, { tanks, planes, guns }: Vehic
   for (const plane of planes) {
     writePlanePose(writer, plane);
   }
-  for (const { id, kind, make, place, yaw, gunnerId } of guns) {
+  for (const { id, kind, make, place, yaw, gunnerId, health } of guns) {
     writer.uint8(id);
     writeModel(writer, { kind, make, team: null, isFused: false });
     writePlace(writer, place);
     writeAngle(writer, yaw);
-    writer.uint8(gunnerId ?? NOBODY);
+    writer.uint8(gunnerId ?? NOBODY).uint16(health);
   }
 }
 
@@ -272,7 +311,7 @@ export function readVehicles(reader: ByteReader): VehiclePoses {
  * all the time.
  */
 export function hullsAsSent(tanks: readonly TankPose[]): Hull[] {
-  return tanks.map(({ id, place, yaw, pitch, roll, speed, turn }) => ({
+  return tanks.map(({ id, kind, make, place, yaw, pitch, roll, speed, turn }) => ({
     tankId: id,
     place: asSentPlace(place),
     yaw: asSentAngle(yaw),
@@ -280,8 +319,7 @@ export function hullsAsSent(tanks: readonly TankPose[]): Hull[] {
     roll: asSentAngle(roll),
     speed: asSentRate(speed),
     turn: asSentRate(turn),
-    size: HULL,
-    decks: TANK_DECKS,
+    ...tankHull({ kind, make }),
   }));
 }
 

@@ -1,7 +1,6 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import type { EngineSite, GameMap } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Affliction } from "@rookmarch/shared/night/afflictions";
@@ -11,6 +10,7 @@ import { PuddleKind } from "@rookmarch/shared/night/puddles";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { describe, expect, it } from "vitest";
 
 import { FIRST_FOE_ID } from "#/match/battle.ts";
@@ -18,12 +18,12 @@ import type { Fighter } from "#/match/fighter.ts";
 
 import { mowDown, nightWith, pass, type Scene, shootAll, strike } from "./scene.ts";
 
-const PLACE = [CROSSROADS.night?.area.x ?? 0, CROSSROADS.night?.area.z ?? 0] as const;
+const PLACE = [VILLAGE.night?.area.x ?? 0, VILLAGE.night?.area.z ?? 0] as const;
 const AT = [PLACE[0] + 40, PLACE[1] + 40] as const;
 
 /** The crossroads with these machines, all of them at the same place unless they say otherwise. */
 function mapWith(...engines: Partial<EngineSite>[]): GameMap {
-  const { night } = CROSSROADS;
+  const { night } = VILLAGE;
   if (night === null) {
     throw new Error("There is no night here.");
   }
@@ -31,7 +31,7 @@ function mapWith(...engines: Partial<EngineSite>[]): GameMap {
     ...{ kind: EngineKind.well, name: `${index}`, at: [AT[0] + index * 5, AT[1]] as const, yaw: 0 },
     ...site,
   }));
-  return { ...CROSSROADS, night: { ...night, engines: sites } };
+  return { ...VILLAGE, night: { ...night, engines: sites } };
 }
 
 /** Lets somebody pay for a machine whom the points for it have been given. */
@@ -176,7 +176,7 @@ describe("what people throw", () => {
 
 describe("the hours of a night", () => {
   it("can be the first of a night, with points and arms to match", () => {
-    const { battle, night } = nightWith(1, CROSSROADS, 4);
+    const { battle, night } = nightWith(1, VILLAGE, 4);
     expect(night.state.wave).toBe(31);
     expect(night.state.survivors[0]?.points).toBeGreaterThan(5000);
     expect(night.state.survivors[0]?.tuning).toBeGreaterThan(0);
@@ -187,7 +187,7 @@ describe("the hours of a night", () => {
   });
 
   it("are not lost with a night that people have lost", () => {
-    const scene = nightWith(1, CROSSROADS, 2);
+    const scene = nightWith(1, VILLAGE, 2);
     const { battle, night } = scene;
     pass(battle, 46);
     mowDown(scene);
@@ -200,7 +200,7 @@ describe("the hours of a night", () => {
   });
 
   it("end with a great one, which leaves something for everybody", () => {
-    const scene = nightWith(1, CROSSROADS, 1);
+    const scene = nightWith(1, VILLAGE, 1);
     const { battle, night } = scene;
     pass(battle, 13);
     while (night.state.wave < 10) {

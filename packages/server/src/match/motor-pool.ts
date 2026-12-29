@@ -7,16 +7,19 @@ import { hullsAsSent, type VehiclePoses } from "@rookmarch/shared/protocol/poses
 import type { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import type { Stock } from "@rookmarch/shared/vehicles/arrival";
-import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
+import { PatientType, patientInReach, seatInReach } from "@rookmarch/shared/vehicles/boarding";
 import { gunCrewFeet, gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
-import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
+import { driverFeet, gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 
 import { Battery } from "./battery.ts";
 import { stocksOf } from "./depot.ts";
 import type { Fighter } from "./fighter.ts";
 import { Garage } from "./garage.ts";
 import { bailedOut, Hangar } from "./hangar.ts";
+
+/** The share of its health that one turn with a repair kit gives back to something. */
+const MENDED_SHARE = 0.1;
 
 /** All vehicles of a match, and who gets into and out of them. */
 export class MotorPool {
@@ -42,6 +45,40 @@ export class MotorPool {
   /** Lets what stands still sink to the ground, wherever that is after a blast. */
   settle(): void {
     this.#battery.settle();
+  }
+
+  /** Lets somebody do a turn of work on the nearest thing that needs it. False when there is none. */
+  mend({ team, soldier }: Fighter): boolean {
+    const patient = patientInReach(team, soldier.body.feet, this.poses);
+    switch (patient?.type) {
+      case PatientType.tank:
+        this.garage.tankOf({ tankId: patient.id }).mend(MENDED_SHARE);
+        return true;
+      case PatientType.gun:
+        this.#battery.mend(patient.id, MENDED_SHARE);
+        return true;
+      case undefined:
+        return false;
+    }
+  }
+
+  /** Does harm to a fixed gun. Returns the id of whoever has to leave it, as it is broken now. */
+  scrap(gunId: number, damage: number): { isBroken: boolean; gunnerId: number | null } {
+    const isBroken = this.#battery.suffer(gunId, damage);
+    return { isBroken, gunnerId: isBroken ? this.#battery.gunOf(gunId).gunnerId : null };
+  }
+
+  /** Whether whoever sits there can be hit like somebody on foot. */
+  isInTheOpen(berth: Berth): boolean {
+    switch (berth.seat) {
+      case Seat.driver:
+      case Seat.gunner:
+        return this.garage.tankOf(berth).traits.isSoft;
+      case Seat.pilot:
+        return false;
+      case Seat.gun:
+        return true;
+    }
   }
 
   /** The room that everything on the ground takes up, just as players are told it. */
@@ -89,8 +126,10 @@ export class MotorPool {
       return soldier.body.feet;
     }
     switch (berth.seat) {
-      case Seat.driver:
-        return this.garage.tankOf(berth).state.place;
+      case Seat.driver: {
+        const { state } = this.garage.tankOf(berth);
+        return driverFeet(state) ?? state.place;
+      }
       case Seat.gunner:
         return gunnerFeet(this.garage.tankOf(berth).state);
       case Seat.pilot:

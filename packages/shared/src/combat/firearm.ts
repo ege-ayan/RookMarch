@@ -39,8 +39,10 @@ export type Firearm = {
   planeDamage: number;
   /** A shell with a fuse goes off this many metres from an aircraft. 0 for what must hit it. */
   fuseMetres: number;
-  /** How often its holder can load it again, null for as often as they like. */
+  /** How many full magazines its holder carries besides the one in it, null for no end of them. */
   spares: number | null;
+  /** The same for a night, where that is not worked out from what the weapon does. */
+  nightSpares?: number;
   /** Steady only in the hands of someone who aims and crouches. */
   needsRest: boolean;
   /** Is aimed through a telescope. */
@@ -62,14 +64,20 @@ export type FirearmState = {
   reloadTicks: number;
   /** Each shot takes a pull of its own, unless the weapon is automatic. */
   isTriggerFree: boolean;
-  /** How often it can still be loaded again, null for as often as one likes. */
-  spares: number | null;
+  /** How many rounds its holder has left to load, null for no end of them. */
+  reserve: number | null;
 };
 
 export type Trigger = Pick<PlayerInput, "fire" | "reload">;
 
 export function loaded({ magazine, spares }: Firearm): FirearmState {
-  return { rounds: magazine, waitTicks: 0, reloadTicks: 0, isTriggerFree: true, spares };
+  return {
+    rounds: magazine,
+    waitTicks: 0,
+    reloadTicks: 0,
+    isTriggerFree: true,
+    reserve: spares === null ? null : spares * magazine,
+  };
 }
 
 /** Stands in for a weapon that somebody does not have. */
@@ -78,7 +86,7 @@ export const NO_FIREARM: FirearmState = {
   waitTicks: 0,
   reloadTicks: 0,
   isTriggerFree: true,
-  spares: null,
+  reserve: null,
 };
 
 /** Lets a firearm do what its holder asks for in one tick. */
@@ -89,19 +97,19 @@ export function stepFirearm(
 ): { state: FirearmState; hasFired: boolean } {
   const isTriggerFree = state.isTriggerFree || !input.fire;
   const waitTicks = Math.max(0, state.waitTicks - 1);
-  const { spares } = state;
+  const { reserve } = state;
   if (state.reloadTicks > 0) {
     return { state: { ...reloading(firearm, state), waitTicks, isTriggerFree }, hasFired: false };
   }
   const isAsked = input.fire && (isTriggerFree || firearm.isAutomatic) && waitTicks === 0;
   if (isAsked && state.rounds > 0) {
     const rounds = state.rounds - (firearm.isBlade ? 0 : 1);
-    const fired = { rounds, waitTicks: firearm.ticksPerShot, reloadTicks: 0, isTriggerFree: false, spares };
+    const fired = { rounds, waitTicks: firearm.ticksPerShot, reloadTicks: 0, isTriggerFree: false, reserve };
     return { state: fired, hasFired: true };
   }
   const isEmpty = state.rounds === 0 && (isAsked || firearm.loadsItself);
   const wantsReload = isEmpty || (input.reload && state.rounds < firearm.magazine);
-  const reloadTicks = wantsReload && spares !== 0 ? firearm.reloadTicks : 0;
+  const reloadTicks = wantsReload && reserve !== 0 ? firearm.reloadTicks : 0;
   return { state: { ...state, waitTicks, reloadTicks, isTriggerFree }, hasFired: false };
 }
 
@@ -111,7 +119,14 @@ function reloading({ magazine }: Firearm, state: FirearmState): FirearmState {
   if (reloadTicks > 0) {
     return { ...state, reloadTicks };
   }
-  return { ...state, reloadTicks, rounds: magazine, spares: state.spares === null ? null : state.spares - 1 };
+  const missing = magazine - state.rounds;
+  const taken = state.reserve === null ? missing : Math.min(missing, state.reserve);
+  return {
+    ...state,
+    reloadTicks,
+    rounds: state.rounds + taken,
+    reserve: state.reserve === null ? null : state.reserve - taken,
+  };
 }
 
 const NO_ARMOUR_DAMAGE: ArmourDamage = { front: 0, side: 0, rear: 0 };

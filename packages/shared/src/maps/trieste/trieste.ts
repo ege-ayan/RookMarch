@@ -8,6 +8,7 @@ import { beside, plantAt, raisePoles } from "../kit/along.ts";
 import { buildBases, vehiclesOf } from "../kit/bases.ts";
 import { lineWithBags, pourBunker } from "../kit/fieldworks.ts";
 import { outside } from "../kit/lines.ts";
+import { buildStrongholds } from "../kit/outskirts.ts";
 import { Front, plotOf } from "../kit/plot.ts";
 import { Prop } from "../kit/props.ts";
 import { reserve } from "../kit/reserve.ts";
@@ -25,6 +26,7 @@ import {
   HILL,
   HOTSPOTS,
   LANES,
+  OUTSKIRTS,
   ROADS,
   SHORE,
   STREETS,
@@ -126,6 +128,7 @@ export const TRIESTE: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   zones: ZONES,
+  ...OUTSKIRTS,
   tankPosts: TANK_POSTS,
   night: null,
 };
@@ -145,6 +148,7 @@ function build(world: VoxelWorld): void {
     hotspots: HOTSPOTS,
     tankPosts: TANK_POSTS,
     nests: NESTS,
+    outskirts: OUTSKIRTS,
   });
   plan.take([-40, SHORE, 1104, 200]);
   buildCity(world, plan);
@@ -154,6 +158,7 @@ function build(world: VoxelWorld): void {
   buildHeadlands(world, plan);
   buildVillas(world, plan);
   buildBases(world, plan, BASES);
+  buildStrongholds(world, plan, OUTSKIRTS.strongholds);
   placeAll(world, plan, PLACED);
   fortify(world, plan);
   litterStreets(world, STREETS, {

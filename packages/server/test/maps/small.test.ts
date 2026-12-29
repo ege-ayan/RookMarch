@@ -1,12 +1,12 @@
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { VAUCLAIR_MILL } from "@rookmarch/shared/maps/vauclair-mill/vauclair-mill";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { describe } from "vitest";
 
 import { checkBattlefield, checkMemory } from "./checks.ts";
 
-describe("Crossroads", () => {
-  checkMemory(CROSSROADS);
-  checkBattlefield(CROSSROADS);
+describe("the village of the tests", () => {
+  checkMemory(VILLAGE);
+  checkBattlefield(VILLAGE);
 });
 
 describe("Vauclair Mill", () => {

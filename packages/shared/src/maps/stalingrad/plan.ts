@@ -1,7 +1,12 @@
+import { StrongholdKind } from "#/strongholds.ts";
+import { Team } from "#/team.ts";
+
 import type { FlatPlace } from "../game-map.ts";
 import type { Bases } from "../kit/bases.ts";
 import type { Rect } from "../kit/lines.ts";
+import { apartFrom, carsOf, type Outskirts } from "../kit/outskirts.ts";
 import type { Street } from "../kit/streets.ts";
+import { Heading } from "../layout.ts";
 
 /** Where everything lies, in metres. The city stands between the steppe in the west and the frozen Volga in the east. */
 
@@ -214,3 +219,27 @@ export const TANK_POSTS: readonly FlatPlace[] = [
   [340, 320],
   [690, 322],
 ];
+
+export const OUTSKIRTS: Outskirts = {
+  strongholds: [
+    { kind: StrongholdKind.hospital, at: [414, 160] },
+    { kind: StrongholdKind.armoury, at: [638, 112] },
+    { kind: StrongholdKind.radioMast, at: [502, 48] },
+    { kind: StrongholdKind.armsDealer, at: [526, 584] },
+  ],
+  supplies: apartFrom(ZONES, HOTSPOTS),
+  cars: [
+    ...carsOf(Team.axis, Heading.east, [
+      [344, 297],
+      [335, 284],
+      [329, 460],
+      [413, 174],
+    ]),
+    ...carsOf(Team.comintern, Heading.west, [
+      [683, 322],
+      [671, 258],
+      [680, 408],
+      [638, 126],
+    ]),
+  ],
+};

@@ -196,7 +196,7 @@ export function buildStatue(plot: Plot): void {
 
 /** Goods in a net on a quay. */
 export function stackBales(plot: Plot): void {
-  plot.fill([0, 0, 0], [6, 2, 4], Material.cloth);
-  plot.fill([1, 2, 0], [5, 4, 4], Material.cloth);
+  plot.fill([0, 0, 0], [6, 2, 4], Material.canvas);
+  plot.fill([1, 2, 0], [5, 4, 4], Material.canvas);
   plot.fill([6, 0, 1], [8, 2, 4], Material.wood);
 }

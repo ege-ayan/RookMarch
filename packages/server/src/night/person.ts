@@ -15,9 +15,6 @@ const FIRST_POINTS = { start: 500, perWave: 300, laterPerWave: 550 } as const;
 const SECOND_WIND_TICKS = TICKS_PER_SECOND * 15;
 const SALTS_TICKS = TICKS_PER_SECOND * 4;
 
-/** How many walls of sandbags the mason sells at a time. */
-const SANDBAGS = 2;
-
 /** How someone who is down can still get up without a friend. */
 export const Hope = { none: 0, kill: 1, salts: 2 } as const;
 export type Hope = (typeof Hope)[keyof typeof Hope];
@@ -113,9 +110,6 @@ export class Person {
         break;
       case OfferKind.throwable:
         fighter.throwInstead(offer.weapon);
-        break;
-      case OfferKind.sandbags:
-        fighter.sandbags += SANDBAGS;
         break;
       case OfferKind.lot:
       case OfferKind.call:

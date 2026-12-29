@@ -1,4 +1,4 @@
-import { KITS, type Kit } from "../combat/kits.ts";
+import type { LoadoutSet } from "../combat/loadouts.ts";
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import type { Arrival } from "../vehicles/arrival.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
@@ -7,6 +7,7 @@ import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readChunkNumber } from "./chunk-changes.ts";
+import { LOADOUTS_BYTES, readLoadouts, writeLoadouts } from "./loadout-bytes.ts";
 import { readAngle, readMember, readMoment, writeAngle, writeMoment } from "./quantities.ts";
 import { MOST_ORDER_BYTES, type RoomOrder, readOrder, writeOrder } from "./room-messages.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
@@ -22,27 +23,24 @@ export const ClientMessageType = {
   arrival: 7,
   purchase: 8,
   order: 9,
-  autoRespawn: 10,
-  respawn: 11,
+  respawn: 10,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
 export type ClientMessage =
-  | { type: typeof ClientMessageType.hello; name: string; kit: Kit }
+  | { type: typeof ClientMessageType.hello; name: string; loadouts: LoadoutSet }
   | { type: typeof ClientMessageType.outdatedHello; version: number }
   /** `sentAt` is the client's own clock in milliseconds. The server only sends it back. */
   | { type: typeof ClientMessageType.ping; sentAt: number }
   | ({ type: typeof ClientMessageType.commands } & PlayedCommands)
   /** The blocks of this chunk are not what the server says they are. */
   | { type: typeof ClientMessageType.chunkRequest; chunk: number }
-  /** The player wants this kit, at once if they are at their base and else from their next life on. */
-  | { type: typeof ClientMessageType.loadout; kit: Kit }
+  /** The player wants to carry this, at once if they are at their base and else from their next life on. */
+  | { type: typeof ClientMessageType.loadout; loadouts: LoadoutSet }
   /** The player wants to come back in this vehicle, once. At their base they get it at once. */
   | { type: typeof ClientMessageType.arrival; arrival: Arrival }
   | ({ type: typeof ClientMessageType.purchase } & Purchase)
-  /** Whether the player comes back as soon as they may, or only once they ask for it. They do until they say no. */
-  | { type: typeof ClientMessageType.autoRespawn; isOn: boolean }
-  /** The player has seen enough, and wants to come in as soon as they may. */
+  /** The player wants to come in, or back, as soon as they may. Nobody does so before they ask. */
   | { type: typeof ClientMessageType.respawn }
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
 
@@ -70,36 +68,42 @@ const Button = {
   use: 1024,
   firstSlot: 2048,
   secondSlot: 4096,
-  grenade: 8192,
-  build: 16_384,
+  utility: 8192,
+  blade: 16_384,
   melee: 32_768,
+  leanRight: 65_536,
+  leanLeft: 131_072,
 } as const;
 
 const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
   [Slot.none]: 0,
   [Slot.first]: Button.firstSlot,
   [Slot.second]: Button.secondSlot,
+  [Slot.blade]: Button.blade,
 };
 
-const COMMAND_BYTES = 6;
+const SLOTS: readonly Slot[] = Object.values(Slot);
+
+const COMMAND_BYTES = 8;
 
 const ON_FOOT = 0xff;
 
-export function encodeHello(name: string, kit: Kit): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(5 + name.length * 2)
+export function encodeHello(name: string, loadouts: LoadoutSet): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(4 + LOADOUTS_BYTES + name.length * 2)
     .uint8(ClientMessageType.hello)
-    .uint16(PROTOCOL_VERSION)
-    .uint8(kit)
-    .text(name)
-    .finish();
+    .uint16(PROTOCOL_VERSION);
+  writeLoadouts(writer, loadouts);
+  return writer.text(name).finish();
 }
 
 export function encodePing(sentAt: number): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5).uint8(ClientMessageType.ping).uint32(sentAt).finish();
 }
 
-export function encodeLoadout(kit: Kit): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(2).uint8(ClientMessageType.loadout).uint8(kit).finish();
+export function encodeLoadout(loadouts: LoadoutSet): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(1 + LOADOUTS_BYTES).uint8(ClientMessageType.loadout);
+  writeLoadouts(writer, loadouts);
+  return writer.finish();
 }
 
 export function encodeArrival(arrival: Arrival): Uint8Array<ArrayBuffer> {
@@ -112,10 +116,6 @@ export function encodeArrival(arrival: Arrival): Uint8Array<ArrayBuffer> {
 
 export function encodePurchase({ store, offer }: Purchase): Uint8Array<ArrayBuffer> {
   return new ByteWriter(3).uint8(ClientMessageType.purchase).uint8(store).uint8(offer).finish();
-}
-
-export function encodeAutoRespawn(isOn: boolean): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(2).uint8(ClientMessageType.autoRespawn).uint8(Number(isOn)).finish();
 }
 
 export function encodeRespawn(): Uint8Array<ArrayBuffer> {
@@ -140,7 +140,7 @@ export function encodeCommands({ seenTick, commands }: PlayedCommands): Uint8Arr
     .uint8(commands.length);
   writeMoment(writer, seenTick);
   for (const { input } of commands) {
-    writer.uint16(buttonsOf(input));
+    writer.uint32(buttonsOf(input));
     writeAngle(writer, input.yaw);
     writeAngle(writer, input.pitch);
   }
@@ -167,9 +167,9 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       return { type, chunk };
     }
     case ClientMessageType.loadout: {
-      const kit = readMember(reader, KITS);
+      const loadouts = readLoadouts(reader);
       reader.end();
-      return { type, kit };
+      return { type, loadouts };
     }
     case ClientMessageType.arrival: {
       const arrival = readArrival(reader);
@@ -185,11 +185,6 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const order = readOrder(reader);
       reader.end();
       return { type, ...order };
-    }
-    case ClientMessageType.autoRespawn: {
-      const isOn = readMember(reader, [false, true]);
-      reader.end();
-      return { type, isOn };
     }
     case ClientMessageType.respawn:
       reader.end();
@@ -219,10 +214,10 @@ function decodeHello(reader: ByteReader): ClientMessage {
   if (version !== PROTOCOL_VERSION) {
     return { type: ClientMessageType.outdatedHello, version };
   }
-  const kit = readMember(reader, KITS);
+  const loadouts = readLoadouts(reader);
   const name = reader.text();
   reader.end();
-  return { type: ClientMessageType.hello, name, kit };
+  return { type: ClientMessageType.hello, name, loadouts };
 }
 
 function readCommands(reader: ByteReader): PlayedCommands {
@@ -248,8 +243,8 @@ function buttonsOf(input: PlayerInput): number {
     (input.aim ? Button.aim : 0) |
     (input.reload ? Button.reload : 0) |
     (input.use ? Button.use : 0) |
-    (input.grenade ? Button.grenade : 0) |
-    (input.build ? Button.build : 0) |
+    (input.utility ? Button.utility : 0) |
+    axisButtons(input.lean, Button.leanRight, Button.leanLeft) |
     (input.melee ? Button.melee : 0) |
     SLOT_BUTTONS[input.slot]
   );
@@ -263,7 +258,7 @@ function axisButtons(value: number, positive: number, negative: number): number 
 }
 
 function readInput(reader: ByteReader): PlayerInput {
-  const buttons = reader.uint16();
+  const buttons = reader.uint32();
   const isDown = (button: number): boolean => (buttons & button) !== 0;
   return {
     forward: Number(isDown(Button.forward)) - Number(isDown(Button.back)),
@@ -275,8 +270,8 @@ function readInput(reader: ByteReader): PlayerInput {
     aim: isDown(Button.aim),
     reload: isDown(Button.reload),
     use: isDown(Button.use),
-    grenade: isDown(Button.grenade),
-    build: isDown(Button.build),
+    utility: isDown(Button.utility),
+    lean: Number(isDown(Button.leanRight)) - Number(isDown(Button.leanLeft)),
     melee: isDown(Button.melee),
     slot: slotOf(buttons),
     yaw: readAngle(reader),
@@ -285,8 +280,5 @@ function readInput(reader: ByteReader): PlayerInput {
 }
 
 function slotOf(buttons: number): Slot {
-  if ((buttons & Button.firstSlot) !== 0) {
-    return Slot.first;
-  }
-  return (buttons & Button.secondSlot) === 0 ? Slot.none : Slot.second;
+  return SLOTS.find((slot) => (buttons & SLOT_BUTTONS[slot]) !== 0) ?? Slot.none;
 }

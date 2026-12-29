@@ -7,6 +7,7 @@ import { Climate, type GameMap, MapId, type MapSide } from "../game-map.ts";
 import { beside, plantAt, raisePoles } from "../kit/along.ts";
 import { buildBases, vehiclesOf } from "../kit/bases.ts";
 import { lineWithBags, pourBunker, roofTrench } from "../kit/fieldworks.ts";
+import { buildStrongholds } from "../kit/outskirts.ts";
 import { Front, plotOf } from "../kit/plot.ts";
 import { Prop } from "../kit/props.ts";
 import { reserve } from "../kit/reserve.ts";
@@ -17,7 +18,7 @@ import { growDeadTree, growOlive, growSprout, growThicket } from "../kit/trees.t
 import { digPits, gunsIn, Heading, type Nest, spawnsAt } from "../layout.ts";
 import { growPalm } from "../plants.ts";
 import { ground, layLand } from "./land.ts";
-import { BASES, HOTSPOTS, ROADS, STREETS, TANK_POSTS, TRACK, TRENCHES, WADI, ZONES } from "./plan.ts";
+import { BASES, HOTSPOTS, OUTSKIRTS, ROADS, STREETS, TANK_POSTS, TRACK, TRENCHES, WADI, ZONES } from "./plan.ts";
 import { buildFort, buildMine, buildOasis, buildRuins, buildTown } from "./town.ts";
 
 const { east, north, south, west } = Heading;
@@ -90,6 +91,7 @@ export const EL_GUETTAR: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   zones: ZONES,
+  ...OUTSKIRTS,
   tankPosts: TANK_POSTS,
   night: null,
 };
@@ -104,6 +106,7 @@ function build(world: VoxelWorld): void {
     hotspots: HOTSPOTS,
     tankPosts: TANK_POSTS,
     nests: NESTS,
+    outskirts: OUTSKIRTS,
   });
   buildTown(world, plan);
   buildFort(world, plan);
@@ -111,6 +114,7 @@ function build(world: VoxelWorld): void {
   buildRuins(world, plan);
   buildOasis(world, plan);
   buildBases(world, plan, BASES);
+  buildStrongholds(world, plan, OUTSKIRTS.strongholds);
   placeAll(world, plan, PLACED);
   fortify(world, plan);
   const clear = [...TANK_POSTS, ...HOTSPOTS, ...NESTS.map(({ at }) => at)];

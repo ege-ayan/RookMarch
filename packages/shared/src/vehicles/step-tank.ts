@@ -26,6 +26,8 @@ const LOST_UPHILL = 0.9;
 const TURN_RATE = { standing: 0.95, driving: 0.7 } as const;
 /** Radians per second, per second. */
 const TURN_ACCELERATION = 3.2;
+/** From this speed on a car turns as well as it can, in metres per second. */
+const ROLLING_SPEED = 5;
 /** A tank against a wall may move this far to be able to turn. */
 const NUDGE_METRES = 0.06;
 
@@ -34,6 +36,8 @@ const CRUSHING_LOSS: Readonly<Record<TankKind, number>> = {
   [TankKind.medium]: 0.42,
   [TankKind.heavy]: 0.26,
   [TankKind.flak]: 0.48,
+  // It breaks nothing in the first place.
+  [TankKind.car]: 0,
 };
 /** Nothing that breaks slows a tank down further than to this, in metres per second. */
 const CRUSHING_SPEED = 1.6;
@@ -64,11 +68,15 @@ export function stepTank(
 
 /** Lets the crew serve the gun. With one of them wounded it takes twice as long to load. */
 function worked({ gun, faults, ...type }: TankState, trigger: Trigger): { state: FirearmState; hasFired: boolean } {
+  const { gun: weapon } = tankTraits(type);
+  if (weapon === null) {
+    return { state: gun, hasFired: false };
+  }
   if (gun.reloadTicks > 0 && faults[TankFault.crew] % 2 === 1) {
     return { state: gun, hasFired: false };
   }
   const fire = trigger.fire && faults[TankFault.gun] === 0;
-  return stepFirearm(ARSENAL[tankTraits(type).gun], gun, { ...trigger, fire });
+  return stepFirearm(ARSENAL[weapon], gun, { ...trigger, fire });
 }
 
 /** How fast a tank may go, forwards. */
@@ -116,7 +124,7 @@ function turned(site: Site, tank: TankState, right: number): TankState {
   const { speed, agility } = tankTraits(tank);
   const haste = Math.min(1, Math.abs(tank.speed) / speed);
   const rate = agility * (TURN_RATE.standing + (TURN_RATE.driving - TURN_RATE.standing) * haste);
-  const wanted = tank.isGrounded ? -right * rate : 0;
+  const wanted = tank.isGrounded ? -right * rate * grip(tank) : 0;
   const turn = approach(tank.turn, wanted, TURN_ACCELERATION * TICK_SECONDS);
   if (turn === 0) {
     return { ...tank, turn };
@@ -133,6 +141,11 @@ function turned(site: Site, tank: TankState, right: number): TankState {
   ] as const;
   const [freeX, freeZ] = nudges.find(([nudgeX, nudgeZ]) => site.allows(tank, shifted(next, nudgeX, nudgeZ))) ?? [];
   return freeX === undefined || freeZ === undefined ? { ...tank, turn: 0 } : shifted(next, freeX, freeZ);
+}
+
+/** How well something turns at the speed that it has. Tracks turn on the spot, but wheels have to roll. */
+function grip({ kind, speed }: TankState): number {
+  return kind === TankKind.car ? Math.max(-1, Math.min(1, speed / ROLLING_SPEED)) : 1;
 }
 
 function drive(site: Site, tank: TankState, forward: number): TankState {

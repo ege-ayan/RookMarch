@@ -6,7 +6,7 @@ import { type Bullet, bulletTowards, firedBullets, flown, spreadOf } from "#/com
 import { damageAt, type Firearm, loaded, stepFirearm } from "#/combat/firearm.ts";
 import { BAZOOKA, GARAND, TRENCH_GUN } from "#/combat/hand-arms.ts";
 import { BodyPart, firstBodyPart } from "#/combat/hit-boxes.ts";
-import { gearOf, KITS, Kit } from "#/combat/kits.ts";
+import { PRESETS, Trade } from "#/combat/loadouts.ts";
 import { MACHINE_GUN } from "#/combat/mounted-arms.ts";
 import {
   DRAW_TICKS,
@@ -21,7 +21,7 @@ import {
 } from "#/combat/soldier.ts";
 import { lookAlong } from "#/movement/angles.ts";
 import { type PlayerInput, Slot } from "#/movement/player.ts";
-import { TEAMS, Team } from "#/team.ts";
+import { Team } from "#/team.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
 
@@ -42,8 +42,8 @@ function during(ticks: number, inputAt: (tick: number) => Partial<PlayerInput>):
   return Array.from({ length: ticks }, (_, tick) => ({ ...still, ...inputAt(tick) }));
 }
 
-const outfit = (kit: Kit, team: Team = Team.allies) => ({ team, kit });
-const rifleman = outfit(Kit.rifleman);
+const outfit = (trade: Trade, team: Team = Team.allies) => PRESETS[trade][team];
+const rifleman = outfit(Trade.rifleman);
 
 describe("the rifle", () => {
   it("fires once for each pull of the trigger", () => {
@@ -62,7 +62,7 @@ describe("the rifle", () => {
     expect(play(during(5, () => ({ reload: true }))).state.reloadTicks).toBe(0);
     const reloading = during(20 + GARAND.reloadTicks, (tick) => ({ fire: tick === 0, reload: tick === 19 }));
     expect(play(reloading.slice(0, -1)).state.rounds).toBe(7);
-    expect(play(reloading).state).toEqual(loaded(GARAND));
+    expect(play(reloading).state).toEqual({ ...loaded(GARAND), reserve: GARAND.spares * GARAND.magazine - 1 });
   });
 
   it("loses force only with distance", () => {
@@ -101,17 +101,6 @@ describe("other weapons", () => {
     }
   });
 
-  it("are alike on all sides: each has the same means in every kit", () => {
-    for (const kit of KITS) {
-      const means = TEAMS.map((team) => {
-        const { first, second, thrown, sandbags } = gearOf({ team, kit });
-        const { isAutomatic, hasScope, spares } = ARSENAL[first];
-        return { isAutomatic, hasScope, spares, thrown, sandbags, hasSecond: second !== null };
-      });
-      expect(new Set(means.map((each) => JSON.stringify(each))).size).toBe(1);
-    }
-  });
-
   it("kill with one hit in the chest and then take their time, with a bolt", () => {
     const { force, ticksPerShot } = ARSENAL[Weapon.kar98kScoped];
     expect(force === null ? 0 : damageAt(force, 200)).toBeGreaterThanOrEqual(FULL_HEALTH);
@@ -121,8 +110,12 @@ describe("other weapons", () => {
   it("are handed out loaded, with everything that belongs to them", () => {
     const soldier = freshSoldier([10, 5, 10], rifleman);
     const spent = { ...soldier, arms: { ...soldier.arms, thrownLeft: 0 } };
-    const { arms } = rearmed(spent, outfit(Kit.shockTrooper));
-    expect(arms).toMatchObject({ outfit: outfit(Kit.shockTrooper), thrownLeft: 2, first: { rounds: 30 } });
+    const { arms } = rearmed(spent, outfit(Trade.assault));
+    expect(arms).toMatchObject({
+      weapons: { first: Weapon.thompson, second: Weapon.colt },
+      thrownLeft: 2,
+      first: { rounds: 30 },
+    });
   });
 
   it("run out of rockets, until someone brings more", () => {
@@ -133,11 +126,11 @@ describe("other weapons", () => {
       BAZOOKA,
     );
     expect(shots).toHaveLength(rockets);
-    expect(state).toMatchObject({ rounds: 0, spares: 0, reloadTicks: 0 });
-    const soldier = freshSoldier([10, 5, 10], outfit(Kit.antiTank));
-    const empty = { ...soldier, arms: { ...soldier.arms, second: state } };
+    expect(state).toMatchObject({ rounds: 0, reserve: 0, reloadTicks: 0 });
+    const soldier = freshSoldier([10, 5, 10], outfit(Trade.tankHunter));
+    const empty = { ...soldier, arms: { ...soldier.arms, first: state } };
     expect(needsSupplies(empty)).toBe(true);
-    expect(resupplied(empty).arms.second).toMatchObject({ rounds: 0, spares: BAZOOKA.spares });
+    expect(resupplied(empty).arms.first).toMatchObject({ rounds: 0, reserve: BAZOOKA.spares });
     expect(needsSupplies(resupplied(empty))).toBe(false);
   });
 
@@ -160,13 +153,14 @@ describe("other weapons", () => {
 
   it("are ready only a moment after they were taken up, and start a broken off reload over", () => {
     const world = new VoxelWorld();
-    let soldier = freshSoldier([10, 5, 10], outfit(Kit.antiTank));
+    const fresh = freshSoldier([10, 5, 10], outfit(Trade.tankHunter));
+    let soldier: Soldier = { ...fresh, arms: { ...fresh.arms, slot: Slot.second } };
     const firedAt: number[] = [];
     const inputs = during(200, (tick) => ({
-      slot: tick === 0 || tick === 150 ? Slot.second : Slot.none,
+      slot: tick === 0 || tick === 150 ? Slot.first : Slot.none,
       fire: tick % 2 === 1,
     }));
-    inputs[100] = { ...still, slot: Slot.first };
+    inputs[100] = { ...still, slot: Slot.second };
     for (const [tick, input] of inputs.entries()) {
       const step = stepSoldier(world, soldier, input, []);
       ({ soldier } = step);
@@ -176,8 +170,8 @@ describe("other weapons", () => {
     }
     expect(firedAt).toHaveLength(1);
     expect(firedAt[0]).toBeGreaterThan(DRAW_TICKS);
-    expect(soldier.arms.holdsSecond).toBe(true);
-    expect(soldier.arms.second.reloadTicks).toBeGreaterThan(BAZOOKA.reloadTicks - 50);
+    expect(soldier.arms.slot).toBe(Slot.first);
+    expect(soldier.arms.first.reloadTicks).toBeGreaterThan(BAZOOKA.reloadTicks - 50);
   });
 });
 
@@ -247,7 +241,7 @@ describe("someone on the move", () => {
   }
 
   it("cannot fire in a sprint, and only a moment after it", () => {
-    const start = freshSoldier([100, 5, 100], outfit(Kit.shockTrooper));
+    const start = freshSoldier([100, 5, 100], outfit(Trade.assault));
     const sprinting = run(start, 60, { forward: 1, sprint: true, fire: true });
     expect(sprinting.fired).toEqual([]);
     const [first = 0] = run(sprinting.soldier, 60, { fire: true }).fired;
@@ -257,7 +251,7 @@ describe("someone on the move", () => {
   });
 
   it("strikes with a blade even in a sprint", () => {
-    const { soldier } = run(freshSoldier([100, 5, 100], rifleman), 40, { slot: Slot.second });
+    const { soldier } = run(freshSoldier([100, 5, 100], rifleman), 40, { slot: Slot.blade });
     expect(run(soldier, 60, { forward: 1, sprint: true, fire: true }).fired).toHaveLength(1);
   });
 
@@ -276,7 +270,7 @@ describe("someone on the move", () => {
 
 describe("a shotgun", () => {
   it("fires all its pellets with one round, each its own way", () => {
-    const pellets = firedBullets(Weapon.trenchGun, 1, freshSoldier([0, 5, 0], outfit(Kit.shotgunner)), {
+    const pellets = firedBullets(Weapon.trenchGun, 1, freshSoldier([0, 5, 0], outfit(Trade.shotgunner)), {
       sequence: 1,
       input: { ...still, aim: true },
     });
@@ -295,7 +289,7 @@ function strayed([bullet]: readonly Bullet[]): number {
 describe("the MG 42", () => {
   it("is steady only for someone who aims and crouches", () => {
     const strayOf = (isCrouched: boolean) => {
-      const fresh = freshSoldier([0, 0, 0], outfit(Kit.support, Team.axis));
+      const fresh = freshSoldier([0, 0, 0], outfit(Trade.gunner, Team.axis));
       const soldier = { ...fresh, body: { ...fresh.body, isGrounded: true, isCrouched } };
       const strays = Array.from({ length: 200 }, (_, sequence) => {
         return strayed(firedBullets(Weapon.mg42, 3, soldier, { sequence, input: { ...still, aim: true } }));

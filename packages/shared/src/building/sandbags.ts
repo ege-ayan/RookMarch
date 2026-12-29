@@ -28,6 +28,23 @@ export function sandbagWall(world: VoxelWorld, feet: Position, yaw: number): Blo
   });
 }
 
+/** How far sandbags reach whose hands they steady, in blocks. */
+const BRACE_BLOCKS = 4;
+
+/** Whether somebody who stands there can rest a weapon on sandbags, or feels as safe as if they could. */
+export function isNearSandbags(world: VoxelWorld, feet: Position): boolean {
+  const [x, y, z] = [blockAt(feet[0]), blockAt(feet[1]), blockAt(feet[2])];
+  for (let aside = -BRACE_BLOCKS; aside <= BRACE_BLOCKS; aside += 1) {
+    for (let along = -BRACE_BLOCKS; along <= BRACE_BLOCKS; along += 1) {
+      const isBag = (up: number): boolean => world.materialAt(x + aside, y + up, z + along) === Material.sandbag;
+      if (isBag(0) || isBag(1)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** The lowest free block that lies on something near this height, or null. */
 function floorAt(world: VoxelWorld, x: number, y: number, z: number): number | null {
   for (let floor = y - UNEVENNESS; floor <= y + UNEVENNESS; floor += 1) {

@@ -6,6 +6,7 @@
     "#/*": "./src/*"
   },
   "exports": {
+    "./testing/*": "./test/fixtures/*.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {

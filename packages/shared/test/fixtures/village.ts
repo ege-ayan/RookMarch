@@ -1,13 +1,4 @@
-import { EngineKind } from "../night/engines.ts";
-import { StoreKind } from "../night/stores.ts";
-import { Team } from "../team.ts";
-import { GunKind } from "../vehicles/fixed-gun.ts";
-import { PlaneKind } from "../vehicles/plane-kinds.ts";
-import { TankKind } from "../vehicles/tank-kinds.ts";
-import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "../world/dimensions.ts";
-import { Material } from "../world/material.ts";
-import type { VoxelWorld } from "../world/voxel-world.ts";
-import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "./buildings.ts";
+import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "#/maps/buildings.ts";
 import {
   Climate,
   type EngineSite,
@@ -17,12 +8,22 @@ import {
   type SpawnArea,
   type StoreSite,
   type VehicleStand,
-} from "./game-map.ts";
-import { buildPit, layGround, PIT_BLOCKS, pave } from "./groundwork.ts";
-import { sitesFrom } from "./kit/night-sites.ts";
-import { Heading } from "./layout.ts";
-import { growBush, growTree } from "./plants.ts";
-import { groundHeight, scatter } from "./terrain.ts";
+} from "#/maps/game-map.ts";
+import { buildPit, layGround, PIT_BLOCKS, pave } from "#/maps/groundwork.ts";
+import { sitesFrom } from "#/maps/kit/night-sites.ts";
+import { Heading } from "#/maps/layout.ts";
+import { growBush, growTree } from "#/maps/plants.ts";
+import { groundHeight, scatter } from "#/maps/terrain.ts";
+import { EngineKind } from "#/night/engines.ts";
+import { StoreKind } from "#/night/stores.ts";
+import { StrongholdKind } from "#/strongholds.ts";
+import { Team } from "#/team.ts";
+import { GunKind } from "#/vehicles/fixed-gun.ts";
+import { PlaneKind } from "#/vehicles/plane-kinds.ts";
+import { TankKind } from "#/vehicles/tank-kinds.ts";
+import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "#/world/dimensions.ts";
+import { Material } from "#/world/material.ts";
+import type { VoxelWorld } from "#/world/voxel-world.ts";
 
 /** The level the village stands on, in blocks. */
 const VILLAGE_LEVEL = 40;
@@ -217,10 +218,13 @@ const TANK_POSTS: readonly FlatPlace[] = [
   [36, 46],
 ];
 
-/** A village where two roads meet. It is small, for rooms with only a few people. */
-export const CROSSROADS: GameMap = {
-  id: MapId.crossroads,
-  name: "Crossroads",
+/**
+ * A village where two roads meet, for tests alone: it is small, and has something of everything. It goes by the
+ * number of a real map, as packets know no others.
+ */
+export const VILLAGE: GameMap = {
+  id: MapId.mortain,
+  name: "Test village",
   climate: Climate.summer,
   // The Axis start in front of their bunker.
   sides: [
@@ -234,6 +238,15 @@ export const CROSSROADS: GameMap = {
   guns: standsOf(GUNS_AT),
   hotspots: HOTSPOTS.map(inMetres),
   zones: ZONES.map(inMetres),
+  supplies: [inMetres([0, -34]), inMetres([2, 40])],
+  strongholds: [
+    { kind: StrongholdKind.hospital, at: inMetres([-24, -34]) },
+    { kind: StrongholdKind.armoury, at: inMetres([24, -34]) },
+  ],
+  cars: [
+    { kind: TankKind.car, make: Team.allies, at: inMetres([-58, -20]), yaw: Heading.east },
+    { kind: TankKind.car, make: Team.axis, at: inMetres([60, 16]), yaw: Heading.west },
+  ],
   tankPosts: TANK_POSTS.map(inMetres),
   night: {
     area: { x: 204, z: 108, width: 104, depth: 104 },

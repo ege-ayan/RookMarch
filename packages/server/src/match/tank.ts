@@ -1,5 +1,5 @@
+import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
-import { MACHINE_GUN } from "@rookmarch/shared/combat/mounted-arms";
 import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -7,7 +7,7 @@ import type { Team } from "@rookmarch/shared/team";
 import type { Ride } from "@rookmarch/shared/vehicles/actor";
 import { Seat, type TankSeat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank, type TankState } from "@rookmarch/shared/vehicles/tank";
-import { type TankFault, withFaults } from "@rookmarch/shared/vehicles/tank-faults";
+import { NO_FAULTS, type TankFault, withFaults } from "@rookmarch/shared/vehicles/tank-faults";
 import type { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { type TankTraits, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -33,7 +33,7 @@ export class Tank {
   readonly site: VehicleSite<TankKind>;
   #phase: Phase = Phase.kept;
   #state: TankState;
-  #machineGun: FirearmState = loaded(MACHINE_GUN);
+  #machineGun: FirearmState;
   #health: number;
   /** Whose crew has had it last. */
   #team: Team;
@@ -51,6 +51,7 @@ export class Tank {
     this.site = site;
     this.#state = parkedTank(site.place, site.yaw, site);
     this.#health = this.traits.health;
+    this.#machineGun = loaded(ARSENAL[this.traits.machineGun]);
     this.#team = site.make;
   }
 
@@ -115,7 +116,7 @@ export class Tank {
       case Seat.driver:
         return { seat, tankId: this.id, tank: this.#state };
       case Seat.gunner:
-        return { seat, tankId: this.id, machineGun: this.#machineGun };
+        return { seat, tankId: this.id, weapon: this.traits.machineGun, machineGun: this.#machineGun };
     }
   }
 
@@ -164,6 +165,13 @@ export class Tank {
     return true;
   }
 
+  /** Gives back this share of its health, and lets everything in it work again. */
+  mend(share: number): void {
+    const { health } = this.traits;
+    this.#health = Math.min(health, this.#health + Math.round(health * share));
+    this.#state = { ...this.#state, faults: NO_FAULTS };
+  }
+
   /** These parts no longer work until the crew has mended them. */
   fail(broken: readonly TankFault[]): void {
     if (broken.length > 0) {
@@ -187,7 +195,7 @@ export class Tank {
   deploy({ place, yaw }: Pick<VehicleSite<TankKind>, "place" | "yaw">): void {
     this.#phase = Phase.inField;
     this.#state = parkedTank(place, yaw, this.site);
-    this.#machineGun = loaded(MACHINE_GUN);
+    this.#machineGun = loaded(ARSENAL[this.traits.machineGun]);
     this.#health = this.traits.health;
     this.#fuse = null;
     this.#idleTicks = 0;

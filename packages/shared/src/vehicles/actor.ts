@@ -1,4 +1,4 @@
-import { ARSENAL, Weapon } from "../combat/arsenal.ts";
+import { ARSENAL, type Weapon } from "../combat/arsenal.ts";
 import { type FirearmState, stepFirearm } from "../combat/firearm.ts";
 import { type Soldier, stepSoldier } from "../combat/soldier.ts";
 import type { Position } from "../movement/collision.ts";
@@ -12,12 +12,12 @@ import { type GunBerth, type PlaneBerth, Seat } from "./seats.ts";
 import { stepPlane } from "./step-plane.ts";
 import { stepTank } from "./step-tank.ts";
 import type { TankState } from "./tank.ts";
-import { tankTraits } from "./tank-traits.ts";
+import { type TankMachineGun, tankTraits } from "./tank-traits.ts";
 
 /** Whoever sits in a vehicle, with the part of it that is theirs to work. */
 export type Ride =
   | { seat: typeof Seat.driver; tankId: number; tank: TankState }
-  | { seat: typeof Seat.gunner; tankId: number; machineGun: FirearmState }
+  | { seat: typeof Seat.gunner; tankId: number; weapon: TankMachineGun; machineGun: FirearmState }
   | (PlaneBerth & { plane: PlaneState })
   /** `place` is the ground under the gun, and `yaw` the way that it was set up to face. */
   | (GunBerth & { kind: GunKind; place: Position; yaw: number; gun: FirearmState });
@@ -34,20 +34,26 @@ export type Deed = { actor: Actor; fired: readonly Weapon[]; hasCrashed: boolean
  */
 export function stepActor(world: VoxelWorld, actor: Actor, input: PlayerInput, hulls: readonly Hull[]): Deed {
   const { soldier, ride } = actor;
-  if (ride === null) {
-    const { soldier: next, fired } = stepSoldier(world, soldier, input, hulls);
-    return deed({ soldier: next, ride }, fired === null ? [] : [fired]);
+  if (ride !== null) {
+    return stepRide(world, soldier, ride, input, hulls);
   }
+  const { soldier: next, fired } = stepSoldier(world, soldier, input, hulls);
+  return deed({ soldier: next, ride }, fired === null ? [] : [fired]);
+}
+
+function stepRide(world: VoxelWorld, soldier: Soldier, ride: Ride, input: PlayerInput, hulls: readonly Hull[]): Deed {
   switch (ride.seat) {
     case Seat.driver: {
       const orders = { forward: input.forward, right: input.right, trigger: input, aim: input };
       const others = hulls.filter(({ tankId }) => tankId !== ride.tankId);
       const { tank, hasFired } = stepTank(world, ride.tank, orders, others);
-      return deed({ soldier, ride: { ...ride, tank } }, hasFired ? [tankTraits(tank).gun] : []);
+      const { gun } = tankTraits(tank);
+      return deed({ soldier, ride: { ...ride, tank } }, hasFired && gun !== null ? [gun] : []);
     }
     case Seat.gunner: {
-      const { state: machineGun, hasFired } = stepFirearm(ARSENAL[Weapon.machineGun], ride.machineGun, input);
-      return deed({ soldier, ride: { ...ride, machineGun } }, hasFired ? [Weapon.machineGun] : []);
+      const { weapon } = ride;
+      const { state: machineGun, hasFired } = stepFirearm(ARSENAL[weapon], ride.machineGun, input);
+      return deed({ soldier, ride: { ...ride, machineGun } }, hasFired ? [weapon] : []);
     }
     case Seat.pilot: {
       const orders = {

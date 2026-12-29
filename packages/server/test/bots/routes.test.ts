@@ -1,6 +1,6 @@
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { buildStage, gunSites, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import { HULL } from "@rookmarch/shared/movement/hulls";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
@@ -30,7 +30,7 @@ function foundAll(routes: Routes, goals: number): Routes {
 
 describe("the ways of tanks", () => {
   it("lead from where each of them starts to every post, and not through houses", () => {
-    const stage = buildStage(CROSSROADS);
+    const stage = buildStage(VILLAGE);
     const { tankPosts: posts, hotspots } = stage.map;
     const goals = [...posts, ...hotspots];
     const routes = foundAll(new Routes(DriveGrid.over(stage.world), goals), goals.length);
@@ -46,7 +46,7 @@ describe("the ways of tanks", () => {
 
 describe("routes", () => {
   it("lead from every start to every place worth holding and every fixed gun", () => {
-    const stage = buildStage(CROSSROADS);
+    const stage = buildStage(VILLAGE);
     const spawns = teamsOf(stage.map).flatMap((team) => spawnSites(stage, team));
     const guns = gunSites(stage).map(({ place: [x, , z] }) => [x, z] as const);
     const goals = [...stage.map.hotspots, ...guns];

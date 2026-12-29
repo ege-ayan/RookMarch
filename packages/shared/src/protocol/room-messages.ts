@@ -1,15 +1,17 @@
-import { KITS } from "../combat/kits.ts";
+import { TRADES } from "../combat/loadouts.ts";
 import { HOURS } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
 import { NIGHT_HOURS } from "../night/waves.ts";
 import {
   type BotPlan,
   DIFFICULTIES,
+  MATCH_MINUTES,
   type RoomMember,
   type RoomPlan,
   type RoomSettings,
   SIDES,
   type Side,
+  WINNING_POINTS,
 } from "../room-plan.ts";
 import { MODES } from "../rules.ts";
 import type { ByteReader } from "./byte-reader.ts";
@@ -44,14 +46,16 @@ export type RoomOrder =
   /** Ends the match, and brings everyone back to where it was prepared. */
   | { order: typeof OrderType.gather };
 
-export const MOST_ORDER_BYTES = 9;
+export const MOST_ORDER_BYTES = 11;
 
-/** Stands for no map, no kit, no host, and for a person where a bot has its difficulty. */
+/** Stands for no map, no trade, no host, and for a person where a bot has its difficulty. */
 const NONE = 0xff;
+const LENGTHS: readonly number[] = MATCH_MINUTES;
+const GOALS: readonly number[] = WINNING_POINTS;
 /** Stands for whatever a change leaves as it is. */
 const SAME = 0xfe;
 
-const PLAN_BYTES = 13;
+const PLAN_BYTES = 15;
 const MEMBER_BYTES = 5;
 
 export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
@@ -116,11 +120,11 @@ export function writePlan(writer: ByteWriter, news: PlanNews): void {
     .uint8(isPlaying ? 1 : 0);
   writeSettings(writer, settings);
   writer.uint8(firstMap).uint8(firstHour).uint8(members.length);
-  for (const { id, side, kit, name, difficulty } of members) {
+  for (const { id, side, trade, name, difficulty } of members) {
     writer
       .uint8(id)
       .uint8(side)
-      .uint8(kit ?? NONE)
+      .uint8(trade ?? NONE)
       .uint8(difficulty ?? NONE)
       .text(name ?? "");
   }
@@ -140,12 +144,14 @@ export function readPlan(reader: ByteReader): PlanNews {
 }
 
 function writeSettings(writer: ByteWriter, settings: Partial<RoomSettings>): void {
-  const { mode, map, hour, nightHour, hasFriendlyFire, isOpen } = settings;
+  const { mode, map, hour, nightHour, matchMinutes, pointsToWin, hasFriendlyFire, isOpen } = settings;
   writer
     .uint8(mode === undefined ? SAME : MODES.indexOf(mode))
     .uint8(map === undefined ? SAME : (map ?? NONE))
     .uint8(hour === undefined ? SAME : (hour ?? NONE))
     .uint8(nightHour === undefined ? SAME : NIGHT_HOURS.indexOf(nightHour))
+    .uint8(matchMinutes === undefined ? SAME : LENGTHS.indexOf(matchMinutes))
+    .uint8(pointsToWin === undefined ? SAME : GOALS.indexOf(pointsToWin))
     .uint8(Number(hasFriendlyFire ?? SAME))
     .uint8(Number(isOpen ?? SAME));
 }
@@ -156,6 +162,8 @@ function readSettings(reader: ByteReader): RoomSettings {
     map: readOptional(reader, MAP_IDS),
     hour: readOptional(reader, HOURS),
     nightHour: readMember(reader, NIGHT_HOURS),
+    matchMinutes: memberAt(LENGTHS, reader.uint8()),
+    pointsToWin: memberAt(GOALS, reader.uint8()),
     hasFriendlyFire: reader.uint8() === 1,
     isOpen: reader.uint8() === 1,
   };
@@ -163,29 +171,32 @@ function readSettings(reader: ByteReader): RoomSettings {
 
 function readSettingsChange(reader: ByteReader): Partial<RoomSettings> {
   const [mode, map, hour, nightHour] = [reader.uint8(), reader.uint8(), reader.uint8(), reader.uint8()];
+  const [matchMinutes, pointsToWin] = [reader.uint8(), reader.uint8()];
   const [hasFriendlyFire, isOpen] = [reader.uint8(), reader.uint8()];
   return {
     ...(mode === SAME ? {} : { mode: memberAt(MODES, mode) }),
     ...(map === SAME ? {} : { map: optional(MAP_IDS, map) }),
     ...(hour === SAME ? {} : { hour: optional(HOURS, hour) }),
     ...(nightHour === SAME ? {} : { nightHour: memberAt(NIGHT_HOURS, nightHour) }),
+    ...(matchMinutes === SAME ? {} : { matchMinutes: memberAt(LENGTHS, matchMinutes) }),
+    ...(pointsToWin === SAME ? {} : { pointsToWin: memberAt(GOALS, pointsToWin) }),
     ...(hasFriendlyFire === SAME ? {} : { hasFriendlyFire: hasFriendlyFire === 1 }),
     ...(isOpen === SAME ? {} : { isOpen: isOpen === 1 }),
   };
 }
 
-function writeBot(writer: ByteWriter, { side, kit, difficulty }: Partial<BotPlan>): void {
+function writeBot(writer: ByteWriter, { side, trade, difficulty }: Partial<BotPlan>): void {
   writer
     .uint8(side ?? SAME)
-    .uint8(kit === undefined ? SAME : (kit ?? NONE))
+    .uint8(trade === undefined ? SAME : (trade ?? NONE))
     .uint8(difficulty ?? SAME);
 }
 
 function readBotChange(reader: ByteReader): Partial<BotPlan> {
-  const [side, kit, difficulty] = [reader.uint8(), reader.uint8(), reader.uint8()];
+  const [side, trade, difficulty] = [reader.uint8(), reader.uint8(), reader.uint8()];
   return {
     ...(side === SAME ? {} : { side: memberAt(SIDES, side) }),
-    ...(kit === SAME ? {} : { kit: optional(KITS, kit) }),
+    ...(trade === SAME ? {} : { trade: optional(TRADES, trade) }),
     ...(difficulty === SAME ? {} : { difficulty: memberAt(DIFFICULTIES, difficulty) }),
   };
 }
@@ -193,19 +204,19 @@ function readBotChange(reader: ByteReader): Partial<BotPlan> {
 function readBot(reader: ByteReader): BotPlan {
   return {
     side: readMember(reader, SIDES),
-    kit: readOptional(reader, KITS),
+    trade: readOptional(reader, TRADES),
     difficulty: readMember(reader, DIFFICULTIES),
   };
 }
 
 function readRoomMember(reader: ByteReader): RoomMember {
   const [id, side] = [reader.uint8(), readMember(reader, SIDES)];
-  const kit = reader.uint8();
+  const trade = reader.uint8();
   const difficulty = readOptional(reader, DIFFICULTIES);
   const name = reader.text();
   return difficulty === null
-    ? { id, side, kit: memberAt(KITS, kit), name, difficulty }
-    : { id, side, kit: optional(KITS, kit), name: null, difficulty };
+    ? { id, side, trade: memberAt(TRADES, trade), name, difficulty }
+    : { id, side, trade: optional(TRADES, trade), name: null, difficulty };
 }
 
 function readOptional<Member>(reader: ByteReader, members: readonly Member[]): Member | null {

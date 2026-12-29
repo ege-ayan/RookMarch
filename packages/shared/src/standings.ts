@@ -2,10 +2,6 @@ import type { Title } from "./honours.ts";
 import { TICKS_PER_SECOND } from "./rules.ts";
 import { TEAMS, type Team } from "./team.ts";
 
-/** The first team with this many points wins. */
-export const POINTS_TO_WIN = 150;
-/** After this long the leading team wins. */
-export const MATCH_TICKS = TICKS_PER_SECOND * 60 * 15;
 /** How long everyone looks at the result before the next match begins. */
 export const INTERMISSION_TICKS = TICKS_PER_SECOND * 15;
 
@@ -22,6 +18,8 @@ export type Standings = {
   /** The tick at which the match ends, or the next one begins once it is over. */
   endsAt: number;
   points: Readonly<Record<Team, number>>;
+  /** The first team with this many points wins. */
+  goal: number;
   /** Everyone in the match, in no particular order. */
   scores: readonly Score[];
 };

@@ -1,18 +1,18 @@
-import { ARSENAL, type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
-import { buttOf } from "@rookmarch/shared/combat/butts";
-import { type Blast, damageAt, shareAfter } from "@rookmarch/shared/combat/firearm";
+import { type Blast, type BulletForce, damageAt, shareAfter } from "@rookmarch/shared/combat/firearm";
 import { bounced } from "@rookmarch/shared/combat/grenade";
 import { BodyPart, DAMAGE_SHARE, firstBodyPart, firstStruckPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
+import type { GunPose, PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
-import { type ArmourHit, type ArmourWound, firstArmour, woundOf } from "@rookmarch/shared/vehicles/armour";
+import { type ArmourHit, type ArmourWound, firstArmour, pierced, woundOf } from "@rookmarch/shared/vehicles/armour";
+import { firstIron } from "@rookmarch/shared/vehicles/fixed-gun";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -23,11 +23,8 @@ const MAX_REWIND_TICKS = 15;
 /** Things burst this far in front of what they hit, so that the blast is not inside of it. */
 const BURST_METRES = 0.1;
 
-/**
- * `tankId` is the tank that they sit in, null on foot. `held` is what they strike with when they turn their
- * weapon around. The dead of the night have no team.
- */
-export type Shooter = { id: number; team: Team | null; tankId: number | null; held?: HandWeapon };
+/** `tankId` is the tank that they sit in, null on foot. The dead of the night have no team. */
+export type Shooter = { id: number; team: Team | null; tankId: number | null };
 
 /** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */
 export type Combatant = Target & { id: number; team: Team | null; isSheltered: boolean };
@@ -38,6 +35,7 @@ export type Moment = {
   combatants: readonly Combatant[];
   tanks: readonly TankPose[];
   planes: readonly PlanePose[];
+  guns: readonly GunPose[];
   /** Whether weapons hurt the friends of whoever fires them. */
   hasFriendlyFire: boolean;
 };
@@ -68,9 +66,11 @@ export type Dent = {
 };
 /** Damage done to an aircraft. */
 export type Hole = { shooter: Shooter; weapon: Weapon; planeId: number; damage: number };
+/** Damage done to a gun that stands where it is. */
+export type Scrap = { shooter: Shooter; gunId: number; damage: number };
 /** Something burst there, or came to rest that does not burst. */
 export type Burst = { shooter: Shooter; weapon: Weapon; place: Position };
-export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[]; bursts: Burst[] };
+export type Harm = { injuries: Injury[]; dents: Dent[]; holes: Hole[]; scraps: Scrap[]; bursts: Burst[] };
 
 /** `struck` are those that a bullet has gone through already. */
 type Flying = { bullet: Bullet; shooter: Shooter; firedFrom: Position; ticksLeft: number; struck: readonly number[] };
@@ -88,6 +88,9 @@ const BODY_REACH = 1;
 /** Half the length of a tank and of an aircraft, more or less: a blast this near counts as a hit on it. */
 const TANK_REACH = 2.5;
 const PLANE_REACH = 3;
+const GUN_REACH = 1.2;
+/** A gun takes this share of what a blast does to people, and it is made of iron. */
+const GUN_SHARE = 0.6;
 
 /** A blow from behind does so much more damage. It is one when both look the same way, more or less. */
 const BACKSTAB = { factor: 2, alignment: 0.5 } as const;
@@ -106,7 +109,7 @@ export class Projectiles {
   /** Moves everything by a tick, among everyone as they are now. Returns the harm it did. */
   step(moment: Moment): Harm {
     this.#past = [...this.#past, moment].slice(-MAX_REWIND_TICKS - 1);
-    const harm: Harm = { injuries: [], dents: [], holes: [], bursts: [] };
+    const harm: Harm = noHarm();
     this.#flying = this.#flying.filter((flying) => this.#fly(flying, moment, harm));
     return harm;
   }
@@ -118,7 +121,7 @@ export class Projectiles {
   fire(shooter: Shooter, bullet: Bullet, seenTick: number): Harm {
     const { lifetimeTicks } = ARSENAL[bullet.weapon];
     const flying = { bullet, shooter, firedFrom: bullet.position, ticksLeft: lifetimeTicks, struck: [] };
-    const harm: Harm = { injuries: [], dents: [], holes: [], bursts: [] };
+    const harm: Harm = noHarm();
     if (this.#since(seenTick).every((moment) => this.#fly(flying, moment, harm))) {
       this.#flying.push(flying);
     }
@@ -127,7 +130,7 @@ export class Projectiles {
 
   /** Lets something burst where it is, among everyone as they were in the last tick. */
   explode(shooter: Shooter, weapon: Weapon, place: Position): Harm {
-    const harm: Harm = { injuries: [], dents: [], holes: [], bursts: [] };
+    const harm: Harm = noHarm();
     const { blast } = ARSENAL[weapon];
     const moment = this.#past.at(-1);
     if (blast !== null && moment !== undefined) {
@@ -204,7 +207,10 @@ export class Projectiles {
         meetings.push({ ...NOTHING_MET, share: hit.share, armour: { tank, hit } });
       }
     }
-    meetings.push(...metInTheAir({ shooter, bullet }, moment, from, to));
+    meetings.push(
+      ...metInTheAir({ shooter, bullet }, moment, from, to),
+      ...metAtGuns({ shooter, bullet }, moment, from, to),
+    );
     return meetings.length === 0 ? null : meetings.reduce(nearer);
   }
 
@@ -230,7 +236,7 @@ export class Projectiles {
     moment: Moment,
     harm: Harm,
   ): void {
-    const { combatants, tanks, planes } = moment;
+    const { combatants, tanks, planes, guns } = moment;
     harm.bursts.push({ shooter, weapon, place });
     harm.dents.push(
       ...dentsOf(
@@ -245,6 +251,12 @@ export class Projectiles {
         harm.holes.push({ shooter, weapon, planeId, damage });
       }
     }
+    for (const { id: gunId, place: gunPlace, health } of guns) {
+      const damage = health > 0 ? blast.damage * GUN_SHARE * shareAt(blast, place, gunPlace, GUN_REACH) : 0;
+      if (damage > 0) {
+        harm.scraps.push({ shooter, gunId, damage });
+      }
+    }
     for (const victim of combatants) {
       const isHurt = victim.id === shooter.id || isFairGame(shooter, victim.team, moment);
       const damage = isHurt && !victim.isSheltered ? blastDamage(this.#world, blast, place, victim) : 0;
@@ -256,6 +268,10 @@ export class Projectiles {
   }
 }
 
+function noHarm(): Harm {
+  return { injuries: [], dents: [], holes: [], scraps: [], bursts: [] };
+}
+
 /** What a blast does to each of these tanks: to the one that it has hit, and to those beside it. */
 function dentsOf(
   { shooter, weapon, place }: Burst,
@@ -264,9 +280,10 @@ function dentsOf(
 ): Dent[] {
   return tanks.flatMap((tank) => {
     const isDirect = armour?.tank.id === tank.id;
-    const strike = isDirect ? { ...armour.hit, ...woundOf(tank, armour.hit, blast.armour) } : null;
+    const hit = isDirect ? { ...armour.hit, ...woundOf(tank, armour.hit, blast.armour) } : null;
     const near = blast.nearArmour * shareAt(blast, place, tank.place, TANK_REACH) * tankTraits(tank).armour.side;
-    const damage = strike?.damage ?? near;
+    const damage = hit?.damage ?? near;
+    const strike = tankTraits(tank).isSoft ? null : hit;
     return damage > 0 ? [{ shooter, weapon, from: place, tankId: tank.id, damage, strike }] : [];
   });
 }
@@ -327,6 +344,22 @@ function metInTheAir(
   });
 }
 
+/** Bullets go through the gaps of a gun, but whatever bursts does so on it. */
+function metAtGuns(
+  { shooter, bullet }: Pick<Flying, "shooter" | "bullet">,
+  { guns }: Pick<Moment, "guns">,
+  from: Position,
+  to: Position,
+): Meeting[] {
+  if (ARSENAL[bullet.weapon].blast === null) {
+    return [];
+  }
+  return guns.flatMap((gun) => {
+    const share = gun.gunnerId === shooter.id ? null : firstIron(gun, from, to);
+    return share === null ? [] : [{ ...NOTHING_MET, share }];
+  });
+}
+
 function nearer(one: Meeting, other: Meeting): Meeting {
   return other.share < one.share ? other : one;
 }
@@ -350,23 +383,24 @@ function wound(
   if (planeId !== null && planeDamage > 0) {
     harm.holes.push({ shooter, weapon, planeId, damage: planeDamage });
   }
-  if (armour !== null && force?.armour !== undefined && isFairGame(shooter, armour.tank.team, moment)) {
-    const strike = { ...armour.hit, ...woundOf(armour.tank, armour.hit, force.armour) };
-    harm.dents.push({ shooter, weapon, from: firedFrom, tankId: armour.tank.id, damage: strike.damage, strike });
+  if (armour !== null && force !== null && isFairGame(shooter, armour.tank.team, moment)) {
+    const dent = dentOf(armour, force);
+    if (dent.damage > 0) {
+      harm.dents.push({ shooter, weapon, from: firedFrom, ...dent });
+    }
   }
   if (body === null || force === null) {
     return;
   }
   const metres = Math.hypot(place[0] - firedFrom[0], place[1] - firedFrom[1], place[2] - firedFrom[2]);
-  const blow = weapon === Weapon.butt ? blowWith(shooter.held) : null;
   const { isBlade } = ARSENAL[weapon];
   const isFromBehind = isBlade && isBehind(bullet, body.victim);
   // A spade does not care where it hits.
   const share = isBlade ? Math.max(1, DAMAGE_SHARE[body.part]) : DAMAGE_SHARE[body.part];
-  const damage = (blow?.damage ?? damageAt(force, metres)) * share * shareAfter(struck.length);
+  const damage = damageAt(force, metres) * share * shareAfter(struck.length);
   harm.injuries.push({
     shooter,
-    weapon: blow?.weapon ?? weapon,
+    weapon,
     from: firedFrom,
     victimId: body.victim.id,
     damage: isFromBehind ? damage * BACKSTAB.factor : damage,
@@ -376,6 +410,16 @@ function wound(
   });
 }
 
+/** What a bullet does to a tank or car. How that looks inside is told only for what has any armour. */
+function dentOf(
+  { tank, hit }: NonNullable<Meeting["armour"]>,
+  force: BulletForce,
+): Pick<Dent, "tankId" | "damage" | "strike"> {
+  const strike = force.armour === undefined ? null : { ...hit, ...woundOf(tank, hit, force.armour) };
+  const damage = Math.max(pierced(tank, hit, force.damage), strike?.damage ?? 0);
+  return { tankId: tank.id, damage, strike: tankTraits(tank).isSoft ? null : strike };
+}
+
 /** Whether something comes from where someone does not look. */
 function isBehind({ velocity }: Bullet, { yaw }: Combatant): boolean {
   const [aheadX, , aheadZ] = directionOf(yaw, 0);
@@ -383,16 +427,7 @@ function isBehind({ velocity }: Bullet, { yaw }: Combatant): boolean {
   return along > BACKSTAB.alignment * Math.hypot(...velocity);
 }
 
-/** How hard someone strikes with what they hold, null when that is not known. */
-function blowWith(held: HandWeapon | undefined): { weapon: HandWeapon; damage: number } | null {
-  const butt = held === undefined ? null : buttOf(held);
-  return held === undefined || butt === null ? null : { weapon: held, damage: butt.damage };
-}
-
 function meansOf(weapon: Weapon, part: BodyPart): KillMeans {
-  if (weapon === Weapon.butt) {
-    return KillMeans.struck;
-  }
   if (ARSENAL[weapon].isBlade) {
     return KillMeans.blade;
   }
@@ -411,6 +446,7 @@ export function together(harms: readonly Harm[]): Harm {
     injuries: Array.from(injuries.values()),
     dents: harms.flatMap(({ dents }) => dents),
     holes: harms.flatMap(({ holes }) => holes),
+    scraps: harms.flatMap(({ scraps }) => scraps),
     bursts: harms.flatMap(({ bursts }) => bursts),
   };
 }

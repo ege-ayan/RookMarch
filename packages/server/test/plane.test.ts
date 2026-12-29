@@ -39,7 +39,7 @@ describe("an aircraft", () => {
     plane.suffer(health / 2, { shooterId: 3, weapon: Weapon.flak });
     const before = plane.pose.health;
     const told = Array.from({ length: 200 }, () => {
-      plane.serve();
+      plane.serve(true);
       return plane.pose.health;
     });
     expect(told.every((points) => Number.isInteger(points))).toBe(true);

@@ -60,6 +60,9 @@ export const HOLLENFELS: GameMap = {
   planes: [],
   guns: gunsIn(NESTS),
   hotspots: [],
+  supplies: [],
+  strongholds: [],
+  cars: [],
   zones: [],
   tankPosts: [],
   night: {

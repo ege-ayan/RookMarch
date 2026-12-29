@@ -1,12 +1,10 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
   encodeArrival,
-  encodeAutoRespawn,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -22,8 +20,10 @@ import {
   ServerMessageType,
   type Snapshot,
 } from "@rookmarch/shared/protocol/server-message";
+import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import type { Stock } from "@rookmarch/shared/vehicles/arrival";
 import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -49,7 +49,7 @@ class RecordedConnection implements Connection {
   }
 }
 
-const map = { ...CROSSROADS, ground: () => 28 };
+const map = { ...VILLAGE, ground: () => 28, cars: [] };
 
 function levelGround(): VoxelWorld {
   const world = new VoxelWorld(map.ground);
@@ -61,7 +61,10 @@ function openRoom(world = levelGround()): Room {
   const arena = new Arena({ map, world });
   return new Room({
     hasHost: false,
-    settings: { mode: Mode.battle, map: map.id, hour: Hour.day, nightHour: 1, hasFriendlyFire: false, isOpen: false },
+    settings: {
+      ...{ mode: Mode.battle, map: map.id, hour: Hour.day, nightHour: 1 },
+      ...{ hasFriendlyFire: false, isOpen: false, ...USUAL_LENGTH },
+    },
     bots: [],
     arenaOf: () => arena,
     random: Math.random,
@@ -87,15 +90,15 @@ function worldOf({ match }: Room): VoxelWorld {
 const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
 const walk: PlayerInput = { ...still, forward: 1 };
 
-function join(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
+function join(room: Room, name: string, trade: Trade = Trade.rifleman): RecordedConnection {
   const connection = new RecordedConnection();
-  room.receive(connection, encodeHello(name, kit));
+  room.receive(connection, encodeHello(name, PRESETS[trade]));
   return connection;
 }
 
-/** Joins without waiting until the time to choose is over. The next tick puts them on their feet. */
-function joinOnFoot(room: Room, name: string, kit: Kit = Kit.rifleman): RecordedConnection {
-  const connection = join(room, name, kit);
+/** Joins and chooses at once. The next tick puts them on their feet. */
+function joinOnFoot(room: Room, name: string, trade: Trade = Trade.rifleman): RecordedConnection {
+  const connection = join(room, name, trade);
   room.receive(connection, encodeRespawn());
   return connection;
 }
@@ -139,8 +142,8 @@ describe("a room of quick play", () => {
     const everyone = {
       type: ServerMessageType.roster,
       players: [
-        { id: 0, name: "Ege", team: Team.allies, isBot: false, kit: Kit.rifleman },
-        { id: 1, name: "Ada", team: Team.axis, isBot: false, kit: Kit.rifleman },
+        { id: 0, name: "Ege", team: Team.allies, isBot: false, trade: Trade.rifleman },
+        { id: 1, name: "Ada", team: Team.axis, isBot: false, trade: Trade.rifleman },
       ],
     };
     expect(lastRoster(first)).toEqual(everyone);
@@ -150,9 +153,9 @@ describe("a room of quick play", () => {
 
   it("tells who joins later what is broken, and everyone what it adds up to", () => {
     const room = openRoom();
-    const first = joinOnFoot(room, "Ege", Kit.antiTank);
+    const first = joinOnFoot(room, "Ege", Trade.tankHunter);
     for (let sequence = 1; sequence <= 200; sequence += 1) {
-      const input = { ...still, pitch: -0.3, slot: Slot.second, fire: sequence % 2 === 0 };
+      const input = { ...still, pitch: -0.3, slot: Slot.first, fire: sequence % 2 === 0 };
       room.receive(first, encodeCommands({ seenTick: 0, commands: [{ sequence, input }] }));
       room.step();
     }
@@ -170,12 +173,12 @@ describe("a room of quick play", () => {
     expect(first.received.at(-1)).toEqual(damage);
   });
 
-  it("has places for two snipers in a team, and gives a rifle to the third", () => {
+  it("gives whoever asks for the weapons of another army what a rifleman of theirs has", () => {
     const room = openRoom();
-    const players = Array.from({ length: 6 }, (_, index) => join(room, `Player ${index}`, Kit.sniper));
-    const roster = lastRoster(players[0] ?? new RecordedConnection());
-    const kits = roster?.type === ServerMessageType.roster ? roster.players.map(({ kit }) => kit) : [];
-    expect(kits).toEqual([...Array.from({ length: 4 }, () => Kit.sniper), Kit.rifleman, Kit.rifleman]);
+    const [marksman, cheat] = [PRESETS[Trade.marksman], new RecordedConnection()];
+    join(room, "Ege", Trade.marksman);
+    room.receive(cheat, encodeHello("Ada", { ...marksman, [Team.axis]: marksman[Team.comintern] }));
+    expect(lastRoster(cheat)).toMatchObject({ players: [{ trade: Trade.marksman }, { trade: Trade.rifleman }] });
   });
 
   it("gives a freed id to the next player", () => {
@@ -235,6 +238,7 @@ describe("a room of quick play", () => {
     expect(shooter.received).toContainEqual({ type: ServerMessageType.hit, part: HitPart.body, isKill: true });
     expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { soldier: { isAlive: false } } });
     expect(lastSnapshot(shooter).others[0]?.isAlive).toBe(false);
+    room.receive(victim, encodeRespawn());
     for (let tick = 0; tick < 60 * 5; tick += 1) {
       room.step();
     }
@@ -265,10 +269,9 @@ describe("a room of quick play", () => {
     expect(lastStocks(driver)).toContainEqual({ model: pershing, ready: 0, total: 1, nextAt: null });
   });
 
-  it("lets whoever wants to look around first take their time, now and in every match", () => {
+  it("brings nobody back who has not asked for it", () => {
     const room = openRoom();
     const patient = join(room, "Ege");
-    room.receive(patient, encodeAutoRespawn(false));
     for (let tick = 0; tick < 60 * 13; tick += 1) {
       room.step();
     }
@@ -314,7 +317,7 @@ describe("a room of quick play", () => {
     expect(honest.closedWith).toBeNull();
     expect(lastRoster(honest)).toEqual({
       type: ServerMessageType.roster,
-      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false, kit: Kit.rifleman }],
+      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false, trade: Trade.rifleman }],
     });
   });
 
@@ -328,7 +331,7 @@ describe("a room of quick play", () => {
     expect(join(room, "Fuck You").closedWith).toBe(CloseCode.nameRefused);
     expect(lastRoster(honest)).toEqual({
       type: ServerMessageType.roster,
-      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false, kit: Kit.rifleman }],
+      players: [{ id: 0, name: "Ege", team: Team.allies, isBot: false, trade: Trade.rifleman }],
     });
   });
 });

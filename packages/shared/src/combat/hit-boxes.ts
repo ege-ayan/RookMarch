@@ -30,6 +30,8 @@ export type Target = {
   feet: Position;
   yaw: number;
   isCrouched: boolean;
+  /** How far their head is out to their right, in metres, 0 by default. */
+  lean?: number;
   /** How large they are next to a soldier, 1 by default. */
   size?: number;
   /** What there is to hit besides the body of a soldier. */
@@ -60,12 +62,29 @@ const CROUCHED_BOXES: readonly PartBox[] = [
   { part: BodyPart.leg, from: [-0.2, 0, -0.5], to: [0.2, 0.4, 0.2] },
 ];
 
+/** How far each part of a body goes along with a head that leans out. */
+const LEANING_SHARE: Readonly<Partial<Record<BodyPart, number>>> = {
+  [BodyPart.head]: 1,
+  [BodyPart.chest]: 0.65,
+  [BodyPart.arm]: 0.65,
+  [BodyPart.stomach]: 0.3,
+};
+
+function leaning({ part, from, to }: PartBox, metres: number): PartBox {
+  const aside = metres * (LEANING_SHARE[part] ?? 0);
+  return { part, from: [from[0] + aside, from[1], from[2]], to: [to[0] + aside, to[1], to[2]] };
+}
+
 /** The first part of a body on the straight line between two places, or within `margin` metres of it, or null. */
 export function firstBodyPart(target: Target, from: Position, to: Position, margin = 0): BodyHit | null {
-  const { size = 1, extras = [], isCrouched } = target;
+  const { size = 1, extras = [], isCrouched, lean = 0 } = target;
+  const boxes = isCrouched ? CROUCHED_BOXES : STANDING_BOXES;
   const [start, end] = [seenFrom(target, from, size), seenFrom(target, to, size)];
   let first: BodyHit | null = null;
-  for (const { part, ...box } of [...(isCrouched ? CROUCHED_BOXES : STANDING_BOXES), ...extras]) {
+  for (const { part, ...box } of [
+    ...(lean === 0 ? boxes : boxes.map((straight) => leaning(straight, lean))),
+    ...extras,
+  ]) {
     const entry = entryInto(margin === 0 ? box : grown(box, margin), start, end);
     if (entry !== null && (first === null || entry.share < first.share)) {
       first = { part, share: entry.share };

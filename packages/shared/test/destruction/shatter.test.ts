@@ -5,7 +5,6 @@ import { MUSTANG_BOMB as BOMB } from "#/combat/plane-arms.ts";
 import { SHERMAN_GUN as CANNON } from "#/combat/tank-arms.ts";
 import { GRENADE } from "#/combat/thrown-arms.ts";
 import { shatter } from "#/destruction/shatter.ts";
-import { CROSSROADS } from "#/maps/crossroads.ts";
 import { buildStage, copyOf } from "#/maps/stage.ts";
 import type { Position } from "#/movement/collision.ts";
 import { asSentPlace } from "#/protocol/quantities.ts";
@@ -15,13 +14,15 @@ import { CRATER_BLOCKS, WORLD_BLOCKS } from "#/world/dimensions.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
 
+import { VILLAGE } from "../fixtures/village.ts";
+
 /** Level ground, in blocks and metres. */
 const LEVEL = 28;
 const GROUND = LEVEL / 2;
 /** That of the village, in metres. */
 const VILLAGE_GROUND = 20;
 
-const intact = buildStage(CROSSROADS);
+const intact = buildStage(VILLAGE);
 
 function village(): VoxelWorld {
   return copyOf(intact).world;

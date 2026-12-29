@@ -207,7 +207,7 @@ function buildLorry(plot: Plot): void {
     plot.fill([along, 0, 0], [along + 2, 2, 5], Material.metal);
   }
   plot.fill([0, 1, 0], [13, 2, 5], Material.rust);
-  plot.fill([0, 2, 0], [8, 6, 5], Material.cloth);
+  plot.fill([0, 2, 0], [8, 6, 5], Material.canvas);
   plot.fill([0, 2, 1], [1, 5, 4], Material.air);
   plot.fill([9, 2, 0], [12, 5, 5], Material.rust);
   plot.fill([10, 3, 0], [12, 4, 5], Material.air);
@@ -259,11 +259,11 @@ function standDrums(plot: Plot): void {
 function pitchTent(plot: Plot): void {
   for (let layer = 0; layer < 5; layer += 1) {
     const up = layer + 1;
-    plot.fill([layer, up, 0], [layer + 1, up + 1, 10], Material.cloth);
-    plot.fill([9 - layer, up, 0], [10 - layer, up + 1, 10], Material.cloth);
+    plot.fill([layer, up, 0], [layer + 1, up + 1, 10], Material.canvas);
+    plot.fill([9 - layer, up, 0], [10 - layer, up + 1, 10], Material.canvas);
   }
-  plot.fill([0, 0, 0], [1, 1, 10], Material.cloth);
-  plot.fill([9, 0, 0], [10, 1, 10], Material.cloth);
+  plot.fill([0, 0, 0], [1, 1, 10], Material.canvas);
+  plot.fill([9, 0, 0], [10, 1, 10], Material.canvas);
 }
 
 /** What a wagon stands on. It stays as cover when the rest has burnt. */
@@ -341,7 +341,7 @@ function buildSledge(plot: Plot): void {
   plot.fill([0, 0, 0], [8, 1, 1], Material.metal);
   plot.fill([0, 0, 3], [8, 1, 4], Material.metal);
   plot.fill([0, 1, 0], [7, 2, 4], Material.wood);
-  plot.fill([1, 2, 0], [4, 3, 3], Material.cloth);
+  plot.fill([1, 2, 0], [4, 3, 3], Material.canvas);
 }
 
 /** An express engine and its tender, with their front to the left. */

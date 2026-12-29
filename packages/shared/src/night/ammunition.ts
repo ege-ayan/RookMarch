@@ -9,11 +9,15 @@ const MAGAZINES = { least: 4, most: 18 } as const;
 /** How much more fits into deep pockets. */
 const POCKETS_FACTOR = 1.5;
 
-/** How often a weapon can be loaded again at night, when nobody has ammunition without end. */
-export function nightSpares({ isBlade, spares, force, magazine, pellets }: Firearm, rations: Rations): number | null {
+/** How many magazines somebody carries at night, when boxes of ammunition are rare and the dead are many. */
+export function nightMagazines(firearm: Firearm, rations: Rations): number | null {
+  const { isBlade, spares, nightSpares = spares, force, magazine, pellets } = firearm;
+  if (isBlade || nightSpares === null) {
+    return null;
+  }
   const factor = hasRation(rations, Ration.pockets) ? POCKETS_FACTOR : 1;
-  if (isBlade || spares !== null || force === null) {
-    return spares === null ? null : Math.ceil(spares * factor);
+  if (force === null || force.armour !== undefined) {
+    return Math.ceil(nightSpares * factor);
   }
   const magazines = Math.ceil(DAMAGE_CARRIED / (Math.min(MOST_OF_A_SHOT, force.damage * pellets) * magazine));
   return Math.ceil(Math.min(MAGAZINES.most, Math.max(MAGAZINES.least, magazines)) * factor);

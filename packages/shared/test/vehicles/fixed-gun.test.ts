@@ -48,10 +48,11 @@ describe("a seat in reach", () => {
 
   it("is that of any gun without a gunner, whoever set it up", () => {
     const gun = { id: 1, kind: GunKind.machineGun, make: Team.axis, place: [21, 5, 20] as const, yaw: 0 };
-    const at = (gunnerId: number | null) => {
-      return seatInReach(Team.allies, [22, 5, 20], { tanks: [], planes: [], guns: [{ ...gun, gunnerId }] });
+    const at = (gunnerId: number | null, health = 1) => {
+      return seatInReach(Team.allies, [22, 5, 20], { tanks: [], planes: [], guns: [{ ...gun, gunnerId, health }] });
     };
     expect(at(null)).toEqual({ seat: Seat.gun, gunId: 1 });
     expect(at(3)).toBeNull();
+    expect(at(null, 0)).toBeNull();
   });
 });

@@ -1,5 +1,4 @@
-import { MapId } from "@rookmarch/shared/maps/game-map";
-import { mapOf } from "@rookmarch/shared/maps/maps";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { CHUNK_COUNT } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { describe, expect, it } from "vitest";
@@ -18,7 +17,7 @@ const CHUNKS = Array.from({ length: CHUNK_COUNT }, (_, chunk) => chunk);
 const CELLS = Array.from({ length: CELL_COUNT / 100 }, (_, index) => index * 100);
 
 describe("a saved arena", async () => {
-  const map = mapOf(MapId.crossroads);
+  const map = VILLAGE;
   const built = Arena.of(map);
   const loaded = openArena(map, await zipped(built.save()));
 

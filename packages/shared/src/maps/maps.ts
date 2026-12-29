@@ -1,5 +1,4 @@
 import { BERLIN } from "./berlin/berlin.ts";
-import { CROSSROADS } from "./crossroads.ts";
 import { EL_GUETTAR } from "./el-guettar/el-guettar.ts";
 import { type GameMap, MapId } from "./game-map.ts";
 import { HOLLENFELS } from "./hollenfels/hollenfels.ts";
@@ -11,7 +10,6 @@ import { TRIESTE } from "./trieste/trieste.ts";
 import { VAUCLAIR_MILL } from "./vauclair-mill/vauclair-mill.ts";
 
 const MAPS: Readonly<Record<MapId, GameMap>> = {
-  [MapId.crossroads]: CROSSROADS,
   [MapId.stalingrad]: STALINGRAD,
   [MapId.elGuettar]: EL_GUETTAR,
   [MapId.berlin]: BERLIN,

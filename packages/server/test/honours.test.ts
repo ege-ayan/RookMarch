@@ -1,5 +1,5 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { Medal, Title } from "@rookmarch/shared/honours";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
@@ -30,9 +30,9 @@ describe("honours", () => {
         titles.push({ id, title });
       },
     });
-    hero = new Fighter(0, { team: Team.allies, kit: Kit.sniper }, { ...base });
+    hero = new Fighter(0, { team: Team.allies, loadouts: PRESETS[Trade.marksman] }, { ...base });
     enemies = Array.from({ length: 24 }, (_, index) => {
-      return new Fighter(index + 1, { team: Team.axis, kit: Kit.rifleman }, { ...base });
+      return new Fighter(index + 1, { team: Team.axis, loadouts: PRESETS[Trade.rifleman] }, { ...base });
     });
   });
 
@@ -89,7 +89,6 @@ describe("honours", () => {
       [{ metres: 240 }, Medal.eagleEye],
       [{ means: KillMeans.blade, weapon: Weapon.spade }, Medal.gravedigger],
       [{ means: KillMeans.blade, weapon: Weapon.knife, isFromBehind: true }, Medal.backstab],
-      [{ means: KillMeans.struck }, Medal.lightsOut],
       [{ means: KillMeans.crush, weapon: null }, Medal.roadkill],
       [{ means: KillMeans.blast, weapon: Weapon.stukaBomb }, Medal.deathFromAbove],
       [{ means: KillMeans.blast, weapon: Weapon.bazooka }, Medal.overkill],

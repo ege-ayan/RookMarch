@@ -1,13 +1,13 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { VAUCLAIR_MILL } from "@rookmarch/shared/maps/vauclair-mill/vauclair-mill";
 import { BLEEDING_SECONDS, Fate, NightPhase } from "@rookmarch/shared/night/night-state";
 import { hasRation, Ration } from "@rookmarch/shared/night/rations";
 import { OFFERS, OfferKind, StoreKind } from "@rookmarch/shared/night/stores";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { describe, expect, it } from "vitest";
 
 import type { Fighter } from "#/match/fighter.ts";
@@ -38,7 +38,7 @@ describe("a night", () => {
     const { battle, night, people } = nightWith(2);
     strike(battle, 1, FULL_HEALTH * 2);
     expect(people[1]).toMatchObject({ isAlive: true, isDown: true });
-    expect(people[1]?.soldier.arms.weapons).toEqual({ first: Weapon.colt, second: null });
+    expect(people[1]?.soldier.arms.weapons).toMatchObject({ first: null, second: Weapon.colt });
     expect(night.state.survivors[1]).toMatchObject({ fate: Fate.down });
     expect(night.state.survivors[0]).toMatchObject({ fate: Fate.up });
   });
@@ -59,7 +59,7 @@ describe("a night", () => {
     expect(night.state.survivors[1]).toMatchObject({ fate: Fate.up, revival: 0 });
   });
 
-  it("lets those bleed to death whom nobody helps, until the wave is over", () => {
+  it("lets those bleed to death whom nobody helps, who can come back once the wave is over", () => {
     const scene = nightWith(2);
     const { battle, night, people } = scene;
     pass(battle, 13);
@@ -74,6 +74,9 @@ describe("a night", () => {
     mowDown(scene);
     pass(battle, 0.1);
     expect(night.state.wave).toBe(2);
+    expect(people[1]?.isAlive).toBe(false);
+    people[1]?.ask();
+    pass(battle, 0.1);
     expect(people[1]?.isAlive).toBe(true);
   });
 
@@ -155,7 +158,7 @@ describe("someone alone in a night", () => {
 
 /** Puts someone in front of a store. Returns its number. */
 function goTo({ battle }: Scene, fighter: Fighter | undefined, kind: StoreKind): number {
-  const stores = CROSSROADS.night?.stores ?? [];
+  const stores = VILLAGE.night?.stores ?? [];
   const store = stores.findIndex((one) => one.kind === kind);
   const [x, z] = stores[store]?.at ?? [0, 0];
   fighter?.place({ ...fighter.soldier.body, feet: [x + 1, battle.stage.map.ground(x * 2, z * 2) / 2, z] });
@@ -190,7 +193,7 @@ describe("the points of a night", () => {
     expect(night.state.survivors.map(({ points }) => points)).toEqual([553, 511]);
   });
 
-  it("buy a weapon, which takes the place of the one in the hands", () => {
+  it("buy a weapon, which goes into the free hand first", () => {
     const scene = nightWith(1);
     const { night, people } = scene;
     const [person] = people;
@@ -202,12 +205,12 @@ describe("the points of a night", () => {
       throw new Error("There is nobody.");
     }
     night.sell(person, { store, offer });
-    expect(person.soldier.arms.weapons.first).toBe(Weapon.garand);
+    expect(person.soldier.arms.weapons.first).toBeNull();
     earn(scene, 700);
     goTo(scene, person, StoreKind.guns);
     const before = night.state.survivors[0]?.points ?? 0;
     night.sell(person, { store, offer });
-    expect(person.soldier.arms.weapons).toEqual({ first: Weapon.trenchGun, second: Weapon.spade });
+    expect(person.soldier.arms.weapons).toMatchObject({ first: Weapon.trenchGun, second: Weapon.colt });
     expect(night.state.survivors[0]?.points).toBe(before - 600);
   });
 
@@ -250,6 +253,7 @@ describe("the points of a night", () => {
     expect(hasRation(person.soldier.rations, Ration.iron)).toBe(true);
     battle.giveUp(person);
     person.wait(1);
+    person.ask();
     pass(battle, 0.1);
     expect(person.isAlive).toBe(true);
     expect(person.soldier.rations).toBe(0);

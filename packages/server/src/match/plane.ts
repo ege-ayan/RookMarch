@@ -115,8 +115,8 @@ export class Plane {
     return this.#health === 0;
   }
 
-  /** Fills the tanks and mends what is broken while its pilot flies low over their own airfield. */
-  serve(): void {
+  /** Fills the tanks while its pilot flies low over their own airfield. Whoever has a repair kit gets it mended too. */
+  serve(hasKit: boolean): void {
     const { place, fuel } = this.#state;
     const [x, y, z] = this.site.place;
     const isThere = Math.hypot(place[0] - x, place[2] - z) < SERVICE.metres && place[1] - y < SERVICE.height;
@@ -125,7 +125,9 @@ export class Plane {
     }
     const { flightTicks, health } = this.traits;
     this.#state = { ...this.#state, fuel: Math.min(flightTicks, fuel + Math.ceil(flightTicks / REFUEL_TICKS)) };
-    this.#health = Math.min(health, this.#health + health / REPAIR_TICKS);
+    if (hasKit) {
+      this.#health = Math.min(health, this.#health + health / REPAIR_TICKS);
+    }
   }
 
   /** It is in pieces, and nothing is left of it. */

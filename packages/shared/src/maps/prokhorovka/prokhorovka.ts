@@ -8,6 +8,7 @@ import { beside, plantAt, raisePoles } from "../kit/along.ts";
 import { buildBases, vehiclesOf } from "../kit/bases.ts";
 import { lineWithBags, pourBunker, roofTrench } from "../kit/fieldworks.ts";
 import { outside } from "../kit/lines.ts";
+import { buildStrongholds } from "../kit/outskirts.ts";
 import { Front, plotOf } from "../kit/plot.ts";
 import { Prop } from "../kit/props.ts";
 import { reserve } from "../kit/reserve.ts";
@@ -24,6 +25,7 @@ import {
   GULLIES,
   HOTSPOTS,
   LANES,
+  OUTSKIRTS,
   RAILWAY,
   RIVER,
   ROADS,
@@ -115,6 +117,7 @@ export const PROKHOROVKA: GameMap = {
   guns: gunsIn(NESTS),
   hotspots: HOTSPOTS,
   zones: ZONES,
+  ...OUTSKIRTS,
   tankPosts: TANK_POSTS,
   night: null,
 };
@@ -136,12 +139,14 @@ function build(world: VoxelWorld): void {
     hotspots: HOTSPOTS,
     tankPosts: TANK_POSTS,
     nests: NESTS,
+    outskirts: OUTSKIRTS,
   });
   buildFarm(world, plan);
   buildRailway(world, plan);
   buildVillages(world, plan);
   buildCrossings(world, plan);
   buildBases(world, plan, BASES);
+  buildStrongholds(world, plan, OUTSKIRTS.strongholds);
   placeAll(world, plan, PLACED);
   shuntTrain(world, plan);
   fortify(world, plan);

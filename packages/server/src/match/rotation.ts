@@ -9,7 +9,7 @@ import type { Random } from "../bots/aim.ts";
 /** One or more maps that take turns. */
 export type Rotation = readonly [MapId, ...MapId[]];
 
-/** The maps that take turns, in this order. Crossroads is too small for full teams. */
+/** The maps that take turns, in this order. */
 const TURNS = [
   MapId.stalingrad,
   MapId.elGuettar,

@@ -1,25 +1,26 @@
 import { describe, expect, it } from "vitest";
 
 import { takeOut } from "#/destruction/shatter.ts";
-import { CROSSROADS } from "#/maps/crossroads.ts";
 import { buildStage, tankSites, teamsOf } from "#/maps/stage.ts";
 import { directionOf } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
 import { standingAt } from "#/movement/player.ts";
 import { TEAMS, Team } from "#/team.ts";
-import { firstArmour, woundOf } from "#/vehicles/armour.ts";
+import { firstArmour, pierced, woundOf } from "#/vehicles/armour.ts";
 import { crushedBy, obstruction, overlaps } from "#/vehicles/footprint.ts";
 import { stepTank } from "#/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank, type TankOrders, type TankState } from "#/vehicles/tank.ts";
 import { tankBuild } from "#/vehicles/tank-builds.ts";
 import { NO_FAULTS, TankFault, withFaults } from "#/vehicles/tank-faults.ts";
 import { faultsFrom, splintersIn, TankOrgan } from "#/vehicles/tank-insides.ts";
-import { TANK_KINDS, TankKind, type TankType } from "#/vehicles/tank-kinds.ts";
+import { SPAWNED_KINDS, TankKind, type TankType } from "#/vehicles/tank-kinds.ts";
 import { tankTraits } from "#/vehicles/tank-traits.ts";
 import { gunDirection } from "#/vehicles/turret.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
+
+import { VILLAGE } from "../fixtures/village.ts";
 
 const EAST = -Math.PI / 2;
 
@@ -40,11 +41,12 @@ function repeatable(seed: number): () => number {
   };
 }
 
-const TANKS: readonly TankType[] = TEAMS.flatMap((make) => TANK_KINDS.map((kind) => ({ kind, make })));
+const TANKS: readonly TankType[] = TEAMS.flatMap((make) => SPAWNED_KINDS.map((kind) => ({ kind, make })));
+const CARS: readonly TankType[] = TEAMS.map((make) => ({ kind: TankKind.car, make }));
 
 const FORWARD: TankOrders = { ...NO_ORDERS, forward: 1 };
 
-const stage = buildStage(CROSSROADS);
+const stage = buildStage(VILLAGE);
 const village = stage.world;
 
 /** Every state of a tank over these ticks. */
@@ -75,12 +77,20 @@ describe("a tank on the move", () => {
     expect(last(drive(field(), parked, 300, () => NO_ORDERS)).place).toEqual([20, 5, 20]);
   });
 
-  it.each(TANKS)("reaches its speed within three seconds and brakes to a stop ($make, $kind)", (type) => {
+  it.each([...TANKS, ...CARS])("reaches its speed within three seconds and brakes to a stop ($make, $kind)", (type) => {
     const parked = parkedTank([20, 5, 20], EAST, type);
-    const states = drive(field(), parked, 300, (tick) => (tick < 180 ? FORWARD : NO_ORDERS));
+    const states = drive(field(), parked, 330, (tick) => (tick < 180 ? FORWARD : NO_ORDERS));
     expect(states[179]?.speed).toBeCloseTo(tankTraits(type).speed, 5);
     expect(last(states).speed).toBe(0);
     expect(last(states).place[2]).toBeCloseTo(20, 3);
+  });
+
+  it.each(CARS)("turns only while it rolls, if it has wheels ($make)", (type) => {
+    const parked = parkedTank([40, 5, 40], EAST, type);
+    const right = { ...NO_ORDERS, right: 1 };
+    expect(last(drive(field(), parked, 120, () => right)).yaw).toBe(parked.yaw);
+    const rolling = last(drive(field(), parked, 120, () => ({ ...right, forward: 1 })));
+    expect(Math.abs(rolling.yaw - parked.yaw)).toBeGreaterThan(0.6);
   });
 
   it("turns on the spot", () => {
@@ -235,7 +245,7 @@ describe("a tank against a wall", () => {
   });
 
   it("comes out of every house on the other side", () => {
-    const { world } = buildStage(CROSSROADS);
+    const { world } = buildStage(VILLAGE);
     let [tank, idleLegs] = [parkedTank([221, 20, 153.5], EAST), 0];
     const draw = repeatable(5);
     for (let leg = 0; leg < 40; leg += 1) {
@@ -330,8 +340,20 @@ describe("armour", () => {
     expect(sideFrom([0, 6, 20])).toBe("rear");
     expect(sideFrom([20, 6, 40])).toBe("side");
     expect(sideFrom([20, 6, 0])).toBe("side");
-    expect(sideFrom([20, 30, 20])).toBe("side");
+    expect(sideFrom([20, 30, 20])).toBe("top");
     expect(sideFrom([40, 7.2, 20], [0, 7.2, 20])).toBe("front");
+  });
+
+  it("lets bullets through only where there is none: from above into a flak tank, and all over a car", () => {
+    const damageTo = (kind: TankKind, from: Position): number => {
+      const target = parkedTank([20, 5, 20], EAST, { kind, make: Team.allies });
+      const hit = firstArmour(target, from, [20, 5.9, 20]);
+      return hit === null ? 0 : pierced(target, hit, 50);
+    };
+    expect(damageTo(TankKind.medium, [20, 30, 20])).toBe(0);
+    expect(damageTo(TankKind.flak, [20, 30, 20])).toBeGreaterThan(0);
+    expect(damageTo(TankKind.flak, [20, 5.9, 40])).toBe(0);
+    expect(damageTo(TankKind.car, [20, 5.9, 40])).toBeGreaterThan(0);
   });
 
   it("turns with the turret", () => {
@@ -424,7 +446,7 @@ describe("driving through the village", () => {
 
   it.each(teamsOf(stage.map))("has room for a tank of each kind where those of team %d come", (team) => {
     const sites = tankSites(stage).filter((site) => site.make === team);
-    expect(sites.map(({ kind }) => kind)).toEqual(TANK_KINDS);
+    expect(sites.map(({ kind }) => kind)).toEqual(SPAWNED_KINDS);
     for (const site of sites) {
       const { place, yaw } = site;
       const parked = parkedTank(place, yaw, site);

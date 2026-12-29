@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { Weapon } from "#/combat/arsenal.ts";
 import { bounced, thrownBy } from "#/combat/grenade.ts";
-import { Kit } from "#/combat/kits.ts";
+import { type Loadout, PRESETS, Trade } from "#/combat/loadouts.ts";
 import { freshSoldier, idle, type Soldier, stepSoldier, THROW_TICKS } from "#/combat/soldier.ts";
 import { GRENADE } from "#/combat/thrown-arms.ts";
 import { type PlayerInput, Slot } from "#/movement/player.ts";
@@ -16,7 +16,7 @@ world.fill({ from: [120, 10, 0], to: [122, 30, 200] }, Material.brick);
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 const EAST = -Math.PI / 2;
-const rifleman = { team: Team.allies, kit: Kit.rifleman };
+const rifleman = PRESETS[Trade.rifleman][Team.allies];
 
 /** Plays these inputs one per tick. Returns the ticks at which something left the hand. */
 function play(soldier: Soldier, ticks: number, inputAt: (tick: number) => Partial<PlayerInput>) {
@@ -33,10 +33,10 @@ function play(soldier: Soldier, ticks: number, inputAt: (tick: number) => Partia
 }
 
 describe("a grenade", () => {
-  it("is what the kit holds: smoke for some, and nothing for others", () => {
-    const tap = (tick: number) => ({ grenade: tick < 3 });
-    const thrownWith = (kit: Kit) => {
-      let soldier = freshSoldier([50, 5, 50], { team: Team.axis, kit });
+  it("makes room for whatever else somebody has chosen", () => {
+    const tap = (tick: number) => ({ utility: tick < 3 });
+    const thrownWith = (utility: Loadout["utility"]) => {
+      let soldier = freshSoldier([50, 5, 50], { ...rifleman, utility });
       const fired: (Weapon | null)[] = [];
       for (let tick = 0; tick < 100; tick += 1) {
         const step = stepSoldier(world, soldier, { ...still, ...tap(tick) }, []);
@@ -45,33 +45,44 @@ describe("a grenade", () => {
       }
       return fired.filter((weapon) => weapon !== null);
     };
-    expect(thrownWith(Kit.shockTrooper)).toEqual([Weapon.smokeGrenade]);
-    expect(thrownWith(Kit.support)).toEqual([Weapon.ammoBox]);
-    expect(thrownWith(Kit.antiTank)).toEqual([]);
+    for (const utility of [Weapon.smokeGrenade, Weapon.ammoBox, Weapon.sandbags, Weapon.signalSmoke]) {
+      expect(thrownWith(utility)).toEqual([utility]);
+    }
   });
 
   it("is thrown once for each time the key is let go, until there is none left", () => {
     const { soldier, thrownAt } = play(freshSoldier([50, 5, 50], rifleman), 400, (tick) => ({
-      grenade: tick % 100 < 3,
+      utility: tick % 100 < 3,
     }));
     expect(thrownAt).toHaveLength(2);
     expect(thrownAt[0]).toBe(THROW_TICKS.all - THROW_TICKS.released + 1);
     expect(soldier.arms).toMatchObject({ thrownLeft: 0, throwTicks: 0 });
   });
 
+  it("is worked with over and over while the key is held, if it is a repair kit", () => {
+    let soldier = freshSoldier([50, 5, 50], { ...rifleman, utility: Weapon.repairKit });
+    let turns = 0;
+    for (let tick = 0; tick < THROW_TICKS.all * 3 + 10; tick += 1) {
+      const step = stepSoldier(world, soldier, { ...still, utility: true }, []);
+      ({ soldier } = step);
+      turns += step.fired === Weapon.repairKit ? 1 : 0;
+    }
+    expect(turns).toBe(3);
+  });
+
   it("stays in the hand for as long as the key is held", () => {
     const { thrownAt } = play(freshSoldier([50, 5, 50], rifleman), 300, (tick) => ({
-      grenade: tick < 200,
+      utility: tick < 200,
       fire: true,
     }));
     expect(thrownAt).toEqual([200]);
   });
 
   it.each([5, 30])("is followed by the weapon that was asked for during the throw (tick %i)", (asked) => {
-    const inputAt = (tick: number) => ({ grenade: tick < 3, slot: tick === asked ? Slot.second : Slot.none });
+    const inputAt = (tick: number) => ({ utility: tick < 3, slot: tick === asked ? Slot.second : Slot.none });
     const { soldier, thrownAt } = play(freshSoldier([50, 5, 50], rifleman), 100, inputAt);
     expect(thrownAt).toHaveLength(1);
-    expect(soldier.arms).toMatchObject({ holdsSecond: true, drawTicks: 0, throwTicks: 0 });
+    expect(soldier.arms).toMatchObject({ slot: Slot.second, drawTicks: 0, throwTicks: 0 });
   });
 
   it("bounces off walls and comes to rest on the ground", () => {

@@ -12,14 +12,6 @@ import {
 } from "./arm-presets.ts";
 import type { Firearm } from "./firearm.ts";
 
-/** Any weapon that is no blade, turned around. How hard it strikes is up to the weapon. */
-export const BUTT = {
-  ...BLADE,
-  muzzleSpeed: reaching(3.1),
-  ticksPerShot: 44,
-  force: { damage: 65, from: 4, to: 5, leastShare: 1 },
-} as const satisfies Firearm;
-
 /** The only semi-automatic rifle that was every rifleman's own. Quicker than those of the others. */
 export const GARAND = {
   ...SEMI_AUTOMATIC,
@@ -27,6 +19,7 @@ export const GARAND = {
   /** 240 rounds a minute. */
   ticksPerShot: 15,
   reloadTicks: TICKS_PER_SECOND * 2.1,
+  spares: 6,
 } as const satisfies Firearm;
 
 export const GEWEHR_43 = {
@@ -74,6 +67,7 @@ export const BAR = {
   muzzleSpeed: 820,
   spread: { aimed: 0.0013, hip: 0.022 },
   force: { damage: 44, from: 90, to: 220, leastShare: 0.7 },
+  spares: 6,
 } as const satisfies Firearm;
 
 /** Nothing fires faster. It wants a knee on the ground, but whoever aims standing hits what is near. */
@@ -87,6 +81,7 @@ export const MG42 = {
   spread: { aimed: 0.0022, hip: 0.028 },
   force: { damage: 28, from: 90, to: 220, leastShare: 0.7 },
   needsRest: true,
+  spares: 4,
 } as const satisfies Firearm;
 
 /** Six shots, each of which takes a pull of the pump. */
@@ -96,6 +91,7 @@ export const TRENCH_GUN = {
   /** 75 rounds a minute. */
   ticksPerShot: 48,
   reloadTicks: TICKS_PER_SECOND * 3.4,
+  spares: 4,
 } as const satisfies Firearm;
 
 /** Two shots as quick as one likes, and then it is empty. */
@@ -104,6 +100,7 @@ export const DRILLING = {
   magazine: 2,
   ticksPerShot: 16,
   reloadTicks: TICKS_PER_SECOND * 1.9,
+  spares: 10,
 } as const satisfies Firearm;
 
 /** One blow kills, wherever it lands, and sweeps on into whoever stands beside. It takes a while to swing it again. */
@@ -173,6 +170,7 @@ export const PPSH = {
   muzzleSpeed: 490,
   spread: { aimed: 0.007, hip: 0.018 },
   force: { damage: 22, from: 15, to: 65, leastShare: 0.5 },
+  spares: 2,
 } as const satisfies Firearm;
 
 /** As slow as it is steady. */
@@ -193,6 +191,7 @@ export const TOZ_B = {
   magazine: 2,
   ticksPerShot: 16,
   reloadTicks: TICKS_PER_SECOND * 1.9,
+  spares: 10,
 } as const satisfies Firearm;
 
 export const TOKAREV = {

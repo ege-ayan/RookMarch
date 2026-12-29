@@ -26,6 +26,16 @@ export function gunMuzzle(tank: Aimed): Position {
   return plus(gunMount(tank), [x * length, y * length, z * length]);
 }
 
+/** Where the feet are of whoever drives in the open. Null for someone who is shut in. */
+export function driverFeet(tank: Pick<Aimed, "kind" | "make" | "place" | "yaw" | "pitch" | "roll">): Position | null {
+  const { wheel } = tankBuild(tank);
+  if (wheel === null) {
+    return null;
+  }
+  const [x, y, z] = plus(tank.place, turnedOut(tank, wheel));
+  return [x, y - STANDING.eyes, z];
+}
+
 /** Where the gunner's feet are: inside, so that they look out from the chest up. */
 export function gunnerFeet(tank: Aimed): Position {
   const { ring, hatch } = tankBuild(tank);

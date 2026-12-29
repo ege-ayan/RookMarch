@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { idle } from "#/combat/soldier.ts";
-import { CROSSROADS } from "#/maps/crossroads.ts";
 import { buildStage, spawnSites, teamsOf } from "#/maps/stage.ts";
 import { PLAYER_HALF_WIDTH, type PlayerInput, standingAt } from "#/movement/player.ts";
 import { stepPlayer } from "#/movement/step-player.ts";
 import { MAX_PLAYERS } from "#/rules.ts";
 
-const stage = buildStage(CROSSROADS);
+import { VILLAGE } from "../fixtures/village.ts";
+
+const stage = buildStage(VILLAGE);
 const { world } = stage;
-const teams = teamsOf(CROSSROADS);
+const teams = teamsOf(VILLAGE);
 
 const still = idle({ yaw: 0, pitch: 0 }, { isCrouched: false });
 const forward: PlayerInput = { ...still, forward: 1 };

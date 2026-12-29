@@ -1,7 +1,7 @@
 import { reset, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { RoomAvailability, roomAvailabilityAnswer, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
@@ -13,6 +13,7 @@ import {
   type ServerMessage,
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
+import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +38,7 @@ class TestPlayer {
 
   static async join(code: string, name: string): Promise<TestPlayer> {
     const player = await TestPlayer.connect(code);
-    player.#socket.send(encodeHello(name, Kit.rifleman));
+    player.#socket.send(encodeHello(name, PRESETS[Trade.rifleman]));
     await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.plan));
     return player;
   }
@@ -113,11 +114,12 @@ describe("finding a room", () => {
     await TestPlayer.join(busy, "Ada");
     const settings = {
       mode: Mode.battle,
-      map: MapId.crossroads,
+      map: MapId.mortain,
       hour: Hour.day,
       nightHour: 1,
       hasFriendlyFire: false,
       isOpen: true,
+      ...USUAL_LENGTH,
     };
     host.order({ order: OrderType.settle, settings });
     host.order({ order: OrderType.start });

@@ -13,7 +13,7 @@ import type { WalkGrid } from "./walk-grid.ts";
 /** Someone alive who can be seen: on foot, or looking out of a vehicle. */
 export type Person = { id: number; team: Team; feet: Position; velocity: Position; isCrouched: boolean };
 
-/** A zone, which of the hotspots it is, and which team holds it, null for none. */
+/** A zone or stronghold, which goal of the ways leads there, and which team holds it, null for none. */
 export type Objective = { goal: number; place: FlatPlace; holder: Team | null };
 
 /** Everything that bots know of a battle at one tick. */
@@ -28,6 +28,10 @@ export type Scene = {
   front: FlatPlace | null;
   /** What the match is about, if it is about zones. */
   zones: readonly Objective[];
+  /** The places on the outskirts that help a team. */
+  strongholds: readonly Objective[];
+  /** Which of the hotspots have a box of ammunition. */
+  supplies: readonly number[];
   /** The ways that tanks can take, and which goals of these are worth it. */
   drives: { routes: Routes; goals: readonly number[] };
   people: readonly Person[];

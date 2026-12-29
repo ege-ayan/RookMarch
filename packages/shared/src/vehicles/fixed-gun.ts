@@ -1,4 +1,5 @@
 import { Weapon } from "../combat/arsenal.ts";
+import { entryInto } from "../combat/boxes.ts";
 import { shortestTurn, wrapped } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
@@ -12,8 +13,11 @@ export type FixedGunWeapon = typeof Weapon.flak | typeof Weapon.machineGun | typ
 
 type GunTraits = {
   weapon: FixedGunWeapon;
+  health: number;
   /** Metres above the ground that it turns and tilts about. */
   mount: number;
+  /** Half as wide as the part of it that stops a rocket, in metres. */
+  girth: number;
   /** How far behind that its gunner stands. */
   behind: number;
   /** How high above the ground their eyes are while it is level, and once they stand up to look down along it. */
@@ -27,7 +31,9 @@ type GunTraits = {
 export const GUN_TRAITS: Readonly<Record<GunKind, GunTraits>> = {
   [GunKind.flak]: {
     weapon: Weapon.flak,
+    health: 260,
     mount: 1.35,
+    girth: 0.6,
     behind: 0.95,
     eyes: { level: 1.62, down: 2.25 },
     arc: null,
@@ -36,7 +42,9 @@ export const GUN_TRAITS: Readonly<Record<GunKind, GunTraits>> = {
   /** Rules a street, but cannot be raised at aircraft. */
   [GunKind.machineGun]: {
     weapon: Weapon.machineGun,
+    health: 130,
     mount: 1.2,
+    girth: 0.35,
     behind: 0.75,
     eyes: { level: 1.62, down: 2.25 },
     arc: 0.95,
@@ -45,13 +53,29 @@ export const GUN_TRAITS: Readonly<Record<GunKind, GunTraits>> = {
   /** Breaks any tank from afar, but whoever fires it stands in the open. */
   [GunKind.heavy]: {
     weapon: Weapon.heavyCannon,
+    health: 340,
     mount: 1.5,
+    girth: 0.9,
     behind: 1.7,
     eyes: { level: 2.1, down: 2.6 },
     arc: null,
     reach: { down: -0.15, up: 0.6 },
   },
 };
+
+/** How much higher than its mount a gun is, in metres. */
+const ABOVE_MOUNT = 0.2;
+
+/** How much of the way from one place to another something flies until it hits a gun, or null if it does not. */
+export function firstIron(
+  { kind, place: [x, y, z] }: { kind: GunKind; place: Position },
+  from: Position,
+  to: Position,
+): number | null {
+  const { girth, mount } = GUN_TRAITS[kind];
+  const box = { from: [x - girth, y, z - girth], to: [x + girth, y + mount + ABOVE_MOUNT, z + girth] } as const;
+  return entryInto(box, from, to)?.share ?? null;
+}
 
 type Look = Pick<PlayerInput, "yaw" | "pitch">;
 
