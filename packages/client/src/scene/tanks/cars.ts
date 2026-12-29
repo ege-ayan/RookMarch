@@ -10,6 +10,7 @@ const LEATHER = "#3a2a1e";
 const LAMP = "#d8cfa4";
 const BRASS = "#a5813a";
 const FLOOR = "#38351f";
+const PANE = "#c4d8dc";
 
 /** What the gun of a car stands on, from its ring up to where it tilts. */
 function post(height: number, color: string): Solid[] {
@@ -59,9 +60,12 @@ export const JEEP: TankModel = {
     ...mirrored(box([6.6, 4.2, 4], [7.4, 9.6, 16], OLIVE.body)),
     ...mirrored(box([5.2, 7.6, 7.2], [8, 8.4, 15], OLIVE.dark)),
     box([-6.6, 4.2, 15.2], [6.6, 9.6, 16], OLIVE.body),
-    // The windscreen lies on the bonnet, as at the front.
-    box([-6, 9.9, -13], [6, 10.4, -5.6], OLIVE.dark),
-    ...mirrored(box([0.4, 10.4, -12.4], [5.4, 10.5, -6.4], GLASS)),
+    // The frame of the windscreen, and the wipers on it.
+    box([-6.4, 9.8, -6], [6.4, 10.6, -5.4], OLIVE.dark),
+    box([-6.4, 15.6, -6], [6.4, 16.2, -5.4], OLIVE.dark),
+    ...mirrored(box([5.8, 10.6, -6], [6.4, 15.6, -5.4], OLIVE.dark)),
+    box([-0.25, 10.6, -6], [0.25, 15.6, -5.4], OLIVE.dark),
+    ...mirrored(box([2.6, 12, -6.15], [2.85, 15.6, -6], STEEL)),
     ...steering(-4, 11, -2.6),
     ...mirrored(box([1.6, 5, -0.4], [6.2, 7.2, 3.6], SEAT)),
     ...mirrored(box([1.6, 7.2, 2.8], [6.2, 11, 3.8], SEAT)),
@@ -70,9 +74,9 @@ export const JEEP: TankModel = {
     tube([2.4, 8], [17.9, 18.3], 1.7, OLIVE.body),
     box([-6, 5.2, 16], [-2.6, 9.6, 17.6], OLIVE.light),
     ...mirrored(sideStar([7.45, 7, 9.6], 2.2, PAPER_WHITE)),
-    topStar([0, 10.55, -9.4], 2.4, PAPER_WHITE),
+    topStar([0, 9.75, -10.4], 2.4, PAPER_WHITE),
   ],
-  turret: post(7.5, OLIVE.dark),
+  turret: post(9.5, OLIVE.dark),
   gun: [
     box([-0.6, -1.4, -1], [0.6, -0.8, 1.4], OLIVE.dark),
     box([-0.75, -0.9, -2.6], [0.75, 0.8, 3.6], STEEL),
@@ -84,6 +88,7 @@ export const JEEP: TankModel = {
     box([-0.12, 0.8, -2.4], [0.12, 1.4, -2.1], STEEL),
   ],
   machineGun: [],
+  panes: mirrored(box([0.25, 10.6, -5.75], [5.8, 15.6, -5.65], PANE)),
 };
 
 /** The motorcycle: one behind the handlebar, and one behind the gun in the sidecar. */
@@ -272,4 +277,5 @@ export const LORRY: TankModel = {
     ...BARRELS.map((x) => box([x - 0.5, -3.6, -0.8], [x + 0.5, -1.2, 0.8], BRASS)),
   ],
   machineGun: [],
+  panes: mirrored(box([0.3, 13, -11.15], [7.4, 18.4, -11.05], PANE)),
 };

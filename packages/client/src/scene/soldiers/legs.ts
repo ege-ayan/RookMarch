@@ -9,7 +9,7 @@ export const RIGHT = 1;
 type Side = typeof LEFT | typeof RIGHT;
 
 /** Angles of a leg in radians: how far the thigh is raised, the knee bent, and the leg spread. */
-type Stance = { thigh: number; knee: number; spread: number };
+export type Stance = { thigh: number; knee: number; spread: number };
 type Pair = Readonly<Record<Side, Stance>>;
 
 /** With one foot ahead of the other, as whoever holds a weapon stands. */
@@ -92,6 +92,16 @@ export class Legs {
       height = Math.max(height, THIGH_LENGTH * Math.cos(thigh) + SHIN_LENGTH * Math.cos(thigh - bend) + FOOT_HEIGHT);
     }
     return height + Math.sin(stride) ** 2 * FLIGHT * effort ** 2 * (1 - motion.crouch);
+  }
+
+  /** Bends both legs like this on a seat that faces `yaw`, in radians to the left of where they look. */
+  sit(legs: Stance, yaw: number): void {
+    this.hips.rotation.set(0, yaw, 0);
+    for (const { side, hip, knee, ankle } of this.#legs) {
+      hip.rotation.set(legs.thigh, 0, side * legs.spread);
+      knee.rotation.x = -legs.knee;
+      ankle.rotation.x = 0.1;
+    }
   }
 
   #rest(side: Side, { effort, crouch, air, landing, fall }: Motion): Stance {

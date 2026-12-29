@@ -1,4 +1,6 @@
 import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { shortestTurn } from "@rookmarch/shared/movement/angles";
+import { STANDING } from "@rookmarch/shared/movement/player";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { type Matrix4, Object3D, Quaternion, Vector3 } from "three";
 
@@ -9,6 +11,7 @@ import { fallOf, tippedAt } from "./falls.ts";
 import { joint } from "./joint.ts";
 import { LEFT, Legs, RIGHT } from "./legs.ts";
 import { Limb } from "./limbs.ts";
+import type { Hands, Seat } from "./mount.ts";
 import {
   FOREARM_LENGTH,
   SHOULDER,
@@ -17,6 +20,7 @@ import {
   TORSO_LENGTH,
   UPPER_ARM_LENGTH,
 } from "./soldier-model.ts";
+import type { ShownSoldier } from "./soldiers-view.ts";
 import { between, type Stand, standOf, twistOf } from "./stands.ts";
 import type { Motion } from "./steps.ts";
 
@@ -25,6 +29,11 @@ export type Placing = {
   part: (part: SoldierPart, at: Matrix4) => void;
   weapon: (weapon: HandWeapon, at: Matrix4) => void;
 };
+
+type Posed = Pick<ShownSoldier, "pose" | "weapon" | "mount">;
+
+/** From the neck to the eyes, in voxels. */
+const NECK_TO_EYES = 3.1;
 
 /** The left hand goes to and fro between these while it loads, in voxels of the weapon from its grip. */
 const LOADING = { at: [-1.5, -5, -8], from: [-4, -20, 6], perSecond: 5.2 } as const satisfies Record<
@@ -72,14 +81,24 @@ export class SoldierRig {
     this.#weapon.rotation.order = "YXZ";
   }
 
-  /** Places every part of a soldier who stands like this, with nothing in their hands for a null `weapon`. */
-  pose(pose: PlayerPose, weapon: HandWeapon | null, motion: Motion, place: Placing): void {
+  /** Places every part of a soldier who stands or sits like this, with nothing in their hands for a null `weapon`. */
+  pose({ pose, weapon, mount }: Posed, motion: Motion, place: Placing): void {
+    const seat = mount?.seat ?? null;
     this.#lay(pose, motion);
-    this.#body.position.y = this.#legs.pose(motion, pose.isDown);
+    this.#body.position.y = seat === null ? this.#legs.pose(motion, pose.isDown) : seatHeight(seat);
     this.#body.position.x = ((pose.lean * PEEK.along) / SOLDIER_VOXEL_METRES) * (1 - motion.fall);
     this.#poseTorso(pose, weapon, motion);
+    if (seat !== null) {
+      this.#torso.rotation.x -= seat.lean;
+      this.#torso.updateMatrix();
+      this.#legs.sit(seat.legs, shortestTurn(pose.yaw, seat.yaw));
+    }
     this.#poseHead(pose, motion);
-    this.#poseArms(weapon, motion);
+    if (mount === null) {
+      this.#poseArms(weapon, motion);
+    } else {
+      this.#takeHold(mount.hands);
+    }
     this.#root.updateMatrixWorld();
     this.#place(place, weapon, pose.isParachuting && pose.isAlive);
   }
@@ -155,6 +174,13 @@ export class SoldierRig {
     this.#leftArm.reach(this.#shoulder(LEFT), left, ELBOWS.left);
   }
 
+  /** Lets both arms reach for something that stands where it is. */
+  #takeHold([left, right]: Hands): void {
+    this.#root.updateMatrixWorld();
+    this.#rightArm.reach(this.#shoulder(RIGHT), this.#body.worldToLocal(new Vector3(...right)), ELBOWS.right);
+    this.#leftArm.reach(this.#shoulder(LEFT), this.#body.worldToLocal(new Vector3(...left)), ELBOWS.left);
+  }
+
   /** Where a hand is on what somebody climbs. One is always higher than the other. */
   #holdOf(side: typeof LEFT | typeof RIGHT, seconds: number): Vector3 {
     const up = HOLD.up + Math.sin(seconds * HOLD.perSecond) * side * HOLD.reach;
@@ -185,6 +211,11 @@ export class SoldierRig {
       place.part("foot", ankle.matrixWorld);
     }
   }
+}
+
+/** How high the hips of somebody on a seat are, in voxels, so that their eyes are where they would be standing. */
+function seatHeight({ lean }: Seat): number {
+  return STANDING.eyes / SOLDIER_VOXEL_METRES - NECK_TO_EYES - TORSO_LENGTH * Math.cos(lean);
 }
 
 function blended(from: Stand, to: Stand, share: number): Stand {

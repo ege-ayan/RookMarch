@@ -9,12 +9,22 @@ import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
 import { WEAPON_MODELS } from "../weapons/weapon-models.ts";
+import type { Mount } from "./mount.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
 import { SoldierRig } from "./soldier-rig.ts";
 import { AT_REST, type Motion, nextMotion } from "./steps.ts";
 
-/** `weapon` is what they hold, null for nothing. `isCarried` tells that something moves them, not their legs. */
-export type ShownSoldier = { pose: PlayerPose; team: Team; weapon: HandWeapon | null; isCarried: boolean };
+/**
+ * `weapon` is what they hold, null for nothing, and `mount` what they have hold of instead. `isCarried` tells that
+ * something moves them, not their legs.
+ */
+export type ShownSoldier = {
+  pose: PlayerPose;
+  team: Team;
+  weapon: HandWeapon | null;
+  mount: Mount | null;
+  isCarried: boolean;
+};
 
 /** How high the middle of a body is, and how far from there it may be hit. */
 const MIDDLE_METRES = 0.9;
@@ -68,11 +78,11 @@ export class SoldiersView {
     }
     this.#armoury.clear();
     const seen = new Map<number, { feet: Position; motion: Motion }>();
-    for (const { pose, team, weapon, isCarried } of soldiers) {
+    for (const { pose, team, weapon, mount, isCarried } of soldiers) {
       const before = this.#seen.get(pose.id);
       const motion = before === undefined ? AT_REST : nextMotion(before, { pose, isCarried }, seconds);
       seen.set(pose.id, { feet: pose.feet, motion });
-      this.#rig.pose(pose, weapon, motion, {
+      this.#rig.pose({ pose, weapon, mount }, motion, {
         part: (part, at) => {
           this.#squads[team].add(part, at);
         },

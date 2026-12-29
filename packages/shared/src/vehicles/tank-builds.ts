@@ -110,18 +110,18 @@ const BUILDS: Readonly<Record<TankKind, Readonly<Record<Team, TankBuild>>>> = {
     /** A jeep, with its gun on a post between the seats. */
     [Team.allies]: {
       ring: [0, 0.8, 0.55],
-      gun: { up: 0.75, ahead: 0.1, length: 1.1 },
-      hatch: [0, 1.25, 0.35],
+      gun: { up: 0.95, ahead: 0.1, length: 1.1 },
+      hatch: [0, 1.25, 0.5],
       wheel: [-0.4, 1.5, 0.15],
       hull: { from: [-0.8, 0.25, -1.65], to: [0.8, 0.95, 1.65] },
       turret: NOTHING,
     },
     /** A motorcycle, whose gunner sits in the sidecar. */
     [Team.axis]: {
-      ring: [0.55, 0.6, -0.35],
+      ring: [0.38, 0.6, -0.35],
       gun: { up: 0.35, ahead: 0.1, length: 1.1 },
-      hatch: [0, 0.65, 0.55],
-      wheel: [-0.4, 1.4, 0.2],
+      hatch: [0, 0.72, 0.55],
+      wheel: [-0.4, 1.62, 0.24],
       hull: { from: [-0.65, 0.15, -1.15], to: [0.85, 0.75, 1.15] },
       turret: NOTHING,
     },

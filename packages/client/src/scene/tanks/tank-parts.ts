@@ -12,8 +12,8 @@ export const TANK_VOXEL_METRES = 0.1;
  */
 export type TankPart = "hull" | "turret" | "gun" | "machineGun";
 
-/** `gear` is what it rolls on, which the hull rests on with its springs. */
-export type TankModel = Model<TankPart> & { gear: Gear };
+/** `gear` is what it rolls on, which the hull rests on with its springs. `panes` in the hull can be seen through. */
+export type TankModel = Model<TankPart> & { gear: Gear; panes?: readonly Solid[] };
 
 export const WOOD = "#6b4a2b";
 export const CANVAS = "#8a7f5c";

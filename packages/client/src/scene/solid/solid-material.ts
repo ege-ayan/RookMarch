@@ -1,10 +1,12 @@
-import { type Color, ShaderMaterial } from "three";
+import { type Color, type IUniform, ShaderMaterial, type ShaderMaterialParameters } from "three";
 
 import { FINISH_GLSL, finishUniforms, type Haze } from "../finish.ts";
 import { DAYLIGHT_GLSL } from "../sun/sunlight.ts";
 
 /** Added to the red of an instance's colour, this tells the shader that it shines by itself. */
 const SHINING = 16;
+
+const GLASS_OPACITY = 0.3;
 
 /** The same colour for something that needs no light to be seen at night. */
 export function shining(color: Color): Color {
@@ -57,19 +59,31 @@ const FRAGMENT_SHADER = /* glsl */ `
   in vec3 vSeen;
   flat in float vShines;
 
+  uniform float opacity;
+
   ${FINISH_GLSL}
 
   void main() {
     gl_FragColor = finished(vColor * mix(lightAt(vPlace, vLight), vec3(1.0), vShines), vSeen, vShines);
+    gl_FragColor.a = opacity;
   }
 `;
 
 /** Draws box models, or instances of them, in the light and haze that blocks have. What is held in front of the eyes is `isInHand`. */
 export function solidMaterial(haze: Haze, isInHand = false): ShaderMaterial {
-  return new ShaderMaterial({
+  return new ShaderMaterial(shaderOf(haze, 1, isInHand ? haze.sun.uniformsInHand : {}));
+}
+
+/** The same for panes, behind which everything can still be seen. */
+export function glassMaterial(haze: Haze): ShaderMaterial {
+  return new ShaderMaterial({ ...shaderOf(haze, GLASS_OPACITY), transparent: true, depthWrite: false });
+}
+
+function shaderOf(haze: Haze, opacity: number, uniforms: Record<string, IUniform> = {}): ShaderMaterialParameters {
+  return {
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
-    uniforms: { ...finishUniforms(haze), ...(isInHand ? haze.sun.uniformsInHand : {}) },
+    uniforms: { opacity: { value: opacity }, ...finishUniforms(haze), ...uniforms },
     vertexColors: true,
-  });
+  };
 }

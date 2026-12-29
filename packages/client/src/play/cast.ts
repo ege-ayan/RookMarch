@@ -15,9 +15,11 @@ import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 
 import { doorSign, engineSign, STORE_NAMES } from "../hud/store-names.ts";
 import { WEAPON_NAMES } from "../hud/weapon-names.ts";
+import { crewMount } from "../scene/guns/gun-rig.ts";
 import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownStore } from "../scene/stores/stores-view.ts";
+import { driverMount, gunnerMount } from "../scene/tanks/crew-holds.ts";
 import type { ShownTank } from "../scene/tanks/tanks-view.ts";
 import type { Look } from "./follow-view.ts";
 import { TagLook } from "./name-tags.ts";
@@ -46,19 +48,23 @@ export type Viewer = { id: number; team: Team; look: Look };
 
 /** Somebody who only sits there. */
 const SEATED = {
-  ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isCrouched: true, isAlive: true, isAiming: true, isClimbing: false },
+  ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isCrouched: false, isAlive: true, isAiming: false, isClimbing: false },
   ...{ isReloading: false, isParachuting: false, isMarked: false, isDown: false },
 } as const;
 
 /** Whoever drives in the open, with their hands on the wheel. Null for the driver of a tank, who is shut in. */
 export function shownDriver(id: number, tank: TankPose, team: Team): ShownSoldier | null {
-  const wheel = driverFeet(tank);
-  if (wheel === null) {
+  const feet = driverFeet(tank);
+  if (feet === null) {
     return null;
   }
-  const [x, y, z] = wheel;
-  const feet: Position = [x, y + STANDING.eyes - CROUCHED.eyes, z];
-  return { pose: { ...SEATED, id, feet, yaw: tank.yaw }, team, weapon: null, isCarried: true };
+  return {
+    pose: { ...SEATED, id, feet, yaw: tank.yaw },
+    team,
+    weapon: null,
+    mount: driverMount(tank),
+    isCarried: true,
+  };
 }
 
 /** Everyone else who can be seen. Drivers of tanks and pilots are inside, and gunners look out of their hatch. */
@@ -80,15 +86,16 @@ export function shownSoldiers(
     }
     if (tank !== null) {
       const stance = { ...pose, feet: gunnerFeet(tank), isCrouched: false, isAiming: true };
-      return [{ pose: stance, team, weapon: null, isCarried: true }];
+      return [{ pose: stance, team, weapon: null, mount: gunnerMount(tank, pose), isCarried: true }];
     }
     const gun = guns.find(({ gunnerId }) => gunnerId === id);
     if (gun !== undefined) {
-      const stance = { ...pose, ...gunLook(gun, pose), isCrouched: false, isAiming: true };
-      return [{ pose: stance, team, weapon: null, isCarried: false }];
+      const look = gunLook(gun, pose);
+      const stance = { ...pose, ...look, isCrouched: false, isAiming: true };
+      return [{ pose: stance, team, weapon: null, mount: crewMount(gun, look), isCarried: false }];
     }
     const hasDropped = areWeaponsDropped && !pose.isAlive;
-    return [{ pose, team, weapon: hasDropped ? null : pose.weapon, isCarried: false }];
+    return [{ pose, team, weapon: hasDropped ? null : pose.weapon, mount: null, isCarried: false }];
   });
 }
 
@@ -107,7 +114,7 @@ export function shownSelf(
   const state = { isAlive: true, isReloading: heldFirearm(arms).reloadTicks > 0, isMarked: false, isDown: false };
   const stance = { isCrouched, isAiming, isParachuting, isClimbing: body.climbTicks > 0 };
   const pose = { id, feet, ...look, lean, weapon, ...stance, ...state };
-  return { pose, team, weapon, isCarried: false };
+  return { pose, team, weapon, mount: null, isCarried: false };
 }
 
 /** All tanks, but for `hiddenId`, through whose sight the player looks. */
