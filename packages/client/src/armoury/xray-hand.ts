@@ -1,82 +1,100 @@
-import type { HitBox } from "@rookmarch/shared/combat/boxes";
 import type { ArmourSide } from "@rookmarch/shared/vehicles/armour";
-import { tankBuild } from "@rookmarch/shared/vehicles/tank-builds";
-import { organsOf } from "@rookmarch/shared/vehicles/tank-insides";
-import type { TankType } from "@rookmarch/shared/vehicles/tank-kinds";
-import { BoxGeometry, Color, DoubleSide, Group, MeshBasicMaterial } from "three";
+import { Color, Group } from "three";
 
-import { GlassTank, organMesh } from "../scene/tanks/glass-tank.ts";
-import { type StageHand, TANK_FRAMING } from "./stage-hands.ts";
-import { INSIDES, platesOf } from "./xray.ts";
+import type { Inside } from "../scene/insides/inside.ts";
+import { OpenedView } from "../scene/insides/opened.ts";
+import { SCANNED, type SideColors, type XrayLight, xrayLight } from "../scene/insides/xray-materials.ts";
+import type { Exhibit } from "./exhibit.ts";
+import type { Framing, StageHand } from "./stage-hands.ts";
+import { type Plate, xrayed } from "./xray.ts";
 
-const GLASS = new Color("#b9d6c2");
-/** How thick the coloured plates are, in metres, and how much of what is behind them they hide. */
-const PLATE = { metres: 0.03, opacity: 0.3 } as const;
+const GLASS = new Color("#8fd6c8");
+/** How long the rays take from the front to the back, in seconds. */
+const SCAN_SECONDS = 1.5;
+/** Nobody has looked for so long that the rays begin anew. */
+const FORGOTTEN_SECONDS = 0.3;
+/** While something is pointed at, the rest is this dark. */
+const SHINE = { pointed: 1.35, other: 0.2, perSecond: 9 } as const;
 
-/** Shows the armour of a tank by how weak it is, and what is behind it. */
-export function xrayHand(): StageHand<TankType> {
+/** Lets rays go through an exhibit, and shows what they find. */
+export type XrayHand = StageHand<Exhibit> & {
+  /** The view of what is shown. */
+  readonly shown: OpenedView | null;
+  /** Leaves only this bright, or everything for null. */
+  point: (inside: Inside | null) => void;
+};
+
+export function xrayHand(): XrayHand {
   const group = new Group();
-  const cube = new BoxGeometry(1, 1, 1);
-  const glass = new GlassTank(GLASS);
-  const materials = new Map<string, MeshBasicMaterial>();
-  const built = new Map<string, Group>();
-  const paint = (color: string, isPlate: boolean): MeshBasicMaterial => {
-    const name = `${color} ${isPlate}`;
-    const look = isPlate ? { transparent: true, opacity: PLATE.opacity, depthWrite: false, side: DoubleSide } : {};
-    const material = materials.get(name) ?? new MeshBasicMaterial({ color, ...look });
-    materials.set(name, material);
-    return material;
-  };
-  const build = (type: TankType): Group => {
-    const tank = new Group();
-    const pose = { tank: type, turretYaw: 0 };
-    tank.add(...glass.build(type, 0));
-    for (const organ of organsOf(type)) {
-      const inside = INSIDES.find(({ organs }) => organs.includes(organ.organ));
-      tank.add(organMesh(pose, organ, cube, paint(inside?.color ?? "#ffffff", false)));
+  const rays = xrayLight(GLASS);
+  const built = new Map<string, { view: OpenedView; framing: Framing }>();
+  let shownName = "";
+  let shown: OpenedView | null = null;
+  let pointed: Inside | null = null;
+  let begunAt = 0;
+  let seenAt = Number.NEGATIVE_INFINITY;
+  const build = (exhibit: Exhibit): { view: OpenedView; framing: Framing } | null => {
+    const opened = xrayed(exhibit);
+    if (opened === null) {
+      return null;
     }
-    const { hull, turret } = tankBuild(type);
-    const plates = platesOf(type);
-    for (const [box, isInTurret] of [[hull, false] as const, [turret, true] as const]) {
-      for (const { side, plate } of platesAround(box)) {
-        const color = plates.find((one) => one.side === side)?.color ?? "#ffffff";
-        tank.add(organMesh(pose, { box: plate, isInTurret }, cube, paint(color, true)));
-      }
-    }
-    group.add(tank);
-    return tank;
+    const view = new OpenedView(opened.build(), rays, opened.plates === null ? null : colorsOf(opened.plates));
+    group.add(view.group);
+    return { view, framing: opened.framing };
   };
   return {
     group,
-    show: (type) => {
-      const name = `${type.kind} ${type.make}`;
-      const shown = built.get(name) ?? build(type);
-      built.set(name, shown);
-      for (const tank of built.values()) {
-        tank.visible = tank === shown;
+    get shown() {
+      return shown;
+    },
+    point: (inside) => {
+      pointed = inside;
+    },
+    show: (exhibit, seconds, age) => {
+      const name = JSON.stringify(exhibit);
+      const found = built.get(name) ?? build(exhibit);
+      if (found === null) {
+        return { middle: [0, 0, 0], radius: 1, height: 1, floor: 0 };
       }
-      return TANK_FRAMING;
+      const { view, framing } = found;
+      built.set(name, found);
+      if (name !== shownName || age - seenAt > FORGOTTEN_SECONDS) {
+        begunAt = age;
+      }
+      [shownName, shown, seenAt] = [name, view, age];
+      for (const other of built.values()) {
+        other.view.group.visible = other === found;
+      }
+      view.turn(Math.sin(age * 0.5) * 0.4);
+      sweep(rays, framing, age - begunAt);
+      view.settle(framing.middle[2] + framing.radius * 1.6);
+      light(view, pointed, seconds);
+      return { ...framing, floor: 0 };
     },
     dispose: () => {
-      glass.dispose();
-      cube.dispose();
-      for (const material of materials.values()) {
-        material.dispose();
+      for (const { view } of built.values()) {
+        view.dispose();
       }
     },
   };
 }
 
-function platesAround({ from: [left, low, front], to: [right, high, back] }: HitBox): {
-  side: ArmourSide;
-  plate: HitBox;
-}[] {
-  const thick = PLATE.metres;
-  return [
-    { side: "front", plate: { from: [left, low, front - thick], to: [right, high, front] } },
-    { side: "rear", plate: { from: [left, low, back], to: [right, high, back + thick] } },
-    { side: "side", plate: { from: [left - thick, low, front], to: [left, high, back] } },
-    { side: "side", plate: { from: [right, low, front], to: [right + thick, high, back] } },
-    { side: "top", plate: { from: [left, high, front], to: [right, high + thick, back] } },
-  ];
+/** Lets the light move on to what is pointed at. */
+function light({ parts }: OpenedView, pointed: Inside | null, seconds: number): void {
+  for (const { inside, look } of parts) {
+    const alone = inside === pointed ? SHINE.pointed : SHINE.other;
+    const wanted = pointed === null ? 1 : alone;
+    look.shine.value += (wanted - look.shine.value) * Math.min(1, seconds * SHINE.perSecond);
+  }
+}
+
+function sweep({ scan, edge }: XrayLight, { middle, radius }: Framing, seconds: number): void {
+  const share = seconds / SCAN_SECONDS;
+  edge.value = radius * 0.02;
+  scan.value = share >= 1 ? SCANNED : middle[2] + radius * 1.4 * (share * 2 - 1);
+}
+
+function colorsOf(plates: readonly Plate[]): SideColors {
+  const of = (side: ArmourSide): Color => new Color(plates.find((one) => one.side === side)?.color ?? GLASS);
+  return { front: of("front"), side: of("side"), rear: of("rear"), top: of("top") };
 }

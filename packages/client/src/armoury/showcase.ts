@@ -11,8 +11,11 @@ import {
 } from "three";
 
 import type { Haze } from "../scene/finish.ts";
+import type { Inside } from "../scene/insides/inside.ts";
+import { placeOf } from "../scene/insides/opened.ts";
 import { NightLight } from "../scene/night/night-light.ts";
 import { Sun } from "../scene/sun/sun.ts";
+import { type Callout, Callouts } from "./callouts.ts";
 import { type Exhibit, ExhibitType } from "./exhibit.ts";
 import {
   equipmentHand,
@@ -25,14 +28,18 @@ import {
   weaponHand,
   zombieHand,
 } from "./stage-hands.ts";
-import { xrayed } from "./xray.ts";
-import { xrayHand } from "./xray-hand.ts";
+import { type InsideStory, xrayed } from "./xray.ts";
+import { type XrayHand, xrayHand } from "./xray-hand.ts";
 
 const FIELD_OF_VIEW = 30;
 /** The picture is drawn this much coarser than the screen could, like that of the game. */
 const COARSENESS = 2;
+/** What rays show is too fine for that, and is seen best in the dark. */
+const XRAY_COARSENESS = 1;
+const XRAY_ROOM = new Color("#0c1513");
 /** Radians per second that an exhibit turns by itself, and after how long without a touch. */
 const TURNING = 0.45;
+const SWING = 0.7;
 const TOUCH_SECONDS = 2.5;
 /** Radians per pixel of a drag. */
 const DRAG = 0.009;
@@ -60,10 +67,12 @@ export class Showcase {
   readonly #weapons = new OnCall(this.#scene, () => weaponHand(this.#haze));
   readonly #equipment = new OnCall(this.#scene, () => equipmentHand(this.#haze));
   readonly #tanks = new OnCall(this.#scene, () => tankHand(this.#haze));
-  readonly #insides = new OnCall(this.#scene, xrayHand);
   readonly #planes = new OnCall(this.#scene, () => planeHand(this.#haze));
   readonly #guns = new OnCall(this.#scene, () => gunHand(this.#haze));
   readonly #zombies = new OnCall(this.#scene, () => zombieHand(this.#haze));
+  #xrayHand: XrayHand | null = null;
+  readonly #callouts: Callouts | null;
+  #pointed: Inside | null = null;
   readonly #floor = new Mesh(new CircleGeometry(1, 40), new MeshBasicMaterial({ color: "#1c1f16" }));
   readonly #ended = new AbortController();
   readonly #resizes: ResizeObserver;
@@ -71,12 +80,15 @@ export class Showcase {
   #isXraying = false;
   #yaw: number;
   #pitch: number = PITCH.first;
+  #swing = 1;
   #age = 0;
   #touchedAt = Number.NEGATIVE_INFINITY;
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
-  constructor(canvas: HTMLCanvasElement, exhibit: Exhibit) {
+  /** The names of what is inside something go into `labels`, which lies over the canvas. */
+  constructor(canvas: HTMLCanvasElement, exhibit: Exhibit, labels: HTMLElement | null = null) {
+    this.#callouts = labels === null ? null : new Callouts(labels);
     this.#canvas = canvas;
     this.#exhibit = exhibit;
     this.#yaw = firstYaw(exhibit);
@@ -101,16 +113,22 @@ export class Showcase {
     this.#exhibit = exhibit;
   }
 
-  /** Looks through the armour of tanks from now on, or no longer. */
+  /** Looks into whatever has something inside from now on, or no longer. */
   xray(isXraying: boolean): void {
     this.#isXraying = isXraying;
+    this.#fit();
   }
 
-  /** A picture of this as it is seen first, with nothing behind it. */
-  still(exhibit: Exhibit): string {
+  /** Leaves only this bright of all that is inside, or everything for null. */
+  point(inside: Inside | null): void {
+    this.#pointed = inside;
+  }
+
+  /** A picture of this with nothing behind it, as it is seen first or from the side. */
+  still(exhibit: Exhibit, isFromTheSide = false): string {
     this.#exhibit = exhibit;
-    this.#yaw = firstYaw(exhibit);
-    this.#pitch = PITCH.first;
+    this.#yaw = isFromTheSide ? Math.PI / 2 : firstYaw(exhibit);
+    this.#pitch = isFromTheSide ? 0 : PITCH.first;
     this.#draw(0);
     return this.#canvas.toDataURL("image/webp", 1);
   }
@@ -122,6 +140,7 @@ export class Showcase {
     for (const hand of this.#hands) {
       hand.dispose();
     }
+    this.#xrayHand?.dispose();
     this.#floor.geometry.dispose();
     this.#floor.material.dispose();
     this.#renderer.dispose();
@@ -130,16 +149,7 @@ export class Showcase {
   }
 
   get #hands(): { hide: () => void; dispose: () => void }[] {
-    return [
-      this.#soldiers,
-      this.#weapons,
-      this.#equipment,
-      this.#tanks,
-      this.#insides,
-      this.#planes,
-      this.#guns,
-      this.#zombies,
-    ];
+    return [this.#soldiers, this.#weapons, this.#equipment, this.#tanks, this.#planes, this.#guns, this.#zombies];
   }
 
   readonly #frame = (now: number): void => {
@@ -148,27 +158,63 @@ export class Showcase {
     this.#lastFrameAt = now;
     this.#age += seconds;
     if (now - this.#touchedAt > TOUCH_SECONDS * 1000) {
-      this.#yaw += TURNING * seconds;
+      this.#yaw += this.#way() * TURNING * seconds;
     }
     this.#draw(seconds);
   };
+
+  /** Round and round. The inside of a weapon is only to be seen from its sides, so there it swings. */
+  #way(): number {
+    if (!this.#isXraying || this.#exhibit.type !== ExhibitType.weapon) {
+      return 1;
+    }
+    // How far it is from the nearer one of both sides.
+    const off = this.#yaw - Math.PI / 2 - Math.round(this.#yaw / Math.PI - 0.5) * Math.PI;
+    if (Math.abs(off) > SWING) {
+      this.#swing = -Math.sign(off);
+    }
+    return this.#swing;
+  }
 
   #draw(seconds: number): void {
     for (const hand of this.#hands) {
       hand.hide();
     }
-    const framing = this.#pose(this.#exhibit, seconds);
+    const opened = this.#isXraying ? xrayed(this.#exhibit) : null;
+    const framing = opened === null ? this.#pose(this.#exhibit, seconds) : this.#open(this.#exhibit, seconds);
+    if (this.#xrayHand !== null) {
+      this.#xrayHand.group.visible = opened !== null;
+    }
+    this.#scene.background = opened === null ? null : XRAY_ROOM;
     this.#look(framing);
     this.#floor.visible = framing.floor > 0;
     this.#floor.scale.setScalar(Math.max(0.01, framing.floor));
     this.#renderer.render(this.#scene, this.#camera);
+    this.#callouts?.show(opened === null ? [] : this.#named(opened.stories()), seconds);
+  }
+
+  #open(exhibit: Exhibit, seconds: number): Framing {
+    this.#xrayHand ??= xrayHand();
+    this.#scene.add(this.#xrayHand.group);
+    this.#xrayHand.point(this.#pointed);
+    return this.#xrayHand.show(exhibit, seconds, this.#age);
+  }
+
+  /** The names of what is inside, each where the first of its kind is to be seen. */
+  #named(stories: readonly InsideStory[]): Callout[] {
+    const { clientWidth, clientHeight } = this.#canvas;
+    const parts = this.#xrayHand?.shown?.parts ?? [];
+    return stories.flatMap(({ inside, name, color }) => {
+      const part = parts.find((one) => one.inside === inside);
+      if (part === undefined || (this.#pointed !== null && this.#pointed !== inside)) {
+        return [];
+      }
+      const { x, y } = placeOf(part).project(this.#camera);
+      return [{ id: inside, name, color, x: ((x + 1) / 2) * clientWidth, y: ((1 - y) / 2) * clientHeight }];
+    });
   }
 
   #pose(exhibit: Exhibit, seconds: number): Framing {
-    const opened = this.#isXraying ? xrayed(exhibit) : null;
-    if (opened !== null) {
-      return this.#insides.show(opened, seconds, this.#age);
-    }
     switch (exhibit.type) {
       case ExhibitType.soldier:
         return this.#soldiers.show(exhibit, seconds, this.#age);
@@ -209,7 +255,8 @@ export class Showcase {
   #fit(): void {
     const { clientWidth, clientHeight } = this.#canvas;
     const [width, height] = [Math.max(1, clientWidth), Math.max(1, clientHeight)];
-    this.#renderer.setSize(Math.ceil(width / COARSENESS), Math.ceil(height / COARSENESS), false);
+    const coarseness = this.#isXraying ? XRAY_COARSENESS : COARSENESS;
+    this.#renderer.setSize(Math.ceil(width / coarseness), Math.ceil(height / coarseness), false);
     this.#camera.aspect = width / height;
     this.#camera.updateProjectionMatrix();
   }

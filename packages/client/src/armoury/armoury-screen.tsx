@@ -4,6 +4,7 @@ import { useState } from "preact/hooks";
 
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
+import type { Inside } from "../scene/insides/inside.ts";
 import type { Settings } from "../settings/settings.ts";
 import { CATALOGUE, type Entry, SECTION_IDS, SECTION_NAMES, SectionId } from "./catalogue.ts";
 import { ShowcaseCanvas } from "./showcase-canvas.tsx";
@@ -92,6 +93,7 @@ function Section({ section }: { section: SectionId }): JSX.Element | null {
   const entries = CATALOGUE[section];
   const [chosen, setChosen] = useState<string | null>(null);
   const [isXraying, setIsXraying] = useState(false);
+  const [pointed, setPointed] = useState<Inside | null>(null);
   const entry = entries.find(({ id }) => id === chosen) ?? entries[0];
   if (entry === undefined) {
     return null;
@@ -116,7 +118,7 @@ function Section({ section }: { section: SectionId }): JSX.Element | null {
         ))}
       </ul>
       <div class="view">
-        <ShowcaseCanvas exhibit={entry.exhibit} label={entry.name} isXraying={isXraying} />
+        <ShowcaseCanvas exhibit={entry.exhibit} label={entry.name} isXraying={isXraying} pointed={pointed} />
         {opened !== null && (
           <button
             type="button"
@@ -129,7 +131,7 @@ function Section({ section }: { section: SectionId }): JSX.Element | null {
             X-ray
           </button>
         )}
-        {opened !== null && isXraying && <XrayLegend tank={opened} />}
+        {opened !== null && isXraying && <XrayLegend xray={opened} pointed={pointed} onPoint={setPointed} />}
       </div>
       <EntryDetails entry={entry} />
     </>

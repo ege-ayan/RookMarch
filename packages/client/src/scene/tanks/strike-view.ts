@@ -1,6 +1,8 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { StrikeNews } from "@rookmarch/shared/protocol/server-message";
-import { organsOf, type Splinter, splintersIn } from "@rookmarch/shared/vehicles/tank-insides";
+import { type Splinter, splintersIn, type TankOrgan } from "@rookmarch/shared/vehicles/tank-insides";
+import type { TankType } from "@rookmarch/shared/vehicles/tank-kinds";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import {
   BoxGeometry,
   Color,
@@ -13,7 +15,9 @@ import {
   type WebGLRenderer,
 } from "three";
 
-import { GlassTank, ORGAN_COLORS, organMesh } from "./glass-tank.ts";
+import { openedTank } from "../insides/open-tank.ts";
+import { OpenedView } from "../insides/opened.ts";
+import { xrayLight } from "../insides/xray-materials.ts";
 
 /** A part of the picture, in shares of its width and height from the top left. */
 export type PictureArea = { left: number; top: number; width: number; height: number };
@@ -26,26 +30,37 @@ const WIDTHS = { path: 0.09, splinter: 0.045 } as const;
 
 const CAMERA = { degrees: 28, metres: 10.6, pitch: 0.42, aside: 0.85, turnPerSecond: 0.12, middle: 1.25 } as const;
 
+/** How bright everything is that was not hit. */
+const REST = 0.45;
+
 const COLORS = {
-  paper: new Color("#161812"),
+  paper: new Color("#0c1513"),
   shell: new Color("#fff0b0"),
   path: new Color("#ffcf5a"),
   splinter: new Color("#ff9540"),
-  hit: new Color("#ff3a22"),
-  ghost: new Color("#a9c8b4"),
+  ghost: new Color("#8fd6c8"),
   lost: new Color("#ff7038"),
 } as const;
 
 type Line = { mesh: Mesh; from: Position; to: Position; width: number; startsAt: number; endsAt: number };
-type Organ = { material: MeshBasicMaterial; color: Color; hitAt: number | null };
-type Picture = { group: Group; lines: Line[]; organs: Organ[]; way: Position; isLost: boolean; age: number };
+type Picture = {
+  group: Group;
+  lines: Line[];
+  tank: OpenedView;
+  hit: readonly TankOrgan[];
+  way: Position;
+  isLost: boolean;
+  age: number;
+};
 
 /** Looks through the armour of a tank that the player has hit, at the way of the shell and at what it broke. */
 export class StrikeView {
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(CAMERA.degrees, 1, 0.5, 60);
   readonly #cube = new BoxGeometry(1, 1, 1);
-  readonly #glass = new GlassTank(COLORS.ghost);
+  readonly #light = xrayLight(COLORS.ghost);
+  /** By model, each made when it is first needed. */
+  readonly #tanks = new Map<string, OpenedView>();
   readonly #paints = {
     shell: new MeshBasicMaterial({ color: COLORS.shell }),
     path: new MeshBasicMaterial({ color: COLORS.path }),
@@ -61,31 +76,33 @@ export class StrikeView {
     return this.#picture !== null;
   }
 
+  /** Builds a tank as soon as there is one on the field, as nobody has time to wait for that after a hit. */
+  expect(types: readonly TankType[], renderer: WebGLRenderer): void {
+    const missing = types.find((type) => !(this.#tanks.has(nameOf(type)) || tankTraits(type).isSoft));
+    if (missing !== undefined) {
+      renderer.compile(this.#opened(missing).group, this.#camera, this.#scene);
+    }
+  }
+
   show(strike: StrikeNews): void {
     this.hide();
-    const { tank, way, isGlancing, organs: hit, health } = strike;
+    const { way, isGlancing, organs: hit, health } = strike;
     const group = new Group();
-    group.add(...this.#glass.build(tank, strike.turretYaw));
-    const organs = organsOf(tank).map((box): Organ => {
-      const { organ } = box;
-      const color = ORGAN_COLORS[organ];
-      const material = new MeshBasicMaterial({ color });
-      group.add(organMesh({ tank, turretYaw: strike.turretYaw }, box, this.#cube, material));
-      return { material, color, hitAt: hit.includes(organ) ? TIMES.bursts : null };
-    });
-    const ways = isGlancing ? this.#glancing(strike) : splintersIn(tank, strike).map((one) => this.#behind(one, way));
+    const tank = this.#opened(strike.tank);
+    tank.turn(strike.turretYaw);
+    group.add(tank.group);
+    const ways = isGlancing
+      ? this.#glancing(strike)
+      : splintersIn(strike.tank, strike).map((one) => this.#behind(one, way));
     const lines = [this.#approach(strike), ...ways];
     group.add(...lines.map(({ mesh }) => mesh));
     this.#scene.add(group);
-    this.#picture = { group, lines, organs, way, isLost: health === 0, age: 0 };
+    this.#picture = { group, lines, tank, hit, way, isLost: health === 0, age: 0 };
   }
 
   hide(): void {
     if (this.#picture !== null) {
       this.#scene.remove(this.#picture.group);
-      for (const { material } of this.#picture.organs) {
-        material.dispose();
-      }
       this.#picture = null;
     }
   }
@@ -102,8 +119,9 @@ export class StrikeView {
       return;
     }
     pose(picture);
+    light(picture);
     const isBurning = picture.isLost && picture.age > TIMES.bursts;
-    this.#glass.tint.copy(isBurning ? COLORS.lost : COLORS.ghost);
+    this.#light.tint.value.copy(isBurning ? COLORS.lost : COLORS.ghost);
     this.#look(picture);
     const { width, height } = renderer.domElement;
     const [left, bottom] = [Math.round(area.left * width), Math.round((1 - area.top - area.height) * height)];
@@ -122,10 +140,20 @@ export class StrikeView {
   dispose(): void {
     this.hide();
     this.#cube.dispose();
-    this.#glass.dispose();
+    for (const tank of this.#tanks.values()) {
+      tank.dispose();
+    }
     for (const paint of Object.values(this.#paints)) {
       paint.dispose();
     }
+  }
+
+  #opened(type: TankType): OpenedView {
+    const name = nameOf(type);
+    const view = this.#tanks.get(name) ?? new OpenedView(openedTank(type), this.#light, null);
+    this.#tanks.set(name, view);
+    view.settle(0);
+    return view;
   }
 
   /** From the side that the shell comes from, but far enough aside to see its way. */
@@ -164,8 +192,12 @@ export class StrikeView {
   }
 }
 
+function nameOf({ kind, make }: TankType): string {
+  return `${kind} ${make}`;
+}
+
 /** Moves everything to where it is at this moment. */
-function pose({ lines, organs, age }: Picture): void {
+function pose({ lines, age }: Picture): void {
   for (const [index, { mesh, from, to, width, startsAt, endsAt }] of lines.entries()) {
     const share = Math.min(1, Math.max(0, (age - startsAt) / (endsAt - startsAt)));
     // The first one is the shell itself. All others stay as the ways that something has taken.
@@ -182,10 +214,16 @@ function pose({ lines, organs, age }: Picture): void {
       mesh.scale.set(width, width, Math.max(0.01, start.distanceTo(end)));
     }
   }
-  for (const { material, color, hitAt } of organs) {
-    const isHit = hitAt !== null && age > hitAt;
-    const isBright = isHit && (age > hitAt + 0.9 || Math.floor((age - hitAt) * 9) % 2 === 0);
-    material.color.copy(isBright ? COLORS.hit : color);
+}
+
+/** What is hit flickers at first, and stays red. All that still works steps back. */
+function light({ tank, hit, age }: Picture): void {
+  const since = age - TIMES.bursts;
+  const isRed = since > 0.9 || (since > 0 && Math.floor(since * 9) % 2 === 0);
+  for (const { organ, look } of tank.parts) {
+    const isHit = organ !== null && hit.includes(organ);
+    look.hit.value = isHit && isRed ? 1 : 0;
+    look.shine.value = isHit || since < 0 || hit.length === 0 ? 1 : REST;
   }
 }
 

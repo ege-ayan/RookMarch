@@ -55,10 +55,15 @@ export function organsOf(type: TankType): OrganBox[] {
     inHull(TankOrgan.rightTrack, [halfWidth - 0.4, 0.1, front + 0.2], [halfWidth, 0.95, rear - 0.2]),
     inHull(TankOrgan.engine, [-0.75, 0.45, rear * 0.45], [0.75, roof - 0.25, rear - 0.25]),
     inHull(TankOrgan.ammunition, [-0.85, 0.4, ring[2] - 0.55], [0.85, roof * 0.6, ring[2] + 0.55]),
+    // The driver, and whoever sits beside them.
     inHull(TankOrgan.crew, [-0.95, 0.5, front + 0.4], [-0.35, roof - 0.12, front + 1.15]),
+    inHull(TankOrgan.crew, [0.35, 0.5, front + 0.4], [0.95, roof - 0.12, front + 1.15]),
     inTurret(TankOrgan.gun, [-0.2, gun.up - 0.2, -gun.ahead], [0.2, gun.up + 0.2, 0.45]),
     inTurret(TankOrgan.turret, [-0.8, -0.14, -0.8], [0.8, 0.05, 0.8]),
+    // The loader, the gunner, and the commander behind them.
     inTurret(TankOrgan.crew, [0.32, 0, -0.35], [0.8, head, 0.4]),
+    inTurret(TankOrgan.crew, [-0.8, 0, -0.45], [-0.32, head, 0.35]),
+    inTurret(TankOrgan.crew, [-0.6, 0, 0.6], [-0.1, head, turret.to[2] - 0.15]),
   ];
 }
 

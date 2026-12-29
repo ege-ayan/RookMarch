@@ -48,7 +48,12 @@ const GUN_RADIUS: Readonly<Record<GunKind, number>> = {
 };
 
 const SOLDIER_METRES = 1.85;
-export const TANK_FRAMING: Framing = { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
+const TANK_FRAMING: Framing = { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
+/** Closer, as there is more to see in it. */
+export const OPEN_TANK_FRAMING: Framing = { middle: [0, 1.35, -0.4], radius: 3.5, height: 2.9, floor: 0 };
+export const OPEN_CAR_FRAMING: Framing = { middle: [0, 0.85, 0], radius: 2.2, height: 1.7, floor: 0 };
+export const OPEN_LORRY_FRAMING: Framing = { middle: [0, 1.15, 0], radius: 3.1, height: 2.3, floor: 0 };
+export const OPEN_PLANE_FRAMING: Framing = { middle: [0, 0.1, 0], radius: 5, height: 1.9, floor: 0 };
 /** Cars are smaller than tanks. */
 const CAR_FRAMING: Framing = { middle: [0, 0.9, 0], radius: 2.5, height: 2, floor: 2.6 };
 
@@ -107,23 +112,27 @@ function handFor<Shown>(
     show: (shown) => {
       const { name, model } = modelOf(shown);
       shelf.show(name, () => model);
-      const [x, y, z] = ([0, 1, 2] as const).map((axis) => {
-        const least = Math.min(...model.map(({ from }) => from[axis])) * WEAPON_VOXEL_METRES;
-        const most = Math.max(...model.map(({ to }) => to[axis])) * WEAPON_VOXEL_METRES;
-        return { middle: (least + most) / 2, half: (most - least) / 2 };
-      });
-      const middle: Position = [x?.middle ?? 0, y?.middle ?? 0, z?.middle ?? 0];
-      return {
-        middle,
-        radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * room,
-        height: y?.half ?? 0,
-        floor: 0,
-      };
+      return framingOf(model, room);
     },
     dispose: () => {
       shelf.dispose();
       material.dispose();
     },
+  };
+}
+
+/** For whatever hangs in the air, and is as large as its model. */
+export function framingOf(model: readonly ModelBox[], room = 1.05): Framing {
+  const [x, y, z] = ([0, 1, 2] as const).map((axis) => {
+    const least = Math.min(...model.map(({ from }) => from[axis])) * WEAPON_VOXEL_METRES;
+    const most = Math.max(...model.map(({ to }) => to[axis])) * WEAPON_VOXEL_METRES;
+    return { middle: (least + most) / 2, half: (most - least) / 2 };
+  });
+  return {
+    middle: [x?.middle ?? 0, y?.middle ?? 0, z?.middle ?? 0],
+    radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * room,
+    height: y?.half ?? 0,
+    floor: 0,
   };
 }
 

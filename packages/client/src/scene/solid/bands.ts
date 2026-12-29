@@ -30,7 +30,7 @@ export function onWing(
 }
 
 /** What a loft looks like across, somewhere between two of its sections. */
-function sectionAt(sections: readonly Section[], at: number): Section {
+export function sectionAt(sections: readonly Section[], at: number): Section {
   const after = sections.findIndex((section) => section.at >= at);
   const [one, other] = [sections[Math.max(0, after - 1)], sections[after] ?? sections.at(-1)];
   if (one === undefined || other === undefined || one.at === other.at) {

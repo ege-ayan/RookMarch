@@ -1,5 +1,6 @@
 import type { Entry } from "@rookmarch/client/armoury/catalogue";
 import type { Showcase } from "@rookmarch/client/armoury/showcase";
+import { Inside } from "@rookmarch/client/scene/insides/inside";
 
 export const VIEWERS = ".viewer[data-entry]";
 
@@ -39,8 +40,11 @@ async function open(viewer: HTMLElement): Promise<void> {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", first.name);
-  stage.append(canvas);
-  const showcase = new stagecraft.Showcase(canvas, first.exhibit);
+  const labels = document.createElement("div");
+  labels.className = "callouts";
+  labels.setAttribute("aria-hidden", "true");
+  stage.append(canvas, labels);
+  const showcase = new stagecraft.Showcase(canvas, first.exhibit, labels);
   stage.querySelector("img")?.remove();
   viewer.querySelector(".hint")?.removeAttribute("hidden");
   const xray = xraying(viewer, showcase);
@@ -55,7 +59,7 @@ async function open(viewer: HTMLElement): Promise<void> {
   });
 }
 
-/** Lets the button of a tank look through its armour. Only a page that is about a tank has one. */
+/** Lets the button look inside. Only a page about something that has an inside has one. */
 function xraying(viewer: HTMLElement, showcase: Showcase): { offerFor: (entry: Entry) => void } {
   const button = viewer.querySelector<HTMLButtonElement>("button.xray");
   const legend = viewer.querySelector<HTMLElement>(".xray-legend");
@@ -68,15 +72,32 @@ function xraying(viewer: HTMLElement, showcase: Showcase): { offerFor: (entry: E
     legend.hidden = !isOn();
     showcase.xray(isOn());
   });
+  pointAt(legend, showcase);
   const own = viewer.dataset["entry"] ?? "";
   return {
     offerFor: ({ id }) => {
-      // The numbers are those of the tank that the page came with.
+      // The legend is that of what the page came with.
       const isOwn = own.endsWith(`/${id}`);
       button.hidden = !isOwn;
       legend.hidden = !(isOwn && isOn());
     },
   };
+}
+
+/** Whatever is pointed at in the legend stays bright, and all the rest is dimmed. */
+function pointAt(legend: HTMLElement, showcase: Showcase): void {
+  const isInside = (name: string | undefined): name is Inside => name !== undefined && name in Inside;
+  for (const item of legend.querySelectorAll<HTMLElement>("[data-inside]")) {
+    const { inside } = item.dataset;
+    if (isInside(inside)) {
+      item.addEventListener("pointerenter", () => {
+        showcase.point(inside);
+      });
+      item.addEventListener("pointerleave", () => {
+        showcase.point(null);
+      });
+    }
+  }
 }
 
 function listen(viewer: HTMLElement, choose: (name: string) => void): void {

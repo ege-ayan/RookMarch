@@ -14,7 +14,7 @@ export const FAULT_NAMES: Readonly<Record<TankFault, string>> = {
   [TankFault.tracks]: "Track off",
   [TankFault.gun]: "Gun jammed",
   [TankFault.turret]: "Turret stuck",
-  [TankFault.crew]: "Loader hurt",
+  [TankFault.crew]: "Crew hurt",
 };
 
 const ORGAN_NAMES: Readonly<Record<TankOrgan, string>> = {
