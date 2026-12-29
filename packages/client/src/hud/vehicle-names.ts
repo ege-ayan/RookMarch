@@ -12,6 +12,7 @@ const TANKS: Names<TankKind> = {
   [TankKind.medium]: { [Team.allies]: "Sherman", [Team.axis]: "Panzer IV", [Team.comintern]: "T-34" },
   [TankKind.heavy]: { [Team.allies]: "Pershing", [Team.axis]: "Tiger", [Team.comintern]: "IS-2" },
   [TankKind.flak]: { [Team.allies]: "Skink", [Team.axis]: "Wirbelwind", [Team.comintern]: "ZSU-37" },
+  [TankKind.car]: { [Team.allies]: "Jeep", [Team.axis]: "Sidecar", [Team.comintern]: "Gun lorry" },
 };
 const PLANES: Names<PlaneKind> = {
   [PlaneKind.fighter]: { [Team.allies]: "Mustang", [Team.axis]: "Messerschmitt", [Team.comintern]: "Yak-9" },

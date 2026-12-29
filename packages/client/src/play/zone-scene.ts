@@ -1,8 +1,10 @@
-import { groundedAt, type Stage, zoneSites } from "@rookmarch/shared/maps/stage";
+import { groundedAt, type Stage, strongholdSites, zoneSites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import type { StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { holderOf, isInZone, ZONE_LETTERS, ZONE_METRES, type ZoneState } from "@rookmarch/shared/zones";
 
+import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { Holder, holderFor } from "../scene/zones/holder.ts";
 import { BORDER_MARKS, type ShownZone } from "../scene/zones/zones-view.ts";
 import type { Tagged } from "./cast.ts";
@@ -14,8 +16,10 @@ const SURVEY_SECONDS = 2;
 const EASING_PER_SECOND = 9;
 /** Signs have numbers below 0, as no player has. Those of stores and doors come before these. */
 const FIRST_ZONE_ID = -200;
-/** The letter of a zone hangs above its flag for whoever is far away, and lower for others, who have it in sight too. */
+/** The name of a zone hangs above its flag for whoever is far away, and lower for others, who have it in sight too. */
 const SIGN = { lowest: 2.5, perMetre: 0.1, highest: 9 } as const;
+/** Zones are what a match is about. Strongholds are signed only for those who are on their way there. */
+const STRONGHOLD_SIGN_METRES = 170;
 
 const TAG_LOOKS: Readonly<Record<Holder, TagLook>> = {
   [Holder.nobody]: TagLook.freeZone,
@@ -23,70 +27,92 @@ const TAG_LOOKS: Readonly<Record<Holder, TagLook>> = {
   [Holder.enemies]: TagLook.enemyZone,
 };
 
-type Survey = { places: readonly Position[]; borders: readonly (readonly Position[])[] };
+/** How it stands with everything that a match has a flag at. */
+export type FlagStates = { zones: readonly ZoneState[]; strongholds: readonly ZoneState[] };
 
-/** The zones of a match as they are shown to somebody of a team. */
+type Site = { place: Position; border: readonly Position[] };
+type Flag = { name: string; kind: StrongholdKind | null; site: Site | undefined; state: ZoneState };
+
+/** The zones and strongholds of a match as they are shown to somebody of a team. */
 export class ZoneScene {
-  #survey: Survey | null = null;
+  #survey: { zones: readonly Site[]; strongholds: readonly Site[] } | null = null;
   #surveyIn = 0;
-  #raised: readonly number[] = [];
+  readonly #raised = new Map<string, number>();
 
   /** The match is over, or takes place somewhere else. */
   forget(): void {
     this.#survey = null;
-    this.#raised = [];
+    this.#raised.clear();
   }
 
   /** `seconds` after the last time. */
-  shown(stage: Stage, states: readonly ZoneState[], team: Team, seconds: number): ShownZone[] {
-    if (states.length === 0) {
+  shown(stage: Stage, states: FlagStates, team: Team, seconds: number): ShownZone[] {
+    if (states.zones.length + states.strongholds.length === 0) {
       return [];
     }
     this.#surveyIn -= seconds;
     if (this.#survey === null || this.#surveyIn <= 0) {
-      this.#survey = surveyOf(stage);
+      this.#survey = {
+        zones: surveyOf(stage, zoneSites(stage)),
+        strongholds: surveyOf(stage, strongholdSites(stage)),
+      };
       this.#surveyIn = SURVEY_SECONDS;
     }
-    const { places, borders } = this.#survey;
+    const { zones, strongholds } = this.#survey;
+    const flags = [
+      ...states.zones.map((state, index): Flag => {
+        return { name: ZONE_LETTERS[index] ?? "", kind: null, site: zones[index], state };
+      }),
+      ...states.strongholds.flatMap((state, index): Flag[] => {
+        const kind = stage.map.strongholds[index]?.kind;
+        return kind === undefined ? [] : [{ name: STRONGHOLDS[kind].name, kind, site: strongholds[index], state }];
+      }),
+    ];
     const share = Math.min(1, seconds * EASING_PER_SECOND);
-    this.#raised = states.map(({ raised }, index) => {
-      const before = this.#raised[index] ?? raised;
-      return before + (raised - before) * share;
+    return flags.map(({ name, kind, site, state }) => {
+      const before = this.#raised.get(name) ?? state.raised;
+      const raised = before + (state.raised - before) * share;
+      this.#raised.set(name, raised);
+      return {
+        name,
+        kind,
+        ...(site ?? { place: [0, 0, 0], border: [] }),
+        holder: holderFor(team, holderOf(state)),
+        flag: state.flag,
+        raised,
+        isContested: state.isContested,
+      };
     });
-    return states.map((state, index) => ({
-      letter: ZONE_LETTERS[index] ?? "",
-      place: places[index] ?? [0, 0, 0],
-      border: borders[index] ?? [],
-      holder: holderFor(team, holderOf(state)),
-      flag: state.flag,
-      raised: this.#raised[index] ?? state.raised,
-    }));
   }
 }
 
-/** The letters over the zones, which show the way from anywhere. Inside of one it is not needed. */
+/** The names over the zones, which show the way from anywhere. Inside of one it is not needed. */
 export function zoneSigns(zones: readonly ShownZone[], eyes: Position): Tagged[] {
-  return zones
-    .filter(({ place }) => !isInZone(place, eyes))
-    .map(({ letter, place: [x, y, z], holder }, index) => {
-      const metres = Math.hypot(x - eyes[0], z - eyes[2]);
-      return {
-        id: FIRST_ZONE_ID - index,
-        name: `${letter} ${Math.round(metres)} m`,
-        place: [x, y + Math.min(SIGN.highest, SIGN.lowest + metres * SIGN.perMetre), z],
-        look: TAG_LOOKS[holder],
-      };
-    });
+  return zones.flatMap(({ name, kind, place, holder }, index) => {
+    const [x, y, z] = place;
+    const metres = Math.hypot(x - eyes[0], z - eyes[2]);
+    const isSigned = !isInZone(place, eyes) && (kind === null || metres < STRONGHOLD_SIGN_METRES);
+    const above = Math.min(SIGN.highest, SIGN.lowest + metres * SIGN.perMetre);
+    return isSigned
+      ? [
+          {
+            id: FIRST_ZONE_ID - index,
+            name: `${name} ${Math.round(metres)} m`,
+            place: [x, y + above, z],
+            look: TAG_LOOKS[holder],
+          },
+        ]
+      : [];
+  });
 }
 
-function surveyOf(stage: Stage): Survey {
-  const places = zoneSites(stage);
-  const borders = places.map(([x, , z]) =>
-    Array.from({ length: BORDER_MARKS }, (_, index) => {
+function surveyOf(stage: Stage, middles: readonly Position[]): Site[] {
+  return middles.map(([x, , z]) => ({
+    place: groundedAt(stage.world, [x, z]),
+    border: Array.from({ length: BORDER_MARKS }, (_, index) => {
       const turn = (index / BORDER_MARKS) * Math.PI * 2;
       const [away, aside] = [Math.sin(turn) * ZONE_METRES.across, Math.cos(turn) * ZONE_METRES.across];
       return groundedAt(stage.world, [x + away, z + aside]);
     }),
-  );
-  return { places: places.map(([x, , z]) => groundedAt(stage.world, [x, z])), borders };
+  }));
 }

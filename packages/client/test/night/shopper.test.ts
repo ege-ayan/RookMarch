@@ -1,4 +1,4 @@
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { NightPlan } from "@rookmarch/shared/maps/game-map";
 import { EngineKind, EngineStatus } from "@rookmarch/shared/night/engines";
@@ -24,7 +24,7 @@ const NOTHING = { use: false, number: null };
 const USE = { use: true, number: null };
 
 function soldierAt(x: number, z: number): Soldier {
-  return freshSoldier([x, 20, z], { team: Team.allies, kit: Kit.rifleman });
+  return freshSoldier([x, 20, z], PRESETS[Trade.rifleman][Team.allies]);
 }
 
 /** A night in which player 1 has so many points, and only the first door is still shut. */

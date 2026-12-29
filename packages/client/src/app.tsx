@@ -1,6 +1,5 @@
 import { RoomAvailability } from "@rookmarch/shared/lobby";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
-import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 
@@ -113,8 +112,6 @@ export function App(): JSX.Element {
           invitedTo={invitedTo}
           notice={notice}
           busy={busy}
-          settings={settings}
-          onSettingsChange={change}
           onPlay={(name, destination) => {
             void enter(name, destination);
           }}
@@ -126,6 +123,8 @@ export function App(): JSX.Element {
       )}
       {visit === null && isInArmoury && (
         <ArmouryScreen
+          settings={settings}
+          onSettingsChange={change}
           onClose={() => {
             setIsInArmoury(false);
           }}
@@ -154,7 +153,7 @@ function roomFor(destination: Destination): Promise<string> | string {
     case DestinationKind.quickPlay:
       return quickPlay(destination.mode);
     case DestinationKind.newRoom:
-      return openRoom(Mode.battle);
+      return openRoom(destination.mode);
     case DestinationKind.room:
       return destination.code;
   }

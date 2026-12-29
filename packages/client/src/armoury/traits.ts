@@ -1,6 +1,6 @@
-import { ARSENAL, HAND_WEAPONS, type Weapon } from "@rookmarch/shared/combat/arsenal";
-import { buttOf } from "@rookmarch/shared/combat/butts";
+import { ARSENAL, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type ArmourDamage, armourDamageOf, type Firearm } from "@rookmarch/shared/combat/firearm";
+import { UTILITIES } from "@rookmarch/shared/combat/utilities";
 import type { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -26,7 +26,7 @@ const BEST_TANK = {
   health: bestOf(ALL_TANKS, frontOf),
   speed: bestOf(ALL_TANKS, ({ speed }) => speed),
   turret: bestOf(ALL_TANKS, ({ turretRate }) => turretRate),
-  againstTanks: bestOf(ALL_TANKS, ({ gun }) => ARSENAL[gun].blast?.armour.side ?? 0),
+  againstTanks: bestOf(ALL_TANKS, ({ gun }) => (gun === null ? 0 : (ARSENAL[gun].blast?.armour.side ?? 0))),
 };
 const BEST_PLANE = {
   health: bestOf(ALL_PLANES, ({ health }) => health),
@@ -43,7 +43,22 @@ const KILOMETRES_PER_HOUR = 3.6;
 
 export function weaponTraits(weapon: Weapon): Trait[] {
   const arm = ARSENAL[weapon];
-  return (arm.isBlade ? bladeTraits(arm) : [...harm(arm), ...handling(arm), ...strike(weapon)]).map(bounded);
+  return (arm.isBlade ? bladeTraits(arm) : [...harm(arm), ...handling(arm)]).map(bounded);
+}
+
+/** What lies on the G key. */
+export function equipmentTraits(weapon: ThrownWeapon): Trait[] {
+  const { count, isRefilled } = UTILITIES[weapon];
+  const { blast } = ARSENAL[weapon === Weapon.bouncingMine ? Weapon.mineBurst : weapon];
+  const harmed: Trait[] =
+    blast === null || blast.damage === 0
+      ? []
+      : [{ label: "Damage", value: `${blast.damage} within ${blast.metres} m`, share: blast.damage / BEST.blast }];
+  return [
+    ...harmed,
+    plain("Carried", count === 1 ? "1" : String(count)),
+    plain("Ammo box", isRefilled ? "Holds more of them" : "Has none of these"),
+  ].map(bounded);
 }
 
 export function traitsOfVehicle(model: VehicleModel): Trait[] {
@@ -52,7 +67,10 @@ export function traitsOfVehicle(model: VehicleModel): Trait[] {
 
 export function traitsOfTank(type: TankType): Trait[] {
   const traits = tankTraits(type);
-  const { health, armour, gun, speed, turretRate, replacementTicks } = traits;
+  const { health, armour, roof, gun, speed, turretRate, replacementTicks } = traits;
+  if (gun === null) {
+    return traitsOfCar(traits);
+  }
   const { blast, reloadTicks, isAutomatic, muzzleSpeed } = ARSENAL[gun];
   const side = blast?.armour.side ?? 0;
   const [front, rear] = [frontOf(traits), Math.round(health / armour.rear)];
@@ -65,12 +83,27 @@ export function traitsOfTank(type: TankType): Trait[] {
       value: side === 0 ? "Nothing" : `${side} from the side`,
       share: side / BEST_TANK.againstTanks,
     },
+    ...(roof > 1 ? [plain("Weak spot", `The open top: hits do ${roof} times as much`)] : []),
     plain("Gun", WEAPON_NAMES[gun]),
     plain("Shell", `${muzzleSpeed} m a second`),
     plain(
       isAutomatic ? "Fires" : "Reload",
       isAutomatic ? `${roundsPerMinute(ARSENAL[gun])} a minute` : seconds(reloadTicks),
     ),
+    plain("Next one", `${replacementTicks / TICKS_PER_SECOND} s after a loss`),
+  ];
+}
+
+/** A car has seats instead of armour. */
+function traitsOfCar({ health, speed, machineGun, replacementTicks }: TankTraits): Trait[] {
+  const { magazine, reloadTicks } = ARSENAL[machineGun];
+  return [
+    { label: "Health", value: String(health), share: health / BEST_TANK.health },
+    { label: "Speed", value: kilometresPerHour(speed), share: Math.min(1, speed / BEST_TANK.speed) },
+    plain("Armour", "None. Bullets go through it"),
+    plain("Seats", "One drives, one fires"),
+    plain("Gun", WEAPON_NAMES[machineGun]),
+    plain("Belt", `${magazine} rounds, ${seconds(reloadTicks)} to load`),
     plain("Next one", `${replacementTicks / TICKS_PER_SECOND} s after a loss`),
   ];
 }
@@ -179,16 +212,9 @@ function handling(arm: Firearm): Trait[] {
   // A single round is as fast as it is loaded.
   const fired: Trait[] =
     magazine === 1 ? [] : [{ label: "Rate of fire", value: `${rate} a minute`, share: rate / BEST.roundsPerMinute }];
-  const carried =
-    spares === null ? [] : [plain("Carried", `${spares} more ${magazine === 1 ? "rockets" : "magazines"}`)];
+  const load = `${magazine === 1 ? "round" : "magazine"}${spares === 1 ? "" : "s"}`;
+  const carried = spares === null ? [] : [plain("Carried", `${spares} more ${load}`)];
   return [...fired, ...traits, ...carried, ...(needsRest ? [plain("Steady", "Only on one knee")] : [])];
-}
-
-/** What a blow with the butt does. Only what is carried about has one. */
-function strike(weapon: Weapon): Trait[] {
-  const carried = HAND_WEAPONS.find((one) => one === weapon);
-  const butt = carried === undefined ? null : buttOf(carried);
-  return butt === null ? [] : [plain("Butt", `${butt.damage}, in ${seconds(butt.ticks)}`)];
 }
 
 function plain(label: string, value: string): Trait {

@@ -11,8 +11,9 @@ import { GUN_MODELS, GUN_VOXEL_METRES } from "../scene/guns/gun-models.ts";
 import { WEAPON_MODELS } from "../scene/weapons/weapon-models.ts";
 import { type Aspect, fromTheRight, laidDown, laidOnEdge, type Outline, outlineOf } from "./outline.ts";
 import {
+  AIR_STRIKE,
   AMMO_BOX,
-  BLOW,
+  BANDAGE,
   BOLT,
   BOMB,
   BOTTLE,
@@ -29,9 +30,14 @@ import {
   FALLING_AIRCRAFT,
   GRENADE,
   HORNS,
+  MINE,
+  SANDBAGS,
   SHELLS,
+  SIGNAL_SMOKE,
   SKULL,
   SMOKE_CAN,
+  SPANNER,
+  SPLINTERS,
   TRACK_OVER,
 } from "./pixel-icons.ts";
 import { EVERY_VEHICLE, vehicleOutline } from "./vehicle-outlines.ts";
@@ -47,7 +53,6 @@ export const MEANS_OUTLINES: Readonly<Record<KillMeans, Outline>> = {
   [KillMeans.blade]: DAGGER,
   [KillMeans.fall]: FALL,
   [KillMeans.mauled]: CLAWS,
-  [KillMeans.struck]: BLOW,
 };
 
 /** Blades are modelled as they are held, with their points up. */
@@ -78,7 +83,6 @@ const AS_PIXELS: readonly (readonly [Weapon, Outline])[] = [
   [Weapon.horns, HORNS],
   [Weapon.bile, DROP],
   [Weapon.ironGun, BULLET],
-  [Weapon.butt, BLOW],
   [Weapon.molotov, BOTTLE],
   [Weapon.alarmClock, CLOCK],
   [Weapon.clockwork, CLOCK],
@@ -91,6 +95,13 @@ const AS_PIXELS: readonly (readonly [Weapon, Outline])[] = [
   [Weapon.musket, BULLET],
   [Weapon.spark, BOLT],
   [Weapon.gob, DROP],
+  [Weapon.medicineBox, BANDAGE],
+  [Weapon.repairKit, SPANNER],
+  [Weapon.sandbags, SANDBAGS],
+  [Weapon.signalSmoke, SIGNAL_SMOKE],
+  [Weapon.bouncingMine, MINE],
+  [Weapon.airStrike, AIR_STRIKE],
+  [Weapon.mineBurst, SPLINTERS],
 ];
 
 const VEHICLES_BY_ARMS: ReadonlyMap<Weapon, VehicleModel> = new Map(
@@ -130,7 +141,9 @@ function isBomb(weapon: Weapon | null): boolean {
 
 function armsOf(model: VehicleModel): Weapon[] {
   if (model.type === VehicleKind.tank) {
-    return [tankTraits(model).gun];
+    const { gun, machineGun } = tankTraits(model);
+    // The gun on top of a tank is on many others too.
+    return [gun ?? machineGun].filter((weapon) => weapon !== Weapon.machineGun);
   }
   const { guns, bombs } = planeTraits(model);
   return bombs === null ? [guns] : [guns, bombs];

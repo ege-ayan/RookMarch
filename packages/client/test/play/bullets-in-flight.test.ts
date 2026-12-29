@@ -31,6 +31,8 @@ const enemy: PlayerPose = {
   isReloading: false,
   isMarked: false,
   isDown: false,
+  lean: 0,
+  isClimbing: false,
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */
@@ -100,7 +102,8 @@ describe("bullets in flight", () => {
     expect(bullets.tracers().map(({ number }) => number)).toEqual([1, 1, 2, 2]);
     expect(streakOf(Weapon.zsu37Gun, 2).glow).toBe(Glow.green);
     expect(streakOf(Weapon.zsu37Gun, 1).glow).toBe(Glow.warm);
-    expect(streakOf(Weapon.mustangGuns, 2).glow).toBe(Glow.warm);
+    expect(streakOf(Weapon.mustangGuns, 2).glow).toBe(Glow.fire);
+    expect(streakOf(Weapon.mustangGuns, 1).glow).toBe(Glow.warm);
   });
 
   it("burst in the air at the end of their way, if they are flak shells", () => {

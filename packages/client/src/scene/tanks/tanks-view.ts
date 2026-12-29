@@ -123,6 +123,7 @@ class TankRig {
   constructor() {
     this.#tracks.rotation.order = "YXZ";
     this.#machineGun.rotation.order = "YXZ";
+    this.#gun.rotation.order = "YXZ";
     this.#tracks.scale.setScalar(TANK_VOXEL_METRES);
     this.#tracks.add(this.#hull);
     this.#hull.add(this.#turret);
@@ -137,6 +138,7 @@ class TankRig {
   ): Readonly<Record<BodyPart, Object3D>> {
     const { place, yaw, pitch, roll, turretYaw, gunPitch, health } = tank;
     const { ring, gun, hatch } = tankBuild(tank);
+    const isCar = tankTraits(tank).gun === null;
     const isWreck = health === 0;
     this.#tracks.position.set(...place);
     this.#tracks.rotation.set(pitch, yaw, roll);
@@ -144,13 +146,16 @@ class TankRig {
     this.#hull.rotation.set(springs.pitch, 0, springs.roll);
     // The blast has thrown the turret of a wreck off its ring.
     this.#turret.rotation.set(0, turretYaw + (isWreck ? 0.4 : 0), isWreck ? 0.16 : 0);
-    this.#gun.rotation.x = isWreck ? -0.2 : gunPitch;
     this.#turret.position.set(...ring).multiplyScalar(1 / TANK_VOXEL_METRES);
     this.#gun.position.set(0, gun.up, -gun.ahead).multiplyScalar(1 / TANK_VOXEL_METRES);
     this.#gun.position.z += recoil * RECOIL.voxels;
     this.#machineGun.position.set(...hatch).multiplyScalar(1 / TANK_VOXEL_METRES);
     const aside = gunner === null ? 0 : shortestTurn(yaw + turretYaw, gunner.yaw);
-    this.#machineGun.rotation.set(gunner === null ? -0.1 : MathUtils.clamp(gunner.pitch, -0.6, 1), aside, 0);
+    const raised = gunner === null ? -0.1 : MathUtils.clamp(gunner.pitch, -0.6, 1);
+    this.#machineGun.rotation.set(raised, aside, 0);
+    // The only gun of a car goes where its gunner points it.
+    const [turned, tilted] = isCar ? [aside, raised] : [0, gunPitch];
+    this.#gun.rotation.set(isWreck ? -0.2 : tilted, turned, 0);
     this.#tracks.updateMatrixWorld();
     return {
       belts: this.#tracks,

@@ -7,13 +7,15 @@ import type { Roster } from "../play/cast.ts";
 import { planeOf, type Scenery, tankOf } from "../play/scenery.ts";
 import type { Lookout, Quarry, Watcher } from "./lookout.ts";
 
-/** Whose a sign on the map is. */
-export const Side = { self: 0, friend: 1, enemy: 2, nobody: 3 } as const;
+/** Whose a sign on the map is. A person is a friend who is no bot. */
+export const Side = { self: 0, friend: 1, enemy: 2, nobody: 3, person: 4 } as const;
 export type Side = (typeof Side)[keyof typeof Side];
 
 /** Somebody on the map. `model` is what they sit in, null on foot, and `isBeast` is for the dead of a night. */
 export type Blip = {
   side: Side;
+  /** Null for everybody but people on the same team. */
+  name: string | null;
   place: Position;
   yaw: number;
   model: VehicleModel | null;
@@ -24,6 +26,8 @@ export type Blip = {
 
 /** The player at this computer, as the map needs to know them. */
 export type Self = { id: number; team: Team; eyes: Position; yaw: number; pitch: number; isAlive: boolean };
+
+const NOBODY: Pick<Blip, "side" | "name"> = { side: Side.nobody, name: null };
 
 /** Metres from the ground to the eyes or to the middle of somebody. */
 const HEIGHT = {
@@ -90,7 +94,7 @@ export function seenEnemies(enemies: readonly Enemy[], { poses }: Scenery, looko
     const known = marked.has(key) ? { middle, freshness: 1 } : lookout.whereabouts(key, now);
     return known === null
       ? []
-      : [{ side: Side.enemy, place: known.middle, freshness: known.freshness, yaw, model, isBeast }];
+      : [{ side: Side.enemy, name: null, place: known.middle, freshness: known.freshness, yaw, model, isBeast }];
   });
 }
 
@@ -99,29 +103,40 @@ export function friendsOf(scenery: Scenery, roster: Roster, self: Self): Blip[] 
   const { poses, tanks, planes } = scenery;
   const shown = { isBeast: false, freshness: 1 };
   const isFriendly = (id: number): boolean => id !== self.id && roster.get(id)?.team === self.team;
+  const personAmong = (...ids: readonly (number | null)[]): Pick<Blip, "side" | "name"> => {
+    const people = ids.map((id) => roster.get(id ?? -1)).filter((one) => one !== undefined && !one.isBot);
+    const names = people.map((one) => one?.name).join(", ");
+    return people.length === 0 ? { side: Side.friend, name: null } : { side: Side.person, name: names };
+  };
   return [
     ...poses
       .filter((pose) => pose.isAlive && isFriendly(pose.id) && isOnFoot(pose, scenery))
-      .map(({ feet, yaw }): Blip => ({ ...shown, side: Side.friend, place: feet, yaw, model: null })),
+      .map(({ id, feet, yaw }): Blip => ({ ...shown, ...personAmong(id), place: feet, yaw, model: null })),
     ...tanks
       .filter(({ team, health, driverId, gunnerId }) => {
         return health > 0 && (team === self.team || team === null) && driverId !== self.id && gunnerId !== self.id;
       })
       .map((tank): Blip => {
-        const side = tank.team === null ? Side.nobody : Side.friend;
-        return { ...shown, side, place: tank.place, yaw: tank.yaw, model: tankModel(tank) };
+        const whose = tank.team === null ? NOBODY : personAmong(tank.driverId, tank.gunnerId);
+        return { ...shown, ...whose, place: tank.place, yaw: tank.yaw, model: tankModel(tank) };
       }),
     ...planes
       .filter(({ team, health, pilotId }) => health > 0 && team === self.team && pilotId !== self.id)
       .map((plane): Blip => {
-        return { ...shown, side: Side.friend, place: plane.place, yaw: plane.yaw, model: planeModel(plane) };
+        return {
+          ...shown,
+          ...personAmong(plane.pilotId),
+          place: plane.place,
+          yaw: plane.yaw,
+          model: planeModel(plane),
+        };
       }),
   ];
 }
 
 /** The player, in their vehicle if they have one. Null for somebody who waits to come back. */
 export function selfOn({ tanks, planes }: Scenery, self: Self): Blip | null {
-  const shown = { side: Side.self, isBeast: false, freshness: 1 };
+  const shown = { side: Side.self, name: null, isBeast: false, freshness: 1 };
   const [tank, plane] = [tankOf(self.id, tanks), planeOf(self.id, planes)];
   if (!self.isAlive) {
     return null;

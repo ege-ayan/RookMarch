@@ -1,12 +1,15 @@
 import type { Area, GameMap } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { CrateKind } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { ZONE_METRES } from "@rookmarch/shared/zones";
 
-import { AMMO_BOX } from "../icons/pixel-icons.ts";
+import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
+import type { Outline } from "../icons/outline.ts";
+import { AMMO_BOX, BANDAGE, MINE } from "../icons/pixel-icons.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import type { Roster } from "../play/cast.ts";
 import { planeOf, type Scenery, tankOf } from "../play/scenery.ts";
@@ -48,6 +51,11 @@ const NIGHT_MARGIN = 6;
 const FINEST = 2;
 const SIGNS = { gun: 20, crate: 14 } as const;
 const SIGN_COLOR = "#e8dcb5";
+const CRATE_SIGNS: Readonly<Record<CrateKind, Outline>> = {
+  [CrateKind.ammunition]: AMMO_BOX,
+  [CrateKind.medicine]: BANDAGE,
+  [CrateKind.mine]: MINE,
+};
 
 /** The map of the battle, in the corner of the picture or as large as that. It knows only what the team sees. */
 export class BattleMap {
@@ -103,8 +111,9 @@ export class BattleMap {
     }
     const pen = new MapPen(context, this.#framing(mode, frame), this.#ratio);
     pen.terrain(this.#terrain.picture, this.#surroundings);
-    for (const { letter, place, holder } of zones) {
-      pen.zone(letter, place, ZONE_METRES.across, HOLDER_COLORS[holder]);
+    for (const { name, kind, place, holder } of zones) {
+      const color = HOLDER_COLORS[holder];
+      pen.zone(kind === null ? name : STRONGHOLDS[kind].icon, place, ZONE_METRES.across, color);
     }
     this.#showPlaces(pen, frame);
     const player = selfOn(scenery, self);
@@ -143,12 +152,12 @@ export class BattleMap {
   }
 
   #showPlaces(pen: MapPen, { map, isNight, scenery: { guns, crates }, self }: MapFrame): void {
-    for (const { kind, place } of guns) {
+    for (const { kind, place } of guns.filter(({ health }) => health > 0)) {
       pen.sign(weaponOutline(GUN_TRAITS[kind].weapon), place, SIGN_COLOR, SIGNS.gun);
     }
-    for (const { place, team } of crates) {
+    for (const { kind, place, team } of crates) {
       if (team === self.team) {
-        pen.sign(AMMO_BOX, place, SIGN_COLOR, SIGNS.crate);
+        pen.sign(CRATE_SIGNS[kind], place, SIGN_COLOR, SIGNS.crate);
       }
     }
     if (!isNight) {

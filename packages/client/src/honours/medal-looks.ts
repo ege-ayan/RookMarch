@@ -25,7 +25,6 @@ import {
 } from "../icons/medal-icons.ts";
 import type { Outline } from "../icons/outline.ts";
 import {
-  BLOW,
   BOMB,
   BULLET,
   CRASH,
@@ -63,7 +62,6 @@ export const MEDAL_LOOKS: Readonly<Record<Medal, MedalLook>> = {
   [Medal.gravedigger]: look("Gravedigger", "Dug in with a spade", SPADE, Tier.silver, Flourish.thud),
   [Medal.cutthroat]: look("Cutthroat", "Close work with a knife", DAGGER, Tier.silver, Flourish.steel),
   [Medal.backstab]: look("Backstab", "They never saw it coming", DAGGER, Tier.gold, Flourish.steel),
-  [Medal.lightsOut]: look("Lights out", "Goodnight from the butt of a gun", BLOW, Tier.silver, Flourish.thud),
   [Medal.overkill]: look("Overkill", "All that for one soldier", EXPLOSION, Tier.silver, Flourish.boom),
   [Medal.fireInTheHole]: look("Fire in the hole", "Three or more in one blast", DEMOLITION, Tier.gold, Flourish.boom),
   [Medal.tankHunter]: look("Tank hunter", "Destroyed a tank on foot", TANK, Tier.gold, Flourish.clang),
@@ -111,15 +109,6 @@ export const TIER_CLASSES: Readonly<Record<Tier, string>> = {
   [Tier.gold]: "gold",
   [Tier.legend]: "legend",
 };
-
-/** With more than this, the tags of one deed would reach down to where the player aims. */
-const MOST_AT_ONCE = 4;
-
-/** The medals worth showing for one deed, in the order in which they came. */
-export function rarest(medals: readonly Medal[]): Medal[] {
-  const best = medals.toSorted((one, other) => MEDAL_LOOKS[other].tier - MEDAL_LOOKS[one].tier).slice(0, MOST_AT_ONCE);
-  return medals.filter((medal) => best.includes(medal));
-}
 
 function look(name: string, blurb: string, icon: Outline, tier: Tier, flourish: Flourish): MedalLook {
   return { name, blurb, icon, tier, flourish };

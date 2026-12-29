@@ -12,7 +12,7 @@ function areDistinct(signs: readonly unknown[]): boolean {
 
 describe("the icons", () => {
   it("are different for every vehicle, each of which has a picture too", () => {
-    expect(EVERY_VEHICLE).toHaveLength(18);
+    expect(EVERY_VEHICLE).toHaveLength(21);
     expect(areDistinct(EVERY_VEHICLE.map(vehicleOutline))).toBe(true);
     expect(areDistinct(EVERY_VEHICLE.map(vehiclePicture))).toBe(true);
   });

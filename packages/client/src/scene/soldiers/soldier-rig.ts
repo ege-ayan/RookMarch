@@ -38,6 +38,12 @@ const ELBOWS = { left: new Vector3(-0.5, -1, 0.15), right: new Vector3(0.85, -1,
 
 /** How far somebody leans ahead, in radians: when they crouch, run, sprint, land, and get up from being hit. */
 const LEAN = { crouch: 0.5, run: 0.12, sprint: 0.16, landing: 0.3, flinch: 0.22, recoil: -0.07, down: -0.3 } as const;
+/** How far the whole body goes along with a head that leans out, and how far the back bends for each metre of that. */
+const PEEK = { along: 0.35, bend: 0.95 } as const;
+/** On the back of whoever needs both hands to climb. */
+const SLUNG: Stand = { at: [1.5, -3, 4.4], turn: [1.1, 0.3, 0.7] };
+/** Where the hands of a climber take hold, in voxels from between the shoulders, and how far they reach in turn. */
+const HOLD = { across: 3.4, up: 2.6, ahead: -5.6, reach: 2.8, perSecond: 9 } as const;
 const BREATHS_PER_SECOND = 0.28;
 
 const ACROSS = new Vector3(1, 0, 0);
@@ -70,6 +76,7 @@ export class SoldierRig {
   pose(pose: PlayerPose, weapon: HandWeapon | null, motion: Motion, place: Placing): void {
     this.#lay(pose, motion);
     this.#body.position.y = this.#legs.pose(motion, pose.isDown);
+    this.#body.position.x = ((pose.lean * PEEK.along) / SOLDIER_VOXEL_METRES) * (1 - motion.fall);
     this.#poseTorso(pose, weapon, motion);
     this.#poseHead(pose, motion);
     this.#poseArms(weapon, motion);
@@ -85,7 +92,7 @@ export class SoldierRig {
     this.#root.rotation.set(back * tipped, yaw + turned * tipped, left * tipped);
   }
 
-  #poseTorso({ isDown }: PlayerPose, weapon: HandWeapon | null, motion: Motion): void {
+  #poseTorso({ isDown, lean: peek }: PlayerPose, weapon: HandWeapon | null, motion: Motion): void {
     const { stride, effort, sprint, ahead, aside, crouch, landing, flinch, recoil, heading, fall } = motion;
     const upright = 1 - fall;
     const running = effort * (LEAN.run + sprint * LEAN.sprint) * ahead;
@@ -94,7 +101,8 @@ export class SoldierRig {
     const twist = twistOf(weapon) * (1 - sprint * 0.6) * upright;
     // The shoulders turn against the hips with every step.
     const swing = Math.sin(stride) * effort * upright;
-    this.#torso.rotation.set(-lean, twist + heading * 0.25 * effort - swing * 0.17, -aside * effort * 0.09);
+    this.#torso.rotation.set(-lean, twist + heading * 0.25 * effort - swing * 0.17, 0);
+    this.#torso.rotation.z = -aside * effort * 0.09 - peek * PEEK.bend * upright;
     this.#legs.hips.rotation.set(0, heading + twist * 0.4 * (1 - effort) + swing * 0.12, 0);
     this.#torso.updateMatrix();
   }
@@ -112,10 +120,10 @@ export class SoldierRig {
 
   /** Puts the weapon where its bearer has it now, and lets both arms reach for it. */
   #poseArms(weapon: HandWeapon | null, motion: Motion): void {
-    const { age, effort, stride, recoil, fall, blow, load, loading, luck } = motion;
+    const { age, effort, stride, recoil, fall, blow, load, loading, luck, climb } = motion;
     const lying = fallOf(luck);
     this.#aim.position.set(0, SHOULDER.up, 0).applyMatrix4(this.#torso.matrix);
-    const stand = blended(standOf(weapon, motion), lying.weapon, fall);
+    const stand = blended(blended(standOf(weapon, motion), SLUNG, climb), lying.weapon, fall);
     const breath = Math.sin(age * BREATHS_PER_SECOND * Math.PI * 2) * 0.14 * (1 - effort);
     const [sway, bounce] = [Math.sin(stride) * effort, Math.cos(stride) ** 2 * effort];
     this.#weapon.position.set(...stand.at);
@@ -139,10 +147,18 @@ export class SoldierRig {
         .lerp(fetching, blow < 1 ? 0 : load)
         .applyMatrix4(held);
     }
+    right.lerp(this.#holdOf(RIGHT, age), climb);
+    left.lerp(this.#holdOf(LEFT, age), climb);
     right.lerp(new Vector3(...lying.rightHand).applyMatrix4(this.#torso.matrix), fall);
     left.lerp(new Vector3(...lying.leftHand).applyMatrix4(this.#torso.matrix), fall);
     this.#rightArm.reach(this.#shoulder(RIGHT), right, ELBOWS.right);
     this.#leftArm.reach(this.#shoulder(LEFT), left, ELBOWS.left);
+  }
+
+  /** Where a hand is on what somebody climbs. One is always higher than the other. */
+  #holdOf(side: typeof LEFT | typeof RIGHT, seconds: number): Vector3 {
+    const up = HOLD.up + Math.sin(seconds * HOLD.perSecond) * side * HOLD.reach;
+    return new Vector3(side * HOLD.across, up, HOLD.ahead).applyMatrix4(this.#aim.matrix);
   }
 
   #shoulder(side: typeof LEFT | typeof RIGHT): Vector3 {

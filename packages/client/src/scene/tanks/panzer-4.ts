@@ -5,7 +5,7 @@ import { Axis } from "../solid/loft.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel } from "../solid/shapes.ts";
 import { SAND, STEEL, TRACK } from "./paints.ts";
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 import { GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
 
 /** Its camouflage: green and brown over the sand. */
@@ -18,7 +18,7 @@ function stripe(x: number, [bottom, top]: readonly [number, number], z: number, 
   return { on: Axis.x, at: x, facing: 1, middle: [bottom + half, z], outline, color };
 }
 
-export const PANZER_4_GEAR: Gear = {
+export const PANZER_4_GEAR: TrackGear = {
   x: [8.6, 13],
   z: [-28, 28],
   top: 9.4,

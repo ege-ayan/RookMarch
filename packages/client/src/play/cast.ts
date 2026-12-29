@@ -1,13 +1,15 @@
-import { heldFirearm, heldWeapon, type Soldier } from "@rookmarch/shared/combat/soldier";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { heldFirearm, type Soldier, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { DoorSite, EngineSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { leanToRight } from "@rookmarch/shared/movement/leaning";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
 import { type EngineState, EngineStatus } from "@rookmarch/shared/night/engines";
-import type { GunPose, TankPose } from "@rookmarch/shared/protocol/poses";
+import { CrateKind, type CratePose, type GunPose, type TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
-import { gunnerFeet } from "@rookmarch/shared/vehicles/turret";
+import { driverFeet, gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 
 import { doorSign, engineSign, STORE_NAMES } from "../hud/store-names.ts";
@@ -23,26 +25,49 @@ import { planeOf, type Scenery, tankOf } from "./scenery.ts";
 const NAME_TAG = { aboveHead: 0.25, overTank: 3.3, overPlane: 2.6, visible: 60, visibleInTheAir: 450 } as const;
 const STORE_SIGN = { above: 2.5, visible: 32 } as const;
 const ENGINE_SIGN = { above: 2.8, visible: 24 } as const;
+const SUPPLY_SIGN = { above: 1.3, nearest: 3, visible: 70, most: 2 } as const;
 /** A door's name hangs in front of its planks, not above them, where a low roof would hide it. */
 const DOOR_SIGN = { above: 2.6, visible: 26 } as const;
 
 /** Signs have numbers below 0, as no player has. Those of stores come first. */
 const FIRST_DOOR_ID = -100;
 const FIRST_ENGINE_ID = -200;
+const FIRST_SUPPLY_ID = -300;
 
 export type Roster = ReadonlyMap<number, RosterEntry>;
 
 /** The player at this computer: who they are and where they look. */
-export type Viewer = { id: number; look: Look };
+export type Viewer = { id: number; team: Team; look: Look };
 
-/** Everyone else who can be seen. Drivers and pilots are inside, and gunners look out of their hatch. */
+/** Somebody who only sits there. */
+const SEATED = {
+  ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isCrouched: true, isAlive: true, isAiming: true, isClimbing: false },
+  ...{ isReloading: false, isParachuting: false, isMarked: false, isDown: false },
+} as const;
+
+/** Whoever drives in the open, with their hands on the wheel. Null for the driver of a tank, who is shut in. */
+export function shownDriver(id: number, tank: TankPose, team: Team): ShownSoldier | null {
+  const wheel = driverFeet(tank);
+  if (wheel === null) {
+    return null;
+  }
+  const [x, y, z] = wheel;
+  const feet: Position = [x, y + STANDING.eyes - CROUCHED.eyes, z];
+  return { pose: { ...SEATED, id, feet, yaw: tank.yaw }, team, weapon: null, isCarried: true };
+}
+
+/** Everyone else who can be seen. Drivers of tanks and pilots are inside, and gunners look out of their hatch. */
 export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: Roster): ShownSoldier[] {
   return poses.flatMap((pose): ShownSoldier[] => {
     const { id } = pose;
     const team = roster.get(id)?.team ?? Team.allies;
     const tank = tankOf(id, tanks);
-    if (tank?.driverId === id || planeOf(id, planes) !== null) {
+    if (planeOf(id, planes) !== null) {
       return [];
+    }
+    if (tank?.driverId === id) {
+      const driver = shownDriver(id, tank, team);
+      return driver === null ? [] : [driver];
     }
     if (tank !== null) {
       const stance = { ...pose, feet: gunnerFeet(tank), isCrouched: false, isAiming: true };
@@ -61,15 +86,18 @@ export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: R
 export function shownSelf(
   { body, arms }: Soldier,
   eyes: Position,
-  { id, look }: Viewer,
+  { id, team, look }: Viewer,
   isAiming: boolean,
 ): ShownSoldier {
   const { isCrouched, isParachuting } = body;
-  const weapon = heldWeapon(arms);
-  const feet: Position = [eyes[0], eyes[1] - (isCrouched ? CROUCHED : STANDING).eyes, eyes[2]];
+  const weapon = shownWeapon(arms);
+  const [x, z] = body.lean;
+  const feet: Position = [eyes[0] - x, eyes[1] - (isCrouched ? CROUCHED : STANDING).eyes, eyes[2] - z];
+  const lean = leanToRight(body.lean, look.yaw);
   const state = { isAlive: true, isReloading: heldFirearm(arms).reloadTicks > 0, isMarked: false, isDown: false };
-  const pose = { id, feet, ...look, weapon, isCrouched, isAiming, isParachuting, ...state };
-  return { pose, team: arms.outfit.team, weapon, isCarried: false };
+  const stance = { isCrouched, isAiming, isParachuting, isClimbing: body.climbTicks > 0 };
+  const pose = { id, feet, ...look, lean, weapon, ...stance, ...state };
+  return { pose, team, weapon, isCarried: false };
 }
 
 /** All tanks, but for `hiddenId`, through whose sight the player looks. */
@@ -118,6 +146,21 @@ export function storeSigns(stores: readonly ShownStore[], eyes: Position): Tagge
   });
 }
 
+/** Where the nearest boxes stand that are of use to a team. */
+export function supplySigns(crates: readonly CratePose[], team: Team, eyes: Position): Tagged[] {
+  const { above, nearest, visible, most } = SUPPLY_SIGN;
+  return crates
+    .filter((crate) => crate.team === team && crate.kind !== CrateKind.mine)
+    .map(({ kind, place }) => ({ kind, place, metres: Math.hypot(place[0] - eyes[0], place[2] - eyes[2]) }))
+    .filter(({ metres }) => metres > nearest && metres < visible)
+    .toSorted((one, other) => one.metres - other.metres)
+    .slice(0, most)
+    .map(({ kind, place: [x, y, z], metres }, index) => {
+      const name = `${kind === CrateKind.medicine ? "Medicine" : "Ammunition"} ${Math.round(metres)} m`;
+      return { id: FIRST_SUPPLY_ID - index, name, place: [x, y + above, z], look: TagLook.supply };
+    });
+}
+
 /** What each engine that is near enough is called, and how it stands with it. */
 export function engineSigns(
   engines: readonly (Pick<EngineSite, "name"> & { place: Position })[],
@@ -145,7 +188,10 @@ export function doorSigns(doors: readonly DoorSite[], missing: readonly number[]
   });
 }
 
-/** Where the name of each friend belongs. Enemies must be found without them. */
+/**
+ * Where the name of each friend belongs. Those of people are seen from everywhere, with the way to them, and those of
+ * bots only from nearby. Enemies must be found without them.
+ */
 export function friendsNames(
   { tanks, planes }: Scenery,
   soldiers: readonly ShownSoldier[],
@@ -158,15 +204,24 @@ export function friendsNames(
     .map(({ pose: { id, feet, isCrouched } }) => {
       return { id, at: feet, above: (isCrouched ? CROUCHED : STANDING).height + aboveHead, metres: visible };
     });
-  const driving = tanks.map(({ driverId, place }) => ({ id: driverId, at: place, above: overTank, metres: visible }));
+  // Whoever drives in the open is among the soldiers.
+  const driving = tanks
+    .filter((tank) => driverFeet(tank) === null)
+    .map(({ driverId, place }) => ({ id: driverId, at: place, above: overTank, metres: visible }));
   const flying = planes.map(({ pilotId, place }) => {
     return { id: pilotId, at: place, above: overPlane, metres: visibleInTheAir };
   });
-  return [...onFoot, ...driving, ...flying].flatMap(({ id, at: [x, y, z], above, metres }) => {
+  return [...onFoot, ...driving, ...flying].flatMap(({ id, at: [x, y, z], above, metres }): Tagged[] => {
     const friend = id === viewerId ? undefined : roster.get(id ?? -1);
-    const isNear = Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) < metres;
-    return friend === undefined || friend.team !== team || !isNear
-      ? []
-      : [{ id: friend.id, name: friend.name, place: [x, y + above, z], look: TagLook.plain }];
+    if (friend === undefined || friend.team !== team) {
+      return [];
+    }
+    const away = Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]);
+    const place: Position = [x, y + above, z];
+    if (!friend.isBot) {
+      const name = away < NAME_TAG.visible ? friend.name : `${friend.name} ${Math.round(away)} m`;
+      return [{ id: friend.id, name, place, look: TagLook.person }];
+    }
+    return away < metres ? [{ id: friend.id, name: friend.name, place, look: TagLook.plain }] : [];
   });
 }

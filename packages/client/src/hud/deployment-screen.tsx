@@ -1,4 +1,3 @@
-import type { Kit } from "@rookmarch/shared/combat/kits";
 import type { Team } from "@rookmarch/shared/team";
 import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -15,7 +14,7 @@ import { Departure, waitingText } from "./departure.tsx";
 import type { Kill } from "./hud-news.ts";
 import type { HudChoice, HudDeployment } from "./hud-state.ts";
 import { Manner } from "./kill-feed.tsx";
-import { KitPicker } from "./kit-picker.tsx";
+import { SlotPicker } from "./slot-picker.tsx";
 import { TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 import { vehiclePicture } from "./vehicle-pictures.ts";
@@ -33,8 +32,6 @@ type DeploymentScreenProps = {
   deployment: HudDeployment;
   team: Team;
   desk: DeploymentDesk;
-  /** The class that the player gets. */
-  granted: Kit;
   /** Until the player may be in the battle, null when they are in it already. */
   seconds: number | null;
   /** How they died, null if they have not. */
@@ -43,10 +40,9 @@ type DeploymentScreenProps = {
 
 /** Beside the map: everything that the player can go into battle in. */
 export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
-  const { deployment, desk, granted, team, seconds, fate } = props;
+  const { deployment, desk, team, seconds, fate } = props;
   const { isBeginning, choices } = deployment;
   const { settings, onSettingsChange } = desk;
-  const isAutomatic = settings.respawnsAutomatically;
   return (
     <div class="deployment-screen">
       <header>
@@ -58,7 +54,7 @@ export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
         </p>
         {seconds !== null && (
           <p class="countdown" role="timer">
-            {waitingText({ isBeginning, seconds, isAutomatic })}
+            {waitingText(isBeginning, seconds)}
           </p>
         )}
       </header>
@@ -66,12 +62,11 @@ export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
         {choices.map((choice, index) => (
           <Choice key={index} number={index + 1} choice={choice} onChoose={desk.onChoose}>
             {choice.model === null ? (
-              <KitPicker
+              <SlotPicker
                 team={team}
-                wanted={settings.kit}
-                granted={granted}
-                onChange={(kit) => {
-                  onSettingsChange({ ...settings, kit });
+                kept={settings}
+                onChoose={(chosenSlot) => {
+                  onSettingsChange({ ...settings, chosenSlot });
                 }}
               />
             ) : (
@@ -81,19 +76,10 @@ export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
         ))}
       </ol>
       <footer>
-        {seconds !== null && (
-          <Departure
-            isBeginning={isBeginning}
-            seconds={seconds}
-            isAutomatic={isAutomatic}
-            onAutomaticChange={(respawnsAutomatically) => {
-              onSettingsChange({ ...settings, respawnsAutomatically });
-            }}
-            onRespawn={desk.onRespawn}
-          />
-        )}
+        {seconds !== null && <Departure isBeginning={isBeginning} seconds={seconds} onRespawn={desk.onRespawn} />}
         <p class="legend">
           <span class="friend">Friends</span>
+          <span class="person">Real players</span>
           <span class="enemy">Enemies in sight</span>
           {seconds === null && (
             <span>

@@ -8,6 +8,11 @@ export const TagLook = {
   freeZone: "zone free",
   ownZone: "zone ours",
   enemyZone: "zone theirs",
+  /** People on the same team, whose names stay at the edge of the picture when they are out of sight. */
+  person: "person",
+  personToTheLeft: "person left",
+  personToTheRight: "person right",
+  supply: "supply",
 } as const;
 export type TagLook = (typeof TagLook)[keyof typeof TagLook];
 

@@ -51,6 +51,7 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.wheat]: "#bc9c50",
   [Material.copper]: "#6f9a84",
   [Material.ash]: "#8a8478",
+  [Material.canvas]: "#bab292",
 };
 
 /** What flies up where a bullet strikes. */
@@ -185,6 +186,11 @@ export function trailPuff(place: Position): Burst {
 /** What the burning fuse of a charge throws up. */
 export function fuseSparks(place: Position): Burst {
   return { place, towards: UP, color: "#ffe27a", shines: true, count: 7, size: 0.09, speed: 5, seconds: 0.5 };
+}
+
+/** One puff over a gun that is broken. */
+export function brokenPuff(place: Position): Burst {
+  return { place, towards: UP, color: "#4a4741", count: 1, size: 0.4, speed: 0.9, seconds: 2, gravity: RISING };
 }
 
 /** One puff over a badly damaged tank, or over a wreck, which burns as well. */

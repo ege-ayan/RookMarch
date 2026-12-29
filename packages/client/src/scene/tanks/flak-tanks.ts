@@ -4,7 +4,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREEN, OLIVE, SAND, STEEL } from "./paints.ts";
 import { PANZER_4_GEAR, PANZER_4_HULL, PATCHES } from "./panzer-4.ts";
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 import { SHERMAN_GEAR, SHERMAN_HULL } from "./sherman.ts";
 import { antenna, GLASS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
 
@@ -133,7 +133,7 @@ export const WIRBELWIND: TankModel = {
   machineGun: MACHINE_GUN,
 };
 
-const ZSU_37_GEAR: Gear = {
+const ZSU_37_GEAR: TrackGear = {
   x: [9, 13],
   z: [-26, 27],
   top: 8.4,

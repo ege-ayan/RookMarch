@@ -101,6 +101,10 @@
   margin-left: auto;
 }
 
+.team .person .name {
+  color: var(--person);
+}
+
 .team .self .name {
   color: #f3a27a;
 }
@@ -188,6 +192,21 @@ p.begin {
   background: rgb(28 31 22 / 0.82);
 }
 
+.night-kit {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.night-kit li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.4rem 0.75rem;
+  background: var(--field);
+}
+
 .rules label:not(.check) {
   grid-template-columns: auto auto;
   gap: 0.6rem;
@@ -196,34 +215,33 @@ p.begin {
 
 /* Between two teams there is no room for much beside the soldier. */
 @media (max-width: 1700px) {
-  .room:not(.at-night) .class-stage {
-    grid-template: minmax(8rem, 1fr) auto auto auto / minmax(0, 1fr);
+  .room:not(.at-night) .loadout-stage {
+    grid-template: minmax(6rem, 1fr) auto auto auto / minmax(0, 1fr);
+  }
+
+  .room:not(.at-night) .slot-name {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .room:not(.at-night) .slot-name input {
+    padding: 0.2rem 0.5rem;
+    font-size: 1.25rem;
   }
 
   .room:not(.at-night) .about {
-    grid-template-columns: auto 1fr;
-    align-items: baseline;
     padding: 0.5rem 1rem;
   }
 
-  .room:not(.at-night) .about h2 {
-    order: -1;
-    font-size: 1.6rem;
-  }
-
-  .room:not(.at-night) .about h2 ~ p {
+  .room:not(.at-night) .about > p {
     display: none;
   }
 
   .room:not(.at-night) .traits {
-    grid-column: 1 / -1;
     margin: 0;
     grid-template-columns: 1fr 1fr;
     column-gap: 1.25rem;
-  }
-
-  .room:not(.at-night) .traits div:first-child {
-    grid-column: 1 / -1;
   }
 }
 
@@ -234,7 +252,7 @@ p.begin {
     overflow-y: auto;
   }
 
-  .room .class-stage {
+  .room .loadout-stage {
     min-height: 36rem;
   }
 }

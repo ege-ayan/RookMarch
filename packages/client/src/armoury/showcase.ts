@@ -15,6 +15,7 @@ import { NightLight } from "../scene/night/night-light.ts";
 import { Sun } from "../scene/sun/sun.ts";
 import { type Exhibit, ExhibitType } from "./exhibit.ts";
 import {
+  equipmentHand,
   type Framing,
   gunHand,
   OnCall,
@@ -24,6 +25,8 @@ import {
   weaponHand,
   zombieHand,
 } from "./stage-hands.ts";
+import { xrayed } from "./xray.ts";
+import { xrayHand } from "./xray-hand.ts";
 
 const FIELD_OF_VIEW = 30;
 /** The picture is drawn this much coarser than the screen could, like that of the game. */
@@ -55,7 +58,9 @@ export class Showcase {
   };
   readonly #soldiers = new OnCall(this.#scene, () => soldierHand(this.#haze));
   readonly #weapons = new OnCall(this.#scene, () => weaponHand(this.#haze));
+  readonly #equipment = new OnCall(this.#scene, () => equipmentHand(this.#haze));
   readonly #tanks = new OnCall(this.#scene, () => tankHand(this.#haze));
+  readonly #insides = new OnCall(this.#scene, xrayHand);
   readonly #planes = new OnCall(this.#scene, () => planeHand(this.#haze));
   readonly #guns = new OnCall(this.#scene, () => gunHand(this.#haze));
   readonly #zombies = new OnCall(this.#scene, () => zombieHand(this.#haze));
@@ -63,6 +68,7 @@ export class Showcase {
   readonly #ended = new AbortController();
   readonly #resizes: ResizeObserver;
   #exhibit: Exhibit;
+  #isXraying = false;
   #yaw: number;
   #pitch: number = PITCH.first;
   #age = 0;
@@ -95,6 +101,11 @@ export class Showcase {
     this.#exhibit = exhibit;
   }
 
+  /** Looks through the armour of tanks from now on, or no longer. */
+  xray(isXraying: boolean): void {
+    this.#isXraying = isXraying;
+  }
+
   /** A picture of this as it is seen first, with nothing behind it. */
   still(exhibit: Exhibit): string {
     this.#exhibit = exhibit;
@@ -119,7 +130,16 @@ export class Showcase {
   }
 
   get #hands(): { hide: () => void; dispose: () => void }[] {
-    return [this.#soldiers, this.#weapons, this.#tanks, this.#planes, this.#guns, this.#zombies];
+    return [
+      this.#soldiers,
+      this.#weapons,
+      this.#equipment,
+      this.#tanks,
+      this.#insides,
+      this.#planes,
+      this.#guns,
+      this.#zombies,
+    ];
   }
 
   readonly #frame = (now: number): void => {
@@ -145,11 +165,17 @@ export class Showcase {
   }
 
   #pose(exhibit: Exhibit, seconds: number): Framing {
+    const opened = this.#isXraying ? xrayed(exhibit) : null;
+    if (opened !== null) {
+      return this.#insides.show(opened, seconds, this.#age);
+    }
     switch (exhibit.type) {
       case ExhibitType.soldier:
-        return this.#soldiers.show(exhibit.outfit, seconds, this.#age);
+        return this.#soldiers.show(exhibit, seconds, this.#age);
       case ExhibitType.weapon:
         return this.#weapons.show(exhibit.weapon, seconds, this.#age);
+      case ExhibitType.equipment:
+        return this.#equipment.show(exhibit, seconds, this.#age);
       case ExhibitType.tank:
         return this.#tanks.show(exhibit, seconds, this.#age);
       case ExhibitType.plane:
@@ -212,5 +238,5 @@ export class Showcase {
 }
 
 function firstYaw({ type }: Exhibit): number {
-  return type === ExhibitType.weapon ? FIRST_WEAPON_YAW : FIRST_YAW;
+  return type === ExhibitType.weapon || type === ExhibitType.equipment ? FIRST_WEAPON_YAW : FIRST_YAW;
 }

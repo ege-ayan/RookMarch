@@ -10,7 +10,9 @@ import { spotAt, type Track } from "#/scene/weapons/track.ts";
 
 const MOVES: Move[] = HAND_WEAPONS.flatMap((weapon) => [
   ...(ARSENAL[weapon].isBlade ? [] : [reloadOf(weapon)]),
-  ...[0, 1, 2].map((count) => blowOf(weapon, count)),
+  ...(ARSENAL[weapon].isBlade
+    ? [0, 1, 2].flatMap((count) => [true, false].map((is) => blowOf(weapon, count, is)))
+    : []),
   workOf(weapon) ?? [],
 ]).flat();
 

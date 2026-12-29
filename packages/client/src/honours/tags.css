@@ -8,18 +8,17 @@
   width: max-content;
   margin: 0;
   padding: 0;
-  list-style: none;
   text-shadow: 2px 2px 0 rgb(0 0 0 / 0.75);
   translate: -50%;
   pointer-events: none;
 }
 
-.tags li {
+.tags p {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  height: 2.5rem;
-  margin-bottom: 0.25rem;
+  height: 2.1rem;
+  margin: 0 0 0.25rem;
   overflow: hidden;
   line-height: 1;
 }
@@ -30,38 +29,35 @@
 }
 
 .tags .slain {
-  height: 2rem;
-  font-size: 1.6rem;
+  height: 1.8rem;
+  font-size: 1.4rem;
   text-transform: uppercase;
   animation:
     slam 0.16s steps(4) backwards,
-    fold 0.4s 3.2s ease-in forwards;
+    fold 0.4s 2s ease-in forwards;
 }
 
-/* Several medals for one deed come one after the other. `--turn` is the place of each. */
 .tags .medal {
-  --wait: calc(var(--turn) * 0.32s);
-
   padding: 0 0.9rem 0 0.7rem;
   color: var(--metal);
   background: linear-gradient(90deg, transparent, rgb(20 22 16 / 0.86) 12%, rgb(20 22 16 / 0.86) 88%, transparent);
   border-block: 2px solid var(--metal);
   animation:
-    slam 0.2s var(--wait) steps(5) backwards,
-    fold 0.4s calc(3.4s + var(--wait)) ease-in forwards;
+    slam 0.2s steps(5) backwards,
+    fold 0.3s 1.9s ease-in forwards;
 }
 
 .tags .medal strong {
-  font-size: 1.9rem;
+  font-size: 1.5rem;
 }
 
 .tags .medal .icon {
-  font-size: 1.35rem;
+  font-size: 1.1rem;
 }
 
 .tags small {
   color: var(--paper);
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
 .medal.bronze {

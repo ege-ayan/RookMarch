@@ -1,5 +1,5 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { LocalPlayer } from "#/play/local-player.ts";
 import { Ruins } from "#/play/ruins.ts";
 
-const RIFLEMAN = { team: Team.allies, kit: Kit.rifleman } as const;
+const RIFLEMAN = PRESETS[Trade.rifleman][Team.allies];
 const still = idle({ yaw: -Math.PI / 2, pitch: 0 }, { isCrouched: false });
 const walk: PlayerInput = { ...still, forward: 1 };
 
@@ -32,7 +32,7 @@ function playerAt(feet: Position): LocalPlayer {
   const world = stairs();
   const ignored = (): undefined => undefined;
   const ruins = new Ruins(world, { replaced: ignored, isAstray: ignored, foreseen: ignored, mistaken: ignored });
-  return new LocalPlayer(world, ruins, { id: 0, feet, outfit: RIFLEMAN });
+  return new LocalPlayer(world, ruins, { id: 0, feet, loadout: RIFLEMAN });
 }
 
 describe("the player at this computer", () => {

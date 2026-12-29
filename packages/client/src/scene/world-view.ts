@@ -108,6 +108,9 @@ export type Frame = {
 /** A place in the picture, in shares of its width and height from the top left. */
 export type PicturePlace = { x: number; y: number };
 
+/** How far signs for what is out of sight stay from the edges, in the same shares. */
+const EDGE = { across: 0.05, above: 0.16, below: 0.2 } as const;
+
 /** What the last frame took to draw. */
 export type FrameCost = { drawCalls: number; triangles: number };
 
@@ -321,6 +324,21 @@ export class WorldView {
     const { x, y, z } = new Vector3(...place).project(this.#camera);
     const isInside = Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.abs(z) <= 1;
     return isInside ? { x: (1 + x) / 2, y: (1 - y) / 2 } : null;
+  }
+
+  /** The same for a place that is out of sight: at the edge towards it, and on which side of the picture that is. */
+  towards(place: Position): PicturePlace & { side: -1 | 0 | 1 } {
+    const seen = new Vector3(...place).applyMatrix4(this.#camera.matrixWorldInverse);
+    const side = seen.x < 0 ? -1 : 1;
+    if (seen.z > -this.#camera.near) {
+      return { x: 0.5 + side * (0.5 - EDGE.across), y: 0.5, side };
+    }
+    const { x, y } = seen.applyMatrix4(this.#camera.projectionMatrix);
+    return {
+      x: MathUtils.clamp((1 + x) / 2, EDGE.across, 1 - EDGE.across),
+      y: MathUtils.clamp((1 - y) / 2, EDGE.above, 1 - EDGE.below),
+      side: Math.abs(x) <= 1 ? 0 : side,
+    };
   }
 
   dispose(): void {

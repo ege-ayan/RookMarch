@@ -59,14 +59,6 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
         Shadows
       </Check>
       <Check
-        isOn={settings.respawnsAutomatically}
-        onChange={(respawnsAutomatically) => {
-          onChange({ ...settings, respawnsAutomatically });
-        }}
-      >
-        Respawn automatically when ready
-      </Check>
-      <Check
         isOn={settings.showsFrameRate}
         onChange={(showsFrameRate) => {
           onChange({ ...settings, showsFrameRate });

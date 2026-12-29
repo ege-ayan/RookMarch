@@ -35,6 +35,11 @@
   outline: 2px solid var(--side);
 }
 
+.zones .stronghold {
+  width: 2rem;
+  font-size: 1.2rem;
+}
+
 .zones .contested {
   animation: contest 0.5s steps(2) infinite;
 }
@@ -54,8 +59,20 @@
   left: 50%;
   margin: 0;
   font-size: 1.4rem;
+  text-align: center;
   text-shadow: 2px 2px 0 rgb(0 0 0 / 0.7);
   translate: -50%;
+}
+
+.zone-here strong {
+  color: var(--signal);
+  font-weight: 400;
+}
+
+.zone-here small {
+  display: block;
+  color: var(--paper);
+  font-size: 1.1rem;
 }
 
 .name-tags .zone {

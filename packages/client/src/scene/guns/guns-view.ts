@@ -1,6 +1,6 @@
 import type { GunPose } from "@rookmarch/shared/protocol/poses";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
-import { type Group, Object3D, type ShaderMaterial } from "three";
+import { Color, type Group, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
 import { Fleet, type FleetPart } from "../solid/fleet.ts";
@@ -26,6 +26,9 @@ const PITCH_AT_REST: Readonly<Record<GunKind, number>> = {
   [GunKind.machineGun]: 0,
   [GunKind.heavy]: 0.12,
 };
+
+/** How a gun hangs that is broken, in radians, and how sooty it is. */
+const BROKEN = { pitch: -0.32, mount: 0.22, base: 0.09, soot: new Color("#5c554c") } as const;
 
 /** Draws all guns that stand where they are. They stay as their last gunner left them. */
 export class GunsView {
@@ -58,12 +61,15 @@ export class GunsView {
       this.#base.position.set(...place);
       this.#base.rotation.y = front;
       this.#mount.position.y = GUN_TRAITS[kind].mount / GUN_VOXEL_METRES;
-      this.#mount.rotation.y = yaw - front;
-      this.#barrel.rotation.x = pitch;
+      const isBroken = pose.health === 0;
+      this.#base.rotation.z = isBroken ? BROKEN.base : 0;
+      this.#mount.rotation.set(0, yaw - front, isBroken ? BROKEN.mount : 0);
+      this.#barrel.rotation.x = isBroken ? BROKEN.pitch : pitch;
       this.#base.updateMatrixWorld();
-      this.#fleet.add(pose, "base", this.#base.matrixWorld);
-      this.#fleet.add(pose, "mount", this.#mount.matrixWorld);
-      this.#fleet.add(pose, "barrel", this.#barrel.matrixWorld);
+      const tint = isBroken ? BROKEN.soot : undefined;
+      this.#fleet.add(pose, "base", this.#base.matrixWorld, tint);
+      this.#fleet.add(pose, "mount", this.#mount.matrixWorld, tint);
+      this.#fleet.add(pose, "barrel", this.#barrel.matrixWorld, tint);
     }
     this.#fleet.commit();
   }

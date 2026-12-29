@@ -38,6 +38,8 @@ export type Motion = {
   ready: number;
   /** 1 just after they were hit, and 0 soon after. */
   flinch: number;
+  /** 0 is on their feet and 1 is pulling themselves up on something. */
+  climb: number;
   /** From 0 to 1, by chance: how they would fall if they died now. */
   luck: number;
 };
@@ -59,6 +61,7 @@ const LEFT_PER_SECOND = {
   landing: 2e-4,
   recoil: 1e-5,
   flinch: 1e-3,
+  climb: 1e-6,
   raising: 1e-7,
   lowering: 2e-2,
 } as const;
@@ -92,6 +95,7 @@ export const AT_REST: Motion = {
   recoil: 0,
   ready: 0,
   flinch: 0,
+  climb: 0,
   luck: 0,
 };
 
@@ -104,7 +108,7 @@ export function nextMotion(
   if (seconds <= 0) {
     return motion;
   }
-  const { feet, isAlive, isReloading, isParachuting, isAiming } = pose;
+  const { feet, isAlive, isReloading, isParachuting, isAiming, isClimbing } = pose;
   const isWalking = isAlive && !isCarried && !isParachuting;
   const way = isWalking ? ([feet[0] - from[0], feet[2] - from[2]] as const) : ([0, 0] as const);
   const isReady = isAiming || motion.recoil > READY_RECOIL;
@@ -121,6 +125,7 @@ export function nextMotion(
     loading: isReloading ? motion.loading + seconds : 0,
     recoil,
     ready: eased(motion.ready, isReady ? 1 : 0, isReady ? LEFT_PER_SECOND.raising : LEFT_PER_SECOND.lowering, seconds),
+    climb: eased(motion.climb, isClimbing && isAlive ? 1 : 0, LEFT_PER_SECOND.climb, seconds),
     flinch: motion.flinch * LEFT_PER_SECOND.flinch ** seconds,
   };
 }

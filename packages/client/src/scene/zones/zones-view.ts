@@ -1,4 +1,5 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { ZONE_LETTERS } from "@rookmarch/shared/zones";
 import { Color, Group, InstancedMesh, MathUtils, Object3D, type ShaderMaterial } from "three";
@@ -10,9 +11,11 @@ import { shining, solidMaterial } from "../solid/solid-material.ts";
 import { FLAG_MODELS, FLAG_VOXEL_METRES, POLE_METRES, POLE_MODEL } from "./flag-models.ts";
 import { HOLDER_COLORS, Holder } from "./holder.ts";
 
-/** A zone as it is drawn. */
+/** A zone or a stronghold as it is drawn. */
 export type ShownZone = {
-  letter: string;
+  /** What it is called, and what kind of stronghold it is. Null for a zone. */
+  name: string;
+  kind: StrongholdKind | null;
   place: Position;
   /** Places on the ground all around it. */
   border: readonly Position[];
@@ -20,11 +23,14 @@ export type ShownZone = {
   flag: Team | null;
   /** How far up the flag is, from 0 to 1. */
   raised: number;
+  isContested: boolean;
 };
 
 /** How many places there are at most around one zone. */
 export const BORDER_MARKS = 40;
 
+/** How many flags a map can have: those of its zones, and one for each kind of stronghold. */
+const MOST_FLAGS = ZONE_LETTERS.length + Object.keys(StrongholdKind).length;
 const ONLY_KIND = 0;
 /** A flag that is down hangs this high, in metres. */
 const LOWEST_METRES = 2.4;
@@ -48,14 +54,14 @@ export class ZonesView {
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#poles = new InstancedMesh(modelGeometry(POLE_MODEL), this.#material, ZONE_LETTERS.length);
+    this.#poles = new InstancedMesh(modelGeometry(POLE_MODEL), this.#material, MOST_FLAGS);
     const mark = modelGeometry([{ from: [-0.45, 0, -0.09], to: [0.45, 0.1, 0.09], color: "#ffffff" }]);
-    this.#marks = new InstancedMesh(mark, this.#material, ZONE_LETTERS.length * BORDER_MARKS);
+    this.#marks = new InstancedMesh(mark, this.#material, MOST_FLAGS * BORDER_MARKS);
     this.#marks.setColorAt(0, new Color());
     for (const mesh of [this.#poles, this.#marks]) {
       mesh.frustumCulled = false;
     }
-    const cloth = { part: "cloth", capacity: ZONE_LETTERS.length } as const;
+    const cloth = { part: "cloth", capacity: MOST_FLAGS } as const;
     this.#flags = new Fleet({ [ONLY_KIND]: FLAG_MODELS }, [cloth], this.#material);
     this.group.add(this.#poles, this.#marks, this.#flags.group);
   }

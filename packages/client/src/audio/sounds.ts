@@ -175,18 +175,17 @@ export class Sounds {
     }
   }
 
-  /** The player is praised, `delay` seconds from now. */
-  praise({ hisses, tones, throats }: Fanfare, delay: number): void {
-    const later = (voice: Voice): Voice => ({ ...voice, delay: delay + (voice.delay ?? 0) });
+  /** The player is praised. */
+  praise({ hisses, tones, throats }: Fanfare): void {
     for (const hiss of hisses) {
-      this.#hiss(this.#own, later(hiss));
+      this.#hiss(this.#own, hiss);
     }
     for (const tone of tones) {
-      this.#tone(this.#own, later(tone));
+      this.#tone(this.#own, tone);
     }
     for (const throat of throats) {
       for (const pause of [0, 0.26]) {
-        this.#throat(this.#own, throat, delay + pause);
+        this.#throat(this.#own, throat, pause);
       }
     }
   }

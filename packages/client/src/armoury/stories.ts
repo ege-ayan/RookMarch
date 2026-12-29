@@ -1,5 +1,5 @@
-import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { type HandWeapon, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Trade } from "@rookmarch/shared/combat/loadouts";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
@@ -7,30 +7,74 @@ import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 /** What something is for, in a word or two, and what there is to know about it. */
 export type Story = { role: string; text: string };
 
-export const KIT_STORIES: Readonly<Record<Kit, Story>> = {
-  [Kit.rifleman]: {
+export const TRADE_STORIES: Readonly<Record<Trade, Story>> = {
+  [Trade.rifleman]: {
     role: "All-rounder",
-    text: "A quick rifle, two grenades and a spade. At home in any fight that is neither in a cellar nor a kilometre away.",
+    text: "A quick rifle, a pistol, a spade and something to throw. At home in any fight that is neither in a cellar nor a kilometre away.",
   },
-  [Kit.shockTrooper]: {
+  [Trade.assault]: {
     role: "Assault",
     text: "A submachine gun for the rooms and smoke for the street in front of them. Deadly up close, wasteful further away.",
   },
-  [Kit.shotgunner]: {
+  [Trade.shotgunner]: {
     role: "Room clearer",
-    text: "Two dozen pellets a shot end any argument across a room, and often across the street. A knife ends the rest. Stay away from open fields.",
+    text: "Two dozen pellets a shot end any argument across a room, and often across the street. Stay away from open fields.",
   },
-  [Kit.support]: {
+  [Trade.gunner]: {
     role: "Machine gunner",
-    text: "Holds a street from behind their own sandbags, and keeps friends in ammunition. Hits hard, and best on one knee.",
+    text: "Holds a street, and keeps friends in ammunition. Hits hard, and best on one knee or behind sandbags.",
   },
-  [Kit.antiTank]: {
+  [Trade.tankHunter]: {
     role: "Tank hunter",
-    text: "Something large on the shoulder and a pistol for everything else. Aim for the rear, where the armour is thin.",
+    text: "Something large on the shoulder, and a kit that mends what the others have broken. Aim for the rear, where the armour is thin.",
   },
-  [Kit.sniper]: {
+  [Trade.marksman]: {
     role: "Sniper",
-    text: "A telescope, one rifle and nothing else. Whoever you hold in your sights is marked for your team. Two per team.",
+    text: "A telescope and patience. Whoever you hold in your sights is marked for your team.",
+  },
+};
+
+/** What each thing for the G key is good for. */
+export const EQUIPMENT_STORIES: Readonly<Record<ThrownWeapon, Story>> = {
+  [Weapon.grenade]: {
+    role: "Explosive",
+    text: "Goes around the corner before you do. Count to three, and do not throw it uphill.",
+  },
+  [Weapon.smokeGrenade]: {
+    role: "Cover",
+    text: "A wall that anybody can carry. Nobody sees through it, and no bot shoots into it on purpose.",
+  },
+  [Weapon.ammoBox]: {
+    role: "Supplies",
+    text: "Nobody carries more than a few magazines. Put this down, and everybody around it has theirs back.",
+  },
+  [Weapon.medicineBox]: {
+    role: "Supplies",
+    text: "Bandages and something brown in a bottle. Whoever rests beside it is soon on their feet again.",
+  },
+  [Weapon.repairKit]: {
+    role: "Tools",
+    text: "The only thing that mends a tank, a car or a gun that has been shot to pieces. Hold the key beside it, and hope.",
+  },
+  [Weapon.sandbags]: {
+    role: "Cover",
+    text: "Stops bullets, and whoever stands beside it aims with a steadier hand. So do all of their friends.",
+  },
+  [Weapon.signalSmoke]: {
+    role: "Air support",
+    text: "Throw it, and leave. Whoever circles above drops a row of bombs on the colour. Only the Allies have the aircraft to spare.",
+  },
+  [Weapon.bouncingMine]: {
+    role: "Trap",
+    text: "Dug into a doorway, it waits for as long as it takes, and jumps before it bursts. Only the Axis lays it.",
+  },
+  [Weapon.molotov]: {
+    role: "Fire",
+    text: "A bottle that somebody has emptied first. The ground burns for a while, and so does whoever stays on it. Only the Comintern mixes it.",
+  },
+  [Weapon.alarmClock]: {
+    role: "Night Shift only",
+    text: "Two bells and three sticks. The dead come to look what rings, and then it stops.",
   },
 };
 
@@ -59,7 +103,7 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   [Weapon.thompson]: { role: "Submachine gun", text: "Fast, loud and heavy. The first one through the door." },
   [Weapon.mp40]: {
     role: "Submachine gun",
-    text: "The slowest of the three, and the hardest-hitting. Easy to keep on target.",
+    text: "Slow, hard-hitting, and easy to keep on target. Films give it to everybody.",
   },
   [Weapon.ppsh]: {
     role: "Submachine gun",
@@ -105,7 +149,7 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   },
   [Weapon.sten]: {
     role: "Submachine gun",
-    text: "A few pipes and a spring, and its magazine on the left. The cheapest gun of the night, and nobody has ever complained twice.",
+    text: "A few pipes and a spring, and its magazine on the left. The cheapest gun of the war, and nobody has ever complained twice.",
   },
   [Weapon.greaseGun]: {
     role: "Submachine gun",
@@ -137,7 +181,7 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   },
   [Weapon.browning]: {
     role: "Machine gun",
-    text: "Meant for a tripod. A hundred and fifty rounds, and then the longest reload of the night.",
+    text: "Meant for a tripod. A hundred and fifty rounds, and then the longest reload of all.",
   },
   [Weapon.panzerfaust]: {
     role: "Rocket launcher",
@@ -166,6 +210,55 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   [Weapon.sledgehammer]: {
     role: "Blade",
     text: "Slow to lift. Whoever is still on their feet after it stands somewhere else.",
+  },
+  [Weapon.owen]: {
+    role: "Submachine gun",
+    text: "Its magazine stands on top, so the mud of the jungle falls out of it. It never stops, which is more than can be said of its owners.",
+  },
+  [Weapon.beretta38]: {
+    role: "Submachine gun",
+    text: "Made with more care than the war had time for. Forty rounds that go where you look, a little further than the others.",
+  },
+  [Weapon.pps43]: {
+    role: "Submachine gun",
+    text: "Stamped out of sheet metal in a city under siege. Slower than its big sister, and so much easier to hold.",
+  },
+  [Weapon.volkssturmgewehr]: {
+    role: "Rifle",
+    text: "Built in the last months from what was left. Rough, loud, and with thirty rounds in it.",
+  },
+  [Weapon.avs36]: {
+    role: "Automatic rifle",
+    text: "A rifle that somebody taught to fire in bursts. The first round hits, the others are for the noise.",
+  },
+  [Weapon.fedorov]: {
+    role: "Assault rifle",
+    text: "Older than everybody who carries it. Twenty-five light rounds, thirty years ahead of its time.",
+  },
+  [Weapon.mg34]: {
+    role: "Machine gun",
+    text: "Slower than the MG 42 and made far better. Whoever has to hit something at the end of the street takes this one.",
+  },
+  [Weapon.maximTokarev]: {
+    role: "Machine gun",
+    text: "The old Maxim without its water and wheels. A belt of a hundred rounds, and all the weight that comes with it.",
+  },
+  [Weapon.piat]: {
+    role: "Bomb launcher",
+    text: "A spring, a bomb and a sore shoulder. No smoke gives you away, but the bomb drops like a stone.",
+  },
+  [Weapon.p38]: { role: "Pistol", text: "Eight rounds, and it works in the cold. The Luger's sober brother." },
+  [Weapon.welrod]: {
+    role: "Silenced pistol",
+    text: "Hardly a click. One round at a time, each worth three of another pistol. Nobody will know where you were.",
+  },
+  [Weapon.nagant]: {
+    role: "Revolver",
+    text: "Seven rounds instead of six, and one after the other to load. Officers have been waiting for it since 1895.",
+  },
+  [Weapon.obrez]: {
+    role: "Sawn-off rifle",
+    text: "A Mosin with most of it missing. The round is the same, the aim is not. Hold on to it.",
   },
   [Weapon.pitchfork]: {
     role: "Blade",

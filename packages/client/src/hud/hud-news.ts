@@ -1,10 +1,12 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
-import type { Medal, Title } from "@rookmarch/shared/honours";
+import type { Title } from "@rookmarch/shared/honours";
 import type { Boon } from "@rookmarch/shared/night/boons";
 import type { HitNews, KillMeans, StrikeNews } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
-import { useReducer } from "preact/hooks";
+import { useCallback, useEffect, useReducer } from "preact/hooks";
+
+import { PRAISE_MS, type Praise } from "../honours/praises.ts";
 
 export const HudNewsKind = {
   hit: "hit",
@@ -16,7 +18,7 @@ export const HudNewsKind = {
   boon: "boon",
   engine: "engine",
   zone: "zone",
-  medal: "medal",
+  praise: "praise",
   title: "title",
   strike: "strike",
   left: "left",
@@ -40,11 +42,9 @@ export type OpenDoor = { name: string };
 export type FoundBoon = { boon: Boon };
 /** People have started an engine. */
 export type StartedEngine = { name: string };
-/** A team has taken a zone. */
-export type TakenZone = { letter: string; team: Team };
+/** A team has taken a zone or a stronghold. */
+export type TakenZone = { name: string; team: Team };
 
-/** The player is praised. `turn` is the place of a medal among those for the same deed. */
-export type Praise = { medal: Medal; turn: number };
 /** Somebody is known for something from now on. */
 export type Renown = { party: KillParty; title: Title };
 
@@ -60,7 +60,7 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.boon } & FoundBoon)
   | ({ kind: typeof HudNewsKind.engine } & StartedEngine)
   | ({ kind: typeof HudNewsKind.zone } & TakenZone)
-  | ({ kind: typeof HudNewsKind.medal } & Praise)
+  | { kind: typeof HudNewsKind.praise; praise: Praise }
   | ({ kind: typeof HudNewsKind.title } & Renown)
   /** The player has hit a tank. */
   | ({ kind: typeof HudNewsKind.strike } & StrikeNews)
@@ -69,82 +69,144 @@ export type HudNews =
   /** The player has left the match, so its news are old. */
   | { kind: typeof HudNewsKind.left };
 
-/** The number tells one piece of news from the next one like it. */
-type Numbered<News> = News & { number: number };
+/** The number tells one piece of news from the next one like it. `until` is when it has been seen. */
+type Fleeting<News> = News & { number: number; until: number };
 
 export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor | FoundBoon | StartedEngine | TakenZone | Renown>;
-/** What the player themselves has done. */
-export type Deed = Extract<HudNews, Kill | Wreck | Praise | Renown>;
+/** What the player themselves has brought down. */
+export type Deed = Extract<HudNews, Kill | Wreck>;
 
 export type RecentNews = {
-  hit: Numbered<HitNews> | null;
-  hurt: Numbered<{ angle: number }> | null;
-  points: Numbered<{ amount: number }> | null;
+  hit: Fleeting<HitNews> | null;
+  hurt: Fleeting<{ angle: number }> | null;
+  points: Fleeting<{ amount: number }> | null;
   /** Deaths, vehicles that were destroyed, doors that were opened and zones that were taken, the newest last. */
-  feed: readonly Numbered<FeedEntry>[];
-  /** The newest last. */
-  deeds: readonly Numbered<Deed>[];
-  strike: Numbered<StrikeNews> | null;
+  feed: readonly Fleeting<FeedEntry>[];
+  deed: Fleeting<Deed> | null;
+  praise: Fleeting<{ praise: Praise }> | null;
+  strike: Fleeting<StrikeNews> | null;
   /** How the player died last. */
   fate: Kill | null;
   count: number;
 };
 
-const NOTHING: RecentNews = {
+export const NO_NEWS: RecentNews = {
   hit: null,
   hurt: null,
   points: null,
   feed: [],
-  deeds: [],
+  deed: null,
+  praise: null,
   strike: null,
   fate: null,
   count: 0,
 };
 const SHOWN_ENTRIES = 5;
-/** Those that have been seen take no room, so there may be more of them. */
-const SHOWN_DEEDS = 8;
+/** For how long each is seen, in milliseconds. The styles let it fade within that time. */
+const SEEN_MS = {
+  hit: 700,
+  hurt: 1200,
+  points: 1100,
+  strike: 4350,
+  entry: 8000,
+  deed: 2400,
+  praise: PRAISE_MS,
+} as const;
 
+/**
+ * What has just happened. News that have been seen are gone for good. If the styles only hid them, all of them would
+ * be back whenever the player returns from the menu or from another tab.
+ */
 export function useHudNews(): [RecentNews, (news: HudNews) => void] {
-  return useReducer(withNews, NOTHING);
+  const [recent, change] = useReducer((before: RecentNews, step: (before: RecentNews) => RecentNews) => {
+    return step(before);
+  }, NO_NEWS);
+  const tell = useCallback((news: HudNews) => {
+    const now = performance.now();
+    change((before) => withNews(withoutOld(before, now), news, now));
+  }, []);
+
+  const nextEnd = Math.min(...fleeting(recent).map(({ until }) => until));
+  useEffect(() => {
+    if (!Number.isFinite(nextEnd)) {
+      return;
+    }
+    const clear = (): void => {
+      change((before) => withoutOld(before, performance.now()));
+    };
+    const timer = setTimeout(clear, nextEnd - performance.now());
+    // Timers are late in a tab that nobody sees.
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, [nextEnd]);
+  return [recent, tell];
 }
 
-function withNews(recent: RecentNews, news: HudNews): RecentNews {
-  const number = recent.count + 1;
+function fleeting({ hit, hurt, points, strike, deed, praise, feed }: RecentNews): { until: number }[] {
+  return [hit, hurt, points, strike, deed, praise, ...feed].filter((news) => news !== null);
+}
+
+export function withoutOld(recent: RecentNews, now: number): RecentNews {
+  if (fleeting(recent).every(({ until }) => until > now)) {
+    return recent;
+  }
+  const { hit, hurt, points, strike, deed, praise, feed } = recent;
+  const ifNew = <News extends { until: number }>(news: News | null): News | null => {
+    return news !== null && news.until > now ? news : null;
+  };
+  return {
+    ...recent,
+    hit: ifNew(hit),
+    hurt: ifNew(hurt),
+    points: ifNew(points),
+    strike: ifNew(strike),
+    deed: ifNew(deed),
+    praise: ifNew(praise),
+    feed: feed.filter(({ until }) => until > now),
+  };
+}
+
+export function withNews(before: RecentNews, news: HudNews, now: number): RecentNews {
+  const number = before.count + 1;
+  const recent = { ...before, count: number };
   switch (news.kind) {
     case HudNewsKind.hit:
-      return { ...recent, count: number, hit: { ...news, number } };
+      return { ...recent, hit: { ...news, number, until: now + SEEN_MS.hit } };
     case HudNewsKind.hurt:
-      return { ...recent, count: number, hurt: { ...news, number } };
+      return { ...recent, hurt: { ...news, number, until: now + SEEN_MS.hurt } };
     case HudNewsKind.points:
-      return { ...recent, count: number, points: { ...news, number } };
+      return { ...recent, points: { ...news, number, until: now + SEEN_MS.points } };
     case HudNewsKind.strike:
-      return { ...recent, count: number, strike: { ...news, number } };
+      return { ...recent, strike: { ...news, number, until: now + SEEN_MS.strike } };
+    case HudNewsKind.praise:
+      return { ...recent, praise: { ...news, number, until: now + SEEN_MS.praise } };
     case HudNewsKind.kill: {
-      const next = { ...withEntry(recent, news), fate: news.victim.isSelf ? news : recent.fate };
-      return news.killer.isSelf && !news.victim.isSelf ? withDeed(next, news) : next;
+      const next = { ...withEntry(recent, news, now), fate: news.victim.isSelf ? news : recent.fate };
+      return news.killer.isSelf && !news.victim.isSelf ? withDeed(next, news, now) : next;
     }
-    case HudNewsKind.wreck:
-      return news.killer.isSelf ? withDeed(withEntry(recent, news), news) : withEntry(recent, news);
+    case HudNewsKind.wreck: {
+      const next = withEntry(recent, news, now);
+      return news.killer.isSelf ? withDeed(next, news, now) : next;
+    }
     case HudNewsKind.title:
-      return news.party.isSelf ? withDeed(withEntry(recent, news), news) : withEntry(recent, news);
-    case HudNewsKind.medal:
-      return withDeed(recent, news);
     case HudNewsKind.door:
     case HudNewsKind.boon:
     case HudNewsKind.engine:
     case HudNewsKind.zone:
-      return withEntry(recent, news);
+      return withEntry(recent, news, now);
     case HudNewsKind.left:
-      return NOTHING;
+      return NO_NEWS;
   }
 }
 
-function withEntry(recent: RecentNews, entry: FeedEntry): RecentNews {
-  const number = recent.count + 1;
-  return { ...recent, count: number, feed: [...recent.feed, { ...entry, number }].slice(-SHOWN_ENTRIES) };
+function withEntry(recent: RecentNews, entry: FeedEntry, now: number): RecentNews {
+  const fresh = { ...entry, number: recent.count, until: now + SEEN_MS.entry };
+  return { ...recent, feed: [...recent.feed, fresh].slice(-SHOWN_ENTRIES) };
 }
 
-function withDeed(recent: RecentNews, deed: Deed): RecentNews {
-  const number = recent.count + 1;
-  return { ...recent, count: number, deeds: [...recent.deeds, { ...deed, number }].slice(-SHOWN_DEEDS) };
+function withDeed(recent: RecentNews, deed: Deed, now: number): RecentNews {
+  return { ...recent, deed: { ...deed, number: recent.count, until: now + SEEN_MS.deed } };
 }

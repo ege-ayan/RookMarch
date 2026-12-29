@@ -13,15 +13,23 @@ const Key = {
   // Not Control, as Control and W together close the tab.
   crouch: "KeyC",
   reload: "KeyR",
-  use: "KeyE",
-  grenade: "KeyG",
-  build: "KeyF",
+  use: "KeyF",
+  utility: "KeyG",
   melee: "KeyV",
+  leanLeft: "KeyQ",
+  leanRight: "KeyE",
   firstSlot: "Digit1",
   secondSlot: "Digit2",
+  bladeSlot: "Digit3",
   scores: "Tab",
   map: "KeyM",
 } as const;
+
+const SLOT_KEYS = [
+  [Key.firstSlot, Slot.first],
+  [Key.secondSlot, Slot.second],
+  [Key.bladeSlot, Slot.blade],
+] as const;
 
 /** Named like keys, so that both are held in one set. */
 const Button = { fire: "Mouse0", aim: "Mouse2" } as const;
@@ -235,9 +243,9 @@ export class Controls {
       aim: this.#held.has(Button.aim),
       reload: this.#isAsked(Key.reload),
       use: this.#isAsked(Key.use),
-      grenade: this.#isAsked(Key.grenade),
-      build: this.#isAsked(Key.build),
+      utility: this.#isAsked(Key.utility),
       melee: this.#isAsked(Key.melee),
+      lean: this.#axis(Key.leanRight, Key.leanLeft),
       slot: this.#slot(),
     };
   }
@@ -251,10 +259,7 @@ export class Controls {
     if (this.isChoosing) {
       return Slot.none;
     }
-    if (this.#isAsked(Key.firstSlot)) {
-      return Slot.first;
-    }
-    return this.#isAsked(Key.secondSlot) ? Slot.second : Slot.none;
+    return SLOT_KEYS.find(([key]) => this.#isAsked(key))?.[1] ?? Slot.none;
   }
 
   #turn({ movementX, movementY }: MouseEvent): void {

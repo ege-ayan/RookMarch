@@ -182,7 +182,7 @@ export function impactOf({ weapon, place, breach }: Ending): Impact {
 
 /** Whether the server tells everyone how a shot of this weapon ends. */
 function isTold(weapon: Weapon): boolean {
-  return ARSENAL[weapon].blast !== null || weapon === Weapon.smokeGrenade;
+  return ARSENAL[weapon].blast !== null || weapon === Weapon.smokeGrenade || weapon === Weapon.signalSmoke;
 }
 
 function hasPassed({ position, velocity }: Bullet, place: Position): boolean {

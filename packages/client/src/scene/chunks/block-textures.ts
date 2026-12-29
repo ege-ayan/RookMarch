@@ -46,6 +46,7 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.wheat]: { color: [192, 160, 78], contrast: 20, pattern: ears },
   [Material.copper]: { color: [104, 146, 124], contrast: 14, pattern: tiles },
   [Material.ash]: { color: [132, 126, 114], contrast: 20, pattern: speckle },
+  [Material.canvas]: { color: [186, 178, 146], contrast: 8, pattern: folds },
 };
 
 /** What a block looks like from far away, in shares of 255. */
@@ -150,6 +151,11 @@ function ripples(x: number, y: number): number {
 
 function stripes(x: number, y: number): number {
   return x % 8 < 4 ? 1 : speckle(x, y) * 0.4 - 0.6;
+}
+
+/** Coarse cloth in broad lengths, sewn together. */
+function folds(x: number, y: number): number {
+  return x % 8 === 0 ? -1.6 : speckle(x, y) * 0.7;
 }
 
 function tiles(x: number, y: number): number {

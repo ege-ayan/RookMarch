@@ -89,7 +89,8 @@ function TeamTable({ team, points, rows, playerId }: TeamTableProps): JSX.Elemen
         {rows.map(({ player, score }) => (
           <tr key={player.id} class={rowClass(player, playerId)}>
             <td>
-              {player.name} {score.title !== null && <TitleSign title={score.title} />}
+              {player.name} {!player.isBot && <small class="human">Player</small>}{" "}
+              {score.title !== null && <TitleSign title={score.title} />}
             </td>
             <td>{score.points}</td>
             <td>{score.kills}</td>
@@ -112,9 +113,9 @@ function TitleSign({ title }: { title: Title }): JSX.Element {
 
 function rowClass({ id, isBot }: RosterEntry, playerId: number): string | undefined {
   if (id === playerId) {
-    return "self";
+    return "person self";
   }
-  return isBot ? "bot" : undefined;
+  return isBot ? "bot" : "person";
 }
 
 type ResultProps = { standings: Standings; team: Team; secondsLeft: number };

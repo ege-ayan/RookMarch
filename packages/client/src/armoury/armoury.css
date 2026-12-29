@@ -32,6 +32,67 @@
   background: var(--paper);
 }
 
+.own-loadouts {
+  grid-column: 1 / -1;
+  display: grid;
+  min-height: 0;
+}
+
+.armoury .armies {
+  margin: 0;
+}
+
+.view {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.view .xray {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+
+.xray-legend {
+  position: absolute;
+  inset: auto 4px 4px;
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0.9rem;
+  background: rgb(28 31 22 / 0.86);
+}
+
+.xray-legend ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.2rem 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.xray-legend .plates {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.xray-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.4rem;
+  background: var(--color);
+}
+
+.xray-legend strong {
+  color: var(--color);
+  font-weight: 400;
+}
+
+.xray-legend :is(p, small) {
+  color: var(--faded);
+}
+
 /* Dark steel does not show in front of a dark map. */
 .armoury .showcase {
   background: #a5a27e;

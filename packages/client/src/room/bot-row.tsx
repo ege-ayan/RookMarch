@@ -1,26 +1,27 @@
-import { KITS } from "@rookmarch/shared/combat/kits";
+import { TRADES } from "@rookmarch/shared/combat/loadouts";
 import { type BotPlan, DIFFICULTIES } from "@rookmarch/shared/room-plan";
 import type { JSX } from "preact";
 
-import { KIT_NAMES } from "../hud/weapon-names.ts";
+import { TRADE_NAMES } from "../hud/weapon-names.ts";
 import { DIFFICULTY_CLASSES, DIFFICULTY_NAMES } from "./plan-names.ts";
 
-const ANY_CLASS = "Any class";
+const ANY_TRADE = "Any loadout";
 
 type BotRowProps = {
   bot: BotPlan;
   /** Null for whoever may not change it. */
   change: { apply: (change: Partial<BotPlan>) => void; remove: () => void } | null;
+  hasLoadouts: boolean;
 };
 
 /** A bot in the list of a team, and for the host what to make of it. */
-export function BotRow({ bot, change }: BotRowProps): JSX.Element {
-  const { kit, difficulty } = bot;
+export function BotRow({ bot, change, hasLoadouts }: BotRowProps): JSX.Element {
+  const { trade, difficulty } = bot;
   if (change === null) {
     return (
       <li class="bot">
         <span class="name">Bot</span>
-        <small>{kit === null ? ANY_CLASS : KIT_NAMES[kit]}</small>
+        {hasLoadouts && <small>{trade === null ? ANY_TRADE : TRADE_NAMES[trade]}</small>}
         <small class={DIFFICULTY_CLASSES[difficulty]}>{DIFFICULTY_NAMES[difficulty]}</small>
       </li>
     );
@@ -28,19 +29,21 @@ export function BotRow({ bot, change }: BotRowProps): JSX.Element {
   return (
     <li class="bot">
       <span class="name">Bot</span>
-      <select
-        aria-label="Class of the bot"
-        value={kit === null ? "" : KIT_NAMES[kit]}
-        onChange={(event) => {
-          const wanted = event.currentTarget.value;
-          change.apply({ kit: KITS.find((one) => KIT_NAMES[one] === wanted) ?? null });
-        }}
-      >
-        <option value="">{ANY_CLASS}</option>
-        {KITS.map((one) => (
-          <option key={one}>{KIT_NAMES[one]}</option>
-        ))}
-      </select>
+      {hasLoadouts && (
+        <select
+          aria-label="Loadout of the bot"
+          value={trade === null ? "" : TRADE_NAMES[trade]}
+          onChange={(event) => {
+            const wanted = event.currentTarget.value;
+            change.apply({ trade: TRADES.find((one) => TRADE_NAMES[one] === wanted) ?? null });
+          }}
+        >
+          <option value="">{ANY_TRADE}</option>
+          {TRADES.map((one) => (
+            <option key={one}>{TRADE_NAMES[one]}</option>
+          ))}
+        </select>
+      )}
       <select
         aria-label="Difficulty of the bot"
         class={DIFFICULTY_CLASSES[difficulty]}

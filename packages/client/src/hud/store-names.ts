@@ -121,7 +121,5 @@ export function describedOffer(
       return CALL_NAMES[offer.call];
     case OfferKind.repair:
       return { name: "Repair", effect: "Every wall stands again" };
-    case OfferKind.sandbags:
-      return { name: "Sandbags", effect: "Two more walls to put up" };
   }
 }

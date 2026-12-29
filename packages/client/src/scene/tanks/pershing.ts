@@ -2,7 +2,7 @@ import { frontStar, PAPER_WHITE, sideStar } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { OLIVE, STEEL } from "./paints.ts";
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 import { antenna, CANVAS, GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
 
 /** The boxes for tools on its fenders, from the front to the back of each. */
@@ -12,7 +12,7 @@ const LOCKERS = [
   [8.6, 21],
 ] as const;
 
-const PERSHING_GEAR: Gear = {
+const PERSHING_GEAR: TrackGear = {
   x: [10.8, 15.8],
   z: [-29.6, 30],
   top: 9.6,

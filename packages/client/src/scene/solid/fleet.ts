@@ -3,7 +3,7 @@ import { Color, Group, InstancedMesh, type Material, type Matrix4 } from "three"
 
 import { modelGeometry, type Solid } from "./box-model.ts";
 
-/** The boxes of each part. */
+/** The boxes of each part. One without any is never drawn. */
 export type Model<Part extends string> = Readonly<Record<Part, readonly Solid[]>>;
 
 /** Every kind of a vehicle, which looks different for each side that builds it. */
@@ -25,7 +25,7 @@ export class Fleet<Part extends string> {
   constructor(models: VehicleModels<number, Model<Part>>, parts: readonly FleetPart<Part>[], material: Material) {
     for (const [kind, makes] of Object.entries(models)) {
       for (const make of TEAMS) {
-        for (const { part, capacity } of parts) {
+        for (const { part, capacity } of parts.filter((one) => makes[make][one.part].length > 0)) {
           const mesh = new InstancedMesh(modelGeometry(makes[make][part]), material, capacity);
           // Its bounds would have to be worked out anew every frame.
           mesh.frustumCulled = false;

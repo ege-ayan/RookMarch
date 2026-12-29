@@ -12,7 +12,7 @@ import { GUN_TRAITS, GunKind, gunnerHeight } from "@rookmarch/shared/vehicles/fi
 import { PlaneKind, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { TANK_KINDS, TankKind, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
-import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
+import { TANK_MACHINE_GUNS, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { gunMuzzle } from "@rookmarch/shared/vehicles/turret";
 import { isBomb, isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -30,9 +30,11 @@ import type { Light } from "../scene/night/night-light.ts";
 import { PLANE_MODELS } from "../scene/planes/plane-models.ts";
 import { PLANE_VOXEL_METRES } from "../scene/planes/plane-parts.ts";
 import type { WorldView } from "../scene/world-view.ts";
+import { Blazes } from "./blazes.ts";
 import { breachBursts, COLLAPSE_BLOCKS, middleOf } from "./breach-looks.ts";
 import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
 import {
+  brokenPuff,
   burningPuffs,
   caseBurst,
   dustBurst,
@@ -97,6 +99,7 @@ const TANK_PITCH: Readonly<Record<TankKind, number>> = {
   [TankKind.medium]: 1,
   [TankKind.heavy]: 0.78,
   [TankKind.flak]: 1.08,
+  [TankKind.car]: 1.5,
 };
 const PLANE_PITCH: Readonly<Record<PlaneKind, number>> = {
   [PlaneKind.fighter]: 1,
@@ -129,6 +132,7 @@ export class Spectacle {
   /** The guns of an aircraft take turns. */
   #nextMuzzle = 0;
   #smoke: SmokeCloud[] = [];
+  readonly #blazes = new Blazes();
   #flashes: (Light & { age: number; seconds: number })[] = [];
   /** What the eyes of the player feel of it. */
   readonly tremor = new Tremor();
@@ -248,10 +252,13 @@ export class Spectacle {
       this.#strike(impact, hearing);
     }
     this.tremor.advance(seconds);
+    for (const burst of this.#blazes.advance(seconds)) {
+      this.#view.burst(burst);
+    }
     this.#untilPuff -= seconds * PUFFS_PER_SECOND;
     if (this.#untilPuff <= 0) {
       this.#untilPuff = 1;
-      this.#puff(scenery.tanks);
+      this.#puff(scenery);
     }
     this.#untilTrailPuff -= seconds * TRAIL_PUFFS_PER_SECOND;
     if (this.#untilTrailPuff <= 0) {
@@ -275,9 +282,10 @@ export class Spectacle {
 
   /** What lights up the night for a moment, the newest last. */
   get flashes(): Light[] {
-    return this.#flashes.map(({ place, metres, color, age, seconds }) => {
+    const flashes = this.#flashes.map(({ place, metres, color, age, seconds }) => {
       return { place, metres, color: color.clone().multiplyScalar(1 - (age / seconds) ** 2) };
     });
+    return [...this.#blazes.lights, ...flashes];
   }
 
   #flash(place: Position, look: Omit<Light, "place"> & { seconds: number }): void {
@@ -306,8 +314,9 @@ export class Spectacle {
 
   #strike(impact: Impact, { sounds, ears }: Hearing): void {
     const { blast, fuseMetres } = ARSENAL[impact.weapon];
-    if (impact.weapon === Weapon.smokeGrenade) {
-      const cloud = { middle: cloudOver(impact.place), age: 0, seconds: SMOKE.ticks / TICKS_PER_SECOND };
+    if (impact.weapon === Weapon.smokeGrenade || impact.weapon === Weapon.signalSmoke) {
+      const isSignal = impact.weapon === Weapon.signalSmoke;
+      const cloud = { middle: cloudOver(impact.place), age: 0, seconds: SMOKE.ticks / TICKS_PER_SECOND, isSignal };
       this.#smoke = [...this.#smoke, cloud];
       sounds?.smoke(impact.place);
       return;
@@ -346,6 +355,9 @@ export class Spectacle {
       sounds?.cry(Cry.gurgle, place);
       return;
     }
+    if (weapon === Weapon.molotov) {
+      this.#blazes.add(place);
+    }
     this.#flash(place, { ...FLASH.explosion, metres: SPLASH_METRES, color: wonder?.light ?? FLASH.muzzle.color });
     sounds?.night(NightSound.shatter, place);
   }
@@ -379,7 +391,12 @@ export class Spectacle {
     }
   }
 
-  #puff(tanks: readonly TankPose[]): void {
+  #puff({ tanks, guns }: Scenery): void {
+    for (const {
+      place: [x, y, z],
+    } of guns.filter(({ health }) => health === 0)) {
+      this.#view.burst(brokenPuff([x, y + 1, z]));
+    }
     for (const { weapon, place } of this.#bullets.tracers()) {
       if (SMOKY.has(weapon)) {
         this.#view.burst(trailPuff(place));
@@ -469,15 +486,16 @@ export class Spectacle {
     if (isThrown(weapon)) {
       return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));
     }
-    return IN_HANDS.has(weapon) || weapon === Weapon.machineGun ? muzzleOf(marksman, bullet) : position;
+    return IN_HANDS.has(weapon) || HATCH_GUNS.has(weapon) ? muzzleOf(marksman, bullet) : position;
   }
 }
 
 /** `sounds` is null until the browser allows any. */
 export type Hearing = { sounds: Sounds | null; ears: Position };
 
+const HATCH_GUNS: ReadonlySet<Weapon> = new Set(TANK_MACHINE_GUNS);
 const TANK_GUNS: ReadonlySet<Weapon> = new Set(
-  TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make }).gun)),
+  TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make }).gun)).filter((gun) => gun !== null),
 );
 
 function isTankGun(weapon: Weapon): boolean {

@@ -1,7 +1,7 @@
 import { HOURS } from "@rookmarch/shared/maps/hour";
 import { BATTLE_MAP_IDS, mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { firstWaveOf, NIGHT_HOURS } from "@rookmarch/shared/night/waves";
-import type { RoomSettings } from "@rookmarch/shared/room-plan";
+import { MATCH_MINUTES, type RoomSettings, WINNING_POINTS } from "@rookmarch/shared/room-plan";
 import { MODES, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
@@ -96,6 +96,7 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           </select>
         </label>
       )}
+      {!isNight && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
       <Check
         isOn={hasFriendlyFire}
         isDisabled={isDisabled}
@@ -115,5 +116,45 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
         Strangers may join
       </Check>
     </form>
+  );
+}
+
+/** Whichever comes first ends a match. */
+function LengthFields({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
+  return (
+    <>
+      <label>
+        Length
+        <select
+          value={String(settings.matchMinutes)}
+          disabled={isDisabled}
+          onChange={(event) => {
+            onChange({ matchMinutes: Number(event.currentTarget.value) });
+          }}
+        >
+          {MATCH_MINUTES.map((minutes) => (
+            <option key={minutes} value={String(minutes)}>
+              {minutes} minutes
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Points to win
+        <select
+          value={String(settings.pointsToWin)}
+          disabled={isDisabled}
+          onChange={(event) => {
+            onChange({ pointsToWin: Number(event.currentTarget.value) });
+          }}
+        >
+          {WINNING_POINTS.map((points) => (
+            <option key={points} value={String(points)}>
+              {points}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
   );
 }

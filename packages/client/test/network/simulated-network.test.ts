@@ -1,10 +1,10 @@
 import { Arena } from "@rookmarch/server/match/arena";
 import { Room } from "@rookmarch/server/match/room";
-import { Kit } from "@rookmarch/shared/combat/kits";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { type LoadoutSet, PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
@@ -18,7 +18,10 @@ import {
 } from "@rookmarch/shared/protocol/client-message";
 import { hullsAsSent } from "@rookmarch/shared/protocol/poses";
 import { decodeServerMessage, type ServerMessage, ServerMessageType } from "@rookmarch/shared/protocol/server-message";
+import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
+import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
@@ -34,7 +37,7 @@ import { Ruins } from "#/play/ruins.ts";
 const TICK_MS = 1000 / 60;
 const FRAME_MS = 1000 / 144;
 
-const stage = buildStage(CROSSROADS);
+const stage = buildStage(VILLAGE);
 const arena = new Arena(stage);
 
 function village(): VoxelWorld {
@@ -46,10 +49,11 @@ function openRoom(): Room {
     hasHost: false,
     settings: {
       mode: Mode.battle,
-      map: CROSSROADS.id,
+      map: VILLAGE.id,
       hour: Hour.day,
       nightHour: 1,
       hasFriendlyFire: false,
+      ...USUAL_LENGTH,
       isOpen: true,
     },
     bots: [],
@@ -123,7 +127,7 @@ class RemotePlayer {
   constructor(conditions: NetworkConditions, seed: number, arrival: Arrival = null) {
     this.#up = new Wire(conditions, seed);
     this.#down = new Wire(conditions, seed + 1);
-    this.#up.send(encodeHello("Ege", Kit.rifleman), 0);
+    this.#up.send(encodeHello("Ege", PRESETS[Trade.rifleman]), 0);
     this.#up.send(encodeArrival(arrival), 0);
     this.#up.send(encodeRespawn(), 0);
   }
@@ -153,6 +157,9 @@ class RemotePlayer {
           this.local.hulls = hullsAsSent(message.vehicles.tanks);
           this.local.reconcile(message.lastCommand, message.self);
         }
+        if (message.health === 0) {
+          this.#up.send(encodeRespawn(), now);
+        }
         this.others.heard(message.tick, { ...message.vehicles, poses: message.others, crates: message.crates }, now);
       } else {
         this.#change(message);
@@ -179,38 +186,45 @@ class RemotePlayer {
 }
 
 const REARMING_TICKS = 400;
+const ASKING_TICKS = 60;
 
 /** Someone of whom only the noise matters: fires rockets all over the village, or puts up sandbags in it. */
 class Rocketeer {
   readonly #connection = { send: () => undefined, close: () => undefined };
   readonly #seed: number;
-  readonly #kit: Kit;
+  readonly #isBuilder: boolean;
   #sequence = 0;
 
   constructor(room: Room, seed: number) {
     this.#seed = seed;
-    this.#kit = seed % 7 === 0 ? Kit.support : Kit.antiTank;
-    room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`, this.#kit));
+    this.#isBuilder = seed % 7 === 0;
+    room.receive(this.#connection, encodeHello(`Rocketeer ${seed}`, this.#loadouts));
+  }
+
+  get #loadouts(): LoadoutSet {
+    const { [Team.allies]: allied, [Team.axis]: german, ...others } = PRESETS[Trade.tankHunter];
+    const utility = this.#isBuilder ? Weapon.sandbags : Weapon.grenade;
+    return { ...others, [Team.allies]: { ...allied, utility }, [Team.axis]: { ...german, utility } };
   }
 
   play(room: Room, tick: number): void {
     this.#sequence += 1;
+    if (tick % ASKING_TICKS === 0) {
+      room.receive(this.#connection, encodeRespawn());
+    }
     if (tick % REARMING_TICKS === 0) {
-      // Whoever changes their kit at their base gets new rockets.
-      room.receive(this.#connection, encodeLoadout(Kit.rifleman));
-      room.receive(this.#connection, encodeLoadout(this.#kit));
+      // Whoever changes what they carry at their base gets new rockets.
+      room.receive(this.#connection, encodeLoadout(PRESETS[Trade.rifleman]));
+      room.receive(this.#connection, encodeLoadout(this.#loadouts));
     }
     const eastOrWest = this.#seed % 2 === 0 ? -Math.PI / 2 : Math.PI / 2;
     const yaw = eastOrWest + Math.sin(tick * 0.013 + this.#seed) * 0.7;
     const pitch = Math.sin(tick * 0.031 + this.#seed * 2) * 0.12;
     // Nobody may build where soldiers start.
-    const forward = this.#kit === Kit.support ? 1 : 0;
-    const input = { ...still, forward, yaw, pitch, slot: Slot.second, fire: tick % 2 === 0, grenade: tick % 40 < 2 };
-    const build = tick % 90 < 2;
-    room.receive(
-      this.#connection,
-      encodeCommands({ seenTick: tick, commands: [{ sequence: this.#sequence, input: { ...input, build } }] }),
-    );
+    const forward = this.#isBuilder ? 1 : 0;
+    const utility = tick % (this.#isBuilder ? 90 : 40) < 2;
+    const input = { ...still, forward, yaw, pitch, slot: Slot.first, fire: tick % 2 === 0, utility };
+    room.receive(this.#connection, encodeCommands({ seenTick: tick, commands: [{ sequence: this.#sequence, input }] }));
   }
 }
 
@@ -229,9 +243,9 @@ function restless(now: number): PlayerInput {
     aim: seconds % 13 > 10,
     reload: seconds % 17 < 0.1,
     use: false,
-    grenade: seconds % 9 < 0.4,
+    utility: seconds % 9 < 0.4,
     melee: seconds % 8 < 0.1,
-    build: seconds % 6 < 0.1,
+    lean: Math.round(Math.sin(seconds * 0.6)),
     slot: seconds % 23 < 0.1 ? Slot.second : Slot.first,
   };
 }

@@ -1,4 +1,4 @@
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 
 /** A place on the outside of a track: how high and how far back it is, in voxels, and how the track leans there. */
 export type OnTrack = { y: number; z: number; lean: number };
@@ -13,7 +13,7 @@ export class TrackPath {
   readonly #spacing: number;
   readonly #legs: readonly { startsAt: number; length: number; start: readonly [number, number]; lean: number }[];
 
-  constructor({ z: [front, back], top, cut }: Pick<Gear, "z" | "top" | "cut">) {
+  constructor({ z: [front, back], top, cut }: Pick<TrackGear, "z" | "top" | "cut">) {
     const corners = [
       [0, front + cut],
       [0, back - cut],

@@ -63,25 +63,25 @@
   border: 4px solid var(--line);
 }
 
-.kit-picker {
+.slot-picker {
   grid-column: 1 / -1;
   display: grid;
   gap: 0.35rem;
   margin-top: 0.35rem;
 }
 
-.kit-picker ul {
+.slot-picker ul {
   /* Over the button that covers the rest of the choice. */
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.kit-picker button {
+.slot-picker button {
   display: grid;
   gap: 0.2rem;
   place-items: center;
@@ -93,7 +93,7 @@
   line-height: 1;
 }
 
-.kit-picker button[aria-pressed="true"] {
+.slot-picker button[aria-pressed="true"] {
   color: var(--ink);
   background: var(--signal);
 }
@@ -227,19 +227,13 @@
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
-  /* As high as with the button, so that nothing moves when that goes. */
-  min-height: 3.2rem;
-}
-
-.departure .check {
-  display: grid;
 }
 
 .departure .primary {
   font-size: 1.4rem;
 }
 
-:is(.kit-picker, .departure) [data-pointed] {
+:is(.slot-picker, .departure) [data-pointed] {
   border-color: var(--paper);
 }
 
@@ -249,13 +243,17 @@
   color: var(--faded);
 }
 
-.legend :is(.friend, .enemy)::before {
+.legend :is(.friend, .person, .enemy)::before {
   content: "";
   display: inline-block;
   width: 0.7rem;
   height: 0.7rem;
   margin-right: 0.4rem;
   background: #86cdf5;
+}
+
+.legend .person::before {
+  background: var(--person);
 }
 
 .legend .enemy::before {

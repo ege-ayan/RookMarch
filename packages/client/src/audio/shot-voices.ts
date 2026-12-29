@@ -31,7 +31,7 @@ const BLADE: ShotVoice = {
   hiss: { from: 2600, to: 700, seconds: 0.13, volume: 0.3 },
   tone: { from: 260, to: 120, seconds: 0.06, volume: 0.05 },
 };
-/** A stock swung with both hands, and what it lands on. */
+/** Something heavy swung with both hands, and what it lands on. */
 const BLOW: ShotVoice = {
   hiss: { from: 1500, to: 260, seconds: 0.18, volume: 0.42 },
   tone: { from: 165, to: 62, seconds: 0.12, volume: 0.4 },
@@ -121,7 +121,6 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.panzerschreck]: LAUNCHER,
   [Weapon.spade]: BLADE,
   [Weapon.knife]: BLADE,
-  [Weapon.butt]: BLOW,
   [Weapon.grenade]: THROW,
   [Weapon.smokeGrenade]: THROW,
   [Weapon.ammoBox]: THROW,
@@ -187,6 +186,75 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
     tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },
   },
+  [Weapon.owen]: {
+    hiss: { from: 2700, to: 480, seconds: 0.12, volume: 0.52 },
+    tone: { from: 182, to: 76, seconds: 0.08, volume: 0.58 },
+  },
+  /** A spring, and something heavy that leaves. */
+  [Weapon.piat]: {
+    hiss: { from: 900, to: 260, seconds: 0.24, volume: 0.5 },
+    tone: { from: 180, to: 70, seconds: 0.22, volume: 0.8 },
+  },
+  /** Somebody has closed a book. */
+  [Weapon.welrod]: {
+    hiss: { from: 1100, to: 500, seconds: 0.07, volume: 0.14 },
+    tone: { from: 170, to: 110, seconds: 0.05, volume: 0.1 },
+  },
+  [Weapon.mg34]: {
+    hiss: { from: 4700, to: 520, seconds: 0.11, volume: 0.62 },
+    tone: { from: 150, to: 54, seconds: 0.08, volume: 0.7 },
+  },
+  [Weapon.beretta38]: {
+    hiss: { from: 3500, to: 460, seconds: 0.11, volume: 0.52 },
+    tone: { from: 195, to: 80, seconds: 0.07, volume: 0.55 },
+  },
+  [Weapon.p38]: PISTOL,
+  [Weapon.volkssturmgewehr]: {
+    hiss: { from: 4200, to: 340, seconds: 0.2, volume: 0.75 },
+    tone: { from: 156, to: 50, seconds: 0.11, volume: 0.7 },
+  },
+  [Weapon.avs36]: {
+    hiss: { from: 5400, to: 320, seconds: 0.2, volume: 0.8 },
+    tone: { from: 146, to: 42, seconds: 0.12, volume: 0.8 },
+  },
+  [Weapon.fedorov]: {
+    hiss: { from: 4300, to: 360, seconds: 0.16, volume: 0.68 },
+    tone: { from: 164, to: 54, seconds: 0.1, volume: 0.7 },
+  },
+  [Weapon.pps43]: {
+    hiss: { from: 3700, to: 600, seconds: 0.1, volume: 0.48 },
+    tone: { from: 215, to: 90, seconds: 0.07, volume: 0.5 },
+  },
+  [Weapon.maximTokarev]: {
+    hiss: { from: 3700, to: 240, seconds: 0.19, volume: 0.74 },
+    tone: { from: 108, to: 38, seconds: 0.14, volume: 0.88 },
+  },
+  [Weapon.nagant]: {
+    hiss: { from: 3300, to: 340, seconds: 0.2, volume: 0.65 },
+    tone: { from: 178, to: 60, seconds: 0.12, volume: 0.65 },
+  },
+  /** Most of its powder burns outside. */
+  [Weapon.obrez]: {
+    hiss: { from: 5000, to: 120, seconds: 0.6, volume: 1.4 },
+    tone: { from: 126, to: 28, seconds: 0.32, volume: 1.4 },
+  },
+  [Weapon.quadMaxim]: {
+    hiss: { from: 4000, to: 420, seconds: 0.09, volume: 0.6 },
+    tone: { from: 138, to: 52, seconds: 0.07, volume: 0.66 },
+  },
+  [Weapon.medicineBox]: THROW,
+  [Weapon.repairKit]: {
+    hiss: { from: 4800, to: 2200, seconds: 0.07, volume: 0.3 },
+    tone: { from: 620, to: 540, seconds: 0.12, volume: 0.28 },
+  },
+  [Weapon.sandbags]: {
+    hiss: { from: 1300, to: 240, seconds: 0.22, volume: 0.45 },
+    tone: { from: 110, to: 60, seconds: 0.14, volume: 0.45 },
+  },
+  [Weapon.signalSmoke]: THROW,
+  [Weapon.bouncingMine]: THROW,
+  [Weapon.airStrike]: RELEASE,
+  [Weapon.mineBurst]: RELEASE,
   [Weapon.sten]: {
     hiss: { from: 3100, to: 560, seconds: 0.1, volume: 0.5 },
     tone: { from: 190, to: 82, seconds: 0.07, volume: 0.55 },
@@ -326,6 +394,8 @@ const WORKED = new Map<Weapon, readonly number[]>([
   [Weapon.kar98kScoped, BOLT],
   [Weapon.mosinScoped, BOLT],
   [Weapon.trenchGun, PUMP],
+  [Weapon.obrez, BOLT],
+  [Weapon.welrod, BOLT],
 ]);
 
 /** The clicks of loading the next round by hand. */

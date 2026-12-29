@@ -10,7 +10,7 @@ import "./hud/deployment-screen.css";
 import "./hud/zones.css";
 import "./play/loading.css";
 import "./menu/menu.css";
-import "./play/class-stage.css";
+import "./loadouts/loadout-stage.css";
 import "./room/room.css";
 import "./armoury/armoury.css";
 

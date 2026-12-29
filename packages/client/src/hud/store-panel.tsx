@@ -11,7 +11,7 @@ export function StorePanel({ store: { name, offers, deal } }: { store: HudStore 
     return (
       <p class="hint">
         <span>
-          <kbd>E</kbd> {name}
+          <kbd>F</kbd> {name}
         </span>
       </p>
     );
@@ -25,7 +25,7 @@ export function StorePanel({ store: { name, offers, deal } }: { store: HudStore 
         ))}
       </ol>
       <p>
-        <kbd>E</kbd> Close
+        <kbd>F</kbd> Close
       </p>
     </section>
   );
@@ -36,7 +36,7 @@ function DealHint({ name, deal }: { name: string; deal: HudOffer }): JSX.Element
   return (
     <p class="hint deal">
       <span>
-        <kbd>E</kbd> {name}: {deal.name} <strong class={classOf(deal)}>{deal.price}</strong>
+        <kbd>F</kbd> {name}: {deal.name} <strong class={classOf(deal)}>{deal.price}</strong>
         {deal.effect !== null && <small>{deal.effect}</small>}
       </span>
     </p>

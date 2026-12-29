@@ -8,10 +8,10 @@ import type { Viewpoint } from "../scene/world-view.ts";
 export type Look = { yaw: number; pitch: number };
 
 /**
- * How a vehicle is looked at from behind, in metres: from how far, over which height, and how much
- * must be free around the eyes.
+ * How a vehicle is looked at from behind, in metres: from how far, over which height, how much must be
+ * free around the eyes, and how far they may sink when they look up. Any lower, and they are in the vehicle.
  */
-export type Following = { above: number; behind: number; room: number };
+export type Following = { above: number; behind: number; room: number; sinks: number };
 
 /** From the eyes to whatever is behind them, in metres. */
 const CLEARANCE = 0.3;
@@ -34,26 +34,34 @@ export function followingViewpoint(
 ): Viewpoint {
   const back = directionOf(look.yaw, look.pitch);
   const above: Position = [x, y + following.above, z];
-  return { eyes: along(above, back, -freeWay(world, above, { back, yaw: look.yaw }, following)), ...look };
+  const farthest = along(above, back, -following.behind);
+  const eyes: Position = [farthest[0], Math.max(farthest[1], above[1] - following.sinks), farthest[2]];
+  return { eyes: between(above, eyes, freeShare(world, [above, eyes], look.yaw, following.room)), ...look };
 }
 
-/** How far the eyes can move back from `above` until something would be in their way or fill their view. */
-function freeWay(
+/** The share of the way to where the eyes belong until something would be in their way or fill their view. */
+function freeShare(
   world: VoxelWorld,
-  above: Position,
-  { back, yaw }: { back: Position; yaw: number },
-  { behind, room }: Following,
+  [from, to]: readonly [from: Position, to: Position],
+  yaw: number,
+  room: number,
 ): number {
-  const length = behind + CLEARANCE;
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const beyond = 1 + CLEARANCE / length;
   const shares = CORNERS.map(([side, up]) => {
-    const start: Position = [
-      above[0] + Math.cos(yaw) * side * room,
-      above[1] + up * room,
-      above[2] - Math.sin(yaw) * side * room,
-    ];
-    return firstObstacle(world, start, along(start, back, -length))?.share ?? 1;
+    const aside: Position = [Math.cos(yaw) * side * room, up * room, -Math.sin(yaw) * side * room];
+    const start = sum(from, aside);
+    return firstObstacle(world, start, between(start, sum(to, aside), beyond))?.share ?? 1;
   });
-  return Math.max(0, Math.min(...shares) * length - CLEARANCE);
+  return Math.max(0, Math.min(...shares) * beyond - CLEARANCE / length);
+}
+
+function sum([x, y, z]: Position, other: Position): Position {
+  return [x + other[0], y + other[1], z + other[2]];
+}
+
+function between([x, y, z]: Position, to: Position, share: number): Position {
+  return [x + (to[0] - x) * share, y + (to[1] - y) * share, z + (to[2] - z) * share];
 }
 
 export function along([x, y, z]: Position, direction: Position, metres: number): Position {

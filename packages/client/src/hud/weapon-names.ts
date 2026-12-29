@@ -1,5 +1,5 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { type Gear, Kit } from "@rookmarch/shared/combat/kits";
+import { type Loadout, Trade } from "@rookmarch/shared/combat/loadouts";
 
 export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.garand]: "M1 Garand",
@@ -20,7 +20,7 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.knife]: "Combat knife",
   [Weapon.grenade]: "Grenades",
   [Weapon.smokeGrenade]: "Smoke grenades",
-  [Weapon.ammoBox]: "Ammo boxes",
+  [Weapon.ammoBox]: "Ammo box",
   [Weapon.machineGun]: "Machine gun",
   [Weapon.flak]: "Flak",
   [Weapon.heavyCannon]: "Heavy gun",
@@ -52,7 +52,6 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.ram]: "Impact",
   [Weapon.horns]: "Horns",
   [Weapon.bile]: "Bile",
-  [Weapon.butt]: "Butt",
   [Weapon.ironGun]: "Old Iron's gun",
   [Weapon.ppsh]: "PPSh-41",
   [Weapon.svt40]: "SVT-40",
@@ -61,6 +60,27 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.mosinScoped]: "Scoped Mosin-Nagant",
   [Weapon.tozB]: "TOZ-B",
   [Weapon.tokarev]: "TT-33",
+  [Weapon.owen]: "Owen",
+  [Weapon.piat]: "PIAT",
+  [Weapon.welrod]: "Welrod",
+  [Weapon.mg34]: "MG 34",
+  [Weapon.beretta38]: "Beretta M38",
+  [Weapon.p38]: "Walther P38",
+  [Weapon.volkssturmgewehr]: "Volkssturmgewehr",
+  [Weapon.avs36]: "AVS-36",
+  [Weapon.fedorov]: "Fedorov Avtomat",
+  [Weapon.pps43]: "PPS-43",
+  [Weapon.maximTokarev]: "Maxim-Tokarev",
+  [Weapon.nagant]: "Nagant M1895",
+  [Weapon.obrez]: "Obrez",
+  [Weapon.medicineBox]: "Medicine box",
+  [Weapon.repairKit]: "Repair kit",
+  [Weapon.sandbags]: "Sandbags",
+  [Weapon.signalSmoke]: "Signal smoke",
+  [Weapon.bouncingMine]: "Bouncing mines",
+  [Weapon.airStrike]: "Air strike",
+  [Weapon.mineBurst]: "Bouncing mine",
+  [Weapon.quadMaxim]: "4 × Maxim",
   [Weapon.sten]: "Sten",
   [Weapon.greaseGun]: "M3 Grease Gun",
   [Weapon.m1Carbine]: "M1 Carbine",
@@ -104,22 +124,16 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.gob]: "Spittle",
 };
 
-export const KIT_NAMES: Readonly<Record<Kit, string>> = {
-  [Kit.rifleman]: "Rifleman",
-  [Kit.shockTrooper]: "Shock trooper",
-  [Kit.shotgunner]: "Shotgunner",
-  [Kit.support]: "Support",
-  [Kit.antiTank]: "Anti-tank",
-  [Kit.sniper]: "Sniper",
+export const TRADE_NAMES: Readonly<Record<Trade, string>> = {
+  [Trade.rifleman]: "Rifleman",
+  [Trade.assault]: "Assault",
+  [Trade.shotgunner]: "Shotgunner",
+  [Trade.gunner]: "Machine gunner",
+  [Trade.tankHunter]: "Tank hunter",
+  [Trade.marksman]: "Marksman",
 };
 
-/** Everything in a kit, for someone who has to choose one. */
-export function contentsOf({ first, second, thrown, sandbags }: Gear): string {
-  const things = [
-    WEAPON_NAMES[first],
-    second === null ? null : WEAPON_NAMES[second],
-    thrown === null ? null : WEAPON_NAMES[thrown.weapon],
-    sandbags === 0 ? null : "Sandbags",
-  ];
-  return things.filter((thing) => thing !== null).join(", ");
+/** Everything in a loadout, for someone who has to choose one. */
+export function contentsOf({ primary, secondary, blade, utility }: Loadout): string {
+  return [primary, secondary, blade, utility].map((weapon) => WEAPON_NAMES[weapon]).join(", ");
 }

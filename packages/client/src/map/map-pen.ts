@@ -16,6 +16,7 @@ export type Framing = { middle: readonly [x: number, z: number]; pixelsPerMetre:
 const COLORS: Readonly<Record<Side, string>> = {
   [Side.self]: "#ffffff",
   [Side.friend]: "#86cdf5",
+  [Side.person]: "#7fe06a",
   [Side.enemy]: "#ff4b2e",
   [Side.nobody]: "#b9b39c",
 };
@@ -28,6 +29,9 @@ const SQUARE = new Path2D("M-2.5 -2.5h5v5h-5z");
 /** Vehicles are never drawn smaller than this, or nobody could tell them apart. In pixels of the page. */
 const SMALLEST_VEHICLE = 24;
 const EMBLEM = 11;
+/** The name over somebody, in pixels of the page. */
+const NAME = { above: 15, size: 15 } as const;
+const ZONE_PICTURE = 18;
 const EDGE_WIDTH = 2.4;
 /** How far the player's view is painted on the map, in metres, and how wide, in radians to each side. */
 const VIEW = { metres: 46, half: 0.7 } as const;
@@ -85,7 +89,7 @@ export class MapPen {
     this.#context.fill();
   }
 
-  blip({ side, place, yaw, model, isBeast, freshness }: Blip): void {
+  blip({ side, name, place, yaw, model, isBeast, freshness }: Blip): void {
     const color = COLORS[side];
     this.#context.globalAlpha = 0.25 + freshness * 0.75;
     if (model === null) {
@@ -103,6 +107,10 @@ export class MapPen {
       });
     }
     this.#context.globalAlpha = 1;
+    if (name !== null) {
+      const [x, y] = this.#onPaper(place);
+      this.#write(name, x, y - NAME.above * this.#ratio, { size: NAME.size, color });
+    }
   }
 
   /** Something that stands where it is, upright and `size` pixels of the page high. */
@@ -137,8 +145,8 @@ export class MapPen {
     });
   }
 
-  /** A place that both teams want. Its letter stays at the edge when it lies beyond it. */
-  zone(letter: string, place: Position, metres: number, color: string): void {
+  /** A place that both teams want. Its letter or its picture stays at the edge when it lies beyond it. */
+  zone(sign: string | Outline, place: Position, metres: number, color: string): void {
     const { width, height } = this.#context.canvas;
     const [x, y] = this.#onPaper(place);
     const reach = metres * this.#framing.pixelsPerMetre;
@@ -154,7 +162,15 @@ export class MapPen {
     const margin = 12 * this.#ratio;
     const across = Math.min(width - margin, Math.max(margin, x));
     const down = Math.min(height - margin, Math.max(margin, y));
-    this.#write(letter, across, down, { size: 22, color });
+    if (typeof sign === "string") {
+      this.#write(sign, across, down, { size: 22, color });
+      return;
+    }
+    const scale = (ZONE_PICTURE * this.#ratio) / Math.max(sign.width, sign.height);
+    this.#on([across, down], 0, scale, () => {
+      this.#context.translate(-sign.x - sign.width / 2, -sign.y - sign.height / 2);
+      this.#shape(sign, color, scale);
+    });
   }
 
   #write(text: string, x: number, y: number, { size, color }: { size: number; color: string }): void {

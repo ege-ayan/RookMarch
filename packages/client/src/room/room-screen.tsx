@@ -1,4 +1,3 @@
-import type { Kit } from "@rookmarch/shared/combat/kits";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
@@ -6,11 +5,12 @@ import { SIDES, Side } from "@rookmarch/shared/room-plan";
 import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
-import { ClassStage } from "../play/class-stage.tsx";
+import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
 import type { RoomState } from "../play/match.ts";
 import { PlayButton } from "../play/play-button.tsx";
 import type { Settings } from "../settings/settings.ts";
 import { InviteButton } from "./invite-button.tsx";
+import { NightStage } from "./night-stage.tsx";
 import { MODE_NAMES, placeOf } from "./plan-names.ts";
 import { RulesForm } from "./rules-form.tsx";
 import { TeamColumn } from "./team-column.tsx";
@@ -22,7 +22,7 @@ type RoomScreenProps = {
   /** Whether the map can be played on already. */
   isLoaded: boolean;
   order: (order: RoomOrder) => void;
-  onKitChange: (kit: Kit) => void;
+  onSettingsChange: (settings: Settings) => void;
   /** Lets the player into the match. Rejects while the browser does not allow that. */
   onPlay: () => Promise<void>;
   onStart: () => void;
@@ -67,14 +67,15 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
         </button>
       </header>
       {column(SIDES[0] ?? Side.west)}
-      <ClassStage
-        team={teams[self?.side ?? Side.west]}
-        wanted={settings.kit}
-        granted={self?.kit ?? null}
-        onChange={props.onKitChange}
-      >
-        <Begin {...props} isHost={isHost} />
-      </ClassStage>
+      {isNight ? (
+        <NightStage team={teams[Side.west]}>
+          <Begin {...props} isHost={isHost} />
+        </NightStage>
+      ) : (
+        <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
+          <Begin {...props} isHost={isHost} />
+        </LoadoutStage>
+      )}
       {!isNight && column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm

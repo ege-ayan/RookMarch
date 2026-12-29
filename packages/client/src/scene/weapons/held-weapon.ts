@@ -29,11 +29,13 @@ export type Handling = Footwork & {
   reloadTicks: number;
   drawTicks: number;
   throwTicks: number;
-  /** Ticks until a blow with the butt is over. */
+  /** Ticks until a stab is over that somebody has drawn their blade for. */
   blowTicks: number;
   /** Ticks until the next shot, or the next blow with a blade. */
   waitTicks: number;
   isSprinting: boolean;
+  /** They pull themselves up on something and need both hands for it. */
+  isClimbing: boolean;
 };
 
 const IDLE: Handling = {
@@ -50,6 +52,7 @@ const IDLE: Handling = {
   aside: 0,
   climb: 0,
   isSprinting: false,
+  isClimbing: false,
 };
 
 /** Carried across the chest, the muzzle to the left. Turns are in radians. */
@@ -59,6 +62,12 @@ const BLADE_PITCH = -0.55;
 /** How far a shot throws the slide or the bolt back, in voxels. */
 const KICKED_BOLT = 4;
 
+/** Where the hands of a climber take hold, in metres from the eyes, and how far they pull in turn. */
+const LEDGE = { across: 0.2, up: -0.12, ahead: -0.52, pull: 0.09, perSecond: 9 } as const;
+/** So far below its place a weapon is out of sight. */
+const PUT_AWAY = 3.4;
+const CLIMB_LEFT_PER_SECOND = 1e-6;
+
 /** How quickly the weapon changes places, and rests after a shot: these shares are left after a second. */
 const AIM_LEFT_PER_SECOND = 1e-7;
 const SPRINT_LEFT_PER_SECOND = 1e-5;
@@ -67,6 +76,8 @@ const KICK_LEFT_PER_SECOND = 1e-5;
 const POSE_LEFT_PER_SECOND = 1e-19;
 /** The telescope is at the eye once so much of the way to it is done. */
 const IN_SCOPE_AIM = 0.93;
+/** A blade for one stab is up, and gone again, within this share of it. */
+const DRAWN_WITHIN = 0.14;
 /** The free hand swings against the blade by this share of its way. */
 const COUNTERSWING = -0.3;
 
@@ -92,9 +103,14 @@ export class HeldWeapon {
   /** How many blows there have been. */
   #blows = 0;
   #isStriking = false;
+  /** How far below a blade still is, or is again, that somebody draws for one stab only. */
+  #drawn = 0;
   #hasScope = false;
   #aim = 0;
   #sprint = 0;
+  /** How far the hands have left the weapon to climb, from 0 to 1, and for how many seconds they do. */
+  #climb = 0;
+  #climbing = 0;
   /** How far the last shot has thrown the slide back, from 1 to 0. */
   #kick = 0;
   readonly #sway = new WeaponSway();
@@ -163,13 +179,16 @@ export class HeldWeapon {
 
   /** Lets everything move on that takes a while. */
   #advance(handling: Handling, seconds: number): void {
-    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, isSprinting } = handling;
+    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, isSprinting, isClimbing } = handling;
     this.#hasScope = ARSENAL[weapon].hasScope;
-    const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0 && blowTicks === 0;
+    const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0 && blowTicks === 0 && !isClimbing;
     const wantedAim = isAiming && isFree ? 1 : 0;
     this.#aim = wantedAim + (this.#aim - wantedAim) * AIM_LEFT_PER_SECOND ** seconds;
     const wantedSprint = isSprinting && isFree ? 1 : 0;
     this.#sprint = wantedSprint + (this.#sprint - wantedSprint) * SPRINT_LEFT_PER_SECOND ** seconds;
+    const wantedClimb = isClimbing ? 1 : 0;
+    this.#climb = wantedClimb + (this.#climb - wantedClimb) * CLIMB_LEFT_PER_SECOND ** seconds;
+    this.#climbing = isClimbing ? this.#climbing + seconds : 0;
     this.#kick *= KICK_LEFT_PER_SECOND ** seconds;
     this.#sway.advance(handling, { aim: this.#aim, sprint: this.#sprint }, seconds);
   }
@@ -181,10 +200,11 @@ export class HeldWeapon {
       this.#blow.advance(blowTicks, seconds),
       this.#wait.advance(waitTicks, seconds),
     ];
-    const blow = ARSENAL[weapon].isBlade ? waited : struck;
+    const blow = struck ?? (ARSENAL[weapon].isBlade ? waited : null);
+    this.#drawn = struck === null ? 0 : Math.max(0, 1 - struck / DRAWN_WITHIN, (struck - 1) / DRAWN_WITHIN + 1) * 2;
     this.#countBlows(blow);
     if (blow !== null) {
-      return { move: blowOf(weapon, this.#blows), share: blow };
+      return { move: blowOf(weapon, this.#blows, struck !== null), share: blow };
     }
     if (reload !== null) {
       return { move: reloadOf(weapon), share: reload };
@@ -229,7 +249,8 @@ export class HeldWeapon {
     this.#rack.pass(moving?.move.things ?? [], moving?.share ?? 0);
     const { group } = this.#rack;
     group.updateMatrix();
-    this.#arms.right.reach(team, this.#right.clone().applyMatrix4(group.matrix), group.quaternion);
+    const right = this.#right.clone().applyMatrix4(group.matrix).lerp(this.#ledge(RIGHT), this.#climb);
+    this.#arms.right.reach(team, right, group.quaternion);
     this.#placeLeftHand(handling);
   }
 
@@ -244,9 +265,10 @@ export class HeldWeapon {
       this.#arms.left.reach(team, this.#thrown.group.position, turn);
     } else if (carriageOf(weapon) === Carriage.blade) {
       const guard = new Vector3(...GUARD).addScaledVector(this.#shift, COUNTERSWING);
-      this.#arms.left.reach(team, guard, new Quaternion());
+      this.#arms.left.reach(team, guard.lerp(this.#ledge(LEFT), this.#climb), new Quaternion());
     } else {
-      this.#arms.left.reach(team, this.#left.clone().applyMatrix4(group.matrix), group.quaternion);
+      const left = this.#left.clone().applyMatrix4(group.matrix).lerp(this.#ledge(LEFT), this.#climb);
+      this.#arms.left.reach(team, left, group.quaternion);
     }
     if (throwing?.isFull === true && thrown !== null) {
       this.#thrown.shelf.show(`${team} ${thrown}`, () => thrownModel(thrown, team));
@@ -255,11 +277,17 @@ export class HeldWeapon {
     }
   }
 
+  /** Where a hand holds on to what somebody climbs. */
+  #ledge(side: typeof LEFT | typeof RIGHT): Vector3 {
+    const pull = Math.sin(this.#climbing * LEDGE.perSecond) * side * LEDGE.pull;
+    return new Vector3(side * LEDGE.across, LEDGE.up + pull, LEDGE.ahead);
+  }
+
   #placeWeapon({ weapon, drawTicks, throwTicks }: Handling): void {
     const { isBlade } = ARSENAL[weapon];
     const { shift, turn, side, bounce } = this.#sway;
     // A weapon that is just being taken up comes from below. In one hand it sinks a little.
-    const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0);
+    const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0) + this.#drawn + this.#climb * PUT_AWAY;
     const { hip, aimed } = holdOf(weapon);
     const between = (axis: "x" | "y" | "z"): number =>
       MathUtils.lerp(MathUtils.lerp(hip[axis], SPRINTING[axis], this.#sprint), aimed[axis], this.#aim);

@@ -1,6 +1,6 @@
-import { CROSSROADS } from "@rookmarch/shared/maps/crossroads";
 import { buildStage, zoneSites } from "@rookmarch/shared/maps/stage";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { FREE_ZONE, ZONE_METRES, type ZoneState } from "@rookmarch/shared/zones";
 import { describe, expect, it } from "vitest";
 
@@ -9,11 +9,15 @@ import { TagLook } from "#/play/name-tags.ts";
 import { ZoneScene, zoneSigns } from "#/play/zone-scene.ts";
 import { Holder } from "#/scene/zones/holder.ts";
 
-const stage = buildStage(CROSSROADS);
-const middles = zoneSites(stage);
-const [first = [0, 0, 0]] = middles;
+const stage = buildStage(VILLAGE);
+const [first = [0, 0, 0]] = zoneSites(stage);
 const allied: ZoneState = { flag: Team.allies, raised: 1, isHeld: true, isContested: false };
-const states = [allied, { ...allied, raised: 0.52, isHeld: false }, FREE_ZONE];
+const states = {
+  zones: [allied, { ...allied, raised: 0.52, isHeld: false }, FREE_ZONE],
+  strongholds: [],
+};
+/** The first zone alone. */
+const only = (state: ZoneState) => ({ zones: [state], strongholds: [] });
 
 describe("the zones of a match", () => {
   it("are ours or theirs, depending on who looks", () => {
@@ -31,8 +35,8 @@ describe("the zones of a match", () => {
 
   it("raise their flags evenly, although the server speaks only now and then", () => {
     const scene = new ZoneScene();
-    scene.shown(stage, [FREE_ZONE], Team.allies, 0.02);
-    const [zone] = scene.shown(stage, [{ ...allied, raised: 0.5 }], Team.allies, 0.02);
+    scene.shown(stage, only(FREE_ZONE), Team.allies, 0.02);
+    const [zone] = scene.shown(stage, only({ ...allied, raised: 0.5 }), Team.allies, 0.02);
     expect(zone?.raised).toBeGreaterThan(0);
     expect(zone?.raised).toBeLessThan(0.5);
   });
@@ -46,17 +50,21 @@ describe("the zones of a match", () => {
 });
 
 describe("what the screen says about the zones", () => {
-  const here = (team: Team, state: ZoneState) => hudZones([state], { team, middles, feet: first })?.here;
+  const here = (team: Team, state: ZoneState) => {
+    return hudZones(new ZoneScene().shown(stage, only(state), team, 0.1), { team, feet: first })?.here;
+  };
 
   it("is nothing without any", () => {
-    expect(hudZones([], { team: Team.allies, middles, feet: first })).toBeNull();
+    expect(hudZones([], { team: Team.allies, feet: first })).toBeNull();
   });
 
   it("names what happens where the player stands", () => {
-    expect(here(Team.allies, allied)).toEqual({ letter: "A", text: "In our hands" });
+    expect(here(Team.allies, allied)).toEqual({ name: "A", text: "In our hands", effect: null });
     expect(here(Team.axis, allied)?.text).toBe("Taking down their flag");
     expect(here(Team.allies, { ...allied, raised: 0.3, isHeld: false })?.text).toBe("Raising our flag");
     expect(here(Team.allies, { ...allied, isContested: true })?.text).toBe("Contested");
-    expect(hudZones(states, { team: Team.allies, middles, feet: null })?.here).toBeNull();
+    expect(
+      hudZones(new ZoneScene().shown(stage, states, Team.allies, 0.1), { team: Team.allies, feet: null })?.here,
+    ).toBeNull();
   });
 });

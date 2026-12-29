@@ -1,10 +1,9 @@
-import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
-import type { Outfit } from "@rookmarch/shared/combat/kits";
+import type { HandWeapon, ThrownWeapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import type { Team } from "@rookmarch/shared/team";
-import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
@@ -16,12 +15,13 @@ import type { Haze } from "../scene/finish.ts";
 import { GunsView } from "../scene/guns/guns-view.ts";
 import { PlanesView } from "../scene/planes/planes-view.ts";
 import { SoldiersView } from "../scene/soldiers/soldiers-view.ts";
+import type { ModelBox } from "../scene/solid/box-model.ts";
 import { ModelShelf } from "../scene/solid/model-shelf.ts";
 import { solidMaterial } from "../scene/solid/solid-material.ts";
 import { TanksView } from "../scene/tanks/tanks-view.ts";
+import { thrownModel } from "../scene/weapons/thrown-models.ts";
 import { WEAPON_MODELS, WEAPON_VOXEL_METRES } from "../scene/weapons/weapon-models.ts";
 import { ZombiesView } from "../scene/zombies/zombies-view.ts";
-import { mainWeapon } from "./exhibit.ts";
 
 /**
  * What a camera has to keep in the picture: a ball around the middle of an exhibit, in metres. `height` is how far
@@ -48,13 +48,15 @@ const GUN_RADIUS: Readonly<Record<GunKind, number>> = {
 };
 
 const SOLDIER_METRES = 1.85;
+export const TANK_FRAMING: Framing = { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
+/** Cars are smaller than tanks. */
+const CAR_FRAMING: Framing = { middle: [0, 0.9, 0], radius: 2.5, height: 2, floor: 2.6 };
 
-export function soldierHand(haze: Haze): StageHand<Outfit> {
+export function soldierHand(haze: Haze): StageHand<{ team: Team; weapon: HandWeapon }> {
   const view = new SoldiersView(haze);
   return {
     group: view.group,
-    show: (outfit, seconds) => {
-      const weapon = mainWeapon(outfit);
+    show: ({ team, weapon }, seconds) => {
       const flags = {
         isCrouched: false,
         isAiming: false,
@@ -62,9 +64,11 @@ export function soldierHand(haze: Haze): StageHand<Outfit> {
         isReloading: false,
         isParachuting: false,
         isMarked: false,
+        isDown: false,
+        isClimbing: false,
       };
-      const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, isDown: false, ...flags };
-      view.show([{ pose, team: outfit.team, weapon, isCarried: false }], seconds);
+      const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, lean: 0, ...flags };
+      view.show([{ pose, team, weapon, isCarried: false }], seconds);
       return { middle: [0, 0.98, 0], radius: 1.12, height: 1.12, floor: 0.6 };
     },
     dispose: () => {
@@ -74,15 +78,35 @@ export function soldierHand(haze: Haze): StageHand<Outfit> {
 }
 
 export function weaponHand(haze: Haze): StageHand<HandWeapon> {
+  return handFor(haze, (weapon) => ({ name: String(weapon), model: WEAPON_MODELS[weapon] }));
+}
+
+/** What fits in a hand is not blown up to the size of a rifle. */
+const EQUIPMENT_ROOM = 1.6;
+
+export function equipmentHand(haze: Haze): StageHand<{ weapon: ThrownWeapon; make: Team }> {
+  return handFor(
+    haze,
+    ({ weapon, make }) => ({ name: `${weapon} ${make}`, model: thrownModel(weapon, make) }),
+    EQUIPMENT_ROOM,
+  );
+}
+
+/** For whatever is held in a hand. */
+function handFor<Shown>(
+  haze: Haze,
+  modelOf: (shown: Shown) => { name: string; model: readonly ModelBox[] },
+  room = 1.05,
+): StageHand<Shown> {
   const group = new Group();
   const material = solidMaterial(haze);
   const shelf = new ModelShelf(group, material);
   group.scale.setScalar(WEAPON_VOXEL_METRES);
   return {
     group,
-    show: (weapon) => {
-      const model = WEAPON_MODELS[weapon];
-      shelf.show(String(weapon), () => model);
+    show: (shown) => {
+      const { name, model } = modelOf(shown);
+      shelf.show(name, () => model);
       const [x, y, z] = ([0, 1, 2] as const).map((axis) => {
         const least = Math.min(...model.map(({ from }) => from[axis])) * WEAPON_VOXEL_METRES;
         const most = Math.max(...model.map(({ to }) => to[axis])) * WEAPON_VOXEL_METRES;
@@ -91,7 +115,7 @@ export function weaponHand(haze: Haze): StageHand<HandWeapon> {
       const middle: Position = [x?.middle ?? 0, y?.middle ?? 0, z?.middle ?? 0];
       return {
         middle,
-        radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * 1.05,
+        radius: Math.hypot(x?.half ?? 0, y?.half ?? 0, z?.half ?? 0) * room,
         height: y?.half ?? 0,
         floor: 0,
       };
@@ -114,7 +138,7 @@ export function tankHand(haze: Haze): StageHand<TankType> {
       const turretYaw = Math.sin(age * 0.5) * 0.5;
       const pose = { ...parked, ...crew, id: 0, turretYaw, health: tankTraits(type).health };
       view.show([{ pose, gunner: null }], HERE, seconds);
-      return { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
+      return tankTraits(type).isSoft ? CAR_FRAMING : TANK_FRAMING;
     },
     dispose: () => {
       view.dispose();
@@ -145,7 +169,8 @@ export function gunHand(haze: Haze): StageHand<{ kind: GunKind; make: Team }> {
     group: view.group,
     show: ({ kind, make }) => {
       // Each kind has a number of its own, or it would point where the last one did.
-      view.show([{ pose: { id: kind, kind, make, place: HERE, yaw: 0, gunnerId: null }, gunner: null }]);
+      const { health } = GUN_TRAITS[kind];
+      view.show([{ pose: { id: kind, kind, make, place: HERE, yaw: 0, health, gunnerId: null }, gunner: null }]);
       const radius = GUN_RADIUS[kind];
       return { middle: [0, radius * 0.55, 0], radius, height: radius, floor: radius * 0.9 };
     },

@@ -9,7 +9,7 @@ import { along, type Following, followingViewpoint, type Look } from "./follow-v
 import type { Scenery } from "./scenery.ts";
 
 /** The pilot looks over their aircraft from behind, wherever it points. */
-const FOLLOWING: Following = { above: 3.2, behind: 15, room: 0.8 };
+const FOLLOWING: Following = { above: 3.2, behind: 15, room: 0.8, sinks: 15 };
 /** Degrees that a pilot sees while aiming. */
 const AIMING_DEGREES = 26;
 

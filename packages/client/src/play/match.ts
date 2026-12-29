@@ -1,5 +1,5 @@
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
-import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
@@ -25,7 +25,7 @@ import type {
 } from "@rookmarch/shared/protocol/server-message";
 import { Side } from "@rookmarch/shared/room-plan";
 import { Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { leaderOf, MATCH_TICKS, POINTS_TO_WIN, type Standings } from "@rookmarch/shared/standings";
+import { leaderOf, type Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
@@ -100,6 +100,7 @@ export type MatchEvents = {
   /** `before` is null at first. */
   nightChanged: (state: NightState, before: NightState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
+  strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
   /** Nothing is left of the last match. */
   restarted: () => void;
   /** The connection ended without `leave`. */
@@ -107,7 +108,7 @@ export type MatchEvents = {
 };
 
 /** What the server alone decides about this computer's player. */
-export type Condition = { health: number; respawnTicks: number; sandbags: number };
+export type Condition = { health: number; respawnTicks: number; plates: number };
 
 /** The match in one room, from joining until `leave`. */
 export class Match {
@@ -118,6 +119,8 @@ export class Match {
   #night: NightState | null = null;
   /** None in a match that is not about them. */
   #zones: readonly ZoneState[] = [];
+  /** In the order in which the map names them. */
+  #strongholds: readonly ZoneState[] = [];
   #player: LocalPlayer | null = null;
   /** All vehicles by the newest word of the server. */
   #vehicles: VehiclePoses = NO_VEHICLES;
@@ -159,11 +162,11 @@ export class Match {
         const { lineup, latency } = this.#room ?? { lineup: null, latency: null };
         this.#show({ plan, lineup: plan.isPlaying ? lineup : null, latency });
       },
-      welcomed: ({ mode, map, hour, playerId, outfit, feet, yaw }) => {
+      welcomed: ({ mode, map, hour, playerId, loadout, feet, yaw }) => {
         this.#others = new Others();
         events.mapEntered(map, hour);
         this.#ruins.rebuild();
-        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, outfit });
+        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, loadout });
         this.#hasLived = false;
         events.spawned(yaw);
         this.#update({ lineup: { mode, map, hour, playerId, players: [] } });
@@ -237,6 +240,11 @@ export class Match {
         this.#zones = zones;
         events.zonesChanged(zones, before);
       },
+      strongholdsChanged: (strongholds) => {
+        const before = this.#strongholds;
+        this.#strongholds = strongholds;
+        events.strongholdsChanged(strongholds, before);
+      },
       stockChanged: (stocks) => {
         this.#stocks = stocks;
       },
@@ -276,11 +284,15 @@ export class Match {
     return this.#room?.lineup?.playerId ?? null;
   }
 
-  /** How the night stands, null in a match between two teams. */
   get zones(): readonly ZoneState[] {
     return this.#zones;
   }
 
+  get strongholds(): readonly ZoneState[] {
+    return this.#strongholds;
+  }
+
+  /** How the night stands, null in a match between two teams. */
   get night(): NightState | null {
     return this.#night;
   }
@@ -324,11 +336,11 @@ export class Match {
       return { scene: Scene.result, winner: leaderOf(standings) };
     }
     const seconds = this.secondsUntil(standings.endsAt, now);
-    const progress = Math.max(...Object.values(standings.points)) / POINTS_TO_WIN;
+    const progress = Math.max(...Object.values(standings.points)) / standings.goal;
     return {
       scene: Scene.battle,
       team,
-      secondsPlayed: MATCH_TICKS / TICKS_PER_SECOND - seconds,
+      secondsPlayed: plan.settings.matchMinutes * 60 - seconds,
       secondsLeft: seconds,
       progress,
     };
@@ -441,17 +453,12 @@ export class Match {
     this.#connection.buy(purchase);
   }
 
-  /** Asks for another kit, which comes at the base or with the next life. */
-  choose(kit: Kit): void {
-    this.#connection.choose(kit);
+  /** Asks to carry something else, which comes at the base or with the next life. */
+  choose(loadouts: LoadoutSet): void {
+    this.#connection.choose(loadouts);
   }
 
-  /** Asks to come back as soon as possible, or only after `respawn`. */
-  setAutoRespawn(isOn: boolean): void {
-    this.#connection.setAutoRespawn(isOn);
-  }
-
-  /** Asks to come in now. */
+  /** Asks to come in as soon as that is allowed. */
   respawn(): void {
     this.#connection.respawn();
   }
@@ -476,6 +483,7 @@ export class Match {
     this.#player = null;
     this.#night = null;
     this.#zones = [];
+    this.#strongholds = [];
     this.#standings = null;
     this.#vehicles = NO_VEHICLES;
     this.#condition = null;

@@ -1,29 +1,19 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { StrikeNews } from "@rookmarch/shared/protocol/server-message";
-import { tankBuild } from "@rookmarch/shared/vehicles/tank-builds";
-import { organsOf, type Splinter, splintersIn, TankOrgan } from "@rookmarch/shared/vehicles/tank-insides";
-import type { TankType } from "@rookmarch/shared/vehicles/tank-kinds";
+import { organsOf, type Splinter, splintersIn } from "@rookmarch/shared/vehicles/tank-insides";
 import {
   BoxGeometry,
-  type BufferGeometry,
   Color,
-  DoubleSide,
   Group,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
   Scene,
-  ShaderMaterial,
   Vector3,
   type WebGLRenderer,
 } from "three";
 
-import { modelGeometry } from "../solid/box-model.ts";
-import { runningGear } from "./running-gear.ts";
-import { TANK_MODELS } from "./tank-models.ts";
-import { TANK_VOXEL_METRES, type TankPart } from "./tank-parts.ts";
-
-const HULL: TankPart = "hull";
+import { GlassTank, ORGAN_COLORS, organMesh } from "./glass-tank.ts";
 
 /** A part of the picture, in shares of its width and height from the top left. */
 export type PictureArea = { left: number; top: number; width: number; height: number };
@@ -45,16 +35,6 @@ const COLORS = {
   ghost: new Color("#a9c8b4"),
   lost: new Color("#ff7038"),
 } as const;
-/** What each part of the inside looks like while it works. */
-const ORGAN_COLORS: Readonly<Record<TankOrgan, Color>> = {
-  [TankOrgan.engine]: new Color("#5d7f8c"),
-  [TankOrgan.leftTrack]: new Color("#4a5a50"),
-  [TankOrgan.rightTrack]: new Color("#4a5a50"),
-  [TankOrgan.ammunition]: new Color("#8c7d45"),
-  [TankOrgan.gun]: new Color("#6d8a7a"),
-  [TankOrgan.turret]: new Color("#55706a"),
-  [TankOrgan.crew]: new Color("#7f9a62"),
-};
 
 type Line = { mesh: Mesh; from: Position; to: Position; width: number; startsAt: number; endsAt: number };
 type Organ = { material: MeshBasicMaterial; color: Color; hitAt: number | null };
@@ -65,15 +45,12 @@ export class StrikeView {
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(CAMERA.degrees, 1, 0.5, 60);
   readonly #cube = new BoxGeometry(1, 1, 1);
-  readonly #tint = { value: COLORS.ghost.clone() };
-  readonly #armour = armourMaterial(this.#tint);
+  readonly #glass = new GlassTank(COLORS.ghost);
   readonly #paints = {
     shell: new MeshBasicMaterial({ color: COLORS.shell }),
     path: new MeshBasicMaterial({ color: COLORS.path }),
     splinter: new MeshBasicMaterial({ color: COLORS.splinter }),
   };
-  /** By model and part, each made when it is first needed. */
-  readonly #shapes = new Map<string, BufferGeometry>();
   #picture: Picture | null = null;
 
   constructor() {
@@ -88,14 +65,12 @@ export class StrikeView {
     this.hide();
     const { tank, way, isGlancing, organs: hit, health } = strike;
     const group = new Group();
-    group.add(...this.#hullOf(tank, strike.turretYaw));
-    const organs = organsOf(tank).map(({ organ, box: { from, to }, isInTurret }): Organ => {
+    group.add(...this.#glass.build(tank, strike.turretYaw));
+    const organs = organsOf(tank).map((box): Organ => {
+      const { organ } = box;
       const color = ORGAN_COLORS[organ];
       const material = new MeshBasicMaterial({ color });
-      const mesh = new Mesh(this.#cube, material);
-      mesh.scale.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
-      mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2);
-      group.add(isInTurret ? turned(mesh, tank, strike.turretYaw) : mesh);
+      group.add(organMesh({ tank, turretYaw: strike.turretYaw }, box, this.#cube, material));
       return { material, color, hitAt: hit.includes(organ) ? TIMES.bursts : null };
     });
     const ways = isGlancing ? this.#glancing(strike) : splintersIn(tank, strike).map((one) => this.#behind(one, way));
@@ -128,7 +103,7 @@ export class StrikeView {
     }
     pose(picture);
     const isBurning = picture.isLost && picture.age > TIMES.bursts;
-    this.#tint.value.copy(isBurning ? COLORS.lost : COLORS.ghost);
+    this.#glass.tint.copy(isBurning ? COLORS.lost : COLORS.ghost);
     this.#look(picture);
     const { width, height } = renderer.domElement;
     const [left, bottom] = [Math.round(area.left * width), Math.round((1 - area.top - area.height) * height)];
@@ -147,12 +122,9 @@ export class StrikeView {
   dispose(): void {
     this.hide();
     this.#cube.dispose();
-    this.#armour.dispose();
+    this.#glass.dispose();
     for (const paint of Object.values(this.#paints)) {
       paint.dispose();
-    }
-    for (const shape of this.#shapes.values()) {
-      shape.dispose();
     }
   }
 
@@ -163,27 +135,6 @@ export class StrikeView {
     const up = CAMERA.middle + Math.sin(CAMERA.pitch) * CAMERA.metres;
     this.#camera.position.set(Math.sin(yaw) * aside, up, Math.cos(yaw) * aside);
     this.#camera.lookAt(0, CAMERA.middle, 0);
-  }
-
-  #hullOf(type: TankType, turretYaw: number): (Mesh | Group)[] {
-    const { gun } = tankBuild(type);
-    const [hull, turret, barrel] = (["hull", "turret", "gun"] as const).map((part) => {
-      const mesh = new Mesh(this.#shapeOf(type, part), this.#armour);
-      mesh.scale.setScalar(TANK_VOXEL_METRES);
-      return mesh;
-    });
-    barrel?.position.set(0, gun.up, -gun.ahead);
-    const onRing = [turret, barrel].filter((mesh) => mesh !== undefined);
-    return [...(hull === undefined ? [] : [hull]), ...onRing.map((mesh) => turned(mesh, type, turretYaw))];
-  }
-
-  #shapeOf({ kind, make }: TankType, part: TankPart): BufferGeometry {
-    const name = `${kind} ${make} ${part}`;
-    const { gear, ...solids } = TANK_MODELS[kind][make];
-    const standing = part === HULL ? runningGear(gear) : [];
-    const shape = this.#shapes.get(name) ?? modelGeometry([...solids[part], ...standing]);
-    this.#shapes.set(name, shape);
-    return shape;
   }
 
   #approach({ place, way }: StrikeNews): Line {
@@ -238,15 +189,6 @@ function pose({ lines, organs, age }: Picture): void {
   }
 }
 
-/** Puts something on the ring of a turret that has turned. */
-function turned(mesh: Mesh, type: TankType, turretYaw: number): Group {
-  const turret = new Group();
-  turret.position.set(...tankBuild(type).ring);
-  turret.rotation.y = turretYaw;
-  turret.add(mesh);
-  return turret;
-}
-
 function isOnWay(from: Position, to: Position, way: Position): boolean {
   const flown = new Vector3(...to).sub(new Vector3(...from));
   return flown.dot(new Vector3(...way)) > flown.length() * 0.999;
@@ -254,30 +196,4 @@ function isOnWay(from: Position, to: Position, way: Position): boolean {
 
 function along(from: Position, [x, y, z]: Position, metres: number): Position {
   return [from[0] + x * metres, from[1] + y * metres, from[2] + z * metres];
-}
-
-/** Clear where it is seen straight on, and bright at its edges, like glass. */
-function armourMaterial(tint: { value: Color }): ShaderMaterial {
-  return new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: DoubleSide,
-    uniforms: { tint },
-    vertexShader: /* glsl */ `
-      out float vEdge;
-      void main() {
-        vec4 seen = modelViewMatrix * vec4(position, 1.0);
-        vec3 facing = normalize(normalMatrix * normal);
-        vEdge = 1.0 - abs(dot(facing, normalize(seen.xyz)));
-        gl_Position = projectionMatrix * seen;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      in float vEdge;
-      uniform vec3 tint;
-      void main() {
-        gl_FragColor = vec4(tint, 0.045 + 0.26 * vEdge * vEdge);
-      }
-    `,
-  });
 }

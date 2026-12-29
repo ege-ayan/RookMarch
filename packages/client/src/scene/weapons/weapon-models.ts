@@ -3,6 +3,7 @@ import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { PTRS_MODEL } from "./anti-tank-rifle-model.ts";
 import { KNIFE_MODEL, SPADE_MODEL } from "./blade-model.ts";
 import { SCOPED_KAR98K_MODEL, SCOPED_MOSIN_MODEL, SCOPED_SPRINGFIELD_MODEL } from "./bolt-action-model.ts";
+import * as issued from "./issued-gun-models.ts";
 import { BAZOOKA_MODEL, PANZERSCHRECK_MODEL } from "./launcher-model.ts";
 import { BAR_MODEL, DP_27_MODEL, MG42_MODEL } from "./light-machine-gun-model.ts";
 import * as night from "./night-gun-models.ts";
@@ -40,6 +41,19 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> =
   [Weapon.mosinScoped]: SCOPED_MOSIN_MODEL,
   [Weapon.tozB]: TOZ_B_MODEL,
   [Weapon.tokarev]: TOKAREV_MODEL,
+  [Weapon.owen]: issued.OWEN_MODEL,
+  [Weapon.piat]: issued.PIAT_MODEL,
+  [Weapon.welrod]: issued.WELROD_MODEL,
+  [Weapon.mg34]: issued.MG34_MODEL,
+  [Weapon.beretta38]: issued.BERETTA_38_MODEL,
+  [Weapon.p38]: issued.P38_MODEL,
+  [Weapon.volkssturmgewehr]: issued.VOLKSSTURMGEWEHR_MODEL,
+  [Weapon.avs36]: issued.AVS_36_MODEL,
+  [Weapon.fedorov]: issued.FEDOROV_MODEL,
+  [Weapon.pps43]: issued.PPS_43_MODEL,
+  [Weapon.maximTokarev]: issued.MAXIM_TOKAREV_MODEL,
+  [Weapon.nagant]: issued.NAGANT_MODEL,
+  [Weapon.obrez]: issued.OBREZ_MODEL,
   [Weapon.sten]: night.STEN_MODEL,
   [Weapon.greaseGun]: night.GREASE_GUN_MODEL,
   [Weapon.m1Carbine]: night.M1_CARBINE_MODEL,
@@ -83,6 +97,11 @@ const OTHER_CARRIAGES = new Map<HandWeapon, Carriage>([
   [Weapon.tokarev, Carriage.short],
   [Weapon.spade, Carriage.blade],
   [Weapon.knife, Carriage.blade],
+  [Weapon.piat, Carriage.shoulder],
+  [Weapon.welrod, Carriage.short],
+  [Weapon.p38, Carriage.short],
+  [Weapon.nagant, Carriage.short],
+  [Weapon.obrez, Carriage.short],
   [Weapon.panzerfaust, Carriage.shoulder],
   [Weapon.pocket88, Carriage.shoulder],
   [Weapon.pocketOrgan, Carriage.shoulder],

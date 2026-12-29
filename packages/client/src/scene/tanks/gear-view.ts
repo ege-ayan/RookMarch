@@ -2,7 +2,7 @@ import type { TankType } from "@rookmarch/shared/vehicles/tank-kinds";
 import { type Color, type Group, type Material, type Matrix4, Object3D } from "three";
 
 import { Fleet, type FleetPart, type Model } from "../solid/fleet.ts";
-import { axlesOf, linkOf, type WheelPart, wheelsOf } from "./running-gear.ts";
+import { axlesOf, isTracked, linkOf, type WheelPart, wheelsOf } from "./running-gear.ts";
 import type { Suspension } from "./suspension.ts";
 import { eachTank } from "./tank-models.ts";
 import { TANK_VOXEL_METRES, type TankModel } from "./tank-parts.ts";
@@ -28,10 +28,16 @@ export class GearView {
   readonly #fleet: Fleet<GearPart>;
   readonly #tank = new Object3D();
   readonly #part = new Object3D();
-  readonly #ways = eachTank(({ gear }) => ({ axles: axlesOf(gear), path: new TrackPath(gear) }));
+  readonly #ways = eachTank(({ gear }) => ({
+    axles: axlesOf(gear),
+    path: isTracked(gear) ? new TrackPath(gear) : null,
+  }));
 
   constructor(material: Material) {
-    const partsOf = ({ gear }: TankModel): Model<GearPart> => ({ ...wheelsOf(gear), link: [linkOf(gear)] });
+    const partsOf = ({ gear }: TankModel): Model<GearPart> => ({
+      ...wheelsOf(gear),
+      link: isTracked(gear) ? [linkOf(gear)] : [],
+    });
     this.#fleet = new Fleet(eachTank(partsOf), PARTS, material);
     this.#tank.matrixAutoUpdate = false;
     this.#tank.add(this.#part);
@@ -53,19 +59,25 @@ export class GearView {
     tint: Color,
   ): void {
     const { axles, path } = this.#ways[tank.kind][tank.make];
-    const links = metres < LINK_METRES ? path.links : 0;
     this.#tank.matrix.copy(at);
     this.#tank.matrixWorld.copy(at);
+    const voxelsOn = (side: number): number => (side < 0 ? rolled.left : rolled.right) / TANK_VOXEL_METRES;
+    for (const { part, side, at: axle, radius } of axles) {
+      this.#part.position.set(axle[0] * side, axle[1], axle[2]);
+      // The left ones are the right ones turned around, so they roll the other way.
+      this.#part.rotation.set(0, side < 0 ? Math.PI : 0, 0);
+      this.#part.rotateX((-voxelsOn(side) / radius) * side);
+      this.#put(tank, part, tint);
+    }
+    if (path !== null && metres < LINK_METRES) {
+      this.#addLinks(tank, path, voxelsOn, tint);
+    }
+  }
+
+  #addLinks(tank: TankType, path: TrackPath, voxelsOn: (side: number) => number, tint: Color): void {
     for (const side of SIDES) {
-      const voxels = (side < 0 ? rolled.left : rolled.right) / TANK_VOXEL_METRES;
-      for (const { part, at: axle, radius } of axles) {
-        this.#part.position.set(axle[0] * side, axle[1], axle[2]);
-        // The left ones are the right ones turned around, so they roll the other way.
-        this.#part.rotation.set(0, side < 0 ? Math.PI : 0, 0);
-        this.#part.rotateX((-voxels / radius) * side);
-        this.#put(tank, part, tint);
-      }
-      for (let link = 0; link < links; link += 1) {
+      const voxels = voxelsOn(side);
+      for (let link = 0; link < path.links; link += 1) {
         const { y, z, lean } = path.at(link, voxels);
         this.#part.position.set(0, y, z);
         this.#part.rotation.set(lean + Math.PI, side < 0 ? Math.PI : 0, 0, "XYZ");

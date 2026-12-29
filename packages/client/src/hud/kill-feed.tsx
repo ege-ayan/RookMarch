@@ -24,7 +24,6 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.blade]: "cut down",
   [KillMeans.fall]: "fell too far",
   [KillMeans.mauled]: "got",
-  [KillMeans.struck]: "struck down",
 };
 
 /** What has happened to everybody, the newest last. */
@@ -66,7 +65,7 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
           <span class={TEAM_CLASSES[entry.team]}>
             <EmblemIcon team={entry.team} /> {TEAM_NAMES[entry.team]}
           </span>{" "}
-          took {entry.letter}
+          took {entry.name}
         </li>
       );
     case HudNewsKind.title: {

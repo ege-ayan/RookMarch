@@ -3,13 +3,13 @@ import { frontStar, PAPER_WHITE, sideStar } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel, wing } from "../solid/shapes.ts";
 import { OLIVE, STEEL } from "./paints.ts";
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 import { antenna, CANVAS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** Its wheels hang in pairs, on the middle of each of these. */
 const BOGIES = [-14.5, 0, 14.5] as const;
 
-export const SHERMAN_GEAR: Gear = {
+export const SHERMAN_GEAR: TrackGear = {
   x: [9.6, 14],
   z: [-28, 28],
   top: 10,

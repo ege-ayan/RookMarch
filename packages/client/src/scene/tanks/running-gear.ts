@@ -11,8 +11,22 @@ const LINK = "#4d463d";
 type Span = readonly [from: number, to: number];
 type Spot = readonly [x: number, y: number, z: number];
 
-/** What a tank rolls on, given for its right side. `cut` is how steeply the track rises at both ends. */
-export type Gear = {
+/** What a vehicle on the ground rolls on. */
+export type Gear = TrackGear | WheelGear;
+
+/** `sides` is -1 for the left and 1 for the right. A motorcycle has only one wheel at each end. */
+type Side = -1 | 1;
+
+/** Wheels with tyres. `x` is where the inner side of each is. */
+export type WheelGear = {
+  tyres: readonly { side: Side; x: number; z: number }[];
+  radius: number;
+  width: number;
+  paint: Paint;
+};
+
+/** Tracks, given for the right side. `cut` is how steeply they rise at both ends. */
+export type TrackGear = {
   x: Span;
   z: Span;
   top: number;
@@ -30,15 +44,31 @@ export type Gear = {
 
 /** What turns on an axle. Each is measured from the inner end of its own, and faces right. */
 export type WheelPart = "roadWheel" | "driveWheel" | "endWheel" | "roller";
-type Axle = { part: WheelPart; at: Spot; radius: number };
+/** `at` is as if it were on the right. */
+type Axle = { part: WheelPart; side: Side; at: Spot; radius: number };
 
 const TRACK_THICKNESS = 1;
 const ROLLER_RADIUS = 1;
 const TEETH = 9;
 const HOLES = 6;
+const SIDES = [-1, 1] as const;
+const NO_WHEELS = { driveWheel: [], endWheel: [], roller: [] } as const;
+
+export function isTracked(gear: Gear): gear is TrackGear {
+  return "cut" in gear;
+}
 
 /** Both belts, which only seem to move: their links do. */
-export function beltsOf({ x: [inner, outer], z, top, cut }: Gear): Loft[] {
+export function beltsOf(gear: Gear): Loft[] {
+  if (!isTracked(gear)) {
+    return [];
+  }
+  const {
+    x: [inner, outer],
+    z,
+    top,
+    cut,
+  } = gear;
   const belt = (by: number, from: number, to: number, color: string): Loft => {
     const chord = { z: [z[0] + by, z[1] - by], y: top / 2, thick: top - by * 2, cut: cut - by * 0.6 } as const;
     return wing(
@@ -53,25 +83,50 @@ export function beltsOf({ x: [inner, outer], z, top, cut }: Gear): Loft[] {
   return right.flatMap(mirrored).filter((solid) => "sections" in solid);
 }
 
-/** The axles on the right side. */
 export function axlesOf(gear: Gear): readonly Axle[] {
+  if (!isTracked(gear)) {
+    const { tyres, radius } = gear;
+    return tyres.map(({ side, x, z }): Axle => ({ part: "roadWheel", side, at: [x, radius, z], radius }));
+  }
+  return SIDES.flatMap((side) => axlesOfTrack(gear).map((axle): Axle => ({ ...axle, side })));
+}
+
+function axlesOfTrack(gear: TrackGear): Omit<Axle, "side">[] {
   const { x, z, top, wheels, radius, isOverlapping = false, rollers = [], drivesAhead } = gear;
   const [, outer] = x;
   const endRadius = endRadiusOf(gear);
   const height = top - endRadius - TRACK_THICKNESS;
   const inset = endRadius + TRACK_THICKNESS;
   return [
-    ...wheels.map((place, index): Axle => {
+    ...wheels.map((place, index) => {
       const depth = isOverlapping && index % 2 === 1 ? 0.5 : 0;
-      return { part: "roadWheel", at: [outer - depth, TRACK_THICKNESS + radius, place], radius };
+      return { part: "roadWheel" as const, at: [outer - depth, TRACK_THICKNESS + radius, place] as const, radius };
     }),
-    ...rollers.map((place): Axle => ({ part: "roller", at: [outer, top - 2, place], radius: ROLLER_RADIUS })),
+    ...rollers.map((place) => ({
+      part: "roller" as const,
+      at: [outer, top - 2, place] as const,
+      radius: ROLLER_RADIUS,
+    })),
     { part: drivesAhead ? "driveWheel" : "endWheel", at: [outer, height, z[0] + inset], radius: endRadius },
     { part: drivesAhead ? "endWheel" : "driveWheel", at: [outer, height, z[1] - inset], radius: endRadius },
   ];
 }
 
 export function wheelsOf(gear: Gear): Readonly<Record<WheelPart, readonly (Loft | Decal)[]>> {
+  return isTracked(gear) ? wheelsOfTrack(gear) : { ...NO_WHEELS, roadWheel: tyreOf(gear) };
+}
+
+/** A tyre is seen from both sides, unlike what hides behind a track. */
+function tyreOf({ radius, width, paint }: WheelGear): (Loft | Decal)[] {
+  return [
+    wheel([0, 0, 0], radius, width, RUBBER),
+    wheel([-0.1, 0, 0], radius * 0.62, width + 0.2, paint.body),
+    ...holes(width + 0.12, radius * 0.42, radius * 0.11, SHADE),
+    wheel([-0.25, 0, 0], radius * 0.24, width + 0.5, paint.light),
+  ];
+}
+
+function wheelsOfTrack(gear: TrackGear): Readonly<Record<WheelPart, readonly (Loft | Decal)[]>> {
   const { radius, paint } = gear;
   const endRadius = endRadiusOf(gear);
   return {
@@ -102,18 +157,23 @@ export function wheelsOf(gear: Gear): Readonly<Record<WheelPart, readonly (Loft 
 }
 
 /** One link across the right track, a little proud of the belt under it. */
-export function linkOf({ x: [inner, outer] }: Gear): ModelBox {
+export function linkOf({ x: [inner, outer] }: TrackGear): ModelBox {
   return box([inner - 0.06, -0.1, -0.7], [outer + 0.1, 0.32, 0.7], LINK);
 }
 
-/** Both tracks with everything in them, standing still. */
+/** Everything that turns, standing still. */
 export function runningGear(gear: Gear): Solid[] {
   const wheels = wheelsOf(gear);
-  const standing = axlesOf(gear).flatMap(({ part, at }) => wheels[part].map((solid) => movedTo(solid, at)));
-  return [...beltsOf(gear), ...standing.flatMap(mirrored)];
+  const standing = axlesOf(gear).flatMap(({ part, side, at }) =>
+    wheels[part].flatMap((solid) => {
+      const [left, right] = mirrored(movedTo(solid, at));
+      return (side < 0 ? left : right) ?? [];
+    }),
+  );
+  return [...beltsOf(gear), ...standing];
 }
 
-function endRadiusOf({ cut, top }: Gear): number {
+function endRadiusOf({ cut, top }: TrackGear): number {
   return Math.min(cut, top / 2) * 0.86;
 }
 

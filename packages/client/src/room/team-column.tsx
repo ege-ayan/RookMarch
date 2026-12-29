@@ -1,12 +1,13 @@
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, DIFFICULTIES, Difficulty, type RoomMember, type Side } from "@rookmarch/shared/room-plan";
+import { Mode } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
-import { KIT_NAMES } from "../hud/weapon-names.ts";
+import { TRADE_NAMES } from "../hud/weapon-names.ts";
 import { EmblemIcon } from "../icons/icon.tsx";
 import { BotRow } from "./bot-row.tsx";
 import { DIFFICULTY_NAMES } from "./plan-names.ts";
@@ -30,6 +31,8 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   const isHost = plan.hostId === plan.selfId;
   const roster = isHost ? null : (players?.filter((player) => player.team === team) ?? null);
   const count = roster?.length ?? members.length;
+  // Everybody has the same in a night.
+  const hasLoadouts = plan.settings.mode !== Mode.night;
   const others = plan.members.filter(({ name, side: where }) => name !== null && where !== side);
   // Strangers may not leave the smaller team.
   const canJoin =
@@ -55,8 +58,10 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
         )}
       </header>
       <ul>
-        {roster?.map((player) => <PlayerRow key={player.id} player={player} />) ??
-          members.map((member) => <MemberRow key={member.id} member={member} plan={plan} order={order} />)}
+        {roster?.map((player) => <PlayerRow key={player.id} player={player} hasLoadouts={hasLoadouts} />) ??
+          members.map((member) => (
+            <MemberRow key={member.id} member={member} plan={plan} order={order} hasLoadouts={hasLoadouts} />
+          ))}
       </ul>
       {count < places && <p class="free">{count + 1 === places ? "1 place free" : `${places - count} places free`}</p>}
       {isHost && places > people.length && (
@@ -64,7 +69,7 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
           free={places - members.length}
           onAdd={(difficulty, howMany) => {
             for (let added = 0; added < howMany; added += 1) {
-              order({ order: OrderType.addBot, bot: { side, kit: null, difficulty } });
+              order({ order: OrderType.addBot, bot: { side, trade: null, difficulty } });
             }
           }}
           onClear={() => {
@@ -80,35 +85,39 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   );
 }
 
-function PlayerRow({ player: { name, kit, isBot } }: { player: RosterEntry }): JSX.Element {
+type PlayerRowProps = { player: RosterEntry; hasLoadouts: boolean };
+
+function PlayerRow({ player: { name, trade, isBot }, hasLoadouts }: PlayerRowProps): JSX.Element {
   return (
-    <li class={isBot ? "bot" : undefined}>
+    <li class={isBot ? "bot" : "person"}>
       <span class="name">{name}</span>
-      <small>{KIT_NAMES[kit]}</small>
+      {hasLoadouts && <small>{TRADE_NAMES[trade]}</small>}
       {isBot && <small>Bot</small>}
     </li>
   );
 }
 
-type MemberRowProps = { member: RoomMember; plan: PlanNews; order: (order: RoomOrder) => void };
+type MemberRowProps = { member: RoomMember; plan: PlanNews; order: (order: RoomOrder) => void; hasLoadouts: boolean };
 
-function MemberRow({ member, plan, order }: MemberRowProps): JSX.Element {
+function MemberRow({ member, plan, order, hasLoadouts }: MemberRowProps): JSX.Element {
   const { id } = member;
   const isHost = plan.hostId === plan.selfId;
   const remove = (): void => {
     order({ order: OrderType.remove, id });
   };
   if (member.name === null) {
-    const { side, kit, difficulty } = member;
+    const { side, trade, difficulty } = member;
     const apply = (bot: Partial<BotPlan>): void => {
       order({ order: OrderType.changeBot, id, bot });
     };
-    return <BotRow bot={{ side, kit, difficulty }} change={isHost ? { apply, remove } : null} />;
+    return (
+      <BotRow bot={{ side, trade, difficulty }} change={isHost ? { apply, remove } : null} hasLoadouts={hasLoadouts} />
+    );
   }
   return (
-    <li class={id === plan.selfId ? "self" : undefined}>
+    <li class={id === plan.selfId ? "person self" : "person"}>
       <span class="name">{member.name}</span>
-      <small>{KIT_NAMES[member.kit]}</small>
+      {hasLoadouts && <small>{TRADE_NAMES[member.trade]}</small>}
       {id === plan.hostId && <small class="host">Host</small>}
       {isHost && id !== plan.selfId && (
         <button type="button" class="remove" aria-label={`Send ${member.name} away`} onClick={remove}>

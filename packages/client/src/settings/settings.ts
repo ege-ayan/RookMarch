@@ -1,4 +1,6 @@
-import { KITS, Kit } from "@rookmarch/shared/combat/kits";
+import { type LoadoutSlot, parseSlots } from "@rookmarch/shared/combat/loadout-slots";
+
+import { FIRST_SLOTS } from "../loadouts/slots.ts";
 
 /** Pixels the scene is drawn high. The first is for slow computers, the last for sharp eyes. */
 export const RENDER_HEIGHTS = [360, 540, 720, 1080] as const;
@@ -15,9 +17,9 @@ export type Settings = {
   /** How loud everything but the music is, from 0 to 1, and how loud the music. */
   effectsVolume: number;
   musicVolume: number;
-  kit: Kit;
-  /** Whether the player comes back as soon as they may, or only when they say so. */
-  respawnsAutomatically: boolean;
+  /** What the player keeps to take into a match, and which of it they take. */
+  slots: readonly LoadoutSlot[];
+  chosenSlot: number;
   showsFrameRate: boolean;
   showsPing: boolean;
 };
@@ -30,9 +32,8 @@ const Key = {
   sensitivity: "rookmarch.sensitivity",
   effectsVolume: "rookmarch.volume",
   musicVolume: "rookmarch.musicVolume",
-  /** Not `rookmarch.kit`, under which older versions left other numbers. */
-  kit: "rookmarch.class",
-  autoRespawn: "rookmarch.respawnsAutomatically",
+  slots: "rookmarch.loadouts",
+  chosenSlot: "rookmarch.loadout",
   frameRate: "rookmarch.showsFrameRate",
   ping: "rookmarch.showsPing",
 } as const;
@@ -46,15 +47,16 @@ export function loadSettings(): Settings {
   const isSlow = Number(localStorage.getItem(Key.formerHeight)) === slowest;
   const height = Number(localStorage.getItem(Key.renderHeight));
   const sensitivity = Number(localStorage.getItem(Key.sensitivity));
-  const kit = localStorage.getItem(Key.kit);
+  const slots = parseSlots(localStorage.getItem(Key.slots) ?? "") ?? FIRST_SLOTS;
+  const chosenSlot = Number(localStorage.getItem(Key.chosenSlot));
   return {
     renderHeight: RENDER_HEIGHTS.find((known) => known === height) ?? (isSlow ? slowest : USUAL_HEIGHT),
     hasShadows: localStorage.getItem(Key.shadows) !== OFF,
     sensitivity: sensitivity >= SENSITIVITY.min && sensitivity <= SENSITIVITY.max ? sensitivity : 1,
     effectsVolume: storedVolume(Key.effectsVolume) ?? 0.8,
     musicVolume: storedVolume(Key.musicVolume) ?? 0.6,
-    kit: KITS.find((known) => String(known) === kit) ?? Kit.rifleman,
-    respawnsAutomatically: localStorage.getItem(Key.autoRespawn) !== OFF,
+    slots,
+    chosenSlot: chosenSlot in slots ? chosenSlot : 0,
     showsFrameRate: localStorage.getItem(Key.frameRate) !== OFF,
     showsPing: localStorage.getItem(Key.ping) !== OFF,
   };
@@ -66,15 +68,15 @@ function storedVolume(key: string): number | null {
 }
 
 export function saveSettings(settings: Settings): void {
-  const { renderHeight, hasShadows, sensitivity, effectsVolume, musicVolume, kit } = settings;
-  const { respawnsAutomatically, showsFrameRate, showsPing } = settings;
+  const { renderHeight, hasShadows, sensitivity, effectsVolume, musicVolume } = settings;
+  const { slots, chosenSlot, showsFrameRate, showsPing } = settings;
   localStorage.setItem(Key.renderHeight, String(renderHeight));
   localStorage.setItem(Key.shadows, hasShadows ? ON : OFF);
   localStorage.setItem(Key.sensitivity, String(sensitivity));
   localStorage.setItem(Key.effectsVolume, String(effectsVolume));
   localStorage.setItem(Key.musicVolume, String(musicVolume));
-  localStorage.setItem(Key.kit, String(kit));
-  localStorage.setItem(Key.autoRespawn, respawnsAutomatically ? ON : OFF);
+  localStorage.setItem(Key.slots, JSON.stringify(slots));
+  localStorage.setItem(Key.chosenSlot, String(chosenSlot));
   localStorage.setItem(Key.frameRate, showsFrameRate ? ON : OFF);
   localStorage.setItem(Key.ping, showsPing ? ON : OFF);
 }

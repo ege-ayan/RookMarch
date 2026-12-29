@@ -2,13 +2,13 @@ import { PAPER_WHITE, redSideStar, sideNumber } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREEN, STEEL } from "./paints.ts";
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 import { antenna, fuelDrum, GLASS, MACHINE_GUN, muzzleBrake, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** Of the widest part of its turret: how much further in the sides are for every voxel up. */
 const LEAN = -0.32;
 
-const IS_2_GEAR: Gear = {
+const IS_2_GEAR: TrackGear = {
   x: [9.4, 15],
   z: [-29, 30],
   top: 9,

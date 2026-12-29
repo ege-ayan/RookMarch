@@ -11,6 +11,8 @@
   --allies: #a9c46c;
   --axis: #e58f6b;
   --comintern: #f0c64a;
+  /* People stand out from bots wherever there are both. */
+  --person: #7fe06a;
 
   color: var(--paper);
   background: var(--ink);
@@ -127,6 +129,35 @@ button small {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
+/* An arrow at the edge of the picture shows the way to whoever is out of sight. */
+.name-tags .person {
+  color: var(--person);
+  font-size: 1.1rem;
+}
+
+.name-tags .left::before,
+.name-tags .right::after {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.7em;
+  margin: 0 0.3em;
+  background: currentColor;
+  content: "";
+}
+
+.name-tags .left::before {
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+.name-tags .right::after {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.name-tags .supply {
+  color: var(--faded);
+  font-size: 0.95rem;
+}
+
 .allies {
   color: var(--allies);
 }
@@ -169,6 +200,10 @@ button small {
   color: var(--faded);
   text-align: right;
   text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.gear .braced {
+  color: var(--person);
 }
 
 .gear .none {
@@ -367,8 +402,18 @@ kbd {
   color: var(--faded);
 }
 
-.scoreboard .self {
+.scoreboard .person {
+  color: var(--person);
+}
+
+.scoreboard .person.self {
   color: #f3a27a;
+}
+
+.scoreboard .human {
+  padding: 0 0.3em;
+  color: var(--ink);
+  background: var(--person);
 }
 
 .result {
@@ -395,7 +440,7 @@ kbd {
 /* Over the place where the player fell, and below their killer. */
 .death-card {
   position: fixed;
-  inset: 9vh 0 auto;
+  inset: 6.6rem 0 auto;
   display: grid;
   justify-items: center;
   gap: 0.3rem;

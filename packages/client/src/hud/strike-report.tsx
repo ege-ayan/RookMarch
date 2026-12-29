@@ -26,7 +26,7 @@ const ORGAN_NAMES: Readonly<Record<TankOrgan, string>> = {
   [TankOrgan.turret]: "Turret ring",
   [TankOrgan.crew]: "Crew",
 };
-const SIDE_NAMES: Readonly<Record<ArmourSide, string>> = { front: "Front", side: "Side", rear: "Rear" };
+const SIDE_NAMES: Readonly<Record<ArmourSide, string>> = { front: "Front", side: "Side", rear: "Rear", top: "Top" };
 
 /** What a shot of the player has done to a tank. The picture of it is drawn into the gap in the middle. */
 export function StrikeReport({ strike }: { strike: StrikeNews }): JSX.Element {

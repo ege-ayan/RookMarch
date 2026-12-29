@@ -51,6 +51,20 @@ const TANK_STORIES: Stories<TankKind> = {
       text: "One barrel of 37 millimetres that fires slowly and reaches furthest. Few hits bring anything down. It is small, fast, and made of tin.",
     },
   },
+  [TankKind.car]: {
+    [Team.allies]: {
+      role: "Light car",
+      text: "Four wheels, no doors, and a machine gun between the seats that turns all the way around. The fastest way to the other end of the map.",
+    },
+    [Team.axis]: {
+      role: "Motorcycle and sidecar",
+      text: "Three wheels for two people: one steers, the other fires out of the sidecar. The smallest target of all, and the quickest around a corner.",
+    },
+    [Team.comintern]: {
+      role: "Gun lorry",
+      text: "Four Maxim guns on the bed of a lorry. It is as large as a barn and burns like one, but nothing on foot and little in the air stays in front of it.",
+    },
+  },
 };
 
 const PLANE_STORIES: Stories<PlaneKind> = {

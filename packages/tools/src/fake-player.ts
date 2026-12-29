@@ -1,4 +1,4 @@
-import { KITS, Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, TRADES, Trade } from "@rookmarch/shared/combat/loadouts";
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 import {
   encodeArrival,
@@ -60,7 +60,7 @@ export class FakePlayer {
     const player = new FakePlayer(socket, seed);
     return new Promise((resolve, reject) => {
       socket.addEventListener("open", () => {
-        socket.send(encodeHello(`Fake ${seed}`, KITS[seed % KITS.length] ?? Kit.rifleman));
+        socket.send(encodeHello(`Fake ${seed}`, PRESETS[TRADES[seed % TRADES.length] ?? Trade.rifleman]));
         socket.send(encodeArrival(ARRIVALS[seed % ARRIVALS.length] ?? null));
         socket.send(encodeRespawn());
       });
@@ -81,7 +81,7 @@ export class FakePlayer {
   /** Lets bots take every free place, then begins. Only a host is obeyed. */
   startMatch(): void {
     for (const side of SIDES) {
-      const order = { order: OrderType.addBot, bot: { side, kit: null, difficulty: Difficulty.regular } };
+      const order = { order: OrderType.addBot, bot: { side, trade: null, difficulty: Difficulty.regular } };
       for (let place = 0; place < TEAM_SIZE; place += 1) {
         this.#socket.send(encodeOrder(order));
       }
@@ -134,6 +134,7 @@ export class FakePlayer {
       case ServerMessageType.strike:
       case ServerMessageType.medals:
       case ServerMessageType.blocks:
+      case ServerMessageType.strongholds:
       case ServerMessageType.chunkChanges:
       case ServerMessageType.chunkChecksum:
       case ServerMessageType.spawn:
@@ -193,9 +194,9 @@ export class FakePlayer {
       fire: (seconds + this.#seed) % 3 < 0.1,
       aim: false,
       reload: false,
-      grenade: (seconds + this.#seed) % 15 < 0.5,
+      utility: (seconds + this.#seed) % 15 < 0.5,
       melee: (seconds + this.#seed) % 11 < 0.1,
-      build: (seconds + this.#seed) % 25 < 0.1,
+      lean: 0,
       // Gets out of a vehicle now and then, and into whatever is near.
       use: (seconds + this.#seed) % 40 > 39.9,
       slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,

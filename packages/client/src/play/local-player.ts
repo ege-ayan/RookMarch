@@ -1,6 +1,6 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
-import type { Outfit } from "@rookmarch/shared/combat/kits";
+import type { Loadout } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { deckUnder, type Hull, hullAfter } from "@rookmarch/shared/movement/hulls";
@@ -62,11 +62,15 @@ export class LocalPlayer {
   #corrections = 0;
 
   /** `ruins` are those of the same world. */
-  constructor(world: VoxelWorld, ruins: Ruins, { id, feet, outfit }: { id: number; feet: Position; outfit: Outfit }) {
+  constructor(
+    world: VoxelWorld,
+    ruins: Ruins,
+    { id, feet, loadout }: { id: number; feet: Position; loadout: Loadout },
+  ) {
     this.#world = world;
     this.#ruins = ruins;
     this.#id = id;
-    this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, outfit), ride: null } };
+    this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, loadout), ride: null } };
     this.#eyes = new OwnEyes(feet);
   }
 

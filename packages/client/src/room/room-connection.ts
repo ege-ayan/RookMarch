@@ -1,4 +1,4 @@
-import type { Kit } from "@rookmarch/shared/combat/kits";
+import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
@@ -7,7 +7,6 @@ import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
-  encodeAutoRespawn,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -79,6 +78,7 @@ export type RoomEvents = {
   zombieFell: (news: FallNews) => void;
   nightChanged: (state: NightState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
+  strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
   /** What the player's team has of its vehicles now. */
   stockChanged: (stocks: readonly Stock[]) => void;
   /** The match is over, and the next one will be on this map. */
@@ -91,8 +91,8 @@ export type RoomEvents = {
   closed: (code: number) => void;
 };
 
-/** Who enters a room, what they want to carry, and whether they come back as soon as they may. */
-export type Entrant = { name: string; kit: Kit; respawnsAutomatically: boolean };
+/** Who enters a room, and what they want to carry. */
+export type Entrant = { name: string; loadouts: LoadoutSet };
 
 /** The line to one room, open from construction until `leave`. */
 export class RoomConnection {
@@ -100,14 +100,12 @@ export class RoomConnection {
   readonly #events: RoomEvents;
   readonly #ended = new AbortController();
   readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
-  #kit: Kit;
-  #respawnsAutomatically: boolean;
+  #loadouts: LoadoutSet;
   #pinging: number | null = null;
 
   constructor(code: string, entrant: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
-    this.#kit = entrant.kit;
-    this.#respawnsAutomatically = entrant.respawnsAutomatically;
+    this.#loadouts = entrant.loadouts;
     this.#socket = new WebSocket(`/api/rooms/${code}/socket`);
     this.#socket.binaryType = "arraybuffer";
     this.#send = deliveredOver(conditions, (packet) => {
@@ -122,8 +120,7 @@ export class RoomConnection {
     this.#socket.addEventListener(
       "open",
       () => {
-        this.#send(encodeHello(entrant.name, this.#kit));
-        this.#send(encodeAutoRespawn(this.#respawnsAutomatically));
+        this.#send(encodeHello(entrant.name, this.#loadouts));
         this.#ping();
         this.#pinging = window.setInterval(() => {
           this.#ping();
@@ -160,23 +157,15 @@ export class RoomConnection {
     this.#send(encodeChunkRequest(chunk));
   }
 
-  /** Asks for another kit. Before the line is open, the hello will ask for it. */
-  choose(kit: Kit): void {
-    this.#kit = kit;
+  /** Asks to carry something else. Before the line is open, the hello will ask for it. */
+  choose(loadouts: LoadoutSet): void {
+    this.#loadouts = loadouts;
     if (this.#socket.readyState === WebSocket.OPEN) {
-      this.#send(encodeLoadout(kit));
+      this.#send(encodeLoadout(loadouts));
     }
   }
 
-  /** Asks to come back as soon as possible, or only after `respawn`. */
-  setAutoRespawn(isOn: boolean): void {
-    this.#respawnsAutomatically = isOn;
-    if (this.#socket.readyState === WebSocket.OPEN) {
-      this.#send(encodeAutoRespawn(isOn));
-    }
-  }
-
-  /** Asks to come in now. */
+  /** Asks to come in as soon as that is allowed. */
   respawn(): void {
     this.#send(encodeRespawn());
   }
@@ -277,6 +266,9 @@ export class RoomConnection {
         break;
       case ServerMessageType.zones:
         this.#events.zonesChanged(message.zones);
+        break;
+      case ServerMessageType.strongholds:
+        this.#events.strongholdsChanged(message.strongholds);
         break;
       case ServerMessageType.stock:
         this.#events.stockChanged(message.stocks);

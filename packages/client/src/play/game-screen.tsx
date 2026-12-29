@@ -166,9 +166,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           settings={settings}
           isLoaded={isLoaded}
           order={order}
-          onKitChange={(kit) => {
-            onSettingsChange({ ...settings, kit });
-          }}
+          onSettingsChange={onSettingsChange}
           onPlay={async () => {
             await game.current?.takeControl();
           }}

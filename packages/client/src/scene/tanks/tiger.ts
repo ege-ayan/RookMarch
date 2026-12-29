@@ -2,10 +2,10 @@ import { PAPER_WHITE, sideCross, sideNumber } from "../solid/insignia.ts";
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREY, STEEL, TRACK } from "./paints.ts";
-import type { Gear } from "./running-gear.ts";
+import type { TrackGear } from "./running-gear.ts";
 import { GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
 
-const TIGER_GEAR: Gear = {
+const TIGER_GEAR: TrackGear = {
   x: [9, 15.4],
   z: [-30, 30],
   top: 10.6,

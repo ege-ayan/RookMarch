@@ -1,6 +1,5 @@
-import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
-import { gearOf } from "@rookmarch/shared/combat/kits";
 import { heldFirearm, heldWeapon } from "@rookmarch/shared/combat/soldier";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";
@@ -25,16 +24,18 @@ export type HudWeapon = {
   rounds: number;
   magazine: number;
   isReloading: boolean;
-  /** How often it can be loaded again. Null for as often as the player likes. */
-  spares: number | null;
+  /** How many rounds are left to load. Null for no end of them. */
+  reserve: number | null;
 };
 
 /** What a soldier on foot has besides their weapons. */
 export type HudGear = {
-  /** Null for a kit with nothing to throw. */
-  thrown: { weapon: Weapon; left: number } | null;
-  /** Walls of sandbags left. Null for a kit without any. */
-  sandbags: number | null;
+  /** What the key for it does. Null for nothing. */
+  utility: { weapon: Weapon; left: number } | null;
+  /** How much the armour under their coat still stops. */
+  plates: number;
+  /** They rest their weapon on sandbags. */
+  isBraced: boolean;
 };
 
 /** What a pilot has to do something about, as the HUD words it. */
@@ -98,8 +99,8 @@ export type HudAftermath = {
 export type HudState = {
   team: Team;
   health: number;
-  /** The one that the player's trigger fires now. */
-  weapon: HudWeapon;
+  /** The one that the player's trigger fires now. Null at the wheel of a car. */
+  weapon: HudWeapon | null;
   isAiming: boolean;
   /** The player looks through a telescope. */
   isInScope: boolean;
@@ -115,6 +116,8 @@ export type HudState = {
   boarding: string | null;
   /** Seconds until the player may be back in the match, null while they live. */
   respawnSeconds: number | null;
+  /** The player has said that they want to come back. */
+  hasAsked: boolean;
   /** Null while the player lives, and once they choose how to come back. */
   aftermath: HudAftermath | null;
   /** Null while the player has nothing to choose. */
@@ -126,7 +129,7 @@ export type HudState = {
   secondsLeft: number | null;
   /** Null in a match between two teams. */
   night: HudNight | null;
-  /** Null in a match that is not about them. */
+  /** The zones of a match that is about them, and the strongholds of the map. Null without any. */
   zones: HudZones | null;
   /** The player asks for the scoreboard. */
   wantsScores: boolean;
@@ -147,9 +150,9 @@ export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: Fir
   }
   switch (ride.seat) {
     case Seat.driver:
-      return { weapon: tankTraits(ride.tank).gun, state: ride.tank.gun };
+      return { weapon: tankTraits(ride.tank).gun ?? tankTraits(ride.tank).machineGun, state: ride.tank.gun };
     case Seat.gunner:
-      return { weapon: Weapon.machineGun, state: ride.machineGun };
+      return { weapon: ride.weapon, state: ride.machineGun };
     case Seat.pilot:
       return { weapon: planeTraits(ride.plane).guns, state: ride.plane.guns };
     case Seat.gun:
@@ -157,18 +160,20 @@ export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: Fir
   }
 }
 
-export function hudWeapon({ weapon, state: { rounds, reloadTicks, spares } }: ReturnType<typeof weaponOf>): HudWeapon {
-  return { weapon, rounds, magazine: ARSENAL[weapon].magazine, isReloading: reloadTicks > 0, spares };
+export function hudWeapon({ weapon, state: { rounds, reloadTicks, reserve } }: ReturnType<typeof weaponOf>): HudWeapon {
+  return { weapon, rounds, magazine: ARSENAL[weapon].magazine, isReloading: reloadTicks > 0, reserve };
 }
 
-/** Null for whoever sits in a vehicle. `sandbags` is how many walls the player has left. */
-export function hudGear({ soldier: { arms }, ride }: Actor, sandbags: number): HudGear | null {
-  const gear = gearOf(arms.outfit);
+/** Whether the trigger does anything where the player sits. Whoever drives a car leaves the gun to another. */
+export function hasTrigger(ride: Ride | null): boolean {
+  return ride?.seat !== Seat.driver || tankTraits(ride.tank).gun !== null;
+}
+
+/** Null for whoever sits in a vehicle. */
+export function hudGear({ soldier: { arms }, ride }: Actor, plates: number): HudGear | null {
+  const { thrown, thrownLeft, isBraced } = arms;
   return ride === null
-    ? {
-        thrown: arms.thrown === null ? null : { weapon: arms.thrown, left: arms.thrownLeft },
-        sandbags: gear.sandbags === 0 ? null : sandbags,
-      }
+    ? { utility: thrown === null ? null : { weapon: thrown, left: thrownLeft }, plates, isBraced }
     : null;
 }
 

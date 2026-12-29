@@ -7,17 +7,17 @@ import type { Viewpoint } from "../scene/world-view.ts";
 import { type Following, followingViewpoint, type Look } from "./follow-view.ts";
 import { planeOf, type Scenery, tankOf } from "./scenery.ts";
 
-/** How long the player sees the place where they fell, then their killer, and then at least the choice before a life. */
-const SECONDS = { fallen: 3, killer: 3, choice: 3 } as const;
+/** How long the player sees the place where they fell, and then their killer. */
+const SECONDS = { fallen: 3, killer: 3 } as const;
 
 /** This share of the way to their killer a fallen player's head turns each second. */
 const TURNING = 3;
 
 /** How the camera looks at a killer: on foot, in a tank and in an aircraft. Low, as words stand under them. */
 const SHOTS = {
-  person: { above: 0.85, behind: 3.4, room: 0.25 },
-  tank: { above: 1.4, behind: 11, room: 0.8 },
-  plane: { above: -2, behind: 16, room: 0.8 },
+  person: { above: 0.85, behind: 3.4, room: 0.25, sinks: 1 },
+  tank: { above: 1.4, behind: 11, room: 0.8, sinks: 1 },
+  plane: { above: -2, behind: 16, room: 0.8, sinks: 16 },
 } as const satisfies Record<string, Following>;
 /** From where, in radians away from where the killer looks. The first is best: into their face, a little from the side. */
 const SIDES = [Math.PI - 0.6, Math.PI + 0.6, Math.PI / 2, -Math.PI / 2, 0.4] as const;
@@ -82,12 +82,6 @@ export class Aftermath {
 
   isPlaying(now: number): boolean {
     return this.#death !== null && now < this.#death.endsAt;
-  }
-
-  /** Until whoever comes back by themselves has had time to choose, and 0 for all others. */
-  secondsLeft(now: number): number {
-    const endsAt = this.#death === null ? now : this.#death.endsAt + SECONDS.choice * 1000;
-    return Math.max(0, Math.ceil((endsAt - now) / 1000));
   }
 
   /** Turns the head of a fallen player towards their killer. */

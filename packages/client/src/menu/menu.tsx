@@ -1,20 +1,16 @@
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
 import { Mode } from "@rookmarch/shared/rules";
-import { TEAMS, Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
-import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
-import { ClassStage } from "../play/class-stage.tsx";
 import { rememberedName, rememberName } from "../remembered-name.ts";
-import type { Settings } from "../settings/settings.ts";
 
 export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", room: "room" } as const;
 
 export type Destination =
   | { kind: typeof DestinationKind.quickPlay; mode: Mode }
-  | { kind: typeof DestinationKind.newRoom }
+  | { kind: typeof DestinationKind.newRoom; mode: Mode }
   | { kind: typeof DestinationKind.room; code: string };
 
 const WEBSITE = "https://rookmarch.party";
@@ -24,18 +20,15 @@ type MenuProps = {
   invitedTo: string | null;
   notice: string | null;
   busy: boolean;
-  settings: Settings;
-  onSettingsChange: (settings: Settings) => void;
   onPlay: (name: string, destination: Destination) => void;
   onOpenArmoury: () => void;
   onOpenSettings: () => void;
 };
 
-export function Menu(props: MenuProps): JSX.Element {
-  const { invitedTo, notice, busy, settings, onSettingsChange, onPlay } = props;
+/** A name, and five ways on. Everything else waits behind them. */
+export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSettings }: MenuProps): JSX.Element {
   const [name, setName] = useState(rememberedName);
   const [problem, setProblem] = useState<string | null>(null);
-  const [team, setTeam] = useState<Team>(Team.allies);
 
   const play = (destination: Destination): void => {
     const shown = parsePlayerName(name);
@@ -49,7 +42,7 @@ export function Menu(props: MenuProps): JSX.Element {
 
   return (
     <main class="menu">
-      <section class="panel ways">
+      <section class="panel">
         <h1>Rookmarch</h1>
         <p role="alert" class="notice">
           {problem ?? notice}
@@ -79,134 +72,96 @@ export function Menu(props: MenuProps): JSX.Element {
               }}
             />
           </label>
-          <button type="submit" class="primary" disabled={busy}>
-            {invitedTo === null ? "Quick play" : `Join room ${invitedTo}`}
-          </button>
+          <div class="ways">
+            <button type="submit" class="primary" disabled={busy}>
+              {invitedTo === null ? "Quick match" : `Join room ${invitedTo}`}
+            </button>
+            {invitedTo === null && <OwnRooms busy={busy} play={play} />}
+            <button type="button" onClick={onOpenSettings}>
+              Settings
+            </button>
+            <button type="button" onClick={onOpenArmoury}>
+              Armoury
+            </button>
+          </div>
         </form>
         {invitedTo === null ? (
-          <OtherWays busy={busy} play={play} setProblem={setProblem} />
+          <CodeForm busy={busy} play={play} setProblem={setProblem} />
         ) : (
           <a href="/">Play somewhere else</a>
         )}
-        <nav aria-label="More">
-          <button type="button" onClick={props.onOpenArmoury}>
-            Armoury
-          </button>
-          <button type="button" onClick={props.onOpenSettings}>
-            Settings
-          </button>
-          <a href={WEBSITE}>Website</a>
-        </nav>
+        <footer>
+          <a href={WEBSITE}>rookmarch.party</a>
+        </footer>
       </section>
-      <ClassStage
-        team={team}
-        wanted={settings.kit}
-        granted={null}
-        onChange={(kit) => {
-          onSettingsChange({ ...settings, kit });
-        }}
-      >
-        <UniformChoice team={team} onChange={setTeam} />
-      </ClassStage>
     </main>
   );
 }
 
-type OtherWaysProps = {
-  busy: boolean;
-  play: (destination: Destination) => void;
-  setProblem: (problem: string) => void;
-};
+type WayProps = { busy: boolean; play: (destination: Destination) => void };
 
-function OtherWays({ busy, play, setProblem }: OtherWaysProps): JSX.Element {
-  const [typedCode, setTypedCode] = useState("");
+/** Both lead to the same screen, where the host may still change everything. */
+function OwnRooms({ busy, play }: WayProps): JSX.Element {
   return (
     <>
-      <div class="modes">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            play({ kind: DestinationKind.quickPlay, mode: Mode.zones });
-          }}
-        >
-          Zone capture
-          <small>Hold three flags</small>
-        </button>
-        <button
-          type="button"
-          class="night"
-          disabled={busy}
-          onClick={() => {
-            play({ kind: DestinationKind.quickPlay, mode: Mode.night });
-          }}
-        >
-          Night Shift
-          <small>Survive the dead</small>
-        </button>
-      </div>
       <button
         type="button"
         disabled={busy}
         onClick={() => {
-          play({ kind: DestinationKind.newRoom });
+          play({ kind: DestinationKind.newRoom, mode: Mode.battle });
         }}
       >
-        Create a room
-        <small>Pick the map, the sides and every bot</small>
+        Custom lobby
       </button>
-      <form
-        class="row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const code = parseRoomCode(typedCode);
-          if (code === null) {
-            setProblem(`A room code has ${ROOM_CODE_LENGTH} letters and digits.`);
-          } else {
-            play({ kind: DestinationKind.room, code });
-          }
+      <button
+        type="button"
+        class="night"
+        disabled={busy}
+        onClick={() => {
+          play({ kind: DestinationKind.newRoom, mode: Mode.night });
         }}
       >
-        <label>
-          Room code
-          <input
-            type="text"
-            class="code"
-            value={typedCode}
-            maxLength={ROOM_CODE_LENGTH}
-            autoComplete="off"
-            spellcheck={false}
-            onInput={(event) => {
-              setTypedCode(event.currentTarget.value);
-            }}
-          />
-        </label>
-        <button type="submit" disabled={busy}>
-          Join
-        </button>
-      </form>
+        Night Shift
+      </button>
     </>
   );
 }
 
-/** Which side a match puts somebody on is not known yet, so this is only to look at. */
-function UniformChoice({ team, onChange }: { team: Team; onChange: (team: Team) => void }): JSX.Element {
+/** For whoever was told a code instead of sent a link. */
+function CodeForm({ busy, play, setProblem }: WayProps & { setProblem: (problem: string) => void }): JSX.Element {
+  const [typedCode, setTypedCode] = useState("");
   return (
-    <fieldset class="uniforms">
-      <legend>Uniform</legend>
-      {TEAMS.map((one) => (
-        <label key={one} class={TEAM_CLASSES[one]}>
-          <input
-            type="radio"
-            name="uniform"
-            checked={one === team}
-            onChange={() => {
-              onChange(one);
-            }}
-          />
-          {TEAM_NAMES[one]}
-        </label>
-      ))}
-    </fieldset>
+    <form
+      class="row"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const code = parseRoomCode(typedCode);
+        if (code === null) {
+          setProblem(`A room code has ${ROOM_CODE_LENGTH} letters and digits.`);
+        } else {
+          play({ kind: DestinationKind.room, code });
+        }
+      }}
+    >
+      <label>
+        Room code
+        <input
+          type="text"
+          class="code"
+          value={typedCode}
+          maxLength={ROOM_CODE_LENGTH}
+          autoComplete="off"
+          spellcheck={false}
+          onInput={(event) => {
+            setTypedCode(event.currentTarget.value);
+          }}
+        />
+      </label>
+      {typedCode.length > 0 && (
+        <button type="submit" disabled={busy}>
+          Join
+        </button>
+      )}
+    </form>
   );
 }

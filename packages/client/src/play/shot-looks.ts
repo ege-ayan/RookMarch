@@ -49,7 +49,6 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.panzerschreck]: ROCKET,
   [Weapon.spade]: BLADE,
   [Weapon.knife]: BLADE,
-  [Weapon.butt]: BLADE,
   [Weapon.grenade]: THROWN,
   [Weapon.smokeGrenade]: THROWN,
   [Weapon.ammoBox]: { width: 0.3, length: 0.45, glow: Glow.none },
@@ -85,6 +84,27 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.bile]: NOTHING,
   [Weapon.ironGun]: { width: 0.34, length: 1.6, glow: Glow.warm },
   [Weapon.flak]: { width: 0.13, length: 6, glow: Glow.warm },
+  [Weapon.owen]: SMALL,
+  [Weapon.piat]: { width: 0.16, length: 0.5, glow: Glow.none },
+  [Weapon.welrod]: { width: 0.015, length: 0.8, glow: Glow.none },
+  [Weapon.mg34]: { width: 0.04, length: 5, glow: Glow.warm },
+  [Weapon.beretta38]: SMALL,
+  [Weapon.p38]: SMALL,
+  [Weapon.volkssturmgewehr]: RIFLE,
+  [Weapon.avs36]: RIFLE,
+  [Weapon.fedorov]: RIFLE,
+  [Weapon.pps43]: SMALL,
+  [Weapon.maximTokarev]: { width: 0.045, length: 6, glow: Glow.warm },
+  [Weapon.nagant]: SMALL,
+  [Weapon.obrez]: RIFLE,
+  [Weapon.quadMaxim]: { width: 0.045, length: 4, glow: Glow.warm },
+  [Weapon.medicineBox]: { width: 0.3, length: 0.45, glow: Glow.none },
+  [Weapon.repairKit]: NOTHING,
+  [Weapon.sandbags]: NOTHING,
+  [Weapon.signalSmoke]: THROWN,
+  [Weapon.bouncingMine]: { width: 0.16, length: 0.16, glow: Glow.none },
+  [Weapon.airStrike]: BOMB,
+  [Weapon.mineBurst]: NOTHING,
   [Weapon.sten]: SMALL,
   [Weapon.greaseGun]: SMALL,
   [Weapon.m1Carbine]: SMALL,
@@ -128,13 +148,35 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.gob]: { width: 0.3, length: 0.36, glow: Glow.green },
 };
 
-/** Every second round of an anti-aircraft tank burns green, so that its gunner sees where they go. */
-const GREEN_TRACER: StreakLook = { width: 0.16, length: 8, glow: Glow.green };
-const GREEN_TRACED: ReadonlySet<Weapon> = new Set([Weapon.skinkGuns, Weapon.wirbelwindGuns, Weapon.zsu37Gun]);
+/** Every so many rounds of a gun one burns brightly, so that whoever fires it at something fast sees where they go. */
+type Tracer = { every: number; look: StreakLook };
+
+const GREEN: Tracer = { every: 2, look: { width: 0.16, length: 8, glow: Glow.green } };
+const RED_TRACER: Tracer = { every: 2, look: { width: 0.2, length: 16, glow: Glow.fire } };
+const GREEN_TRACER: Tracer = { every: 2, look: { width: 0.2, length: 16, glow: Glow.green } };
+const WHITE_TRACER: Tracer = { every: 2, look: { width: 0.2, length: 16, glow: Glow.warm } };
+
+/** Each country fills its belts for aircraft with a colour of its own. */
+const TRACERS: ReadonlyMap<Weapon, Tracer> = new Map([
+  [Weapon.skinkGuns, GREEN],
+  [Weapon.wirbelwindGuns, GREEN],
+  [Weapon.zsu37Gun, GREEN],
+  [Weapon.mustangGuns, RED_TRACER],
+  [Weapon.lightningGuns, RED_TRACER],
+  [Weapon.dauntlessGuns, RED_TRACER],
+  [Weapon.messerschmittGuns, WHITE_TRACER],
+  [Weapon.fockeWulfGuns, WHITE_TRACER],
+  [Weapon.stukaGuns, WHITE_TRACER],
+  [Weapon.yak9Guns, GREEN_TRACER],
+  [Weapon.la5Guns, GREEN_TRACER],
+  [Weapon.il2Guns, GREEN_TRACER],
+  [Weapon.quadMaxim, { every: 4, look: { width: 0.09, length: 8, glow: Glow.green } }],
+]);
 
 /** `number` counts the shots of someone. */
 export function streakOf(weapon: Weapon, number: number): StreakLook {
-  return GREEN_TRACED.has(weapon) && number % 2 === 0 ? GREEN_TRACER : STREAKS[weapon];
+  const tracer = TRACERS.get(weapon);
+  return tracer !== undefined && number % tracer.every === 0 ? tracer.look : STREAKS[weapon];
 }
 
 /** Where the muzzle of a rifle is seen, in metres from the eyes. */
@@ -156,6 +198,16 @@ const SHORTER_METRES = new Map<Weapon, number>([
   [Weapon.tokarev, 0.55],
   [Weapon.tozB, 0.16],
   [Weapon.ptrs, -0.45],
+  [Weapon.owen, 0.34],
+  [Weapon.beretta38, 0.24],
+  [Weapon.pps43, 0.3],
+  [Weapon.volkssturmgewehr, 0.16],
+  [Weapon.fedorov, 0.18],
+  [Weapon.piat, 0.3],
+  [Weapon.welrod, 0.42],
+  [Weapon.p38, 0.54],
+  [Weapon.nagant, 0.52],
+  [Weapon.obrez, 0.4],
   [Weapon.sten, 0.34],
   [Weapon.greaseGun, 0.4],
   [Weapon.m1Carbine, 0.16],

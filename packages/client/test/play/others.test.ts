@@ -23,6 +23,8 @@ function pose(x: number, yaw = 0): PlayerPose {
     isReloading: false,
     isMarked: false,
     isDown: false,
+    lean: 0,
+    isClimbing: false,
   };
 }
 

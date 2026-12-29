@@ -292,6 +292,35 @@ function rocketReload(weapon: HandWeapon): Move {
   };
 }
 
+/** A bomb is laid into the trough at the front, on which the spring then waits. */
+function bombReload(weapon: HandWeapon): Move {
+  const { left } = restOf(weapon);
+  const shift: Spot = [-0.05, -0.02, 0.06];
+  const turn: Spot = [0.3, 0.42, 0.1];
+  const inTheTrough: Spot = [-1.6, 4.6, -19];
+  const bomb: Track = [
+    [0.08, [0, 0, -60]],
+    [0.36, [-8, -30, 24]],
+    [0.58, [0, 7, -1]],
+    [0.7, NOWHERE],
+  ];
+  return {
+    shift: [...presented(shift), ...jolts(shift, 0.72, [0, -0.02, 0]), ...lowered(shift)],
+    turn: [...presented(turn), ...jolts(turn, 0.72, [-0.05, 0, 0]), ...lowered(turn)],
+    magazine: bomb,
+    left: [
+      [0.1, left],
+      [0.32, TO_THE_BELT],
+      [0.38, TO_THE_BELT],
+      [0.58, shifted(inTheTrough, [0, 7, -1])],
+      [0.7, inTheTrough],
+      [0.76, inTheTrough],
+      [0.9, left],
+    ],
+    clicks: [0.14, 0.7, 0.76],
+  };
+}
+
 const RELOADS = new Map<HandWeapon, (weapon: HandWeapon) => Move>([
   [Weapon.garand, enBlocReload],
   [Weapon.trenchGun, tubeReload],
@@ -318,9 +347,17 @@ const RELOADS = new Map<HandWeapon, (weapon: HandWeapon) => Move>([
     (weapon) =>
       changeOfMagazine(weapon, FROM_THE_SIDE, { grab: [-7.6, -0.8, -7], near: [-6, 0, 0], far: [-9, -24, 8] }),
   ],
+  [
+    Weapon.owen,
+    (weapon) => changeOfMagazine(weapon, FROM_ABOVE, { grab: [-1.9, 10, -7], near: [-1, 5, 0], far: [-9, -30, 8] }),
+  ],
   [Weapon.auto5, tubeReload],
   [Weapon.sawnOff, breakOpenReload],
   [Weapon.browning, beltReload],
+  [Weapon.mg34, beltReload],
+  [Weapon.maximTokarev, beltReload],
+  [Weapon.obrez, singleRounds],
+  [Weapon.piat, bombReload],
   [Weapon.panzerfaust, rocketReload],
   [Weapon.pocket88, rocketReload],
   [Weapon.pocketOrgan, rocketReload],
