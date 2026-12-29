@@ -13,16 +13,17 @@ let loading: Promise<void> | null = null;
 
 /** Fetches what a release has saved of the maps, once for all rooms on this machine. Without it they are built here. */
 export async function loadArenas(assets: Fetcher): Promise<void> {
-  if (typeof HAS_SAVED_ARENAS === "undefined") {
+  if (typeof ARENAS_VERSION === "undefined") {
     return;
   }
-  loading ??= Promise.all(MAP_IDS.map((id) => loadArena(assets, id))).then(() => undefined);
+  const version = ARENAS_VERSION;
+  loading ??= Promise.all(MAP_IDS.map((id) => loadArena(assets, version, id))).then(() => undefined);
   await loading;
 }
 
-async function loadArena(assets: Fetcher, id: MapId): Promise<void> {
+async function loadArena(assets: Fetcher, version: string, id: MapId): Promise<void> {
   try {
-    const answer = await assets.fetch(new Request(new URL(savedArena(id), "https://assets.local")));
+    const answer = await assets.fetch(new Request(new URL(savedArena(version, id), "https://assets.local")));
     // A path without a file is answered with a page.
     const isPage = answer.headers.get("Content-Type")?.startsWith("text/html") ?? false;
     if (answer.ok && !isPage) {

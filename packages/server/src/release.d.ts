@@ -1,5 +1,5 @@
-/** Defined where the saved arenas lie next to the game: in a release, and where a browser tests it. */
-declare const HAS_SAVED_ARENAS: true | undefined;
+/** A mark of what is in the saved arenas. Defined where they lie next to the game: in a release and its rehearsal. */
+declare const ARENAS_VERSION: string | undefined;
 
 /** The one thing that is used of it. The types of Node would clash with those of Workers. */
 declare module "node:zlib" {
