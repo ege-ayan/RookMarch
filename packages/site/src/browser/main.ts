@@ -9,8 +9,8 @@ listen();
 for (const table of document.querySelectorAll<HTMLTableElement>("table[data-sortable]")) {
   sortable(table);
 }
-for (const menu of document.querySelectorAll<HTMLDetailsElement>(".bar details")) {
-  closeOutside(menu);
+for (const bar of document.querySelectorAll<HTMLElement>(".bar")) {
+  closeOutside(bar);
 }
 carryTorch(document.querySelectorAll<HTMLElement>('[data-sky="night"] .opening'));
 watch(document.querySelectorAll<HTMLElement>(VIEWERS));

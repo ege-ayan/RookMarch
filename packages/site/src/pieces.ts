@@ -112,9 +112,9 @@ export function viewer(
 ): Html {
   const xray = xrayed(entry.exhibit);
   return html`<div class="viewer" data-entry="${section}/${entry.id}">
-      <div class="stage">${isBelow ? portrait(section, entry) : likeness(section, entry)}</div>
+      <div class="stage">${isBelow ? portrait(section, entry) : likeness(section, entry)}${xray === null ? null : XRAY_BUTTON}</div>
       <p class="hint" hidden>Drag to turn it</p>
-      ${xray === null ? null : xrayOf(xray)}
+      ${xray === null ? null : legendOf(xray)}
       ${
         choices.length === 0
           ? null
@@ -126,11 +126,13 @@ export function viewer(
     </div>`;
 }
 
-/** The button that looks inside, and what the colours mean. The script shows them. */
-function xrayOf({ plates, stories }: Xray): Html {
+/** Looks inside. The script shows it, and the legend with it. */
+const XRAY_BUTTON = html`<button type="button" class="xray" aria-pressed="false" hidden>X-ray</button>`;
+
+/** What the colours mean of what is inside. */
+function legendOf({ plates, stories }: Xray): Html {
   const swatch = (color: string): Html => html`<i style="background: ${color}"></i>`;
-  return html`<button type="button" class="xray" aria-pressed="false" hidden>X-ray</button>
-      <div class="xray-legend" hidden>
+  return html`<div class="xray-legend" hidden>
         ${
           plates === null
             ? null

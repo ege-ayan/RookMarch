@@ -57,16 +57,17 @@ function documentWith({ path, title, description, body, isAtNight = false }: Pag
 `.text;
 }
 
+/** Where the bar is too narrow for the links, they are shown while the `details` before them are open. */
 function bar(path: string): Html {
   return html`<header class="bar">
       <a class="wordmark" href="/"><img src="${ICONS.svg}" width="28" height="28" alt="" />Rookmarch</a>
-      <a class="play" href="${GAME}">Play</a>
       <details>
         <summary aria-label="Menu"><span></span></summary>
-        <nav aria-label="Main">
-          ${PARTS.map(([name, to]) => html`<a href="${to}"${path.startsWith(to) ? html` aria-current="page"` : null}>${name}</a>`)}
-        </nav>
       </details>
+      <nav aria-label="Main">
+        ${PARTS.map(([name, to]) => html`<a href="${to}"${path.startsWith(to) ? html` aria-current="page"` : null}>${name}</a>`)}
+      </nav>
+      <a class="play" href="${GAME}">Play</a>
     </header>`;
 }
 
