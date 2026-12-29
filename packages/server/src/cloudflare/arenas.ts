@@ -7,7 +7,7 @@ import { Arena } from "../match/arena.ts";
 import { savedArena } from "./saved-arenas.ts";
 
 const arenas = new Map<MapId, WeakRef<Arena>>();
-/** Every map as a release has saved it, compressed. Together they take less memory than one that is open. */
+/** Every map as a release has saved it, compressed. Together they take 23 MB. */
 const saved = new Map<MapId, Uint8Array>();
 let loading: Promise<void> | null = null;
 

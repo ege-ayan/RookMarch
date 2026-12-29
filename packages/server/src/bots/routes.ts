@@ -1,3 +1,5 @@
+import { gunzipSync } from "node:zlib";
+
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -14,6 +16,8 @@ import { Ways } from "./ways.ts";
 const CELLS_PER_TICK = { again: 10_000, first: 60_000 } as const;
 /** After a blast the ways to a goal are found again, but not more often than this. */
 const REFRESH_TICKS = TICKS_PER_SECOND * 2;
+/** Saved ways to one goal are opened every so many ticks, as that takes about two milliseconds. */
+const OPEN_TICKS = 3;
 /** How far ahead a walker looks for the furthest cell that they can go straight to. */
 const LOOKAHEAD = 7;
 
@@ -32,21 +36,28 @@ export type Leg = { place: Position; needsJump: boolean };
 export class Routes {
   readonly #grid: Ground;
   readonly #goals: readonly number[];
+  readonly #saved: readonly Uint8Array[];
   readonly #fields = new Map<number, Field>();
   readonly #wanted = new Set<number>();
   #tick = 0;
   /** Whether the ground has changed since the search began. */
   #isSpoilt = false;
+  /** Whether it has changed since the ways were saved. */
+  #isAsSaved = true;
   #search: { goal: number; search: Search } | null = null;
+  #openedAt = Number.NEGATIVE_INFINITY;
 
-  constructor(grid: Ground, goals: readonly FlatPlace[]) {
+  /** `saved` are the ways to these goals over untouched ground, compressed, or nothing where nobody has saved them. */
+  constructor(grid: Ground, goals: readonly FlatPlace[], saved: readonly Uint8Array[] = []) {
     this.#grid = grid;
+    this.#saved = saved;
     this.#goals = goals.map(([x, z]) => cellOf([x, 0, z]));
   }
 
   /** The ground has changed. */
   spoil(): void {
     this.#isSpoilt = true;
+    this.#isAsSaved = false;
     for (const field of this.#fields.values()) {
       field.isStale = true;
     }
@@ -55,6 +66,9 @@ export class Routes {
   /** Finds the ways to the goals that were asked for, a part of one of them in each tick. */
   step(tick: number): void {
     this.#tick = tick;
+    if (this.#awaitsSaved(tick)) {
+      return;
+    }
     this.#search ??= this.#nextSearch(tick);
     if (this.#search === null) {
       return;
@@ -63,7 +77,7 @@ export class Routes {
     if (this.#search.search.advance(isAwaited ? CELLS_PER_TICK.first : CELLS_PER_TICK.again)) {
       const { goal, search } = this.#search;
       this.#fields.set(goal, {
-        ways: new Ways(search.distances),
+        ways: Ways.from(search.distances),
         foundAt: tick,
         askedAt: tick,
         isStale: this.#isSpoilt,
@@ -113,6 +127,21 @@ export class Routes {
     }
     field.askedAt = this.#tick;
     return field.ways;
+  }
+
+  /** Opens saved ways to a goal that somebody waits for, when it is time to. False when there are none to be opened. */
+  #awaitsSaved(tick: number): boolean {
+    const goal = this.#unknown().find((one) => this.#saved[one] !== undefined);
+    const zipped = goal === undefined ? undefined : this.#saved[goal];
+    if (goal === undefined || zipped === undefined) {
+      return false;
+    }
+    if (tick - this.#openedAt >= OPEN_TICKS) {
+      this.#openedAt = tick;
+      const ways = Ways.load(gunzipSync(zipped));
+      this.#fields.set(goal, { ways, foundAt: tick, askedAt: tick, isStale: !this.#isAsSaved });
+    }
+    return true;
   }
 
   /** The goals that somebody waits for, as no way to them is known at all. */

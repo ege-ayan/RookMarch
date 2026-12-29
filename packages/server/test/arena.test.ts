@@ -1,9 +1,14 @@
+import { gunzipSync } from "node:zlib";
+
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { CHUNK_COUNT } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import { describe, expect, it } from "vitest";
 
-import { CELL_COUNT } from "#/bots/walk-grid.ts";
+import { goalsOnFoot } from "#/bots/goals.ts";
+import { Search } from "#/bots/search.ts";
+import { CELL_COUNT, cellOf } from "#/bots/walk-grid.ts";
+import { Ways } from "#/bots/ways.ts";
 import { openArena } from "#/cloudflare/arenas.ts";
 import { Arena } from "#/match/arena.ts";
 
@@ -33,6 +38,23 @@ describe("a saved arena", async () => {
       const ways = (arena: Arena): unknown[] =>
         CELLS.map((cell) => [arena[grid].placeOf(cell), arena[grid].waysFrom(cell)]);
       expect(ways(loaded)).toEqual(ways(built));
+    }
+  });
+
+  it("has the ways to every goal that bots would have to search for", () => {
+    const { walkGrid, driveGrid, savedWays } = loaded;
+    const { tankPosts } = map;
+    const { goals } = goalsOnFoot(loaded.open(), walkGrid);
+    expect([savedWays.walking.length, savedWays.driving.length]).toEqual([goals.length, tankPosts.length]);
+    for (const [grid, [x, z], ways] of [
+      [walkGrid, goals.at(-1) ?? [0, 0], savedWays.walking.at(-1)],
+      [driveGrid, tankPosts[0] ?? [0, 0], savedWays.driving[0]],
+    ] as const) {
+      const search = new Search(grid, cellOf([x, 0, z]));
+      search.advance(Number.POSITIVE_INFINITY);
+      const [found, opened] = [Ways.from(search.distances), Ways.load(gunzipSync(ways ?? new Uint8Array()))];
+      expect(CELLS.some((cell) => found.leadsFrom(cell))).toBe(true);
+      expect(CELLS.filter((cell) => found.distance(cell) !== opened.distance(cell))).toEqual([]);
     }
   });
 

@@ -1,3 +1,5 @@
+import { gzipSync } from "node:zlib";
+
 import { buildStage, gunSites, spawnSites, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import { HULL } from "@rookmarch/shared/movement/hulls";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
@@ -7,7 +9,9 @@ import { describe, expect, it } from "vitest";
 
 import { DriveGrid } from "#/bots/drive-grid.ts";
 import { Routes } from "#/bots/routes.ts";
-import { WalkGrid } from "#/bots/walk-grid.ts";
+import { Search } from "#/bots/search.ts";
+import { cellOf, WalkGrid } from "#/bots/walk-grid.ts";
+import { Ways } from "#/bots/ways.ts";
 
 /** Searches until the ways to the first goal are found again, which takes several ticks. */
 function find(routes: Routes, from: number): void {
@@ -92,5 +96,24 @@ describe("routes", () => {
       routes.step(1000 + ticks);
     }
     expect(ticks).toBeLessThan(20);
+  });
+
+  it("are known at once where they are saved, and found again once the ground has changed", () => {
+    const world = new VoxelWorld(() => 28);
+    world.fill({ from: [0, 0, 0], to: [512, 28, 512] }, Material.soil);
+    const grid = WalkGrid.over(world);
+    const search = new Search(grid, cellOf([130.5, 0, 120.5]));
+    search.advance(Number.POSITIVE_INFINITY);
+    const saved = gzipSync(Ways.from(search.distances).save(), { level: 1 });
+    const routes = new Routes(grid, [[130.5, 120.5]], [saved]);
+    const steps = (): number | null => routes.distance([110.5, 14, 120.5], 0);
+    expect(steps()).toBeNull();
+    routes.step(0);
+    expect(steps()).toBe(20);
+    world.fill({ from: [240, 28, 0], to: [242, 36, 280] }, Material.brick);
+    grid.resurvey(Array.from({ length: 140 }, (_, cell) => [240, 28, cell * 2] as const));
+    routes.spoil();
+    find(routes, 200);
+    expect(steps()).toBe(20 + 2 * 20);
   });
 });
