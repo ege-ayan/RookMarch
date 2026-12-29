@@ -50,6 +50,17 @@ describe("the voxel world", () => {
     }).toThrow();
   });
 
+  it("is the same when it was saved, which it can only be before anything in it changes", () => {
+    const world = new VoxelWorld();
+    world.fill({ from: [0, 0, 0], to: [70, 8, 40] }, Material.soil);
+    world.fill({ from: [40, 8, 3], to: [41, 20, 4] }, Material.metal);
+    const loaded = new VoxelWorld();
+    loaded.load(world.save());
+    expect([0, 1, 2].map((chunk) => loaded.checksum(chunk))).toEqual([0, 1, 2].map((chunk) => world.checksum(chunk)));
+    world.setBlock({ place: [1, 1, 1], material: Material.air });
+    expect(() => world.save()).toThrow();
+  });
+
   it("is closed at the sides and beneath, and open above", () => {
     const world = new VoxelWorld();
     world.fill({ from: [-5, -5, -5], to: [WORLD_BLOCKS.x + 5, 1, WORLD_BLOCKS.z + 5] }, Material.soil);

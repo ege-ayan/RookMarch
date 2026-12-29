@@ -148,7 +148,8 @@ function raiseMast(world: VoxelWorld, [x, z]: FlatPlace): void {
       [-reach, reach],
       [reach, reach],
     ] as const) {
-      world.setBlock({ place: [middleX + east, ground + up, middleZ + south], material: Material.metal });
+      const [legX, legZ] = [middleX + east, middleZ + south];
+      world.fill({ from: [legX, ground + up, legZ], to: [legX + 1, ground + up + 1, legZ + 1] }, Material.metal);
     }
     if (up % MAST.step === MAST.step - 1) {
       const [from, to] = [-reach, reach + 1];
@@ -163,5 +164,6 @@ function raiseMast(world: VoxelWorld, [x, z]: FlatPlace): void {
       );
     }
   }
-  world.setBlock({ place: [middleX, ground + MAST.height, middleZ], material: Material.lamp });
+  const top = ground + MAST.height;
+  world.fill({ from: [middleX, top, middleZ], to: [middleX + 1, top + 1, middleZ + 1] }, Material.lamp);
 }

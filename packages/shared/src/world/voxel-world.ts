@@ -117,6 +117,9 @@ export class VoxelWorld {
 
   /** All that was built, for a file. What the world is like beyond its blocks is not in it. */
   save(): Uint8Array<ArrayBuffer> {
+    if (this.#intact.size > 0) {
+      throw new Error("Only a world in which nothing has changed can be saved.");
+    }
     this.pack();
     // The material of each chunk. Those that have several follow in the same order, in three parts each.
     const only = new Uint8Array(CHUNK_COUNT).fill(MIXED);

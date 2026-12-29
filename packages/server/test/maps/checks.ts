@@ -1,5 +1,6 @@
 import type { GameMap } from "@rookmarch/shared/maps/game-map";
 import {
+  bareStage,
   buildStage,
   carSites,
   gunSites,
@@ -12,6 +13,7 @@ import {
 } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { STANDING } from "@rookmarch/shared/movement/player";
+import { CHUNK_COUNT } from "@rookmarch/shared/world/dimensions";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import { ZONE_LETTERS, ZONE_METRES } from "@rookmarch/shared/zones";
 import { beforeAll, expect, it } from "vitest";
@@ -61,6 +63,15 @@ export function checkMemory(map: GameMap): void {
     const { world } = buildStage(map);
     world.pack();
     expect(world.bytes).toBeLessThanOrEqual(MOST_BYTES);
+  });
+
+  // A server loads what the players' computers build. Where the two differ, nobody can walk without being put back.
+  it("comes out of a file as it was built", () => {
+    const stage = buildStage(map);
+    const { world } = bareStage(map);
+    world.load(stage.world.save());
+    const chunks = Array.from({ length: CHUNK_COUNT }, (_, chunk) => chunk);
+    expect(chunks.filter((chunk) => world.checksum(chunk) !== stage.world.checksum(chunk))).toEqual([]);
   });
 }
 
