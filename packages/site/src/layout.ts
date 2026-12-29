@@ -60,10 +60,13 @@ function documentWith({ path, title, description, body, isAtNight = false }: Pag
 function bar(path: string): Html {
   return html`<header class="bar">
       <a class="wordmark" href="/"><img src="${ICONS.svg}" width="28" height="28" alt="" />Rookmarch</a>
-      <nav aria-label="Main">
-        ${PARTS.map(([name, to]) => html`<a href="${to}"${path.startsWith(to) ? html` aria-current="page"` : null}>${name}</a>`)}
-      </nav>
       <a class="play" href="${GAME}">Play</a>
+      <details>
+        <summary aria-label="Menu"><span></span></summary>
+        <nav aria-label="Main">
+          ${PARTS.map(([name, to]) => html`<a href="${to}"${path.startsWith(to) ? html` aria-current="page"` : null}>${name}</a>`)}
+        </nav>
+      </details>
     </header>`;
 }
 

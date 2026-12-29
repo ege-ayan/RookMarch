@@ -16,13 +16,17 @@
   top: 0;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 2rem;
+  gap: 1rem;
   align-items: center;
   padding: 0.6rem var(--edge);
   background: var(--field);
   border-bottom: 4px solid var(--line);
   line-height: 1;
+}
+
+/* Whatever lies on top of something else within the page stays below the bar. */
+#content {
+  isolation: isolate;
 }
 
 .bar a {
@@ -36,16 +40,83 @@
   font-size: 2rem;
 }
 
+.bar summary {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.5rem;
+  background: var(--line);
+  cursor: pointer;
+  list-style: none;
+}
+
+.bar summary::-webkit-details-marker {
+  display: none;
+}
+
+.bar summary:hover {
+  background: var(--signal);
+}
+
+/* Three lines, and a cross while the list is open. */
+.bar summary span,
+.bar summary span::before,
+.bar summary span::after {
+  display: block;
+  width: 1.5rem;
+  height: 4px;
+  background: var(--paper);
+}
+
+.bar summary span::before,
+.bar summary span::after {
+  content: "";
+}
+
+.bar summary span::before {
+  translate: 0 -8px;
+}
+
+.bar summary span::after {
+  translate: 0 4px;
+}
+
+.bar details[open] summary span {
+  background: transparent;
+}
+
+.bar details[open] summary span::before {
+  translate: 0;
+  rotate: 45deg;
+}
+
+.bar details[open] summary span::after {
+  translate: 0 -4px;
+  rotate: -45deg;
+}
+
 .bar nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-  margin-right: auto;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  display: grid;
+  width: min(20rem, 100vw);
+  max-height: calc(100dvh - 100%);
+  padding: 0.75rem 0;
+  overflow-y: auto;
+  background: var(--field);
+  border: solid var(--line);
+  border-width: 4px 0 4px 4px;
 }
 
 .bar nav a {
-  padding: 0.35rem 0;
-  border-bottom: 4px solid transparent;
+  padding: 0.7rem var(--edge) 0.7rem 1.5rem;
+  border-left: 6px solid transparent;
+  font-size: 1.5rem;
+}
+
+.bar nav a:hover {
+  background: var(--line);
 }
 
 .bar nav a[aria-current] {
@@ -63,6 +134,7 @@
 }
 
 .bar .play {
+  margin-left: auto;
   padding: 0.4rem 1.5rem 0.5rem;
   font-size: 1.5rem;
 }
@@ -70,18 +142,4 @@
 .play:hover {
   color: var(--paper);
   background: var(--signal);
-}
-
-@media (max-width: 60rem) {
-  .bar nav {
-    order: 1;
-    flex-wrap: nowrap;
-    width: 100%;
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-
-  .bar .play {
-    margin-left: auto;
-  }
 }
