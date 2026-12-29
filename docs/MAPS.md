@@ -1,6 +1,6 @@
 # Maps: design of the large maps for 12v12
 
-The maps as they stand are in section 3. The rest is the research behind them: the plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8, which lives on as Crossroads. The maps of the night, Vauclair Mill, Hollenfels and Saltgrave, are described in sections 0 and 5 of [ZOMBIES.md](ZOMBIES.md). Section 2 was done for 512 x 320 m, and then again for four times that ground: chunks are packed now, at half a byte a block or less.
+The maps as they stand are in section 3. The rest is the research behind them: the plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8. It was Crossroads for a while, and only the tests use it now. The maps of the night, Vauclair Mill, Hollenfels and Saltgrave, are described in sections 0 and 5 of [ZOMBIES.md](ZOMBIES.md). Section 2 was done for 512 x 320 m, and then again for four times that ground: chunks are packed now, at half a byte a block or less.
 
 Written 2026-12-27. Status of every number: **[S]** comes from a source, **[C]** was read from or measured with the code, **[D]** is my own derivation and must be proven by playing. Coordinates are metres from the north-west corner, x east, z south.
 
@@ -181,14 +181,15 @@ Build pieces once as functions with a place, a turn and a variant. Rules: two or
 
 ## 6. Decided
 
-1. All large maps are 1024 x 640 m. Crossroads stays as the small one, for a few people.
+1. All large maps are 1024 x 640 m. The small village did not stay beside them.
 2. Players choose infantry, tank or aircraft when they start, and every kind of vehicle is on every map: four tanks and four aircraft a side.
-3. Every map can be played by day and by night. Whoever creates a room chooses; quick play has both in turns.
+3. Every map can be played by day and by night. Whoever creates a room chooses; quick matches have both in turns.
 4. Bots fight around a front that moves from zone to zone, because 24 people do not fill this ground.
 5. Water is a block that carries people and slows them down. Ice needs nothing of its own.
-6. Falls: nothing up to 3 m, half the health at 6 m, death from 9 m.
-7. Landmarks keep a core; everything else breaks.
-8. The maps take turns. Co-op reuses their pieces, each with one building that can be locked.
+6. Falls: harmless up to 3.2 m, deadly from 12 m, and in between never the end of anybody ([PLAN.md](PLAN.md), 2.8).
+7. Each battle map has three or four strongholds on its outskirts, light vehicles that wait for somebody, and boxes of ammunition that everybody may use. They stand beside the ways, never on them, and belong to neither side.
+8. Landmarks keep a core; everything else breaks.
+9. The maps take turns. Co-op reuses their pieces, each with one building that can be locked.
 
 ## 7. Sources
 

@@ -30,7 +30,7 @@ To play with yourself, open an invite link in a second browser window.
 - `packages/shared`: game rules and protocol, run by both sides. No DOM, Node or three.js.
 - `packages/server`: the lobby API (Hono) and one Durable Object per room.
 - `packages/client`: the page, rendering and input.
-- `packages/site`: the website on rookmarch.party, with a page for every weapon, vehicle, class, map and kind of dead. Static, written from the game's own tables, and deployed apart from the game.
+- `packages/site`: the website on rookmarch.party, with a page for every weapon, vehicle, loadout, map and kind of dead. Static, written from the game's own tables, and deployed apart from the game.
 
 ## Deploying
 
@@ -53,14 +53,15 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | W A S D | Walk, climb a ladder | Drive and turn | Faster, slower, turn the view |
 | Mouse, left button | Aim, fire | Aim, fire | Fly there, fire |
 | Right button | Look along the sights | Gun sight | Look closer |
-| 1, 2 | First and second weapon; what to buy at an open store | Driver's seat, machine gun | |
-| E | Get into a tank or plane, or man a gun; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
+| 1, 2, 3 | Primary, secondary, blade; what to buy at an open store | Driver's seat, machine gun | |
+| F | Get into a vehicle, or man a gun; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
 | R | Reload | Reload | Reload |
-| V | Strike with the butt or the blade | | |
-| G | Hold to ready a grenade, let go to throw; set down an ammo box | | |
-| F | Put up sandbags | | |
+| V | Strike with the blade | | |
+| G | Whatever utility is in the loadout: hold to ready a grenade and let go to throw, set down a box, put up sandbags, hold to repair | | |
+| Q, E | Lean left and right | | |
 | Shift, C | Sprint, crouch | | |
 | Space | Jump, vault what is chest-high, let go of a ladder, open a parachute | | Drop a bomb |
+| Shift and Space | Climb onto or over what is up to 2.6 m high | | |
 | Mouse, or 1 to 7 | Before a life, and on the map at the base: what to go into battle in | | |
 | M | The whole map; at the base also another choice | The whole map | The whole map |
 | Tab | Scoreboard | Scoreboard | Scoreboard |
@@ -68,6 +69,6 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 
 After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.
 
-Quick play has bots to shoot at, and in a room of your own you add them yourself. For the load of real connections, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run about, fire and now and then drive a tank or fly a plane until you stop the command.
+A quick match has bots to shoot at, and in a room of your own you add them yourself. For the load of real connections, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run about, fire and now and then drive a tank or fly a plane until you stop the command.
 
 To feel the game on a bad network, open it with `?lag=150&loss=2`: 150 ms more to the server and back, and 2% of packets lost.

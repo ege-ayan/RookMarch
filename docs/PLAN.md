@@ -1,7 +1,7 @@
 # Rookmarch: Game and Technical Plan
 
 An online 12v12 WW2 team shooter with a voxel, pixelated look that runs in the browser.
-Last updated: 28 December 2026
+Last updated: 29 December 2026
 
 ## 1. Settled decisions
 
@@ -26,49 +26,62 @@ Last updated: 28 December 2026
 
 1. The player types a name. Only their own browser remembers it.
 2. They enter a room in one of three ways, and teams are balanced automatically:
-   - **Quick play:** joins a public room with a free slot, or opens a new one.
+   - **Quick match:** joins a public room with a free slot, or opens a new one. Always team deathmatch.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
-3. They pick a class (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has a picture, its strengths, and how many there are or how long until the next. On foot, the class can still be changed there. A pointer chooses; the number keys do the same for the vehicles. "Go into battle" lets the player in at once, and else they come in with what is chosen after 12 seconds.
-4. The first team to 150 points wins, or the leading team after 15 minutes. At 150 points each the fight goes on until one team leads; after 15 minutes equal points are a draw.
+3. They pick one of their five loadouts (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has a picture, its strengths, and how many there are or how long until the next. On foot, the loadout can still be changed there. A pointer chooses; the number keys do the same for the vehicles. "Go into battle" lets the player in, and nothing else does.
+4. The first team to 150 points wins, or the leading team after 15 minutes. A host may set 50 to 600 points and 5 to 45 minutes instead. With so many points each the fight goes on until one team leads; when the time is up, equal points are a draw.
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
-**A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, everyone's class and the player's own soldier in 3D. There
+**The menu** has five buttons and nothing else: Quick match, Custom lobby, Night Shift, Settings and Armoury. Night Shift opens the same lobby as Custom lobby, with that game chosen.
 
-- the host picks the game, the map, friendly fire, and whether strangers may join by quick play once a match runs,
-- the host adds bots one by one or fills a side, and gives each a class and a difficulty (4.6),
-- everybody picks their class and changes sides as long as there is a place,
+**A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, what everyone fights as and the player's own soldier in 3D. There
+
+- the host picks the game, the map, the time of day, how long a match is, how many points win it, friendly fire, and whether strangers may join by quick match once it runs,
+- the host adds bots one by one or fills a side, and gives each a kind of loadout and a difficulty (4.6),
+- everybody picks and fills their loadouts, and changes sides as long as there is a place,
 - for a night the host picks the hour at which it begins, from the first to the last of ten,
 - the host starts the match, may end it and come back to the lobby, and may send people away.
 
-The lobby is also what everyone sees during a match while their mouse is free, so classes, sides and bots can be changed at any time. The rules stay as they are during a match. Quick play has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
+The lobby is also what everyone sees during a match while their mouse is free, so loadouts, sides and bots can be changed at any time. The rules stay as they are during a match. A quick match has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
 
 Every weapon and vehicle of a battle is available to everyone from the start. The 29 weapons that only the Night Shift has are bought there with the points of that night. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
 **On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen.
 
-**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons.
+**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody.
 
-**Kills** are reported at the top right: who, with what, whom. Every weapon and vehicle has its own icon, and so has every way to die: a head shot, a blade, the butt of a weapon, an explosion, fire, a crash, a fall, being run over. The icons are pixel art made in code (`packages/client/src/icons`).
+**People among bots:** real players are marked as such in the standings. Those of the player's own side are green on the map, and their names and distances stay on the screen wherever they are, at its edge when they are behind. Enemies who are people look like any other enemy, or the map would give them away.
 
-**Medals:** whoever kills reads so in the middle of the screen, and below it for what they get a medal: one of 46, from "Double kill" to "Duck hunt" for an aircraft that falls to a rifle. Each has an icon, a colour by how rare it is, and a fanfare of its own. The server decides (`server/src/match/honours.ts`) and tells only the player concerned. Of one deed at most the four rarest show. A series breaks off after 5 seconds without a kill.
+**Kills** are reported at the top right: who, with what, whom. Every weapon and vehicle has its own icon, and so has every way to die: a head shot, a blade, an explosion, fire, a crash, a fall, being run over. The icons are pixel art made in code (`packages/client/src/icons`).
+
+**Medals:** whoever kills reads so in the middle of the screen, and below it for what they get a medal: one of 46, from "Double kill" to "Duck hunt" for an aircraft that falls to a rifle. Each has an icon, a colour by how rare it is, and a fanfare of its own. The server decides (`server/src/match/honours.ts`) and tells only the player concerned. Of one deed only the most important one shows, and never two at a time: the next waits until the last is gone. What came while the page was hidden or the mouse was free is dropped, as it would all come at once. A series breaks off after 5 seconds without a kill.
 
 **Titles:** whoever keeps doing the same thing gets one of 15 for the rest of the match, such as Tank Hunter for two tanks destroyed on foot. It shows beside their name in the standings, and everybody is told. In matches between bots most people end without one, which is how it should be. Both are for the moment only, so nothing here is progression. All numbers are in `shared/src/honours.ts`.
 
 **Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
 
-**Zone capture** is the same battle for three flags instead of kills (`shared/src/zones.ts`). The menu has a button of its own for it, which finds or opens a public room, and a host can choose it for a room.
+**Zone capture** is the same battle for three flags instead of kills (`shared/src/zones.ts`). A host chooses it for a room.
 
 - The zones A, B and C are circles 9 m in radius, on every battle map: one near each side and one in the middle, always where the bots fight anyway. The map, the edge of the screen and signs in the world show the way.
 - Whoever stands in one on foot takes down the enemy's flag and then raises their own. Each way takes one person 6 seconds, and every other person makes it half as much quicker again, up to five people. While both teams are there, nothing moves. With nobody there, the flag goes back to how it was.
 - The crews of tanks and aircraft count nowhere, so these help but cannot take a zone. Whoever mans a gun that stands in one does count.
-- Each zone gives its team 1 point every 5 seconds, and nothing else gives a team points. 150 points win here too, which takes 6 to 9 minutes with 24 bots. For themselves, people still get their kills, and 3 points for each zone that they help to take.
+- Each zone gives its team 1 point every 5 seconds, and nothing else gives a team points. 150 points win here too unless the host says otherwise, which takes 6 to 9 minutes with 24 bots. For themselves, people still get their kills, and 3 points for each zone that they help to take.
 - Bots choose a zone by how far it is, who holds it and how many friends are on their way. Tanks take posts from which they can fire into one. No more than 40 % of a team is busy with vehicles and guns, or nobody would be left to take anything.
 
 **After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Space skips to it. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
 
-**Respawn:** after 5 seconds at the earliest, and never less than 3 seconds after the choice has come up, which is the same as at the start. The client holds back whoever comes back by themselves until then (`play/aftermath.ts`); the server only knows the 5 seconds. "Respawn automatically when ready" is on at first, and the browser remembers it. Whoever switches it off can study the map for as long as they like, before a first life too, and comes in with a button. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+**Strongholds** lie on the outskirts of every battle map, four of them on most and three on Trieste and El Guettar (`shared/src/strongholds.ts`). They are taken like zones, in every game, and give no points to a team. What they give is an advantage to everybody on the side that holds them, for as long as it does:
+
+| Stronghold | What it gives |
+|---|---|
+| Hospital | 120 health instead of 100 |
+| Armoury | 50 armour with every life |
+| Arms dealer | More ammunition, and one more of whatever is on G |
+| Radio mast | Shows every enemy on the map for a moment, every 15 seconds |
+
+**Respawn:** whoever has died comes back when they press the button, 5 seconds after their death at the earliest, and nobody comes into a match before they ask for it either. There is no setting for it. Only bots come back by themselves. In a night the same holds once the wave is over. So everybody can study the map for as long as they like. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 ### 2.2 Matchups and maps
 
@@ -83,9 +96,9 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
 
-Another one, Crossroads, is the small village of M1: rooms without bots play there, as two or three people would never meet on a large map. Vauclair Mill, Hollenfels and Saltgrave are for the night of the dead alone: they have no sides to hold, so teams are never sent there. Later candidate: the Ardennes.
+Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Vauclair Mill, Hollenfels and Saltgrave are for the night of the dead alone: they have no sides to hold, so teams are never sent there. Later candidate: the Ardennes.
 
-**Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick play has them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
+**Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick matches have them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
 
 - The moon lights everything a little and throws shadows. Over Berlin the sky glows from the fires.
 - Street lamps burn until something breaks them. Tanks with a driver have their lamps on. Every shot lights up what is around the muzzle.
@@ -101,60 +114,69 @@ Even a kilometre is small for an aircraft: at 40 m/s it takes about 25 seconds t
 
 Aircraft fly at 27-86 m/s and turn at about 60°/s, so dogfights fit. Whoever comes in one starts in the air above their base; v1 has no take-off or landing.
 
-### 2.4 Classes
+### 2.4 Loadouts
 
-Every class is a fixed set that is balanced as a whole. Nobody puts together their own.
+There are no classes. Everybody has five slots, each with a name of up to 18 letters, and fills them as they like. A slot holds four things for each of the three factions, as a room may go on to a map with another side:
 
-| Class | First weapon (1) | Second weapon (2) | Thrown (G) | Role |
-|---|---|---|---|---|
-| Rifleman | Semi-automatic rifle | Spade | 2 frag grenades | Medium range |
-| Shock trooper | Submachine gun | Pistol | 2 smoke grenades | Indoors, close range |
-| Shotgunner | Shotgun | Combat knife | 1 frag grenade | Storming rooms and trenches |
-| Support | Machine gun | Pistol | Ammo box | Suppression, supplies, building cover |
-| Anti-tank | Pistol | Rocket launcher with 5 rockets | - | Hunting vehicles |
-| Sniper | Scoped rifle | None | - | Long range, at most 2 people per team |
+| Part | Key | What there is |
+|---|---|---|
+| Primary | 1 | Rifles, submachine guns, shotguns, machine guns, scoped rifles, rocket launchers |
+| Secondary | 2 | Pistols, a sawn-off shotgun, and for the Axis a grenade pistol and a Panzerfaust |
+| Melee | 3, or V from any weapon | Knife, spade, axe, sabre, sledgehammer |
+| Utility | G, always | One of those below |
 
-- **Choosing:** beside the Play button, remembered by the browser. A change applies at once within 6 m of the start, and otherwise with the next life. A third sniper of a team goes as a rifleman. Everywhere a class shows by what it is chosen for, so the anti-tank class by its launcher.
+| Utility | For | How many |
+|---|---|---|
+| Frag or smoke grenades | Everyone | 2 |
+| Sandbags | Everyone | 3 walls |
+| Repair kit | Everyone | 10 turns of the spanner |
+| Ammo box, medicine box | Everyone | 1 |
+| Molotov | Comintern | 2 |
+| Bouncing mine | Axis | 2 |
+| Signal smoke, which calls an air strike | Allies | 1 |
+
+- **Choosing:** in the lobby and before each life. The browser remembers the slots. A change applies at once near the start, and otherwise with the next life. The first five are filled already: rifleman, assault, machine gunner, tank hunter, marksman.
+- **What somebody fights as** follows from the primary weapon (`tradeOf`): lists of players show it, and so do the bots. These have loadouts of their own (`PRESETS`) and never carry a scoped rifle unless a host wants it so.
+- **Ammunition is limited** to a few magazines, by weapon: six clips for a Garand, two drums for a PPSh-41, three rockets for a bazooka. Boxes stand on every map and serve everybody without end, every 12 seconds. They show on the map and, when one is near, as a sign on the screen. An ammo box that somebody sets down stands for 90 seconds and serves its team 10 times. No box gives back boxes or signal smoke, or there would be no end to them.
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
 - **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches.
-- **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Neither needs ammunition.
-- **Striking (V):** a blow with the butt of whatever is in the hands, or with the blade itself. A heavy rifle hits harder and takes longer: 78 damage in 0.8 s for a Garand, 56 in 0.6 s for an MP 40, 48 in 0.5 s for a Luger, 96 in 1.2 s for the PTRS-41. It reaches 3.1 m, lands a third of the way through, works on the run, and breaks off a reload. Bots strike whoever is within reach.
+- **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Nobody strikes with the butt any more. Bots strike whoever is within reach.
 - **Reloading** shows a bar with the seconds left, and a ring that fills around the mark for the guns of tanks and aircraft. Every weapon is loaded the way it was: clips, loose rounds, magazines, drums, belts, shells, rockets.
-- **Ammo box:** stands for 90 seconds and serves its team 10 times with rockets and grenades. Bullets never run out.
-- **Sandbags (F):** Support puts up 2 walls per life, 1.5 m wide and 1 m high: whoever crouches behind one shoots over it. Explosions break them. Nobody builds where vehicles and soldiers start.
+- **Sandbags:** a wall is 1.5 m wide and 1 m high: whoever crouches behind one shoots over it. Everybody within about 2 m of one spreads their shots half as much, also at those that belong to the map. Explosions break them. Nobody builds where vehicles and soldiers start. Four walls of one soldier stand at a time.
+- **Repair kit:** gives health back to tanks, cars and fixed guns, and nothing else does (2.6).
+- **Medicine box:** heals everybody of its team within 4 m, until 500 health are gone.
 - **Smoke:** hides for 14 seconds, from bots too.
-- **Marking:** an enemy near the cross hairs of a scope is marked for the sniper's whole team for 4 seconds.
-- **Bots** play every class but the sniper.
+- **Marking:** an enemy near the cross hairs of a scope is marked for the whole team of whoever looks through it, for 4 seconds.
 
 ### 2.5 Weapons
 
-| Role | Allies (USA) | Axis (Germany) | Comintern (USSR) |
+| Role | Allies | Axis | Comintern |
 |---|---|---|---|
-| Submachine gun | Thompson M1A1 | MP 40 | PPSh-41 |
-| Semi-automatic | M1 Garand | Gewehr 43 | SVT-40 |
-| Machine gun | BAR M1918A2 | MG 42 | DP-27 |
-| Anti-tank | Bazooka | Panzerschreck | PTRS-41 |
-| Scoped | M1903A4 | Kar98k ZF | Mosin PU |
-| Shotgun | M1897 Trench Gun | M30 Drilling | TOZ-B |
-| Pistol | M1911 | Luger P08 | TT-33 |
-| Blade | Trench knife, spade | Combat knife, spade | Combat knife, spade |
-| Grenade | Mk 2 | Stielhandgranate | F-1 |
+| Rifle | M1 Garand, M1 carbine | Gewehr 43, Volkssturmgewehr | SVT-40, AVS-36 |
+| Submachine gun, assault rifle | Thompson, M3, Sten, Owen | MP 40, Beretta 38, StG 44 | PPSh-41, PPS-43, Fedorov |
+| Shotgun | Trench Gun, Auto-5 | M30 Drilling | TOZ-B |
+| Machine gun | BAR, Bren, Browning M1919 | FG 42, MG 34, MG 42 | DP-27, Maxim-Tokarev |
+| Scoped rifle | M1903A4 | Kar98k ZF | Mosin PU |
+| Against tanks | Bazooka, PIAT | Panzerschreck, Panzerfaust (secondary) | PTRS-41 |
+| Secondary | M1911, Webley, Welrod, sawn-off | Luger, P38, C96, grenade pistol | TT-33, Nagant, Obrez, sawn-off |
+| Melee | Knife, spade, axe, sledgehammer | Knife, spade, axe, sabre | Knife, spade, sabre, sledgehammer |
 
-**Starting balance.** Players have 100 health. Multipliers: head x2, chest x1, stomach x0.9, limbs x0.75. TTK is the time from the first hit to the kill (close range, chest).
+**Balance.** Players have 100 health. Multipliers: head x2, chest x1, stomach x0.9, limbs x0.75. TTK is the time from the first hit to the kill (close range, chest). The website lists every weapon with its numbers, read from the game (`combat/*-arms.ts`). These are the ones that the others are measured by:
 
-| Weapon | Damage | Rounds/min | Magazine | Shots to kill | TTK |
-|---|---|---|---|---|---|
-| Thompson | 26 | 720 | 30 | 4 | 250 ms |
-| MP 40 | 34 | 514 | 32 | 3 | 233 ms |
-| PPSh-41 | 22 | 900 | 71 | 5 | 267 ms |
-| BAR | 44 | 600 | 20 | 3 | 200 ms |
-| MG 42 | 28 | 1200 | 50 | 4 | 150 ms |
-| DP-27 | 46 | 514 | 47 | 3 | 233 ms |
-| M1 Garand | 50 | 240 | 8 | 2 | 250 ms |
-| Gewehr 43, SVT-40 | 50 | 225 | 10 | 2 | 267 ms |
-| Scoped rifles | 130 | 51 | 5 | 1 | - |
-| Trench Gun | 24 x 28 | 75 | 6 | 1 | - |
-| M30 Drilling, TOZ-B | 24 x 28 | 225 | 2 | 1 | - |
+| Weapon | Damage | Rounds/min | Magazine | Spares | Shots to kill | TTK |
+|---|---|---|---|---|---|---|
+| Thompson | 26 | 720 | 30 | 3 | 4 | 250 ms |
+| MP 40 | 34 | 514 | 32 | 3 | 3 | 233 ms |
+| PPSh-41 | 22 | 900 | 71 | 2 | 5 | 267 ms |
+| StG 44 | 42 | 514 | 30 | 2 | 3 | 233 ms |
+| BAR | 44 | 600 | 20 | 6 | 3 | 200 ms |
+| MG 42 | 28 | 1200 | 50 | 4 | 4 | 150 ms |
+| DP-27 | 46 | 514 | 47 | 3 | 3 | 233 ms |
+| M1 Garand | 50 | 240 | 8 | 6 | 2 | 250 ms |
+| Gewehr 43, SVT-40 | 50 | 225 | 10 | 5 | 2 | 267 ms |
+| Scoped rifles | 130 | 51 | 5 | 3 | 1 | - |
+| Trench Gun | 24 x 28 | 75 | 6 | 4 | 1 | - |
+| M30 Drilling, TOZ-B | 24 x 28 | 225 | 2 | 10 | 1 | - |
 
 TTKs stay close to each other. Weapons differ in recoil, magazine, muzzle velocity and damage falloff. The MG 42 and the DP-27 are at their best when deployed. All of this is data, tuned without code changes.
 
@@ -216,19 +238,32 @@ Medium tanks can do everything, heavy ones hold a place against tanks, and flak 
 
 Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tanks from above. The numbers are in `vehicles/tank-traits.ts`, `vehicles/plane-traits.ts` and the arms beside them.
 
-**No vehicle stands about.** A map says what each team has and where it arrives, and it is there once somebody comes in it. A lost one can be chosen again after the time in the table.
+**No tank or aircraft stands about.** A map says what each team has and where it arrives, and it is there once somebody comes in it. A lost one can be chosen again after the time in the table.
+
+**Repairs.** Nothing gives health back to a tank, a car or a fixed gun but a repair kit, whoever holds it. Aircraft are mended over their own base.
+
+**Light vehicles** do stand about the maps, for whoever comes by, and nobody can choose one before a life. One person drives and one fires, or one alone does both by turns.
+
+| Light vehicle | Side | Health | Speed | Gun |
+|---|---|---|---|---|
+| Jeep | Allies | 320 | 17.5 m/s | One machine gun |
+| Motorcycle with a sidecar | Axis | 240 | 19 m/s | One machine gun |
+| Lorry | Comintern | 420 | 13.5 m/s | Four Maxim guns |
+
+They have no armour: bullets hurt them, and whoever sits in them. They crush nobody below 7 m/s and break no walls. One that was lost or left behind stands in its place again after a while.
 
 **Tanks**
-- **Seats:** seat 1 drives and fires the main gun, seat 2 uses the machine gun on top. Playable alone: E gets in and out, 1 and 2 change seats.
+- **Seats:** seat 1 drives and fires the main gun, seat 2 uses the machine gun on top. Playable alone: F gets in and out, 1 and 2 change seats.
 - **Whose it is:** a tank belongs to whoever is in it. One that is left behind can be taken by the first to get in, enemies too. After 60 seconds alone it is gone, and its team can choose it again.
-- **Blowing it up:** holding E on the way out sets a charge that goes off 5 seconds later.
+- **Blowing it up:** holding F on the way out sets a charge that goes off 5 seconds later.
 - **Driving:** the driver sees the tank from behind and looks through the gun sight with the right mouse button. The turret follows the view at its own pace, and a round mark shows where the shell would land. Tanks climb one block, push through leaves and crush enemies.
 - **Through walls:** a tank breaks whatever is too high to climb, as long as it is no harder than brick or stone: houses, garden walls, sandbags, trees, wagons. Concrete, steel and the ground itself stop it, and what it takes the support from comes down. Every block costs it some speed, a heavy tank less than a light one. The rule is in `vehicles/footprint.ts`.
 - **Against people:** the driver is safe inside, and the whole crew dies when the tank is destroyed. The gunner looks out of the hatch and can be shot, but explosions do not reach them there.
-- **Armour:** a rocket does 430 from the front, 620 from the side and 880 from the rear, before the plates of the tank take their share. What comes in at less than about 16° to a plate glances off and does 15 % of that. Ordinary bullets do nothing.
-- **Inside:** whatever gets through goes on as a shell and a cone of splinters, and what these reach is broken for a while: tracks (stands still, 6 s), engine (crawls, 12 s), gun (cannot fire, 5 s), turret ring (hardly turns, 10 s), crew (loads slowly, 10 s). A hit on the ammunition does 1.6 times the damage. The crew mends all of it by itself, and signs above the health say what is broken (`vehicles/tank-insides.ts`, `tank-faults.ts`).
+- **Armour:** a rocket does 430 from the front, 620 from the side and 880 from the rear, before the plates of the tank take their share. What comes in at less than about 16° to a plate glances off and does 15 % of that. Ordinary bullets do nothing. Flak tanks are open at the top: what comes from above does 2.6 times the damage, and the bullets of aircraft and rifles get in there too.
+- **Inside:** whatever gets through goes on as a shell and a cone of splinters, and what these reach is broken for a while: tracks (stands still, 6 s), engine (crawls, 12 s), gun (cannot fire, 5 s), turret ring (hardly turns, 10 s), crew (loads slowly, 10 s). A hit on the ammunition does 1.6 times the damage. The crew mends all of it by itself, though none of the health, and a repair kit mends both at once. Signs above the health say what is broken (`vehicles/tank-insides.ts`, `tank-faults.ts`).
 - **The picture of a hit:** whoever hits a tank sees it at the edge of the screen with its insides, the way of the shell, the splinters, what is broken, and what the tank has left. The server sends where and how, and the client works out the splinters with the same rule.
-- **Tracers:** every second round of a flak tank is neon green.
+- **X-ray:** a button in the armoury and on the website shows the plates, the crew and the insides of every tank.
+- **Tracers:** every second round of a flak tank is neon green. The guns of aircraft fire tracers too.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds.
 - **The opening:** both teams' tanks roll out together as the match starts. Bots drive all but one, which waits for a person.
@@ -240,20 +275,21 @@ Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tan
 - **Collisions:** aircraft that touch each other are both lost.
 - **Fuel:** an aircraft without it can only glide.
 - **Service:** flying low over their own base fills the tanks within 4 seconds and mends the aircraft within 12. There is no landing.
-- **Bailing out:** E leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
+- **Bailing out:** F leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
 - **Shot down:** whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. Small arms do a little and a tank shell destroys it.
 
 **Fixed guns**
 - **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 60.
 - **Whoever points a gun at the ground** stands up behind it and sees over its shield (`gunnerEyes`).
 - **Machine-gun nest:** rules a street, 54° to each side. It cannot be raised at aircraft.
-- Whoever steps up to one can fire it, whichever side set it up. The gunner stands in the open. The guns themselves cannot be destroyed, so that no team loses its defence against aircraft for good.
+- Whoever steps up to one can fire it, whichever side set it up. The gunner stands in the open.
+- **They can be destroyed** by explosions, not by bullets: a direct rocket ends a machine-gun nest (130 health), a flak gun (260) takes two and a heavy gun (340) three. What is left of one is of use to nobody until somebody has repaired it.
 
 **Thrown and carried**
 - **Grenades:** G readies one and letting go throws it, whatever is in the hands. It bounces, rolls, and goes off 3.5 seconds after the throw. It kills within about 5 m and hurts up to 9 m away.
-- **PTRS-41:** weaker than a rocket, but faster and more accurate. The RPG-43 makes up for it at close range.
+- **PTRS-41:** weaker than a rocket, but faster and more accurate.
 
-After v1: jeeps, half-tracks, the United Kingdom, Italy and Japan.
+After v1: half-tracks, Italy and Japan.
 
 ### 2.7 Symbols
 
@@ -263,7 +299,9 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 
 - **Ladders** hang on walls. Walking towards the wall climbs, walking away from it goes down, also for whoever steps off the edge above. A jump lets go. A ladder has no blocks: it lasts as long as its wall.
 - **Vaulting:** a jump clears 1 m. In front of something up to 1.5 m high, or a tank, the same key jumps higher. So a wall of 3 blocks means "over here", and one of 4 means "not here".
-- **Falling** costs nothing up to 3 m, half the health at 6 m, and kills from 9 m. Ladders and parachutes break a fall.
+- **Climbing:** Shift and Space pull the player onto or over whatever is up to 2.6 m high, with both hands, on foot or at the end of a jump. The weapon is down meanwhile.
+- **Leaning:** Q and E lean to the left and right, past the corner of a wall. The head can be hit where it shows. Nobody leans while sprinting or in the air.
+- **Falling** costs nothing up to 3.2 m. From there the damage follows a logarithm: 25 at 5 m, 49 at 8 m, 64 at 11 m. Up to 12 m a fall leaves even the weakest with 1 health; beyond that nobody survives. Ladders and parachutes break a fall.
 - **Tanks** can be stood on, and carry whoever does. The player at a computer sees the tank under them where it is for them, a little ahead of what others see.
 - **The dead** lie still. Nothing pushes them.
 - **Friendly fire** is off unless whoever creates the room turns it on. It never gives points. Bots then hold their fire while a friend is in the way.
@@ -387,7 +425,8 @@ The server is the only authority. The client sends nothing but input.
 Bots run on the server and give the same commands as players, so no rule is different for them. They fight as infantry, drive tanks, ride along in them, fly, and man the fixed guns.
 
 - **Next match:** where the next map belongs to other countries, everybody changes to the one on their own side of the map. Friends stay together, and bots get new names.
-- **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick play always has regular bots. In a room with a host there are only those the host has added, and they give way to people in the same manner.
+- **Filling up:** while at least one person is there, bots bring both teams to 12. One leaves for each person who joins and comes back when they leave. Teams are balanced by people alone. Quick matches always have regular bots. In a room with a host there are only those the host has added, and they give way to people in the same manner.
+- **What they carry:** what is preloaded for their side (2.4). They fetch ammunition from the boxes when they run out.
 - **Difficulty:** recruit, regular, veteran and ace. They differ in how steadily and quickly a bot aims, how far it sees, how soon it notices and how long it hesitates, never in what its weapons do. In matches of 12 against 12, regulars get a third to almost half of the points against veterans.
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of the 17 to 19 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
@@ -427,12 +466,12 @@ Measured on 28 December 2026 on the owner's Mac with 24 soldiers, by night, when
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
 - **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show the website. That is a Worker of its own (`packages/site`), so that changing it never disconnects a match. All it does is leave one address for every page: `www` and a missing slash at the end lead there for good. An invite link typed without `play.` is sent on to the game.
-- **Website:** a static page for every weapon, class, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. All that belongs to the Night Shift (its own pages, its maps, guides and weapons) is shown in other colours, with stars and a torch that follows the mouse: a page says so itself with `isAtNight`.
+- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. All that belongs to the Night Shift (its own pages, its maps, guides and weapons) is shown in other colours, with stars and a torch that follows the mouse: a page says so itself with `isAtNight`.
 - **Being found:** every page has a title and a description of its own (built in `src/discovery`, with the real name of a thing, as people search for "Bf 109" and not for "Messerschmitt"), structured data, a share card and a Markdown version for language models, listed in `/llms.txt`. Weapons and machines also have the history of the real one, and the manual has guides, because a page with nothing but our numbers is not worth finding. A release compares what each page says with what is online, dates the changed ones in the sitemap and reports them to IndexNow. Invitations (`/r/…`) are not indexed.
 - **Headers:** `_headers` of both lets a page run and load only what comes from its own address and Cloudflare's visitor counter, and nobody may put it into a frame. A game portal that wants to embed the game needs an exception there (`frame-ancestors`, `X-Frame-Options`).
 - **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.
 - **Client:** a static build on Cloudflare.
-- **Lobby:** a Worker written with Hono. It opens rooms, finds one for quick play and passes the WebSocket on to the right room. Hono also runs on Node, so it survives a move to a VPS.
+- **Lobby:** a Worker written with Hono. It opens rooms, finds one for a quick match and passes the WebSocket on to the right room. Hono also runs on Node, so it survives a move to a VPS.
 - **Match:** one Durable Object per room, with a European location hint. No framework: plain WebSockets and our own loop. The loop stops when the room is empty.
 - **Cost:** 10 hours of a full 24-player match at 60 input messages per second is about 2.6 million requests, roughly $0.25 on top of the $5 Workers plan. A VPS would cost a fixed €8 or so per month for the same use.
 - **Versions:** client and server carry the same protocol version. An outdated client is told to refresh the page.
@@ -488,7 +527,7 @@ Ordered by risk: first the parts that could sink the game (networking, destructi
 | **M5 Air** | Flight model, machine guns, bombs, outer terrain, anti-air guns | A new player flies without crashing on the first try |
 | **M6 Destruction** | Explosions that breach blocks, grenades, chunk synchronisation, late joining | Every client has the same checksums after 200 explosions |
 | **M7 Full match** | Score, scoreboard, match flow, bots, submachine gun and machine gun | **First full match** with friends |
-| **M8 Classes** | Classes and their weapons for the Allies and the Axis, equipment, no running and gunning | Every class of 2.4 has its place in a match among bots |
+| **M8 Classes** | Classes and their weapons for the Allies and the Axis, equipment, no running and gunning. Loadouts took their place later (6.2) | Every class has its place in a match among bots |
 | **M9 Movement and feel** | Part A of 6.1 | A round on foot feels right to the owner |
 | **M10 Vehicles** | Part B of 6.1 | Every vehicle type has a use and a counter |
 | **M11 Maps and factions** | Part C of 6.1, the Comintern, 3 maps, recorded audio | The v1 list in section 2 is complete |
@@ -508,12 +547,25 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 **B. Vehicles (M10): done.** The rules are in 2.6. Separate places for tanks and aircraft come with the maps.
 
 **C. Maps (M11)**
-- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: a world of 1024 x 640 m, and six maps that fill it. The large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead, also Crossroads, which suits a few people without bots.
+- Much larger and much more detailed maps. Research, measurements, layouts and decisions are in [MAPS.md](MAPS.md). Done: a world of 1024 x 640 m, and six maps that fill it. The large maps take turns in every room, from a random one on; whoever creates a room may choose one map instead.
 - Separate places where tanks and aircraft start, from which they come into the battle.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
 - Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. Since 28 December 2026 it has 100 waves, 38 kinds of dead, 29 weapons of its own, and three walled maps whose quarters people open with their points; section 0 there describes it.
+
+### 6.2 The great rework: loadouts, light vehicles and strongholds
+
+Decided and built on 29 December 2026 after the owner's notes. The rules are in the sections above:
+
+| What | Where |
+|---|---|
+| Loadouts instead of classes, one utility on G, limited ammunition, 29 more weapons to choose from | 2.4, 2.5 |
+| Light vehicles, repairs, fixed guns that can be destroyed, open flak tanks, X-ray, tracers of aircraft | 2.6 |
+| Leaning, climbing, falls along a logarithm | 2.8 |
+| Strongholds, length and points of a match, people among bots, five buttons in the menu, one medal at a time, coming back only when asked | 2.1 |
+| Crossroads gone | 2.2 |
+| A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), section 0 |
 
 ## 7. Risks
 

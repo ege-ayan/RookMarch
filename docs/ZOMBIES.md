@@ -33,21 +33,22 @@ The owner asked for a much larger night: 100 waves, many more weapons, dead, min
 
 ### What people have
 
-- **29 weapons that no class carries:** 17 real ones and 12 inventions, each with an effect of its own (chain lightning, frost, blades that go through a whole row). Molotovs and alarm clocks to throw. None of them appears in battles.
+- **To begin with,** everybody has a pistol, a combat knife and grenades, whatever is in their loadouts. All else is bought.
+- **Coming back:** whoever fell can return when the wave is over, and does when they press the button.
+- **29 weapons that no loadout has:** 17 real ones and 12 inventions, each with an effect of its own (chain lightning, frost, blades that go through a whole row). Molotovs and alarm clocks to throw. None of them appears in battles.
 - **Ten stores:** ammunition, gun rack, rations, armourer, quartermaster, smithy, inventor, lucky crate, field telephone (barrage, blockbuster, supplies) and mason (repair, sandbags). Nine rations, and somebody can have all of them at once.
 - **Ten machines** that people pay to start: generator, electric wires, floor saws, burner, bell, well, clockwork gunner, organ, cannon, cart. Wires, saws and organ need the generator, which is why one looks for it first.
 - **Gifts** of the dead: full load, sure shot, double pay, quiet, good as new, iron skin, cold snap, payday.
 
 ### The places
 
-Four, each with its own stores, machines and, but for Crossroads, doors. A room without a chosen map begins on one of the three with walls.
+Three, each with its own stores, machines and doors. A room without a chosen map begins on one of them. The open village of Crossroads was a fourth until 29 December 2026.
 
 | Map | What it asks |
 |---|---|
 | **Vauclair Mill** | Section 5. Five quarters around a mill, six doors, one great loop |
 | **Hollenfels** | A castle in the snow on three terraces. People start at the bottom and buy their way up through seven doors: kitchen or armoury, the great hall between them, then chapel garden or keep. The dead come over the walls of every ward. A chute leads back down |
 | **Saltgrave** | A fishing port at low tide. Only the slipway leads up from the sea, so the first waves come from one side; every door opens another. A stranded freighter lies outside the walls, with a crate for whoever wades there |
-| **Crossroads** | The open village, without doors |
 
 - Rules for all of them, checked by `night-plans.test.ts` and `walled-maps.test.ts`: every store and machine can be reached, every trap lies across a way that has to be held, no store is within reach of another, and the dead reach every place that people can. The top of the lighthouse was safe until ladders of up to 30 m counted.
 
@@ -419,7 +420,7 @@ They need objectives (reach, hold, destroy, escort), bot spawns by trigger, and 
 
 Each step can be played, and each ends with friends in a room.
 
-**Where it stood before section 0:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place at Vauclair Mill, with doors that people open together; planks, digging and the builder's yard are still missing. Crossroads keeps its night, without vehicles but with its fixed guns, for whoever asks for that map. There the stores are two ammunition crates, a gun rack, the rations stall and the armourer, which stand far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
+**Where it stood before section 0:** steps 0 to 3 are built, and of the later ones the director, the floors, the Drowned, Howler, Leaper and Doorman, the Ox and Old Iron. These came before the new map, because they are what makes a wave worth remembering. The night takes place at Vauclair Mill, with doors that people open together; planks, digging and the builder's yard are still missing. Crossroads kept its night until it was taken out, without vehicles but with its fixed guns, for whoever asks for that map. There the stores were two ammunition crates, a gun rack, the rations stall and the armourer, which stood far enough apart that nobody holds out beside all of them. Lamps hang in its houses and stand beside its roads; they are blocks like any other and can be shot out. Dawn comes after wave 10, and then the next night begins: the vote, the truck and the endless night are still missing.
 
 What turned out different from the plan above:
 
@@ -456,8 +457,8 @@ Step 1 is small on purpose: it answers fun and server time together.
 **Decided on 2026-12-27**
 
 1. The night is won at dawn after wave 10; staying on is an offer. *Changed on 2026-12-28: dawn comes after wave 100, and a night can begin with any of its ten hours.*
-2. Everyone starts with the full kit of a class.
-3. Ammunition is limited in this mode only.
+2. Everyone starts with the full kit of a class. *Changed on 2026-12-29: with a pistol, a combat knife and grenades.*
+3. Ammunition is limited in this mode only. *Changed on 2026-12-29: everywhere.*
 4. Four players at most.
 5. Blood is on by default; a setting replaces it with turnips.
 6. The dead wear rags of all nations. No gas.
