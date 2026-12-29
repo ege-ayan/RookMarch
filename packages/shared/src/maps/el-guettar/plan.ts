@@ -135,11 +135,7 @@ export const TANK_POSTS: readonly FlatPlace[] = [
 ];
 
 export const OUTSKIRTS: Outskirts = {
-  strongholds: [
-    { kind: StrongholdKind.armoury, at: [454, 208] },
-    { kind: StrongholdKind.hospital, at: [542, 144] },
-    { kind: StrongholdKind.armsDealer, at: [550, 480] },
-  ],
+  strongholds: [{ kind: StrongholdKind.armsDealer, at: [550, 480] }],
   supplies: apartFrom(ZONES, HOTSPOTS),
   cars: [
     ...carsOf(Team.allies, Heading.east, [

@@ -197,7 +197,6 @@ export const TANK_POSTS: readonly FlatPlace[] = [
 
 export const OUTSKIRTS: Outskirts = {
   strongholds: [
-    { kind: StrongholdKind.hospital, at: [430, 152] },
     { kind: StrongholdKind.radioMast, at: [574, 80] },
     { kind: StrongholdKind.armsDealer, at: [454, 224] },
   ],
