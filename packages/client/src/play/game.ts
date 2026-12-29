@@ -828,10 +828,7 @@ export class Game {
   /** Whether the player stands where they could take a vehicle. */
   #isAtBase(): boolean {
     const [match, player] = [this.#match, this.#walkingPlayer()];
-    const hasAny = (match?.stocks.length ?? 0) > 0;
-    return (
-      match !== null && player !== null && hasAny && isAtBase(this.#battlefield, match.team, player.soldier.body.feet)
-    );
+    return match !== null && player !== null && isAtBase(this.#battlefield, match.team, player.soldier.body.feet);
   }
 
   /** Lets the player turn to the map, and choose with the number keys what to go into battle in. */
@@ -841,7 +838,9 @@ export class Game {
     if (this.#controls.takeMap()) {
       this.#isMapOpen = !(this.#isMapOpen || isWaiting);
     }
-    const canChoose = isWaiting || (this.#isMapOpen && this.#isAtBase());
+    // The server tells what vehicles there are a moment later. They would move what the player is about to click on.
+    const isStocked = (match?.stocks.length ?? 0) > 0;
+    const canChoose = isStocked && (isWaiting || (this.#isMapOpen && this.#isAtBase()));
     this.#controls.isChoosing = this.#shopper.isOpen || canChoose;
     this.#deployment.offer(canChoose ? match : null);
     this.#pointer.show(this.#mapMode(now) === MapMode.deployment);
