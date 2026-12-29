@@ -22,6 +22,8 @@ export const SUNSHINE_GLSL = /* glsl */ `
   uniform highp sampler2DShadow landShade;
   uniform highp sampler2DShadow movingShade;
   uniform mat4 landInSun;
+  // The map of the land repeats. It is only true around this place in it.
+  uniform vec2 landMiddle;
   uniform mat4 movingInSun;
   // How much of the sunlight what stands in its way keeps off: nothing at night or with shadows switched off.
   uniform float landDepth;
@@ -32,8 +34,8 @@ export const SUNSHINE_GLSL = /* glsl */ `
   const vec3 SUNLIGHT = vec3(1.1, 1.02, 0.86);
 
   // How much a map of shadows lets through. Nothing beyond its edge casts any.
-  float through(highp sampler2DShadow shade, vec3 place) {
-    vec2 inside = step(abs(place.xy - 0.5), vec2(0.498));
+  float through(highp sampler2DShadow shade, vec3 place, vec2 middle) {
+    vec2 inside = step(abs(place.xy - middle), vec2(0.498));
     return mix(1.0, smoothstep(0.25, 0.75, texture(shade, place)), inside.x * inside.y);
   }
 
@@ -42,10 +44,10 @@ export const SUNSHINE_GLSL = /* glsl */ `
     float land = 1.0;
     float moving = 1.0;
     if (landDepth > 0.0) {
-      land -= landDepth * (1.0 - through(landShade, (landInSun * vec4(place, 1.0)).xyz));
+      land -= landDepth * (1.0 - through(landShade, (landInSun * vec4(place, 1.0)).xyz, landMiddle));
     }
     if (movingDepth > 0.0) {
-      moving -= movingDepth * (1.0 - through(movingShade, (movingInSun * vec4(place, 1.0)).xyz));
+      moving -= movingDepth * (1.0 - through(movingShade, (movingInSun * vec4(place, 1.0)).xyz, vec2(0.5)));
     }
     return min(land, moving);
   }

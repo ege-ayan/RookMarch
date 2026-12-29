@@ -1,11 +1,12 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { BLOCK_METRES, CHUNK_BLOCKS, CHUNK_COUNT, chunkNumber, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
-import { BufferAttribute, BufferGeometry, Group, type Material, Mesh, Sphere, Vector3 } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Group, type Material, Matrix4, Mesh, Sphere, Vector3 } from "three";
 
 import type { ChunkMesh } from "./chunk-mesh.ts";
 import { chunkVolume } from "./chunk-volume.ts";
 import type { MeshWorkers } from "./mesh-workers.ts";
+import { directionsTowards, runsWith, SHADED } from "./runs.ts";
 import { cornerOf, mergeChunks, TILE_CHUNKS, type TileMesh, tileOf } from "./tile-mesh.ts";
 
 /** Blocks are read on the main thread, for so long in each frame: longer while nothing is there to be seen yet. */
@@ -19,6 +20,11 @@ const TILES_PER_FRAME = 4;
 /** Fewer than this are built within a few frames, in any order. */
 const SORTED_FROM = 300;
 
+const TO_METRES = new Matrix4().makeScale(BLOCK_METRES, BLOCK_METRES, BLOCK_METRES);
+
+/** A tile that is shown. `box` is what it takes up, in metres. */
+type Tile = { mesh: Mesh; runs: readonly number[]; box: Box3 };
+
 /** The world's blocks. Tiles appear one by one as their chunks are built. */
 export class ChunksView {
   readonly group = new Group();
@@ -29,10 +35,11 @@ export class ChunksView {
   #middle: readonly [x: number, z: number] | null = null;
   #world: VoxelWorld;
   #isLoading = true;
-  #hasChanged = false;
+  /** Where other tiles have been put up, by tile. */
+  readonly #changes = new Map<number, Box3>();
   /** What each chunk of a tile looks like, for all that have any visible face. */
   readonly #parts = new Map<number, Map<number, ChunkMesh>>();
-  readonly #meshes = new Map<number, Mesh>();
+  readonly #tiles = new Map<number, Tile>();
   /** How often each chunk has been built. An older mesh may arrive after a newer one. */
   readonly #builds = new Map<number, number>();
   readonly #stale = new Set(Array.from({ length: CHUNK_COUNT }, (_, chunk) => chunk));
@@ -48,15 +55,29 @@ export class ChunksView {
     this.group.scale.setScalar(BLOCK_METRES);
   }
 
-  get meshes(): Iterable<Mesh> {
-    return this.#meshes.values();
+  get meshes(): readonly Mesh[] {
+    return Array.from(this.#tiles.values(), ({ mesh }) => mesh);
   }
 
-  /** Whether other tiles have been put up since this was asked last. */
-  takeChange(): boolean {
-    const hasChanged = this.#hasChanged;
-    this.#hasChanged = false;
-    return hasChanged;
+  /** The parts of the world where other blocks are shown than when this was asked last. */
+  takeChanges(): readonly Box3[] {
+    const changes = Array.from(this.#changes.values());
+    this.#changes.clear();
+    return changes;
+  }
+
+  /** Draws only what can be seen from there. */
+  turnTo(eyes: Position): void {
+    for (const tile of this.#tiles.values()) {
+      drawOnly(tile, directionsTowards(eyes, tile.box));
+    }
+  }
+
+  /** Draws only what the sun does not reach. */
+  turnFromSun(): void {
+    for (const tile of this.#tiles.values()) {
+      drawOnly(tile, SHADED);
+    }
   }
 
   /** Settles once everything around the eyes is shown. */
@@ -120,10 +141,10 @@ export class ChunksView {
   }
 
   dispose(): void {
-    for (const { geometry } of this.#meshes.values()) {
+    for (const { geometry } of this.meshes) {
       geometry.dispose();
     }
-    this.#meshes.clear();
+    this.#tiles.clear();
     this.#builds.clear();
   }
 
@@ -166,27 +187,46 @@ export class ChunksView {
     for (const tile of ready.slice(0, TILES_PER_FRAME)) {
       this.#loose.delete(tile);
       const parts = this.#parts.get(tile);
-      this.#show(tile, parts === undefined || parts.size === 0 ? null : geometryOf(mergeChunks(tile, parts)));
+      this.#show(tile, parts === undefined || parts.size === 0 ? null : mergeChunks(tile, parts));
     }
   }
 
-  #show(tile: number, geometry: BufferGeometry | null): void {
-    this.#hasChanged = true;
-    const shown = this.#meshes.get(tile);
-    if (shown !== undefined) {
-      shown.geometry.dispose();
-      if (geometry !== null) {
-        shown.geometry = geometry;
-        return;
-      }
-      this.group.remove(shown);
-      this.#meshes.delete(tile);
-    } else if (geometry !== null) {
-      const mesh = meshAt(tile, geometry, this.#material);
-      this.group.add(mesh);
-      this.#meshes.set(tile, mesh);
+  /** Null for a tile without any visible face. */
+  #show(number: number, tile: TileMesh | null): void {
+    const before = this.#tiles.get(number);
+    before?.mesh.geometry.dispose();
+    const box = tile === null ? new Box3() : boxOf(number, tile);
+    this.#changes.set(
+      number,
+      box
+        .clone()
+        .union(before?.box ?? box)
+        .union(this.#changes.get(number) ?? box),
+    );
+    if (tile === null) {
+      before?.mesh.removeFromParent();
+      this.#tiles.delete(number);
+      return;
     }
+    const mesh = before?.mesh ?? meshAt(number, this.#material);
+    mesh.geometry = geometryOf(tile);
+    this.group.add(mesh);
+    this.#tiles.set(number, { mesh, runs: tile.runs, box });
   }
+}
+
+function drawOnly({ mesh, runs }: Tile, directions: number): void {
+  const [first, end] = runsWith(directions);
+  const start = runs[first] ?? 0;
+  mesh.geometry.setDrawRange(start, (runs[end] ?? start) - start);
+}
+
+function boxOf(tile: number, { lowest, highest }: TileMesh): Box3 {
+  const [x, , z] = cornerOf(tile);
+  return new Box3(
+    new Vector3(x * CHUNK_BLOCKS, lowest, z * CHUNK_BLOCKS),
+    new Vector3((x + TILE_CHUNKS) * CHUNK_BLOCKS, highest, (z + TILE_CHUNKS) * CHUNK_BLOCKS),
+  ).applyMatrix4(TO_METRES);
 }
 
 /** From a place to the middle of a chunk, seen from above. */
@@ -196,8 +236,8 @@ function metresTo(chunk: number, x: number, z: number): number {
   return Math.hypot((chunkX + 0.5) * side - x, (chunkZ + 0.5) * side - z);
 }
 
-function meshAt(tile: number, geometry: BufferGeometry, material: Material): Mesh {
-  const mesh = new Mesh(geometry, material);
+function meshAt(tile: number, material: Material): Mesh {
+  const mesh = new Mesh(undefined, material);
   mesh.position.set(...cornerOf(tile)).multiplyScalar(CHUNK_BLOCKS);
   mesh.updateMatrix();
   mesh.matrixAutoUpdate = false;

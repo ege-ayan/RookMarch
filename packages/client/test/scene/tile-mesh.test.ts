@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildChunkMesh, type ChunkMesh } from "#/scene/chunks/chunk-mesh.ts";
 import { chunkVolume } from "#/scene/chunks/chunk-volume.ts";
+import { RUNS } from "#/scene/chunks/runs.ts";
 import { cornerOf, mergeChunks, tileOf } from "#/scene/chunks/tile-mesh.ts";
 
 describe("a tile", () => {
@@ -26,11 +27,15 @@ describe("a tile", () => {
     const [tile = -1, ...others] = new Set(Array.from(meshes.keys(), tileOf));
     expect(others).toEqual([]);
     expect(cornerOf(tile)).toEqual([2, 0, 4]);
-    const { corners, surfaces, indices, lowest, highest } = mergeChunks(tile, meshes);
+    const { corners, surfaces, indices, runs, lowest, highest } = mergeChunks(tile, meshes);
     expect([lowest, highest]).toEqual([3, 41]);
     expect(corners).toHaveLength(2 * 6 * 4 * 4);
-    expect(indices).toHaveLength(2 * 6 * 6);
+    expect(indices).toHaveLength(2 * RUNS.length * 6);
     expect(Math.max(...indices)).toBe(2 * 6 * 4 - 1);
+    const looks = Array.from(RUNS, (_, run) =>
+      Array.from(indices.subarray(runs[run], runs[run + 1]), (corner) => corners[corner * 4 + 3]),
+    );
+    expect(looks).toEqual(RUNS.map((direction) => Array.from({ length: 12 }, () => direction)));
     const brick = Array.from({ length: corners.length / 4 }, (_, index) => index * 4).filter(
       (at) => surfaces[at] === Material.brick,
     );

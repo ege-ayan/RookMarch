@@ -2,7 +2,7 @@ import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
-import { Group, type Vector3 } from "three";
+import { type Box3, Group, type Vector3 } from "three";
 
 import { blockMaterial } from "../chunks/block-material.ts";
 import { ChunksView } from "../chunks/chunks-view.ts";
@@ -74,21 +74,23 @@ export class LandView {
     this.#ladders.refresh();
   }
 
-  /** Whether other blocks are shown than when this was asked last. */
-  takeChange(): boolean {
-    return this.#chunks.takeChange();
+  /** The parts of the world where other blocks are shown than when this was asked last. */
+  takeChanges(): readonly Box3[] {
+    return this.#chunks.takeChanges();
   }
 
-  /** Shows all blocks to the sun, also those that the haze hides. */
+  /** Shows the sun all that casts a shadow, also what the haze hides. */
   expose(): void {
     Sun.castFromLand(this.#chunks.meshes);
     for (const mesh of this.#chunks.meshes) {
       mesh.visible = true;
     }
+    this.#chunks.turnFromSun();
   }
 
-  /** Leaves out what the haze hides. */
-  hideBeyond(eyes: Position, metres: number): void {
+  /** Leaves out what the haze hides, and what is turned away from the eyes. */
+  showTo(eyes: Position, metres: number): void {
+    this.#chunks.turnTo(eyes);
     hideBeyond(this.#chunks.meshes, eyes, metres);
     hideBeyond(this.#outskirts.meshes, eyes, metres);
   }

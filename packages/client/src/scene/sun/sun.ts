@@ -1,5 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import {
+  type Box3,
   type Camera,
   Color,
   type IUniform,
@@ -7,33 +8,27 @@ import {
   Matrix4,
   type Object3D,
   type Scene,
-  type ShaderMaterial,
+  Vector2,
   Vector3,
   type WebGLRenderer,
 } from "three";
 
 import { blockCaster, solidCaster } from "./caster-materials.ts";
+import { LandShadow } from "./land-shadow.ts";
 import { ShadowMap } from "./shadow-map.ts";
 import { SUNWARD } from "./sunlight.ts";
 
-/** What casts shadows: blocks, which are drawn anew only when they change, and all that moves. */
+/** What casts shadows: blocks, which are drawn only once until they change, and all that moves. */
 const Layer = { land: 1, moving: 2 } as const;
 
-/** A pixel of these maps is less than a seventh of a metre for blocks and less than half of that for what moves. */
-const PIXELS = { land: [4096, 4096], moving: [1024, 1024] } as const;
-
-/** Shadows of blocks are seen so far around, in metres. */
-const LAND_AROUND = 270;
-/** They are drawn anew when the eyes have moved this far. */
-const LAND_STEP = 36;
+/** A pixel of the map for what moves is less than a sixteenth of a metre near the ground. */
+const MOVING_SIZE = 1024;
 
 /** How far the shadows of moving things are seen around a place ahead of the eyes, in metres, low and high up. */
 const AROUND = { low: 30, high: 75 } as const;
 const HEIGHT = { low: 32, high: 70 } as const;
 /** So far towards the sun and away from it something is looked for that casts them. */
 const REACH = 160;
-/** About how high the ground lies, in metres. */
-const GROUND = 20;
 
 /** What the air looks like away from the horizon. `glow` is the colour of the light around the sun. */
 export type Air = { zenith: string; glow: string; shade: number };
@@ -45,6 +40,7 @@ export class Sun {
   readonly #upInView = new Vector3(0, 1, 0);
   readonly #sunInView = new Vector3(0, 1, 0);
   readonly #landInSun: IUniform<Matrix4> = { value: new Matrix4() };
+  readonly #landMiddle: IUniform<Vector2> = { value: new Vector2(0.5, 0.5) };
   readonly #movingInSun: IUniform<Matrix4> = { value: new Matrix4() };
   readonly #landShade: IUniform = { value: null };
   readonly #movingShade: IUniform = { value: null };
@@ -58,17 +54,14 @@ export class Sun {
     landShade: this.#landShade,
     movingShade: this.#movingShade,
     landInSun: this.#landInSun,
+    landMiddle: this.#landMiddle,
     movingInSun: this.#movingInSun,
     landDepth: this.#landDepth,
     movingDepth: this.#movingDepth,
   };
   /** For what is held in front of the eyes: the shadow of whoever holds it does not fall on it. */
   readonly uniformsInHand: Readonly<Record<string, IUniform>> = { ...this.uniforms, movingDepth: { value: 0 } };
-  #maps: Maps | null = null;
-  /** The blocks have changed since they were drawn. */
-  #isLandStale = true;
-  /** Where they were drawn around. */
-  readonly #landMiddle = new Vector3();
+  #maps: { land: LandShadow; moving: ShadowMap } | null = null;
 
   static castFromLand(meshes: Iterable<Object3D>): void {
     for (const mesh of meshes) {
@@ -89,14 +82,21 @@ export class Sun {
     });
   }
 
-  /** The blocks have changed. */
-  spoil(): void {
-    this.#isLandStale = true;
+  /** The blocks in these parts of the world have changed. */
+  spoilLand(parts: Iterable<Box3>): void {
+    for (const part of parts) {
+      this.#maps?.land.spoil(part);
+    }
   }
 
-  /** Whether the shadows of blocks are drawn anew when it is seen from there. */
-  isStaleAt([x, , z]: Position): boolean {
-    return this.#isLandStale || Math.hypot(x - this.#landMiddle.x, z - this.#landMiddle.z) > LAND_STEP;
+  /** All blocks are others than before. */
+  forgetLand(): void {
+    this.#maps?.land.forget();
+  }
+
+  /** Whether shadows of blocks are drawn when it is seen from there. */
+  isLandStaleAt(eyes: Position): boolean {
+    return this.#maps?.land.isStaleAt(eyes) ?? true;
   }
 
   colour(zenith: Color, glow: Color): void {
@@ -115,11 +115,10 @@ export class Sun {
     this.#landDepth.value = 0;
     this.#movingDepth.value = 0;
     if (this.#maps !== null) {
-      this.#maps.dispose();
+      this.dispose();
       this.#maps = null;
       this.#landShade.value = null;
       this.#movingShade.value = null;
-      this.#isLandStale = true;
     }
   }
 
@@ -129,21 +128,19 @@ export class Sun {
     scene: Scene,
     { eyes, ahead, depth }: { eyes: Position; ahead: Vector3; depth: number },
   ) {
-    this.#maps ??= new Maps();
+    this.#maps ??= { land: new LandShadow(Layer.land, blockCaster()), moving: movingShadow() };
     const { land, moving } = this.#maps;
-    if (this.isStaleAt(eyes)) {
-      this.#isLandStale = false;
-      this.#landMiddle.set(eyes[0], GROUND, eyes[2]);
-      land.follow(this.#landMiddle, LAND_AROUND, LAND_AROUND * 2);
-      this.#maps.draw(renderer, scene, land);
+    if (land.isStaleAt(eyes)) {
+      land.draw(renderer, scene, eyes);
       this.#landInSun.value = land.intoMap;
+      this.#landMiddle.value = land.middle;
       this.#landShade.value = land.depths;
     }
     const height = MathUtils.smoothstep(eyes[1], HEIGHT.low, HEIGHT.high);
     const half = MathUtils.lerp(AROUND.low, AROUND.high, height);
     const middle = new Vector3(...eyes).addScaledVector(ahead, half * 0.8);
     moving.follow(middle, half, REACH);
-    this.#maps.draw(renderer, scene, moving);
+    moving.draw(renderer, scene);
     this.#movingInSun.value = moving.intoMap;
     this.#movingShade.value = moving.depths;
     this.#landDepth.value = depth;
@@ -151,36 +148,11 @@ export class Sun {
   }
 
   dispose(): void {
-    this.#maps?.dispose();
+    this.#maps?.land.dispose();
+    this.#maps?.moving.dispose();
   }
 }
 
-/** The maps of shadows and what they are drawn with. */
-class Maps {
-  readonly land = new ShadowMap(...PIXELS.land);
-  readonly moving = new ShadowMap(...PIXELS.moving);
-  readonly #casters: ReadonlyMap<ShadowMap, ShaderMaterial>;
-
-  constructor() {
-    this.land.layer = Layer.land;
-    this.moving.layer = Layer.moving;
-    this.#casters = new Map([
-      [this.land, blockCaster()],
-      [this.moving, solidCaster()],
-    ]);
-  }
-
-  draw(renderer: WebGLRenderer, scene: Scene, map: ShadowMap): void {
-    scene.overrideMaterial = this.#casters.get(map) ?? null;
-    map.draw(renderer, scene);
-    scene.overrideMaterial = null;
-  }
-
-  dispose(): void {
-    this.land.dispose();
-    this.moving.dispose();
-    for (const material of this.#casters.values()) {
-      material.dispose();
-    }
-  }
+function movingShadow(): ShadowMap {
+  return new ShadowMap(MOVING_SIZE, Layer.moving, solidCaster());
 }
