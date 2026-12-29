@@ -249,6 +249,8 @@ p.begin {
   .room,
   .room.at-night {
     grid-template: none / minmax(0, 1fr);
+    /* Or else they shrink until all of them fit, and lie on top of each other. */
+    grid-auto-rows: max-content;
     overflow-y: auto;
   }
 
