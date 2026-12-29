@@ -49,6 +49,8 @@ const MAX_PITCH = Math.PI / 2 - 0.01;
 
 /** Browsers use it to end a lock, and do not count it as a wish to get one back. */
 const ESCAPE = "Escape";
+/** What browsers call it when the system cannot tell how the mouse itself moves. */
+const NOT_SUPPORTED = "NotSupportedError";
 /** Says that the page is being played on, so that the pointer of the browser is not to be seen. */
 const STEERING = "data-steering";
 
@@ -294,10 +296,25 @@ export class Controls {
 
   #regainLock(): void {
     if (!this.#isLocked) {
-      this.#canvas.requestPointerLock().catch((error: unknown) => {
+      this.#lock().catch((error: unknown) => {
         // The next key or button asks again.
         console.warn(error);
       });
+    }
+  }
+
+  /**
+   * Follows the mouse itself and not the pointer that it moves. A browser keeps a locked pointer in place by putting it
+   * back, and on Windows that now and then counts as a movement across half of the window. It is not accelerated either.
+   */
+  async #lock(): Promise<void> {
+    try {
+      await this.#canvas.requestPointerLock({ unadjustedMovement: true });
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== NOT_SUPPORTED) {
+        throw error;
+      }
+      await this.#canvas.requestPointerLock();
     }
   }
 
