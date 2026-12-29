@@ -65,6 +65,8 @@ const CAR_CREW = 2;
 const FRONT_TICKS = TICKS_PER_SECOND * 70;
 /** Bots notice this often that a vehicle stands in their way. */
 const PARKING_TICKS = TICKS_PER_SECOND;
+/** Whatever is slower stands, in metres per second. */
+const STANDING_SPEED = 0.5;
 
 /** What bots without a trade of their own choose from. They leave the scopes to people. */
 const BOT_TRADES = [Trade.rifleman, Trade.assault, Trade.gunner, Trade.tankHunter, Trade.shotgunner] as const;
@@ -202,7 +204,7 @@ export class Squad {
       return;
     }
     const { grid, routes, driveRoutes } = this.#terrain;
-    if (tick % PARKING_TICKS === 0 && grid.parkOn(hullsAsSent(this.#battle.vehicles.tanks))) {
+    if (tick % PARKING_TICKS === 0 && grid.parkOn(hullsAsSent(this.#standing()))) {
       routes.spoil();
     }
     routes.step(tick);
@@ -221,6 +223,11 @@ export class Squad {
       const command = { sequence: commands.lastCommand + 1, input: asSent(bot.think(scene)) };
       commands.add({ seenTick: tick, commands: [command] });
     }
+  }
+
+  /** Vehicles that stand in the way. The others are gone before anybody has found a way around them. */
+  #standing(): TankPose[] {
+    return this.#battle.vehicles.tanks.filter(({ speed }) => Math.abs(speed) < STANDING_SPEED);
   }
 
   #scene(): Scene {

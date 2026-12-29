@@ -47,7 +47,8 @@ export class Search {
   #spreadFrom(cell: number): void {
     for (const offset of NEIGHBOURS) {
       const before = cell + offset;
-      if (before < 0 || before >= CELL_COUNT) {
+      // Most neighbours have been reached already, and it costs far less to see that than what the step takes.
+      if (before < 0 || before >= CELL_COUNT || (this.distances[before] ?? 0) <= this.#distance + 1) {
         continue;
       }
       const cost = this.#grid.costOf(before, cell);

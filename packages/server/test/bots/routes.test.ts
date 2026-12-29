@@ -77,4 +77,20 @@ describe("routes", () => {
     find(routes, 400);
     expect(steps()).toBe(20 + 2 * 20);
   });
+
+  it("are found first where none are known, and only then again where the ground has changed", () => {
+    const routes = new Routes(WalkGrid.over(new VoxelWorld(() => 28)), [
+      [130.5, 120.5],
+      [150.5, 120.5],
+    ]);
+    find(routes, 0);
+    routes.spoil();
+    let ticks = 0;
+    while (routes.distance([110.5, 14, 120.5], 1) === null && ticks < 100) {
+      routes.distance([110.5, 14, 120.5], 0);
+      ticks += 1;
+      routes.step(1000 + ticks);
+    }
+    expect(ticks).toBeLessThan(20);
+  });
 });

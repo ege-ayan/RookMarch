@@ -7,8 +7,11 @@ import { Search } from "./search.ts";
 import { cellOf } from "./walk-grid.ts";
 import { Ways } from "./ways.ts";
 
-/** Cells looked at in one tick. 20 000 take about a millisecond. Whoever has no way at all yet is waiting for it. */
-const CELLS_PER_TICK = { again: 20_000, first: 60_000 } as const;
+/**
+ * Cells looked at in one tick. 40 000 take about a millisecond, and several times as long at Cloudflare. Whoever has no
+ * way at all yet is waiting for it, and wanders off at the start of a match if that takes much longer.
+ */
+const CELLS_PER_TICK = { again: 10_000, first: 60_000 } as const;
 /** After a blast the ways to a goal are found again, but not more often than this. */
 const REFRESH_TICKS = TICKS_PER_SECOND * 2;
 /** How far ahead a walker looks for the furthest cell that they can go straight to. */
@@ -56,8 +59,8 @@ export class Routes {
     if (this.#search === null) {
       return;
     }
-    const isKnown = this.#fields.has(this.#search.goal);
-    if (this.#search.search.advance(isKnown ? CELLS_PER_TICK.again : CELLS_PER_TICK.first)) {
+    const isAwaited = !this.#fields.has(this.#search.goal) || this.#unknown().length > 0;
+    if (this.#search.search.advance(isAwaited ? CELLS_PER_TICK.first : CELLS_PER_TICK.again)) {
       const { goal, search } = this.#search;
       this.#fields.set(goal, {
         ways: new Ways(search.distances),
@@ -112,13 +115,18 @@ export class Routes {
     return field.ways;
   }
 
+  /** The goals that somebody waits for, as no way to them is known at all. */
+  #unknown(): readonly number[] {
+    return Array.from(this.#wanted).filter((goal) => !this.#fields.has(goal));
+  }
+
   #nextSearch(tick: number): { goal: number; search: Search } | null {
     for (const [goal, { askedAt }] of this.#fields) {
       if (tick - askedAt > FORGET_TICKS) {
         this.#fields.delete(goal);
       }
     }
-    for (const goal of this.#wanted) {
+    for (const goal of [...this.#unknown(), ...this.#wanted]) {
       this.#wanted.delete(goal);
       const field = this.#fields.get(goal);
       const start = this.#goals[goal];

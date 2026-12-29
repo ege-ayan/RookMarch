@@ -17,12 +17,25 @@ export class Ways {
   constructor(distances: Uint16Array) {
     this.#steps = new Uint8Array(distances.length);
     this.#distances = new Uint16Array(distances.length / SQUARE ** 2).fill(UNREACHABLE);
-    for (let cell = 0; cell < distances.length; cell += 1) {
-      const distance = distances[cell] ?? UNREACHABLE;
-      const square = squareOf(cell);
-      this.#steps[cell] = distance === UNREACHABLE ? NO_WAY : distance % MODULUS;
-      if (distance < (this.#distances[square] ?? 0)) {
-        this.#distances[square] = distance;
+    // Row by row, as working out the square of every single cell takes several times as long.
+    for (let start = 0; start < distances.length; start += COLUMNS) {
+      this.#takeRow(distances, start, squareOf(start));
+    }
+  }
+
+  /** `start` is the first cell of a row, and `square` the one that it lies in. */
+  #takeRow(distances: Uint16Array, start: number, square: number): void {
+    const [steps, nearest] = [this.#steps, this.#distances];
+    for (let column = 0; column < COLUMNS; column += 1) {
+      const distance = distances[start + column] ?? UNREACHABLE;
+      if (distance === UNREACHABLE) {
+        steps[start + column] = NO_WAY;
+        continue;
+      }
+      steps[start + column] = distance % MODULUS;
+      const around = square + Math.floor(column / SQUARE);
+      if (distance < (nearest[around] ?? 0)) {
+        nearest[around] = distance;
       }
     }
   }
