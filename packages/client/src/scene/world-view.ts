@@ -219,9 +219,14 @@ export class WorldView {
     return Math.tan(radians) / (2 * Math.tan(MathUtils.degToRad(this.#camera.fov) / 2));
   }
 
-  /** Settles once the whole world is shown. */
-  complete(): Promise<void> {
-    return this.#land.complete();
+  /** How much of the land around the eyes is shown, from 0 to 1. */
+  get shownShare(): number {
+    return this.#land.shownShare;
+  }
+
+  /** Has the graphics card get ready for all there is, or the picture would stop when something is first seen. */
+  async warmUp(): Promise<void> {
+    await Promise.all([this.#scene, this.#foreground].map((scene) => this.#renderer.compileAsync(scene, this.#camera)));
   }
 
   /** Begins to build the land of another map, out of sight. */

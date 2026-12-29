@@ -8,14 +8,22 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Hud } from "../hud/hud.tsx";
 import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
+import { useAssets } from "../loading/assets.ts";
+import { LoadingScreen } from "../loading/loading-screen.tsx";
+import { mapPicture } from "../pictures/pictures.ts";
+import { MODE_NAMES } from "../room/plan-names.ts";
 import { RoomScreen } from "../room/room-screen.tsx";
 import type { Settings } from "../settings/settings.ts";
-import { Game, type GameReport, type GameSurface } from "./game.ts";
+import { BuildingSite } from "./building-site.ts";
+import { FIRST_MAP, Game, type GameEvents, type GameReport, type GameSurface, type Loading } from "./game.ts";
 import type { RoomState, Visit } from "./match.ts";
 import { Meters } from "./meters.tsx";
 
 const STATISTICS_KEY = "F3";
 const BACK_KEY = "Escape";
+const FIRST_LOADING: Loading = { map: FIRST_MAP, share: 0 };
+/** The share of the first loading that is fonts and pictures. The rest is the map. */
+const ASSETS_SHARE = 0.2;
 
 type GameScreenProps = {
   /** The room to play in, or null for only a view of the map. */
@@ -26,11 +34,13 @@ type GameScreenProps = {
   onLeave: () => void;
   /** The connection to the room was lost or refused. */
   onClosed: (closeCode: number) => void;
+  /** Everything is there that the first screens need. */
+  onOpen: () => void;
 };
 
 /** The map with everything drawn over it that belongs to a room. */
 export function GameScreen(props: GameScreenProps): JSX.Element {
-  const { visit, settings, onSettingsChange, onClosed } = props;
+  const { visit, settings, onSettingsChange, onClosed, onOpen } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const nameTags = useRef<HTMLDivElement>(null);
   const crosshair = useRef<HTMLDivElement>(null);
@@ -48,7 +58,9 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   /** Whoever starts a match goes right into it. */
   const isEager = useRef(false);
   const [isSteering, setIsSteering] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [loading, setLoading] = useState<Loading | null>(FIRST_LOADING);
+  const assets = useAssets();
+  const [isOpen, setIsOpen] = useState(false);
   const [report, setReport] = useState<GameReport | null>(null);
   const [hud, setHud] = useState<HudState | null>(null);
   const [news, tellNews] = useHudNews();
@@ -71,9 +83,10 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
     if (surface === null) {
       return;
     }
-    const running = new Game(surface, firstSettings.current, {
+    let running: Game | null = null;
+    const events: GameEvents = {
       steeringChanged: setIsSteering,
-      loadedChanged: setIsLoaded,
+      loadingChanged: setLoading,
       reported: setReport,
       roomChanged: setRoom,
       hudChanged: setHud,
@@ -82,10 +95,15 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       closed: (closeCode) => {
         whenClosed.current(closeCode);
       },
+    };
+    const site = new BuildingSite(FIRST_MAP);
+    void site.stage.then((stage) => {
+      running = new Game(surface, stage, firstSettings.current, events);
+      game.current = running;
     });
-    game.current = running;
     return () => {
-      running.dispose();
+      site.stop();
+      running?.dispose();
       game.current = null;
     };
   }, [tellNews]);
@@ -105,8 +123,16 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
     game.current?.apply(settings);
   }, [settings]);
 
+  const hasAll = loading === null && assets === 1;
+  useEffect(() => {
+    if (hasAll) {
+      setIsOpen(true);
+      onOpen();
+    }
+  }, [hasAll, onOpen]);
+
   const lineup = room?.lineup ?? null;
-  const isReady = isLoaded && lineup !== null;
+  const isReady = loading === null && lineup !== null;
   useEffect(() => {
     if (isReady && isEager.current) {
       isEager.current = false;
@@ -180,7 +206,6 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           code={visit.code}
           room={room}
           settings={settings}
-          isLoaded={isLoaded}
           order={order}
           onSettingsChange={onSettingsChange}
           onPlay={() => {
@@ -194,7 +219,29 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           onLeave={props.onLeave}
         />
       )}
+      <Waiting isOpen={isOpen} assets={assets} loading={loading} room={room} />
     </>
+  );
+}
+
+type WaitingProps = { isOpen: boolean; assets: number; loading: Loading | null; room: RoomState | null };
+
+/** What is shown until the game can begin, and until the map of a match is there. In a lobby nobody has to wait. */
+function Waiting({ isOpen, assets, loading, room }: WaitingProps): JSX.Element | null {
+  if (!isOpen) {
+    const share = ASSETS_SHARE * assets + (1 - ASSETS_SHARE) * (loading?.share ?? 1);
+    return <LoadingScreen title="Rookmarch" about={null} picture={null} share={share} />;
+  }
+  if (loading === null || room?.plan.isPlaying !== true) {
+    return null;
+  }
+  return (
+    <LoadingScreen
+      title={mapOf(loading.map).name}
+      about={MODE_NAMES[room.plan.settings.mode]}
+      picture={mapPicture(loading.map)}
+      share={loading.share}
+    />
   );
 }
 

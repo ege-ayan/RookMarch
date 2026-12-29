@@ -6,7 +6,7 @@ import type { Title } from "@rookmarch/shared/honours";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
-import { isAtBase } from "@rookmarch/shared/maps/stage";
+import { isAtBase, type Stage } from "@rookmarch/shared/maps/stage";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
@@ -124,11 +124,14 @@ export type GameReport = FrameReport & {
   player: { place: Position; corrections: number; replacedChunks: number } | null;
 };
 
+/** The map that is on its way, and how much of the work is done, from 0 to 1. */
+export type Loading = { map: MapId; share: number };
+
 export type GameEvents = {
   /** The mouse steers the player, or it is free again. */
   steeringChanged: (isSteering: boolean) => void;
-  /** False while a map is still being built that nobody can see yet. */
-  loadedChanged: (isLoaded: boolean) => void;
+  /** Null once the map is there to be played on. */
+  loadingChanged: (loading: Loading | null) => void;
   /** Called twice a second. */
   reported: (report: GameReport) => void;
   roomChanged: (room: RoomState) => void;
@@ -159,7 +162,11 @@ export type GameSurface = {
 };
 
 /** Shown until the player enters a room, which may be on another map. */
-const FIRST_MAP = MapId.mortain;
+export const FIRST_MAP = MapId.mortain;
+/** The share of the work that is done once a map is built and only has to be drawn. */
+const BUILT_SHARE = 0.4;
+/** Progress is told in so many steps. */
+const SHARE_STEPS = 50;
 const FLIGHT = { middle: [256, 160], radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
 
 /** How hard the ground shakes when something comes down on it that is as large as a man. */
@@ -190,7 +197,7 @@ const TURNING_BACK = 2.5;
 
 /** Runs on a surface from construction until `dispose`. Circles above the map while nobody plays. */
 export class Game {
-  readonly #battlefield = new Battlefield(FIRST_MAP);
+  readonly #battlefield: Battlefield;
   readonly #view: WorldView;
   readonly #nameTags: NameTags;
   readonly #crosshair: Crosshair;
@@ -201,6 +208,10 @@ export class Game {
   /** How far the weapon that the player fires is loaded. */
   readonly #loading = new Countdown();
   #loaded: number | null = null;
+  /** Whether the graphics card is ready for all there is. */
+  #isWarm = false;
+  /** What was last said about the map that is on its way. */
+  #told: Loading | null = null;
   readonly #controls: Controls;
   readonly #pointer: Pointer;
   readonly #events: GameEvents;
@@ -243,8 +254,10 @@ export class Game {
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
-  constructor(surface: GameSurface, settings: Settings, events: GameEvents) {
+  /** `first` is the map above which everything begins. */
+  constructor(surface: GameSurface, first: Stage, settings: Settings, events: GameEvents) {
     const { canvas } = surface;
+    this.#battlefield = new Battlefield(first);
     this.#events = events;
     this.#loadouts = chosenLoadouts(settings);
     this.#effectsVolume = settings.effectsVolume;
@@ -264,17 +277,38 @@ export class Game {
     this.#pointer = new Pointer(surface.pointer);
     this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.steeringChanged);
     this.#nextFrame = requestAnimationFrame(this.#frame);
-    void this.#load();
+    void this.#warmUp();
   }
 
   get #world(): VoxelWorld {
     return this.#battlefield.world;
   }
 
-  async #load(): Promise<void> {
-    this.#events.loadedChanged(false);
-    await this.#view.complete();
-    this.#events.loadedChanged(true);
+  async #warmUp(): Promise<void> {
+    await this.#view.warmUp();
+    this.#isWarm = true;
+  }
+
+  /** Says how far the map is, whenever that has changed enough to be seen. */
+  #tellLoading(): void {
+    const loading = this.#loadingNow();
+    if (loading?.map !== this.#told?.map || loading?.share !== this.#told?.share) {
+      this.#told = loading;
+      this.#events.loadingChanged(loading);
+    }
+  }
+
+  #loadingNow(): Loading | null {
+    const { awaited, map } = this.#battlefield;
+    if (awaited !== null) {
+      return { map: awaited, share: 0 };
+    }
+    const { shownShare } = this.#view;
+    if (this.#isWarm && shownShare === 1) {
+      return null;
+    }
+    const share = BUILT_SHARE + (1 - BUILT_SHARE) * shownShare;
+    return { map: map.id, share: Math.floor(share * SHARE_STEPS) / SHARE_STEPS };
   }
 
   apply(settings: Settings): void {
@@ -301,10 +335,13 @@ export class Game {
         this.#events.standingsChanged(standings);
       },
       closed: this.#events.closed,
-      mapEntered: (map, hour) => {
-        if (this.#battlefield.enter(map, this.#view)) {
+      mapEntered: async (map, hour) => {
+        const { id: former } = this.#battlefield.map;
+        const arrival = this.#battlefield.enter(map, this.#view);
+        this.#tellLoading();
+        await arrival;
+        if (map !== former) {
           this.#map.forget();
-          void this.#load();
         }
         this.#battleNight = hour === Hour.night ? new BattleNight(this.#battlefield.stage) : null;
       },
@@ -386,6 +423,7 @@ export class Game {
   }
 
   leave(): void {
+    this.#battlefield.stayHere();
     this.#match?.leave();
     this.#match = null;
     this.#battleNight = null;
@@ -489,6 +527,7 @@ export class Game {
       strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
       seconds,
     });
+    this.#tellLoading();
     this.#controls.zoom = this.#view.zoom;
     const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
     this.#nameTags.show(

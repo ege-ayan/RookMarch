@@ -6,6 +6,7 @@
     <title>Play Rookmarch: free WW2 browser FPS, no download</title>
     <meta name="description" content="Play now: a free multiplayer WW2 shooter made of blocks, with tanks, planes, bots and co-op zombies. No account, no download. Type a name and go." />
     <meta name="theme-color" content="#23261c" />
+    <meta name="color-scheme" content="dark" />
     <link rel="canonical" href="https://play.rookmarch.party/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Rookmarch" />
@@ -26,7 +27,14 @@
     <link rel="manifest" href="/game.webmanifest" />
   </head>
   <body>
-    <div id="app"></div>
+    <!-- What `loading-screen.tsx` shows at first, for as long as the script is on its way. -->
+    <div id="app">
+      <main class="loading-screen">
+        <h1>Rookmarch</h1>
+        <div class="loading-track" role="progressbar" aria-label="Loading"></div>
+        <p class="tip"></p>
+      </main>
+    </div>
     <noscript>
       <h1>Rookmarch</h1>
       <p>A free multiplayer WW2 shooter made of blocks. The game needs JavaScript, a keyboard and a mouse.</p>

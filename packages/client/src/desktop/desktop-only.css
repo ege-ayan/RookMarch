@@ -1,0 +1,44 @@
+.desktop-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+  padding: 1.5rem clamp(1.5rem, 8vw, 8rem);
+  overflow-y: auto;
+  background: var(--ink);
+  font-size: 1.35rem;
+}
+
+.desktop-notice h1 {
+  color: var(--faded);
+  font-size: 2rem;
+}
+
+.desktop-notice h2 {
+  font-size: 3rem;
+}
+
+.desktop-notice p {
+  max-width: 34rem;
+}
+
+.desktop-notice dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--panel);
+  border: 4px solid var(--line);
+}
+
+.desktop-notice dt {
+  color: var(--faded);
+}
+
+.desktop-notice dd {
+  margin: 0;
+}

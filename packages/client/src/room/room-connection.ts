@@ -50,8 +50,8 @@ const PING_INTERVAL_MS = 1000;
 export type RoomEvents = {
   /** Comes first, and whenever something about the room changes. */
   planChanged: (plan: PlanNews) => void;
-  /** The player is in a match from now on. */
-  welcomed: (welcome: Welcome) => void;
+  /** The player is in a match from now on. No more is told until this settles, as all of it is about that match. */
+  welcomed: (welcome: Welcome) => Promise<void>;
   rosterChanged: (players: RosterEntry[]) => void;
   snapshotArrived: (snapshot: Snapshot) => void;
   othersFired: (shot: ShotNews) => void;
@@ -86,8 +86,8 @@ export type RoomEvents = {
   stockChanged: (stocks: readonly Stock[]) => void;
   /** The match is over, and the next one will be on this map. */
   nextMapKnown: (map: MapId) => void;
-  /** The next match begins in a world that is whole again. */
-  restarted: (map: MapId, hour: Hour) => void;
+  /** The next match begins in a world that is whole again. No more is told until this settles either. */
+  restarted: (map: MapId, hour: Hour) => Promise<void>;
   /** The time a packet takes to the server and back, in milliseconds. */
   latencyMeasured: (roundTrip: number) => void;
   /** The other side ended the connection, or it broke. Not called after `leave`. */
@@ -105,6 +105,8 @@ export class RoomConnection {
   readonly #send: (packet: Uint8Array<ArrayBuffer>) => void;
   #loadouts: LoadoutSet;
   #pinging: number | null = null;
+  /** What has arrived while all news has to wait. Null while they do not. */
+  #held: ServerMessage[] | null = null;
 
   constructor(code: string, entrant: Entrant, conditions: NetworkConditions | null, events: RoomEvents) {
     this.#events = events;
@@ -116,7 +118,7 @@ export class RoomConnection {
     });
     const receive = deliveredOver(conditions, (packet: Uint8Array) => {
       if (!this.#ended.signal.aborted) {
-        this.#receive(decodeServerMessage(packet));
+        this.#hear(decodeServerMessage(packet));
       }
     });
     const { signal } = this.#ended;
@@ -202,13 +204,33 @@ export class RoomConnection {
     this.#send(encodePing(Math.round(performance.now())));
   }
 
-  #receive(message: ServerMessage): void {
+  #hear(message: ServerMessage): void {
+    if (this.#held === null) {
+      this.#tell(message);
+    } else {
+      this.#held.push(message);
+    }
+  }
+
+  /** Lets all further news wait until something is done, and then tells them in their order. */
+  async #holdUntil(done: Promise<void>): Promise<void> {
+    const held: ServerMessage[] = [];
+    this.#held = held;
+    await done;
+    this.#held = null;
+    for (const message of held) {
+      // One of them may let the rest wait once more.
+      this.#hear(message);
+    }
+  }
+
+  #tell(message: ServerMessage): void {
     switch (message.type) {
       case ServerMessageType.plan:
         this.#events.planChanged(message);
         break;
       case ServerMessageType.welcome:
-        this.#events.welcomed(message);
+        void this.#holdUntil(this.#events.welcomed(message));
         break;
       case ServerMessageType.roster:
         this.#events.rosterChanged(message.players);
@@ -283,7 +305,7 @@ export class RoomConnection {
         this.#events.nextMapKnown(message.map);
         break;
       case ServerMessageType.restart:
-        this.#events.restarted(message.map, message.hour);
+        void this.#holdUntil(this.#events.restarted(message.map, message.hour));
         break;
       case ServerMessageType.pong:
         this.#events.latencyMeasured(Math.max(0, Math.round(performance.now() - message.sentAt)));

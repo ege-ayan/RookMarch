@@ -11,6 +11,8 @@ import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 /** Taken by the studio of the website, whose pictures show the same models. They are files, as few are seen at first. */
 const PICTURES = import.meta.glob<string>("./*/*.webp", { eager: true, query: "?url&no-inline", import: "default" });
 
+export const ALL_PICTURES: readonly string[] = Object.values(PICTURES);
+
 export function vehiclePicture(model: VehicleModel): string {
   return addressOf("vehicles", vehicleName(model));
 }

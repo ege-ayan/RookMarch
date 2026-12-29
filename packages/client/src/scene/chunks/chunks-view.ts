@@ -13,6 +13,8 @@ import { cornerOf, mergeChunks, TILE_CHUNKS, type TileMesh, tileOf } from "./til
 const FRAME_MS = { loading: 12, playing: 3 } as const;
 /** The world is there to be played in once everything this near is shown. The rest comes while the player looks around. */
 const NEAR_METRES = 200;
+/** The share that is told while the last chunks are still put together. */
+const ALMOST_ALL = 0.99;
 /** After this many metres it is looked again at what is nearest. */
 const TURN_METRES = 40;
 /** Each tile that is put together costs up to a millisecond. */
@@ -30,11 +32,12 @@ export class ChunksView {
   readonly group = new Group();
   readonly #workers: MeshWorkers;
   readonly #material: Material;
-  readonly #isComplete = Promise.withResolvers<undefined>();
   /** Where everything was put in order from, eastwards and southwards. */
   #middle: readonly [x: number, z: number] | null = null;
   #world: VoxelWorld;
   #isLoading = true;
+  /** How many chunks are near where it was last put in order from. */
+  #nearCount = CHUNK_COUNT;
   /** Where other tiles have been put up, by tile. */
   readonly #changes = new Map<number, Box3>();
   /** What each chunk of a tile looks like, for all that have any visible face. */
@@ -80,9 +83,10 @@ export class ChunksView {
     }
   }
 
-  /** Settles once everything around the eyes is shown. */
-  async complete(): Promise<void> {
-    await this.#isComplete.promise;
+  /** How much of what is around the eyes is shown, from 0 to 1. It is 1 from the first time that all of it is. */
+  get shownShare(): number {
+    const built = CHUNK_COUNT - this.#stale.size - this.#underway.size;
+    return this.#isLoading ? Math.min(ALMOST_ALL, built / this.#nearCount) : 1;
   }
 
   /** From now on shows this world, which must have the same blocks as the one before. */
@@ -111,7 +115,6 @@ export class ChunksView {
     this.#assemble();
     if (this.#isLoading && !this.#isWaitingNear(x, z)) {
       this.#isLoading = false;
-      this.#isComplete.resolve(undefined);
     }
   }
 
@@ -123,6 +126,7 @@ export class ChunksView {
     }
     this.#middle = [x, z];
     const all = Array.from(this.#stale, (chunk) => ({ chunk, metres: metresTo(chunk, x, z) }));
+    this.#nearCount = all.filter(({ metres }) => metres < NEAR_METRES).length;
     this.#stale.clear();
     for (const { chunk } of all.toSorted((one, other) => one.metres - other.metres)) {
       this.#stale.add(chunk);

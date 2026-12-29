@@ -31,6 +31,7 @@ const FULLSCREEN_KEY = "Enter";
 
 export function App(): JSX.Element {
   const [visit, setVisit] = useState<Visit | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [isSetting, setIsSetting] = useState(false);
   const [isInArmoury, setIsInArmoury] = useState(false);
@@ -49,6 +50,10 @@ export function App(): JSX.Element {
     return () => {
       window.removeEventListener("keydown", listen);
     };
+  }, []);
+
+  const open = useCallback(() => {
+    setIsOpen(true);
   }, []);
 
   const change = (changed: Settings): void => {
@@ -100,6 +105,7 @@ export function App(): JSX.Element {
       <GameScreen
         visit={visit}
         settings={settings}
+        onOpen={open}
         onSettingsChange={change}
         onOpenSettings={openSettings}
         onLeave={() => {
@@ -107,7 +113,7 @@ export function App(): JSX.Element {
         }}
         onClosed={closed}
       />
-      {visit === null && !isInArmoury && (
+      {isOpen && visit === null && !isInArmoury && (
         <Menu
           invitedTo={invitedTo}
           notice={notice}

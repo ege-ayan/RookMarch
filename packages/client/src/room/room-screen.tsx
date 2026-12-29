@@ -18,8 +18,6 @@ type RoomScreenProps = {
   code: string;
   room: RoomState;
   settings: Settings;
-  /** Whether the map can be played on already. */
-  isLoaded: boolean;
   order: (order: RoomOrder) => void;
   onSettingsChange: (settings: Settings) => void;
   /** Lets the player into the match. */
@@ -90,7 +88,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
 }
 
 /** The way into the match, or whom it waits for. */
-function Begin({ room, isHost, isLoaded, order, onPlay, onStart }: RoomScreenProps & { isHost: boolean }): JSX.Element {
+function Begin({ room, isHost, order, onPlay, onStart }: RoomScreenProps & { isHost: boolean }): JSX.Element {
   const { plan } = room;
   if (!plan.isPlaying) {
     const host = plan.members.find(({ id }) => id === plan.hostId);
@@ -102,12 +100,12 @@ function Begin({ room, isHost, isLoaded, order, onPlay, onStart }: RoomScreenPro
       <p class="begin">Waiting for {host?.name ?? "the host"} to start</p>
     );
   }
-  const canPlay = isLoaded && room.lineup !== null;
-  const label = canPlay ? "Play" : "Loading map";
+  // The server has not said yet who and where the player is.
+  const canPlay = room.lineup !== null;
   return (
     <div class="begin">
-      <button type="button" class="primary" disabled={!canPlay} aria-label={label} onClick={onPlay}>
-        {label} {canPlay && <kbd>Esc</kbd>}
+      <button type="button" class="primary" disabled={!canPlay} onClick={onPlay}>
+        {canPlay ? "Play" : "Joining"}
       </button>
       {isHost && (
         <button

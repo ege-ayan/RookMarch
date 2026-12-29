@@ -17,7 +17,7 @@ Last updated: 29 December 2026
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
 | Destruction | Partial: explosives and tanks breach structures, bullets break nothing, deep ground and core structures never break |
 | Feel | Battlefield 1942 / BF1: bullet drop, simple vehicles, regenerating health |
-| Platform | Desktop browsers with keyboard and mouse. No mobile |
+| Platform | Desktop browsers with keyboard and mouse, in a window of at least 1100 × 560 pixels. No mobile: phones, tablets and smaller windows get a notice instead (`packages/client/src/desktop`) |
 | Language | Everything is in English: the game, documentation, code and comments |
 
 ## 2. Game design
@@ -50,7 +50,9 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 **Choosing from a list:** maps and weapons are chosen from a list of our own, with a picture of each and a few words about it (`packages/client/src/picker`). The browser's own lists look foreign and show no pictures. The pictures are drawn from the models of the game by the studio of the website.
 
-**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen.
+**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen. The view follows the movement of the mouse itself, without the acceleration of the system: while the pointer is locked, browsers on Windows now and then report a jump of the pointer that nobody has made.
+
+**Loading:** at first a screen with a bar covers everything until the font, the pictures, the first map and the shaders are there (`packages/client/src/loading`). `index.html` shows the same screen before the script has arrived. A match whose map is not there yet waits behind the same screen, with the picture and the name of that map. In a lobby nobody has to wait: the map is built while people choose, so that the match begins at once.
 
 **On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody.
 
@@ -245,7 +247,7 @@ Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tan
 
 **Repairs.** Nothing gives health back to a tank, a car or a fixed gun but a repair kit, whoever holds it. Aircraft are mended over their own base.
 
-**Light vehicles** do stand about the maps, for whoever comes by, and nobody can choose one before a life. One person drives and one fires, or one alone does both by turns.
+**Light vehicles** do stand about the maps, for whoever comes by, and nobody can choose one before a life. One person drives and one fires, or one alone does both by turns. Whoever drives sits and has both hands on the wheel or the handlebar, and whoever fires has hold of the gun (`scene/tanks/crew-holds.ts`). The jeep and the lorry have a windscreen. It is only for the eyes: it stops no bullet.
 
 | Light vehicle | Side | Health | Speed | Gun |
 |---|---|---|---|---|
@@ -367,7 +369,7 @@ Rule: `shared` imports only itself and Zod. Game rules live there and nowhere el
 ### 4.3 Voxel world
 
 - 2048 x 128 x 1280 blocks. At 1 byte each that would be 335 MB, so chunks are packed (`packed-chunk.ts`): a chunk or a layer of one material is a single number, and where at most 16 materials meet, two blocks share a byte. The maps take 10-24 MB. A chunk is unpacked when something in it breaks.
-- Maps are built from code on both sides, within 1-1.5 s, so nothing of them is downloaded. Several matches may share the 128 MB limit of Durable Objects, and rooms on the same map share it until something breaks.
+- Maps are built from code on both sides, within 1-1.5 s, so nothing of them is downloaded. The browser does it in a worker (`play/building-site.ts`), so that nothing stands still meanwhile, and what the server says about the match waits until the map is there. Several matches may share the 128 MB limit of Durable Objects, and rooms on the same map share it until something breaks.
 - 1024 chunks of 32³ blocks. Empty and fully buried ones are not drawn.
 - Meshing (greedy meshing + ambient occlusion) runs in a Web Worker.
 - Bullets and line of sight use a DDA ray through the grid.
@@ -475,7 +477,7 @@ Measured on 29 December 2026 on the owner's Mac by day with 24 soldiers, at 60 f
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
 - **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show the website. That is a Worker of its own (`packages/site`), so that changing it never disconnects a match. All it does is leave one address for every page: `www` and a missing slash at the end lead there for good. An invite link typed without `play.` is sent on to the game.
-- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. All that belongs to the Night Shift (its own pages, its maps, guides and weapons) is shown in other colours, with stars and a torch that follows the mouse: a page says so itself with `isAtNight`.
+- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. All that belongs to the Night Shift (its own pages, its maps, guides and weapons) is shown in other colours, with stars and a torch that follows the mouse: a page says so itself with `isAtNight`. The bar at the top has the play button and a menu with all parts of the site, which opens without a script too.
 - **Being found:** every page has a title and a description of its own (built in `src/discovery`, with the real name of a thing, as people search for "Bf 109" and not for "Messerschmitt"), structured data, a share card and a Markdown version for language models, listed in `/llms.txt`. Weapons and machines also have the history of the real one, and the manual has guides, because a page with nothing but our numbers is not worth finding. A release compares what each page says with what is online, dates the changed ones in the sitemap and reports them to IndexNow. Invitations (`/r/…`) are not indexed.
 - **Headers:** `_headers` of both lets a page run and load only what comes from its own address and Cloudflare's visitor counter, and nobody may put it into a frame. A game portal that wants to embed the game needs an exception there (`frame-ancestors`, `X-Frame-Options`).
 - **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.

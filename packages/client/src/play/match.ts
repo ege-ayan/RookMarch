@@ -69,8 +69,8 @@ export type RoomState = {
 
 export type MatchEvents = {
   roomChanged: (room: RoomState) => void;
-  /** The match that begins now, or has begun already, is on this map. */
-  mapEntered: (map: MapId, hour: Hour) => void;
+  /** The match that begins now, or has begun already, is on this map. Settles once the world is that map. */
+  mapEntered: (map: MapId, hour: Hour) => Promise<void>;
   /** The host has ended the match, or none has begun yet. */
   gathered: () => void;
   nextMapKnown: (map: MapId) => void;
@@ -165,9 +165,9 @@ export class Match {
         const { lineup, latency } = this.#room ?? { lineup: null, latency: null };
         this.#show({ plan, lineup: plan.isPlaying ? lineup : null, latency });
       },
-      welcomed: ({ mode, map, hour, playerId, loadout, feet, yaw }) => {
+      welcomed: async ({ mode, map, hour, playerId, loadout, feet, yaw }) => {
+        await events.mapEntered(map, hour);
         this.#others = new Others();
-        events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, loadout });
         this.#hasLived = false;
@@ -255,10 +255,10 @@ export class Match {
         this.#stocks = stocks;
       },
       nextMapKnown: events.nextMapKnown,
-      restarted: (map, hour) => {
+      restarted: async (map, hour) => {
         events.restarted();
         this.#horde.forget();
-        events.mapEntered(map, hour);
+        await events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#line({ map, hour });
         // What was still to be shown belongs to the last match.
@@ -515,7 +515,8 @@ export class Match {
     this.#comingEndings = [];
     this.#comingBreaches = [];
     this.#events.gathered();
-    this.#events.mapEntered(map, hour);
+    // Nobody plays, so nothing has to wait for the map.
+    void this.#events.mapEntered(map, hour);
   }
 
   /** What the player fired is shown in the present already, unlike the shots of others. */

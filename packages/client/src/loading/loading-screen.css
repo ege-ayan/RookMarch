@@ -1,0 +1,70 @@
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-content: end;
+  gap: 0.75rem;
+  padding: clamp(1.5rem, 7vh, 5rem) clamp(1.5rem, 7vw, 8rem);
+  background: var(--ink);
+}
+
+/* Without a script nothing will ever be loaded, and the page says so. */
+@media (scripting: none) {
+  .loading-screen {
+    display: none;
+  }
+}
+
+.loading-screen > img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  mask-image: linear-gradient(to top, transparent 12%, black 75%);
+}
+
+.loading-screen h1 {
+  font-size: 5rem;
+  text-shadow: 5px 5px 0 rgb(0 0 0 / 0.5);
+}
+
+.loading-screen p {
+  font-size: 1.5rem;
+}
+
+.loading-screen .tip {
+  min-height: 1.2em;
+  color: var(--faded);
+}
+
+.loading-track {
+  height: 1.5rem;
+  padding: 4px;
+  background: linear-gradient(90deg, transparent 30%, var(--line) 50%, transparent 70%) 0 / 300% 100% var(--field);
+  border: 4px solid var(--line);
+  /* It moves on while a map is built, which nobody can tell the progress of. */
+  animation: search 1.6s linear infinite;
+}
+
+@keyframes search {
+  from {
+    background-position-x: 100%;
+  }
+
+  to {
+    background-position-x: 0;
+  }
+}
+
+.loading-track::before {
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--signal) 0 1rem, transparent 1rem calc(1rem + 4px));
+  transition: width 0.3s;
+  content: "";
+}

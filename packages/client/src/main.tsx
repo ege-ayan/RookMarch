@@ -10,6 +10,8 @@ import "./hud/strike-report.css";
 import "./hud/deployment-screen.css";
 import "./hud/zones.css";
 import "./play/loading.css";
+import "./loading/loading-screen.css";
+import "./desktop/desktop-only.css";
 import "./menu/menu.css";
 import "./loadouts/loadout-stage.css";
 import "./room/room.css";
@@ -18,9 +20,15 @@ import "./armoury/armoury.css";
 import { render } from "preact";
 
 import { App } from "./app.tsx";
+import { DesktopOnly } from "./desktop/desktop-only.tsx";
 
 const root = document.getElementById("app");
 if (root === null) {
   throw new Error("The page has no #app element.");
 }
-render(<App />, root);
+render(
+  <DesktopOnly>
+    <App />
+  </DesktopOnly>,
+  root,
+);

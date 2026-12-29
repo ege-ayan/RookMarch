@@ -41,8 +41,9 @@ export class LandView {
     }
   }
 
-  complete(): Promise<void> {
-    return this.#chunks.complete();
+  /** How much of what is around the eyes is shown, from 0 to 1. */
+  get shownShare(): number {
+    return this.#chunks.shownShare;
   }
 
   /** From now on shows this world, which must have the same blocks as the one before. */

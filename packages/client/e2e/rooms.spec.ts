@@ -504,3 +504,18 @@ test("the page loads again by itself while a new version spreads", async ({ page
   await expect(page.getByText("A new version is on its way")).toBeVisible();
   await expect(page.getByRole("button", { name: "Quick match" })).toBeVisible({ timeout: 15_000 });
 });
+
+test("a window that is too small says how large it must be, and the game waits behind it", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 800, height: 480 } })).newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "This needs a desktop" })).toBeVisible();
+  await expect(page.getByText("1100 × 560 pixels")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByLabel("Your name").fill("Ege");
+  await page.setViewportSize({ width: 800, height: 480 });
+  await expect(page.getByRole("heading", { name: "This needs a desktop" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.getByLabel("Your name")).toHaveValue("Ege");
+});

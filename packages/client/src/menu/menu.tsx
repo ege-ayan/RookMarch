@@ -5,6 +5,7 @@ import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
 import { rememberedName, rememberName } from "../remembered-name.ts";
+import { WEBSITE } from "../website.ts";
 
 export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", room: "room" } as const;
 
@@ -12,8 +13,6 @@ export type Destination =
   | { kind: typeof DestinationKind.quickPlay; mode: Mode }
   | { kind: typeof DestinationKind.newRoom; mode: Mode }
   | { kind: typeof DestinationKind.room; code: string };
-
-const WEBSITE = "https://rookmarch.party";
 
 type MenuProps = {
   /** The room of the invite link this page was opened with. */
