@@ -47,7 +47,15 @@ const RECOVERY_LEFT_PER_SECOND = 1e-5;
 /** Just short of straight up, where left and right lose their meaning. */
 const MAX_PITCH = Math.PI / 2 - 0.01;
 
-/** Keyboard and mouse. They steer only while the pointer is locked to the canvas. */
+/** Browsers use it to end a lock, and do not count it as a wish to get one back. */
+const ESCAPE = "Escape";
+/** Says that the page is being played on, so that the pointer of the browser is not to be seen. */
+const STEERING = "data-steering";
+
+/**
+ * Keyboard and mouse. They steer from `steer` on until the lock of the pointer ends. For about a second after that no
+ * browser grants another lock. Whoever is back sooner steers without one until they press something.
+ */
 export class Controls {
   yaw = 0;
   pitch = 0;
@@ -68,22 +76,24 @@ export class Controls {
   readonly #tapped = new Set<string>();
   /** Radians that the view still sinks after shots. */
   #recovery = 0;
+  readonly #onSteering: (isSteering: boolean) => void;
+  #isSteering = false;
   readonly #ended = new AbortController();
 
   constructor(
     { canvas, pointer }: { canvas: HTMLCanvasElement; pointer: Pointer },
     sensitivity: number,
-    onLockChange: (isLocked: boolean) => void,
+    onSteering: (isSteering: boolean) => void,
   ) {
     this.#canvas = canvas;
     this.#pointer = pointer;
     this.sensitivity = sensitivity;
+    this.#onSteering = onSteering;
     const { signal } = this.#ended;
     document.addEventListener(
       "pointerlockchange",
       () => {
-        this.#release();
-        onLockChange(this.isLocked);
+        this.#setSteering(this.#isLocked);
       },
       { signal },
     );
@@ -97,20 +107,8 @@ export class Controls {
     window.addEventListener(
       "keydown",
       (event) => {
-        if (this.isLocked && GAME_KEYS.has(event.code)) {
-          event.preventDefault();
-          if (!event.repeat) {
-            this.#tapped.add(event.code);
-          }
-          // A number that has chosen a vehicle is still held once its driver sits in it, and must not move them.
-          const isSpent = DIGIT.test(event.code) && (this.isChoosing || event.repeat);
-          if (!isSpent) {
-            this.#press(event.code);
-          }
-        }
-        const digit = DIGIT.exec(event.code)?.[1];
-        if (this.isLocked && digit !== undefined) {
-          this.#number = Number(digit);
+        if (this.#isSteering) {
+          this.#hear(event);
         }
       },
       { signal },
@@ -118,9 +116,13 @@ export class Controls {
     document.addEventListener(
       "mousedown",
       ({ button }) => {
+        if (!this.#isSteering) {
+          return;
+        }
+        this.#regainLock();
         if (this.#pointer.isShown) {
           this.#click(button);
-        } else if (this.isLocked) {
+        } else {
           this.#press(`Mouse${button}`);
         }
       },
@@ -147,31 +149,46 @@ export class Controls {
       },
       { signal },
     );
+    // Without a lock the browser's own pointer lies somewhere, unseen.
+    window.addEventListener(
+      "click",
+      (event) => {
+        if (this.#isSteering && event.isTrusted) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      },
+      { signal, capture: true },
+    );
     // Keys let go in another window are never reported.
     window.addEventListener(
       "blur",
       () => {
         this.#release();
+        if (!this.#isLocked) {
+          this.#setSteering(false);
+        }
       },
       { signal },
     );
   }
 
-  get isLocked(): boolean {
-    return document.pointerLockElement === this.#canvas;
+  get isSteering(): boolean {
+    return this.#isSteering;
   }
 
   get wantsScores(): boolean {
     return this.#held.has(Key.scores);
   }
 
-  /** Must follow a click or a key press, or the browser refuses. */
-  async lock(): Promise<void> {
-    await this.#canvas.requestPointerLock();
+  steer(): void {
+    this.#setSteering(true);
+    this.#regainLock();
   }
 
-  unlock(): void {
-    if (this.isLocked) {
+  letGo(): void {
+    this.#setSteering(false);
+    if (this.#isLocked) {
       document.exitPointerLock();
     }
   }
@@ -252,7 +269,7 @@ export class Controls {
 
   dispose(): void {
     this.#ended.abort();
-    this.unlock();
+    this.letGo();
   }
 
   #slot(): Slot {
@@ -262,8 +279,30 @@ export class Controls {
     return SLOT_KEYS.find(([key]) => this.#isAsked(key))?.[1] ?? Slot.none;
   }
 
+  get #isLocked(): boolean {
+    return document.pointerLockElement === this.#canvas;
+  }
+
+  #setSteering(isSteering: boolean): void {
+    this.#release();
+    if (isSteering !== this.#isSteering) {
+      this.#isSteering = isSteering;
+      document.documentElement.toggleAttribute(STEERING, isSteering);
+      this.#onSteering(isSteering);
+    }
+  }
+
+  #regainLock(): void {
+    if (!this.#isLocked) {
+      this.#canvas.requestPointerLock().catch((error: unknown) => {
+        // The next key or button asks again.
+        console.warn(error);
+      });
+    }
+  }
+
   #turn({ movementX, movementY }: MouseEvent): void {
-    if (!this.isLocked) {
+    if (!this.#isSteering) {
       return;
     }
     if (this.#pointer.isShown) {
@@ -273,6 +312,31 @@ export class Controls {
     const scale = (RADIANS_PER_PIXEL * this.sensitivity) / this.zoom;
     this.yaw -= movementX * scale;
     this.pitch = withinReach(this.pitch - movementY * scale);
+  }
+
+  #hear(event: KeyboardEvent): void {
+    const { code, repeat } = event;
+    if (code === ESCAPE) {
+      this.letGo();
+      return;
+    }
+    this.#regainLock();
+    const digit = DIGIT.exec(code)?.[1];
+    if (digit !== undefined) {
+      this.#number = Number(digit);
+    }
+    if (!GAME_KEYS.has(code)) {
+      return;
+    }
+    event.preventDefault();
+    if (!repeat) {
+      this.#tapped.add(code);
+    }
+    // A number that has chosen a vehicle is still held once its driver sits in it, and must not move them.
+    const isSpent = digit !== undefined && (this.isChoosing || repeat);
+    if (!isSpent) {
+      this.#press(code);
+    }
   }
 
   #click(button: number): void {

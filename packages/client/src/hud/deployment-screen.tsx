@@ -8,6 +8,7 @@ import { vehicleStory } from "../armoury/vehicle-stories.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { ON_FOOT } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
+import { vehiclePicture } from "../pictures/pictures.ts";
 import type { Settings } from "../settings/settings.ts";
 import { fateOf } from "./death-card.tsx";
 import { Departure, waitingText } from "./departure.tsx";
@@ -17,7 +18,6 @@ import { Manner } from "./kill-feed.tsx";
 import { SlotPicker } from "./slot-picker.tsx";
 import { TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
-import { vehiclePicture } from "./vehicle-pictures.ts";
 
 /** Where the choices of the player go. */
 export type DeploymentDesk = {

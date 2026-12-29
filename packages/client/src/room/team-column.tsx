@@ -1,6 +1,6 @@
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
-import { type BotPlan, DIFFICULTIES, Difficulty, type RoomMember, type Side } from "@rookmarch/shared/room-plan";
+import { type BotPlan, Difficulty, type RoomMember, type Side } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
@@ -9,8 +9,9 @@ import { useState } from "preact/hooks";
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
 import { TRADE_NAMES } from "../hud/weapon-names.ts";
 import { EmblemIcon } from "../icons/icon.tsx";
+import { Picker } from "../picker/picker.tsx";
 import { BotRow } from "./bot-row.tsx";
-import { DIFFICULTY_NAMES } from "./plan-names.ts";
+import { DIFFICULTY_CHOICES } from "./rule-choices.ts";
 
 type TeamColumnProps = {
   side: Side;
@@ -31,8 +32,8 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   const isHost = plan.hostId === plan.selfId;
   const roster = isHost ? null : (players?.filter((player) => player.team === team) ?? null);
   const count = roster?.length ?? members.length;
-  // Everybody has the same in a night.
-  const hasLoadouts = plan.settings.mode !== Mode.night;
+  // Everybody has the same in a night, and no bots help them.
+  const isNight = plan.settings.mode === Mode.night;
   const others = plan.members.filter(({ name, side: where }) => name !== null && where !== side);
   // Strangers may not leave the smaller team.
   const canJoin =
@@ -58,13 +59,13 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
         )}
       </header>
       <ul>
-        {roster?.map((player) => <PlayerRow key={player.id} player={player} hasLoadouts={hasLoadouts} />) ??
+        {roster?.map((player) => <PlayerRow key={player.id} player={player} hasLoadouts={!isNight} />) ??
           members.map((member) => (
-            <MemberRow key={member.id} member={member} plan={plan} order={order} hasLoadouts={hasLoadouts} />
+            <MemberRow key={member.id} member={member} team={team} plan={plan} order={order} hasLoadouts={!isNight} />
           ))}
       </ul>
       {count < places && <p class="free">{count + 1 === places ? "1 place free" : `${places - count} places free`}</p>}
-      {isHost && places > people.length && (
+      {isHost && !isNight && places > people.length && (
         <BotDesk
           free={places - members.length}
           onAdd={(difficulty, howMany) => {
@@ -97,9 +98,15 @@ function PlayerRow({ player: { name, trade, isBot }, hasLoadouts }: PlayerRowPro
   );
 }
 
-type MemberRowProps = { member: RoomMember; plan: PlanNews; order: (order: RoomOrder) => void; hasLoadouts: boolean };
+type MemberRowProps = {
+  member: RoomMember;
+  team: Team;
+  plan: PlanNews;
+  order: (order: RoomOrder) => void;
+  hasLoadouts: boolean;
+};
 
-function MemberRow({ member, plan, order, hasLoadouts }: MemberRowProps): JSX.Element {
+function MemberRow({ member, team, plan, order, hasLoadouts }: MemberRowProps): JSX.Element {
   const { id } = member;
   const isHost = plan.hostId === plan.selfId;
   const remove = (): void => {
@@ -111,7 +118,12 @@ function MemberRow({ member, plan, order, hasLoadouts }: MemberRowProps): JSX.El
       order({ order: OrderType.changeBot, id, bot });
     };
     return (
-      <BotRow bot={{ side, trade, difficulty }} change={isHost ? { apply, remove } : null} hasLoadouts={hasLoadouts} />
+      <BotRow
+        bot={{ side, trade, difficulty }}
+        team={team}
+        change={isHost ? { apply, remove } : null}
+        hasLoadouts={hasLoadouts}
+      />
     );
   }
   return (
@@ -139,18 +151,7 @@ function BotDesk({ free, onAdd, onClear }: BotDeskProps): JSX.Element {
   const [difficulty, setDifficulty] = useState<Difficulty>(Difficulty.regular);
   return (
     <footer>
-      <select
-        aria-label="Difficulty of new bots"
-        value={DIFFICULTY_NAMES[difficulty]}
-        onChange={(event) => {
-          const wanted = event.currentTarget.value;
-          setDifficulty(DIFFICULTIES.find((one) => DIFFICULTY_NAMES[one] === wanted) ?? difficulty);
-        }}
-      >
-        {DIFFICULTIES.map((one) => (
-          <option key={one}>{DIFFICULTY_NAMES[one]}</option>
-        ))}
-      </select>
+      <Picker label="Difficulty of new bots" value={difficulty} groups={DIFFICULTY_CHOICES} onChange={setDifficulty} />
       <DeskButton
         isDisabled={free === 0}
         onClick={() => {

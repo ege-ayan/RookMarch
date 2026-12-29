@@ -15,6 +15,7 @@ import type { RoomState, Visit } from "./match.ts";
 import { Meters } from "./meters.tsx";
 
 const STATISTICS_KEY = "F3";
+const BACK_KEY = "Escape";
 
 type GameScreenProps = {
   /** The room to play in, or null for only a view of the map. */
@@ -46,7 +47,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   whenClosed.current = onClosed;
   /** Whoever starts a match goes right into it. */
   const isEager = useRef(false);
-  const [isLocked, setIsLocked] = useState(false);
+  const [isSteering, setIsSteering] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [report, setReport] = useState<GameReport | null>(null);
   const [hud, setHud] = useState<HudState | null>(null);
@@ -71,7 +72,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       return;
     }
     const running = new Game(surface, firstSettings.current, {
-      lockChanged: setIsLocked,
+      steeringChanged: setIsSteering,
       loadedChanged: setIsLoaded,
       reported: setReport,
       roomChanged: setRoom,
@@ -109,12 +110,27 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   useEffect(() => {
     if (isReady && isEager.current) {
       isEager.current = false;
-      game.current?.takeControl().catch((error: unknown) => {
-        // The click is too long ago. There is a button for another one.
-        console.warn(error);
-      });
+      game.current?.takeControl();
     }
   }, [isReady]);
+
+  const isPaused = isReady && !isSteering;
+  useEffect(() => {
+    if (!isPaused) {
+      return;
+    }
+    const goBack = (event: KeyboardEvent): void => {
+      // It closes what lies over the pause first. Held down, it is still the press that has paused.
+      const isTaken = event.defaultPrevented || event.repeat || document.querySelector("dialog[open]") !== null;
+      if (event.key === BACK_KEY && !isTaken) {
+        game.current?.takeControl();
+      }
+    };
+    window.addEventListener("keydown", goBack);
+    return () => {
+      window.removeEventListener("keydown", goBack);
+    };
+  }, [isPaused]);
 
   const order = useCallback((wanted: RoomOrder) => {
     game.current?.order(wanted);
@@ -128,7 +144,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
       <div ref={loadingBar} class="loading-bar" role="progressbar" aria-label="Reloading" hidden />
-      {isLocked && hud !== null && lineup !== null && (
+      {isSteering && hud !== null && lineup !== null && (
         <Hud
           state={hud}
           news={news}
@@ -151,7 +167,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       <div ref={pointer} class="pointer" hidden />
       <div ref={strikePicture} class="strike-picture" />
-      {isLocked && !showsStatistics && (
+      {isSteering && !showsStatistics && (
         <Meters
           framesPerSecond={settings.showsFrameRate ? (report?.framesPerSecond ?? null) : null}
           ping={settings.showsPing ? (room?.latency ?? null) : null}
@@ -159,7 +175,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       )}
       {showsStatistics && report !== null && <Statistics report={report} />}
       {visit !== null && room === null && <p class="panel joining">Joining {visit.code}…</p>}
-      {visit !== null && room !== null && !isLocked && (
+      {visit !== null && room !== null && !isSteering && (
         <RoomScreen
           code={visit.code}
           room={room}
@@ -167,8 +183,8 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           isLoaded={isLoaded}
           order={order}
           onSettingsChange={onSettingsChange}
-          onPlay={async () => {
-            await game.current?.takeControl();
+          onPlay={() => {
+            game.current?.takeControl();
           }}
           onStart={() => {
             isEager.current = true;

@@ -1,11 +1,15 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { inStudio, SITE } from "./session.ts";
 import type { Studio } from "./studio.ts";
 
-/** Takes the pictures of everything in the game anew, or only those whose name begins with the given word. */
-const CARDS = join(SITE, "../client/src/hud/pictures");
+/**
+ * Takes the pictures of everything in the game anew, or only those whose name begins with the given word. Those of the
+ * website are called `exhibits/…` and `plans/…`, and the small ones in the game `vehicles/…`, `weapons/…`, `maps/…`
+ * and `games/…`.
+ */
+const CARDS = join(SITE, "../client/src/pictures");
 const [wanted = ""] = process.argv.slice(2);
 
 await inStudio("index.html", { width: 800, height: 800 }, async (page) => {
@@ -18,7 +22,7 @@ await inStudio("index.html", { width: 800, height: 800 }, async (page) => {
   const cards = await studio.evaluate((it) => it?.cards ?? []);
   for (const name of cards.filter((one) => one.startsWith(wanted))) {
     const address = await studio.evaluate((it, one) => it?.takeCard(one), name);
-    await save(join(CARDS, `${basename(name)}.webp`), address ?? "");
+    await save(join(CARDS, `${name}.webp`), address ?? "");
   }
 });
 

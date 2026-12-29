@@ -1,6 +1,7 @@
 import "@fontsource/jersey-10/latin-400.css";
 import "@fontsource/jersey-10/latin-ext-400.css";
 import "./styles.css";
+import "./picker/picker.css";
 import "./icons/icons.css";
 import "./map/map.css";
 import "./honours/tags.css";

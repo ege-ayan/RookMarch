@@ -1,5 +1,5 @@
 import { MAX_SLOT_NAME_LENGTH } from "@rookmarch/shared/combat/loadout-slots";
-import { type Loadout, STORES, TRADES, tradeOf } from "@rookmarch/shared/combat/loadouts";
+import type { Loadout } from "@rookmarch/shared/combat/loadouts";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
@@ -10,11 +10,13 @@ import { EQUIPMENT_STORIES, type Story, WEAPON_STORIES } from "../armoury/storie
 import { TraitList } from "../armoury/trait-list.tsx";
 import { equipmentTraits, type Trait, weaponTraits } from "../armoury/traits.ts";
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
-import { TRADE_NAMES, WEAPON_NAMES } from "../hud/weapon-names.ts";
+import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
+import { Picker } from "../picker/picker.tsx";
 import type { Settings } from "../settings/settings.ts";
 import { chosenLoadouts, exchanged, PART_NAMES, PARTS, Part, slotName, withChosen } from "./slots.ts";
+import { weaponChoices } from "./weapon-choices.ts";
 
 type LoadoutStageProps = {
   team: Team;
@@ -30,13 +32,16 @@ export function LoadoutStage({ team, settings, onChange, children }: LoadoutStag
   const loadouts = chosenLoadouts(settings);
   const loadout = loadouts[team];
   const slot = settings.slots[settings.chosenSlot];
-  const { exhibit, story, traits } = useMemo(() => detailsOf(team, loadout, part), [team, loadout, part]);
+  // What the player only looks at while they choose is on the stage already.
+  const [pointed, setPointed] = useState<string | null>(null);
+  const shown = useMemo(
+    () => (pointed === null ? loadout : exchanged(team, loadout, part, pointed)),
+    [team, loadout, part, pointed],
+  );
+  const { exhibit, story, traits } = useMemo(() => detailsOf(team, shown, part), [team, shown, part]);
   return (
     <section class="loadout-stage">
-      <ShowcaseCanvas
-        exhibit={exhibit}
-        label={`A soldier of the ${TEAM_NAMES[team]} with ${partName(loadout, part)}`}
-      />
+      <ShowcaseCanvas exhibit={exhibit} label={`A soldier of the ${TEAM_NAMES[team]} with ${partName(shown, part)}`} />
       <div class="about">
         <label class="slot-name">
           <span class={TEAM_CLASSES[team]}>
@@ -61,8 +66,9 @@ export function LoadoutStage({ team, settings, onChange, children }: LoadoutStag
               team={team}
               loadout={loadout}
               isShown={one === part}
-              onShow={() => {
+              onPoint={(name) => {
                 setPart(one);
+                setPointed(name);
               }}
               onChange={(changed) => {
                 setPart(one);
@@ -101,46 +107,24 @@ type PartRowProps = {
   team: Team;
   loadout: Loadout;
   isShown: boolean;
-  onShow: () => void;
+  onPoint: (name: string | null) => void;
   onChange: (loadout: Loadout) => void;
 };
 
-function PartRow({ part, team, loadout, isShown, onShow, onChange }: PartRowProps): JSX.Element {
+function PartRow({ part, team, loadout, isShown, onPoint, onChange }: PartRowProps): JSX.Element {
   return (
-    <label class={isShown ? "part shown" : "part"}>
+    <div class={isShown ? "part shown" : "part"}>
       <span>{PART_NAMES[part]}</span>
-      <Icon outline={weaponOutline(loadout[part])} name="" />
-      <select
+      <Picker
+        label={PART_NAMES[part]}
         value={partName(loadout, part)}
-        onFocus={onShow}
-        onChange={(event) => {
-          onChange(exchanged(team, loadout, part, event.currentTarget.value));
+        groups={weaponChoices(team, part)}
+        onChange={(wanted) => {
+          onChange(exchanged(team, loadout, part, wanted));
         }}
-      >
-        {part === Part.primary ? (
-          <PrimaryOptions team={team} />
-        ) : (
-          STORES[team][part].map((weapon) => <option key={weapon}>{WEAPON_NAMES[weapon]}</option>)
-        )}
-      </select>
-    </label>
-  );
-}
-
-/** There are many of these, so like stands with like. */
-function PrimaryOptions({ team }: { team: Team }): JSX.Element {
-  return (
-    <>
-      {TRADES.map((trade) => (
-        <optgroup key={trade} label={TRADE_NAMES[trade]}>
-          {STORES[team].primary
-            .filter((primary) => tradeOf({ primary }) === trade)
-            .map((primary) => (
-              <option key={primary}>{WEAPON_NAMES[primary]}</option>
-            ))}
-        </optgroup>
-      ))}
-    </>
+        onPoint={onPoint}
+      />
+    </div>
   );
 }
 

@@ -2,7 +2,11 @@ import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
 import { useFullscreen } from "../fullscreen.ts";
+import { ungrouped } from "../picker/choices.ts";
+import { Picker } from "../picker/picker.tsx";
 import { RENDER_HEIGHTS, SENSITIVITY, type Settings, VOLUME } from "./settings.ts";
+
+const HEIGHT_CHOICES = ungrouped(RENDER_HEIGHTS.map((height) => ({ value: height, name: `${height}p` })));
 
 type SettingsFormProps = { settings: Settings; onChange: (settings: Settings) => void };
 
@@ -35,21 +39,17 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
           onChange({ ...settings, musicVolume });
         }}
       />
-      <label>
-        Resolution
-        <select
+      <div class="field">
+        <span>Resolution</span>
+        <Picker
+          label="Resolution"
           value={settings.renderHeight}
-          onChange={(event) => {
-            onChange({ ...settings, renderHeight: Number(event.currentTarget.value) });
+          groups={HEIGHT_CHOICES}
+          onChange={(renderHeight) => {
+            onChange({ ...settings, renderHeight });
           }}
-        >
-          {RENDER_HEIGHTS.map((height) => (
-            <option key={height} value={height}>
-              {height}p
-            </option>
-          ))}
-        </select>
-      </label>
+        />
+      </div>
       <Check
         isOn={settings.hasShadows}
         onChange={(hasShadows) => {

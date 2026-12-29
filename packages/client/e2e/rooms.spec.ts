@@ -16,8 +16,14 @@ async function visitor(browser: Browser, path: string, name: string): Promise<Pa
 /** Opens a room of their own, where nothing happens that the test does not do and the way ahead is flat. */
 async function createRoom(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Custom lobby" }).click();
-  await page.getByRole("combobox", { name: /^Map/ }).selectOption("Trieste");
+  await pick(page, "Map", "Trieste");
   await expect(page.getByText("Team deathmatch on Trieste")).toBeVisible();
+}
+
+/** Opens a picker and takes something out of it. */
+async function pick(page: Page | Locator, what: string, name: string): Promise<void> {
+  await page.getByRole("combobox", { name: what }).click();
+  await page.getByRole("option").getByText(name, { exact: true }).click();
 }
 
 async function chooseLoadout(page: Page, name: string): Promise<void> {
@@ -158,16 +164,16 @@ test("a host prepares a match, which a friend watches and changes sides for", as
   await createRoom(host);
   const code = await roomCode(host);
   const [west, east] = [host.getByRole("region", { name: "Allies" }), host.getByRole("region", { name: "Comintern" })];
-  await east.getByLabel("Difficulty of new bots").selectOption("Ace");
+  await pick(east, "Difficulty of new bots", "Ace");
   await east.getByRole("button", { name: "Add a bot" }).click();
-  await east.getByLabel("Loadout of the bot").selectOption("Marksman");
+  await pick(east, "Loadout of the bot", "Marksman");
   await expect(east.getByRole("listitem")).toHaveCount(1);
 
   const friend = await visitor(browser, `/r/${code}`, "Ada");
   await friend.getByRole("button", { name: `Join room ${code}` }).click();
   await expect(friend.getByText("Waiting for Ege to start")).toBeVisible();
   await expect(friend.getByRole("listitem").filter({ hasText: "Bot" })).toHaveText("BotMarksmanAce");
-  await expect(friend.getByRole("combobox", { name: /^Map/ })).toBeDisabled();
+  await expect(friend.getByRole("combobox", { name: "Map" })).toBeDisabled();
   // Where the bot is, they are not needed.
   await expect(west.getByRole("listitem")).toHaveText([/^Ege/, /^Ada/]);
   await friend.getByRole("button", { name: "Join this side" }).click();
@@ -234,25 +240,44 @@ test("a player fires and reloads, for as long as there are rounds", async ({ bro
   await expect(rounds).toHaveText("8/47");
 });
 
+test("Escape leads out of the game and back into it", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await createRoom(page);
+  await takeControl(page);
+  const settings = page.getByRole("button", { name: "Settings" });
+  const primary = page.getByRole("combobox", { name: "Primary" });
+  await tap(page, "Escape");
+  await expect(settings).toBeVisible();
+  // While a picker is open, Escape only closes that.
+  await primary.click();
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await tap(page, "Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await tap(page, "Escape");
+  await expect(settings).toBeHidden();
+  await expect(page.getByLabel("Health")).toBeVisible();
+});
+
 test("a player fills and names a loadout, which the browser remembers", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
   await chooseLoadout(page, "Assault");
   await page.getByLabel("Name of the loadout").fill("Trench raider");
-  await page.getByLabel("Utility").selectOption("Sandbags");
+  await pick(page, "Utility", "Sandbags");
   await takeControl(page);
   await expect(page.getByText("Thompson")).toBeVisible();
   await expect(page.getByLabel("Sandbags")).toHaveText(/Sandbags \d/);
   await page.goto("/");
   await createRoom(page);
   await expect(page.getByRole("radio", { name: "Trench raider" })).toBeChecked();
-  await expect(page.getByLabel("Utility")).toHaveValue("Sandbags");
+  await expect(page.getByRole("combobox", { name: "Utility" })).toHaveText("Sandbags");
 });
 
 test("a player puts up sandbags, which stay for a friend", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
   await createRoom(page);
-  await page.getByLabel("Utility").selectOption("Sandbags");
+  await pick(page, "Utility", "Sandbags");
   await takeControl(page);
   await page.keyboard.press("F3");
   const sandbags = page.getByLabel("Sandbags");
@@ -435,20 +460,20 @@ test("a player holds out in a night of their own", async ({ browser }) => {
 test("a player sees who holds the zones and the strongholds", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
-  await page.getByLabel(/^Game/).selectOption("Zone capture");
+  await pick(page, "Game", "Zone capture");
   await expect(page.getByText("Zone capture on Trieste")).toBeVisible();
   await takeControl(page);
   const zones = page.getByRole("list", { name: "Zones and strongholds" }).getByRole("listitem");
-  await expect(zones).toHaveText(["A", "B", "C", "", "", ""]);
+  await expect(zones).toHaveText(["A", "B", "C", "", ""]);
   await expect(page.getByRole("listitem", { name: "A, nobody's" })).toBeVisible();
 });
 
 test("a host says how long a match is and how many points win it", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
-  await page.getByLabel("Length").selectOption("5 minutes");
-  await page.getByLabel("Points to win").selectOption("50");
-  await expect(page.getByLabel("Points to win")).toHaveValue("50");
+  await pick(page, "Length", "5 minutes");
+  await pick(page, "Points to win", "50");
+  await expect(page.getByRole("combobox", { name: "Points to win" })).toHaveText("50");
   await takeControl(page);
   await expect(page.getByRole("timer")).toHaveText(/^4:\d\d$/);
 });

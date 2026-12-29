@@ -17,10 +17,10 @@ const KEYS: readonly (readonly [keys: string, does: string])[] = [
   ["R", "Reload"],
   ["G", "Your utility: throw, set down, or hold to repair"],
   ["1 2 3", "Primary, secondary and blade, or seats"],
-  ["F", "Get in or out, bail out, or open a store"],
+  ["F", "Get in or out, bail out, take a weapon, or open a store"],
   ["M", "The whole map"],
   ["Tab", "Scoreboard"],
-  ["Esc", "Free the mouse"],
+  ["Esc", "Pause, and back into the game"],
   ["F3", "Statistics"],
 ];
 

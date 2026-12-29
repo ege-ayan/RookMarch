@@ -890,15 +890,6 @@ progress::-moz-progress-bar {
   }
 }
 
-select {
-  padding: 0.5rem 0.75rem;
-  color: var(--paper);
-  background: var(--field);
-  border: 4px solid var(--line);
-  border-radius: 0;
-  font: inherit;
-}
-
 input[type="range"] {
   width: 100%;
   accent-color: var(--signal);
@@ -912,7 +903,8 @@ input[type="range"] {
   display: none;
 }
 
-label {
+label,
+.field {
   display: grid;
   gap: 0.25rem;
   color: var(--faded);
@@ -954,6 +946,11 @@ button {
   cursor: pointer;
 }
 
+/* Without a lock the pointer of the browser is still there. */
+:root[data-steering] * {
+  cursor: none;
+}
+
 /* What the mouse points at while it is locked to the picture. */
 .pointer {
   position: fixed;
@@ -978,7 +975,7 @@ button:hover {
   border-color: var(--paper);
 }
 
-:is(button, select, input):disabled {
+:is(button, input):disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

@@ -1,9 +1,9 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { describe, expect, it } from "vitest";
 
-import { vehiclePicture } from "#/hud/vehicle-pictures.ts";
 import { EVERY_VEHICLE, vehicleOutline } from "#/icons/vehicle-outlines.ts";
 import { MEANS_OUTLINES, vehicleArmedWith, weaponOutline } from "#/icons/weapon-outlines.ts";
+import { vehiclePicture } from "#/pictures/pictures.ts";
 
 /** Whether no two of these look the same. */
 function areDistinct(signs: readonly unknown[]): boolean {

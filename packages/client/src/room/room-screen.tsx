@@ -7,7 +7,6 @@ import type { JSX } from "preact";
 
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
 import type { RoomState } from "../play/match.ts";
-import { PlayButton } from "../play/play-button.tsx";
 import type { Settings } from "../settings/settings.ts";
 import { InviteButton } from "./invite-button.tsx";
 import { NightStage } from "./night-stage.tsx";
@@ -23,8 +22,8 @@ type RoomScreenProps = {
   isLoaded: boolean;
   order: (order: RoomOrder) => void;
   onSettingsChange: (settings: Settings) => void;
-  /** Lets the player into the match. Rejects while the browser does not allow that. */
-  onPlay: () => Promise<void>;
+  /** Lets the player into the match. */
+  onPlay: () => void;
   onStart: () => void;
   onOpenSettings: () => void;
   onLeave: () => void;
@@ -103,9 +102,13 @@ function Begin({ room, isHost, isLoaded, order, onPlay, onStart }: RoomScreenPro
       <p class="begin">Waiting for {host?.name ?? "the host"} to start</p>
     );
   }
+  const canPlay = isLoaded && room.lineup !== null;
+  const label = canPlay ? "Play" : "Loading map";
   return (
     <div class="begin">
-      <PlayButton isLoaded={isLoaded && room.lineup !== null} onPlay={onPlay} />
+      <button type="button" class="primary" disabled={!canPlay} aria-label={label} onClick={onPlay}>
+        {label} {canPlay && <kbd>Esc</kbd>}
+      </button>
       {isHost && (
         <button
           type="button"
