@@ -112,8 +112,8 @@ export type HudState = {
   vehicle: HudVehicle | null;
   /** Null while the player does not fly. */
   flight: HudFlight | null;
-  /** What the key for it does with the seat that the player could take now. */
-  boarding: string | null;
+  /** What the key to use something does with the seat or the weapon that the player could take now. */
+  offer: string | null;
   /** Seconds until the player may be back in the match, null while they live. */
   respawnSeconds: number | null;
   /** The player has said that they want to come back. */

@@ -1,3 +1,4 @@
+import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { CratePose, PlanePose } from "@rookmarch/shared/protocol/poses";
@@ -8,6 +9,7 @@ import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRend
 import { MeshWorkers } from "./chunks/mesh-workers.ts";
 import type { NightAir } from "./climates.ts";
 import { CratesView } from "./crates/crates-view.ts";
+import { DroppedView } from "./crates/dropped-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import { EnginesView, type ShownEngine } from "./engines/engines-view.ts";
@@ -33,11 +35,13 @@ import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
 type HazeMetres = Readonly<Record<"onTheGround" | "inTheAir" | "ofPlanes", readonly [from: number, to: number]>>;
 const HAZE_METRES = {
-  day: { onTheGround: [80, 290], inTheAir: [170, 520], ofPlanes: [260, 850] },
+  day: { onTheGround: [80, 290], inTheAir: [170, 470], ofPlanes: [260, 850] },
   night: { onTheGround: [55, 230], inTheAir: [130, 430], ofPlanes: [200, 700] },
 } as const satisfies Record<string, HazeMetres>;
 /** Between these heights the haze thins out, in metres. */
 const HAZE_TOP = { from: 30, to: 58 } as const;
+/** Where the haze is so thick that what it still lets through cannot be told from it, as a share of the way into it. */
+const HAZE_HIDES = 0.9;
 const FARTHEST_METRES = HAZE_METRES.day.ofPlanes[1] + 10;
 
 /** Upright degrees that are seen. 50 is about 80 across on a wide screen. */
@@ -89,6 +93,7 @@ export type Frame = {
   planes: readonly PlanePose[];
   guns: readonly ShownGun[];
   crates: readonly CratePose[];
+  droppedWeapons: readonly DroppedWeapon[];
   /** None in a match that is not about them. */
   zones: readonly ShownZone[];
   smoke: readonly SmokeCloud[];
@@ -160,6 +165,7 @@ export class WorldView {
   readonly #effects = new EffectsView(this.#skyHaze);
   readonly #smoke = new SmokeView(this.#skyHaze);
   readonly #crates = new CratesView(this.#haze);
+  readonly #dropped = new DroppedView(this.#haze);
   readonly #zones = new ZonesView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
   readonly #strike = new StrikeView();
@@ -181,7 +187,7 @@ export class WorldView {
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh, this.#sky.mesh);
     this.#dyeClouds();
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
-    this.#scene.add(this.#crates.group, this.#zones.group, this.#smoke.mesh);
+    this.#scene.add(this.#crates.group, this.#dropped.group, this.#zones.group, this.#smoke.mesh);
     this.#foreground.add(this.#weapon.group);
     Sun.castFrom(this.#tanks.casters);
     for (const { group } of [this.#soldiers, this.#planes, this.#guns, this.#crates, this.#zones]) {
@@ -233,7 +239,8 @@ export class WorldView {
       this.#comingLand = null;
       this.#land.follow(world);
       this.#scene.add(this.#land.group);
-      this.#sun.spoil();
+      this.#land.takeChanges();
+      this.#sun.forgetLand();
       this.#dyeClouds();
     }
   }
@@ -348,6 +355,7 @@ export class WorldView {
     this.#effects.dispose();
     this.#smoke.dispose();
     this.#crates.dispose();
+    this.#dropped.dispose();
     this.#zones.dispose();
     this.#tanks.dispose();
     this.#planes.dispose();
@@ -380,6 +388,7 @@ export class WorldView {
     planes,
     guns,
     crates,
+    droppedWeapons,
     zones,
     smoke,
     bullets,
@@ -397,9 +406,14 @@ export class WorldView {
     this.#trinkets.show(night?.gifts ?? [], night?.clocks ?? [], seconds);
     this.#pools.show(night?.puddles ?? NO_PUDDLES);
     this.#tanks.show(tanks, viewpoint.eyes, seconds);
+    this.#strike.expect(
+      tanks.map(({ pose }) => pose),
+      this.#renderer,
+    );
     this.#planes.show(planes, seconds);
     this.#guns.show(guns);
     this.#crates.show(crates);
+    this.#dropped.show(droppedWeapons, seconds);
     this.#zones.show(zones, seconds);
     this.#smoke.show(smoke);
     this.#effects.show(bullets, (place) => this.#land.isSolidAt(place), seconds);
@@ -434,10 +448,8 @@ export class WorldView {
       this.#sun.withoutShadows();
       return;
     }
-    if (this.#land.takeChange()) {
-      this.#sun.spoil();
-    }
-    if (this.#sun.isStaleAt(eyes)) {
+    this.#sun.spoilLand(this.#land.takeChanges());
+    if (this.#sun.isLandStaleAt(eyes)) {
       this.#land.expose();
     }
     const ahead = this.#camera.getWorldDirection(new Vector3());
@@ -452,7 +464,7 @@ export class WorldView {
       MathUtils.lerp(onTheGround[0], inTheAir[0], height),
       MathUtils.lerp(onTheGround[1], inTheAir[1], height),
     );
-    this.#land.hideBeyond(eyes, this.#haze.metres.y);
+    this.#land.showTo(eyes, MathUtils.lerp(...this.#haze.metres.toArray(), HAZE_HIDES));
   }
 
   #fit(): void {

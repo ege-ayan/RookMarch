@@ -1,4 +1,6 @@
+import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
+import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
@@ -121,6 +123,7 @@ export class Match {
   #zones: readonly ZoneState[] = [];
   /** In the order in which the map names them. */
   #strongholds: readonly ZoneState[] = [];
+  #droppedWeapons: readonly DroppedWeapon[] = [];
   #player: LocalPlayer | null = null;
   /** All vehicles by the newest word of the server. */
   #vehicles: VehiclePoses = NO_VEHICLES;
@@ -245,6 +248,9 @@ export class Match {
         this.#strongholds = strongholds;
         events.strongholdsChanged(strongholds, before);
       },
+      weaponsDropped: (weapons) => {
+        this.#droppedWeapons = weapons;
+      },
       stockChanged: (stocks) => {
         this.#stocks = stocks;
       },
@@ -290,6 +296,11 @@ export class Match {
 
   get strongholds(): readonly ZoneState[] {
     return this.#strongholds;
+  }
+
+  /** What lies on the ground for anybody to take. */
+  get droppedWeapons(): readonly DroppedWeapon[] {
+    return this.#droppedWeapons;
   }
 
   /** How the night stands, null in a match between two teams. */
@@ -423,6 +434,15 @@ export class Match {
     return isOnFoot ? seatInReach(this.team, soldier.body.feet, this.#vehicles) : null;
   }
 
+  /** The weapon on the ground that the player could take now, or null. A free seat comes first. */
+  get weaponInReach(): HandWeapon | null {
+    const { soldier, ride } = this.#player?.actor ?? { soldier: null, ride: null };
+    if (soldier?.isAlive !== true || ride !== null || this.seatInReach !== null) {
+      return null;
+    }
+    return droppedInReach(soldier.body.feet, this.#droppedWeapons)?.weapon ?? null;
+  }
+
   /** All vehicles by the newest word of the server. */
   get vehicles(): VehiclePoses {
     return this.#vehicles;
@@ -484,6 +504,7 @@ export class Match {
     this.#night = null;
     this.#zones = [];
     this.#strongholds = [];
+    this.#droppedWeapons = [];
     this.#standings = null;
     this.#vehicles = NO_VEHICLES;
     this.#condition = null;

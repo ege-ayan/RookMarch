@@ -1,3 +1,4 @@
+import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
@@ -12,6 +13,7 @@ import {
   encodeChunkChanges,
   encodeChunkChecksum,
   encodeCrush,
+  encodeDroppedWeapons,
   encodeFall,
   encodeHit,
   encodeHorde,
@@ -124,6 +126,7 @@ export class Match {
   #toldStandings: Standings | null = null;
   #toldZones: readonly ZoneState[] | null = null;
   #toldStrongholds: readonly ZoneState[] | null = null;
+  #toldWeapons: readonly DroppedWeapon[] | null = null;
 
   constructor(setup: MatchSetup) {
     this.#setup = setup;
@@ -259,6 +262,7 @@ export class Match {
     if (this.#battle.tick % TICKS_PER_ZONE_NEWS === 0) {
       this.#sendStrongholds();
       this.#sendZones();
+      this.#sendDroppedWeapons();
     }
     if (this.#night !== null) {
       this.#sendNight(this.#night);
@@ -294,6 +298,14 @@ export class Match {
     if (strongholds.length > 0 && this.#toldStrongholds !== strongholds) {
       this.#toldStrongholds = strongholds;
       this.#sendTo(() => true, encodeStrongholds(strongholds));
+    }
+  }
+
+  #sendDroppedWeapons(): void {
+    const { droppedWeapons } = this.#battle;
+    if (this.#toldWeapons !== droppedWeapons) {
+      this.#toldWeapons = droppedWeapons;
+      this.#sendTo(() => true, encodeDroppedWeapons(droppedWeapons));
     }
   }
 
@@ -338,6 +350,7 @@ export class Match {
     this.#toldNight = null;
     this.#toldZones = null;
     this.#toldStrongholds = null;
+    this.#toldWeapons = null;
   }
 
   leave(connection: Connection): void {

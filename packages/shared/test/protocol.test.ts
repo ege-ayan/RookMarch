@@ -42,6 +42,7 @@ import {
   encodeChunkChanges,
   encodeChunkChecksum,
   encodeCrush,
+  encodeDroppedWeapons,
   encodeFall,
   encodeHit,
   encodeHorde,
@@ -260,6 +261,15 @@ describe("messages arrive as they were sent", () => {
       type: ServerMessageType.strongholds,
       strongholds: zones,
     });
+  });
+
+  it("about the weapons on the ground", () => {
+    const weapons = [
+      { weapon: Weapon.ppsh, place: [512, 24, 320.5] as const, yaw: -Math.PI / 2 },
+      { weapon: Weapon.colt, place: [0, 0, 0] as const, yaw: 0 },
+    ];
+    const message = decodeServerMessage(encodeDroppedWeapons(weapons));
+    expect(message).toMatchObject({ weapons: [{ weapon: Weapon.ppsh, yaw: -Math.PI / 2 }, { weapon: Weapon.colt }] });
   });
 
   it("about what people plan in a room", () => {

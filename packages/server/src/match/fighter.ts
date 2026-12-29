@@ -6,6 +6,8 @@ import {
   type Carried,
   DRAW_TICKS,
   enriched,
+  exchanged,
+  type FoundWeapon,
   FULL_HEALTH,
   forNight,
   freshSoldier,
@@ -255,6 +257,13 @@ export class Fighter {
 
   takeUp(weapon: HandWeapon): void {
     this.#soldier = takenUp(this.#soldier, weapon);
+  }
+
+  /** Takes a weapon in exchange for one of theirs. Returns what they leave there, the same thing if they took nothing. */
+  exchange(found: FoundWeapon): FoundWeapon | null {
+    const { soldier, left } = exchanged(this.#soldier, found);
+    this.#soldier = soldier;
+    return left;
   }
 
   eat(ration: Ration): void {

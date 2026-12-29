@@ -1,6 +1,7 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
-import { idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
+import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
+import { dropped, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
@@ -249,6 +250,11 @@ export class Battle {
     return this.#fieldWork.crates;
   }
 
+  /** The weapons that lie on the ground. The same list until anything changes. */
+  get droppedWeapons(): readonly DroppedWeapon[] {
+    return this.#fieldWork.dropped.all;
+  }
+
   isSmokeBetween(from: Position, to: Position): boolean {
     return this.#fieldWork.isSmokeBetween(from, to);
   }
@@ -490,7 +496,9 @@ export class Battle {
 
   #changePlaces(fighter: Fighter, input: PlayerInput): void {
     if (fighter.hasPressedUse(input)) {
-      this.#vehicles.enterOrLeave(fighter);
+      if (!this.#vehicles.enterOrLeave(fighter)) {
+        this.#fieldWork.dropped.swap(fighter, this.#tick);
+      }
     } else if (fighter.wantsScuttling) {
       this.#vehicles.scuttle(fighter);
     } else if (input.slot === Slot.first || input.slot === Slot.second) {
@@ -833,9 +841,18 @@ export class Battle {
   #bury(victim: Fighter, news: KillNews, isFromBehind = false): void {
     this.#events.killed(news);
     this.#remark(victim, news, isFromBehind);
+    this.#leaveWeapon(victim);
     this.#vehicles.leave(victim);
     this.#fieldWork.forget(victim.id);
     this.#scoreboard.kill(this.#fighters.get(news.killerId), victim);
+  }
+
+  /** What burns in a vehicle is lost. In a night everybody buys their weapons. */
+  #leaveWeapon(victim: Fighter): void {
+    const { berth, soldier, look } = victim;
+    if (this.#foes === null && (berth === null || berth.seat === Seat.gun)) {
+      this.#fieldWork.leave(dropped(soldier), { place: this.#vehicles.feetOf(victim), yaw: look.yaw }, this.#tick);
+    }
   }
 
   /** Remembers a death, and what was remarkable about it. */

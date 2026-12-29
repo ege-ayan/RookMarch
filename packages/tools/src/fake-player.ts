@@ -135,6 +135,7 @@ export class FakePlayer {
       case ServerMessageType.medals:
       case ServerMessageType.blocks:
       case ServerMessageType.strongholds:
+      case ServerMessageType.droppedWeapons:
       case ServerMessageType.chunkChanges:
       case ServerMessageType.chunkChecksum:
       case ServerMessageType.spawn:

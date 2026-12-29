@@ -760,6 +760,63 @@ describe("a stab with the key for it", () => {
   });
 });
 
+describe("the weapon of the dead", () => {
+  const seconds = (count: number): number => count * TICKS_PER_SECOND;
+
+  function withDead(): { stage: Stage; survivor: Fighter } {
+    const stage = new Stage();
+    const survivor = stage.join([110, 14, 128], Trade.rifleman);
+    const fallen = stage.join([111.2, 14, 128], Trade.assault);
+    stage.battle.askFirst(stage.join([200, 14, 128]));
+    stage.battle.injure({
+      ...{ shooter: { id: survivor.id, team: Team.allies, tankId: null }, from: [110, 14, 128], damage: 200 },
+      ...{ victimId: fallen.id, means: KillMeans.shot, weapon: Weapon.garand, part: null },
+    });
+    return { stage, survivor };
+  }
+
+  it("lies there for half a minute", () => {
+    const { stage, survivor } = withDead();
+    expect(stage.battle.droppedWeapons).toMatchObject([{ weapon: Weapon.mp40, place: [111.2, 14, 128] }]);
+    stage.play(seconds(29), [survivor, () => ({})]);
+    expect(stage.battle.droppedWeapons).toHaveLength(1);
+    stage.play(seconds(2), [survivor, () => ({})]);
+    expect(stage.battle.droppedWeapons).toEqual([]);
+  });
+
+  it("is exchanged for the one in the hands of whoever takes it, and back", () => {
+    const { stage, survivor } = withDead();
+    const { first } = survivor.soldier.arms;
+    stage.play(10, [survivor, use]);
+    expect(survivor.soldier.arms.weapons.first).toBe(Weapon.mp40);
+    expect(stage.battle.droppedWeapons).toMatchObject([{ weapon: Weapon.garand }]);
+    stage.play(10, [survivor, use]);
+    expect(survivor.soldier.arms.weapons.first).toBe(Weapon.garand);
+    expect(survivor.soldier.arms.first).toEqual(first);
+    expect(stage.battle.droppedWeapons).toMatchObject([{ weapon: Weapon.mp40 }]);
+  });
+
+  it("gives ammunition to whoever has the same", () => {
+    const { stage, survivor } = withDead();
+    const { arms } = survivor.soldier;
+    const weapons = { ...arms.weapons, first: Weapon.mp40 };
+    survivor.become(
+      { ...survivor.soldier, arms: { ...arms, weapons, first: { ...arms.first, reserve: 0 } } },
+      survivor.look,
+    );
+    stage.play(10, [survivor, use]);
+    expect(survivor.soldier.arms.weapons.first).toBe(Weapon.mp40);
+    expect(survivor.soldier.arms.first.reserve).toBeGreaterThan(30);
+    expect(stage.battle.droppedWeapons).toEqual([]);
+  });
+
+  it("sinks to the ground when that breaks under it", () => {
+    const { stage } = withDead();
+    stage.battle.clear({ from: [220, 24, 254], to: [226, 28, 260] });
+    expect(stage.battle.droppedWeapons[0]?.place[1]).toBe(12);
+  });
+});
+
 describe("a repair kit", () => {
   const work = () => ({ utility: true });
 

@@ -1,3 +1,4 @@
+import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
@@ -79,6 +80,8 @@ export type RoomEvents = {
   nightChanged: (state: NightState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
+  /** These are the weapons that lie on the ground now. */
+  weaponsDropped: (weapons: readonly DroppedWeapon[]) => void;
   /** What the player's team has of its vehicles now. */
   stockChanged: (stocks: readonly Stock[]) => void;
   /** The match is over, and the next one will be on this map. */
@@ -269,6 +272,9 @@ export class RoomConnection {
         break;
       case ServerMessageType.strongholds:
         this.#events.strongholdsChanged(message.strongholds);
+        break;
+      case ServerMessageType.droppedWeapons:
+        this.#events.weaponsDropped(message.weapons);
         break;
       case ServerMessageType.stock:
         this.#events.stockChanged(message.stocks);

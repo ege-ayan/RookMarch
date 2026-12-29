@@ -1,4 +1,5 @@
-import { Weapon } from "../combat/arsenal.ts";
+import { HAND_WEAPONS, Weapon } from "../combat/arsenal.ts";
+import type { DroppedWeapon } from "../combat/dropped-weapons.ts";
 import { type Loadout, TRADES, type Trade } from "../combat/loadouts.ts";
 import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
 import type { MapId } from "../maps/game-map.ts";
@@ -104,6 +105,7 @@ export const ServerMessageType = {
   strike: 25,
   medals: 26,
   strongholds: 27,
+  droppedWeapons: 28,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -251,6 +253,8 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.zones; zones: ZoneState[] }
   /** The same for the strongholds. */
   | { type: typeof ServerMessageType.strongholds; strongholds: ZoneState[] }
+  /** All weapons that lie on the ground. Sent whenever that changes. */
+  | { type: typeof ServerMessageType.droppedWeapons; weapons: DroppedWeapon[] }
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
@@ -275,6 +279,7 @@ const NO_WEAPON = 0xff;
 const NEVER = 0xffff_ffff;
 const NO_TITLE = 0xff;
 const ZONE_BYTES = 3;
+const DROPPED_BYTES = 9;
 /** Stands for no flag. */
 const NO_TEAM = 0xff;
 /** A zone is held, and it is contested. */
@@ -393,6 +398,21 @@ export function encodeZones(zones: readonly ZoneState[]): Uint8Array<ArrayBuffer
 
 export function encodeStrongholds(strongholds: readonly ZoneState[]): Uint8Array<ArrayBuffer> {
   return encodeFlags(ServerMessageType.strongholds, strongholds);
+}
+
+export function encodeDroppedWeapons(weapons: readonly DroppedWeapon[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(2 + weapons.length * DROPPED_BYTES);
+  writer.uint8(ServerMessageType.droppedWeapons).uint8(weapons.length);
+  for (const { weapon, place, yaw } of weapons) {
+    writer.uint8(HAND_WEAPONS.indexOf(weapon));
+    writePlace(writer, place);
+    writeAngle(writer, yaw);
+  }
+  return writer.finish();
+}
+
+function readDropped(reader: ByteReader): DroppedWeapon {
+  return { weapon: readMember(reader, HAND_WEAPONS), place: readPlace(reader), yaw: readAngle(reader) };
 }
 
 function encodeFlags(
@@ -641,6 +661,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, zones: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
     case ServerMessageType.strongholds:
       return { type, strongholds: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
+    case ServerMessageType.droppedWeapons:
+      return { type, weapons: Array.from({ length: reader.uint8() }, () => readDropped(reader)) };
     case ServerMessageType.nextMap:
       return { type, map: readMember(reader, MAP_IDS) };
     case ServerMessageType.restart:

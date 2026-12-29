@@ -1,4 +1,5 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import { heldFirearm, type Soldier, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { DoorSite, EngineSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -13,6 +14,7 @@ import { driverFeet, gunnerFeet } from "@rookmarch/shared/vehicles/turret";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 
 import { doorSign, engineSign, STORE_NAMES } from "../hud/store-names.ts";
+import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownStore } from "../scene/stores/stores-view.ts";
@@ -26,6 +28,8 @@ const NAME_TAG = { aboveHead: 0.25, overTank: 3.3, overPlane: 2.6, visible: 60, 
 const STORE_SIGN = { above: 2.5, visible: 32 } as const;
 const ENGINE_SIGN = { above: 2.8, visible: 24 } as const;
 const SUPPLY_SIGN = { above: 1.3, nearest: 3, visible: 70, most: 2 } as const;
+/** Only the nearest have one, as many can lie where many have died. */
+const DROPPED_SIGN = { above: 0.35, visible: 9, most: 3 } as const;
 /** A door's name hangs in front of its planks, not above them, where a low roof would hide it. */
 const DOOR_SIGN = { above: 2.6, visible: 26 } as const;
 
@@ -33,6 +37,7 @@ const DOOR_SIGN = { above: 2.6, visible: 26 } as const;
 const FIRST_DOOR_ID = -100;
 const FIRST_ENGINE_ID = -200;
 const FIRST_SUPPLY_ID = -300;
+const FIRST_DROPPED_ID = -400;
 
 export type Roster = ReadonlyMap<number, RosterEntry>;
 
@@ -57,7 +62,11 @@ export function shownDriver(id: number, tank: TankPose, team: Team): ShownSoldie
 }
 
 /** Everyone else who can be seen. Drivers of tanks and pilots are inside, and gunners look out of their hatch. */
-export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: Roster): ShownSoldier[] {
+export function shownSoldiers(
+  { poses, tanks, planes, guns }: Scenery,
+  roster: Roster,
+  areWeaponsDropped: boolean,
+): ShownSoldier[] {
   return poses.flatMap((pose): ShownSoldier[] => {
     const { id } = pose;
     const team = roster.get(id)?.team ?? Team.allies;
@@ -78,7 +87,8 @@ export function shownSoldiers({ poses, tanks, planes, guns }: Scenery, roster: R
       const stance = { ...pose, ...gunLook(gun, pose), isCrouched: false, isAiming: true };
       return [{ pose: stance, team, weapon: null, isCarried: false }];
     }
-    return [{ pose, team, weapon: pose.weapon, isCarried: false }];
+    const hasDropped = areWeaponsDropped && !pose.isAlive;
+    return [{ pose, team, weapon: hasDropped ? null : pose.weapon, isCarried: false }];
   });
 }
 
@@ -158,6 +168,20 @@ export function supplySigns(crates: readonly CratePose[], team: Team, eyes: Posi
     .map(({ kind, place: [x, y, z], metres }, index) => {
       const name = `${kind === CrateKind.medicine ? "Medicine" : "Ammunition"} ${Math.round(metres)} m`;
       return { id: FIRST_SUPPLY_ID - index, name, place: [x, y + above, z], look: TagLook.supply };
+    });
+}
+
+/** What the nearest weapons on the ground are called. */
+export function droppedSigns(weapons: readonly DroppedWeapon[], eyes: Position): Tagged[] {
+  const { above, visible, most } = DROPPED_SIGN;
+  return weapons
+    .map(({ weapon, place }) => ({ weapon, place, metres: Math.hypot(place[0] - eyes[0], place[2] - eyes[2]) }))
+    .filter(({ metres }) => metres < visible)
+    .toSorted((one, other) => one.metres - other.metres)
+    .slice(0, most)
+    .map(({ weapon, place: [x, y, z] }, index) => {
+      const place: Position = [x, y + above, z];
+      return { id: FIRST_DROPPED_ID - index, name: WEAPON_NAMES[weapon], place, look: TagLook.supply };
     });
 }
 

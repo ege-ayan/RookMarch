@@ -226,16 +226,12 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
   );
 }
 
-function WalkersHint({
-  state: { boarding, mustCrouch, isAtBase, isMapOpen },
-}: {
-  state: HudState;
-}): JSX.Element | null {
+function WalkersHint({ state: { offer, mustCrouch, isAtBase, isMapOpen } }: { state: HudState }): JSX.Element | null {
   const canTakeVehicle = isAtBase && !isMapOpen;
-  return boarding === null && !mustCrouch && !canTakeVehicle ? null : (
+  return offer === null && !mustCrouch && !canTakeVehicle ? null : (
     <p class="hint">
       {canTakeVehicle && <Key name="M" does="Map and vehicles" />}
-      {boarding !== null && <Key name="F" does={boarding} />}
+      {offer !== null && <Key name="F" does={offer} />}
       {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
     </p>
   );

@@ -1,5 +1,6 @@
 import { type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
+import type { FoundWeapon } from "@rookmarch/shared/combat/soldier";
 import { type Stage, supplySites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CrateKind, type CratePose } from "@rookmarch/shared/protocol/poses";
@@ -10,6 +11,7 @@ import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Blazes } from "./blazes.ts";
 import { Clouds } from "./clouds.ts";
 import { type BoxKind, Crates } from "./crates.ts";
+import { DroppedWeapons } from "./dropped-weapons.ts";
 import type { Fighter } from "./fighter.ts";
 import { Fortifications, type Obstacles } from "./fortifications.ts";
 import { Lookouts } from "./lookouts.ts";
@@ -49,6 +51,7 @@ export class FieldWork {
   readonly #clouds = new Clouds();
   readonly #fortifications: Fortifications;
   readonly #lookouts: Lookouts;
+  readonly dropped = new DroppedWeapons();
   #count = 0;
 
   constructor(stage: Stage) {
@@ -111,6 +114,11 @@ export class FieldWork {
     return this.#count;
   }
 
+  /** Somebody lets go of a weapon there. */
+  leave(weapon: FoundWeapon, { place, yaw }: { place: Position; yaw: number }, tick: number): void {
+    this.dropped.drop(weapon, this.#onGround(place), yaw, tick);
+  }
+
   /** The ground burns where a bottle has broken. */
   ignite(arsonist: Shooter, place: Position, tick: number): void {
     this.#blazes.add(arsonist, this.#onGround(place), tick);
@@ -126,6 +134,7 @@ export class FieldWork {
     const onGround = (place: Position): Position => this.#onGround(place);
     this.#crates.settle(onGround);
     this.#mines.settle(onGround);
+    this.dropped.settle(onGround);
   }
 
   forget(id: number): void {
@@ -134,6 +143,7 @@ export class FieldWork {
 
   step(tick: number, { fighters, soldiers, foes }: Present, fire: Fire): void {
     this.#clouds.step(tick);
+    this.dropped.step(tick);
     this.#crates.step(tick, fighters);
     this.#lookouts.step(tick, fighters, soldiers);
     this.#strikes.step(tick, fire);

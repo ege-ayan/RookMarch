@@ -59,6 +59,7 @@ import {
 } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
+import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
@@ -81,6 +82,7 @@ import { Aftermath } from "./aftermath.ts";
 import { Battlefield } from "./battlefield.ts";
 import {
   doorSigns,
+  droppedSigns,
   engineSigns,
   friendsNames,
   marksOnEnemies,
@@ -124,7 +126,7 @@ export type GameReport = FrameReport & {
 
 export type GameEvents = {
   /** The mouse steers the player, or it is free again. */
-  lockChanged: (isLocked: boolean) => void;
+  steeringChanged: (isSteering: boolean) => void;
   /** False while a map is still being built that nobody can see yet. */
   loadedChanged: (isLoaded: boolean) => void;
   /** Called twice a second. */
@@ -260,7 +262,7 @@ export class Game {
     this.#strikePicture = surface.strikePicture;
     this.#map = new BattleMap(surface.map, this.#world);
     this.#pointer = new Pointer(surface.pointer);
-    this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.lockChanged);
+    this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.steeringChanged);
     this.#nextFrame = requestAnimationFrame(this.#frame);
     void this.#load();
   }
@@ -417,7 +419,7 @@ export class Game {
 
   /** Leaves nothing of a match on the screen. */
   #forget(): void {
-    this.#controls.unlock();
+    this.#controls.letGo();
     this.#night = null;
     this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
@@ -431,13 +433,14 @@ export class Game {
     this.#events.standingsChanged(null);
   }
 
-  /** Lets the mouse and keyboard steer. Must follow a click or a key press. */
-  async takeControl(): Promise<void> {
+  /** Lets the mouse and keyboard steer. */
+  takeControl(): void {
     this.#sounds ??= new Sounds();
     this.#sounds.setVolume(this.#effectsVolume);
     // Whoever took too long to come is on foot by now, and still where the vehicles are.
     this.#isMapOpen ||= this.#isAtBase();
-    await Promise.all([this.#sounds.start(), this.#controls.lock()]);
+    this.#controls.steer();
+    void this.#sounds.start();
   }
 
   dispose(): void {
@@ -462,7 +465,7 @@ export class Game {
     const viewpoint = this.#viewpoint(now);
     const roster = this.#match?.roster ?? new Map();
     const viewer = { id: this.#match?.playerId ?? -1, team: this.#match?.team ?? Team.allies, look: this.#look };
-    const soldiers = [...shownSoldiers(this.#shown, roster), ...this.#ownDriver(viewer)];
+    const soldiers = [...shownSoldiers(this.#shown, roster, this.#night === null), ...this.#ownDriver(viewer)];
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
     this.#spectacle.advance(seconds, this.#shown, this.#hearing());
     const night = this.#showNight(now, seconds, viewpoint.eyes);
@@ -476,6 +479,7 @@ export class Game {
       planes: this.#shown.planes,
       guns: shownGuns(this.#shown, viewer),
       crates: this.#shown.crates,
+      droppedWeapons: this.#match?.droppedWeapons ?? [],
       zones,
       smoke: this.#spectacle.smoke,
       bullets: [...this.#spectacle.streaks(), ...(this.#night?.streaks() ?? [])],
@@ -785,6 +789,7 @@ export class Game {
       }),
       ...zoneSigns(this.#zones, eyes),
       ...supplySigns(this.#shown.crates, this.#match?.team ?? Team.allies, eyes),
+      ...droppedSigns(this.#match?.droppedWeapons ?? [], eyes),
     ];
   }
 
@@ -851,7 +856,7 @@ export class Game {
     if (
       match === null ||
       match.player === null ||
-      !controls.isLocked ||
+      !controls.isSteering ||
       match.isOver ||
       this.#aftermath.isPlaying(now)
     ) {
@@ -1055,7 +1060,7 @@ export class Game {
   /** How far from the middle a shot may go, in shares of the picture's height. Null when nothing is to show that. */
   #spreadInPicture(): number | null {
     const soldier = this.#match?.player?.soldier;
-    if (soldier?.isAlive !== true || !this.#controls.isLocked) {
+    if (soldier?.isAlive !== true || !this.#controls.isSteering) {
       return null;
     }
     if (this.#ride !== null) {
@@ -1097,7 +1102,7 @@ export class Game {
       gear: hudGear(actor, plates),
       vehicle: ride === null ? null : hudVehicle(ride, match.vehicles),
       flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane, this.#isDiving(ride.plane)) : null,
-      boarding: berth === null ? null : boardingHint(berth, match.vehicles),
+      offer: berth === null ? swapHint(soldier, match.weaponInReach) : boardingHint(berth, match.vehicles),
       respawnSeconds: health > 0 ? null : secondsLeft(respawnTicks),
       hasAsked: this.#hasAsked,
       aftermath: match.isOver ? null : this.#aftermath.hud(now),

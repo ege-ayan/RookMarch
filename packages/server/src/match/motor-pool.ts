@@ -141,13 +141,13 @@ export class MotorPool {
     }
   }
 
-  /** Lets a player into the nearest vehicle with a free seat, or out of theirs. */
-  enterOrLeave(fighter: Fighter): void {
+  /** Lets a player into the nearest vehicle with a free seat, or out of theirs. False where there is neither. */
+  enterOrLeave(fighter: Fighter): boolean {
     if (fighter.berth !== null) {
       if (this.#canLeave(fighter.berth)) {
         this.leave(fighter);
       }
-      return;
+      return true;
     }
     const berth = seatInReach(fighter.team, fighter.soldier.body.feet, this.poses);
     switch (berth?.seat) {
@@ -161,9 +161,10 @@ export class MotorPool {
       // Nobody gets into an aircraft in the air.
       case Seat.pilot:
       case undefined:
-        return;
+        return false;
     }
     fighter.berth = berth;
+    return true;
   }
 
   /** Puts a player into the vehicle that they asked for. Returns which way it looks, null if there is none. */

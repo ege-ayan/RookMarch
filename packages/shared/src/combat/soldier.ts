@@ -203,6 +203,49 @@ export function takenUp(soldier: Soldier, weapon: HandWeapon): Soldier {
   };
 }
 
+/** A weapon that somebody has had before, with what is left in it. */
+export type FoundWeapon = { weapon: HandWeapon; state: FirearmState };
+
+/** What a soldier would lay down for a weapon. */
+export function laidDownFor(arms: Arms, weapon: HandWeapon): HandWeapon | null {
+  return arms.weapons[NAMES[placeFor(arms, weapon)]];
+}
+
+/**
+ * Takes a weapon that somebody has had before, in exchange for the one that it takes the place of. Of another one of
+ * the same kind only the ammunition is of use. `left` is what remains there, the same thing if nothing was taken.
+ */
+export function exchanged(soldier: Soldier, found: FoundWeapon): { soldier: Soldier; left: FoundWeapon | null } {
+  const { arms } = soldier;
+  const name = NAMES[placeFor(arms, found.weapon)];
+  const weapon = arms.weapons[name];
+  const state = arms[name];
+  if (weapon === found.weapon) {
+    const most = fullOf(soldier)[name].reserve;
+    if (state.reserve === null || most === null || state.reserve >= most) {
+      return { soldier, left: found };
+    }
+    const reserve = Math.min(most, state.reserve + found.state.rounds + (found.state.reserve ?? 0));
+    return { soldier: { ...soldier, arms: { ...arms, [name]: { ...state, reserve } } }, left: null };
+  }
+  const taken = takenUp(soldier, found.weapon);
+  return {
+    soldier: { ...taken, arms: { ...taken.arms, [name]: atRest(found.state) } },
+    left: weapon === null ? null : { weapon, state: atRest(state) },
+  };
+}
+
+/** What a soldier lets go of when they die: what they fire with, or else what they stab with. */
+export function dropped({ arms }: Soldier): FoundWeapon {
+  const { weapons, slot } = arms;
+  const name = slot === Slot.blade && weapons.first !== null ? "first" : NAMES[slot];
+  return { weapon: weapons[name] ?? weapons.second, state: atRest(arms[name]) };
+}
+
+function atRest(state: FirearmState): FirearmState {
+  return { ...state, waitTicks: 0, reloadTicks: 0, isTriggerFree: true };
+}
+
 const NAMES = { [Slot.first]: "first", [Slot.second]: "second", [Slot.blade]: "blade" } as const;
 
 function placeFor({ weapons, slot }: Arms, weapon: HandWeapon): HeldSlot {
