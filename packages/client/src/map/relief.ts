@@ -16,10 +16,12 @@ const BRIGHTEST = 196;
 export class Heights {
   readonly #world: VoxelWorld;
   /** 0 stands for one that has not been looked at. No column is that low. */
-  readonly #known = new Uint8Array(WORLD_BLOCKS.x * WORLD_BLOCKS.z);
+  readonly #known: Uint8Array;
 
-  constructor(world: VoxelWorld) {
+  /** `known` is what has been looked at already, as `VoxelWorld.tops` tells it. */
+  constructor(world: VoxelWorld, known = new Uint8Array(WORLD_BLOCKS.x * WORLD_BLOCKS.z)) {
     this.#world = world;
+    this.#known = known;
   }
 
   topAt(x: number, z: number): number {
@@ -31,6 +33,11 @@ export class Heights {
     const top = this.#world.topAt(x, z);
     this.#known[column] = top;
     return top;
+  }
+
+  /** The world has become another one. */
+  forgetAll(): void {
+    this.#known.fill(0);
   }
 
   /** Something has changed in this square. */

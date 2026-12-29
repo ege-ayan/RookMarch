@@ -7,20 +7,20 @@ type LoadingScreenProps = {
   title: string;
   /** What is played there, if it is a match that is waited for. */
   about: string | null;
-  picture: string | null;
   /** How much is done, from 0 to 1. */
   share: number;
 };
 
 /** Hides everything until it can be played. `index.html` shows the same before there is any script. */
-export function LoadingScreen({ title, about, picture, share }: LoadingScreenProps): JSX.Element {
+export function LoadingScreen({ title, about, share }: LoadingScreenProps): JSX.Element {
   const [tip] = useState(anyTip);
   const percent = Math.round(share * 100);
   return (
     <main class="loading-screen">
-      {picture !== null && <img src={picture} alt="" />}
-      <h1>{title}</h1>
-      {about !== null && <p>{about}</p>}
+      <h1>
+        {title} {about !== null && <small>{about}</small>}
+      </h1>
+      <p class="word">Loading</p>
       <div
         class="loading-track"
         role="progressbar"

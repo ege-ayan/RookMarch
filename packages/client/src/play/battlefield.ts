@@ -2,6 +2,7 @@ import type { GameMap, MapId } from "@rookmarch/shared/maps/game-map";
 import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
+import type { Paper } from "../map/paper.ts";
 import type { WorldView } from "../scene/world-view.ts";
 import { BuildingSite } from "./building-site.ts";
 
@@ -16,13 +17,17 @@ export class Battlefield {
   /** Always the same object, whatever map it shows. */
   readonly world: VoxelWorld;
   #map: GameMap;
+  /** Where the map was built, and may still be drawn on paper. */
+  #site: BuildingSite;
   #coming: Coming | null = null;
   /** The map that somebody waits for, as it is not built yet. */
   #awaited: MapId | null = null;
 
-  constructor({ map, world }: Stage) {
+  /** Begins on a map that is there already, from the site that has built it. */
+  constructor({ map, world }: Stage, site: BuildingSite) {
     this.world = world;
     this.#map = map;
+    this.#site = site;
   }
 
   get stage(): Stage {
@@ -31,6 +36,11 @@ export class Battlefield {
 
   get map(): GameMap {
     return this.#map;
+  }
+
+  /** What the map looks like on paper. */
+  get paper(): Promise<Paper> {
+    return this.#site.paper;
   }
 
   get awaited(): MapId | null {
@@ -57,6 +67,8 @@ export class Battlefield {
       return;
     }
     this.#awaited = null;
+    this.#site.stop();
+    this.#site = this.#coming.site;
     this.#coming = null;
     this.world.adopt(world);
     this.#map = map;
@@ -68,6 +80,11 @@ export class Battlefield {
     this.#awaited = null;
     this.#coming?.site.stop();
     this.#coming = null;
+  }
+
+  dispose(): void {
+    this.stayHere();
+    this.#site.stop();
   }
 
   #build(id: MapId, view: LandShow): Promise<Stage> {

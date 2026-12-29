@@ -10,10 +10,10 @@ import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
 import { useAssets } from "../loading/assets.ts";
 import { LoadingScreen } from "../loading/loading-screen.tsx";
-import { mapPicture } from "../pictures/pictures.ts";
 import { MODE_NAMES } from "../room/plan-names.ts";
 import { RoomScreen } from "../room/room-screen.tsx";
 import type { Settings } from "../settings/settings.ts";
+import { Battlefield } from "./battlefield.ts";
 import { BuildingSite } from "./building-site.ts";
 import { FIRST_MAP, Game, type GameEvents, type GameReport, type GameSurface, type Loading } from "./game.ts";
 import type { RoomState, Visit } from "./match.ts";
@@ -98,7 +98,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
     };
     const site = new BuildingSite(FIRST_MAP);
     void site.stage.then((stage) => {
-      running = new Game(surface, stage, firstSettings.current, events);
+      running = new Game(surface, new Battlefield(stage, site), firstSettings.current, events);
       game.current = running;
     });
     return () => {
@@ -230,18 +230,13 @@ type WaitingProps = { isOpen: boolean; assets: number; loading: Loading | null; 
 function Waiting({ isOpen, assets, loading, room }: WaitingProps): JSX.Element | null {
   if (!isOpen) {
     const share = ASSETS_SHARE * assets + (1 - ASSETS_SHARE) * (loading?.share ?? 1);
-    return <LoadingScreen title="Rookmarch" about={null} picture={null} share={share} />;
+    return <LoadingScreen title="Rookmarch" about={null} share={share} />;
   }
   if (loading === null || room?.plan.isPlaying !== true) {
     return null;
   }
   return (
-    <LoadingScreen
-      title={mapOf(loading.map).name}
-      about={MODE_NAMES[room.plan.settings.mode]}
-      picture={mapPicture(loading.map)}
-      share={loading.share}
-    />
+    <LoadingScreen title={mapOf(loading.map).name} about={MODE_NAMES[room.plan.settings.mode]} share={loading.share} />
   );
 }
 

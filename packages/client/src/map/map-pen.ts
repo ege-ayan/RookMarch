@@ -7,7 +7,7 @@ import type { Outline } from "../icons/outline.ts";
 import { vehiclePlan } from "../icons/vehicle-outlines.ts";
 import { TANK_VOXEL_METRES } from "../scene/tanks/tank-parts.ts";
 import { type Blip, Side } from "./blips.ts";
-import { SURROUNDINGS_METRES, SURROUNDINGS_STEP, type Surroundings } from "./surroundings.ts";
+import { AROUND_METRES, AROUND_STEP } from "./paper.ts";
 
 /** What part of the world the paper shows. `turn` is how far it is turned clockwise, in radians. */
 export type Framing = { middle: readonly [x: number, z: number]; pixelsPerMetre: number; turn: number };
@@ -52,12 +52,12 @@ export class MapPen {
     this.#ratio = ratio;
   }
 
-  /** The world of blocks, and the land around it. */
-  terrain(picture: HTMLCanvasElement, around: Surroundings): void {
+  /** The world of blocks, and the land around it. `ground` is the colour of what lies even further away. */
+  terrain(picture: HTMLCanvasElement, around: HTMLCanvasElement, ground: string): void {
     const { width, height } = this.#context.canvas;
     const { middle, pixelsPerMetre, turn } = this.#framing;
     const scale = pixelsPerMetre * BLOCK_METRES;
-    this.#context.fillStyle = around.ground;
+    this.#context.fillStyle = ground;
     this.#context.fillRect(0, 0, width, height);
     this.#context.save();
     this.#context.translate(width / 2, height / 2);
@@ -66,9 +66,8 @@ export class MapPen {
     this.#context.translate(-middle[0] / BLOCK_METRES, -middle[1] / BLOCK_METRES);
     // The land around is drawn more coarsely, which must not show.
     this.#context.imageSmoothingEnabled = true;
-    const [corner, size] = [-SURROUNDINGS_METRES / BLOCK_METRES, SURROUNDINGS_STEP / BLOCK_METRES];
-    const { width: columns, height: rows } = around.picture;
-    this.#context.drawImage(around.picture, corner, corner, columns * size, rows * size);
+    const [corner, size] = [-AROUND_METRES / BLOCK_METRES, AROUND_STEP / BLOCK_METRES];
+    this.#context.drawImage(around, corner, corner, around.width * size, around.height * size);
     this.#context.imageSmoothingEnabled = scale < 1;
     this.#context.drawImage(picture, 0, 0);
     this.#context.restore();

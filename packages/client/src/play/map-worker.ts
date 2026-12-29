@@ -2,11 +2,20 @@ import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 
-/** The map to build, and all of its blocks as `VoxelWorld.save` packs them. */
+import { type Paper, paperOf } from "../map/paper.ts";
+
 export type MapRequest = MapId;
-export type MapAnswer = Uint8Array<ArrayBuffer>;
+/** First all blocks of the map as `VoxelWorld.save` packs them, and then what it looks like on paper. */
+export type MapAnswer = { saved: Uint8Array<ArrayBuffer> } | { paper: Paper };
 
 self.addEventListener("message", ({ data }: MessageEvent<MapRequest>) => {
-  const saved: MapAnswer = buildStage(mapOf(data)).world.save();
-  self.postMessage(saved, { transfer: [saved.buffer] });
+  const { world } = buildStage(mapOf(data));
+  const saved = world.save();
+  answer({ saved }, [saved.buffer]);
+  const paper = paperOf(world);
+  answer({ paper }, [paper.terrain.buffer, paper.around.buffer]);
 });
+
+function answer(message: MapAnswer, transfer: ArrayBuffer[]): void {
+  self.postMessage(message, { transfer });
+}

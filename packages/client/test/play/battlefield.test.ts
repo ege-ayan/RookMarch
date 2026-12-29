@@ -4,6 +4,8 @@ import { bareStage } from "@rookmarch/shared/maps/stage";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Battlefield } from "#/play/battlefield.ts";
+import { BuildingSite } from "#/play/building-site.ts";
+import type { MapAnswer } from "#/play/map-worker.ts";
 
 /** Builds nothing until it is told to, and then a map without anything on it. */
 class SlowWorker extends EventTarget {
@@ -26,8 +28,18 @@ class SlowWorker extends EventTarget {
 
   finish(): void {
     if (this.asked !== null && !this.isStopped) {
-      this.dispatchEvent(new MessageEvent("message", { data: bareStage(mapOf(this.asked)).world.save() }));
+      this.#answer({ saved: bareStage(mapOf(this.asked)).world.save() });
     }
+  }
+
+  draw(): void {
+    if (!this.isStopped) {
+      this.#answer({ paper: { terrain: new Uint8ClampedArray(4), around: new Uint8ClampedArray(4) } });
+    }
+  }
+
+  #answer(data: MapAnswer): void {
+    this.dispatchEvent(new MessageEvent("message", { data }));
   }
 }
 
@@ -38,7 +50,8 @@ beforeEach(() => {
   SlowWorker.all = [];
   vi.clearAllMocks();
   vi.stubGlobal("Worker", SlowWorker);
-  battlefield = new Battlefield(bareStage(mapOf(MapId.mortain)));
+  battlefield = new Battlefield(bareStage(mapOf(MapId.mortain)), new BuildingSite(MapId.mortain));
+  SlowWorker.all = [];
 });
 
 afterEach(() => {
@@ -82,6 +95,15 @@ describe("going to another map", () => {
     await finishAll();
     await Promise.all(arrivals);
     expect(view.enter).toHaveBeenCalledOnce();
+  });
+
+  it("still brings the paper of the map when the next one is built already", async () => {
+    const arrival = battlefield.enter(MapId.berlin, view);
+    await finishAll();
+    await arrival;
+    battlefield.expect(MapId.trieste, view);
+    SlowWorker.all[0]?.draw();
+    await expect(battlefield.paper).resolves.toHaveProperty("terrain");
   });
 
   it("leads to the map that was asked for last", async () => {

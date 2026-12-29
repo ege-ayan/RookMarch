@@ -212,7 +212,7 @@ export class VoxelWorld {
   }
 
   /** What `topAt` says of every column, row by row, for a fraction of what it takes to ask for them one by one. */
-  tops(): Uint8Array {
+  tops(): Uint8Array<ArrayBuffer> {
     const tops = new Uint8Array(WIDTH * DEPTH);
     for (let number = 0; number < CHUNKS_WIDE * CHUNKS_DEEP; number += 1) {
       // From the top down until every column has its highest block. What lies below is most of the world.

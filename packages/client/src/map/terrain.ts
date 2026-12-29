@@ -3,11 +3,10 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Heights, reliefAt } from "./relief.ts";
 
-const TILES = WORLD_CHUNKS.x * WORLD_CHUNKS.z;
 /** So many tiles are drawn in a frame at most. */
 const TILES_PER_FRAME = 10;
 
-/** The world from above, a pixel for every block. It follows the world, tile by tile. */
+/** The world from above, a pixel for every block. Where the world changes, it follows tile by tile. */
 export class Terrain {
   readonly picture = document.createElement("canvas");
   readonly #world: VoxelWorld;
@@ -15,6 +14,7 @@ export class Terrain {
   readonly #context: CanvasRenderingContext2D | null;
   /** The tiles that do not look like the world yet. */
   readonly #stale = new Set<number>();
+  #isDrawn = false;
 
   constructor(world: VoxelWorld) {
     this.#world = world;
@@ -22,15 +22,19 @@ export class Terrain {
     this.picture.width = WORLD_BLOCKS.x;
     this.picture.height = WORLD_BLOCKS.z;
     this.#context = this.picture.getContext("2d");
-    this.forget();
   }
 
-  /** The world has become another one. */
+  /** The world has become another one, of which there is no picture yet. */
   forget(): void {
-    for (let tile = 0; tile < TILES; tile += 1) {
-      this.#stale.add(tile);
-    }
-    this.#context?.clearRect(0, 0, WORLD_BLOCKS.x, WORLD_BLOCKS.z);
+    this.#isDrawn = false;
+    this.#stale.clear();
+    this.#heights.forgetAll();
+  }
+
+  /** Takes a picture of the world as it was built. What has changed since is drawn over it. */
+  show(pixels: Uint8ClampedArray<ArrayBuffer>): void {
+    this.#context?.putImageData(new ImageData(pixels, WORLD_BLOCKS.x), 0, 0);
+    this.#isDrawn = true;
   }
 
   /** The world has changed in these chunks. */
@@ -43,6 +47,9 @@ export class Terrain {
 
   /** Call once a frame. */
   refresh(): void {
+    if (!this.#isDrawn) {
+      return;
+    }
     for (const tile of Array.from(this.#stale).slice(0, TILES_PER_FRAME)) {
       this.#stale.delete(tile);
       this.#draw(tile % WORLD_CHUNKS.x, Math.floor(tile / WORLD_CHUNKS.x));

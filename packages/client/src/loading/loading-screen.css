@@ -16,27 +16,25 @@
   }
 }
 
-.loading-screen > img {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  image-rendering: pixelated;
-  mask-image: linear-gradient(to top, transparent 12%, black 75%);
-}
-
 .loading-screen h1 {
-  font-size: 5rem;
-  text-shadow: 5px 5px 0 rgb(0 0 0 / 0.5);
+  font-size: 3rem;
 }
 
-.loading-screen p {
-  font-size: 1.5rem;
+.loading-screen h1 small {
+  margin-left: 0.5rem;
+  color: var(--faded);
+  font-size: 1.75rem;
+}
+
+/* As large as the window has room for. */
+.loading-screen .word {
+  margin: 0 0 0.1em -0.02em;
+  font-size: min(29vw, 62vh);
+  line-height: 0.75;
 }
 
 .loading-screen .tip {
+  font-size: 1.5rem;
   min-height: 1.2em;
   color: var(--faded);
 }

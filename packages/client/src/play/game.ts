@@ -6,7 +6,7 @@ import type { Title } from "@rookmarch/shared/honours";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
-import { isAtBase, type Stage } from "@rookmarch/shared/maps/stage";
+import { isAtBase } from "@rookmarch/shared/maps/stage";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
@@ -79,7 +79,7 @@ import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.
 import type { ShownZone } from "../scene/zones/zones-view.ts";
 import type { Settings } from "../settings/settings.ts";
 import { Aftermath } from "./aftermath.ts";
-import { Battlefield } from "./battlefield.ts";
+import type { Battlefield } from "./battlefield.ts";
 import {
   doorSigns,
   droppedSigns,
@@ -254,10 +254,9 @@ export class Game {
   #lastFrameAt = performance.now();
   #nextFrame: number;
 
-  /** `first` is the map above which everything begins. */
-  constructor(surface: GameSurface, first: Stage, settings: Settings, events: GameEvents) {
+  constructor(surface: GameSurface, battlefield: Battlefield, settings: Settings, events: GameEvents) {
     const { canvas } = surface;
-    this.#battlefield = new Battlefield(first);
+    this.#battlefield = battlefield;
     this.#events = events;
     this.#loadouts = chosenLoadouts(settings);
     this.#effectsVolume = settings.effectsVolume;
@@ -278,6 +277,7 @@ export class Game {
     this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.steeringChanged);
     this.#nextFrame = requestAnimationFrame(this.#frame);
     void this.#warmUp();
+    void this.#drawMap();
   }
 
   get #world(): VoxelWorld {
@@ -287,6 +287,11 @@ export class Game {
   async #warmUp(): Promise<void> {
     await this.#view.warmUp();
     this.#isWarm = true;
+  }
+
+  async #drawMap(): Promise<void> {
+    this.#map.forget();
+    this.#map.unfold(await this.#battlefield.paper);
   }
 
   /** Says how far the map is, whenever that has changed enough to be seen. */
@@ -304,7 +309,7 @@ export class Game {
       return { map: awaited, share: 0 };
     }
     const { shownShare } = this.#view;
-    if (this.#isWarm && shownShare === 1) {
+    if (this.#isWarm && this.#map.isDrawn && shownShare === 1) {
       return null;
     }
     const share = BUILT_SHARE + (1 - BUILT_SHARE) * shownShare;
@@ -341,7 +346,7 @@ export class Game {
         this.#tellLoading();
         await arrival;
         if (map !== former) {
-          this.#map.forget();
+          void this.#drawMap();
         }
         this.#battleNight = hour === Hour.night ? new BattleNight(this.#battlefield.stage) : null;
       },
@@ -484,6 +489,7 @@ export class Game {
   dispose(): void {
     cancelAnimationFrame(this.#nextFrame);
     this.leave();
+    this.#battlefield.dispose();
     this.#controls.dispose();
     this.#view.dispose();
     this.#map.dispose();

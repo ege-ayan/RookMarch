@@ -13,12 +13,13 @@ import { AMMO_BOX, BANDAGE, MINE } from "../icons/pixel-icons.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import type { Roster } from "../play/cast.ts";
 import { planeOf, type Scenery, tankOf } from "../play/scenery.ts";
+import { colorOf } from "../scene/chunks/block-textures.ts";
 import { HOLDER_COLORS } from "../scene/zones/holder.ts";
 import type { ShownZone } from "../scene/zones/zones-view.ts";
 import { enemiesOf, friendsOf, type Self, seenEnemies, selfOn, watchersOf } from "./blips.ts";
 import { Lookout } from "./lookout.ts";
 import { type Framing, MapPen } from "./map-pen.ts";
-import { Surroundings } from "./surroundings.ts";
+import { AROUND_PIXELS, type Paper } from "./paper.ts";
 import { Terrain } from "./terrain.ts";
 
 /** How the map is shown, which is also the class of its canvas. */
@@ -61,7 +62,10 @@ const CRATE_SIGNS: Readonly<Record<CrateKind, Outline>> = {
 export class BattleMap {
   readonly #canvas: HTMLCanvasElement;
   readonly #terrain: Terrain;
-  readonly #surroundings: Surroundings;
+  /** The land around the world of blocks, where nothing ever changes. */
+  readonly #around = document.createElement("canvas");
+  readonly #world: VoxelWorld;
+  #isDrawn = false;
   readonly #lookout: Lookout;
   readonly #resizes: ResizeObserver;
   #range: number = RANGE.onFoot;
@@ -72,7 +76,9 @@ export class BattleMap {
   constructor(canvas: HTMLCanvasElement, world: VoxelWorld) {
     this.#canvas = canvas;
     this.#terrain = new Terrain(world);
-    this.#surroundings = new Surroundings(world);
+    this.#world = world;
+    this.#around.width = AROUND_PIXELS.width;
+    this.#around.height = AROUND_PIXELS.height;
     this.#lookout = new Lookout(world);
     this.#resizes = new ResizeObserver(() => {
       this.#fit();
@@ -80,11 +86,23 @@ export class BattleMap {
     this.#resizes.observe(canvas);
   }
 
-  /** The battle moves to another place, or begins anew. */
+  /** Whether there is a picture of the place that the battle is at. */
+  get isDrawn(): boolean {
+    return this.#isDrawn;
+  }
+
+  /** The battle moves to another place. */
   forget(): void {
+    this.#isDrawn = false;
     this.#terrain.forget();
-    this.#surroundings.forget();
     this.#lookout.forget();
+  }
+
+  /** Takes the pictures of that place. */
+  unfold({ terrain, around }: Paper): void {
+    this.#terrain.show(terrain);
+    this.#around.getContext("2d")?.putImageData(new ImageData(around, AROUND_PIXELS.width), 0, 0);
+    this.#isDrawn = true;
   }
 
   /** The world has changed in these chunks. */
@@ -100,7 +118,6 @@ export class BattleMap {
   show(frame: MapFrame): void {
     const { mode, scenery, zones, roster, self, smoke, now } = frame;
     this.#terrain.refresh();
-    this.#surroundings.refresh();
     const enemies = enemiesOf(scenery, roster, self.team);
     const quarries = enemies.map(({ quarry }) => quarry);
     this.#lookout.watch({ now, watchers: watchersOf(scenery, roster, self), quarries, smoke });
@@ -110,7 +127,8 @@ export class BattleMap {
       return;
     }
     const pen = new MapPen(context, this.#framing(mode, frame), this.#ratio);
-    pen.terrain(this.#terrain.picture, this.#surroundings);
+    const [red, green, blue] = colorOf(this.#world.surface);
+    pen.terrain(this.#terrain.picture, this.#around, `rgb(${red} ${green} ${blue})`);
     for (const { name, kind, place, holder } of zones) {
       const color = HOLDER_COLORS[holder];
       pen.zone(kind === null ? name : STRONGHOLDS[kind].icon, place, ZONE_METRES.across, color);
