@@ -54,7 +54,7 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | Mouse, left button | Aim, fire | Aim, fire | Fly there, fire |
 | Right button | Look along the sights | Gun sight | Look closer |
 | 1, 2, 3 | Primary, secondary, blade; what to buy at an open store | Driver's seat, machine gun | |
-| F | Get into a vehicle, or man a gun; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
+| F | Get into a vehicle, or man a gun; take the weapon of somebody who has fallen; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
 | R | Reload | Reload | Reload |
 | V | Strike with the blade | | |
 | G | Whatever utility is in the loadout: hold to ready a grenade and let go to throw, set down a box, put up sandbags, hold to repair | | |
@@ -65,6 +65,7 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | Mouse, or 1 to 7 | Before a life, and on the map at the base: what to go into battle in | | |
 | M | The whole map; at the base also another choice | The whole map | The whole map |
 | Tab | Scoreboard | Scoreboard | Scoreboard |
+| Esc | Free the mouse and see the room; again to go on | The same | The same |
 | F3 | Statistics | Statistics | Statistics |
 
 After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.

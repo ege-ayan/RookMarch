@@ -6,6 +6,7 @@ import { vehicleName } from "@rookmarch/client/hud/vehicle-names";
 import { EVERY_VEHICLE, vehicleOutline } from "@rookmarch/client/icons/vehicle-outlines";
 import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
 import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
+import { DROPPED_SECONDS } from "@rookmarch/shared/combat/dropped-weapons";
 import { MEDALS, TITLES } from "@rookmarch/shared/honours";
 import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
@@ -35,7 +36,7 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["Shift and Space", "Climb up whatever is in front of you", "-", "-"],
   ["Q and E", "Lean around a corner", "-", "-"],
   ["C", "Crouch", "-", "-"],
-  ["F", "Get in, take a gun, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
+  ["F", "Get in, take a gun, swap weapons, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
   ["R", "Reload", "Reload", "Reload the guns"],
   ["V", "Strike with the blade", "-", "-"],
   ["G", "Your utility: throw it, set it down, build or repair", "-", "-"],
@@ -188,7 +189,7 @@ function choice(): Html {
 
 function controls(): Html {
   return html`${table(["Key", "On foot", "In a tank", "In the air"], KEYS)}
-    <p>Esc frees the mouse and shows the room. From there you change your loadout or your side, even in the middle of a match.</p>`;
+    <p>Esc frees the mouse and shows the room. From there you change your loadout or your side, even in the middle of a match. Press it again to go on.</p>`;
 }
 
 function moving(): Html {
@@ -293,7 +294,7 @@ function zones(): Html {
 }
 
 function outskirts(): Html {
-  return html`<p>Every battle map has three or four places far from the fighting that help a whole side for as long as it holds them. Stand inside, on foot, until your flag is up. Then somebody has to stay, or somebody else will come.</p>
+  return html`<p>Every battle map has one or two places far from the fighting that help a whole side for as long as it holds them. Which ones they are differs from map to map. Stand inside, on foot, until your flag is up. Then somebody has to stay, or somebody else will come.</p>
     <dl class="terms">${Object.values(STRONGHOLDS).map(({ name, effect }) => html`<div><dt>${name}</dt><dd>${effect}.</dd></div>`)}</dl>
     <p>When the other side takes one, they have what you had. Helping to take one is worth ${STRONGHOLD_POINTS} points to you.</p>`;
 }
@@ -305,6 +306,7 @@ function supplies(): Html {
       <li>Walk up to one, and your magazines and your grenades are back. It takes twelve seconds before it does that again.</li>
       <li>An <a href="/equipment/ammo-box/">ammo box</a> of your own does the same for everybody around it.</li>
       <li>Tanks, cars and fixed guns only get their health back from a <a href="/equipment/repair-kit/">repair kit</a>. Without one a broken gun stays broken.</li>
+      <li>Whoever falls leaves their weapon behind for ${DROPPED_SECONDS} seconds. Stand over it and press F to swap it for yours, whichever side it is from.</li>
       <li>Your blade needs neither.</li>
     </ul>`;
 }

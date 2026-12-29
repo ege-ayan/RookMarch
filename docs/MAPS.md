@@ -187,7 +187,7 @@ Build pieces once as functions with a place, a turn and a variant. Rules: two or
 4. Bots fight around a front that moves from zone to zone, because 24 people do not fill this ground.
 5. Water is a block that carries people and slows them down. Ice needs nothing of its own.
 6. Falls: harmless up to 3.2 m, deadly from 12 m, and in between never the end of anybody ([PLAN.md](PLAN.md), 2.8).
-7. Each battle map has three or four strongholds on its outskirts, light vehicles that wait for somebody, and boxes of ammunition that everybody may use. They stand beside the ways, never on them, and belong to neither side.
+7. Each battle map has one or two strongholds on its outskirts, and no two maps the same ones. It also has light vehicles that wait for somebody, and boxes of ammunition that everybody may use. They stand beside the ways, never on them, and belong to neither side.
 8. Landmarks keep a core; everything else breaks.
 9. The maps take turns. Co-op reuses their pieces, each with one building that can be locked.
 

@@ -44,9 +44,11 @@ Last updated: 29 December 2026
 - for a night the host picks the hour at which it begins, from the first to the last of ten,
 - the host starts the match, may end it and come back to the lobby, and may send people away.
 
-The lobby is also what everyone sees during a match while their mouse is free, so loadouts, sides and bots can be changed at any time. The rules stay as they are during a match. A quick match has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
+The lobby is also what everyone sees during a match while their mouse is free, so loadouts, sides and bots can be changed at any time. Esc leads there and back again. The rules stay as they are during a match. A night has no bots, so its lobby offers none. A quick match has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
 
 Every weapon and vehicle of a battle is available to everyone from the start. The 29 weapons that only the Night Shift has are bought there with the points of that night. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
+
+**Choosing from a list:** maps and weapons are chosen from a list of our own, with a picture of each and a few words about it (`packages/client/src/picker`). The browser's own lists look foreign and show no pictures. The pictures are drawn from the models of the game by the studio of the website.
 
 **On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen.
 
@@ -72,7 +74,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 **After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Space skips to it. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
 
-**Strongholds** lie on the outskirts of every battle map, four of them on most and three on Trieste and El Guettar (`shared/src/strongholds.ts`). They are taken like zones, in every game, and give no points to a team. What they give is an advantage to everybody on the side that holds them, for as long as it does:
+**Strongholds** lie on the outskirts of every battle map, two of them, and only one on El Guettar (`shared/src/strongholds.ts`). No two maps have the same ones, which is part of what tells them apart (2.2). They are taken like zones, in every game, and give no points to a team. What they give is an advantage to everybody on the side that holds them, for as long as it does:
 
 | Stronghold | What it gives |
 |---|---|
@@ -85,14 +87,14 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 ### 2.2 Matchups and maps
 
-| Map | Sides | Character |
-|---|---|---|
-| Stalingrad, winter 1942 | Axis v Comintern | Ruined streets between a hill and the frozen Volga, which carries tanks. Factory halls, a square with a fountain, a goods yard |
-| El Guettar, Tunisia 1943 | Allies v Axis | A walled desert town between bare hills, an oasis, a fort, a Roman theatre |
-| Berlin, April 1945 | Comintern v Axis | The parliament, the gate, the park with its column, courtyards and a flak tower |
-| Mortain, Normandy 1944 | Allies v Axis | A town of granite on a slope, an abbey, hedgerows, and a wooded hill that sees all of it |
-| Prokhorovka, July 1943 | Axis v Comintern | Ripe fields for tanks between a railway bank and a river, with a collective farm and villages |
-| Trieste, 1946 | Allies v Comintern | Alternate history: a harbour town with a canal, a castle, ships and a wide white square |
+| Map | Sides | Strongholds | Character |
+|---|---|---|---|
+| Stalingrad, winter 1942 | Axis v Comintern | Hospital, armoury | Ruined streets between a hill and the frozen Volga, which carries tanks. Factory halls, a square with a fountain, a goods yard |
+| El Guettar, Tunisia 1943 | Allies v Axis | Arms dealer | A walled desert town between bare hills, an oasis, a fort, a Roman theatre |
+| Berlin, April 1945 | Comintern v Axis | Radio mast, armoury | The parliament, the gate, the park with its column, courtyards and a flak tower |
+| Mortain, Normandy 1944 | Allies v Axis | Radio mast, hospital | A town of granite on a slope, an abbey, hedgerows, and a wooded hill that sees all of it |
+| Prokhorovka, July 1943 | Axis v Comintern | Hospital, arms dealer | Ripe fields for tanks between a railway bank and a river, with a collective farm and villages |
+| Trieste, 1946 | Allies v Comintern | Radio mast, arms dealer | Alternate history: a harbour town with a canal, a castle, ships and a wide white square |
 
 These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
 
@@ -138,6 +140,7 @@ There are no classes. Everybody has five slots, each with a name of up to 18 let
 - **Choosing:** in the lobby and before each life. The browser remembers the slots. A change applies at once near the start, and otherwise with the next life. The first five are filled already: rifleman, assault, machine gunner, tank hunter, marksman.
 - **What somebody fights as** follows from the primary weapon (`tradeOf`): lists of players show it, and so do the bots. These have loadouts of their own (`PRESETS`) and never carry a scoped rifle unless a host wants it so.
 - **Ammunition is limited** to a few magazines, by weapon: six clips for a Garand, two drums for a PPSh-41, three rockets for a bazooka. Boxes stand on every map and serve everybody without end, every 12 seconds. They show on the map and, when one is near, as a sign on the screen. An ammo box that somebody sets down stands for 90 seconds and serves its team 10 times. No box gives back boxes or signal smoke, or there would be no end to them.
+- **Weapons of the fallen:** what somebody had in their hands when they fell lies there for 30 seconds, with the rounds that were left. F takes it, whichever side it is from, and leaves the player's own primary or secondary in its place. The loadout has its say again with the next life. Bots leave them where they are, and in a night weapons are bought (`shared/src/combat/dropped-weapons.ts`).
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
 - **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches.
 - **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Nobody strikes with the butt any more. Bots strike whoever is within reach.
@@ -262,7 +265,7 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **Armour:** a rocket does 430 from the front, 620 from the side and 880 from the rear, before the plates of the tank take their share. What comes in at less than about 16° to a plate glances off and does 15 % of that. Ordinary bullets do nothing. Flak tanks are open at the top: what comes from above does 2.6 times the damage, and the bullets of aircraft and rifles get in there too.
 - **Inside:** whatever gets through goes on as a shell and a cone of splinters, and what these reach is broken for a while: tracks (stands still, 6 s), engine (crawls, 12 s), gun (cannot fire, 5 s), turret ring (hardly turns, 10 s), crew (loads slowly, 10 s). A hit on the ammunition does 1.6 times the damage. The crew mends all of it by itself, though none of the health, and a repair kit mends both at once. Signs above the health say what is broken (`vehicles/tank-insides.ts`, `tank-faults.ts`).
 - **The picture of a hit:** whoever hits a tank sees it at the edge of the screen with its insides, the way of the shell, the splinters, what is broken, and what the tank has left. The server sends where and how, and the client works out the splinters with the same rule.
-- **X-ray:** a button in the armoury and on the website shows the plates, the crew and the insides of every tank.
+- **X-ray:** a button in the armoury and on the website lets the skin of a tank, a car, an aircraft or a firearm turn to glass from one end to the other. Behind it lies what the real one had: engine and gearbox, breech and racks of shells, the crew at their work, spars, fuel tanks and cables, bolt, spring and the rounds in the magazine. Labels name the parts, and pointing at one tells what it does. Tanks and cars also show how thick each plate is. The picture of a hit uses the same insides, and all of the crew that can be seen there can be hit (`packages/client/src/scene/insides`). Blades and the wonder weapons of the night have none.
 - **Tracers:** every second round of a flak tank is neon green. The guns of aircraft fire tracers too.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds.
@@ -453,13 +456,19 @@ Reference devices: an M1 MacBook Air and a laptop with Iris Xe graphics.
 | Measure | Target |
 |---|---|
 | Frame rate | 60 fps at 720p, or at 540p on the slower of the two |
-| Draw calls | Under 300 |
-| Triangles | Under 1 million |
+| Draw calls on the ground | Under 300 |
+| Triangles on the ground | Under 1 million |
 | Explosion to updated mesh | Under 50 ms |
 | First download | Under 15 MB |
 | Server tick | Under 4 ms with 24 players (of 16.6 ms available) |
 
-Measured on 28 December 2026 on the owner's Mac with 24 soldiers, by night, when lamps, flares and the moon are drawn too: 60 fps in Berlin and in Mortain, about 2 ms of script a frame (2.8 ms in the slowest twentieth), 230-240 draw calls, 530,000-610,000 triangles. A tick of the server with 24 bots takes 1.3-1.6 ms on the same machine. Three rules keep it there: the map and the shadows of the land are drawn again only where blocks have changed, only the parts of buffers in use are sent to the graphics card, and models that nobody shows cost no draw call.
+Measured on 29 December 2026 on the owner's Mac by day with 24 soldiers, at 60 fps: 265-285 draw calls and 550,000-680,000 triangles on the ground in Stalingrad, Berlin and Mortain. The worst single frame has 373 calls and 694,000 triangles; before the land was drawn as below it had 707 and 2.4 million. Low over the woods of Mortain a pilot sees 1.1-1.4 million, and less than a million nearly everywhere else. A frame takes about 2 ms of script (2.8 ms in the slowest twentieth, by night). A tick of the server with 24 bots takes 1.3-1.6 ms on the same machine. These rules keep it there:
+
+- The mesh of the map is built again only where blocks have changed.
+- The map of the land's shadows repeats over the world like a wallpaper. What stays in sight stays where it is in it, so only the strip that comes into sight and the parts where blocks have changed are drawn (`scene/sun/land-shadow.ts`).
+- The faces of a tile are sorted by where they look. Those that look away from the eyes are left out, and only those that look away from the sun cast shadows (`scene/chunks/runs.ts`).
+- What the haze hides is not drawn at all.
+- Only the parts of buffers in use are sent to the graphics card, and models that nobody shows cost no draw call.
 
 ### 4.9 Hosting
 
@@ -509,7 +518,7 @@ Additions for the game:
 
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
-- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 1 to 1.5 seconds, so no player ever downloads a map. A server at Cloudflare took 5 to 16 seconds for it, with what bots must know of the ground. So the release script works all maps out beforehand and puts them online as files of 1 to 2 MB (`cloudflare/arenas.ts`), which a room opens in about 20 ms. Without these files, as in development, it builds them itself. `packages/server/test/maps` holds every map to the rules of [MAPS.md](MAPS.md).
+- **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 1 to 1.5 seconds, so no player ever downloads a map. A server at Cloudflare took 5 to 16 seconds for it, with what bots must know of the ground. So the release script works all maps out beforehand and puts them online as files of 1 to 2 MB (`cloudflare/arenas.ts`), which a room opens in about 20 ms. Their path has a mark of what is in them, so that a room never opens the maps of another release while one spreads. Without these files, as in development, it builds them itself. `packages/server/test/maps` holds every map to the rules of [MAPS.md](MAPS.md).
 - **Audio:** until M11 the browser synthesises the sounds. Loud moments are levelled as a whole, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. Then CC0 recordings. The source and licence of every file are kept in `content/audio/LICENSES.md`.
 - **Music:** all of it is our own. The scores are written as code in `packages/tools/src/music`, where a synthesiser plays them into MP3 files. No real anthem, march or song is quoted: several from that time are banned in Germany, and the rest would need a licence. Every faction has an anthem. It is heard in the lobby, at the start of a match, every few minutes during it, and without a break near its end. The winner's anthem is heard with the result. A night has one piece for the waves, one for the bosses and one for the rest between the waves, and the menu has a theme. A file is loaded only when it is needed, and not at all while the music is turned off. Effects and music each have a volume of their own.
 

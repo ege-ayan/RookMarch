@@ -156,9 +156,13 @@ function plan(map: GameMap): Html {
 
 /** What is worth holding far away from the fighting. */
 function outskirts({ strongholds }: GameMap): Html {
+  const text =
+    strongholds.length === 1
+      ? "One place away from the fighting helps a whole side while it holds it."
+      : `${capitalized(counted(strongholds.length))} places away from the fighting help a whole side for as long as it holds them.`;
   return html`<section class="ledger">
       <h2>On the outskirts</h2>
-      <p>${capitalized(counted(strongholds.length))} places away from the fighting help a whole side for as long as it holds them. Stand inside until your flag is up.</p>
+      <p>${text} Stand inside until your flag is up.</p>
       <dl class="terms">${strongholds.map(({ kind }) => {
         const { name, effect } = STRONGHOLDS[kind];
         return html`<div><dt>${name}</dt><dd>${effect}.</dd></div>`;
