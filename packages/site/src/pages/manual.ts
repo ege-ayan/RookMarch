@@ -1,6 +1,7 @@
 import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
 import { MEDAL_LOOKS, TIER_CLASSES } from "@rookmarch/client/honours/medal-looks";
 import { TITLE_LOOKS } from "@rookmarch/client/honours/title-looks";
+import { STRONGHOLDS } from "@rookmarch/client/hud/stronghold-looks";
 import { vehicleName } from "@rookmarch/client/hud/vehicle-names";
 import { EVERY_VEHICLE, vehicleOutline } from "@rookmarch/client/icons/vehicle-outlines";
 import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
@@ -8,9 +9,10 @@ import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
 import { MEDALS, TITLES } from "@rookmarch/shared/honours";
 import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
-import { Difficulty } from "@rookmarch/shared/room-plan";
+import { Difficulty, MATCH_MINUTES, USUAL_LENGTH, WINNING_POINTS } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { POINTS_TO_WIN, WRECK_POINTS } from "@rookmarch/shared/standings";
+import { WRECK_POINTS } from "@rookmarch/shared/standings";
+import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import { MENDING_TICKS, TankFault } from "@rookmarch/shared/vehicles/tank-faults";
 import { CAPTURE_POINTS, ZONE_POINT_TICKS } from "@rookmarch/shared/zones";
 
@@ -30,13 +32,14 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["Right button", "Look down the sights", "Look through the gun sight", "-"],
   ["Shift", "Sprint", "-", "-"],
   ["Space", "Jump, climb over a wall", "-", "Drop a bomb"],
+  ["Shift and Space", "Climb up whatever is in front of you", "-", "-"],
+  ["Q and E", "Lean around a corner", "-", "-"],
   ["C", "Crouch", "-", "-"],
-  ["E", "Get in, take a gun, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
+  ["F", "Get in, take a gun, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
   ["R", "Reload", "Reload", "Reload the guns"],
-  ["V", "Strike with the butt or the blade", "-", "-"],
-  ["G", "Hold a grenade, let go to throw", "-", "-"],
-  ["F", "Put up sandbags, as Support", "-", "-"],
-  ["1 and 2", "Change weapon", "Change seat", "-"],
+  ["V", "Strike with the blade", "-", "-"],
+  ["G", "Your utility: throw it, set it down, build or repair", "-", "-"],
+  ["1, 2 and 3", "Main weapon, second weapon, blade", "Change seat with 1 and 2", "-"],
   ["M", "The whole map. At your base, another choice", "The whole map", "The whole map"],
   ["Tab", "Scoreboard", "Scoreboard", "Scoreboard"],
 ];
@@ -52,7 +55,7 @@ const FAULTS: readonly (readonly [part: string, meaning: string, fault: TankFaul
 
 const DIFFICULTY_TEXTS: Readonly<Record<Difficulty, string>> = {
   [Difficulty.recruit]: "Sees late, aims late, misses. For a first evening, or for trying out a tank in peace.",
-  [Difficulty.regular]: "Shoots back and hits now and then. This is who you meet in quick play.",
+  [Difficulty.regular]: "Shoots back and hits now and then. This is who you meet in a quick match.",
   [Difficulty.veteran]: "Quick, steady, and throws a grenade after whoever hides.",
   [Difficulty.ace]: "Is waiting for you already. You were asked whether you were sure.",
 };
@@ -73,12 +76,12 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
   ["Can I play alone?", "Yes. Bots are always there, and one person can take the Night Shift."],
   [
     "Can I play with friends in a private room?",
-    "Yes. Create a room and send them the link. Strangers only come in if the host allows it.",
+    "Yes. Open a custom lobby and send them the link. Strangers only come in if the host allows it.",
   ],
   ["How many people fit into a match?", "24 in a battle, twelve on each side. The Night Shift is for one to four."],
   [
     "Can I play at night?",
-    "Yes. Every battle map can be played by day or by night. The host of a room picks the time, and quick play has both in turns.",
+    "Yes. Every battle map can be played by day or by night. The host of a room picks the time, and quick matches have both in turns.",
   ],
   ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
   [
@@ -90,13 +93,21 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
     `Yes, in the Night Shift: ${DAWN_WAVE} waves, ${CATALOGUE.dead.length} kinds of dead, a boss every ten waves, and guns, traps, doors and rations to buy.`,
   ],
   [
+    "Are there classes?",
+    "No. You fill five loadouts with whatever you like from the stores of each side, and pick one of them before every life.",
+  ],
+  [
+    "Where do I get ammunition?",
+    "From the boxes on the map, which are marked wherever you look, or from somebody who carries one. Everybody comes with a few magazines and no more.",
+  ],
+  [
     "Is it historically correct?",
     "The things are, more or less. What happens with them is not, and one of the maps lies in a war that never took place.",
   ],
   ["Why has my tank gone?", "You left it alone. Somebody took it, or it went home after a minute."],
   [
     "Where do I find a tank or an aircraft?",
-    "In the list that opens before you go into battle. Click one, and you start in it. None stand about on the maps.",
+    "In the list that opens before you go into battle. Click one, and you start in it. Only the light vehicles stand about on the maps.",
   ],
 ];
 
@@ -106,11 +117,13 @@ const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])
   ["controls", "Controls", controls],
   ["moving", "Moving", moving],
   ["shooting", "Shooting", shooting],
+  ["ammunition", "Ammunition and repairs", supplies],
   ["armour", "Tank against tank", armour],
   ["map", "The map", battleMap],
   ["signs", "Who killed whom", signs],
   ["points", "Winning", points],
   ["zones", "Zone capture", zones],
+  ["strongholds", "On the outskirts", outskirts],
   ["night", "By night", byNight],
   ["medals", "Medals and titles", honours],
   ["walls", "Breaking things", walls],
@@ -152,37 +165,39 @@ export function manualPage(): Page {
 function start(): Html {
   return html`<p>Open the game, type a name, and choose how you want to get in.</p>
     <dl class="terms">
-      <div><dt>Quick play</dt><dd>Puts you into a battle that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
-      <div><dt>Zone capture</dt><dd>The same battle for <a href="#zones">three flags</a>. Kills help, but they win nothing.</dd></div>
-      <div><dt>Night Shift</dt><dd>The same for the night: up to four people against <a href="/night-shift/">the dead</a>.</dd></div>
-      <div><dt>Create a room</dt><dd>A lobby of your own, where you pick the map, the sides and every bot.</dd></div>
+      <div><dt>Quick match</dt><dd>Puts you into a battle that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
+      <div><dt>Custom lobby</dt><dd>A room of your own, where you pick the game, the map, the sides, the length and every bot. This is also the way to <a href="#zones">zone capture</a>.</dd></div>
+      <div><dt>Night Shift</dt><dd>The same room, ready for a night: up to four people against <a href="/night-shift/">the dead</a>.</dd></div>
+      <div><dt>Armoury</dt><dd>Everything there is, to turn around and look into, and the place where you fill your <a href="/loadouts/">loadouts</a>.</dd></div>
       <div><dt>Room code</dt><dd>Five letters and digits from a friend. An invite link does the same without typing.</dd></div>
     </dl>
     <p>There is no account and nothing to download. After a match nothing is kept, so nobody is ahead of you.</p>`;
 }
 
 function choice(): Html {
-  return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet with any <a href="/classes/">class</a>, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Click what you want, then go into battle.</p>
-    ${photo("choice", "The choice before a battle: a map of a harbour town and its bay, the six classes, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
+  return html`<p>Before every life you see the map, and beside it all that your side has ready: your own feet with any of your five <a href="/loadouts/">loadouts</a>, three kinds of <a href="/vehicles/tanks/">tank</a> and up to three of <a href="/vehicles/aircraft/">aircraft</a>. Click what you want, then go into battle.</p>
+    ${photo("choice", "The choice before a battle: a map of a harbour town and its bay, five loadouts, and cards with pictures of tanks and aircraft and their strengths.", "Bright bars show what each of them is good at.")}
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
-      <li>A new match waits twelve seconds for you. Then you go in with whatever is chosen.</li>
+      <li>Nobody is sent in before they ask for it. Study the map for as long as you like, and press the button when you are ready.</li>
       <li>After a death you see who it was, with what and from how far, and then the camera shows them to you. Space skips that.</li>
-      <li>Want to study the map in peace? Switch off "Respawn automatically when ready", and you come back when you click Respawn.</li>
+      <li>Then you wait for five seconds at least, and come back when you press Respawn. Never before.</li>
       <li>Changed your mind? Press M while you are still at your base.</li>
     </ul>`;
 }
 
 function controls(): Html {
   return html`${table(["Key", "On foot", "In a tank", "In the air"], KEYS)}
-    <p>Esc frees the mouse and shows the room. From there you change your class or your side, even in the middle of a match.</p>`;
+    <p>Esc frees the mouse and shows the room. From there you change your loadout or your side, even in the middle of a match.</p>`;
 }
 
 function moving(): Html {
   return html`<ul class="advice">
       <li>A jump clears a metre. In front of something higher, up to a metre and a half, the same key climbs over it.</li>
+      <li>Hold Shift and press Space to climb what is higher, up to a good two and a half metres. In the middle of a jump you still get hold of an edge.</li>
+      <li>Q and E lean to the left and to the right. Your enemy sees half a head, and you see all of them.</li>
       <li>Walk into a ladder to go up, and away from it to come down. Jump to let go.</li>
-      <li>You can fall three metres for free. Six cost you half your health, and nine all of it.</li>
+      <li>You can fall three metres for free. The next few cost the most, but a fall from less than twelve always leaves you alive, if only just. From twelve on, nobody gets up.</li>
       <li>Tanks can be stood on, and they take you along. Your enemy's tank too, until somebody notices.</li>
       <li>Left alone for five seconds, you heal by yourself.</li>
     </ul>`;
@@ -195,8 +210,9 @@ function shooting(): Html {
       <li>Bullets take time to arrive. Aim ahead of whoever runs, and further ahead of whatever flies.</li>
       <li>Machine guns hit hard. They are at their best when you crouch and aim.</li>
       <li>Sniper rifles, machine guns and everything larger shoot through people. Two enemies in one line are one bullet's work.</li>
-      <li>A bar shows how long a reload still takes. It cannot be hurried, but sprinting or a blow with the butt breaks it off.</li>
-      <li>Somebody right in front of you and nothing in the magazine? V. A heavy rifle hits harder than a pistol, and takes longer to come back.</li>
+      <li>A bar shows how long a reload still takes. It cannot be hurried, but sprinting or a blow breaks it off.</li>
+      <li>Sandbags steady the hands of everybody near them, whoever has put them there. A line on the screen tells you when.</li>
+      <li>Somebody right in front of you and nothing in the magazine? V, whatever you are holding.</li>
       <li>A spade needs one blow. A knife leaves next to nothing, and from behind nothing at all.</li>
       <li>Rockets, shells and bombs do not have to hit you. The large ones kill from ten metres away, so get something solid in between.</li>
       <li>How many hits each weapon takes at which distance is on <a href="/weapons/">its page</a>.</li>
@@ -205,7 +221,7 @@ function shooting(): Html {
 
 function armour(): Html {
   return html`<p>Whoever hits a tank sees where: a picture of it opens at the edge of the screen, with the way of the shell, the splinters inside, and what they broke.</p>
-    ${photo("duel", "A Pershing has destroyed a Panzer IV on a village street. A picture beside it shows the shell and its splinters inside the hull, and tags in the middle say steel duel, cook-off and first blood.", "From the front, right into the ammunition.")}
+    ${photo("duel", "A Pershing has destroyed a Wirbelwind at the end of a street. A picture beside it shows the shell and its splinters inside the turret, and a medal in the middle says steel duel.", "One shell, and the gun, the turret ring and the crew are gone at once.")}
     ${table(
       ["What is hit", "What it means", "Mended after"],
       FAULTS.map(([part, meaning, fault]) => [
@@ -215,16 +231,19 @@ function armour(): Html {
       ]),
     )}
     <ul class="advice">
-      <li>The crew mends everything by itself, but not the plates. A red sign above your health says what is broken, and for how long.</li>
+      <li>The crew mends everything by itself, but not the plates: only a <a href="/equipment/repair-kit/">repair kit</a> gives a tank its health back. A red sign above your health says what is broken, and for how long.</li>
       <li>Come at a plate from too flat an angle and the shell glances off. So stand at an angle yourself, and shoot at what faces you.</li>
+      <li>Flak tanks are open at the top. A grenade, a bomb or a bullet from above does far more to them than from ahead.</li>
+      <li>Every tank here has <a href="/vehicles/tanks/">a page</a> with a button that looks through its armour.</li>
       <li>Front plates are thick, and the engine lies behind. Both are reasons to go around.</li>
     </ul>
-    ${photo("damaged", "Smoke rises from a Panzer IV on a village street. Signs above its health say: gun jammed, turret stuck, loader hurt.", "The other end of it. Four seconds can be long.")}`;
+    ${photo("damaged", "Smoke rises from a Pershing between the houses of a town. Signs above its health say: gun jammed, turret stuck, loader hurt.", "The other end of it. Four seconds can be long.")}`;
 }
 
 function battleMap(): Html {
-  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
+  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it, and real players among them are green, so you know who can hear you. Wherever you look, their names show you the way to them. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
     ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and three other tanks around it.")}
+    <p>Boxes of ammunition, light vehicles and the strongholds on the outskirts are on the map too. In the list behind Tab every real player has a tag.</p>
     <p>So looking at an enemy helps everybody on your side, even if you miss.</p>`;
 }
 
@@ -232,7 +251,6 @@ function battleMap(): Html {
 const SIGNS: readonly (readonly [KillMeans, string])[] = [
   [KillMeans.headshot, "Shot in the head"],
   [KillMeans.blade, "Stabbed, or hit with a spade"],
-  [KillMeans.struck, "Struck down with the butt of a weapon"],
   [KillMeans.blast, "Blown up"],
   [KillMeans.crush, "Under the tracks of a tank"],
   [KillMeans.downed, "Shot down in an aircraft"],
@@ -243,14 +261,14 @@ const SIGNS: readonly (readonly [KillMeans, string])[] = [
 
 function signs(): Html {
   return html`<p>The top right of the screen tells who killed whom. Between the two names stands what did it: every weapon, tank and aircraft has a sign of its own, and so has every way to die.</p>
-    ${photo("killer", "The camera shows a Wirbelwind in front of a farmhouse, and under it: killed by Weber, Wirbelwind, 4 × 20 mm Flak 38, 24 m.", "Now you know where to go next.")}
+    ${photo("killer", "The camera shows a Messerschmitt above a town in the woods, and under it: killed by Krause, Messerschmitt, 250 kg bomb, 97 m.", "Now you know where to go next.")}
     <ul class="signs">${SIGNS.map(([means, text]) => html`<li>${icon(MEANS_OUTLINES[means])}${text}</li>`)}</ul>
     <p>And these are the tanks and aircraft:</p>
     <ul class="signs">${EVERY_VEHICLE.map((model) => html`<li>${icon(vehicleOutline(model))}${vehicleName(model)}</li>`)}</ul>`;
 }
 
 function points(): Html {
-  return html`<p>The first side with ${POINTS_TO_WIN} points wins. After fifteen minutes it is whoever leads.</p>
+  return html`<p>The first side with ${USUAL_LENGTH.pointsToWin} points wins. After ${USUAL_LENGTH.matchMinutes} minutes it is whoever leads. In a room of your own you decide about both: from ${MATCH_MINUTES[0]} to ${MATCH_MINUTES.at(-1) ?? ""} minutes, and from ${WINNING_POINTS[0]} to ${WINNING_POINTS.at(-1) ?? ""} points.</p>
     ${table(
       ["For", "Points"],
       [
@@ -264,7 +282,7 @@ function points(): Html {
 
 function zones(): Html {
   return html`<p>Three zones lie between the two sides: A, B and C. Each has a pole in the middle and a line on the ground around it. Stand inside, on foot, and your flag goes up. If theirs hangs there, it has to come down first.</p>
-    ${photo("flag", "The green flag with a white star over a village street, and the zones A, B and C at the top of the screen.", "A is ours. B and C are up for grabs.")}
+    ${photo("flag", "The green flag with a white star in front of a church, and the zones A, B and C at the top of the screen.", "B is ours. A and C are up for grabs.")}
     <ul class="advice">
       <li>Every zone that you hold gives your side a point every ${ZONE_POINT_TICKS / TICKS_PER_SECOND} seconds. Kills give your side nothing.</li>
       <li>With friends beside you the flag moves faster. With an enemy there it does not move at all.</li>
@@ -274,8 +292,25 @@ function zones(): Html {
     </ul>`;
 }
 
+function outskirts(): Html {
+  return html`<p>Every battle map has three or four places far from the fighting that help a whole side for as long as it holds them. Stand inside, on foot, until your flag is up. Then somebody has to stay, or somebody else will come.</p>
+    <dl class="terms">${Object.values(STRONGHOLDS).map(({ name, effect }) => html`<div><dt>${name}</dt><dd>${effect}.</dd></div>`)}</dl>
+    <p>When the other side takes one, they have what you had. Helping to take one is worth ${STRONGHOLD_POINTS} points to you.</p>`;
+}
+
+function supplies(): Html {
+  return html`<p>Everybody comes with a few magazines, and nobody with more. The numbers at the bottom of the screen are what is loaded and what is left.</p>
+    <ul class="advice">
+      <li>Boxes of ammunition stand about on every map and never run out. They are on the map, and marked in front of you with the way to them.</li>
+      <li>Walk up to one, and your magazines and your grenades are back. It takes twelve seconds before it does that again.</li>
+      <li>An <a href="/equipment/ammo-box/">ammo box</a> of your own does the same for everybody around it.</li>
+      <li>Tanks, cars and fixed guns only get their health back from a <a href="/equipment/repair-kit/">repair kit</a>. Without one a broken gun stays broken.</li>
+      <li>Your blade needs neither.</li>
+    </ul>`;
+}
+
 function honours(): Html {
-  return html`<p>What you have just done stands in the middle of the screen, with a sound of its own. There are ${MEDALS.length} medals. Most come by themselves, and some will take you an evening.</p>
+  return html`<p>What you have just done stands in the middle of the screen, with a sound of its own: one medal at a time, and the best of them if you earned several. There are ${MEDALS.length} medals. Most come by themselves, and some will take you an evening.</p>
     <ul class="signs medals">${MEDALS.map((medal) => {
       const { name, blurb, icon: outline, tier } = MEDAL_LOOKS[medal];
       return html`<li class="${TIER_CLASSES[tier]}">${icon(outline)}<span>${name}<small>${blurb}</small></span></li>`;
@@ -305,7 +340,7 @@ function walls(): Html {
 }
 
 function byNight(): Html {
-  return html`<p>Every battle can be fought by moonlight, with the same maps, weapons and rules. Quick play has days and nights in turns. In your own room you decide: day, night, or one after the other.</p>
+  return html`<p>Every battle can be fought by moonlight, with the same maps, weapons and rules. Quick matches have days and nights in turns. In your own room you decide: day, night, or one after the other.</p>
     ${photo("berlin-night", "A Soviet tank drives towards a gate with columns with its lamps on, under a sky that glows red.", "Nobody drives without lamps. Everybody sees them coming.")}
     <ul class="advice">
       <li>Bots see little more than half as far at night. So do you, away from the lamps.</li>
@@ -316,19 +351,19 @@ function byNight(): Html {
 }
 
 function rooms(): Html {
-  return html`<p>Whoever creates a room is its host. The host picks the game, the map and the time of day, adds bots, turns friendly fire on or off, and starts the match when everybody is there. Send your friends the link: it takes them straight in.</p>
-    ${photo("lobby", "The lobby of a room: twelve places on each side, bots with their class and difficulty, and the player's soldier in the middle.", "Every place in a room can be somebody, a bot, or empty.")}
+  return html`<p>Whoever opens a custom lobby is its host. The host picks the game, the map and the time of day, how long a match lasts and how many points win it, adds bots, turns friendly fire on or off, and starts the match when everybody is there. Send your friends the link: it takes them straight in.</p>
+    ${photo("lobby", "The lobby of a room: twelve places on each side, and a soldier with five loadouts to choose from in the middle.", "Every place in a room can be somebody, a bot, or empty.")}
     <ul class="advice">
-      <li>Everybody chooses their own class, and changes sides while there is a place.</li>
-      <li>Each bot has a class and a difficulty of its own. Two against twelve? Go ahead.</li>
-      <li>Tick "Strangers may join", and quick play sends people to you once the match runs.</li>
+      <li>Everybody chooses one of their loadouts, and changes sides while there is a place.</li>
+      <li>Each bot has a loadout and a difficulty of its own. Two against twelve? Go ahead.</li>
+      <li>Tick "Strangers may join", and quick matches send people to you once the match runs.</li>
       <li>For the <a href="/night-shift/">Night Shift</a> the host also picks the hour at which the night begins, from the first wave to the ninety-first.</li>
       <li>When the host leaves, the next one takes over.</li>
     </ul>`;
 }
 
 function bots(): Html {
-  return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and ride along in them, man the guns that stand about, fly, bomb and fight each other in the air. If you are in their team, they leave the fighter and the heavy tank to you. In quick play they fill both sides up to ${TEAM_SIZE}.</p>
+  return html`<p>Bots play by your rules: they see what you could see, and their weapons do what yours do. They drive tanks and ride along in them, man the guns that stand about, fly, bomb and fight each other in the air. If you are in their team, they leave the fighter and the heavy tank to you. In a quick match they fill both sides up to ${TEAM_SIZE}.</p>
     ${photo("winter-sky", "A Messerschmitt above the snowy roofs of a city on a frozen river.", "Everybody else down there is a bot.")}
     <dl class="terms">${Object.values(Difficulty).map(
       (difficulty) => html`<div><dt>${DIFFICULTY_NAMES[difficulty]}</dt><dd>${DIFFICULTY_TEXTS[difficulty]}</dd></div>`,

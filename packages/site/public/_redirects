@@ -1,5 +1,13 @@
 /r/* https://play.rookmarch.party/r/:splat 302
-/classes/bolt-action-rifleman/ /classes/sniper/ 301
+/classes/ /loadouts/ 301
+/classes/rifleman/ /loadouts/rifleman/ 301
+/classes/shock-trooper/ /loadouts/assault/ 301
+/classes/shotgunner/ /loadouts/shotgunner/ 301
+/classes/support/ /loadouts/machine-gunner/ 301
+/classes/anti-tank/ /loadouts/tank-hunter/ 301
+/classes/sniper/ /loadouts/marksman/ 301
+/classes/bolt-action-rifleman/ /loadouts/marksman/ 301
+/manual/choose-a-class/ /manual/choose-a-loadout/ 301
 /weapons/springfield/ /weapons/scoped-springfield/ 301
 /weapons/kar98k/ /weapons/scoped-kar98k/ 301
 /weapons/mosin-nagant/ /weapons/scoped-mosin-nagant/ 301
@@ -7,3 +15,4 @@
 /maps/red-foundry/ /maps/stalingrad/ 301
 /maps/kasr-el-wadi/ /maps/el-guettar/ 301
 /maps/eisbruck/ /maps/trieste/ 301
+/maps/crossroads/ /maps/mortain/ 301

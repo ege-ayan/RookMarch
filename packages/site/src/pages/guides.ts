@@ -42,7 +42,7 @@ const GUIDES: readonly Guide[] = [
     chapters: [
       [
         "Know what hurts it",
-        html`<p>Rifles, machine guns and pistols do nothing to armour, so do not even start. The one exception is the <a href="${pathOf(SectionId.weapons, "ptrs-41")}">PTRS-41</a>. Take the <a href="/classes/anti-tank/">anti-tank class</a>, climb into a tank yourself, or man one of the <a href="/vehicles/guns/">heavy guns</a> that each side has set up.</p>
+        html`<p>Rifles, machine guns and pistols do nothing to armour, so do not even start. The one exception is the <a href="${pathOf(SectionId.weapons, "ptrs-41")}">PTRS-41</a>. Take the <a href="/loadouts/tank-hunter/">tank hunter</a> out of your slots, climb into a tank yourself, or man one of the <a href="/vehicles/guns/">heavy guns</a> that each side has set up.</p>
         ${armour()}`,
       ],
       [
@@ -57,9 +57,14 @@ const GUIDES: readonly Guide[] = [
         </ul>`,
       ],
       [
+        "Look through it first",
+        html`<p>Every tank has <a href="/vehicles/tanks/tiger/">a page</a> with a button that makes its armour transparent. You see where the ammunition lies, where the crew sits, and how many hits each side stands. Flak tanks have no roof at all: fire at those from a window.</p>
+        <p>Its health never comes back by itself. If one drives off smoking, go after it before somebody with a repair kit does.</p>`,
+      ],
+      [
         "Take it instead",
-        html`<p>Many tanks are lost because their driver got out to look at something. One that stands empty belongs to whoever climbs in first. If you hear nobody inside, press E.</p>
-        <p>The other way round: when you have to leave yours, hold E to set a charge. Five seconds later nobody else can have it.</p>`,
+        html`<p>Many tanks are lost because their driver got out to look at something. One that stands empty belongs to whoever climbs in first. If you hear nobody inside, press F.</p>
+        <p>The other way round: when you have to leave yours, hold F to set a charge. Five seconds later nobody else can have it.</p>`,
       ],
       [
         "Ask from above",
@@ -98,7 +103,7 @@ const GUIDES: readonly Guide[] = [
       ],
       [
         "Against aircraft",
-        html`<p>Flak tanks have thin walls and quick turrets. The <a href="${pathOf(SectionId.tanks, "wirbelwind")}">Wirbelwind</a> fills the sky for a few seconds, the <a href="${pathOf(SectionId.tanks, "skink")}">Skink</a> does so for longer, and the <a href="${pathOf(SectionId.tanks, "zsu-37")}">ZSU-37</a> needs only a few hits. All of them clear a street, and none of them should meet another tank.</p>`,
+        html`<p>Flak tanks have thin walls, no roof and quick turrets. The <a href="${pathOf(SectionId.tanks, "wirbelwind")}">Wirbelwind</a> fills the sky for a few seconds, the <a href="${pathOf(SectionId.tanks, "skink")}">Skink</a> does so for longer, and the <a href="${pathOf(SectionId.tanks, "zsu-37")}">ZSU-37</a> needs only a few hits. All of them clear a street, and none of them should meet another tank.</p>`,
       ],
     ],
     farewell: "The best tank is the one that saw the other first.",
@@ -131,7 +136,7 @@ const GUIDES: readonly Guide[] = [
       [
         "Coming home",
         html`<p>There is no landing. Fly low over your own base, and the tanks fill up and the holes are mended. Watch the fuel: without it you can only glide.</p>
-        <p>If there is no way home, press E to jump out. The parachute opens with Space, or by itself near the ground. The aircraft goes on alone, and whoever it hits will not like it.</p>`,
+        <p>If there is no way home, press F to jump out. The parachute opens with Space, or by itself near the ground. The aircraft goes on alone, and whoever it hits will not like it.</p>`,
       ],
       [
         "Staying alive",
@@ -152,7 +157,7 @@ const GUIDES: readonly Guide[] = [
     chapters: [
       [
         "The first three waves",
-        html`<p>The first dead are slow. Use the time: aim for the head, because that pays extra, and save ammunition. A spade costs no ammunition at all.</p>
+        html`<p>Everybody begins with a pistol, a combat knife and grenades, whatever their loadouts say. The first dead are slow. Use the time: aim for the head, because that pays extra, and save ammunition. The knife needs none at all.</p>
         <p>Half of what each is worth goes to whoever hurt it and half to everybody alive. So shoot what is dangerous, not what is worth most.</p>`,
       ],
       [
@@ -179,7 +184,7 @@ const GUIDES: readonly Guide[] = [
       ],
       [
         "When somebody goes down",
-        html`<p>Clear the ground around them first, then hold E. Two people on the ground are worse than one. An alarm clock, a bell or an organ keeps the crowd busy for just long enough. Whoever is not helped in time comes back with the next wave, but without what they had bought.</p>`,
+        html`<p>Clear the ground around them first, then hold F. Two people on the ground are worse than one. An alarm clock, a bell or an organ keeps the crowd busy for just long enough. Whoever is not helped in time can come back when the wave is over, once they press Respawn, but without what they had bought.</p>`,
       ],
       [
         "When all of you go down",
@@ -239,7 +244,7 @@ const GUIDES: readonly Guide[] = [
       ],
       [
         "Try one tonight",
-        html`<p>You do not have to play for hours to meet the Miller. Open a room, choose the Night Shift, and let the night begin with its last hour. You get points and tuning for it. You will need them.</p>`,
+        html`<p>You do not have to play for hours to meet the Miller. Press "Night Shift" in the menu, and let the night begin with its last hour. You get points and tuning for it. You will need them.</p>`,
       ],
     ],
     farewell: "He is waiting at the mill.",
@@ -255,8 +260,8 @@ const GUIDES: readonly Guide[] = [
     chapters: [
       [
         "Open a room",
-        html`<p>Type your name, press "Create a room", and you are its host. Copy the invite link and send it to your friends. It takes them straight into the lobby. If somebody would rather type, the room also has a code of five characters.</p>
-        ${photo("lobby", "The lobby of a room: twelve places on each side, bots with their class and difficulty, and the player's soldier in the middle.")}`,
+        html`<p>Type your name, press "Custom lobby", and you are its host. Copy the invite link and send it to your friends. It takes them straight into the lobby. If somebody would rather type, the room also has a code of five characters.</p>
+        ${photo("lobby", "The lobby of a room: twelve places on each side, and a soldier with five loadouts to choose from in the middle.")}`,
       ],
       [
         "Decide what you play",
@@ -264,14 +269,15 @@ const GUIDES: readonly Guide[] = [
           <li>A battle for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
           <li>The same as <a href="/manual/#zones">zone capture</a>, where three flags count instead of kills.</li>
           <li>The <a href="/night-shift/">Night Shift</a> for up to ${counted(NIGHT_PLAYERS)}, against the dead.</li>
+          <li>A quick round of five minutes, or an evening of forty-five. You choose the length, and the points that win.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>
           <li>Friendly fire on, if you want to find out who your friends are.</li>
         </ul>`,
       ],
       [
         "Fill it with bots",
-        html`<p>Each empty place can be a bot with a class and a <a href="/manual/#bots">difficulty</a> of its own. Two of you against twelve recruits is a good first evening. Two against twelve aces is a short one.</p>
-        <p>If you tick "Strangers may join", quick play sends other people to you as well.</p>`,
+        html`<p>Each empty place can be a bot with a loadout and a <a href="/manual/#bots">difficulty</a> of its own. Two of you against twelve recruits is a good first evening. Two against twelve aces is a short one.</p>
+        <p>If you tick "Strangers may join", quick matches send other people to you as well.</p>`,
       ],
       [
         "What everybody needs",
@@ -281,34 +287,39 @@ const GUIDES: readonly Guide[] = [
     farewell: "Send the link now. They have time.",
   },
   {
-    slug: "choose-a-class",
-    name: "Which class to choose",
-    title: "Which class to choose: a guide for beginners",
+    slug: "choose-a-loadout",
+    name: "What to take with you",
+    title: "Which WW2 loadout to choose: a guide for beginners",
     description:
-      "Six classes and what they are good for: which one to start with, which one your team is missing, and which one to leave for later.",
-    text: "There is no best class. There is one that fits the street in front of you.",
+      "Five slots and a full armoury: what to start with, which utility your team is missing, and what each side has that the others do not.",
+    text: "There is no best loadout. There is one that fits the street in front of you, and you have five slots.",
     picture: ["stalingrad-hall", "Two Soviet soldiers run through the ruined hall of a tractor factory."],
     chapters: [
       [
         "Your first match",
-        html`<p>Take the <a href="/classes/rifleman/">rifleman</a>. The rifle is good at every distance, two hits in the chest are enough, and two grenades solve what the rifle does not. You learn the map without having to learn a weapon at the same time.</p>`,
+        html`<p>Take the <a href="/loadouts/rifleman/">rifleman</a>, who is in your first slot already. The rifle is good at every distance, two hits in the chest are enough, and the grenades solve what the rifle does not. You learn the map without having to learn a weapon at the same time.</p>`,
       ],
       [
         "What the map asks for",
         html`<ul class="advice">
           <li>Narrow streets, stairs and factory halls: a submachine gun or a shotgun, as in <a href="/maps/stalingrad/">Stalingrad</a> or <a href="/maps/berlin/">Berlin</a>.</li>
-          <li>Fields, hills and roofs with a view, as at <a href="/maps/prokhorovka/">Prokhorovka</a>: a <a href="/classes/sniper/">sniper</a> if there is a place left, or else a rifleman who takes their time. Only two people per side may be one.</li>
-          <li>A road that everybody has to cross: <a href="/classes/support/">support</a>, on one knee behind sandbags.</li>
+          <li>Fields, hills and roofs with a view, as at <a href="/maps/prokhorovka/">Prokhorovka</a>: a <a href="/loadouts/marksman/">marksman</a>, or else a rifleman who takes their time.</li>
+          <li>A road that everybody has to cross: a <a href="/loadouts/machine-gunner/">machine gunner</a>, on one knee behind sandbags.</li>
         </ul>`,
       ],
       [
+        "One thing for the G key",
+        html`<p>You carry exactly one <a href="/equipment/">utility</a>, so let the others decide it for you. Does everybody run dry? An ammo box. Does your side love its tanks? A repair kit, or they will not have them for long. Is there a street that nobody gets across? Smoke.</p>
+        <p>Each side has one that the others envy: the Allies call bombers with <a href="/equipment/signal-smoke/">signal smoke</a>, the Axis lays <a href="/equipment/bouncing-mines/">bouncing mines</a>, and the Comintern throws <a href="/equipment/molotovs/">molotovs</a>.</p>`,
+      ],
+      [
         "What your team is missing",
-        html`<p>If you have seen an enemy tank twice, nobody on your side is dealing with it. Change to <a href="/classes/anti-tank/">anti-tank</a>. You can do so from the menu behind Esc at any time. It counts from your next life, or at once if you are still at your start.</p>
+        html`<p>If you have seen an enemy tank twice, nobody on your side is dealing with it. Change to the <a href="/loadouts/tank-hunter/">tank hunter</a>. You can do so from the menu behind Esc at any time. It counts from your next life, or at once if you are still at your start.</p>
         <p>Read <a href="/manual/destroy-a-tank/">how to destroy a tank</a> first. It takes two minutes.</p>`,
       ],
       [
-        "Same class, other uniform",
-        html`<p>A class carries other weapons on each side. The Allied rifleman fires fastest, the Axis support has the quickest machine gun, and the Comintern's shock trooper has 71 rounds before the first reload. All <a href="/weapons/">numbers</a> can be compared.</p>`,
+        "Make it your own",
+        html`<p>Open the armoury in the menu and fill the slots for all three sides, as you never know which one the next map gives you. Give each a name that you recognize while somebody shoots at you. All <a href="/weapons/">numbers</a> can be compared here.</p>`,
       ],
     ],
     farewell: "If it does not work out, the next life is a few seconds away.",

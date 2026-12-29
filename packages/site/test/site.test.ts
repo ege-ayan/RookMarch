@@ -11,8 +11,8 @@ import { documents, PAGES } from "../src/site.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const DOCUMENTS = Array.from(documents());
-/** Named by the class, not by the class and a side, as all three sides share a page. */
-const WITH_OWN_PAGE = SECTION_IDS.filter((id) => id !== SectionId.classes);
+/** Named by the trade, not by the trade and a side, as all three sides share a page. */
+const WITH_OWN_PAGE = SECTION_IDS.filter((id) => id !== SectionId.loadouts);
 
 /** What every attribute of this name says in all of the documents, with the document that says it. */
 function attributes(name: string): (readonly [file: string, value: string])[] {
@@ -71,7 +71,7 @@ describe("the site", () => {
         ...["weapons/arc-lamp/index.html", "maps/hollenfels/index.html", "manual/beat-the-bosses/index.html"],
       ]),
     );
-    const bright = ["index.html", "weapons/index.html", "weapons/m1-garand/index.html", "maps/crossroads/index.html"];
+    const bright = ["index.html", "weapons/index.html", "weapons/m1-garand/index.html", "maps/mortain/index.html"];
     expect(bright.filter((file) => dark.includes(file))).toEqual([]);
   });
 

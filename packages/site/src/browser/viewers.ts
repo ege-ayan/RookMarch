@@ -43,13 +43,40 @@ async function open(viewer: HTMLElement): Promise<void> {
   const showcase = new stagecraft.Showcase(canvas, first.exhibit);
   stage.querySelector("img")?.remove();
   viewer.querySelector(".hint")?.removeAttribute("hidden");
+  const xray = xraying(viewer, showcase);
+  xray.offerFor(first);
   listen(viewer, (name) => {
     showTraits(name);
     const entry = entries.get(name);
     if (entry !== undefined) {
       show(showcase, canvas, entry);
+      xray.offerFor(entry);
     }
   });
+}
+
+/** Lets the button of a tank look through its armour. Only a page that is about a tank has one. */
+function xraying(viewer: HTMLElement, showcase: Showcase): { offerFor: (entry: Entry) => void } {
+  const button = viewer.querySelector<HTMLButtonElement>("button.xray");
+  const legend = viewer.querySelector<HTMLElement>(".xray-legend");
+  if (button === null || legend === null) {
+    return { offerFor: () => undefined };
+  }
+  const isOn = (): boolean => button.ariaPressed === String(true);
+  button.addEventListener("click", () => {
+    button.ariaPressed = String(!isOn());
+    legend.hidden = !isOn();
+    showcase.xray(isOn());
+  });
+  const own = viewer.dataset["entry"] ?? "";
+  return {
+    offerFor: ({ id }) => {
+      // The numbers are those of the tank that the page came with.
+      const isOwn = own.endsWith(`/${id}`);
+      button.hidden = !isOwn;
+      legend.hidden = !(isOwn && isOn());
+    },
+  };
 }
 
 function listen(viewer: HTMLElement, choose: (name: string) => void): void {

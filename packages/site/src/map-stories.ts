@@ -295,18 +295,4 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       ["saltgrave-ship", "The dead wade through shallow water in front of a stranded freighter and a brick cannery."],
     ],
   },
-  [MapId.crossroads]: {
-    setting: "Somewhere in France, any year",
-    text: "A few houses, a church and two roads. Small enough for four friends to find each other. The dead know the way too, if you ask for them.",
-    lanes: [
-      ["The gardens", "Hedges and low walls behind the northern houses."],
-      ["The main street", "From one end to the other in twenty seconds, if nobody minds."],
-      ["The meadow", "Grass, a bunker, and nothing to hide behind."],
-    ],
-    moment: "The lamps go out, and somebody says that they heard something.",
-    pictures: [
-      ["crossroads-street", "An Allied soldier with a shotgun runs up the main street towards a flak tank."],
-      ["night", "The dead come up the same street at night."],
-    ],
-  },
 };

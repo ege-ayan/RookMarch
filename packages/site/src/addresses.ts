@@ -1,7 +1,7 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
 import { slugOf } from "@rookmarch/client/armoury/slug";
-import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
-import type { Kit } from "@rookmarch/shared/combat/kits";
+import { TRADE_NAMES } from "@rookmarch/client/hud/weapon-names";
+import type { Trade } from "@rookmarch/shared/combat/loadouts";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 
@@ -21,8 +21,9 @@ export const ICONS = {
 
 /** Under which part of the site each section of the armoury is found. */
 const SECTION_PATHS: Readonly<Record<SectionId, string>> = {
-  [SectionId.classes]: "/classes/",
   [SectionId.weapons]: "/weapons/",
+  [SectionId.equipment]: "/equipment/",
+  [SectionId.loadouts]: "/loadouts/",
   [SectionId.tanks]: "/vehicles/tanks/",
   [SectionId.aircraft]: "/vehicles/aircraft/",
   [SectionId.guns]: "/vehicles/guns/",
@@ -57,7 +58,7 @@ export function planOf(id: MapId): string {
   return `/src/pictures/plans/${mapSlug(id)}.webp`;
 }
 
-/** A class has one page for all three uniforms. */
-export function classPath(kit: Kit): string {
-  return `/classes/${slugOf(KIT_NAMES[kit])}/`;
+/** A loadout has one page for all three uniforms. */
+export function loadoutPath(trade: Trade): string {
+  return `/loadouts/${slugOf(TRADE_NAMES[trade])}/`;
 }

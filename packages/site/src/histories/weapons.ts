@@ -243,4 +243,137 @@ export const WEAPON_HISTORIES: Readonly<Record<string, History>> = {
       ["Mostly used for", "Tins, rope and crates"],
     ],
   },
+  volkssturmgewehr: {
+    article: "Volkssturmgewehr",
+    text: "In the last months of the war Germany armed old men and boys, and there was hardly anything left to arm them with. Several factories designed rifles that needed few tools and less steel. The best known came from the Gustloff works and used the magazine of the StG 44. It was hardly finished anywhere before the war was.",
+    facts: [
+      ["Made in", "Germany"],
+      ["In service from", "1945"],
+      ["Cartridge", "7.92 x 33 mm Kurz"],
+      ["Magazine", "30 rounds, from the StG 44"],
+    ],
+  },
+  "avs-36": {
+    article: "AVS-36",
+    text: "Sergei Simonov's rifle could fire in bursts, years before anybody else gave such a thing to ordinary soldiers. With a full-size cartridge those bursts went everywhere, and its many fine parts did not like dirt. The Red Army replaced it with the simpler SVT and handed out the rest when every rifle counted.",
+    facts: [
+      ["Made in", "Soviet Union"],
+      ["In service from", "1936"],
+      ["Cartridge", "7.62 x 54 mmR"],
+      ["Magazine", "15 rounds"],
+    ],
+  },
+  "fedorov-avtomat": {
+    article: "Fedorov Avtomat",
+    text: "Vladimir Fyodorov built it in the middle of the First World War, for a light Japanese cartridge of which Russia had plenty. About 3,200 were made, most of them after the revolution. The army put them away again, and took them out of storage for the Winter War against Finland. Some call it the ancestor of all assault rifles.",
+    facts: [
+      ["Made in", "Russia, then the Soviet Union"],
+      ["Designed in", "1915"],
+      ["Cartridge", "6.5 x 50 mm Arisaka"],
+      ["Magazine", "25 rounds"],
+    ],
+  },
+  owen: {
+    fullName: "Owen gun",
+    article: "Owen gun",
+    text: "Evelyn Owen was a young Australian who built submachine guns as a hobby. The army was not interested, until a neighbour who ran a steel works took a look at one. Its magazine stands on top, which looks wrong and works well, as mud and water fall out below. In the jungle of New Guinea nobody wanted to swap it for anything else.",
+    facts: [
+      ["Made in", "Australia"],
+      ["In service from", "1942"],
+      ["Cartridge", "9 x 19 mm Parabellum"],
+      ["Magazine", "33 rounds, on top"],
+    ],
+  },
+  "beretta-m38": {
+    fullName: "Beretta Model 38",
+    article: "Beretta Model 38",
+    text: "Tullio Marengoni designed it for Beretta, with a wooden stock and parts as well made as those of a hunting rifle. It has two triggers: one for single shots and one for bursts. Italian paratroopers and police had it first. After 1943 German troops ordered it for themselves, and partisans took it from both.",
+    facts: [
+      ["Made in", "Italy"],
+      ["In service from", "1938"],
+      ["Cartridge", "9 x 19 mm Parabellum"],
+      ["Triggers", "2"],
+    ],
+  },
+  "pps-43": {
+    fullName: "PPS-43",
+    article: "PPS submachine gun",
+    text: "Alexei Sudayev developed it in Leningrad while the city was under siege, from pressed steel and with very few machines. It went from the workshop to the front line in the same city. It needed about half as much steel as a PPSh-41, and its stock folds over the top, which tank crews and scouts were glad of.",
+    facts: [
+      ["Made in", "Soviet Union"],
+      ["In service from", "1943"],
+      ["Cartridge", "7.62 x 25 mm Tokarev"],
+      ["Magazine", "35 rounds"],
+    ],
+  },
+  "mg-34": {
+    article: "MG 34",
+    text: "It was the first machine gun that was meant for everything: on two legs for a squad, on a tripod for a company, on a ring against aircraft and in the hull of a tank. All of it was milled from solid steel, which took far too long. The MG 42 was built to replace it and never quite did, as the older gun fitted better into tanks.",
+    facts: [
+      ["Made in", "Germany"],
+      ["In service from", "1936"],
+      ["Cartridge", "7.92 x 57 mm Mauser"],
+      ["Rate of fire", "Up to 900 rounds a minute"],
+    ],
+  },
+  "maxim-tokarev": {
+    article: "Maxim–Tokarev",
+    text: "The Red Army wanted a machine gun that one person can carry. Fedor Tokarev took the heavy Maxim, left out the water and the wheels, and gave it a stock. It still weighed about thirteen kilograms. The Degtyaryov gun replaced it within a few years, and many were sent to Spain and to China.",
+    facts: [
+      ["Made in", "Soviet Union"],
+      ["In service from", "1925"],
+      ["Cartridge", "7.62 x 54 mmR"],
+      ["Fed by", "Belt"],
+    ],
+  },
+  piat: {
+    article: "PIAT",
+    text: "Its name stands for Projector, Infantry, Anti Tank. A strong spring throws a rod into the tail of the bomb and sets off a small charge there. That leaves no smoke and no flash, so it could be fired from inside a room. Whoever has cocked the spring lying down remembers it for a long time.",
+    facts: [
+      ["Made in", "United Kingdom"],
+      ["In service from", "1943"],
+      ["Bomb", "1.1 kg, shaped charge"],
+      ["Range against tanks", "About 105 m"],
+    ],
+  },
+  "walther-p38": {
+    article: "Walther P38",
+    text: "It was meant to replace the Luger, which was beautiful and far too expensive. A round could stay in the chamber with the hammer down, and the first pull of the trigger cocked it. Most pistols work like that today. The West German army took it up again after the war, under another name.",
+    facts: [
+      ["Made in", "Germany"],
+      ["In service from", "1940"],
+      ["Cartridge", "9 x 19 mm Parabellum"],
+      ["Magazine", "8 rounds"],
+    ],
+  },
+  "nagant-m1895": {
+    article: "Nagant M1895",
+    text: "Léon Nagant from Belgium designed it for the Russian Empire. When it is cocked, the cylinder moves forward and closes the gap to the barrel. So no gas gets out, and it is one of the few revolvers that a silencer works on. It was made for half a century, in two very different countries of the same place.",
+    facts: [
+      ["Made in", "Belgium, Russia and the Soviet Union"],
+      ["In service from", "1895"],
+      ["Cartridge", "7.62 x 38 mmR"],
+      ["Cylinder", "7 rounds"],
+    ],
+  },
+  welrod: {
+    article: "Welrod",
+    text: "British engineers at a secret workshop in Welwyn built it for agents and resistance groups. It has no name and no maker's mark on it, and without its grip, which is also the magazine, it looks like a piece of pipe. The bolt is worked by hand, so that nothing but the shot itself makes a sound, and hardly that.",
+    facts: [
+      ["Made in", "United Kingdom"],
+      ["In service from", "1942"],
+      ["Cartridge", ".32 ACP or 9 mm"],
+      ["Built in the war", "About 2,800"],
+    ],
+  },
+  obrez: {
+    article: "Mosin–Nagant",
+    text: "Obrez means cut down. In the years of revolution and civil war, people sawed off the barrel and most of the stock of an army rifle, so that it fitted under a coat. What is left fires a full rifle cartridge with a huge flash and hits little. No army ever ordered one, but partisans were not picky.",
+    facts: [
+      ["Made in", "Sheds and barns"],
+      ["Common from", "1917"],
+      ["Cartridge", "7.62 x 54 mmR"],
+      ["Magazine", "5 rounds"],
+    ],
+  },
 };

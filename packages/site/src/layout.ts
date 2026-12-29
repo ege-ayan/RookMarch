@@ -1,9 +1,9 @@
 import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
-import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
-import { KITS } from "@rookmarch/shared/combat/kits";
+import { TRADE_NAMES } from "@rookmarch/client/hud/weapon-names";
+import { TRADES } from "@rookmarch/shared/combat/loadouts";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 
-import { classPath, GAME, ICONS, mapPath, pathOf } from "./addresses.ts";
+import { GAME, ICONS, loadoutPath, mapPath, pathOf } from "./addresses.ts";
 import { discoveryHead, hiddenHead, iconLinks } from "./discovery/head.ts";
 import { type Html, html } from "./html.ts";
 import { BATTLE_ARMS, NIGHT_ARMS } from "./night-arms.ts";
@@ -12,7 +12,8 @@ import { GUIDE_LINKS } from "./pages/guides.ts";
 
 const PARTS: readonly (readonly [name: string, path: string])[] = [
   ["Weapons", "/weapons/"],
-  ["Classes", "/classes/"],
+  ["Equipment", "/equipment/"],
+  ["Loadouts", "/loadouts/"],
   ["Vehicles", "/vehicles/"],
   ["Maps", "/maps/"],
   ["Night Shift", "/night-shift/"],
@@ -78,7 +79,7 @@ function foot(): Html {
         <h2>${name}</h2>
         <ul>${links.map(([text, to]) => html`<li><a href="${to}">${text}</a></li>`)}</ul>
       </section>`;
-  const { tanks, aircraft, guns, dead } = CATALOGUE;
+  const { equipment, tanks, aircraft, guns, dead } = CATALOGUE;
   return html`<footer class="foot">
       ${list(
         "Weapons",
@@ -89,7 +90,11 @@ function foot(): Html {
         NIGHT_ARMS.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
       )}
       ${list(
-        "Tanks",
+        "Equipment",
+        equipment.map(({ id, name }) => [name, pathOf("equipment", id)] as const),
+      )}
+      ${list(
+        "Tanks and cars",
         tanks.map(({ id, name }) => [name, pathOf("tanks", id)] as const),
       )}
       ${list(
@@ -109,8 +114,8 @@ function foot(): Html {
         dead.map(({ id, name }) => [name, pathOf("dead", id)] as const),
       )}
       ${list(
-        "Classes",
-        KITS.map((kit) => [KIT_NAMES[kit], classPath(kit)] as const),
+        "Loadouts",
+        TRADES.map((trade) => [TRADE_NAMES[trade], loadoutPath(trade)] as const),
       )}
       ${list(
         "Guides",

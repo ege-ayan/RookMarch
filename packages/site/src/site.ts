@@ -1,8 +1,9 @@
 import { documentOf, hiddenDocumentOf } from "./layout.ts";
 import type { Page } from "./page.ts";
-import { classPages } from "./pages/classes.ts";
+import { equipmentPages } from "./pages/equipment.ts";
 import { guidePages } from "./pages/guides.ts";
 import { homePage } from "./pages/home.ts";
+import { loadoutPages } from "./pages/loadouts.ts";
 import { manualPage } from "./pages/manual.ts";
 import { mapPages } from "./pages/maps.ts";
 import { missingPage } from "./pages/missing.ts";
@@ -15,7 +16,8 @@ export const PAGES: ReadonlyMap<string, Page> = new Map(
   [
     homePage(),
     ...weaponPages(),
-    ...classPages(),
+    ...equipmentPages(),
+    ...loadoutPages(),
     ...vehiclePages(),
     ...mapPages(),
     ...nightPages(),

@@ -1,12 +1,11 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { STORE_NAMES } from "@rookmarch/client/hud/store-names";
-import { KIT_NAMES } from "@rookmarch/client/hud/weapon-names";
+import { TRADE_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
-import { buttOf } from "@rookmarch/shared/combat/butts";
 import { armourDamageOf, damageAt, type Firearm } from "@rookmarch/shared/combat/firearm";
 import { BodyPart, DAMAGE_SHARE } from "@rookmarch/shared/combat/hit-boxes";
-import { gearOf, KITS, type Kit } from "@rookmarch/shared/combat/kits";
+import { PRESETS, STORES, TRADES } from "@rookmarch/shared/combat/loadouts";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { effectOf } from "@rookmarch/shared/night/afflictions";
 import {
@@ -20,9 +19,9 @@ import {
 } from "@rookmarch/shared/night/stores";
 import { commonHealth, hourOf } from "@rookmarch/shared/night/waves";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { TEAMS, type Team } from "@rookmarch/shared/team";
+import { TEAMS } from "@rookmarch/shared/team";
 
-import { classPath, pathOf, pictureOf, scene } from "../addresses.ts";
+import { loadoutPath, pathOf, pictureOf, scene } from "../addresses.ts";
 import { described, thingTitle, titled } from "../discovery/search-texts.ts";
 import { collectionOf, thingOf } from "../discovery/structured-data.ts";
 import type { History } from "../histories/history.ts";
@@ -49,7 +48,8 @@ import {
   viewer,
 } from "../pieces.ts";
 import { sideName } from "../signs.ts";
-import { hitsToStop } from "./vehicle-tables.ts";
+import { presetEntry } from "./loadouts.ts";
+import { ARMOURED, hitsToStop } from "./vehicle-tables.ts";
 
 const DISTANCES = [10, 40, 80, 150] as const;
 /** In which waves the page of a weapon says how many hits it takes. */
@@ -57,7 +57,11 @@ const WAVES = [1, 10, 25, 50, 75, 100] as const;
 
 /** What is found under each heading, by the roles of the armoury. */
 const GROUPS: readonly (readonly [name: string, text: string, roles: readonly string[]])[] = [
-  ["Rifles", "One pull, one shot. What most people carry, and for a reason.", ["Rifle"]],
+  [
+    "Rifles",
+    "One pull, one shot, or a short burst. What most people carry, and for a reason.",
+    ["Rifle", "Assault rifle", "Automatic rifle"],
+  ],
   [
     "Submachine guns",
     "For doorways, stairs and cellars. Past thirty metres they are mostly noise.",
@@ -67,25 +71,31 @@ const GROUPS: readonly (readonly [name: string, text: string, roles: readonly st
   [
     "Machine guns",
     "They hold a street, best with whoever holds them on one knee. Three or four hits are plenty.",
-    ["Automatic rifle", "Machine gun"],
+    ["Machine gun"],
   ],
   [
     "Sniper rifles",
-    "Two people per team may carry one. Everybody they aim at is marked for their friends, and one bullet can do for three.",
+    "Everybody they aim at is marked for their friends, and one bullet can do for three.",
     ["Sniper rifle"],
   ],
   [
     "Against tanks",
     "Heavy, slow to load, and the reason tank crews look behind them.",
-    ["Rocket launcher", "Anti-tank rifle"],
+    ["Rocket launcher", "Bomb launcher", "Anti-tank rifle"],
   ],
-  ["Pistols", "Quicker to draw than anything is to reload.", ["Pistol"]],
+  [
+    "Second weapons",
+    "Quicker to draw than anything is to reload. Some of them should not fit into a holster.",
+    ["Pistol", "Revolver", "Silenced pistol", "Machine pistol", "Grenade launcher", "Sawn-off rifle"],
+  ],
   [
     "Blades",
     "They never run dry. A spade kills with one blow, a knife with one in the back. You only have to get there.",
     ["Blade"],
   ],
 ];
+
+const PART_WORDS = { primary: "the main weapon", secondary: "the second weapon", blade: "the blade" } as const;
 
 const PARENTS = [{ name: "Weapons", path: "/weapons/" }] as const;
 const COLUMNS = [
@@ -95,8 +105,8 @@ const COLUMNS = [
   "Rounds a minute",
   "Magazine",
   "Reload, s",
+  "Carried",
   "Metres a second",
-  "Butt",
 ] as const;
 
 const { weapons } = CATALOGUE;
@@ -124,7 +134,7 @@ function overview(): Page {
       "mortain-square",
       "Axis infantry on the cobbles in front of a church.",
     )}
-    <div class="tools">${teamFilter()}<p>Click one to turn it around and see how many hits it takes. V strikes with the butt of whatever you hold.</p></div>
+    <div class="tools">${teamFilter()}<p>Click one to turn it around and see how many hits it takes. V strikes with your blade, whatever you hold.</p></div>
     ${GROUPS.map(
       ([name, text, roles]) => html`<section class="shelf">
         <header><h2>${name}</h2><p>${text}</p></header>
@@ -132,7 +142,7 @@ function overview(): Page {
       </section>`,
     )}
     <section class="shelf after-dark" id="night">
-      <header><h2>Only at night</h2><p>No class carries these. They are sold on the <a href="/night-shift/">Night Shift</a>, for points and never for money.</p></header>
+      <header><h2>Only at night</h2><p>Nobody carries these into a battle. They are sold on the <a href="/night-shift/">Night Shift</a>, for points and never for money.</p></header>
       <ul class="people wide">${NIGHT_ARMS.map(
         (entry) =>
           html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}${entry.name}<small>${entry.role}</small></a></li>`,
@@ -148,14 +158,15 @@ function overview(): Page {
 
 function row(entry: Entry): (Html | string | number)[] {
   const arm = ARSENAL[weaponOf(entry)];
-  const loading = arm.isBlade ? ["-", "-", "-"] : [arm.magazine, seconds(arm.reloadTicks), arm.muzzleSpeed];
+  const loading = arm.isBlade
+    ? ["-", "-", "-", "-"]
+    : [arm.magazine, seconds(arm.reloadTicks), roundsCarried(arm) ?? "-", arm.muzzleSpeed];
   return [
     link(SectionId.weapons, entry),
     isOnlyAtNight(entry) ? "Night" : sideName(entry.team),
     damageOf(arm),
     arm.magazine === 1 ? "-" : roundsAMinute(arm),
     ...loading,
-    buttOf(weaponOf(entry))?.damage ?? "-",
   ];
 }
 
@@ -291,7 +302,7 @@ function hitsOnTanks(weapon: HandWeapon): Html | null {
         <h2>Hits to stop a tank</h2>
         ${table(
           ["Tank", "Front", "Side", "Rear"],
-          CATALOGUE.tanks.map((entry) => {
+          ARMOURED.map((entry) => {
             const { front, side, rear } = hitsToStop(entry, weapon);
             return [link(SectionId.tanks, entry), front, side, rear];
           }),
@@ -299,23 +310,30 @@ function hitsOnTanks(weapon: HandWeapon): Html | null {
       </section>`;
 }
 
-/** Who goes into battle with it. */
+/** Who can take it into battle, and who has it from the start. */
 function carriers(weapon: HandWeapon): Html {
-  const outfits = TEAMS.flatMap((team) => KITS.map((kit) => ({ team, kit }))).filter((outfit) => {
-    const { first, second } = gearOf(outfit);
-    return first === weapon || second === weapon;
+  const parts = (["primary", "secondary", "blade"] as const).filter((part) => {
+    return TEAMS.some((team) => STORES[team][part].includes(weapon));
   });
+  const owners = TEAMS.filter((team) => parts.some((part) => STORES[team][part].includes(weapon)));
+  const presets = TEAMS.flatMap((team) => TRADES.map((trade) => ({ team, trade }))).filter(({ team, trade }) => {
+    return parts.some((part) => PRESETS[trade][team][part] === weapon);
+  });
+  const rounds = roundsCarried(ARSENAL[weapon]);
+  const whose =
+    owners.length === TEAMS.length ? "Everybody" : owners.map((team) => `The ${teamName(team)}`).join(" and ");
   return html`<section>
       <h2>Who carries it</h2>
-      <ul class="people">${outfits.map(({ team, kit }) => carrier(team, kit))}</ul>
+      <p>${whose} can put it into any <a href="/loadouts/">loadout</a>, as ${parts.map((part) => PART_WORDS[part]).join(" or ")}.${rounds === null ? null : ` It comes with ${rounds} rounds, and boxes of ammunition have more.`}</p>
+      ${
+        presets.length === 0
+          ? null
+          : html`<ul class="people">${presets.map(
+              ({ team, trade }) =>
+                html`<li><a href="${loadoutPath(trade)}">${portrait(SectionId.loadouts, presetEntry(team, trade))}${TRADE_NAMES[trade]}<small class="${classOf(team)}">${teamName(team)}</small></a></li>`,
+            )}</ul>`
+      }
     </section>`;
-}
-
-function carrier(team: Team, kit: Kit): Html {
-  const entry = CATALOGUE.classes.find(
-    ({ exhibit }) => exhibit.type === ExhibitType.soldier && exhibit.outfit.team === team && exhibit.outfit.kit === kit,
-  );
-  return html`<li><a href="${classPath(kit)}">${entry === undefined ? null : portrait(SectionId.classes, entry)}${KIT_NAMES[kit]}<small class="${classOf(team)}">${teamName(team)}</small></a></li>`;
 }
 
 function atNight(weapon: HandWeapon): Html | null {
@@ -365,6 +383,11 @@ function weaponOf({ id, exhibit }: Entry): HandWeapon {
 
 function damageOf({ blast, force, pellets }: Firearm): number {
   return Math.round(blast?.damage ?? (force?.damage ?? 0) * pellets);
+}
+
+/** Everything in the magazine and in the pockets of somebody who comes fresh from the stores. Null for what never runs out. */
+function roundsCarried({ magazine, spares }: Firearm): number | null {
+  return spares === null ? null : magazine * (spares + 1);
 }
 
 function roundsAMinute({ ticksPerShot }: Firearm): number {

@@ -128,11 +128,12 @@ function howItGoes(): Html {
   return html`<section class="steps">
       <h2>How a night goes</h2>
       <ol>
+        <li><h3>You have next to nothing</h3><p>A pistol, a combat knife and two grenades. That is the same for everybody, and it will not do for long.</p></li>
         <li><h3>They come</h3><p>From the dark, from the side that you are not watching. Every wave has something that the last one did not have.</p></li>
         <li><h3>You are paid</h3><p>Half of what each is worth goes to whoever hurt it, and half to everybody who is still alive. So nobody has to steal a kill. A shot in the head pays extra.</p></li>
         <li><h3>You go shopping</h3><p>Between two waves there is time for the gun rack, the rations and the armourer, and more of it after a boss. The stores stay open during a wave, if you are brave.</p></li>
         <li><h3>You switch things on</h3><p>Start the generator, and the wires, saws and organs of the place work for you. Lure them in, pay, pull the lever.</p></li>
-        <li><h3>Somebody goes down</h3><p>Hold E beside them and they get up again. Nobody comes in time? They are back with the next wave, without what they had bought.</p></li>
+        <li><h3>Somebody goes down</h3><p>Hold F beside them and they get up again. Nobody comes in time? Once the wave is over they can press Respawn, and start again without what they had bought.</p></li>
       </ol>
       <p>A night has ${counted(NIGHT_HOURS.length)} hours of ${counted(WAVES_PER_HOUR)} waves. If all of you fall, the next one begins with the hour that you had reached, and whoever opens a room can begin with any of them: later hours come with points, tuning and a longer time to spend it all. If you would rather not learn everything the hard way, read <a href="/manual/survive-the-night-shift/">how to survive the Night Shift</a>.</p>
     </section>`;
@@ -214,7 +215,7 @@ function goods(): Html {
 function places(): Html {
   return html`<div id="places">${NIGHT_MAP_IDS.map((id) => {
     const { pictures, setting, text } = MAP_STORIES[id];
-    const [[picture, alt] = ["night", ""]] = pictures;
+    const [[picture, alt] = ["night-bosses", ""]] = pictures;
     const { stores = [], engines = [], doors = [] } = mapOf(id).night ?? {};
     return html`<section class="place">
         <a href="${mapPath(id)}" tabindex="-1"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /></a>

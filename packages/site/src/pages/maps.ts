@@ -1,4 +1,5 @@
 import { CATALOGUE, type Entry, SECTION_IDS, type SectionId } from "@rookmarch/client/armoury/catalogue";
+import { STRONGHOLDS } from "@rookmarch/client/hud/stronghold-looks";
 import type { GameMap, MapId, NightPlan } from "@rookmarch/shared/maps/game-map";
 import { BATTLE_MAP_IDS, MAP_IDS, mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
@@ -26,6 +27,9 @@ const MARKS = [
   ["Tank", "T"],
   ["Aircraft", "A"],
   ["Gun", "G"],
+  ["Light vehicle", "V"],
+  ["Stronghold", "H"],
+  ["Ammunition", "B"],
   ["Store", "$"],
   ["Door", "D"],
   ["Machine", "M"],
@@ -106,6 +110,7 @@ function mapPage(id: MapId): Page {
         ? null
         : html`<section class="ledger"><h2>What really happened there</h2><p>${real.text}</p><p><a href="${articleUrl(real)}">${real.article} on Wikipedia</a></p></section>`
     }
+    ${isBattlefield ? outskirts(map) : null}
     ${isBattlefield ? machines(id) : null}
     ${map.night === null ? null : nightThings(map.night, isBattlefield)}
     <nav class="neighbours"><a href="${mapPath(next)}" rel="next"><img class="portrait" src="${planOf(next)}" width="${sizeOf(planOf(next)).width}" height="${sizeOf(planOf(next)).height}" loading="lazy" alt="" /><span>Next</span>${mapOf(next).name}</a></nav>`,
@@ -114,7 +119,7 @@ function mapPage(id: MapId): Page {
 
 /** The map from above, with a mark for everything that can be used. */
 function plan(map: GameMap): Html {
-  const { id, name, sides, tanks, planes, guns, night } = map;
+  const { id, name, sides, tanks, planes, guns, cars, strongholds, supplies, night } = map;
   const area = plannedArea(map);
   const starts = (BATTLE_MAP_IDS.includes(id) ? sides : sides.slice(0, 1)).flatMap(({ team, spawns }) =>
     spawns.flatMap(({ places: [at] }) => (at === undefined ? [] : [{ at, team }])),
@@ -123,8 +128,13 @@ function plan(map: GameMap): Html {
     sites.map(({ at }) => ({ at, team: null })),
   );
   const [owned, open] = [[...tanks], [...planes]].map((stands) => stands.map(({ at, make }) => ({ at, team: make })));
-  const emplaced = guns.map(({ at, make }) => ({ at, team: make }));
-  const marked = [starts, owned ?? [], open ?? [], emplaced, stores ?? [], doors ?? [], engines ?? []] as const;
+  const [emplaced, parked] = [[...guns], [...cars]].map((stands) => stands.map(({ at, make }) => ({ at, team: make })));
+  const worthy = strongholds.map(({ at }) => ({ at, team: null }));
+  const boxes = supplies.map((at) => ({ at, team: null }));
+  const marked = [
+    ...[starts, owned ?? [], open ?? [], emplaced ?? [], parked ?? [], worthy, boxes],
+    ...[stores ?? [], doors ?? [], engines ?? []],
+  ];
   const found = MARKS.filter((_, kind) => (marked[kind] ?? []).length > 0);
   return html`<section class="plan">
       <h2>From above</h2>
@@ -141,6 +151,18 @@ function plan(map: GameMap): Html {
       <ul class="legend">${found.map(([what, letter]) => html`<li><span class="mark">${letter}</span>${what}</li>`)}${(
         BATTLE_MAP_IDS.includes(id) ? sides : []
       ).map(({ team }) => html`<li>${sideName(team)}</li>`)}</ul>
+    </section>`;
+}
+
+/** What is worth holding far away from the fighting. */
+function outskirts({ strongholds }: GameMap): Html {
+  return html`<section class="ledger">
+      <h2>On the outskirts</h2>
+      <p>${capitalized(counted(strongholds.length))} places away from the fighting help a whole side for as long as it holds them. Stand inside until your flag is up.</p>
+      <dl class="terms">${strongholds.map(({ kind }) => {
+        const { name, effect } = STRONGHOLDS[kind];
+        return html`<div><dt>${name}</dt><dd>${effect}.</dd></div>`;
+      })}</dl>
     </section>`;
 }
 

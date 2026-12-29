@@ -1,6 +1,7 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { type Exhibit, ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
 import { mapPath, pathOf, pictureOf, scene } from "../addresses.ts";
 import { described, thingTitle, titled } from "../discovery/search-texts.ts";
@@ -30,7 +31,7 @@ type Shelf = {
   section: VehicleSection;
   name: string;
   text: string;
-  /** What to know about all of them, on the page of each. */
+  /** What to know about them, on the page of each. */
   advice: readonly string[];
   title: string;
   description: string;
@@ -42,17 +43,18 @@ const VEHICLES = { name: "Vehicles", path: "/vehicles/" } as const;
 const SHELVES: readonly Shelf[] = [
   {
     section: SectionId.tanks,
-    name: "Tanks",
-    text: "Choose one before you go into battle and you start at its controls, alone or with a friend at the machine gun on top. No two of them drive alike.",
+    name: "Tanks and cars",
+    text: "Choose a tank before you go into battle and you start at its controls, alone or with a friend at the machine gun on top. No two of them drive alike. The three light vehicles stand about on every map, for whoever finds them.",
     advice: [
       "Show your front to whatever can hurt you. A hit from behind does twice as much.",
       "The turret turns at its own pace. The round mark shows where the shell would land now, not where you look, and the ring around it fills while the gun is loaded.",
-      "On your way out, hold E to set a charge. Five seconds later nobody else can have your tank.",
+      "What a crew mends by itself is its tracks, its engine and its gun. Lost health only comes back from a repair kit, so be nice to people who carry one.",
+      "On your way out, hold F to set a charge. Five seconds later nobody else can have your tank.",
       "One that is left alone belongs to whoever climbs in first, enemies too.",
     ],
     title: "WW2 tanks compared: Tiger, T-34, Sherman and more",
     description:
-      "Nine WW2 tanks to drive in your browser: armour, speed, turret and reload time side by side, how many hits each one takes, and 3D models.",
+      "Nine WW2 tanks and three light vehicles to drive in your browser: armour, speed, turret and reload time, how many hits each takes, and 3D models.",
     picture: ["column", "A Soviet tank rolls towards a collective farm while an aircraft crosses above it."],
   },
   {
@@ -62,7 +64,7 @@ const SHELVES: readonly Shelf[] = [
     advice: [
       "The round mark is where your guns point, the square one where a bomb would fall.",
       "There is no landing. Fly low over your own base to fill the tanks and mend the holes.",
-      "Out of fuel, you can only glide. Out of luck, press E: the parachute opens with Space, or by itself near the ground.",
+      "Out of fuel, you can only glide. Out of luck, press F: the parachute opens with Space, or by itself near the ground.",
       "An aircraft that hits something goes off like a bomb, with you in it. Some call that a plan.",
     ],
     title: "WW2 planes to fly in your browser, compared",
@@ -73,16 +75,25 @@ const SHELVES: readonly Shelf[] = [
   {
     section: SectionId.guns,
     name: "Fixed guns",
-    text: "Each side has set some up, and each will fire for the other. Nobody can break them, only whoever stands behind them.",
+    text: "Each side has set some up, and each will fire for the other. Explosions break them, and only a repair kit puts them together again.",
     advice: [
-      "Step up to it and press E, whichever side has put it there.",
+      "Step up to it and press F, whichever side has put it there.",
       "You stand in the open. Fire, then look around.",
+      "A broken one stays broken until somebody holds G beside it with a repair kit in hand. A rocket or two is all it takes to break it.",
     ],
     title: "WW2 flak and machine-gun nests: the 88, Bofors and Maxim",
     description:
       "Nine fixed guns that anybody can man: anti-aircraft guns, machine-gun nests and the 88 mm, with damage, reach, history and 3D models.",
     picture: ["mortain-hill", "Two Allied soldiers behind sandbags on a hill above a town."],
   },
+];
+
+/** What to know about a car, which nobody chooses and nothing protects. */
+const CAR_ADVICE: readonly string[] = [
+  "It stands about on the map. Step up to it and press F, whichever side has left it there. Now and then a new one takes the place of what is lost.",
+  "One drives and one fires. Alone, press 2 to change to the gun, and 1 to drive on.",
+  "It has no armour at all: bullets go through it, and through you. Stay fast, or stay behind something.",
+  "A repair kit mends it like a tank.",
 ];
 
 export function vehiclePages(): Page[] {
@@ -101,12 +112,12 @@ function overview(): Page {
     path: "/vehicles/",
     name: VEHICLES.name,
     parents: [],
-    title: titled("WW2 tanks, planes and guns that you can use"),
-    description: `${count} WW2 machines, none like another: tanks, fighters, dive bombers and flak guns of three sides, with armour, speed, fuel and 3D models.`,
+    title: titled("WW2 tanks, planes, cars and guns that you can use"),
+    description: `${count} WW2 machines, none like another: tanks, cars, fighters, dive bombers and flak guns of three sides, with armour, speed, fuel and 3D models.`,
     share: {
       picture: scene("column"),
       alt: "A Soviet tank rolls towards a collective farm while an aircraft crosses above it.",
-      line: `${count} tanks, aircraft and guns`,
+      line: `${count} tanks, cars, aircraft and guns`,
     },
     subject: collectionOf(SHELVES.map(({ section, name }) => ({ name, path: shelfPath(section) }))),
     body: html`${opening(
@@ -162,7 +173,8 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
   const history = MACHINE_HISTORIES[id] ?? null;
   const fullName = history?.fullName ?? name;
   const places = MAP_IDS.filter((map) => isOn(exhibit, map));
-  const rivals = CATALOGUE[section].filter((other) => other.role === role && other.id !== id);
+  const rivals = CATALOGUE[section].filter((other) => isAlike(other.exhibit, exhibit) && other.id !== id);
+  const isCar = exhibit.type === ExhibitType.tank && exhibit.kind === TankKind.car;
   return {
     path: `/vehicles/${section}/${id}/`,
     name,
@@ -190,7 +202,7 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
       <div class="facts">
         <section>
           <h2>Before you get in</h2>
-          <ul class="advice">${advice.map((line) => html`<li>${line}</li>`)}</ul>
+          <ul class="advice">${(isCar ? CAR_ADVICE : advice).map((line) => html`<li>${line}</li>`)}</ul>
         </section>
         <section>
           <h2>Where it fights</h2>
@@ -214,18 +226,24 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
   };
 }
 
+/** Whether two sides have built them for the same purpose. */
+function isAlike(one: Exhibit, other: Exhibit): boolean {
+  return "kind" in one && "kind" in other && one.type === other.type && one.kind === other.kind;
+}
+
 /** Whether anybody can have one of these on a map. */
 export function isOn(exhibit: Exhibit, id: (typeof MAP_IDS)[number]): boolean {
-  const { tanks, planes, guns } = mapOf(id);
+  const { tanks, cars, planes, guns } = mapOf(id);
   switch (exhibit.type) {
     case ExhibitType.tank:
-      return tanks.some(({ kind, make }) => kind === exhibit.kind && make === exhibit.make);
+      return [...tanks, ...cars].some(({ kind, make }) => kind === exhibit.kind && make === exhibit.make);
     case ExhibitType.plane:
       return planes.some(({ kind, make }) => kind === exhibit.kind && make === exhibit.make);
     case ExhibitType.gun:
       return guns.some(({ kind, make }) => kind === exhibit.kind && make === exhibit.make);
     case ExhibitType.soldier:
     case ExhibitType.weapon:
+    case ExhibitType.equipment:
     case ExhibitType.zombie:
       return false;
   }

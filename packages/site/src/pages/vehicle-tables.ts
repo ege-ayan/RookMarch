@@ -7,9 +7,14 @@ import { type PlaneTraits, planeTraits } from "@rookmarch/shared/vehicles/plane-
 import { type TankTraits, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 
 import { type Html, html } from "../html.ts";
-import { entryOf, link, table } from "../pieces.ts";
+import { counted, entryOf, link, table } from "../pieces.ts";
 
 const KILOMETRES_PER_HOUR = 3.6;
+
+/** Everything with plates. Cars have none. */
+const { tanks } = CATALOGUE;
+export const ARMOURED: readonly Entry[] = tanks.filter((entry) => !tankOf(entry).isSoft);
+const CARS = tanks.filter((entry) => tankOf(entry).isSoft);
 
 /** What people fire at tanks: two that are carried, and the guns of three nations. */
 const TANK_KILLERS = [
@@ -26,7 +31,7 @@ export function armour(): Html {
       <h3>Hits to stop one, from the front and from behind</h3>
       ${table(
         ["Tank", ...TANK_KILLERS.map(([name]) => name)],
-        CATALOGUE.tanks.map((entry) => [
+        ARMOURED.map((entry) => [
           link(SectionId.tanks, entry),
           ...TANK_KILLERS.map(([, section, id]) => {
             const { front, rear } = hitsToStop(entry, weaponIn(entryOf(section, id)));
@@ -34,7 +39,7 @@ export function armour(): Html {
           }),
         ]),
       )}
-      <p>Fewer will do if one of them finds the ammunition, and more if they come in flat and glance off. Ordinary bullets do nothing to a tank. The bomb of a Stuka does everything.</p>
+      <p>Fewer will do if one of them finds the ammunition, and more if they come in flat and glance off. Ordinary bullets do nothing to a tank. The bomb of a Stuka does everything. The ${counted(CARS.length)} light vehicles are not in the table, as anything at all stops those.</p>
     </div>`;
 }
 
@@ -44,14 +49,14 @@ export function ground(): Html {
       <h3>On the ground</h3>
       ${table(
         ["Tank", "Speed, km/h", "Turret, degrees a second", "Reload, s", "To a tank's side", "The next one after, s"],
-        CATALOGUE.tanks.map((entry) => {
+        tanks.map((entry) => {
           const { speed, turretRate, gun, replacementTicks } = tankOf(entry);
-          const { reloadTicks, blast } = ARSENAL[gun];
+          const { reloadTicks, blast } = gun === null ? { reloadTicks: null, blast: null } : ARSENAL[gun];
           return [
             link(SectionId.tanks, entry),
             Math.round(speed * KILOMETRES_PER_HOUR),
-            Math.round((turretRate * 180) / Math.PI),
-            (reloadTicks / TICKS_PER_SECOND).toFixed(1),
+            reloadTicks === null ? "-" : Math.round((turretRate * 180) / Math.PI),
+            reloadTicks === null ? "-" : (reloadTicks / TICKS_PER_SECOND).toFixed(1),
             blast?.armour.side ?? "-",
             replacementTicks / TICKS_PER_SECOND,
           ];
@@ -93,7 +98,11 @@ export function hitsToStop(entry: Entry, weapon: Weapon): ArmourDamage {
 }
 
 function weaponIn(entry: Entry): Weapon {
-  return entry.exhibit.type === ExhibitType.weapon ? entry.exhibit.weapon : tankOf(entry).gun;
+  const weapon = entry.exhibit.type === ExhibitType.weapon ? entry.exhibit.weapon : tankOf(entry).gun;
+  if (weapon === null) {
+    throw new Error(`${entry.name} has nothing to fire at a tank.`);
+  }
+  return weapon;
 }
 
 function tankOf({ name, exhibit }: Entry): TankTraits {

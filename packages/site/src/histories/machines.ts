@@ -293,4 +293,37 @@ export const MACHINE_HISTORIES: Readonly<Record<string, History>> = {
       ["Made for", "Aircraft at great height"],
     ],
   },
+  jeep: {
+    fullName: "Willys MB jeep",
+    article: "Willys MB",
+    text: "The American army asked for a small car with four driven wheels and gave the companies 49 days to build one. More than 600,000 came of it, and they went everywhere: with wounded on the bonnet, with railway wheels, or with a machine gun on a post. Nobody knows for sure where the name comes from.",
+    facts: [
+      ["Made in", "United States"],
+      ["In service from", "1941"],
+      ["Built", "About 640,000"],
+      ["Engine", "60 hp"],
+    ],
+  },
+  sidecar: {
+    fullName: "BMW R75 with sidecar",
+    article: "BMW R75",
+    text: "The wheel of its sidecar is driven as well, and it has a reverse gear, so it gets through sand and mud where other motorcycles are pushed. It was built for North Africa and drove in Russia too. Scouts and messengers rode it, often with a machine gun on the sidecar.",
+    facts: [
+      ["Made in", "Germany"],
+      ["In service from", "1941"],
+      ["Engine", "750 cc, 26 hp"],
+      ["Driven wheels", "2 of 3"],
+    ],
+  },
+  "gun-lorry": {
+    fullName: "GAZ-AA with four Maxim guns",
+    article: "GAZ-AA",
+    text: "The lorry was a Ford, built under licence in Gorky, and carried a ton and a half. The four Maxim guns were a mount against low aircraft from 1931, and stood on roofs, trains and lorries like this one. Lorries of this type also crossed the ice of Lake Ladoga with flour for Leningrad.",
+    facts: [
+      ["Made in", "Soviet Union"],
+      ["Lorry built from", "1932"],
+      ["Guns", "Four Maxim M1910"],
+      ["Load", "1.5 t"],
+    ],
+  },
 };

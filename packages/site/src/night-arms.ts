@@ -1,19 +1,17 @@
 import { CATALOGUE, type Entry } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
-import { gearOf, KITS } from "@rookmarch/shared/combat/kits";
+import { STORES } from "@rookmarch/shared/combat/loadouts";
 import { TEAMS } from "@rookmarch/shared/team";
 
 const CARRIED: ReadonlySet<HandWeapon> = new Set(
-  TEAMS.flatMap((team) =>
-    KITS.flatMap((kit) => {
-      const { first, second } = gearOf({ team, kit });
-      return second === null ? [first] : [first, second];
-    }),
-  ),
+  TEAMS.flatMap((team) => {
+    const { primary, secondary, blade } = STORES[team];
+    return [...primary, ...secondary, ...blade];
+  }),
 );
 
-/** Whether no class has it, so that it can only be bought on the Night Shift. */
+/** Whether nobody is handed one for a battle, so that it can only be bought on the Night Shift. */
 export function isOnlyAtNight({ exhibit }: Entry): boolean {
   return exhibit.type === ExhibitType.weapon && !CARRIED.has(exhibit.weapon);
 }

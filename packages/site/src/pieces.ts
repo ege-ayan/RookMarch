@@ -1,7 +1,9 @@
 import { CATALOGUE, type Entry, type SectionId } from "@rookmarch/client/armoury/catalogue";
 import type { Trait } from "@rookmarch/client/armoury/traits";
+import { INSIDES, platesOf, XRAY_MEASURE, xrayed } from "@rookmarch/client/armoury/xray";
 import { TEAM_CLASSES, TEAM_NAMES } from "@rookmarch/client/hud/team-names";
 import type { Team } from "@rookmarch/shared/team";
+import type { TankType } from "@rookmarch/shared/vehicles/tank-kinds";
 
 import { GAME, pathOf, pictureOf, scene } from "./addresses.ts";
 import { articleUrl } from "./discovery/structured-data.ts";
@@ -109,9 +111,11 @@ export function viewer(
   choices: readonly (readonly [text: string, section: SectionId, id: string])[] = [],
   isBelow = false,
 ): Html {
+  const tank = xrayed(entry.exhibit);
   return html`<div class="viewer" data-entry="${section}/${entry.id}">
       <div class="stage">${isBelow ? portrait(section, entry) : likeness(section, entry)}</div>
       <p class="hint" hidden>Drag to turn it</p>
+      ${tank === null ? null : xrayOf(tank)}
       ${
         choices.length === 0
           ? null
@@ -121,6 +125,17 @@ export function viewer(
             )}</div>`
       }
     </div>`;
+}
+
+/** The button that looks through the armour of a tank, and what the colours mean. The script shows them. */
+function xrayOf(tank: TankType): Html {
+  const swatch = (color: string): Html => html`<i style="background: ${color}"></i>`;
+  return html`<button type="button" class="xray" aria-pressed="false" hidden>X-ray</button>
+      <div class="xray-legend" hidden>
+        <p>${XRAY_MEASURE}</p>
+        <ul class="plates">${platesOf(tank).map(({ name, hits, color }) => html`<li>${swatch(color)}${name} <strong>${hits}</strong></li>`)}</ul>
+        <ul>${INSIDES.map(({ name, text, color }) => html`<li>${swatch(color)}<span>${name} <small>${text}</small></span></li>`)}</ul>
+      </div>`;
 }
 
 /** The picture that a page is about, which therefore does not wait. */
