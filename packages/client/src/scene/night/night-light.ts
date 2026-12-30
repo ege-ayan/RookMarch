@@ -24,9 +24,14 @@ export type Beam = {
   /** The angle between its middle and its edge, in radians. */
   spread: number;
   color: Color;
+  /** How wide the glass of each lamp is from its middle, in metres. */
+  glass: number;
   /** It belongs to the player at this computer. */
   isOwn: boolean;
 };
+
+/** A small light that only shows where something is. It is seen best from where it points. */
+export type Marker = { place: Position; towards: Position; color: Color };
 
 /** What the light of one lamp needs in the shader. */
 type Lamp = Beam & { place: Position };

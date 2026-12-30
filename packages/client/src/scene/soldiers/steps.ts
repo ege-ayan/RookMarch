@@ -112,10 +112,11 @@ export function nextMotion(
   if (seconds <= 0) {
     return motion;
   }
-  const { feet, isAlive, isReloading, isParachuting, isAiming } = pose;
+  const { feet, isAlive, isReloading, isParachuting, isAiming, isLit } = pose;
   const isWalking = isAlive && !isCarried && !isParachuting;
   const way = isWalking ? ([feet[0] - from[0], feet[2] - from[2]] as const) : ([0, 0] as const);
-  const isReady = isAiming || motion.recoil > READY_RECOIL;
+  // A torch under a barrel only shows the way while the weapon points there.
+  const isReady = isAiming || isLit || motion.recoil > READY_RECOIL;
   const recoil = motion.recoil * LEFT_PER_SECOND.recoil ** seconds;
   return {
     ...gaitOf(motion, way, pose.yaw, seconds),

@@ -3,13 +3,17 @@ import { redSideStar, redTopStar, roundTopStar, sideCross, topCross } from "../s
 import { mirrored } from "../solid/mirrored.ts";
 import { box, ribs, tube, wing } from "../solid/shapes.ts";
 import {
+  atTip,
   BLACK,
   canopyOf,
   cowling,
   exhausts,
   fin,
+  inFrontEdge,
   invasionStripes,
+  type PlaneLights,
   type PlaneModel,
+  panesOf,
   STEEL,
   spinner,
   WHITE,
@@ -42,6 +46,13 @@ const LIGHTNING_WING = wing(
   DRAB.top,
   DRAB.belly,
 );
+
+/** The P-38L has its landing light in the wing, where the older ones had it under it. */
+const LIGHTNING_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(LIGHTNING_WING, 36),
+  tip: atTip(LIGHTNING_WING),
+  tail: [0, 1.4, 46.1],
+};
 
 /** The P-38: two engines, two tails, and the pilot between them behind a nose full of guns. */
 export const LIGHTNING: PlaneModel = {
@@ -105,6 +116,7 @@ export const LIGHTNING: PlaneModel = {
         1.1,
       ),
     ),
+    ...panesOf(LIGHTNING_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -124,6 +136,7 @@ export const LIGHTNING: PlaneModel = {
     [-1, 0.2, -42],
     [1, 0.2, -42],
   ],
+  lights: LIGHTNING_LIGHTS,
 };
 
 const SLATE = { top: "#566066", belly: "#9caaae", dark: "#3b4347" } as const;
@@ -149,6 +162,13 @@ const FOCKE_WULF_WING = wing(
   SLATE.top,
   SLATE.belly,
 );
+
+/** Outside of its cannons. */
+const FOCKE_WULF_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(FOCKE_WULF_WING, 32),
+  tip: atTip(FOCKE_WULF_WING),
+  tail: [0, 6, 46.1],
+};
 
 /** The Fw 190: a thick round nose that tapers to a thin tail, square wings, and four cannons in them. */
 export const FOCKE_WULF: PlaneModel = {
@@ -192,6 +212,7 @@ export const FOCKE_WULF: PlaneModel = {
     ),
     ...onWing(FOCKE_WULF_WING, [32, -0.6], (at) => topCross(at, 4)).flatMap(mirrored),
     ...sideCross([3.35, 0.8, 15], 2.8, 0).flatMap(mirrored),
+    ...panesOf(FOCKE_WULF_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -204,6 +225,7 @@ export const FOCKE_WULF: PlaneModel = {
   ),
   propellers: [{ at: [0, 0, -43], reach: 16 }],
   muzzles: [-25, -9, 9, 25].map((x) => [x, -2.6, -20]),
+  lights: FOCKE_WULF_LIGHTS,
 };
 
 const FOREST = { top: "#4d6446", belly: "#8fb0c0", dark: "#2f3f2d", nose: "#c0352b" } as const;
@@ -229,6 +251,12 @@ const LA_5_WING = wing(
   FOREST.top,
   FOREST.belly,
 );
+
+const LA_5_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(LA_5_WING, 28),
+  tip: atTip(LA_5_WING),
+  tail: [0, 7, 46.1],
+};
 
 /** The La-5: a red mouth around a round engine, a pipe along its back, and a white tail. */
 export const LA_5: PlaneModel = {
@@ -283,6 +311,7 @@ export const LA_5: PlaneModel = {
     ...redSideStar([3.5, 0.6, 14], 2.4).flatMap(mirrored),
     ...redSideStar([0.55, 7.4, 41], 2.4).flatMap(mirrored),
     ...mirrored(tube([1.9, 4.8], [-36, -26], 0.5, BLACK)),
+    ...panesOf(LA_5_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -297,4 +326,5 @@ export const LA_5: PlaneModel = {
     [-1.9, 4.8, -36],
     [1.9, 4.8, -36],
   ],
+  lights: LA_5_LIGHTS,
 };

@@ -23,7 +23,7 @@ import { LandView } from "./land/land-view.ts";
 import { DeadOfNight, type NightSky } from "./night/dead-of-night.ts";
 import { GlaresView } from "./night/glares-view.ts";
 import { LampShadow } from "./night/lamp-shadow.ts";
-import { type Beam, type Light, middleOf, NightLight } from "./night/night-light.ts";
+import { type Beam, type Light, type Marker, middleOf, NightLight } from "./night/night-light.ts";
 import { PoolsView, type ShownPuddle } from "./night/pools-view.ts";
 import { type ShownGift, TrinketsView } from "./night/trinkets-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
@@ -91,12 +91,13 @@ type Weather = Omit<NightAir, "moonlight"> & {
   metres: HazeMetres;
 };
 
-/** What shines in a battle by night, the most important first. `torch` is how bright that of the player is, up to 1. */
-export type Darkness = { lights: readonly Light[]; beams: readonly Beam[]; torch: number };
+/** What shines in a battle by night, the most important first. */
+export type Darkness = { lights: readonly Light[]; beams: readonly Beam[]; markers: readonly Marker[] };
 
 const NO_STORES: readonly ShownStore[] = [];
 const NO_LIGHTS: readonly Light[] = [];
 const NO_BEAMS: readonly Beam[] = [];
+const NO_MARKERS: readonly Marker[] = [];
 /** Shadows are drawn for the nearest lamps, if these are no further away than so many metres. */
 const SHADED_METRES = 70;
 const NO_PUDDLES: readonly ShownPuddle[] = [];
@@ -319,6 +320,16 @@ export class WorldView {
     return plus(eyes, turnedOut({ yaw, pitch, roll }, this.#weapon.muzzleOf(weapon)));
   }
 
+  /** Where the torch of a soldier shines from, in metres from their feet. Null for somebody who is not shown with one. */
+  torchOf(soldierId: number): Position | null {
+    return this.#soldiers.torchOf(soldierId);
+  }
+
+  /** Where the torch of the player does, in the world. */
+  ownTorch({ eyes, yaw, pitch, roll = 0 }: Viewpoint): Position {
+    return plus(eyes, turnedOut({ yaw, pitch, roll }, this.#weapon.torch));
+  }
+
   /** Lets whoever is hit at this place wince. */
   wince(place: Position): void {
     this.#soldiers.wince(place);
@@ -358,6 +369,7 @@ export class WorldView {
     const weather = this.#weatherOf(frame);
     this.#illuminate(frame, weather);
     this.#shine(eyes, weather);
+    this.#glares.show(frame.darkness?.beams ?? NO_BEAMS, frame.darkness?.markers ?? NO_MARKERS);
     this.#shineLamps(eyes, frame.darkness?.beams ?? NO_BEAMS);
     this.#clear(eyes, weather);
     this.#renderer.clear();
@@ -497,15 +509,14 @@ export class WorldView {
     this.#light.moonlight = moonlight === null ? null : new Color(moonlight);
     this.#clouds.mesh.visible = night === null;
     this.#hazeColor.set(haze);
-    this.#light.torch = (night ?? darkness)?.torch ?? 0;
+    this.#light.torch = night?.torch ?? 0;
     // In a battle the towns are blacked out.
     this.#light.hasStreetLamps = darkness === null;
     this.#light.show((night ?? darkness)?.lights ?? NO_LIGHTS, this.#camera.matrixWorldInverse);
   }
 
-  /** Shows the lamps of vehicles and the torches of others, and what the nearest of them leave in the dark. */
+  /** Shows what lamps and torches light up, and what the nearest of them leave in the dark. */
   #shineLamps(eyes: Position, beams: readonly Beam[]): void {
-    this.#glares.show(beams);
     const [first] = beams;
     const [x, y, z] = middleOf(first?.lamps ?? []);
     const isNear = Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) < SHADED_METRES;

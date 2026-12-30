@@ -69,7 +69,7 @@ import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { BattleNight } from "../night/battle-night.ts";
-import { beamsOf, cockpitLamp } from "../night/beams.ts";
+import { beamsOf, cockpitLamp, planeMarkers, spillOf } from "../night/beams.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
@@ -576,7 +576,7 @@ export class Game {
           weapon: this.#handling(),
           cockpit,
           night,
-          darkness: this.#darkness(now, seconds, { eyes: viewpoint.eyes, cockpit }),
+          darkness: this.#darkness(now, seconds, { viewpoint, cockpit }),
           strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
           seconds,
         });
@@ -779,6 +779,7 @@ export class Game {
       isSprinting: arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND,
       isClimbing: body.climbTicks > 0,
       isSwimming: isSwimming(body),
+      isLit: this.#controls.isLit && this.#controls.lamp === Lamp.torch,
     };
   }
 
@@ -1112,7 +1113,7 @@ export class Game {
   #darkness(
     now: number,
     seconds: number,
-    { eyes, cockpit }: { eyes: Position; cockpit: Flight | null },
+    { viewpoint, cockpit }: { viewpoint: Viewpoint; cockpit: Flight | null },
   ): Darkness | null {
     if (this.#battleNight === null || this.#night !== null) {
       return null;
@@ -1121,14 +1122,22 @@ export class Game {
       this.#view.burst(burst);
     }
     const { isLit, lamp } = this.#controls;
-    const self = { id: this.#match?.playerId ?? -1, isLit };
+    const { eyes, yaw, pitch } = viewpoint;
+    const torch = isLit && lamp === Lamp.torch ? { lamp: this.#view.ownTorch(viewpoint), eyes, yaw, pitch } : null;
+    const bearers = {
+      ...this.#shown,
+      self: { id: this.#match?.playerId ?? -1, isLit, torch },
+      springs: this.#view.tankSprings,
+      torchOf: (id: number) => this.#view.torchOf(id),
+    };
     return {
       lights: [
         ...(cockpit === null ? [] : [cockpitLamp(cockpit)]),
+        ...(torch === null ? [] : [spillOf(torch)]),
         ...this.#battleNight.lights(this.#spectacle.flashes),
       ],
-      beams: beamsOf(this.#world, eyes, { ...this.#shown, self, springs: this.#view.tankSprings }),
-      torch: isLit && lamp === Lamp.torch ? 1 : 0,
+      beams: beamsOf(this.#world, eyes, bearers),
+      markers: planeMarkers(bearers),
     };
   }
 

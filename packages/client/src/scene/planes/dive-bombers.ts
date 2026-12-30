@@ -4,12 +4,16 @@ import { redSideStar, redTopStar, roundSideStar, roundTopStar, sideCross, topCro
 import { mirrored } from "../solid/mirrored.ts";
 import { box, ribs, tiers, tube, wheel, wing } from "../solid/shapes.ts";
 import {
+  atTip,
   BLACK,
   canopyOf,
   cowling,
   exhausts,
   fin,
+  inFrontEdge,
+  type PlaneLights,
   type PlaneModel,
+  panesOf,
   RUBBER,
   STEEL,
   spinner,
@@ -55,6 +59,12 @@ const BRAKES: readonly Solid[] = [
     ),
   ),
 ].flatMap(mirrored);
+
+const DAUNTLESS_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(DAUNTLESS_WING, 40),
+  tip: atTip(DAUNTLESS_WING),
+  tail: [0, 6, 49.9],
+};
 
 /** The SBD: blue over white like the sea, a long glasshouse for two, and red brakes full of holes. */
 export const DAUNTLESS: PlaneModel = {
@@ -108,6 +118,7 @@ export const DAUNTLESS: PlaneModel = {
     ...mirrored(tube([1.4, 5.2], [-36, -26], 0.45, BLACK)),
     ...onWing(DAUNTLESS_WING, [42, 0], (at) => roundTopStar(at, 5)).flatMap(mirrored),
     ...roundSideStar([3.6, 0.4, 19], 3).flatMap(mirrored),
+    ...panesOf(DAUNTLESS_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -123,6 +134,7 @@ export const DAUNTLESS: PlaneModel = {
     [-1.4, 5.2, -41],
     [1.4, 5.2, -41],
   ],
+  lights: DAUNTLESS_LIGHTS,
 };
 
 const MOSS = { top: "#59623c", belly: "#95a6a8", dark: "#3a432a", nose: YELLOW } as const;
@@ -166,6 +178,13 @@ const BOOT: readonly Solid[] = [
   tube([14.2, -11], [-15, -10], [0.5, 0.9], STEEL),
   box([13.9, -13, -14.4], [14.5, -9, -13.8], BLACK),
 ];
+
+/** Outside of its machine guns. */
+const STUKA_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(GULL_WING, 38),
+  tip: atTip(GULL_WING),
+  tail: [0, 7, 50.3],
+};
 
 /** The Ju 87: bent wings, wheels in boots, an upright tail, and a howl before it strikes. */
 export const STUKA: PlaneModel = {
@@ -222,6 +241,7 @@ export const STUKA: PlaneModel = {
     ...mirrored(tube([26, -6.2], [-14.6, -9], 0.45, BLACK)),
     ...onWing(GULL_WING, [40, -0.4], (at) => topCross(at, 3.2)).flatMap(mirrored),
     ...sideCross([3.35, 0.4, 21], 2.8, 0).flatMap(mirrored),
+    ...panesOf(STUKA_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -237,6 +257,7 @@ export const STUKA: PlaneModel = {
     [-26, -6.2, -15],
     [26, -6.2, -15],
   ],
+  lights: STUKA_LIGHTS,
 };
 
 const EARTH = { top: "#5d6b3c", belly: "#8fb0c0", dark: "#33402a", brown: "#7a5a3a", nose: "#b5342b" } as const;
@@ -262,6 +283,13 @@ const IL_2_BODY = ribs(
   EARTH.top,
   EARTH.belly,
 );
+
+/** Outside of its cannons and rockets. */
+const IL_2_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(IL_2_WING, 44),
+  tip: atTip(IL_2_WING),
+  tail: [0, 8, 48.8],
+};
 
 /** The Il-2: a tub of armour with broad wings, wheels in fat pods, and two cannons as long as a man. */
 export const IL_2: PlaneModel = {
@@ -326,6 +354,7 @@ export const IL_2: PlaneModel = {
     ...onWing(IL_2_WING, [41, 0.4], (at) => redTopStar(at, 5)).flatMap(mirrored),
     ...redSideStar([3.7, 0.4, 25.6], 2.6).flatMap(mirrored),
     ...redSideStar([0.55, 9, 43], 2.8).flatMap(mirrored),
+    ...panesOf(IL_2_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -341,4 +370,5 @@ export const IL_2: PlaneModel = {
     [-23.4, -4, -32],
     [23.4, -4, -32],
   ],
+  lights: IL_2_LIGHTS,
 };

@@ -8,6 +8,7 @@ import { Group, InstancedMesh, type Matrix4, type ShaderMaterial, Vector3 } from
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
+import { TORCH_MODEL } from "../weapons/torch.ts";
 import { tipOf, WEAPON_MODELS } from "../weapons/weapon-models.ts";
 import type { Mount } from "./mount.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
@@ -40,6 +41,9 @@ export class SoldiersView {
   #seen = new Map<number, { feet: Position; motion: Motion }>();
   /** Where the muzzles were in the last frame. */
   readonly #muzzles = new Map<number, Position>();
+  readonly #torches: InstancedMesh;
+  /** Where the glass of their torches was in the last frame, from their feet. */
+  readonly #lamps = new Map<number, Position>();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
@@ -49,6 +53,9 @@ export class SoldiersView {
       [Team.comintern]: new Squad(Team.comintern, this.#material),
     };
     this.#armoury = new Armoury(this.#material);
+    this.#torches = new InstancedMesh(modelGeometry(TORCH_MODEL), this.#material, MAX_PLAYERS);
+    this.#torches.frustumCulled = false;
+    this.group.add(this.#torches);
     this.group.add(...TEAMS.map((team) => this.#squads[team].group), this.#armoury.group);
   }
 
@@ -65,6 +72,11 @@ export class SoldiersView {
   /** Where the weapon of a soldier ends, null for somebody who is not shown with one. */
   muzzleOf(id: number): Position | null {
     return this.#muzzles.get(id) ?? null;
+  }
+
+  /** Where the torch of a soldier shines from, in metres from their feet. Null for somebody who is not shown with one. */
+  torchOf(id: number): Position | null {
+    return this.#lamps.get(id) ?? null;
   }
 
   /** Lets whoever is hit at this place wince. */
@@ -85,6 +97,8 @@ export class SoldiersView {
     }
     this.#armoury.clear();
     this.#muzzles.clear();
+    this.#torches.count = 0;
+    this.#lamps.clear();
     const seen = new Map<number, { feet: Position; motion: Motion }>();
     for (const { pose, team, weapon, mount, isCarried } of soldiers) {
       const before = this.#seen.get(pose.id);
@@ -98,8 +112,21 @@ export class SoldiersView {
           this.#armoury.add(held, at);
           this.#muzzles.set(pose.id, new Vector3(...tipOf(held)).applyMatrix4(at).toArray());
         },
+        torch: (at) => {
+          this.#torches.setMatrixAt(this.#torches.count, at);
+          this.#torches.count += 1;
+          this.#torches.instanceMatrix.needsUpdate = true;
+          this.#lamps.set(
+            pose.id,
+            new Vector3()
+              .setFromMatrixPosition(at)
+              .sub(new Vector3(...pose.feet))
+              .toArray(),
+          );
+        },
       });
     }
+    this.#torches.visible = this.#torches.count > 0;
     this.#seen = seen;
   }
 
@@ -108,6 +135,8 @@ export class SoldiersView {
       squad.dispose();
     }
     this.#armoury.dispose();
+    this.#torches.geometry.dispose();
+    this.#torches.dispose();
     this.#material.dispose();
   }
 

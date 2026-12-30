@@ -15,6 +15,7 @@ import type { Move } from "./move.ts";
 import { reloadOf } from "./reloads.ts";
 import { throwingHand } from "./thrower.ts";
 import { thrownModel } from "./thrown-models.ts";
+import { TORCH_GRIP, TORCH_MODEL, torchSpot } from "./torch.ts";
 import { NOWHERE, type Spot, shifted, spotAt, type Track } from "./track.ts";
 import { Carriage, carriageOf, tipOf, WEAPON_VOXEL_METRES } from "./weapon-models.ts";
 import { WeaponRack } from "./weapon-rack.ts";
@@ -41,6 +42,8 @@ export type Handling = Footwork & {
   isClimbing: boolean;
   /** The same for whoever has no ground under their feet. */
   isSwimming: boolean;
+  /** Their torch burns. */
+  isLit: boolean;
 };
 
 const IDLE: Handling = {
@@ -60,12 +63,15 @@ const IDLE: Handling = {
   isSprinting: false,
   isClimbing: false,
   isSwimming: false,
+  isLit: false,
 };
 
 /** Carried across the chest, the muzzle to the left. Turns are in radians. */
 const SPRINTING = { x: 0.12, y: -0.13, z: -0.4, pitch: -0.12, yaw: 0.95, roll: 0.3 } as const;
 /** A blade points up and away from its holder. */
 const BLADE_PITCH = -0.55;
+/** Whoever has a torch under their barrel lowers it only by this share in a sprint, or it would light up their side. */
+const LIT_SPRINT = 0.3;
 /** How far a shot throws the slide or the bolt back, in voxels. */
 const KICKED_BOLT = 4;
 
@@ -108,6 +114,7 @@ export class HeldWeapon {
   readonly #rack: WeaponRack;
   readonly #arms: Readonly<Record<"left" | "right", Arm>>;
   readonly #thrown: { group: Group; shelf: ModelShelf };
+  readonly #torch: { group: Group; shelf: ModelShelf };
   readonly #reload = new Countdown();
   readonly #blow = new Countdown();
   readonly #wait = new Countdown();
@@ -138,10 +145,15 @@ export class HeldWeapon {
     this.#material = solidMaterial(haze, true);
     this.#rack = new WeaponRack(this.#material);
     this.#arms = { left: new Arm(LEFT, this.#material), right: new Arm(RIGHT, this.#material) };
-    const group = new Group();
-    group.scale.setScalar(WEAPON_VOXEL_METRES);
-    this.#thrown = { group, shelf: new ModelShelf(group, this.#material) };
-    this.group.add(this.#rack.group, this.#arms.left.group, this.#arms.right.group, group);
+    const shelved = (): { group: Group; shelf: ModelShelf } => {
+      const group = new Group();
+      group.scale.setScalar(WEAPON_VOXEL_METRES);
+      this.group.add(group);
+      return { group, shelf: new ModelShelf(group, this.#material) };
+    };
+    this.#thrown = shelved();
+    this.#torch = shelved();
+    this.group.add(this.#rack.group, this.#arms.left.group, this.#arms.right.group);
     this.group.visible = false;
   }
 
@@ -172,6 +184,11 @@ export class HeldWeapon {
     return new Vector3(...tipOf(weapon)).applyMatrix4(group.matrix).toArray();
   }
 
+  /** Where the glass of their torch is, or would be, in the same way. */
+  get torch(): Position {
+    return this.#torch.group.position.toArray();
+  }
+
   /** `strength` is 1 for a rifle. */
   fire(strength: number): void {
     this.#kick = 1;
@@ -198,6 +215,7 @@ export class HeldWeapon {
   dispose(): void {
     this.#rack.dispose();
     this.#thrown.shelf.dispose();
+    this.#torch.shelf.dispose();
     this.#arms.left.dispose();
     this.#arms.right.dispose();
     this.#material.dispose();
@@ -284,6 +302,31 @@ export class HeldWeapon {
     const right = this.#right.clone().applyMatrix4(group.matrix).lerp(this.#away(RIGHT), this.#putAway);
     this.#arms.right.reach(team, right, group.quaternion);
     this.#placeLeftHand(handling);
+    this.#placeTorch(handling);
+  }
+
+  /** Clamps the torch under the barrel, or puts it into the left fist beside a blade. */
+  #placeTorch({ weapon, throwTicks, isLit }: Handling): void {
+    const { group, shelf } = this.#torch;
+    const spot = torchSpot(weapon);
+    if (spot === null) {
+      group.position.copy(this.#guard()).z -= TORCH_GRIP * WEAPON_VOXEL_METRES;
+      group.quaternion.identity();
+    } else {
+      group.position.set(...spot).applyMatrix4(this.#rack.group.matrix);
+      group.quaternion.copy(this.#rack.group.quaternion);
+    }
+    if (isLit && this.#putAway < GONE_FROM && (spot !== null || throwTicks === 0)) {
+      shelf.show("torch", () => TORCH_MODEL);
+    } else {
+      shelf.hide();
+    }
+  }
+
+  /** Where the left fist is beside a blade. */
+  #guard(): Vector3 {
+    const guard = new Vector3(...GUARD).addScaledVector(this.#shift, COUNTERSWING);
+    return guard.lerp(this.#away(LEFT), this.#putAway);
   }
 
   /** The left hand is on the weapon, throws something, or is raised beside a blade. */
@@ -296,8 +339,7 @@ export class HeldWeapon {
       this.#thrown.group.position.set(...throwing.at);
       this.#arms.left.reach(team, this.#thrown.group.position, turn);
     } else if (carriageOf(weapon) === Carriage.blade) {
-      const guard = new Vector3(...GUARD).addScaledVector(this.#shift, COUNTERSWING);
-      this.#arms.left.reach(team, guard.lerp(this.#away(LEFT), this.#putAway), new Quaternion());
+      this.#arms.left.reach(team, this.#guard(), new Quaternion());
     } else {
       const left = this.#left.clone().applyMatrix4(group.matrix).lerp(this.#away(LEFT), this.#putAway);
       this.#arms.left.reach(team, left, group.quaternion);
@@ -332,14 +374,15 @@ export class HeldWeapon {
     return new Vector3(side * LEDGE.across, LEDGE.up + pull, LEDGE.ahead);
   }
 
-  #placeWeapon({ weapon, drawTicks, throwTicks }: Handling): void {
+  #placeWeapon({ weapon, drawTicks, throwTicks, isLit }: Handling): void {
     const { isBlade } = ARSENAL[weapon];
     const { shift, turn, side, bounce } = this.#sway;
     // A weapon that is just being taken up comes from below. In one hand it sinks a little.
     const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0) + this.#drawn + this.#putAway * PUT_AWAY;
     const { hip, aimed } = holdOf(weapon);
+    const sprint = this.#sprint * (isLit && !isBlade ? LIT_SPRINT : 1);
     const between = (axis: "x" | "y" | "z"): number =>
-      MathUtils.lerp(MathUtils.lerp(hip[axis], SPRINTING[axis], this.#sprint), aimed[axis], this.#aim);
+      MathUtils.lerp(MathUtils.lerp(hip[axis], SPRINTING[axis], sprint), aimed[axis], this.#aim);
     // At the eye a movement must not hide what its holder aims at.
     const free = 1 - this.#aim * 0.6;
     const { group } = this.#rack;
@@ -350,7 +393,7 @@ export class HeldWeapon {
       between("z") + shift.z + this.#shift.z * free,
     );
     // A blade is carried upright, whoever runs with it.
-    const lowering = isBlade ? this.#sprint * 0.35 : this.#sprint;
+    const lowering = isBlade ? sprint * 0.35 : sprint;
     group.rotation.set(
       turn.x +
         dip * 0.5 +

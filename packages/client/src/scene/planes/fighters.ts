@@ -3,13 +3,17 @@ import { redSideStar, redTopStar, roundSideStar, roundTopStar, sideCross, topCro
 import { mirrored } from "../solid/mirrored.ts";
 import { box, ribs, tube, wing } from "../solid/shapes.ts";
 import {
+  atTip,
   BLACK,
   canopyOf,
   exhausts,
   FRAME,
   fin,
+  inFrontEdge,
   invasionStripes,
+  type PlaneLights,
   type PlaneModel,
+  panesOf,
   STEEL,
   spinner,
   WHITE,
@@ -41,6 +45,13 @@ const MUSTANG_WING = wing(
   SILVER.top,
   SILVER.belly,
 );
+
+/** The P-51D has its landing light in the well of its left wheel, where the older ones had it in the wing. */
+const MUSTANG_LIGHTS: PlaneLights = {
+  landing: [-10, -4.9, -9],
+  tip: atTip(MUSTANG_WING),
+  tail: [0, 6, 49.9],
+};
 
 /** The P-51: bare metal, a bubble over the pilot, square wing tips, and a scoop under its belly. */
 export const MUSTANG: PlaneModel = {
@@ -93,6 +104,7 @@ export const MUSTANG: PlaneModel = {
     ...[29, 31.4, 33.8].flatMap((x) => mirrored(tube([x, -2.1], [-10.4, -7.6], 0.45, BLACK))),
     ...onWing(MUSTANG_WING, [42, 0], (at) => roundTopStar(at, 4)).flatMap(mirrored),
     ...roundSideStar([3.5, 0.6, 17.6], 2.4).flatMap(mirrored),
+    ...panesOf(MUSTANG_LIGHTS),
   ],
   canopy: canopyOf(
     [
@@ -105,6 +117,7 @@ export const MUSTANG: PlaneModel = {
   ),
   propellers: [{ at: [0, 0, -45], reach: 17 }],
   muzzles: [-33.8, -31.4, -29, 29, 31.4, 33.8].map((x) => [x, -2.1, -11]),
+  lights: MUSTANG_LIGHTS,
 };
 
 const LIGHT_GREY = { top: "#76807d", belly: "#aab4b2", dark: "#4c5650" } as const;
@@ -131,6 +144,13 @@ const MESSERSCHMITT_WING = wing(
   LIGHT_GREY.top,
   LIGHT_GREY.belly,
 );
+
+/** Between the radiator and the slat of its left wing. */
+const MESSERSCHMITT_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(MESSERSCHMITT_WING, 22),
+  tip: atTip(MESSERSCHMITT_WING),
+  tail: [0, 5, 46.5],
+};
 
 /** The Bf 109: small and narrow, with a yellow chin, a caged canopy and round wing tips. */
 export const MESSERSCHMITT: PlaneModel = {
@@ -196,6 +216,7 @@ export const MESSERSCHMITT: PlaneModel = {
     ...onWing(MESSERSCHMITT_WING, [32, -1], (at) => topCross(at, 4)).flatMap(mirrored),
     ...sideCross([2.85, 0.6, 14], 2.6, 0).flatMap(mirrored),
     bandOn(MESSERSCHMITT_BODY, [25, 28], YELLOW),
+    ...panesOf(MESSERSCHMITT_LIGHTS),
   ],
   canopy: [
     ...canopyOf(
@@ -215,6 +236,7 @@ export const MESSERSCHMITT: PlaneModel = {
     [0, 0, -49],
     [1.6, 4, -28],
   ],
+  lights: MESSERSCHMITT_LIGHTS,
 };
 
 const MEADOW = { top: "#6a8a58", belly: "#93b8c8", dark: "#3f5638", nose: "#b5342b" } as const;
@@ -241,6 +263,12 @@ const YAK_WING = wing(
   MEADOW.top,
   MEADOW.belly,
 );
+
+const YAK_9_LIGHTS: PlaneLights = {
+  landing: inFrontEdge(YAK_WING, 28),
+  tip: atTip(YAK_WING),
+  tail: [0, 7, 45.6],
+};
 
 /** The Yak-9: slender and smooth, green over light blue, with a red nose and its radiator under the pilot. */
 export const YAK_9: PlaneModel = {
@@ -294,6 +322,7 @@ export const YAK_9: PlaneModel = {
     ...redSideStar([3.3, 0.6, 12], 2.2).flatMap(mirrored),
     ...redSideStar([0.55, 6.6, 40.6], 2).flatMap(mirrored),
     tube([0, 0], [-47.4, -46], 0.5, STEEL),
+    ...panesOf(YAK_9_LIGHTS),
   ],
   // Panes all the way back, where the 109 has none.
   canopy: canopyOf(
@@ -310,4 +339,5 @@ export const YAK_9: PlaneModel = {
     [0, 0, -48],
     [-1.4, 4, -27],
   ],
+  lights: YAK_9_LIGHTS,
 };

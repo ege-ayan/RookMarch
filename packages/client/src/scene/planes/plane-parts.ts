@@ -1,6 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 
-import { bandOn } from "../solid/bands.ts";
+import { bandOn, sectionAt } from "../solid/bands.ts";
 import type { Solid } from "../solid/box-model.ts";
 import type { Model } from "../solid/fleet.ts";
 import type { Loft } from "../solid/loft.ts";
@@ -18,10 +18,14 @@ export type PlanePart = "airframe" | "canopy";
 /** Where the middle of a propeller is, in voxels, and how long its blades are. */
 export type Propeller = { at: readonly [x: number, y: number, z: number]; reach: number };
 
+/** Where the glass of its lights is, in voxels from its middle: the landing light on the left, and that on its right tip. */
+export type PlaneLights = { landing: Position; tip: Position; tail: Position };
+
 export type PlaneModel = Model<PlanePart> & {
   propellers: readonly Propeller[];
   /** Where its guns end, in voxels from its middle. They are seen to fire in turns. */
   muzzles: readonly Position[];
+  lights: PlaneLights;
 };
 
 export const BLACK = "#1f1f1e";
@@ -31,6 +35,9 @@ export const FRAME = "#3a3d36";
 export const RUBBER = "#1f1f1f";
 export const STEEL = "#5a5e60";
 export const YELLOW = "#d8b23c";
+
+/** Panes of the lights that tell where an aircraft is: red on its left, green on its right, white behind. */
+const PANES = { left: "#b3362a", right: "#3d9a58", clear: "#dfe3da" } as const;
 
 type Span = readonly [from: number, to: number];
 
@@ -76,4 +83,28 @@ export function invasionStripes(on: Loft, from: number, wide: number): Loft[] {
   return [WHITE, BLACK, WHITE, BLACK, WHITE].map((color, index) =>
     bandOn(on, [from + index * wide, from + (index + 1) * wide], color),
   );
+}
+
+/** The landing light in the front edge of the left wing, so far from the middle. */
+export function inFrontEdge({ sections }: Loft, x: number): Position {
+  const { middle, half } = sectionAt(sections, x);
+  return [-x, middle[0], middle[1] - half[1]];
+}
+
+/** The light at the very end of the right wing. */
+export function atTip({ sections }: Loft): Position {
+  const { at, middle } = sections.at(-1) ?? sectionAt(sections, 0);
+  return [at, middle[0], middle[1]];
+}
+
+/** The panes of all its lights. */
+export function panesOf({ landing: [x, y, z], tip, tail }: PlaneLights): Solid[] {
+  const pane = ([across, up, along]: Position, color: string): Solid =>
+    box([across - 0.5, up - 0.4, along - 0.9], [across + 0.5, up + 0.4, along + 0.6], color);
+  return [
+    box([x - 1.2, y - 0.6, z - 0.15], [x + 1.2, y + 0.6, z + 1.2], PANES.clear),
+    pane(tip, PANES.right),
+    pane([-tip[0], tip[1], tip[2]], PANES.left),
+    pane(tail, PANES.clear),
+  ];
 }

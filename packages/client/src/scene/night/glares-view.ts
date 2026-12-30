@@ -1,6 +1,7 @@
 import {
   AdditiveBlending,
   BufferGeometry,
+  type Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -12,7 +13,7 @@ import {
   Vector3,
 } from "three";
 
-import type { Beam } from "./night-light.ts";
+import type { Beam, Marker } from "./night-light.ts";
 
 const CAPACITY = 96;
 /** How many flat sides the cone of light in the air has. */
@@ -20,12 +21,21 @@ const SIDES = 20;
 /** Dust and damp show a beam in the air only so far, as a share of how far it lights up the ground. */
 const SHAFT_SHARE = 0.55;
 const AHEAD = new Vector3(0, 0, -1);
+/** How bright a lamp is from the side, next to how it is from ahead. A marker is made to be seen from all over. */
+const FROM_THE_SIDE = { lamp: 0.12, marker: 0.85 } as const;
+/** How wide the glass of a marker is from its middle, in metres. */
+const MARKER_GLASS = 0.05;
 
-/** A lamp dazzles whoever it points at, and is a mere spark from the side. */
+/**
+ * A lamp is a bright point for whoever looks into it, and never hides who carries it: what is seen of it is hardly
+ * larger than its glass. From the side it is a mere spark, and from behind nothing.
+ */
 const GLARE_VERTEX_SHADER = /* glsl */ `
   in vec3 place;
   in vec3 way;
   in vec3 color;
+  // How wide its glass is, and how bright it is from the side.
+  in vec2 glass;
 
   out vec2 vAcross;
   out vec3 vColor;
@@ -34,16 +44,18 @@ const GLARE_VERTEX_SHADER = /* glsl */ `
     vec4 seen = viewMatrix * vec4(place, 1.0);
     float metres = length(seen.xyz);
     vec3 towardsEyes = -seen.xyz / metres;
-    float facing = max(0.0, dot((viewMatrix * vec4(way, 0.0)).xyz, towardsEyes));
-    float dazzle = facing * facing * facing;
+    float facing = dot((viewMatrix * vec4(way, 0.0)).xyz, towardsEyes);
+    float inside = pow(max(0.0, facing), 6.0);
     vAcross = position.xy;
-    vColor = color * (0.12 + 0.88 * dazzle) * (1.0 - smoothstep(260.0, 420.0, metres));
+    float bright = mix(glass.y, 1.0, inside) * smoothstep(-0.3, 0.15, facing);
+    vColor = color * bright * (1.0 - smoothstep(260.0, 420.0, metres));
     // Never less than a few pixels, or nobody would see it from afar.
-    float radius = 0.16 + 0.75 * dazzle + metres * (0.004 + 0.012 * dazzle);
-    // In front of the lamp and not inside of it.
-    seen.xyz += towardsEyes * min(0.3, metres * 0.5);
+    float radius = glass.x * (1.8 + 1.4 * inside) + metres * (0.0036 + 0.0018 * inside);
     seen.xy += position.xy * radius;
     gl_Position = projectionMatrix * seen;
+    // What the lamp is set into does not cut its light in half.
+    vec4 nearer = projectionMatrix * vec4(seen.xyz + towardsEyes * min(0.25, metres * 0.5), 1.0);
+    gl_Position.z = nearer.z / nearer.w * gl_Position.w;
   }
 `;
 
@@ -54,7 +66,7 @@ const GLARE_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     float away = length(vAcross);
     float halo = max(0.0, 1.0 - away);
-    gl_FragColor = vec4(vColor * (smoothstep(0.34, 0.2, away) + halo * halo * 0.55), 1.0);
+    gl_FragColor = vec4(vColor * (smoothstep(0.44, 0.26, away) * 0.9 + halo * halo * 0.32), 1.0);
   }
 `;
 
@@ -80,7 +92,10 @@ const SHAFT_VERTEX_SHADER = /* glsl */ `
     vAway = -position.z;
     vSeen = seen.xyz;
     vFacing = (viewMatrix * vec4(turned(vec3(normal.xy, normal.z * size.y / size.x)), 0.0)).xyz;
-    vColor = color;
+    // Whoever stands in a beam sees the lamp, and not the air in front of their own eyes shine.
+    vec3 fromLamp = normalize(cameraPosition - place);
+    float within = dot(turned(vec3(0.0, 0.0, -1.0)), fromLamp);
+    vColor = color * (1.0 - 0.85 * smoothstep(0.55, 0.92, within));
     gl_Position = projectionMatrix * seen;
   }
 `;
@@ -103,7 +118,7 @@ const SHAFT_FRAGMENT_SHADER = /* glsl */ `
 /** What is seen of lamps and torches themselves: their glare, and their light in the air. */
 export class GlaresView {
   readonly group = new Group();
-  readonly #glares = instancesOf(quad(), { place: 3, way: 3, color: 3 });
+  readonly #glares = instancesOf(quad(), { place: 3, way: 3, color: 3, glass: 2 });
   readonly #shafts = instancesOf(cone(), { place: 3, turn: 4, color: 3, size: 2 });
   readonly #materials = [
     additive(GLARE_VERTEX_SHADER, GLARE_FRAGMENT_SHADER),
@@ -120,29 +135,27 @@ export class GlaresView {
     }
   }
 
-  show(beams: readonly Beam[]): void {
-    let count = 0;
-    for (const { lamps, towards, metres, freeMetres, spread, color, isOwn } of beams) {
+  show(beams: readonly Beam[], markers: readonly Marker[]): void {
+    const lamps = beams.flatMap((beam) => beam.lamps.map((place) => ({ ...beam, place }))).slice(0, CAPACITY);
+    for (const [index, { place, towards, metres, freeMetres, spread, color, isOwn }] of lamps.entries()) {
       const turn = new Quaternion().setFromUnitVectors(AHEAD, new Vector3(...towards));
       const length = Math.min(metres * SHAFT_SHARE, freeMetres);
-      for (const lamp of lamps.slice(0, CAPACITY - count)) {
-        const shown = isOwn ? 0.4 : 1;
-        write(this.#glares, count, { place: lamp, way: towards, color: color.toArray() });
-        write(this.#shafts, count, {
-          place: lamp,
-          turn: turn.toArray(),
-          color: color.clone().multiplyScalar(shown).toArray(),
-          size: [length, Math.tan(spread * 0.8) * length],
-        });
-        count += 1;
-      }
+      write(this.#shafts, index, {
+        place,
+        turn: turn.toArray(),
+        color: hueOf(color).map((channel) => channel * (isOwn ? 0.4 : 1)),
+        size: [length, Math.tan(spread * 0.8) * length],
+      });
     }
-    for (const geometry of [this.#glares, this.#shafts]) {
-      geometry.instanceCount = count;
-      for (const attribute of Object.values(geometry.attributes)) {
-        attribute.needsUpdate ||= attribute instanceof InstancedBufferAttribute;
-      }
+    const shining = [
+      ...lamps.map(({ glass, ...lamp }) => ({ ...lamp, glass: [glass, FROM_THE_SIDE.lamp] })),
+      ...markers.map((marker) => ({ ...marker, glass: [MARKER_GLASS, FROM_THE_SIDE.marker] })),
+    ].slice(0, CAPACITY);
+    for (const [index, { place, towards, color, glass }] of shining.entries()) {
+      write(this.#glares, index, { place, way: towards, color: hueOf(color), glass });
     }
+    commit(this.#shafts, lamps.length);
+    commit(this.#glares, shining.length);
   }
 
   dispose(): void {
@@ -175,6 +188,19 @@ function instancesOf(shape: BufferGeometry, sizes: Readonly<Record<string, numbe
   }
   geometry.instanceCount = 0;
   return geometry;
+}
+
+/** A colour as bright as it can be without turning white. */
+function hueOf({ r, g, b }: Color): number[] {
+  const brightest = Math.max(r, g, b);
+  return [r / brightest, g / brightest, b / brightest];
+}
+
+function commit(geometry: InstancedBufferGeometry, count: number): void {
+  geometry.instanceCount = count;
+  for (const attribute of Object.values(geometry.attributes)) {
+    attribute.needsUpdate ||= attribute instanceof InstancedBufferAttribute;
+  }
 }
 
 function write(geometry: BufferGeometry, index: number, values: Readonly<Record<string, readonly number[]>>): void {

@@ -2,9 +2,10 @@ import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import { STANDING } from "@rookmarch/shared/movement/player";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
-import { type Matrix4, Object3D, Quaternion, Vector3 } from "three";
+import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
 
 import { gripsOf } from "../weapons/holds.ts";
+import { TORCH_GRIP, torchSpot } from "../weapons/torch.ts";
 import type { Spot } from "../weapons/track.ts";
 import { WEAPON_VOXEL_METRES } from "../weapons/weapon-models.ts";
 import { fallOf, tippedAt } from "./falls.ts";
@@ -28,6 +29,8 @@ import type { Motion } from "./steps.ts";
 export type Placing = {
   part: (part: SoldierPart, at: Matrix4) => void;
   weapon: (weapon: HandWeapon, at: Matrix4) => void;
+  /** The one that burns in their hands, or under their weapon. */
+  torch: (at: Matrix4) => void;
 };
 
 type Posed = Pick<ShownSoldier, "pose" | "weapon" | "mount">;
@@ -103,6 +106,10 @@ export class SoldierRig {
     }
     this.#root.updateMatrixWorld();
     this.#place(place, weapon, pose.isParachuting && pose.isAlive);
+    const hasHandsFree = Math.max(motion.climb, motion.swim) < 0.5;
+    if (weapon !== null && pose.isLit && pose.isAlive && !pose.isDown && hasHandsFree) {
+      place.torch(this.#torchOn(weapon));
+    }
   }
 
   /** Puts the soldier on their feet, or on the ground once they have died. */
@@ -202,6 +209,18 @@ export class SoldierRig {
 
   #shoulder(side: typeof LEFT | typeof RIGHT): Vector3 {
     return new Vector3(side * SHOULDER.across, SHOULDER.up, 0).applyMatrix4(this.#torso.matrix);
+  }
+
+  /** Where the glass of a torch is: under the barrel, or in the left fist beside a blade. */
+  #torchOn(weapon: HandWeapon): Matrix4 {
+    const spot = torchSpot(weapon);
+    if (spot !== null) {
+      return this.#weapon.matrixWorld.clone().multiply(new Matrix4().makeTranslation(...spot));
+    }
+    const { scale } = this.#weapon;
+    const [x, y, z] = FREE_HAND;
+    const inFist = new Matrix4().makeTranslation(x, y, z - TORCH_GRIP * scale.z).scale(scale);
+    return inFist.premultiply(this.#aim.matrixWorld);
   }
 
   #place(place: Placing, weapon: HandWeapon | null, hasParachute: boolean): void {
