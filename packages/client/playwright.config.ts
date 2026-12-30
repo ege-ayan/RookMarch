@@ -13,8 +13,8 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   // Every page draws the whole game on a large map, and a test opens up to three of them. More tests at once leave the
-  // server no time to run the matches.
-  workers: 2,
+  // server no time to run the matches. The computers of CI are small, so it spreads the tests over several of them.
+  workers: ci ? 1 : 2,
   // Some tests need three players, each drawn without a graphics card, on a computer that may be busy.
   timeout: 60_000,
   expect: { timeout: LOADING_MS },
