@@ -35,7 +35,7 @@ Last updated: 30 December 2026
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
-**The menu** has five buttons and nothing else: Quick match, Custom lobby, Night Shift, Settings and Armoury. Night Shift opens the same lobby as Custom lobby, with that game chosen.
+**The menu** has five buttons and nothing else: Quick match, Custom lobby, Night Shift, Settings and Armoury. Night Shift opens the same lobby as Custom lobby, with that game chosen. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a skull for the Night Shift. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
 
 **A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, what everyone fights as and the player's own soldier in 3D. There
 

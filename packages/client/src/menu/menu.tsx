@@ -1,11 +1,14 @@
 import { MAX_PLAYER_NAME_LENGTH, parsePlayerName } from "@rookmarch/shared/player-name";
 import { parseRoomCode, ROOM_CODE_LENGTH } from "@rookmarch/shared/room-code";
 import { Mode } from "@rookmarch/shared/rules";
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { anyTip } from "../loading/tips.ts";
 import { rememberedName, rememberName } from "../remembered-name.ts";
 import { WEBSITE } from "../website.ts";
+import { Backdrop } from "./backdrop.tsx";
+import { Figure } from "./figures.ts";
 
 export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", room: "room" } as const;
 
@@ -24,10 +27,26 @@ type MenuProps = {
   onOpenSettings: () => void;
 };
 
+/** What one can point at, what it turns the bricks behind the menu into, and what is said about it there. */
+const WAYS = {
+  quickMatch: {
+    figure: Figure.rook,
+    about: "Twelve against twelve, and three zones to hold. Bots take the empty places.",
+  },
+  invitation: { figure: Figure.rook, about: "Straight into the room that you were sent a link to." },
+  ownRoom: { figure: Figure.flag, about: "A room of your own. You pick the map, the rules, the sides and every bot." },
+  night: { figure: Figure.skull, about: "One to four of you, a hundred waves of the dead, and one sunrise." },
+  armoury: { figure: Figure.gun, about: "Every weapon and vehicle to turn around, and your five loadouts." },
+  settings: { figure: Figure.spanner, about: "The mouse, the picture, the sound, and what every key does." },
+} as const;
+type Way = (typeof WAYS)[keyof typeof WAYS];
+
 /** A name, and five ways on. Everything else waits behind them. */
 export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSettings }: MenuProps): JSX.Element {
   const [name, setName] = useState(rememberedName);
   const [problem, setProblem] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<Way | null>(null);
+  const [tip] = useState(anyTip);
 
   const play = (destination: Destination): void => {
     const shown = parsePlayerName(name);
@@ -38,10 +57,12 @@ export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSet
     setProblem(null);
     onPlay(shown, destination);
   };
+  const first = invitedTo === null ? WAYS.quickMatch : WAYS.invitation;
 
   return (
     <main class="menu">
-      <section class="panel">
+      <Backdrop figure={pointed?.figure ?? Figure.rook} />
+      <section class="orders">
         <h1>Rookmarch</h1>
         <p role="alert" class="notice">
           {problem ?? notice}
@@ -72,56 +93,96 @@ export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSet
             />
           </label>
           <div class="ways">
-            <button type="submit" class="primary" disabled={busy}>
+            <WayButton way={first} look="primary" disabled={busy} onPoint={setPointed}>
               {invitedTo === null ? "Quick match" : `Join room ${invitedTo}`}
-            </button>
-            {invitedTo === null && <OwnRooms busy={busy} play={play} />}
-            <button type="button" onClick={onOpenSettings}>
-              Settings
-            </button>
-            <button type="button" onClick={onOpenArmoury}>
+            </WayButton>
+            {invitedTo === null && <OwnRooms busy={busy} play={play} onPoint={setPointed} />}
+            <WayButton way={WAYS.armoury} onPoint={setPointed} onClick={onOpenArmoury}>
               Armoury
-            </button>
+            </WayButton>
+            <WayButton way={WAYS.settings} onPoint={setPointed} onClick={onOpenSettings}>
+              Settings
+            </WayButton>
           </div>
         </form>
-        {invitedTo === null ? (
-          <CodeForm busy={busy} play={play} setProblem={setProblem} />
-        ) : (
-          <a href="/">Play somewhere else</a>
-        )}
         <footer>
+          {invitedTo === null ? (
+            <CodeForm busy={busy} play={play} setProblem={setProblem} />
+          ) : (
+            <a href="/">Play somewhere else</a>
+          )}
           <a href={WEBSITE}>rookmarch.party</a>
         </footer>
       </section>
+      <p class="briefing" aria-hidden="true" key={pointed?.about ?? tip}>
+        {pointed?.about ?? tip}
+      </p>
     </main>
+  );
+}
+
+type Pointing = { onPoint: (way: Way | null) => void };
+
+type WayButtonProps = Pointing & {
+  way: Way;
+  look?: "primary" | "night";
+  disabled?: boolean;
+  /** Without one it sends the form. */
+  onClick?: () => void;
+  children: ComponentChildren;
+};
+
+function WayButton({ way, look, disabled = false, onPoint, onClick, children }: WayButtonProps): JSX.Element {
+  const point = (): void => {
+    onPoint(way);
+  };
+  const leave = (): void => {
+    onPoint(null);
+  };
+  return (
+    <button
+      type={onClick === undefined ? "submit" : "button"}
+      class={look}
+      disabled={disabled}
+      aria-description={way.about}
+      onMouseEnter={point}
+      onMouseLeave={leave}
+      onFocus={point}
+      onBlur={leave}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 
 type WayProps = { busy: boolean; play: (destination: Destination) => void };
 
 /** Both lead to the same screen, where the host may still change everything. */
-function OwnRooms({ busy, play }: WayProps): JSX.Element {
+function OwnRooms({ busy, play, onPoint }: WayProps & Pointing): JSX.Element {
   return (
     <>
-      <button
-        type="button"
+      <WayButton
+        way={WAYS.ownRoom}
         disabled={busy}
+        onPoint={onPoint}
         onClick={() => {
           play({ kind: DestinationKind.newRoom, mode: Mode.zones });
         }}
       >
         Custom lobby
-      </button>
-      <button
-        type="button"
-        class="night"
+      </WayButton>
+      <WayButton
+        way={WAYS.night}
+        look="night"
         disabled={busy}
+        onPoint={onPoint}
         onClick={() => {
           play({ kind: DestinationKind.newRoom, mode: Mode.night });
         }}
       >
         Night Shift
-      </button>
+      </WayButton>
     </>
   );
 }

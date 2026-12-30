@@ -100,10 +100,12 @@ export function App(): JSX.Element {
     [backToMenu, invitedTo],
   );
 
+  const isInMenu = isOpen && visit === null && !isInArmoury;
   return (
     <>
       <GameScreen
         visit={visit}
+        isHidden={isInMenu}
         settings={settings}
         onOpen={open}
         onSettingsChange={change}
@@ -113,7 +115,7 @@ export function App(): JSX.Element {
         }}
         onClosed={closed}
       />
-      {isOpen && visit === null && !isInArmoury && (
+      {isInMenu && (
         <Menu
           invitedTo={invitedTo}
           notice={notice}

@@ -28,6 +28,8 @@ const ASSETS_SHARE = 0.2;
 type GameScreenProps = {
   /** The room to play in, or null for only a view of the map. */
   visit: Visit | null;
+  /** Something covers all of it. */
+  isHidden: boolean;
   settings: Settings;
   onSettingsChange: (settings: Settings) => void;
   onOpenSettings: () => void;
@@ -40,7 +42,7 @@ type GameScreenProps = {
 
 /** The map with everything drawn over it that belongs to a room. */
 export function GameScreen(props: GameScreenProps): JSX.Element {
-  const { visit, settings, onSettingsChange, onClosed, onOpen } = props;
+  const { visit, isHidden, settings, onSettingsChange, onClosed, onOpen } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const nameTags = useRef<HTMLDivElement>(null);
   const crosshair = useRef<HTMLDivElement>(null);
@@ -124,6 +126,12 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   useEffect(() => {
     game.current?.apply(settings);
   }, [settings]);
+
+  useEffect(() => {
+    if (game.current !== null) {
+      game.current.isHidden = isHidden;
+    }
+  }, [isHidden]);
 
   const hasAll = loading === null && assets === 1;
   useEffect(() => {

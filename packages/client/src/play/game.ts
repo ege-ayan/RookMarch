@@ -189,6 +189,7 @@ const EDGE_LOOKS = {
 } as const;
 
 /** By day nobody sells anything. */
+const NOTHING_DRAWN = { drawCalls: 0, triangles: 0 } as const;
 const NO_COUNTERS = { stores: [], doors: [], engines: [] } as const;
 
 /** Faster than anyone walks. */
@@ -222,6 +223,8 @@ export class Game {
   #loaded: number | null = null;
   /** Whether the graphics card is ready for all there is. */
   #isWarm = false;
+  /** Whether something else covers the whole picture, which then need not be drawn. */
+  isHidden = false;
   /** What was last said about the map that is on its way. */
   #told: Loading | null = null;
   readonly #controls: Controls;
@@ -555,26 +558,28 @@ export class Game {
     this.#ripple(viewer, seconds);
     const zones = this.#shownZones(seconds);
     this.#zones = zones;
-    const cost = this.#view.draw({
-      viewpoint: this.#spectacle.tremor.shaken(viewpoint),
-      isUnderWater: isUnder,
-      soldiers,
-      self: this.#ownShadow(viewer),
-      tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
-      planes: this.#shown.planes,
-      guns: shownGuns(this.#shown, viewer),
-      crates: this.#shown.crates,
-      droppedWeapons: this.#match?.droppedWeapons ?? [],
-      zones,
-      smoke: this.#spectacle.smoke,
-      bullets: [...this.#spectacle.streaks(), ...(this.#night?.streaks() ?? [])],
-      weapon: this.#handling(),
-      cockpit,
-      night,
-      darkness: this.#darkness(now, seconds, { eyes: viewpoint.eyes, cockpit }),
-      strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
-      seconds,
-    });
+    const cost = this.isHidden
+      ? NOTHING_DRAWN
+      : this.#view.draw({
+          viewpoint: this.#spectacle.tremor.shaken(viewpoint),
+          isUnderWater: isUnder,
+          soldiers,
+          self: this.#ownShadow(viewer),
+          tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
+          planes: this.#shown.planes,
+          guns: shownGuns(this.#shown, viewer),
+          crates: this.#shown.crates,
+          droppedWeapons: this.#match?.droppedWeapons ?? [],
+          zones,
+          smoke: this.#spectacle.smoke,
+          bullets: [...this.#spectacle.streaks(), ...(this.#night?.streaks() ?? [])],
+          weapon: this.#handling(),
+          cockpit,
+          night,
+          darkness: this.#darkness(now, seconds, { eyes: viewpoint.eyes, cockpit }),
+          strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
+          seconds,
+        });
     this.#tellLoading();
     this.#controls.zoom = this.#view.zoom;
     const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
