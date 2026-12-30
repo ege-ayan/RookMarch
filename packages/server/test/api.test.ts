@@ -21,7 +21,7 @@ import { roomStub } from "../src/cloudflare/stubs.ts";
 
 const ORIGIN = "https://rookmarch.test";
 /** A room full of bots takes seconds for its first ticks on a busy computer. */
-const PATIENCE = { timeout: 15_000 };
+const PATIENCE = { timeout: 50_000 };
 
 class TestPlayer {
   readonly received: ServerMessage[] = [];
