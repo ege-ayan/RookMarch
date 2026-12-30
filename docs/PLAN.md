@@ -1,7 +1,7 @@
 # Rookmarch: Game and Technical Plan
 
 An online 12v12 WW2 team shooter with a voxel, pixelated look that runs in the browser.
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 ## 1. Settled decisions
 
@@ -579,6 +579,69 @@ Decided and built on 29 December 2026 after the owner's notes. The rules are in 
 | Strongholds, length and points of a match, people among bots, five buttons in the menu, one medal at a time, coming back only when asked | 2.1 |
 | Crossroads gone | 2.2 |
 | A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), section 0 |
+
+### 6.3 Playing alone without a server
+
+Planned on 30 December 2026, not built yet.
+
+**What it is.** The match of somebody who plays alone, against bots or in a Night Shift, runs in their own browser instead of in a Durable Object. It is the same match by the same rules, not a second game mode.
+
+**Why**
+- No way to a server and back: the round trip is gone, and a bad network no longer matters.
+- A match can be paused, which a shared one never can.
+- A release disconnects none of these matches, and they go on while the server cannot be reached.
+- It is the ground for rooms that a friend hosts, should we want those later.
+
+Money is not the reason. An hour alone on the server costs about $0.007, and an hour of a room with 24 people about $0.045 once the plan's allowance is used up. Nearly all of the latter is what people send, 60 packets a second each. Sending them in pairs would save more, at the cost of up to 17 ms.
+
+**What the player sees**
+- The menu keeps its five buttons. Custom lobby and Night Shift open a room in the browser at once, with no code and no address of its own.
+- "Copy invite link" moves the room to the server first and then copies the link. Letting strangers in does the same. The settings, the bots, the side and the loadouts move along. During a match the button says that inviting somebody ends it, as everybody then meets in the lobby.
+- While the mouse is free or the page is hidden, the match stands still.
+- Loading the page again loses the room. A room on the server waits two minutes for its people; this one has nowhere to wait.
+- Quick match stays on the server, also when nobody else is there yet: somebody may come at any moment.
+
+**How it is built**
+
+| Part | Today | Then |
+|---|---|---|
+| Match, bots, night (83 files) | In `packages/server`, already without anything of Cloudflare | A package of its own, `packages/match`, which knows neither the DOM nor Node, like `shared`. Server and client both use it |
+| Clock | `RoomObject` calls `Room.step` by a `TickSchedule` | A worker of the client does the same (`play/match-worker.ts`), and stops the clock for a pause |
+| Line | `RoomConnection` opens a `WebSocket` | It is given a line: a socket, or the port of the worker. The packets stay the same bytes, so nothing after it knows the difference, and `?lag=150` still works |
+| Maps | The server opens arenas that a release has saved | The worker builds the map, so nobody downloads one. The saved ways of bots stay a matter of the server; without them bots search for their ways |
+| Gzip | `node:zlib` in `arena.ts` and `routes.ts` | Whoever has saved ways hands in what opens them. This is the only thing of Node in there |
+| Foul names | `Room` asks `decent-name.ts` itself | The server hands the check in. Alone anybody may be called anything, and the server checks the name when the room moves |
+
+**Measured** on an M4 under Node, one minute of a match with a map built on the spot and no saved ways:
+
+| | Berlin, 24 bots | Stalingrad, 24 bots | Hollenfels, night |
+|---|---|---|---|
+| Building the map | 1.0 s | 1.3 s | 1.0 s |
+| Grids for bots and the dead | 0.8 s | 0.7 s | 1.0 s |
+| Tick in the first 5 seconds, median / p99 | 2.1 / 7.4 ms | 2.1 / 7.1 ms | under 1 ms |
+| Tick after that, median / p99 | 1.0 / 3.1 ms | 1.0 / 3.0 ms | 0.1 / 0.5 ms |
+
+A tick may take 16.6 ms, so there is room for a computer that is half as fast. The night was measured in its first minute only, with few of the dead. The worker is 0.9 MB of script, 0.27 MB compressed, and loads only with the first room.
+
+**Steps.** Each one can go online by itself.
+
+1. **Measure on the reference devices (4.8)** in a real browser: the tick, the frame rate beside it, the memory, and a late wave of a night. *Done when* the p99 of the tick stays under 12 ms and the frame rate keeps to its target. Otherwise the server keeps the matches, and the plan ends here.
+2. **`packages/match`:** move the files and their tests, and hand in gzip and the check of names. *Done when* the server does what it did, and the package compiles without the types of Node, the DOM and Cloudflare.
+3. **The line:** `RoomConnection` takes one instead of an address. *Done when* all tests pass without a change to what they expect.
+4. **The worker:** a room in the browser, at first only with `?alone` in the address. *Done when* a browser test plays a battle and a night while every request to `/api` is refused.
+5. **The lobby starts in the browser,** and inviting moves it. *Done when* a friend who follows the link finds the same map, rules and bots, and browser tests cover both ways to play.
+6. **The pause.** *Done when* a match goes on after ten minutes exactly where it stood.
+
+**Risks**
+
+| Risk | Response |
+|---|---|
+| Drawing, meshing and the match share the processor of a weak laptop | Step 1 comes first and decides |
+| Memory: the world exists twice, for drawing and for the match | Measured in step 1. The two cannot share it, as the match breaks blocks before they are shown |
+| Moving a room loses something | The move sends the same orders as the host's own clicks (`RoomOrder`), so whatever a host can set can be moved |
+| The browser tests no longer reach the server | Those with a friend invite somebody and so run on it. Those that are about the server open a room by quick match |
+
+**Later, and not decided:** rooms that a friend hosts. They would need a direct line between browsers, a server that brings them together and passes on what cannot get through, and an answer to what happens when the host leaves. The host could also cheat. So they suit friends, above all the four of a Night Shift, and never quick matches.
 
 ## 7. Risks
 
