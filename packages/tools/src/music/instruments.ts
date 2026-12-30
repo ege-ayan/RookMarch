@@ -88,6 +88,12 @@ const VOWELS = {
     [800, 0.45],
     [2600, 0.1],
   ],
+  ey: [
+    [560, 1],
+    [1750, 0.7],
+    [2500, 0.4],
+    [3400, 0.2],
+  ],
 } as const satisfies Record<string, Vowel>;
 
 function sung(vowel: Vowel): (tone: Tone, random: Random) => Player {
@@ -107,21 +113,6 @@ function sung(vowel: Vowel): (tone: Tone, random: Random) => Player {
   };
 }
 
-function blown(breath: number): (tone: Tone, random: Random) => Player {
-  return (_, random) => {
-    const air = new Filter();
-    let phase = 0;
-    return {
-      sample: (hertz, loudness) => {
-        phase += (hertz * Math.PI * 2) / RATE;
-        const tone = Math.sin(phase) + 0.32 * Math.sin(phase * 2) + 0.14 * Math.sin(phase * 3);
-        return (tone * 0.6 + air.split(random() * 2 - 1, hertz * 2, 2).band * breath) * loudness;
-      },
-    };
-  };
-}
-
-const CALM = { hertz: 5.1, cents: 9 } as const;
 const STILL = { hertz: 5, cents: 0 } as const;
 
 export const trumpets = group(
@@ -144,11 +135,6 @@ export const strings = group(
   { players: 7, spread: 9, shape: swell(0.13, 0.4, 0.88, 0.35), vibrato: { hertz: 5.3, cents: 11 }, scoop: 0 },
   bowed(3600),
 );
-/** Short strokes with the whole bow. */
-export const strokes = group(
-  { players: 6, spread: 8, shape: swell(0.012, 0.09, 0.42, 0.09), vibrato: STILL, scoop: 0 },
-  bowed(3000),
-);
 export const choir = group(
   { players: 7, spread: 13, shape: swell(0.14, 0.4, 0.86, 0.4), vibrato: { hertz: 5, cents: 19 }, scoop: 25 },
   sung(VOWELS.ah),
@@ -157,9 +143,22 @@ export const hum = group(
   { players: 6, spread: 12, shape: swell(0.3, 0.6, 0.9, 0.8), vibrato: { hertz: 4.7, cents: 14 }, scoop: 10 },
   sung(VOWELS.oh),
 );
-export const piccolo = group(
-  { players: 2, spread: 5, shape: swell(0.02, 0.2, 0.8, 0.08), vibrato: CALM, scoop: 0 },
-  blown(0.12),
+/** Many people who shout a word at once, and hardly agree on a pitch. */
+export const shout = group(
+  { players: 9, spread: 140, shape: swell(0.018, 0.16, 0.25, 0.12), vibrato: STILL, scoop: 260 },
+  sung(VOWELS.ey),
+);
+/** A machine that hums and grinds: two saws through a valve. */
+export const engine = group(
+  { players: 2, spread: 7, shape: swell(0.002, 0.07, 0.3, 0.03), vibrato: STILL, scoop: 0 },
+  (_, random) => {
+    const [saw, mouth] = [new Saw(random()), new Filter()];
+    return {
+      sample: (hertz, loudness) => {
+        return Math.tanh(mouth.split(saw.next(hertz), 180 + 3400 * loudness ** 2, 2.6).low * 2.4) * loudness;
+      },
+    };
+  },
 );
 
 function swell(attack: number, decay: number, level: number, release: number): Shape {
@@ -192,17 +191,6 @@ function struck(partials: readonly Partial[], { knock }: { knock: number }): Ins
   };
 }
 
-export const piano = struck(
-  [
-    [1, 0.8, 4.5],
-    [2.001, 0.42, 3.2],
-    [3.004, 0.22, 2.2],
-    [4.01, 0.14, 1.5],
-    [5.02, 0.07, 1],
-    [6.03, 0.05, 0.7],
-  ],
-  { knock: 0.5 },
-);
 /** Like a balalaika. */
 export const plucked = struck(
   [
@@ -275,16 +263,6 @@ function drum({ partials, fall, rattle }: Skin): Instrument {
   };
 }
 
-export const timpani = drum({
-  partials: [
-    [1, 0.9, 1.9],
-    [1.5, 0.4, 1.3],
-    [1.98, 0.25, 0.9],
-    [2.44, 0.14, 0.6],
-  ],
-  fall: { share: 0.06, seconds: 0.03 },
-  rattle: { share: 0.5, from: 60, to: 900, seconds: 0.012 },
-});
 export const bigDrum = drum({
   partials: [
     [1, 1, 0.9],
@@ -292,19 +270,6 @@ export const bigDrum = drum({
   ],
   fall: { share: 0.9, seconds: 0.028 },
   rattle: { share: 0.7, from: 90, to: 1700, seconds: 0.016 },
-});
-export const snare = drum({
-  partials: [
-    [1, 0.4, 0.16],
-    [1.6, 0.25, 0.11],
-  ],
-  fall: { share: 0.25, seconds: 0.012 },
-  rattle: { share: 1.1, from: 1300, to: 8500, seconds: 0.055 },
-});
-export const cymbal = drum({
-  partials: [],
-  fall: { share: 0, seconds: 1 },
-  rattle: { share: 0.7, from: 3400, to: 12_500, seconds: 0.75 },
 });
 /** A heart, heard from inside. */
 export const heart = drum({
@@ -323,6 +288,18 @@ export const wind: Instrument = ({ pitch, seconds, force }, random) => {
       const gust = Math.sin((Math.PI * time) / seconds) ** 1.5;
       const howl = base * (1 + 0.35 * Math.sin(start + time * 0.9) + 0.6 * gust);
       return filter.split(random() * 2 - 1, howl, 5).band * gust * force;
+    });
+    return { sound, seat };
+  });
+};
+
+/** Air that is sucked in for as long as its note lasts, until something hits. */
+export const rise: Instrument = ({ seconds, force }, random) => {
+  return [-1, 1].map((seat) => {
+    const filter = new Filter();
+    const sound = samples(seconds, (time) => {
+      const share = time / seconds;
+      return filter.split(random() * 2 - 1, 300 + 7000 * share ** 2, 1.2).band * share ** 2.5 * force;
     });
     return { sound, seat };
   });

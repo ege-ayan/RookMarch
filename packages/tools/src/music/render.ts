@@ -1,8 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import type { Piece } from "./piece.ts";
 import { allies } from "./pieces/allies.ts";
@@ -23,29 +24,43 @@ const PIECES: Readonly<Record<string, Piece>> = { rookmarch, allies, axis, comin
  * start after its end, and the game repeats what lies between.
  */
 const MARGIN_SECONDS = 0.1;
-const KILOBITS = 112;
+/** Cymbals and distortion need more than an orchestra did. */
+const KILOBITS = 128;
 
 const target = fileURLToPath(new URL("../../../client/src/audio/music/", import.meta.url));
 
 /** Plays the pieces named on the command line, or all of them, into files for the client. */
-function main(): void {
+async function main(): Promise<void> {
   const wanted = process.argv.slice(2);
+  const [first, ...more] = Object.entries(PIECES).filter(([name]) => wanted.length === 0 || wanted.includes(name));
+  if (first === undefined) {
+    throw new Error(`There is no such piece. There are ${Object.keys(PIECES).join(", ")}.`);
+  }
+  if (more.length === 0) {
+    render(...first);
+    return;
+  }
+  // Each piece takes a while, so every one gets a process of its own.
+  const script = fileURLToPath(import.meta.url);
+  const run = promisify(execFile);
+  const runs = [first, ...more].map(([name]) => run(process.execPath, [script, name]));
+  for (const { stdout } of await Promise.all(runs)) {
+    process.stdout.write(stdout);
+  }
+}
+
+function render(name: string, piece: Piece): void {
   mkdirSync(target, { recursive: true });
   const workshop = mkdtempSync(join(tmpdir(), "music-"));
-  for (const [name, piece] of Object.entries(PIECES)) {
-    if (wanted.length > 0 && !wanted.includes(name)) {
-      continue;
-    }
-    const score = new Score(piece);
-    piece.write(score);
-    const raw = join(workshop, `${name}.raw`);
-    writeFileSync(raw, withMargins(score.record()));
-    const format = ["-f", "f32le", "-ar", String(RATE), "-ac", "2"];
-    const encoding = ["-c:a", "libmp3lame", "-b:a", `${KILOBITS}k`, "-map_metadata", "-1"];
-    execFileSync("ffmpeg", ["-y", "-v", "error", ...format, "-i", raw, ...encoding, join(target, `${name}.mp3`)]);
-    const seconds = (piece.bars * piece.beatsPerBar * 60) / piece.beatsPerMinute;
-    process.stdout.write(`${name}: ${seconds.toFixed(2)} s\n`);
-  }
+  const score = new Score(piece);
+  piece.write(score);
+  const raw = join(workshop, `${name}.raw`);
+  writeFileSync(raw, withMargins(score.record()));
+  const format = ["-f", "f32le", "-ar", String(RATE), "-ac", "2"];
+  const encoding = ["-c:a", "libmp3lame", "-b:a", `${String(KILOBITS)}k`, "-map_metadata", "-1"];
+  execFileSync("ffmpeg", ["-y", "-v", "error", ...format, "-i", raw, ...encoding, join(target, `${name}.mp3`)]);
+  const seconds = (piece.bars * piece.beatsPerBar * 60) / piece.beatsPerMinute;
+  process.stdout.write(`${name}: ${seconds.toFixed(2)} s\n`);
   rmSync(workshop, { recursive: true });
 }
 
@@ -61,4 +76,4 @@ function withMargins([left, right]: Stereo): Float32Array {
   return both;
 }
 
-main();
+await main();

@@ -1,17 +1,32 @@
+import type { Player } from "./guitar.ts";
 import type { Instrument } from "./instruments.ts";
 import { seeded } from "./signal.ts";
 import { Stage, type Stereo } from "./stage.ts";
 
 /** A note, or several at once. Times are in beats. */
-export type Note = { at: number; beats: number; pitches: readonly number[]; force: number };
+export type Note = {
+  at: number;
+  beats: number;
+  pitches: readonly number[];
+  force: number;
+  /** For guitars: see `Stroke`. */
+  isMuted?: boolean;
+  bend?: number;
+};
 
 const STEPS: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const SIGNS: Readonly<Record<string, number>> = { "": 0, "#": 1, b: -1 };
 
-const NOTE = /^([A-G])([#b]?)(-?\d):([\d.]+)$/;
+const NOTE = /^([_^]?)([A-G])([#b]?)(-?\d):([\d.]+)$/;
+const MUTED = "_";
+const BENT = "^";
+const WHOLE_STEP = 2;
 const REST = /^r:([\d.]+)$/;
 
-/** Reads "D4:1 A4:1.5 r:0.5": a pitch and how many beats it lasts. */
+/**
+ * Reads "D4:1 A4:1.5 r:0.5": a pitch and how many beats it lasts. A guitar mutes "_D2:0.5" with its hand, and pulls
+ * "^D5:2" up from a whole step below.
+ */
 export function melody(text: string, force = 0.8): Note[] {
   let at = 0;
   return text
@@ -24,10 +39,11 @@ export function melody(text: string, force = 0.8): Note[] {
         at += Number(rest[1]);
         return [];
       }
-      const [, letter = "", sign = "", octave, beats] = NOTE.exec(word) ?? misread(word);
+      const [, touch, letter = "", sign = "", octave, beats] = NOTE.exec(word) ?? misread(word);
       at += Number(beats);
       const pitch = (Number(octave) + 1) * 12 + (STEPS[letter] ?? 0) + (SIGNS[sign] ?? 0);
-      return [{ at: start, beats: Number(beats), pitches: [pitch], force }];
+      const note = { at: start, beats: Number(beats), pitches: [pitch], force };
+      return [{ ...note, isMuted: touch === MUTED, bend: touch === BENT ? WHOLE_STEP : 0 }];
     });
 }
 
@@ -164,7 +180,21 @@ export function swelling(notes: readonly Note[], from: number, to: number): Note
 }
 
 /** Where a group sits and how loud it is. `width` is how far it is spread out. */
-export type Seat = { gain: number; pan: number; width: number; hall: number };
+export type Seat = {
+  gain: number;
+  pan: number;
+  width: number;
+  hall: number;
+  /** How much of it the small room gives back in which a band plays. */
+  room?: number;
+  /** Comes back again and again, always so many beats later and by a share softer. */
+  echo?: { beats: number; share: number };
+  /** Whether it makes way for each blow of the kick drum. */
+  isDucked?: boolean;
+};
+
+/** An echo this soft is not heard any more. */
+const SILENT = 0.08;
 
 /** A piece while it is written: whoever plays what from which bar on. */
 export class Score {
@@ -179,21 +209,57 @@ export class Score {
     this.#stage = new Stage(bars * beatsPerBar * this.#secondsPerBeat);
   }
 
-  play(instrument: Instrument, { gain, pan, width, hall }: Seat, bar: number, notes: readonly Note[]): void {
+  play(instrument: Instrument, seat: Seat, bar: number, notes: readonly Note[]): void {
     for (const { at, beats, pitches, force } of notes) {
-      const start = (bar * this.#beatsPerBar + at) * this.#secondsPerBeat;
-      // Nobody plays exactly on the beat.
-      const human = (this.#random() - 0.5) * 0.008;
+      const start = this.#secondsAt(bar, at) + this.#human();
       for (const pitch of pitches) {
         const tone = { pitch, seconds: beats * this.#secondsPerBeat * 0.96, force };
-        for (const { sound, seat } of instrument(tone, this.#random)) {
-          this.#stage.add(sound, Math.max(0, start + human), { gain, pan: pan + seat * width, hall });
+        for (const { sound, seat: place } of instrument(tone, this.#random)) {
+          this.#place(sound, Math.max(0, start), { ...seat, pan: seat.pan + place * seat.width });
         }
       }
     }
   }
 
+  /** Has one player play all of it, who needs to know what comes next. */
+  perform(player: Player, seat: Seat, bar: number, notes: readonly Note[]): void {
+    const from = Math.min(...notes.map(({ at }) => at));
+    const part = notes
+      .toSorted((one, other) => one.at - other.at)
+      .map(({ at, beats, ...note }) => ({
+        ...note,
+        start: (at - from) * this.#secondsPerBeat + 0.004 + this.#human(),
+        seconds: beats * this.#secondsPerBeat * 0.97,
+      }));
+    this.#place(player(part, this.#random), this.#secondsAt(bar, from) - 0.004, seat);
+  }
+
+  /** The kick drum pushes the guitars aside for a moment, so that both are heard. */
+  duck(bar: number, notes: readonly Note[]): void {
+    for (const { at, force } of notes) {
+      this.#stage.duck(this.#secondsAt(bar, at), force);
+    }
+  }
+
   record(): Stereo {
     return this.#stage.record();
+  }
+
+  #place(sound: Float64Array, at: number, seat: Seat): void {
+    this.#stage.add(sound, at, seat);
+    const { beats, share } = seat.echo ?? { beats: 0, share: 0 };
+    for (let [time, left] = [1, share]; left > SILENT; time += 1, left *= share) {
+      const pan = time % 2 === 0 ? -0.7 : 0.7;
+      this.#stage.add(sound, at + time * beats * this.#secondsPerBeat, { ...seat, gain: seat.gain * left, pan });
+    }
+  }
+
+  #secondsAt(bar: number, beat: number): number {
+    return (bar * this.#beatsPerBar + beat) * this.#secondsPerBeat;
+  }
+
+  /** Nobody plays exactly on the beat. */
+  #human(): number {
+    return (this.#random() - 0.5) * 0.007;
   }
 }

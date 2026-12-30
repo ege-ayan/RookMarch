@@ -76,3 +76,45 @@ export function hertzOf(pitch: number): number {
 export function cents(amount: number): number {
   return 2 ** (amount / 1200);
 }
+
+/** A filter for one pitch, which is quicker than one that can be moved. */
+export class Fixed {
+  readonly #slope: number;
+  readonly #damping: number;
+  #first = 0;
+  #second = 0;
+  #low = 0;
+  #band = 0;
+  #high = 0;
+
+  constructor(hertz: number, sharpness = 0.7, rate = RATE) {
+    this.#slope = Math.tan((Math.PI * Math.min(hertz, rate * 0.45)) / rate);
+    this.#damping = 1 / sharpness;
+  }
+
+  low(sample: number): number {
+    this.#split(sample);
+    return this.#low;
+  }
+
+  high(sample: number): number {
+    this.#split(sample);
+    return this.#high;
+  }
+
+  /** Makes what lies around the pitch louder by a share of itself, or softer by a negative one. */
+  bell(sample: number, share: number): number {
+    this.#split(sample);
+    return sample + this.#band * this.#damping * share;
+  }
+
+  #split(sample: number): void {
+    const slope = this.#slope;
+    const drag = this.#damping + slope;
+    this.#high = (sample - drag * this.#first - this.#second) / (1 + slope * drag);
+    this.#band = slope * this.#high + this.#first;
+    this.#low = slope * this.#band + this.#second;
+    this.#first = slope * this.#high + this.#band;
+    this.#second = slope * this.#band + this.#low;
+  }
+}

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { MARGIN_SECONDS, TRACKS } from "#/audio/tracks.ts";
 
-/** The music is encoded with 112 kbit/s, all the way through. */
-const BYTES_PER_SECOND = 14_000;
+/** The music is encoded with 128 kbit/s, all the way through. */
+const BYTES_PER_SECOND = 16_000;
 /** Four letters stand for three bytes. */
 const BYTES_PER_LETTER = 3 / 4;
 

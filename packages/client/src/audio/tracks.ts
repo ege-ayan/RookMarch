@@ -26,17 +26,17 @@ function track(url: string, beatsPerMinute: number, bars: { all: number; before:
 }
 
 /** For the menu. */
-export const THEME = track(rookmarchUrl, 80, { all: 24, before: 8 });
+export const THEME = track(rookmarchUrl, 140, { all: 48, before: 36 });
 /** Between the waves of a night. */
-export const GRAVEYARD = track(graveyardUrl, 60, { all: 16, before: 0 });
-export const ONSLAUGHT = track(onslaughtUrl, 144, { all: 40, before: 8 });
+export const GRAVEYARD = track(graveyardUrl, 76, { all: 24, before: 0 });
+export const ONSLAUGHT = track(onslaughtUrl, 188, { all: 60, before: 12 });
 /** For a boss. */
-export const COLOSSUS = track(colossusUrl, 96, { all: 32, before: 16 });
+export const COLOSSUS = track(colossusUrl, 88, { all: 32, before: 16 });
 
 export const ANTHEMS: Readonly<Record<Team, Track>> = {
-  [Team.allies]: track(alliesUrl, 112, { all: 32, before: 20 }),
-  [Team.axis]: track(axisUrl, 92, { all: 28, before: 12 }),
-  [Team.comintern]: track(cominternUrl, 100, { all: 32, before: 20 }),
+  [Team.allies]: track(alliesUrl, 164, { all: 48, before: 36 }),
+  [Team.axis]: track(axisUrl, 104, { all: 36, before: 12 }),
+  [Team.comintern]: track(cominternUrl, 144, { all: 48, before: 24 }),
 };
 
 export const TRACKS: readonly Track[] = [THEME, GRAVEYARD, ONSLAUGHT, COLOSSUS, ...Object.values(ANTHEMS)];
