@@ -116,7 +116,7 @@ The game is then on <http://localhost:5173>, and its server on port 8787. To pla
 
 ## Documentation
 
-| | |
+| Document | What is in it |
 |---|---|
 | [Plan](docs/PLAN.md) | What the game is, how it is built, and why |
 | [Maps](docs/MAPS.md) | Research, measurements and layouts of the maps |
