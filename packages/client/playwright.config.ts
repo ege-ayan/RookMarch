@@ -6,6 +6,8 @@ const SERVE = "pnpm --filter @rookmarch/server rehearse --port 8799";
 const ci = process.env["CI"] !== undefined;
 /** The tests draw without a graphics card, and look at what happens and not at how fine it is drawn. */
 const COARSE = { origin: ORIGIN, localStorage: [{ name: "rookmarch.pictureHeight", value: "360" }] };
+/** How long a small computer may take to build the map and draw it. Any step may be the one that waits for it. */
+const LOADING_MS = 20_000;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -15,12 +17,13 @@ export default defineConfig({
   workers: 2,
   // Some tests need three players, each drawn without a graphics card, on a computer that may be busy.
   timeout: 60_000,
+  expect: { timeout: LOADING_MS },
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: ORIGIN,
     trace: "retain-on-failure",
-    actionTimeout: 10_000,
+    actionTimeout: LOADING_MS,
     storageState: { cookies: [], origins: [COARSE] },
   },
   // The whole browser: the smaller one Playwright prefers without a window cannot lock the pointer.

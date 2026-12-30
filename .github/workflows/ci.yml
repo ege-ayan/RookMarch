@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A release runs all of it first.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,8 +17,8 @@ permissions:
 jobs:
   check:
     name: ${{ matrix.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    runs-on: ${{ matrix.computer || 'ubuntu-latest' }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -26,9 +28,18 @@ jobs:
           - name: Types
             run: pnpm typecheck
           - name: Tests
-            run: pnpm test
-          - name: Browser tests
-            run: pnpm --filter @rookmarch/client exec playwright install --with-deps --no-shell chromium && pnpm test:e2e
+            run: pnpm --recursive --filter '!@rookmarch/server' run test
+          - name: Server tests 1/2
+            run: pnpm --filter @rookmarch/server run test --shard 1/2
+          - name: Server tests 2/2
+            run: pnpm --filter @rookmarch/server run test --shard 2/2
+          # The game has to be drawn, and of GitHub's free computers only these have a graphics card.
+          - name: Browser tests 1/2
+            computer: macos-latest
+            run: pnpm --filter @rookmarch/client exec playwright install --no-shell chromium && pnpm test:e2e --shard 1/2
+          - name: Browser tests 2/2
+            computer: macos-latest
+            run: pnpm --filter @rookmarch/client exec playwright install --no-shell chromium && pnpm test:e2e --shard 2/2
     steps:
       # Actions are pinned to commit SHAs: a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

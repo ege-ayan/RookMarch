@@ -488,7 +488,8 @@ Measured on 29 December 2026 on the owner's Mac by day with 24 soldiers, at 60 f
 - **Cost:** 10 hours of a full 24-player match at 60 input messages per second is about 2.6 million requests, roughly $0.25 on top of the $5 Workers plan. A VPS would cost a fixed €8 or so per month for the same use.
 - **Versions:** client and server carry the same protocol version. An outdated client is told to refresh the page.
 - **While a release spreads** over Cloudflare, for a minute or two, some places hand out the former page and some do not have the new files yet. So a release takes the files of the last three along (`packages/tools/src/hosting`, listed in `releases.json`), a missing file is answered with a 404 that nobody keeps, and a page that misses a part of the game says so and loads itself again (`packages/client/public/start.js`).
-- **Known drawback:** deploying a new version disconnects running matches, so we deploy when nobody is playing.
+- **Releases:** a tag such as `v1.0.7` on `main` puts the game and the website online and makes a release on GitHub (`.github/workflows/release.yml`). All of CI runs first. Its browser tests run on macOS, as of GitHub's free computers only those have a graphics card: without one a frame takes over a second.
+- **Known drawback:** deploying a new version disconnects running matches, so we tag a release when nobody is playing.
 - **Database:** none. Without accounts or progression there is nothing to store.
 
 **Measured on Cloudflare itself** on 27 December 2026, with 24 fake players for 30 seconds on play.rookmarch.party. Cloudflare stays. Should one of these fail later, we move to a Hetzner VPS with Cloudflare in front:

@@ -32,7 +32,18 @@ To play with yourself, open an invite link in a second browser window.
 - `packages/client`: the page, rendering and input.
 - `packages/site`: the website on rookmarch.party, with a page for every weapon, vehicle, loadout, map and kind of dead. Static, written from the game's own tables, and deployed apart from the game.
 
-## Deploying
+## Releasing
+
+A tag on `main` whose name is `v` and three numbers puts the game and the website online, once CI has passed, and makes a release on GitHub with the source code:
+
+```sh
+git tag v1.0.7
+git push origin v1.0.7
+```
+
+It disconnects running matches. The repository needs a secret named `CLOUDFLARE_API_TOKEN`: a token of the Cloudflare account that holds rookmarch.party, made from the template "Edit Cloudflare Workers".
+
+## Deploying by hand
 
 Everything runs in one Cloudflare account, the one that holds rookmarch.party. Sign in once, with a profile that only this folder uses:
 

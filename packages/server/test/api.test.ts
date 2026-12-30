@@ -20,6 +20,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { roomStub } from "../src/cloudflare/stubs.ts";
 
 const ORIGIN = "https://rookmarch.test";
+/** A room full of bots takes seconds for its first ticks on a busy computer. */
+const PATIENCE = { timeout: 15_000 };
 
 class TestPlayer {
   readonly received: ServerMessage[] = [];
@@ -39,7 +41,7 @@ class TestPlayer {
   static async join(code: string, name: string): Promise<TestPlayer> {
     const player = await TestPlayer.connect(code);
     player.#socket.send(encodeHello(name, PRESETS[Trade.rifleman]));
-    await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.plan));
+    await vi.waitUntil(() => player.received.some(({ type }) => type === ServerMessageType.plan), PATIENCE);
     return player;
   }
 
@@ -61,6 +63,7 @@ class TestPlayer {
   async roster(): Promise<readonly RosterEntry[]> {
     const players = await vi.waitUntil(
       () => this.received.findLast((message) => message.type === ServerMessageType.roster)?.players,
+      PATIENCE,
     );
     return players;
   }
@@ -124,12 +127,9 @@ describe("finding a room", () => {
     host.order({ order: OrderType.settle, settings });
     host.order({ order: OrderType.start });
     // Nothing is answered while the first room of a map builds it.
-    await vi.waitFor(
-      async () => {
-        expect(await quickPlay()).toBe(busy);
-      },
-      { timeout: 15_000 },
-    );
+    await vi.waitFor(async () => {
+      expect(await quickPlay()).toBe(busy);
+    }, PATIENCE);
   });
 
   it("never sends quick play to a room that its host has not opened", async () => {
@@ -147,7 +147,7 @@ describe("finding a room", () => {
     const player = await TestPlayer.join(night, "Ege");
     await vi.waitFor(() => {
       expect(player.received.some(({ type }) => type === ServerMessageType.night)).toBe(true);
-    });
+    }, PATIENCE);
     expect(await player.roster()).toMatchObject([{ name: "Ege" }]);
   });
 
@@ -168,7 +168,7 @@ describe("inside a room", () => {
       player.ping();
       const pongs = player.received.filter((message) => message.type === ServerMessageType.pong);
       expect(pongs.at(-1)?.tick).toBeGreaterThan(5);
-    });
+    }, PATIENCE);
   });
 
   it("tells how well it keeps time", async () => {
@@ -179,7 +179,7 @@ describe("inside a room", () => {
       const statistics = roomStatistics.parse(await response.json());
       expect(statistics.players).toBe(1);
       expect(statistics.ticks).toBeGreaterThan(10);
-    });
+    }, PATIENCE);
   });
 
   it("tells the others when a player leaves", async () => {
@@ -190,7 +190,7 @@ describe("inside a room", () => {
     await vi.waitFor(() => {
       const plans = first.received.filter(({ type }) => type === ServerMessageType.plan);
       expect(plans.at(-1)).toMatchObject({ members: [{ id: 0, name: "Ege" }] });
-    });
+    }, PATIENCE);
   });
 
   it("has bots after quick play", async () => {
