@@ -1,63 +1,51 @@
-# Rookmarch
+<div align="center">
 
-A WW2 team shooter made of voxels that runs in the browser, on [play.rookmarch.party](https://play.rookmarch.party). No accounts: type a name and play. The design and roadmap are in [docs/PLAN.md](docs/PLAN.md), the maps in [docs/MAPS.md](docs/MAPS.md) and the zombies in [docs/ZOMBIES.md](docs/ZOMBIES.md).
+<a href="https://rookmarch.party">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img src="docs/brand/logo-light.svg" alt="Rookmarch" width="440">
+  </picture>
+</a>
 
-## Development
+**A free WW2 shooter made of blocks, in your browser.**<br>
+Twelve against twelve with tanks, planes and walls that break. No download, no account.
 
-Needs Node 24 and pnpm.
+[![CI](https://github.com/ege-ayan/RookMarch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ege-ayan/RookMarch/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ege-ayan/RookMarch?color=595f3c&label=release)](https://github.com/ege-ayan/RookMarch/releases/latest)
+[![Licence](https://img.shields.io/github/license/ege-ayan/RookMarch?color=595f3c&label=licence)](LICENSE)
 
-```sh
-pnpm install
-pnpm dev          # game on http://localhost:5173, server on port 8787
-```
+[**Play now**](https://play.rookmarch.party) · [Website](https://rookmarch.party) · [Field manual](https://rookmarch.party/manual/) · [Contribute](CONTRIBUTING.md)
 
-To play with yourself, open an invite link in a second browser window.
+<a href="https://play.rookmarch.party"><img src="packages/site/src/pictures/scenes/hero.webp" alt="Allied soldiers and a Sherman cross a town square under fire, with two aircraft above them." width="100%"></a>
 
-| Command | What it does |
-|---|---|
-| `pnpm check` | Everything CI runs |
-| `pnpm lint:fix` | Formats and applies safe fixes |
-| `pnpm --filter @rookmarch/tools load-test` | Fills a room with 24 fake players and measures the server. Takes an address, by default the server of `pnpm dev` |
-| `pnpm --filter @rookmarch/tools music` | Plays the music anew into `packages/client/src/audio/music`, for example after a change to the score. Takes the names of pieces, by default all of them. Needs `ffmpeg` |
-| `pnpm --filter @rookmarch/site pictures` | Takes the website's pictures of all models and map plans again. For after a change to any of them. `pictures tanks/` takes only those |
-| `pnpm --filter @rookmarch/site cards` | Makes the pictures that appear beside a shared link again. For after a new page, a new name or new pictures. `cards /weapons/` makes only those |
-| `pnpm --filter @rookmarch/site icons` | Draws all sizes of the icon from `packages/site/public/icon.svg`, for the website and the game |
-| `pnpm test` | Unit and server tests |
-| `pnpm test:e2e` | Browser tests against the production build. Needs `pnpm --filter @rookmarch/client exec playwright install --no-shell chromium` once |
+</div>
 
-## Packages
+## The game
 
-- `packages/shared`: game rules and protocol, run by both sides. No DOM, Node or three.js.
-- `packages/server`: the lobby API (Hono) and one Durable Object per room.
-- `packages/client`: the page, rendering and input.
-- `packages/site`: the website on rookmarch.party, with a page for every weapon, vehicle, loadout, map and kind of dead. Static, written from the game's own tables, and deployed apart from the game.
+Open the page, type a name, and you are in a battle. Everybody has everything from the first minute: there are no levels, no unlocks and nothing to buy.
 
-## Releasing
+- **Fight your own way.** Go in on foot, in a tank or in an aircraft, and choose again before every life. There are 65 weapons, 12 tanks and cars and 9 aircraft, and each handles like itself.
+- **Take the walls down.** Shells open houses, bombs flatten them and tanks drive right through. Every player sees the same hole.
+- **Play for kills or for ground.** Team deathmatch and zone capture, on six battle maps a kilometre long, by day and by night.
+- **Survive the Night Shift.** One to four players against 100 waves of the dead, with 38 kinds of them and a boss every hour.
+- **Bring friends, or nobody.** A link takes them straight into your room. Bots fill the empty places, from recruits to aces.
 
-A tag on `main` whose name is `v` and three numbers puts the game and the website online, once CI has passed, and makes a release on GitHub with the source code:
+<table>
+  <tr>
+    <td width="50%"><img src="packages/site/src/pictures/scenes/dogfight.webp" alt="A Lightning chases a Messerschmitt over a desert town."></td>
+    <td width="50%"><img src="packages/site/src/pictures/scenes/column.webp" alt="A Soviet tank rolls towards a collective farm while an aircraft crosses above it."></td>
+  </tr>
+  <tr>
+    <td><img src="packages/site/src/pictures/scenes/choice.webp" alt="The choice before a battle: the map, five loadouts, and cards of tanks and aircraft."></td>
+    <td><img src="packages/site/src/pictures/scenes/night-bosses.webp" alt="Six giants among the dead in front of a castle in the snow."></td>
+  </tr>
+</table>
 
-```sh
-git tag v1.0.7
-git push origin v1.0.7
-```
+It runs in Chrome, Edge, Firefox and Safari on a desktop with a keyboard and a mouse.
 
-It disconnects running matches. The repository needs a secret named `CLOUDFLARE_API_TOKEN`: a token of the Cloudflare account that holds rookmarch.party, made from the template "Edit Cloudflare Workers".
-
-## Deploying by hand
-
-Everything runs in one Cloudflare account, the one that holds rookmarch.party. Sign in once, with a profile that only this folder uses:
-
-```sh
-pnpm --filter @rookmarch/server exec wrangler auth create rookmarch
-pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
-```
-
-| Command | What it does |
-|---|---|
-| `pnpm --filter @rookmarch/server run deploy` | Puts the game on play.rookmarch.party. Disconnects running matches |
-| `pnpm --filter @rookmarch/site run deploy` | Puts the website on rookmarch.party and www.rookmarch.party, and tells search engines which pages have changed |
-
-## Controls
+<details>
+<summary><strong>Controls</strong></summary>
+<br>
 
 | Key | On foot | In a tank | In a plane |
 |---|---|---|---|
@@ -79,12 +67,65 @@ pnpm --filter @rookmarch/server exec wrangler auth activate rookmarch "$PWD"
 | Esc | Free the mouse and see the room; again to go on | The same | The same |
 | F3 | Statistics | Statistics | Statistics |
 
-After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/server generate`.
+</details>
 
-A quick match has bots to shoot at, and in a room of your own you add them yourself. For the load of real connections, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run about, fire and now and then drive a tank or fly a plane until you stop the command.
+## How it works
 
-To feel the game on a bad network, open it with `?lag=150&loss=2`: 150 ms more to the server and back, and 2% of packets lost.
+```mermaid
+flowchart LR
+  subgraph Browser
+    client["<b>client</b><br>three.js, Preact"]
+  end
+  subgraph Cloudflare
+    lobby["<b>lobby</b><br>Worker, Hono"]
+    room["<b>room</b><br>one Durable Object each"]
+  end
+  client -- "opens or finds a room" --> lobby
+  lobby --> room
+  client -- "input, 60 a second" --> room
+  room -- "snapshots, 30 a second" --> client
+```
+
+- **The server decides.** It simulates every match at 60 Hz, and clients send nothing but their input. They predict their own movement with the same code and correct it when the server disagrees.
+- **One set of rules.** `packages/shared` holds the whole simulation and runs on both sides. It is deterministic, so an explosion travels as 13 bytes and breaks the same blocks everywhere.
+- **Everything is code.** Maps, models, sounds and music are written in TypeScript. No map is ever downloaded: the browser builds it in a worker.
+- **No engine.** Physics, meshing, netcode and bots are our own, on a voxel world of 2048 × 128 × 1280 blocks.
+
+The reasons behind all of this are in the [game and technical plan](docs/PLAN.md).
+
+## Getting started
+
+You need [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io).
+
+```sh
+git clone https://github.com/ege-ayan/RookMarch.git
+cd RookMarch
+pnpm install
+pnpm dev
+```
+
+The game is then on <http://localhost:5173>, and its server on port 8787. To play with yourself, open an invite link in a second browser window.
+
+| Package | What it is |
+|---|---|
+| [`shared`](packages/shared) | Game rules, voxel world and protocol, run by both sides |
+| [`client`](packages/client) | The page: rendering, input, sound and menus |
+| [`server`](packages/server) | The lobby, the matches and the bots |
+| [`site`](packages/site) | The website, written from the game's own tables |
+| [`tools`](packages/tools) | Load test, fake players and the music |
+
+## Documentation
+
+| | |
+|---|---|
+| [Plan](docs/PLAN.md) | What the game is, how it is built, and why |
+| [Maps](docs/MAPS.md) | Research, measurements and layouts of the maps |
+| [Night Shift](docs/ZOMBIES.md) | The waves, the dead and their weapons |
+| [Coding standards](CODING_STANDARDS.md) | The rules that all code here follows |
+| [Contributing](CONTRIBUTING.md) | How to set up, test and send a change |
+| [Releasing](docs/RELEASING.md) | How a version goes online |
+| [Security](SECURITY.md) | How to report a weakness |
 
 ## Licence
 
-[MIT](LICENSE).
+Rookmarch is released under the [MIT licence](LICENSE). Its letters are set in [Jersey 10](https://github.com/scfried/soft-type-jersey), under the SIL Open Font License.
