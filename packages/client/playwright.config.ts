@@ -6,8 +6,11 @@ const SERVE = "pnpm --filter @rookmarch/server rehearse --port 8799";
 const ci = process.env["CI"] !== undefined;
 /** The tests draw without a graphics card, and look at what happens and not at how fine it is drawn. */
 const COARSE = { origin: ORIGIN, localStorage: [{ name: "rookmarch.pictureHeight", value: "360" }] };
-/** How long a small computer may take to build the map and draw it. Any step may be the one that waits for it. */
-const LOADING_MS = 20_000;
+/**
+ * How long a small computer may take to build the map and draw it, with two other games open. Any step may be the one
+ * that waits for it.
+ */
+const LOADING_MS = 40_000;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -15,8 +18,8 @@ export default defineConfig({
   // Every page draws the whole game on a large map, and a test opens up to three of them. More tests at once leave the
   // server no time to run the matches. The computer of CI is small, and takes only one.
   workers: ci ? 1 : 2,
-  // Some tests need three players, each drawn without a graphics card, on a computer that may be busy.
-  timeout: 60_000,
+  // Some tests need three players, who load the game one after the other, and then play.
+  timeout: 4 * LOADING_MS,
   expect: { timeout: LOADING_MS },
   forbidOnly: ci,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",

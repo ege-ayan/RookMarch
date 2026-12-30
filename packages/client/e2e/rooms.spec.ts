@@ -129,7 +129,7 @@ async function takeControl(page: Page, choice: string | null = "On foot"): Promi
       await point(page, page.getByRole("button", { name: "Go into battle" }));
     }
     await expect(page.getByLabel("Health")).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 40_000 });
 }
 
 /** Clicks something in the list of what there is to go into battle in. */
