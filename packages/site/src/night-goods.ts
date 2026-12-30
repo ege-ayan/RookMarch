@@ -1,18 +1,11 @@
-import { BOON_NAMES, TWIST_NAMES } from "@rookmarch/client/hud/night-words";
+import { BOON_NAMES } from "@rookmarch/client/hud/night-words";
 import { describedOffer, ENGINE_EFFECTS, STORE_NAMES } from "@rookmarch/client/hud/store-names";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { DoorSite, EngineSite } from "@rookmarch/shared/maps/game-map";
 import { BOON_TICKS, BOONS } from "@rookmarch/shared/night/boons";
 import { ENGINE_TRAITS, EngineKind } from "@rookmarch/shared/night/engines";
-import {
-  MOST_TUNING,
-  OFFERS,
-  type Offer,
-  OfferKind,
-  priceOf,
-  STORE_KINDS,
-  type StoreKind,
-} from "@rookmarch/shared/night/stores";
-import { DAWN_WAVE, Twist, twistOf } from "@rookmarch/shared/night/waves";
+import { MOST_POLISH } from "@rookmarch/shared/night/polish";
+import { OFFERS, type Offer, OfferKind, priceOf, STORE_KINDS, type StoreKind } from "@rookmarch/shared/night/stores";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
 import { type Html, html } from "./html.ts";
@@ -25,14 +18,13 @@ import { link } from "./pieces.ts";
 const ENGINE_KINDS: Readonly<Record<EngineKind, string>> = {
   [EngineKind.generator]: "Generator",
   [EngineKind.fence]: "Electric wires",
-  [EngineKind.saw]: "Floor saws",
-  [EngineKind.burner]: "Gas burner",
+  [EngineKind.burner]: "Oven doors",
   [EngineKind.bell]: "Bell",
-  [EngineKind.well]: "Well",
+  [EngineKind.well]: "Pump",
   [EngineKind.gunner]: "Clockwork gunner",
-  [EngineKind.organ]: "Fairground organ",
-  [EngineKind.cannon]: "Old cannon",
-  [EngineKind.cart]: "Cart",
+  [EngineKind.organ]: "Dance organ",
+  [EngineKind.chandelier]: "Chandelier",
+  [EngineKind.lift]: "Dumb waiter",
 };
 
 export function priceLine(name: Html | string, price: number, effect: string | null): Html {
@@ -47,21 +39,18 @@ export function storeLists(): readonly Html[] {
 }
 
 function storeList(kind: StoreKind): Html {
-  const tunings = Array.from({ length: MOST_TUNING }, (_, tuning) => tuning);
+  const visits = Array.from({ length: MOST_POLISH }, (_, polish) => polish);
   const lines = OFFERS[kind].flatMap((offer) =>
-    offer.kind === OfferKind.tuning ? tunings.map((tuning) => offerLine(offer, tuning)) : [offerLine(offer, 0)],
+    offer.kind === OfferKind.polish ? visits.map((polish) => offerLine(offer, polish)) : [offerLine(offer, 0)],
   );
   return html`<section><h3>${STORE_NAMES[kind]}</h3><ul>${lines}</ul></section>`;
 }
 
-function offerLine(offer: Offer, tuning: number): Html {
-  const { name, effect } = describedOffer(offer, null, tuning);
+/** For somebody who still has the pistol that everybody begins with. */
+function offerLine(offer: Offer, polish: number): Html {
+  const { name, effect } = describedOffer(offer, { held: Weapon.colt, polish, thrown: null });
   const sold = NIGHT_ARMS.find((entry) => entry.name === name);
-  return priceLine(
-    sold === undefined ? name : link("weapons", sold),
-    priceOf(offer, { tuning, saltsBought: 0 }),
-    effect,
-  );
+  return priceLine(sold === undefined ? name : link("weapons", sold), priceOf(offer, { polish }), effect);
 }
 
 export function doorList(name: Html | string, doors: readonly DoorSite[]): Html {
@@ -90,17 +79,5 @@ export function boonList(): Html {
     const { name, effect } = BOON_NAMES[boon];
     const seconds = BOON_TICKS[boon] / TICKS_PER_SECOND;
     return html`<li><strong>${name}</strong><span class="price">${seconds === 0 ? "At once" : `${seconds} s`}</span><small>${effect}</small></li>`;
-  })}</ul>`;
-}
-
-/** The waves that are unlike all others, with the first of each. */
-export function twistList(): Html {
-  const waves = Array.from({ length: DAWN_WAVE }, (_, index) => index + 1);
-  return html`<ul class="wares">${Object.values(Twist).map((twist) => {
-    const words = TWIST_NAMES[twist];
-    const first = waves.find((wave) => twistOf(wave) === twist);
-    return words === null || first === undefined
-      ? null
-      : html`<li><strong>${words.name}</strong><span class="price">From wave ${first}</span><small>${words.effect}</small></li>`;
   })}</ul>`;
 }

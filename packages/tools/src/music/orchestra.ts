@@ -13,6 +13,8 @@ export const SEATS = {
   tuba: { gain: 0.3, pan: 0.3, width: 0.05, hall: 0.3 },
   choir: { gain: 0.54, pan: 0, width: 0.7, hall: 0.6 },
   plucked: { gain: 0.3, pan: 0.35, width: 0, hall: 0.3 },
+  diva: { gain: 0.62, pan: 0.05, width: 0, hall: 0.5, echo: { beats: 1.5, share: 0.25 } },
+  telephone: { gain: 0.2, pan: 0.4, width: 0, hall: 0.3 },
   bells: { gain: 0.24, pan: -0.5, width: 0, hall: 0.6 },
   bigDrum: { gain: 0.5, pan: 0.05, width: 0, hall: 0.3 },
   anvil: { gain: 0.22, pan: 0.5, width: 0, hall: 0.55 },

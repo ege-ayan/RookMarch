@@ -181,12 +181,23 @@
   align-items: end;
 }
 
-.orders footer a {
-  padding-bottom: 0.6rem;
+.orders footer a,
+.orders footer .link {
+  padding: 0 0 0.6rem;
   color: var(--faded);
 }
 
-.orders footer a:hover {
+/* It leads somewhere else, like the address next to it. */
+.orders footer .link {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.orders footer a:hover,
+.orders footer .link:hover {
   color: var(--paper);
 }
 

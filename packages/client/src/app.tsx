@@ -1,9 +1,12 @@
 import { RoomAvailability } from "@rookmarch/shared/lobby";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
+import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 
 import { ArmouryScreen } from "./armoury/armoury-screen.tsx";
+import { FilmScreen } from "./film/film-screen.tsx";
+import { hasSeenFilm, rememberFilm } from "./film/seen-film.ts";
 import { toggleFullscreen } from "./fullscreen.ts";
 import { invitedRoom, invitePath } from "./invite.ts";
 import { openRoom, quickPlay, roomAvailability } from "./lobby-api.ts";
@@ -29,12 +32,16 @@ const AVAILABILITY_NOTICES = {
 /** Together with Alt. */
 const FULLSCREEN_KEY = "Enter";
 
+/** The film, and where somebody goes once it is over: nowhere, if they only wanted to see it. */
+type Showing = { next: { name: string; destination: Destination } | null };
+
 export function App(): JSX.Element {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [isSetting, setIsSetting] = useState(false);
   const [isInArmoury, setIsInArmoury] = useState(false);
+  const [showing, setShowing] = useState<Showing | null>(null);
   const [invitedTo, setInvitedTo] = useState(() => invitedRoom(location.pathname));
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -84,6 +91,23 @@ export function App(): JSX.Element {
     }
   };
 
+  const play = (name: string, destination: Destination): void => {
+    const isFirstNight = destination.kind !== DestinationKind.room && destination.mode === Mode.night && !hasSeenFilm();
+    if (isFirstNight) {
+      setShowing({ next: { name, destination } });
+    } else {
+      void enter(name, destination);
+    }
+  };
+  const endFilm = (): void => {
+    const next = showing?.next ?? null;
+    rememberFilm();
+    setShowing(null);
+    if (next !== null) {
+      void enter(next.name, next.destination);
+    }
+  };
+
   const backToMenu = useCallback((reason: string | null, invitation: string | null = null) => {
     showAddress(invitation === null ? "/" : invitePath(invitation));
     setInvitedTo(invitation);
@@ -100,13 +124,13 @@ export function App(): JSX.Element {
     [backToMenu, invitedTo],
   );
 
-  const isInMenu = isOpen && visit === null && !isInArmoury;
+  const isInMenu = isOpen && visit === null && !isInArmoury && showing === null;
   return (
     <>
       <GameScreen
         visit={visit}
-        isHidden={isInMenu}
-        settings={settings}
+        isHidden={isInMenu || showing !== null}
+        settings={showing === null ? settings : { ...settings, musicVolume: 0 }}
         onOpen={open}
         onSettingsChange={change}
         onOpenSettings={openSettings}
@@ -120,8 +144,9 @@ export function App(): JSX.Element {
           invitedTo={invitedTo}
           notice={notice}
           busy={busy}
-          onPlay={(name, destination) => {
-            void enter(name, destination);
+          onPlay={play}
+          onWatchFilm={() => {
+            setShowing({ next: null });
           }}
           onOpenArmoury={() => {
             setIsInArmoury(true);
@@ -138,6 +163,7 @@ export function App(): JSX.Element {
           }}
         />
       )}
+      {showing !== null && <FilmScreen settings={settings} onEnd={endFilm} />}
       {isSetting && (
         <SettingsDialog
           settings={settings}

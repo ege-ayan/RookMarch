@@ -69,11 +69,3 @@ function paveStraight(world: VoxelWorld, ends: readonly [FlatPlace, FlatPlace], 
     }
   }
 }
-
-export function paveArea(world: VoxelWorld, from: FlatPlace, to: FlatPlace, cover: Cover): void {
-  for (let z = from[1]; z < to[1]; z += 1) {
-    for (let x = from[0]; x < to[0]; x += 1) {
-      pave(world, x, z, cover(x, z));
-    }
-  }
-}

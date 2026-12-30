@@ -129,12 +129,63 @@ const WONDERS = new Map<Weapon, WonderLook>([
     ),
   ],
   [
-    Weapon.beehive,
+    Weapon.champagne,
     look(
-      "#ffd94a",
-      0.3,
-      [{ color: "#c98f1e", count: 5, size: 0.05, speed: 5, seconds: 0.7, gravity: 0 }],
-      [{ color: "#c98f1e", count: 4, size: 0.05, speed: 3, seconds: 0.9, gravity: 0 }],
+      "#ffe9a8",
+      0.9,
+      [
+        { color: "#fff4cf", shines: true, count: 12, size: 0.07, speed: 8, seconds: 0.5, gravity: 5 },
+        { color: "#c9a46a", count: 1, size: 0.1, speed: 12, seconds: 0.4 },
+      ],
+      [{ color: "#fff4cf", shines: true, count: 10, size: 0.08, speed: 4, seconds: 0.6, gravity: 4 }],
+    ),
+  ],
+  [
+    Weapon.typewriter,
+    look(
+      "#ffe2a0",
+      0.5,
+      [{ color: "#efe8d2", count: 1, size: 0.16, speed: 3, seconds: 0.9, gravity: 2 }],
+      [
+        { color: "#efe8d2", count: 3, size: 0.12, speed: 3, seconds: 0.9, gravity: 2 },
+        { color: "#17181a", count: 3, size: 0.06, speed: 3.4, seconds: 0.5 },
+      ],
+    ),
+  ],
+  [
+    Weapon.card,
+    look(
+      "#ffb0b0",
+      0.4,
+      [],
+      [
+        { color: "#efe8d2", count: 4, size: 0.12, speed: 3, seconds: 0.8, gravity: 3 },
+        { color: "#b3202a", count: 2, size: 0.08, speed: 3, seconds: 0.8 },
+      ],
+    ),
+  ],
+  [
+    Weapon.blizzard,
+    look(
+      "#bfe6ff",
+      2.4,
+      [],
+      [
+        { ...ICE, count: 60, size: 0.14, speed: 11, seconds: 1.2 },
+        { ...MIST, count: 24, size: 0.6, speed: 4, seconds: 1.6, gravity: 0.3 },
+      ],
+    ),
+  ],
+  [
+    Weapon.chandelier,
+    look(
+      "#ffe2a0",
+      2,
+      [],
+      [
+        { ...STEEL, count: 90, size: 0.09, speed: 9, seconds: 1.5 },
+        { color: "#c79a3e", shines: true, count: 40, size: 0.13, speed: 6, seconds: 1.4 },
+      ],
     ),
   ],
   [

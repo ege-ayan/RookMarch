@@ -1,13 +1,7 @@
-import { BOSSES, MINIBOSSES, SPECIALS, type Special, ZombieKind } from "./zombie-kinds.ts";
+import { type Boss, type Common, type Heavy, isBoss, type Special, ZombieKind } from "./zombie-kinds.ts";
 
-/** The sun rises once this wave is over. */
-export const DAWN_WAVE = 100;
-
-/** So many waves are an hour of the night, which ends with one of the great ones. */
-export const WAVES_PER_HOUR = 10;
-export const HOURS_OF_NIGHT = DAWN_WAVE / WAVES_PER_HOUR;
-/** From 1 on. A night can begin with any of them. */
-export const NIGHT_HOURS: readonly number[] = Array.from({ length: HOURS_OF_NIGHT }, (_, index) => index + 1);
+/** So many waves are an act of the night, which ends with one of the great ones. */
+export const WAVES_PER_ACT = 3;
 
 /** So many people hold out together at most. */
 export const NIGHT_PLAYERS = 4;
@@ -15,51 +9,136 @@ export const NIGHT_PLAYERS = 4;
 /** More of the dead are never up at the same time. */
 export const MOST_ZOMBIES = 64;
 
-/** How much more comes for one, two, three and four people. */
-const PLAYER_FACTORS = [1, 1.8, 2.6, 3.4] as const;
-const MOST_AT_ONCE = [28, 40, 52, MOST_ZOMBIES] as const;
+/** How much more comes for one, two, three and four people, and how many more of them at once. */
+const PLAYER_FACTORS = [1, 1.7, 2.3, 2.9] as const;
+const AT_ONCE_FACTORS = [1, 1.35, 1.7, 2] as const;
 
-/** The first hour grows quickly. After that a wave takes hardly longer than the one before. */
-const SIZE = { first: 8, perWave: 3.2, evenUntil: 10, later: 4.6 } as const;
-/** People get stronger all night long too, so that this never runs away from them. */
-const HEALTH = { first: 100, perWave: 15, evenUntil: 10, later: 18 } as const;
+/** Which share of the ordinary ones is of which kind. All others are guests. */
+export type Mix = Readonly<Partial<Record<Exclude<Common, typeof ZombieKind.guest>, number>>>;
+
+export type WavePlan = {
+  /** What an ordinary one can take. How many people there are makes no difference to that. */
+  health: number;
+  /** What a blow takes from somebody. */
+  blow: number;
+  /** How many ordinary ones come for somebody alone. In a wave with a boss they come for as long as it stands. */
+  count: number;
+  /** How many of them are up at the same time, for somebody alone. */
+  atOnce: number;
+  /** Seconds from one of them to the next. */
+  every: number;
+  mix: Mix;
+  specials: readonly Special[];
+  heavies: readonly Heavy[];
+  /** Whether they rather come up inside than through the windows. */
+  comesInside?: boolean;
+  /** So many seconds into the wave the fuse blows, until somebody starts the generator. */
+  fuseBlowsAfter?: number;
+  /** How many more run in after the night has seemed to be over. */
+  encore?: number;
+};
+
+const { runner, creeper, trencher } = ZombieKind;
+const { shade, leaper, porter, courier, drowned, patient, widow } = ZombieKind;
+const { cinder, howler, impostor, doorman, digger, wireman } = ZombieKind;
+
+/** Every wave of the night. None is like another. */
+const WAVES: readonly WavePlan[] = [
+  // Wake-Up Call
+  {
+    ...{ health: 100, blow: 20, count: 26, atOnce: 14, every: 0.8, mix: { [runner]: 0.15 } },
+    ...{ specials: [], heavies: [] },
+  },
+  // Lights Out
+  {
+    ...{ health: 125, blow: 20, count: 34, atOnce: 16, every: 0.7, mix: { [runner]: 0.35 } },
+    ...{ specials: [shade, leaper, shade, shade], heavies: [], fuseBlowsAfter: 14 },
+  },
+  // The Concierge
+  {
+    ...{ health: 150, blow: 22, count: 0, atOnce: 9, every: 1.6, mix: { [runner]: 0.3 } },
+    ...{ specials: [], heavies: [ZombieKind.concierge] },
+  },
+  // Room Service
+  {
+    ...{ health: 185, blow: 24, count: 40, atOnce: 18, every: 0.65, mix: { [runner]: 0.35, [creeper]: 0.15 } },
+    ...{ specials: [porter, courier, porter, drowned, courier, porter], heavies: [], comesInside: true },
+  },
+  // Do Not Disturb
+  {
+    ...{ health: 220, blow: 26, count: 9, atOnce: 3, every: 7, mix: { [creeper]: 1 } },
+    ...{ specials: [patient, patient, patient, widow, patient, patient], heavies: [], comesInside: true },
+  },
+  // The Soprano
+  {
+    ...{ health: 260, blow: 26, count: 0, atOnce: 8, every: 2.4, mix: { [runner]: 0.4 } },
+    ...{ specials: [], heavies: [ZombieKind.soprano] },
+  },
+  // Kitchen Fire
+  {
+    ...{ health: 310, blow: 28, count: 44, atOnce: 20, every: 0.6, mix: { [runner]: 0.4, [trencher]: 0.15 } },
+    ...{ specials: [cinder, cinder, cinder, howler, cinder, cinder], heavies: [ZombieKind.butcher] },
+  },
+  // Checking Out
+  {
+    ...{ health: 370, blow: 28, count: 30, atOnce: 20, every: 0.6, mix: { [runner]: 0.5, [creeper]: 0.15 } },
+    ...{ specials: [leaper, courier, drowned], heavies: [], encore: 44 },
+  },
+  // The Foreman
+  {
+    ...{ health: 440, blow: 30, count: 0, atOnce: 12, every: 1.3, mix: { [runner]: 0.3, [trencher]: 0.3 } },
+    ...{ specials: [], heavies: [ZombieKind.foreman] },
+  },
+  // Familiar Faces
+  {
+    ...{ health: 520, blow: 32, count: 46, atOnce: 20, every: 0.6, mix: { [runner]: 0.5, [trencher]: 0.2 } },
+    ...{ specials: [impostor, doorman, digger, impostor, wireman, impostor, doorman, digger], heavies: [] },
+  },
+  // Full House
+  {
+    ...{ health: 620, blow: 34, count: 84, atOnce: 30, every: 0.4 },
+    ...{ mix: { [runner]: 0.55, [creeper]: 0.15, [trencher]: 0.15 } },
+    ...{
+      specials: [howler, porter, cinder, leaper, wireman, courier, shade, patient, drowned, doorman, courier, digger],
+      heavies: [ZombieKind.stoker],
+    },
+  },
+  // The Field Marshal
+  {
+    ...{ health: 740, blow: 36, count: 0, atOnce: 14, every: 1.2, mix: { [runner]: 0.5, [trencher]: 0.2 } },
+    ...{ specials: [], heavies: [ZombieKind.marshal] },
+  },
+];
+
+/** The sun rises once this wave is over. */
+export const DAWN_WAVE = WAVES.length;
+/** From 1 on. A night can begin with any of them. */
+export const ACTS: readonly number[] = Array.from({ length: DAWN_WAVE / WAVES_PER_ACT }, (_, index) => index + 1);
+
+const [FIRST_WAVE] = WAVES;
+
+/** Waves count from 1. */
+export function waveAt(wave: number): WavePlan {
+  const plan = WAVES[Math.min(DAWN_WAVE, Math.max(1, wave)) - 1] ?? FIRST_WAVE;
+  if (plan === undefined) {
+    throw new Error("A night has at least one wave.");
+  }
+  return plan;
+}
 
 export function playerFactor(players: number): number {
   return ofGroup(PLAYER_FACTORS, players);
 }
 
-/** How many ordinary ones come in a wave. */
-export function waveSize(wave: number, players: number): number {
-  const early = SIZE.first + SIZE.perWave * Math.min(wave, SIZE.evenUntil);
-  const late = SIZE.later * Math.sqrt(Math.max(0, wave - SIZE.evenUntil));
-  return Math.round(Math.round(early + late) * TWISTED_SIZE[twistOf(wave)] * playerFactor(players));
-}
-
-/** How many of them are up at the same time. */
+/** How many ordinary ones are up at the same time. */
 export function mostAtOnce(wave: number, players: number): number {
-  return Math.min(ofGroup(MOST_AT_ONCE, players), Math.round((10 + 2.5 * wave) * (0.7 + 0.3 * players)));
+  return Math.min(MOST_ZOMBIES, Math.round(waveAt(wave).atOnce * ofGroup(AT_ONCE_FACTORS, players)));
 }
 
-/** From which wave on each kind comes that is not ordinary. */
-export const FIRST_WAVES: Readonly<Record<Special, number>> = {
-  [ZombieKind.drowned]: 4,
-  [ZombieKind.howler]: 5,
-  [ZombieKind.leaper]: 6,
-  [ZombieKind.doorman]: 8,
-  [ZombieKind.conscript]: 11,
-  [ZombieKind.cinder]: 13,
-  [ZombieKind.courier]: 16,
-  [ZombieKind.digger]: 21,
-  [ZombieKind.sawbones]: 25,
-  [ZombieKind.drummer]: 31,
-  [ZombieKind.spitter]: 35,
-  [ZombieKind.frostbite]: 41,
-  [ZombieKind.wireman]: 51,
-  [ZombieKind.shade]: 61,
-  [ZombieKind.widow]: 71,
-};
-export const FIRST_CREEPERS = 12;
-export const FIRST_TRENCHERS = 18;
+/** The one that a wave is fought against, null for all others. */
+export function bossOf(wave: number): Boss | null {
+  return waveAt(wave).heavies.find(isBoss) ?? null;
+}
 
 /** Whom one of these has caught can only wait for a friend. */
 const NEED_A_FRIEND: readonly ZombieKind[] = [ZombieKind.leaper];
@@ -69,157 +148,37 @@ export function comesFor(kind: ZombieKind, players: number): boolean {
   return players > 1 || !NEED_A_FRIEND.includes(kind);
 }
 
-/** The kinds of special dead that may come in a wave, the newest first. */
-export function specialKinds(wave: number, players: number): Special[] {
-  return SPECIALS.filter((kind) => FIRST_WAVES[kind] <= wave && comesFor(kind, players)).toReversed();
+/** The special dead of a wave in the order in which they come. More people get the same ones more often. */
+export function specialsOf(wave: number, players: number): Special[] {
+  const { specials } = waveAt(wave);
+  const possible = specials.filter((kind) => comesFor(kind, players));
+  const count = Math.round(possible.length * playerFactor(players));
+  return Array.from({ length: count }, (_, index) => possible[index % possible.length] ?? ZombieKind.shade);
 }
 
-/** A few more each wave at first, and later one more every few waves. */
-const SPECIALS_GROW = { from: 2, every: 3, until: 38, laterEvery: 10 } as const;
-
-/** How many of those come in a wave. */
-export function specialCount(wave: number, players: number): number {
-  const { from, every, until, laterEvery } = SPECIALS_GROW;
-  const count = (Math.min(wave, until) - from) / every + Math.max(0, wave - until) / laterEvery;
-  return specialKinds(wave, players).length === 0 ? 0 : Math.max(1, Math.round(count * playerFactor(players)));
-}
-
-/** In which waves of an hour the minibosses come: always a new one in the one, and later a known one in the other. */
-const MINIBOSS_WAVES = { fresh: 7, known: 3, knownFrom: 23 } as const;
-
-/** Those that a wave is remembered for, if any. */
-export function heaviesOf(wave: number): ZombieKind[] {
-  const hour = hourOf(wave);
-  const place = wave % WAVES_PER_HOUR;
-  if (place === 0) {
-    const boss = BOSSES[hour - 1];
-    // In the second half of the night nobody comes alone.
-    const company = hour > HOURS_OF_NIGHT / 2 ? [minibossAt(wave)] : [];
-    return boss === undefined ? [] : [boss, ...company];
-  }
-  if (place === MINIBOSS_WAVES.fresh) {
-    const fresh = MINIBOSSES[hour - 1];
-    return fresh === undefined ? packOf(hour) : [fresh];
-  }
-  return place === MINIBOSS_WAVES.known && wave >= MINIBOSS_WAVES.knownFrom ? [minibossAt(wave)] : [];
-}
-
-/** Once all of them have come, several come together. */
-function packOf(hour: number): ZombieKind[] {
-  return Array.from({ length: hour - MINIBOSSES.length + 1 }, (_, index) => {
-    return MINIBOSSES[(hour + index * 3) % MINIBOSSES.length] ?? ZombieKind.ox;
-  });
-}
-
-/** One of those that people have met by then. Always the same one for the same wave. */
-function minibossAt(wave: number): ZombieKind {
-  const met = Math.min(MINIBOSSES.length, hourOf(wave) - 1);
-  return MINIBOSSES[(wave * 3) % Math.max(1, met)] ?? ZombieKind.ox;
+/** The first wave in which a kind comes. */
+export function firstWaveWith(kind: ZombieKind): number {
+  const isIn = ({ mix, specials, heavies }: WavePlan): boolean => {
+    return kind === ZombieKind.guest || kind in mix || [...specials, ...heavies].some((one) => one === kind);
+  };
+  return WAVES.findIndex(isIn) + 1;
 }
 
 /** From 1 on. */
-export function hourOf(wave: number): number {
-  return Math.ceil(wave / WAVES_PER_HOUR);
+export function actOf(wave: number): number {
+  return Math.ceil(Math.max(1, wave) / WAVES_PER_ACT);
 }
 
-/** The wave that an hour begins with. */
-export function firstWaveOf(hour: number): number {
-  return (hour - 1) * WAVES_PER_HOUR + 1;
+/** The wave that an act begins with. */
+export function firstWaveOf(act: number): number {
+  return (act - 1) * WAVES_PER_ACT + 1;
 }
 
-/** What makes a few waves unlike all others. */
-export const Twist = {
-  none: 0,
-  /** Everybody runs. */
-  stampede: 1,
-  /** One cannot see further than across a street. */
-  fog: 2,
-  /** Nobody walks upright. */
-  crawl: 3,
-  /** Everybody wears iron. */
-  iron: 4,
-  /** Every special one carries a satchel. */
-  powder: 5,
-  /** The lamps are out, and the special ones can hardly be seen. */
-  blackout: 6,
-} as const;
-export type Twist = (typeof Twist)[keyof typeof Twist];
-
-const TWISTS_IN_TURN = [Twist.stampede, Twist.fog, Twist.crawl, Twist.iron, Twist.powder, Twist.blackout] as const;
-/** From this wave on, every so often. */
-const TWISTS_COME = { from: 9, every: 5 } as const;
-
-export function twistOf(wave: number): Twist {
-  const since = wave - TWISTS_COME.from;
-  return since >= 0 && since % TWISTS_COME.every === 0
-    ? (TWISTS_IN_TURN[(since / TWISTS_COME.every) % TWISTS_IN_TURN.length] ?? Twist.none)
-    : Twist.none;
-}
-
-/** What is worse comes in smaller numbers. */
-const TWISTED_SIZE: Readonly<Record<Twist, number>> = {
-  [Twist.none]: 1,
-  [Twist.stampede]: 0.8,
-  [Twist.fog]: 1,
-  [Twist.crawl]: 1.1,
-  [Twist.iron]: 0.7,
-  [Twist.powder]: 0.9,
-  [Twist.blackout]: 0.9,
-};
-
-/** The only kind of special dead in a twisted wave, null where any of them comes. */
-export function onlySpecialOf(twist: Twist): Special | null {
-  if (twist === Twist.powder) {
-    return ZombieKind.courier;
-  }
-  return twist === Twist.blackout ? ZombieKind.shade : null;
-}
-
-/** What an ordinary one can take. How many people there are makes no difference to that. */
-export function commonHealth(wave: number): number {
-  const { first, perWave, evenUntil, later } = HEALTH;
-  return first + perWave * (Math.min(wave, evenUntil) - 1) + later * Math.max(0, wave - evenUntil);
-}
-
-/** Which share of the ordinary ones is of which kind. All others walk. */
-export type Paces = { sprinters: number; joggers: number; creepers: number; trenchers: number };
-
-export function paceShares(wave: number): Paces {
-  const twist = twistOf(wave);
-  if (twist === Twist.stampede) {
-    return { sprinters: 0.85, joggers: 0.15, creepers: 0, trenchers: 0 };
-  }
-  if (twist === Twist.crawl) {
-    return { sprinters: 0, joggers: 0, creepers: 0.9, trenchers: 0 };
-  }
-  const creepers = wave < FIRST_CREEPERS ? 0 : Math.min(0.15, 0.03 * (wave - FIRST_CREEPERS + 1));
-  const usualTrenchers = wave < FIRST_TRENCHERS ? 0 : Math.min(0.2, 0.02 * (wave - FIRST_TRENCHERS + 1));
-  const trenchers = twist === Twist.iron ? 0.8 : usualTrenchers;
-  const rest = 1 - creepers - trenchers;
-  const sprinters = Math.min(0.45, Math.max(0, 0.05 * (wave - 3))) * rest;
-  return { sprinters, joggers: Math.min(0.9 * rest - sprinters, 0.12 * (wave - 1)), creepers, trenchers };
-}
-
-/** What a blow takes from someone, up to so many waves. */
-const BLOWS = [
-  { until: 5, damage: 20 },
-  { until: 14, damage: 25 },
-  { until: 39, damage: 30 },
-  { until: 69, damage: 36 },
-] as const;
-const HARDEST_BLOW = 42;
-
-export function blowDamage(wave: number): number {
-  return BLOWS.find(({ until }) => wave <= until)?.damage ?? HARDEST_BLOW;
-}
-
-/** The time on the church clock when a wave comes, in minutes after midnight. The night goes from eight to six. */
-const NIGHTFALL = 20 * 60;
-const MINUTES_PER_WAVE = 6;
-const MINUTES_PER_DAY = 24 * 60;
+/** The time on the hotel clock when a wave comes. The night goes from midnight to six. */
+const MINUTES_PER_WAVE = 30;
 
 export function clockAt(wave: number): { hours: number; minutes: number } {
-  const all = (NIGHTFALL + (wave - 1) * MINUTES_PER_WAVE) % MINUTES_PER_DAY;
+  const all = (wave - 1) * MINUTES_PER_WAVE;
   return { hours: Math.floor(all / 60), minutes: all % 60 };
 }
 

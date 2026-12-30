@@ -1,17 +1,18 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
 import { HEAVY_NAMES } from "@rookmarch/client/hud/dead-names";
 import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
-import { DAWN_WAVE, NIGHT_PLAYERS, WAVES_PER_HOUR } from "@rookmarch/shared/night/waves";
+import { NIGHT_PLAYERS } from "@rookmarch/shared/night/waves";
 import { BOSSES, MINIBOSSES } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
 
 import { pathOf } from "../addresses.ts";
+import { DEAD_ADVICE } from "../dead-advice.ts";
 import { deadEntry } from "../dead-entries.ts";
 import { described, titled } from "../discovery/search-texts.ts";
 import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
-import { counted, link, opening, photo, playLink, table } from "../pieces.ts";
+import { counted, link, opening, photo, playLink } from "../pieces.ts";
 import { armour, ground, sky } from "./vehicle-tables.ts";
 
 /** Something that people want to know how to do, on a page of its own below the manual. */
@@ -28,6 +29,15 @@ type Guide = {
   /** The last words before the button. */
   farewell: string;
 };
+
+/** The great ones and those in between, each with what its own page says about it. */
+const HEAVY_CHAPTERS = [...BOSSES, ...MINIBOSSES].map((kind) => {
+  const entry = deadEntry(kind);
+  const text = html`<p>${HEAVY_NAMES[kind].hint}.</p>
+        <ul class="advice">${DEAD_ADVICE[kind].map((line) => html`<li>${line}</li>`)}</ul>
+        <p>${link(SectionId.dead, entry)} has a page with a model to turn around.</p>`;
+  return [entry.name, text] as const;
+});
 
 const GUIDES: readonly Guide[] = [
   {
@@ -150,45 +160,55 @@ const GUIDES: readonly Guide[] = [
     slug: "survive-the-night-shift",
     name: "How to survive the Night Shift",
     title: "How to survive the zombie waves of the Night Shift",
-    description: `What to buy first, which door to open, and how one to ${counted(NIGHT_PLAYERS)} players get through all ${DAWN_WAVE} waves of zombies until the sun rises.`,
-    text: `${DAWN_WAVE} waves stand between you and the sunrise. Most people who do not see it had enough points and nothing to show for them.`,
-    picture: ["hollenfels-yard", "The Butcher crosses the snowy yard of a castle towards somebody with an Arc Lamp."],
+    description: `What to buy first, which door to open, and how one to ${counted(NIGHT_PLAYERS)} players get through the waves of zombies in the hotel until the sun rises.`,
+    text: "They run, they come from every side, and they do not stop. Most people who do not see the morning had enough points and nothing to show for them.",
+    picture: [
+      "hotel-lobby",
+      "The dead come up the red carpet of a hotel lobby, in evening dress and in uniform, past a Christmas tree.",
+    ],
     isAtNight: true,
     chapters: [
       [
-        "The first three waves",
-        html`<p>Everybody begins with a pistol, a combat knife and grenades, whatever their loadouts say. The first dead are slow. Use the time: aim for the head, because that pays extra, and save ammunition. The knife needs none at all.</p>
+        "The first minute",
+        html`<p>Everybody begins in the lobby with a pistol, a combat knife and grenades, whatever their loadouts say. Then all the telephones ring, and all the windows break. Do not stand in the middle. Put a wall behind you and aim for the head, because that pays extra.</p>
         <p>Half of what each is worth goes to whoever hurt it and half to everybody alive. So shoot what is dangerous, not what is worth most.</p>`,
+      ],
+      [
+        "Keep it going",
+        html`<p>The number above the burning fuse is your streak. Four kills in a row, and you hit harder. Twenty-eight, and you hit three times as hard. After five seconds without a kill it falls by a step.</p>
+        <p>So do not run from a crowd that you can thin out. Back away, fire, back away. And keep a slow guest for the moment when nobody else is left.</p>`,
       ],
       [
         "What to buy, and when",
         html`<ul class="advice">
-          <li>First a gun with a large magazine from the rack. Later waves come in crowds, and a rifle loads too often.</li>
-          <li>Then one visit to the armourer in every hour. The dead get stronger by about as much as he makes you.</li>
-          <li>Iron rations next: half as much health again forgives one mistake. On your own, smelling salts let you get up once without a friend.</li>
-          <li>From the third hour on, save for the <a href="/night-shift/#arms">inventor</a>. Between you, have one thing that stops a crowd, like the <a href="${pathOf(SectionId.weapons, "thunder-bell")}">Thunder Bell</a>, and one that hurts a boss, like the <a href="${pathOf(SectionId.weapons, "pocket-88")}">Pocket 88</a>.</li>
-          <li>The lucky crate is for whoever has points left. Nobody has ever got what they needed.</li>
+          <li>First a gun with a large magazine from the cloakroom. They come in crowds, and a pistol loads too often.</li>
+          <li>Then the way to the <a href="/night-shift/#stores">shoe polisher</a> in the cellar. One good weapon that has been polished is worth more than three new ones.</li>
+          <li>Drinks next. A Stone Fence forgives one mistake. Whoever plays alone wants a Corpse Reviver, which gets you up once without a friend.</li>
+          <li>Then save for the <a href="/night-shift/#arms">inventor</a>. Between you, have one thing that stops a crowd, like the <a href="${pathOf(SectionId.weapons, "thunder-bell")}">Thunder Bell</a>, and one that hurts a boss, like the <a href="${pathOf(SectionId.weapons, "pocket-88")}">Pocket 88</a>.</li>
+          <li>The lost property is for whoever has points left. Nobody has ever found their own umbrella in there.</li>
         </ul>
         <p>All <a href="/night-shift/#stores">prices and effects</a> are on the page of the Night Shift.</p>`,
       ],
       [
         "Doors and power",
-        html`<p>Every door gives you more room and better stores, and gives them another way in. Open the first one early, while the waves are small, and agree on where all of you will run to when it gets tight. Everybody can put points into the same door.</p>
-        <p>Look for the generator, and start it before the second hour. Wires, saws and organs do nothing without it. Then fight where two traps are close together: let them come, pay, and switch on the second one when the first has to rest.</p>
-        ${photo("night-trap", "The dead burn in the gateway of a castle, where flames come out of pipes in the ground.", "They never look down.")}`,
+        html`<p>Every door gives you more room and better stores, and gives them another way in. Open the first one early, and agree on where all of you will run to when it gets tight. Everybody can put points into the same door.</p>
+        <p>Learn the way to the generator in the cellar while the lamps still burn. You will have to find it without them. Wires and the dance organ do nothing without power.</p>
+        ${photo("night-trap", "The dead twitch in blue lightning in a dark corridor of guest rooms.", "They never look at what they walk through.")}`,
       ],
       [
         "Who to shoot first",
-        html`<p>Whoever makes the others worse: the <a href="${pathOf(SectionId.dead, "howler")}">Howler</a>, the <a href="${pathOf(SectionId.dead, "sawbones")}">Sawbones</a>, the <a href="${pathOf(SectionId.dead, "drummer")}">Drummer</a>. Then those who hurt from afar, like the <a href="${pathOf(SectionId.dead, "spitter")}">Spitter</a> and the <a href="${pathOf(SectionId.dead, "wireman")}">Wireman</a>. Leave the <a href="${pathOf(SectionId.dead, "drowned")}">Drowned</a> until it is among its friends, and leave the <a href="${pathOf(SectionId.dead, "widow")}">Widow</a> alone altogether.</p>
-        <p>In every tenth wave somebody comes who takes a plan. There is <a href="/manual/beat-the-bosses/">a page about that</a>.</p>`,
+        html`<p>Whoever makes the others worse: the <a href="${pathOf(SectionId.dead, "howler")}">Howler</a> and the <a href="${pathOf(SectionId.dead, "wireman")}">Wireman</a>. Then the <a href="${pathOf(SectionId.dead, "courier")}">Courier</a>, from as far away as you can. Keep an eye on the <a href="${pathOf(SectionId.dead, "patient-guest")}">Patient Guest</a>, literally, and leave the <a href="${pathOf(SectionId.dead, "widow")}">Widow</a> alone altogether.</p>
+        <p>Now and then somebody comes who takes a plan. There is <a href="/manual/beat-the-bosses/">a page about that</a>.</p>`,
+      ],
+      [
+        "When it gets quiet",
+        html`<p>It gets quiet when the house has something in mind. Load everything, count your friends, and look behind you.</p>
+        ${photo("hotel-corridor", "Patient Guests stand in a long corridor of guest rooms, in the light of a torch.", "They were further away a moment ago.")}`,
       ],
       [
         "When somebody goes down",
-        html`<p>Clear the ground around them first, then hold F. Two people on the ground are worse than one. An alarm clock, a bell or an organ keeps the crowd busy for just long enough. Whoever is not helped in time can come back when the wave is over, once they press Respawn, but without what they had bought.</p>`,
-      ],
-      [
-        "When all of you go down",
-        html`<p>Then you have lost this night, but not the hour. The next one begins with the first wave of the hour that you had reached, and you get points and tuning to match. Spend them before you look around: there are three quarters of a minute.</p>`,
+        html`<p>Clear the ground around them first, then hold F. Two people on the ground are worse than one. An alarm clock, the reception bell or the organ keeps the crowd busy for just long enough. Whoever is not helped in time can come back when the wave is over, once they press Respawn, but without what they had bought.</p>
+        <p>If all of you go down, the next night does not begin at the beginning, but close to where this one ended.</p>`,
       ],
     ],
     farewell: "The sun rises for whoever is still there.",
@@ -196,58 +216,30 @@ const GUIDES: readonly Guide[] = [
   {
     slug: "beat-the-bosses",
     name: "How to beat the bosses of the night",
-    title: "How to beat all ten zombie bosses of the Night Shift",
+    title: "How to beat the zombie bosses of the Night Shift",
     description:
-      "When each boss of the Night Shift comes, where its weak spot is and what to bring: from Old Iron in wave 10 to the Miller in wave 100.",
-    text: "They are large, they are late, and they have all done this before. So should you.",
+      "What each zombie boss of the Night Shift does, where its weak spot is and what stops it: the Concierge, the Soprano, the Foreman and the Field Marshal.",
+    text: "None of them is beaten by shooting more. Each of them plays by a rule, and wins against whoever has not understood it yet.",
     picture: [
       "night-bosses",
-      "The bosses of the Night Shift in front of a castle in the snow, the Miller in the middle.",
+      "The Concierge, the Soprano, the Foreman and the Field Marshal side by side in the dark ballroom of a hotel.",
     ],
     isAtNight: true,
     chapters: [
       [
         "What all of them have in common",
         html`<ul class="advice">
-          <li>Every one of them has a place that glows. A hit there counts three times.</li>
-          <li>If it wears plates, bullets do little until those are gone. Rockets, grenades and the <a href="${pathOf(SectionId.weapons, "pocket-88")}">Pocket 88</a> take them off.</li>
+          <li>Every one of them has a sore place. A hit there counts three times.</li>
           <li>It takes a breath before everything that it does. Learn what it looks like, and be somewhere else.</li>
-          <li>The crowd keeps coming. One of you looks after that, and the others look after the boss.</li>
+          <li>With little left to lose it gets quicker. Keep something for the end.</li>
+          <li>The crowd keeps coming for as long as it stands. One of you looks after that, and the others look after the boss.</li>
           <li>It gets stronger with each of you, but not as much as you do.</li>
-          <li>It always leaves something behind for everybody, and you get a longer rest.</li>
+          <li>It always leaves something behind for everybody.</li>
         </ul>`,
       ],
-      [
-        "One on every hour",
-        html`${table(
-          ["Wave", "Who", "What to do about it"],
-          BOSSES.map((kind, index) => [
-            (index + 1) * WAVES_PER_HOUR,
-            link(SectionId.dead, deadEntry(kind)),
-            HEAVY_NAMES[kind].hint,
-          ]),
-        )}
-        <p>Each of them has a page with more advice and with what it can take.</p>`,
-      ],
-      [
-        "And those in between",
-        html`<p>In the seventh wave of an hour a miniboss comes, and from wave 23 on an old acquaintance in every third. In the second half of the night the bosses bring one of them along.</p>
-        ${table(
-          ["First in wave", "Who", "What to do about it"],
-          MINIBOSSES.map((kind, index) => [
-            index * WAVES_PER_HOUR + 7,
-            link(SectionId.dead, deadEntry(kind)),
-            HEAVY_NAMES[kind].hint,
-          ]),
-        )}
-        ${photo("saltgrave-village", "The Bellringer in front of a white tavern, beside a colourful street organ.", "The Bellringer is twelve metres away. This is about right.")}`,
-      ],
-      [
-        "Try one tonight",
-        html`<p>You do not have to play for hours to meet the Miller. Press "Night Shift" in the menu, and let the night begin with its last hour. You get points and tuning for it. You will need them.</p>`,
-      ],
+      ...HEAVY_CHAPTERS,
     ],
-    farewell: "He is waiting at the mill.",
+    farewell: "Checkout is at six.",
   },
   {
     slug: "play-with-friends",

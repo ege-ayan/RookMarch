@@ -47,6 +47,13 @@ const LOOKS: Readonly<Record<Material, { color: Color; contrast: number; pattern
   [Material.copper]: { color: [104, 146, 124], contrast: 14, pattern: tiles },
   [Material.ash]: { color: [132, 126, 114], contrast: 20, pattern: speckle },
   [Material.canvas]: { color: [186, 178, 146], contrast: 8, pattern: folds },
+  [Material.carpet]: { color: [116, 26, 34], contrast: 16, pattern: lozenges },
+  [Material.wallpaper]: { color: [50, 72, 60], contrast: 13, pattern: damask },
+  [Material.marble]: { color: [116, 114, 110], contrast: 74, pattern: squares },
+  [Material.panelling]: { color: [78, 48, 34], contrast: 16, pattern: panels },
+  [Material.parquet]: { color: [122, 80, 48], contrast: 18, pattern: herringbone },
+  [Material.tile]: { color: [186, 190, 182], contrast: 34, pattern: glazed },
+  [Material.brass]: { color: [176, 136, 58], contrast: 26, pattern: plates },
 };
 
 /** What a block looks like from far away, in shares of 255. */
@@ -156,6 +163,54 @@ function stripes(x: number, y: number): number {
 /** Coarse cloth in broad lengths, sewn together. */
 function folds(x: number, y: number): number {
   return x % 8 === 0 ? -1.6 : speckle(x, y) * 0.7;
+}
+
+/** A diamond in each block, and a dot in the middle of it. */
+function lozenges(x: number, y: number): number {
+  const away = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+  if (away < 2 || (away > 6 && away < 8)) {
+    return 1.7;
+  }
+  return speckle(x, y) * 0.4;
+}
+
+/** Leaves that climb between two stripes. */
+function damask(x: number, y: number): number {
+  const leaf = Math.abs(((x + 8) % BLOCK_PIXELS) - 8) - (Math.abs((y % 8) - 4) + 1);
+  if (x % 8 === 0) {
+    return -1.1;
+  }
+  return leaf === 0 || leaf === -1 ? 1 : speckle(x, y) * 0.25;
+}
+
+/** Four squares to a block. */
+function squares(x: number, y: number): number {
+  const isPale = Math.floor(x / 8) % 2 === Math.floor(y / 8) % 2;
+  const vein = (x * 3 + y * 5) % 23 === 0 ? 0.25 : 0;
+  return (isPale ? 0.9 : -0.9) + (isPale ? -vein : vein) + speckle(x, y) * 0.04;
+}
+
+/** A raised field in a frame. */
+function panels(x: number, y: number): number {
+  const edge = Math.min(x, y, BLOCK_PIXELS - 1 - x, BLOCK_PIXELS - 1 - y);
+  if (edge === 0) {
+    return -1.6;
+  }
+  return edge === 3 ? 1.1 : speckle(x, Math.floor(y / 3)) * 0.35;
+}
+
+function herringbone(x: number, y: number): number {
+  const isLeft = Math.floor(x / 8) % 2 === 0;
+  const along = (isLeft ? x + y : x - y + BLOCK_PIXELS) % 8;
+  return along % 4 === 0 ? -1 : speckle(Math.floor(along / 4) + (isLeft ? 0 : 3), Math.floor(y / 4)) * 0.5;
+}
+
+/** Tiles with dark joints, some of them stained. */
+function glazed(x: number, y: number): number {
+  if (x % 8 === 0 || y % 8 === 0) {
+    return -2.2;
+  }
+  return speckle(x >> 3, (y >> 3) + 5) * 0.3 + (speckle(x, y) > 0.9 && y > 9 ? -0.9 : 0.1);
 }
 
 function tiles(x: number, y: number): number {

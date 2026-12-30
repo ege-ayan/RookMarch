@@ -1,5 +1,7 @@
 import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "#/maps/buildings.ts";
 import {
+  type Breach,
+  BreachKind,
   Climate,
   type EngineSite,
   type FlatPlace,
@@ -140,8 +142,8 @@ const STORES: readonly StoreSite[] = [
   store(StoreKind.ammunition, [4.5, -4], Heading.south),
   store(StoreKind.ammunition, [-15, 4], Heading.north),
   store(StoreKind.guns, [-7.5, -11.2], Heading.south),
-  store(StoreKind.rations, [30.2, 6.2], Heading.north),
-  store(StoreKind.armourer, [-26, 6.2], Heading.north),
+  store(StoreKind.bar, [30.2, 6.2], Heading.north),
+  store(StoreKind.polisher, [-26, 6.2], Heading.north),
   store(StoreKind.blades, [-15.8, -11.2], Heading.south),
   store(StoreKind.inventor, [8.6, -11.2], Heading.south),
   store(StoreKind.mason, [-32.5, -11.2], Heading.south),
@@ -166,8 +168,8 @@ const ENGINES: readonly EngineSite[] = [
     ],
   }),
   engine({
-    kind: EngineKind.saw,
-    name: "North road saws",
+    kind: EngineKind.chandelier,
+    name: "North road lamps",
     at: [4, -22.4],
     yaw: Heading.east,
     reach: [
@@ -195,15 +197,33 @@ const ENGINES: readonly EngineSite[] = [
       [2.5, 23.2],
     ],
   }),
-  engine({ kind: EngineKind.cannon, name: "West road cannon", at: [-7, -0.8], yaw: Heading.west }),
-  engine({ kind: EngineKind.cannon, name: "East road cannon", at: [7, -0.8], yaw: Heading.east }),
   engine({ kind: EngineKind.well, name: "Village pump", at: [-12, -7.5], yaw: Heading.south }),
   engine({ kind: EngineKind.gunner, name: "Crossroads gunner", at: [10, -6.5], yaw: Heading.south }),
   engine({ kind: EngineKind.gunner, name: "Orchard gunner", at: [-5.5, 6.5], yaw: Heading.south }),
   engine({ kind: EngineKind.bell, name: "Church bell", at: [14, 4.5], yaw: Heading.north }),
   engine({ kind: EngineKind.organ, name: "Fairground organ", at: [18, -8], yaw: Heading.south }),
-  engine({ kind: EngineKind.cart, name: "Cart to the bunker", at: [-34, 4], yaw: Heading.north, exit: [34, 0.2, -4] }),
+  engine({ kind: EngineKind.lift, name: "Way to the bunker", at: [-34, 4], yaw: Heading.north, exit: [34, 0.2, -4] }),
 ];
+
+/** All around the crossroads, some near and some far. Metres from the middle. */
+const BREACHES: readonly Breach[] = [
+  [-14, 0],
+  [14, 0],
+  [0, -14],
+  [0, 14],
+  [-24, 0],
+  [24, 0],
+  [0, -26],
+  [0, 26],
+  [-20, 20],
+  [20, 20],
+  [22, -21],
+  [-36, -2],
+].map(([east = 0, south = 0]) => ({
+  kind: BreachKind.ground,
+  feet: [MIDDLE.x * BLOCK_METRES + east, VILLAGE_LEVEL * BLOCK_METRES, MIDDLE.z * BLOCK_METRES + south],
+  yaw: 0,
+}));
 
 /** Along both roads and in the fields. */
 const TANK_POSTS: readonly FlatPlace[] = [
@@ -251,6 +271,7 @@ export const VILLAGE: GameMap = {
   night: {
     area: { x: 204, z: 108, width: 104, depth: 104 },
     start: { yaw: 0, places: [inMetres([-3, 3]), inMetres([3, 3]), inMetres([-3, -3]), inMetres([3, -3])] },
+    breaches: BREACHES,
     stores: STORES,
     doors: [],
     engines: ENGINES,

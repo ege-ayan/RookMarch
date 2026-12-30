@@ -2,15 +2,17 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import type { Area } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { LETTERS_OF_DISMISSAL } from "@rookmarch/shared/night/afflictions";
+import { Omen } from "@rookmarch/shared/night/omens";
 import { HEAVIES, ZOMBIE_KINDS, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
-import { Director } from "#/night/director.ts";
 import { Horde, type Prey } from "#/night/horde.ts";
 import { HordeGrid } from "#/night/horde-grid.ts";
+import { keepsTime } from "#/night/tricks/foreman.ts";
 import { type Deed, DeedKind } from "#/night/tricks/trick.ts";
 import type { Zombie } from "#/night/zombie.ts";
 
@@ -22,7 +24,7 @@ function placed(x: number, z: number): Position {
   return [x, GROUND / 2, z];
 }
 
-type Scene = { horde: Horde; zombie: Zombie; world: VoxelWorld; grid: HordeGrid };
+type Scene = { horde: Horde; zombie: Zombie };
 
 /** One of a kind on level ground, which looks for someone. */
 function sceneWith(
@@ -42,7 +44,7 @@ function sceneWith(
   if (zombie === undefined) {
     throw new Error("Nobody came up.");
   }
-  return { horde, zombie, world, grid };
+  return { horde, zombie };
 }
 
 /** Lets time pass until something is so. Returns what was done until then. */
@@ -55,7 +57,9 @@ function passUntil({ horde }: Scene, prey: readonly Prey[], isDone: () => boolea
 }
 
 const NEVER = (): boolean => false;
-const someone: Prey = { id: 1, feet: placed(20.5, 20.5) };
+/** Looks away from most of what comes. */
+const someone: Prey = { id: 1, feet: placed(20.5, 20.5), yaw: -Math.PI / 2, noise: 0 };
+const friend: Prey = { ...someone, id: 2, feet: placed(35.5, 35.5) };
 
 describe("a drowned one", () => {
   it("bursts beside somebody and is gone", () => {
@@ -83,7 +87,7 @@ describe("a howler", () => {
 
 describe("a leaper", () => {
   it("holds down whom it catches until somebody hits it", () => {
-    const prey = [someone, { id: 2, feet: placed(35.5, 35.5) }];
+    const prey = [someone, friend];
     const scene = sceneWith(ZombieKind.leaper, placed(10.5, 20.5), prey);
     passUntil(scene, prey, () => scene.horde.pinned.size > 0);
     expect(scene.horde.pinned).toEqual(new Set([1]));
@@ -94,7 +98,7 @@ describe("a leaper", () => {
   });
 
   it("lets go as soon as nobody is left who could help", () => {
-    const prey = [someone, { id: 2, feet: placed(35.5, 35.5) }];
+    const prey = [someone, friend];
     const scene = sceneWith(ZombieKind.leaper, placed(10.5, 20.5), prey);
     passUntil(scene, prey, () => scene.horde.pinned.size > 0);
     passUntil(scene, [someone], NEVER, 0.1);
@@ -105,21 +109,6 @@ describe("a leaper", () => {
     const scene = sceneWith(ZombieKind.leaper, placed(10.5, 20.5), [someone]);
     passUntil(scene, [someone], () => scene.horde.pinned.size > 0, 20);
     expect(scene.horde.pinned.size).toBe(0);
-  });
-});
-
-describe("the Baron's company", () => {
-  it.each([
-    { people: 1, kind: ZombieKind.shambler },
-    { people: 2, kind: ZombieKind.leaper },
-  ])("is fit for $people of them", ({ people, kind }) => {
-    const { horde, world, grid, zombie } = sceneWith(ZombieKind.baron, placed(10.5, 20.5), [someone]);
-    // Of the ordinary ones, the last lot is of those that walk.
-    const director = new Director(world, grid, horde, () => 0.99);
-    director.begin(50, people);
-    director.ambush(2, ZombieKind.leaper, [someone], COMMON_HEALTH);
-    const company = Array.from(horde.zombies).filter((one) => one !== zombie);
-    expect(company.map((one) => one.kind)).toEqual([kind, kind]);
   });
 });
 
@@ -135,33 +124,99 @@ describe("a doorman", () => {
   });
 });
 
-describe("an ox", () => {
-  it("runs over whoever stays where they are", () => {
-    const scene = sceneWith(ZombieKind.ox, placed(8.5, 20.5), [someone]);
-    const deeds = passUntil(scene, [someone], () => scene.zombie.cooldown > 0);
-    expect(deeds).toMatchObject([{ kind: DeedKind.maul, preyId: 1 }]);
+describe("a patient", () => {
+  it("does not stir while somebody looks at it, and is there as soon as they do not", () => {
+    const scene = sceneWith(ZombieKind.patient, placed(8.5, 20.5), [someone]);
+    // West of them, where they do not look.
+    const looking = { ...someone, yaw: Math.PI / 2 };
+    passUntil(scene, [looking], () => scene.zombie.action === ZombieAction.freeze);
+    const before = scene.zombie.feet;
+    passUntil(scene, [looking], NEVER, 3);
+    expect(scene.zombie.feet).toEqual(before);
+    passUntil(scene, [someone], () => scene.zombie.action === ZombieAction.swipe, 3);
+    expect(scene.zombie.action).toBe(ZombieAction.swipe);
   });
 
-  it("breaks into a wall, and is stunned if that stands", () => {
-    const scene = sceneWith(ZombieKind.ox, placed(8.5, 20.5), [someone]);
-    const { world, grid } = scene;
-    const wall = Array.from({ length: 80 }, (_, z) => [28, GROUND, z] as const);
-    world.fill({ from: [28, GROUND, 0], to: [30, GROUND + 14, 80] }, Material.concrete);
-    grid.resurvey(wall);
-    const deeds = passUntil(scene, [someone], () => scene.zombie.action === ZombieAction.stunned);
-    expect(deeds.some(({ kind }) => kind === DeedKind.breach)).toBe(true);
-    expect(scene.zombie.action).toBe(ZombieAction.stunned);
+  it("feels little while it does not stir", () => {
+    const { horde, zombie } = sceneWith(ZombieKind.patient, placed(8.5, 20.5), [someone]);
+    zombie.action = ZombieAction.freeze;
+    horde.strike(zombie, { part: BodyPart.chest, damage: 100 });
+    expect(zombie.fullHealth - zombie.health).toBeLessThan(50);
   });
 });
 
-describe("Old Iron", () => {
-  it("shells people while it wears its plates", () => {
-    const scene = sceneWith(ZombieKind.oldIron, placed(3.5, 20.5), [someone]);
-    const isShell = ({ kind }: Deed): boolean => kind === DeedKind.shell;
-    expect(passUntil(scene, [someone], NEVER, 5).filter(isShell)).toHaveLength(1);
+describe("an impostor", () => {
+  it("lies there until somebody comes to help", () => {
+    const scene = sceneWith(ZombieKind.impostor, placed(8.5, 20.5), [someone]);
+    passUntil(scene, [someone], NEVER, 5);
+    expect(scene.zombie.action).toBe(ZombieAction.plead);
+    const helpful = { ...someone, feet: placed(10.5, 20.5) };
+    passUntil(scene, [helpful], () => scene.zombie.action === ZombieAction.swipe, 3);
+    expect(scene.zombie.action).toBe(ZombieAction.swipe);
+  });
+});
+
+describe("the concierge", () => {
+  it("rings, and stands behind somebody once it is dark", () => {
+    const scene = sceneWith(ZombieKind.concierge, placed(6.5, 20.5), [someone]);
+    const deeds = passUntil(scene, [someone], () => scene.zombie.action === ZombieAction.freeze);
+    expect(deeds).toContainEqual(expect.objectContaining({ kind: DeedKind.omen, omen: Omen.darkness }));
+    expect(Math.hypot(scene.zombie.feet[0] - 20.5, scene.zombie.feet[2] - 20.5)).toBeLessThan(5);
+  });
+});
+
+describe("the soprano", () => {
+  it("goes for whoever is loud, and not for whoever is near", () => {
+    const quiet = { ...someone, feet: placed(14.5, 6.5) };
+    const loud = { ...friend, feet: placed(24.5, 34.5), noise: 1 };
+    const scene = sceneWith(ZombieKind.soprano, placed(14.5, 14.5), [quiet, loud]);
+    const metres = (): number => Math.hypot(scene.zombie.feet[0] - 24.5, scene.zombie.feet[2] - 34.5);
+    passUntil(scene, [quiet, loud], () => metres() < 4, 10);
+    expect(metres()).toBeLessThan(4);
+  });
+});
+
+describe("the foreman", () => {
+  it("winds up his clock again, unless somebody stops him", () => {
+    const scene = sceneWith(ZombieKind.foreman, placed(3.5, 20.5), [someone]);
     scene.horde.strike(scene.zombie, { part: null, damage: 10_000 });
-    expect(scene.zombie.hasHelmet).toBe(false);
-    expect(passUntil(scene, [someone], NEVER, 8).filter(isShell)).toHaveLength(0);
+    expect(keepsTime(scene.zombie)).toBe(false);
+    passUntil(scene, [someone], () => scene.zombie.action === ZombieAction.cast);
+    scene.horde.strike(scene.zombie, { part: BodyPart.sore, damage: scene.zombie.fullHealth * 0.1 });
+    passUntil(scene, [someone], NEVER, 0.1);
+    expect(scene.zombie.action).toBe(ZombieAction.stunned);
+    passUntil(scene, [someone], () => keepsTime(scene.zombie), 40);
+    expect(keepsTime(scene.zombie)).toBe(true);
+  });
+});
+
+describe("the field marshal", () => {
+  it("never plays the same suit twice in a row", () => {
+    const scene = sceneWith(ZombieKind.marshal, placed(3.5, 20.5), [someone]);
+    const omens = passUntil(scene, [someone], NEVER, 60).flatMap((deed) =>
+      deed.kind === DeedKind.omen ? [deed.omen] : [],
+    );
+    expect(omens.length).toBeGreaterThan(3);
+    expect(omens.some((omen, index) => omen === omens[index - 1])).toBe(false);
+  });
+});
+
+describe("one that has been dismissed", () => {
+  it("goes for its colleagues, and falls apart in the end", () => {
+    const scene = sceneWith(ZombieKind.guest, placed(8.5, 8.5), [someone]);
+    const colleague = scene.horde.raise(
+      { kind: ZombieKind.trencher, feet: placed(11.5, 8.5), yaw: 0, hasHelmet: false },
+      COMMON_HEALTH,
+    );
+    const letters = { culpritId: 1, commonHealth: COMMON_HEALTH, towards: [1, 0] } as const;
+    scene.horde.afflict(scene.zombie, { letters: LETTERS_OF_DISMISSAL }, letters);
+    const hurt = new Set<Zombie>();
+    for (let tick = 0; tick < 13 * TICKS_PER_SECOND; tick += 1) {
+      for (const { zombie } of scene.horde.step([someone]).scorched) {
+        hurt.add(zombie);
+      }
+    }
+    expect(hurt).toEqual(new Set([colleague, scene.zombie]));
   });
 });
 
@@ -183,8 +238,8 @@ describe("those that do several things", () => {
   };
 
   it("fire at people", () => {
-    const { deeds } = watched(ZombieKind.conscript, 16, 4);
-    expect(deeds).toMatchObject([{ kind: DeedKind.shell, weapon: Weapon.musket }]);
+    const { deeds } = watched(ZombieKind.wireman, 16, 4);
+    expect(deeds).toMatchObject([{ kind: DeedKind.shell, weapon: Weapon.spark }]);
   });
 
   it("go under the ground and come up beside somebody", () => {
@@ -193,12 +248,8 @@ describe("those that do several things", () => {
     expect(Math.hypot(zombie.feet[0] - 20.5, zombie.feet[2] - 20.5)).toBeLessThan(5);
   });
 
-  it("make the others whole again", () => {
-    expect(watched(ZombieKind.sawbones, 15, 6).kinds).toContain(DeedKind.mend);
-  });
-
   it("spit puddles that come down later", () => {
-    const { deeds } = watched(ZombieKind.spitter, 15, 4);
+    const { deeds } = watched(ZombieKind.stoker, 15, 6);
     const puddle = deeds.find((deed) => deed.kind === DeedKind.spill);
     expect(puddle?.inTicks).toBeGreaterThan(10);
   });

@@ -24,6 +24,7 @@ export const UTILITIES: Readonly<Record<ThrownWeapon, Utility>> = {
   /** So many turns of the spanner. */
   [Weapon.repairKit]: { count: 10, isRefilled: true, isWork: true },
   [Weapon.alarmClock]: { count: 3, isRefilled: true, isWork: false },
+  [Weapon.snowGlobe]: { count: 2, isRefilled: true, isWork: false },
   // None of these comes out of a box, or there would be no end to them.
   [Weapon.ammoBox]: { count: 1, isRefilled: false, isWork: false },
   [Weapon.medicineBox]: { count: 1, isRefilled: false, isWork: false },

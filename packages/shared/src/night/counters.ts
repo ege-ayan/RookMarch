@@ -1,4 +1,4 @@
-import type { NightPlan } from "../maps/game-map.ts";
+import type { FlatPlace, NightPlan } from "../maps/game-map.ts";
 import type { Position } from "../movement/collision.ts";
 import { ENGINE_TRAITS, type EngineKind } from "./engines.ts";
 import type { NightState } from "./night-state.ts";
@@ -41,14 +41,16 @@ export function counterInReach(
   { doors: missing, engines: states }: Pick<NightState, "doors" | "engines">,
   [x, y, z]: Position,
 ): number | null {
-  const metresTo = ([atX, atZ]: readonly [number, number]): number => Math.hypot(atX - x, atZ - z);
+  const metresTo = ({ at: [atX, atZ], level }: { at: FlatPlace; level?: number }): number => {
+    const isLevel = level === undefined || Math.abs(level - y) < REACH_HEIGHT;
+    return isLevel ? Math.hypot(atX - x, atZ - z) : Number.POSITIVE_INFINITY;
+  };
   const metres = [
-    ...stores.map(({ at }) => metresTo(at)),
-    ...doors.map(({ at }, door) => (missing[door] === 0 ? Number.POSITIVE_INFINITY : metresTo(at))),
-    ...engines.map(({ kind, at, level }, engine) => {
-      const isDone = ENGINE_TRAITS[kind].restsTicks === 0 && states[engine]?.until !== 0;
-      const isLevel = level === undefined || Math.abs(level - y) < REACH_HEIGHT;
-      return isDone || !isLevel ? Number.POSITIVE_INFINITY : metresTo(at);
+    ...stores.map(metresTo),
+    ...doors.map((site, door) => (missing[door] === 0 ? Number.POSITIVE_INFINITY : metresTo(site))),
+    ...engines.map((site, engine) => {
+      const isDone = ENGINE_TRAITS[site.kind].restsTicks === 0 && states[engine]?.until !== 0;
+      return isDone ? Number.POSITIVE_INFINITY : metresTo(site);
     }),
   ];
   const least = Math.min(...metres);

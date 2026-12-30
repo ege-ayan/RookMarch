@@ -8,7 +8,6 @@ import { MEANS_OUTLINES } from "@rookmarch/client/icons/weapon-outlines";
 import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
 import { DROPPED_SECONDS } from "@rookmarch/shared/combat/dropped-weapons";
 import { MEDALS, TITLES } from "@rookmarch/shared/honours";
-import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Difficulty, MATCH_MINUTES, USUAL_LENGTH, WINNING_POINTS } from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -93,7 +92,7 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
   ],
   [
     "Does it have zombies?",
-    `Yes, in the Night Shift: ${DAWN_WAVE} waves, ${CATALOGUE.dead.length} kinds of dead, a boss every ten waves, and guns, traps, doors and rations to buy.`,
+    `Yes, in the Night Shift: a haunted hotel, ${CATALOGUE.dead.length} kinds of dead, bosses, and guns, traps, doors and drinks to buy.`,
   ],
   [
     "Are there classes?",
@@ -246,7 +245,7 @@ function armour(): Html {
 }
 
 function battleMap(): Html {
-  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it, and real players among them are green, so you know who can hear you. Wherever you look, their names show you the way to them. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
+  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it, and real players among them are green, so you know who can hear you. Wherever you look, their names show you the way to them. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too. In a Night Shift nobody has a map.</p>
     ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and three other tanks around it.")}
     <p>Boxes of ammunition, light vehicles and the strongholds on the outskirts are on the map too. In the list behind Tab every real player has a tag.</p>
     <p>T or the middle mouse button points out what you are looking at. On the open map it is the place under your pointer. Everybody on your side sees it for a while, and bots who are near and have nothing better to do go and look.</p>
@@ -364,7 +363,7 @@ function rooms(): Html {
       <li>Everybody chooses one of their loadouts, and changes sides while there is a place.</li>
       <li>Each bot has a loadout and a difficulty of its own. Two against twelve? Go ahead.</li>
       <li>Tick "Strangers may join", and quick matches send people to you once the match runs.</li>
-      <li>For the <a href="/night-shift/">Night Shift</a> the host also picks the hour at which the night begins, from the first wave to the ninety-first.</li>
+      <li>For the <a href="/night-shift/">Night Shift</a> the host can also let the night begin later, as far as they have got before.</li>
       <li>When the host leaves, the next one takes over.</li>
     </ul>`;
 }

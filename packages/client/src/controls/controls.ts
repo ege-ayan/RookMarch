@@ -33,8 +33,15 @@ const SLOT_KEYS = [
   [Key.bladeSlot, Slot.blade],
 ] as const;
 
-/** What a player could light now: nothing by day, and nothing in the seat of a gunner. */
-export const Lamp = { none: "none", torch: "torch", headlamps: "headlamps" } as const;
+/** What a player could light now. */
+export const Lamp = {
+  /** By day, and in the seat of a gunner. */
+  none: "none",
+  torch: "torch",
+  /** The same torch among the dead, who find everybody anyway. */
+  nightTorch: "nightTorch",
+  headlamps: "headlamps",
+} as const;
 export type Lamp = (typeof Lamp)[keyof typeof Lamp];
 
 /** Named like keys, so that both are held in one set. */
@@ -75,7 +82,12 @@ export class Controls {
   isChoosing = false;
   lamp: Lamp = Lamp.none;
   /** A torch gives away whoever does not expect it. Nobody gets far without headlamps. */
-  readonly #lit: Record<Lamp, boolean> = { [Lamp.none]: false, [Lamp.torch]: false, [Lamp.headlamps]: true };
+  readonly #lit: Record<Lamp, boolean> = {
+    [Lamp.none]: false,
+    [Lamp.torch]: false,
+    [Lamp.nightTorch]: true,
+    [Lamp.headlamps]: true,
+  };
   readonly #pointer: Pointer;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();

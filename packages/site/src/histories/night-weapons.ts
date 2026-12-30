@@ -271,23 +271,22 @@ export const NIGHT_WEAPON_HISTORIES: Readonly<Record<string, History>> = {
       ["Also used as", "Moonlight"],
     ],
   },
-  "pocket-organ": {
-    fullName: "Katyusha",
-    article: "Katyusha rocket launcher",
-    text: "Rails on a lorry, sixteen rockets, and all of them gone within ten seconds. The Soviets first used them in July 1941, and named them after a girl in a song. On the other side people heard them howl, looked at the pipes and called them Stalin's organ. Ours is a child's version, and just as hard to keep in tune.",
+  champagne: {
+    article: "Champagne",
+    text: "In 1940 the winegrowers of Champagne walled up their best bottles and told the buyers of the occupiers that this was all there was. Some even wrote the wrong year on bad wine. The pressure in a bottle is about that in the tyre of a bus, which is why the cork is held by wire.",
     facts: [
-      ["Made in", "Soviet Union"],
-      ["In service from", "1941"],
-      ["Rockets", "16 on the usual lorry"],
+      ["Pressure", "About 6 bar"],
+      ["A cork leaves at", "Some 50 km/h"],
+      ["A magnum", "1.5 litres"],
     ],
   },
-  beehive: {
-    article: "Beehive",
-    text: "Hives were thrown over walls long before there was powder. In November 1914 British and Indian soldiers landed at Tanga in East Africa, and in the middle of the battle swarms of angry bees fell upon both sides. The British went back to their ships. It has been called the battle of the bees ever since.",
+  typewriter: {
+    article: "Typewriter",
+    text: "Armies ran on paper, and paper ran on typewriters. American factories stopped making them for civilians in 1942 and made rifles and carbines instead, while the government asked the public to give back half a million old machines. Soldiers called the submachine gun a typewriter long before anybody built this one.",
     facts: [
-      ["Lives in one", "Up to 60,000 bees"],
-      ["Tame", "With smoke"],
-      ["Aims", "By itself"],
+      ["Asked back in 1942", "Half a million"],
+      ["Its makers also built", "Rifles"],
+      ["Letters in a dismissal", "Six"],
     ],
   },
 };

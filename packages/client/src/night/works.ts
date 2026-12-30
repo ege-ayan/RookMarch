@@ -8,22 +8,21 @@ import { Color } from "three";
 import { NightSound } from "../audio/night-voices.ts";
 import type { Hearing } from "../play/spectacle.ts";
 import type { Burst } from "../scene/effects/effects-view.ts";
-import type { ShownEngine, ShownReach } from "../scene/engines/engines-view.ts";
+import { HANGS_METRES, type ShownEngine, type ShownReach } from "../scene/engines/engines-view.ts";
 import type { Light } from "../scene/night/night-light.ts";
-import { bladeSparks, exhaustPuff, jetBursts, notesBurst, wireSparks } from "./engine-looks.ts";
+import { exhaustPuff, jetBursts, notesBurst, wireSparks } from "./engine-looks.ts";
 
 /** So that each kind can be told from afar. */
 const LIGHTS: Readonly<Record<EngineKind, string>> = {
   [EngineKind.generator]: "#ffd27a",
   [EngineKind.fence]: "#8fd4ff",
-  [EngineKind.saw]: "#dfe6e8",
   [EngineKind.burner]: "#ff7a26",
   [EngineKind.bell]: "#ffd94a",
   [EngineKind.well]: "#5fd0e8",
   [EngineKind.gunner]: "#ff9a4a",
   [EngineKind.organ]: "#ff6fb0",
-  [EngineKind.cannon]: "#ffc46a",
-  [EngineKind.cart]: "#c9e07a",
+  [EngineKind.chandelier]: "#ffc46a",
+  [EngineKind.lift]: "#c9e07a",
 };
 /** How brightly each shines, by how it stands with it. */
 const BRIGHTNESS: Readonly<Record<EngineStatus, number>> = {
@@ -33,14 +32,21 @@ const BRIGHTNESS: Readonly<Record<EngineStatus, number>> = {
   [EngineStatus.rests]: 0.12,
 };
 const LIGHT_METRES = { engine: 5, trap: 8 } as const;
+const CANDLES = { metres: 15, color: new Color("#ffc27a").multiplyScalar(0.9) } as const;
 
 /** What is heard while one works, again and again after so many seconds. */
 const WORKING_SOUNDS = new Map<EngineKind, { sound: NightSound; every: number }>([
   [EngineKind.fence, { sound: NightSound.zap, every: 1.1 }],
-  [EngineKind.saw, { sound: NightSound.saw, every: 0.7 }],
   [EngineKind.burner, { sound: NightSound.flames, every: 0.6 }],
   [EngineKind.bell, { sound: NightSound.bell, every: 1.5 }],
   [EngineKind.organ, { sound: NightSound.organ, every: 4.2 }],
+]);
+
+/** What is heard of those that do all they do at once. */
+const SOUNDS_AT_ONCE = new Map<EngineKind, NightSound>([
+  [EngineKind.well, NightSound.mend],
+  [EngineKind.chandelier, NightSound.crash],
+  [EngineKind.lift, NightSound.liftBell],
 ]);
 
 /** So many things fly about each second where one works, for each metre of a trap. */
@@ -109,6 +115,18 @@ export class Works {
     }));
   }
 
+  /** What burns on the ceiling of a hall, unless it lies on the floor. */
+  get candles(): Light[] {
+    return this.sites.flatMap(({ kind, ground }, index): Light[] => {
+      const isUp = kind === EngineKind.chandelier && this.#states[index]?.status !== EngineStatus.rests;
+      if (!isUp || ground === null) {
+        return [];
+      }
+      const [x, y, z] = ground.middle;
+      return [{ place: [x, y + HANGS_METRES - 0.8, z], ...CANDLES }];
+    });
+  }
+
   get lights(): Light[] {
     return this.sites.flatMap(({ kind, place: [x, y, z], yaw, ground }, index): Light[] => {
       const status = this.#states[index]?.status ?? EngineStatus.dead;
@@ -150,10 +168,10 @@ function soundOfChange(kind: EngineKind, before: EngineStatus, now: EngineStatus
   if (kind === EngineKind.generator) {
     return NightSound.powerOn;
   }
-  if (kind === EngineKind.well) {
-    return NightSound.mend;
+  if (now === EngineStatus.dead) {
+    return null;
   }
-  return now === EngineStatus.works || kind === EngineKind.cart ? NightSound.engineOn : null;
+  return SOUNDS_AT_ONCE.get(kind) ?? NightSound.engineOn;
 }
 
 /** Looks at the nearest of them, or waits. */
@@ -181,8 +199,6 @@ function burstOf(kind: EngineKind, place: Position): Burst[] {
   switch (kind) {
     case EngineKind.fence:
       return [wireSparks(place)];
-    case EngineKind.saw:
-      return [bladeSparks(place)];
     case EngineKind.burner:
       return jetBursts(place);
     case EngineKind.generator:
@@ -192,8 +208,8 @@ function burstOf(kind: EngineKind, place: Position): Burst[] {
       return [notesBurst(place)];
     case EngineKind.well:
     case EngineKind.gunner:
-    case EngineKind.cannon:
-    case EngineKind.cart:
+    case EngineKind.chandelier:
+    case EngineKind.lift:
       return [];
   }
 }

@@ -94,6 +94,23 @@ const ALARM_CLOCK: readonly ModelBox[] = [
   ...[-1.8, 0, 1.8].map((x): ModelBox => ({ from: [x - 0.8, -1.4, -3.4], to: [x + 0.8, 0, 1.6], color: "#a8653a" })),
 ];
 
+/** A glass ball on a wooden foot, with a hotel in it that is always open. */
+const SNOW_GLOBE: readonly ModelBox[] = [
+  ...drum(2.6, [-1.4, 0.4], "#5d3a24"),
+  ...drum(2.7, [-0.4, 0], BRASS),
+  { from: [-2.1, 0.4, -2.1], to: [2.1, 1, 2.1], color: "#eef6fa" },
+  { from: [-1.2, 1, -0.6], to: [1.2, 2.6, 0.6], color: "#a8653a" },
+  { from: [-1.4, 2.6, -0.8], to: [1.4, 3.1, 0.8], color: "#eef6fa" },
+  { from: [-0.4, 3.1, -0.4], to: [0.4, 4.1, 0.4], color: "#8f4a2a" },
+  // The glass is only its edges, or nobody would see the hotel.
+  ...[-2.3, 1.9].flatMap((x) =>
+    [-2.3, 1.9].map((z): ModelBox => ({ from: [x, 0.4, z], to: [x + 0.4, 4.4, z + 0.4], color: "#bfe6f4" })),
+  ),
+  { from: [-2.1, 4.4, -2.1], to: [2.1, 5, 2.1], color: "#bfe6f4" },
+  { from: [-1.7, 3.6, 0.8], to: [-1.3, 4, 1.2], color: "#ffffff" },
+  { from: [1.1, 2.9, -1.6], to: [1.5, 3.3, -1.2], color: "#ffffff" },
+];
+
 /** Like the can of smoke, but its band has the colour that comes out of it. */
 const SIGNAL_CAN: readonly ModelBox[] = [
   ...drum(1.7, [0, 6], "#6a6f64"),
@@ -196,6 +213,8 @@ export function thrownModel(weapon: ThrownWeapon, team: Team): readonly ModelBox
       return MOLOTOV;
     case Weapon.alarmClock:
       return ALARM_CLOCK;
+    case Weapon.snowGlobe:
+      return SNOW_GLOBE;
     case Weapon.ammoBox:
       return [
         { from: [-3.4, -1, -8], to: [3.4, 8, 5], color: CASE[team] },

@@ -139,6 +139,11 @@ export const choir = group(
   { players: 7, spread: 13, shape: swell(0.14, 0.4, 0.86, 0.4), vibrato: { hertz: 5, cents: 19 }, scoop: 25 },
   sung(VOWELS.ah),
 );
+/** One woman who has been trained to be heard in the last row. */
+export const soprano = group(
+  { players: 1, spread: 0, shape: swell(0.09, 0.5, 0.92, 0.3), vibrato: { hertz: 5.9, cents: 62 }, scoop: 70 },
+  sung(VOWELS.ah),
+);
 export const hum = group(
   { players: 6, spread: 12, shape: swell(0.3, 0.6, 0.9, 0.8), vibrato: { hertz: 4.7, cents: 14 }, scoop: 10 },
   sung(VOWELS.oh),
@@ -211,6 +216,15 @@ export const musicBox = struck(
     [9.1, 0.06, 0.2],
   ],
   { knock: 0.2 },
+);
+/** Two small bells and a clapper that cannot decide between them. */
+export const telephone = struck(
+  [
+    [1, 0.5, 0.35],
+    [2.76, 0.35, 0.25],
+    [5.4, 0.2, 0.14],
+  ],
+  { knock: 0.5 },
 );
 export const bell = struck(
   [

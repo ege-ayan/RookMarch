@@ -1,6 +1,7 @@
 import { type HandWeapon, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Trade } from "@rookmarch/shared/combat/loadouts";
-import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { firstWaveWith } from "@rookmarch/shared/night/waves";
+import { isBoss, isHeavy, isSpecial, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 
@@ -75,6 +76,10 @@ export const EQUIPMENT_STORIES: Readonly<Record<ThrownWeapon, Story>> = {
   [Weapon.alarmClock]: {
     role: "Night Shift only",
     text: "Two bells and three sticks. The dead come to look what rings, and then it stops.",
+  },
+  [Weapon.snowGlobe]: {
+    role: "Night Shift only",
+    text: "A souvenir from the desk in the lobby: the hotel, and a blizzard. Everybody near it moves in, and it is a small hotel.",
   },
 };
 
@@ -304,13 +309,13 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
     role: "Wonder",
     text: "A searchlight that has been told what it is looking for. It goes through all of them, and never strays.",
   },
-  [Weapon.pocketOrgan]: {
+  [Weapon.champagne]: {
     role: "Wonder",
-    text: "Twelve small rockets, which nobody has ever fired singly. It plays only one tune.",
+    text: "A magnum from the cellar with a trigger on it. The corks leap from one guest to the next, and nobody complains about the vintage.",
   },
-  [Weapon.beehive]: {
+  [Weapon.typewriter]: {
     role: "Wonder",
-    text: "Nobody has ever looked inside for long. The bees know whom to go for.",
+    text: "From the Office of Night Work. Six letters are a dismissal, and whoever has been dismissed takes it out on the colleagues.",
   },
 };
 
@@ -329,197 +334,138 @@ export const GUN_STORIES: Readonly<Record<GunKind, Story>> = {
   },
 };
 
+function dead(kind: ZombieKind, name: string, text: string): Story & { name: string } {
+  return { name, role: roleOfDead(kind), text };
+}
+
+function roleOfDead(kind: ZombieKind): string {
+  // When the great ones come would give away how long the night is.
+  if (isBoss(kind)) {
+    return "Boss";
+  }
+  if (isHeavy(kind)) {
+    return "Miniboss";
+  }
+  const wave = firstWaveWith(kind);
+  return isSpecial(kind) ? `Special, from wave ${wave}` : `From wave ${wave}`;
+}
+
 export const DEAD_STORIES: Readonly<Record<ZombieKind, Story & { name: string }>> = {
-  [ZombieKind.shambler]: {
-    name: "Shambler",
-    role: "From wave 1",
-    text: "Slow, patient and never alone. Anything stops one. Nothing stops forty.",
-  },
-  [ZombieKind.jogger]: {
-    name: "Jogger",
-    role: "From wave 2",
-    text: "Arms out, leaning forward, nearly as fast as you walk. Aim for the head.",
-  },
-  [ZombieKind.sprinter]: {
-    name: "Sprinter",
-    role: "From wave 4",
-    text: "Orange eyes that come around the flank. You cannot walk away from it, and you cannot fire on the run.",
-  },
-  [ZombieKind.creeper]: {
-    name: "Creeper",
-    role: "From wave 12",
-    text: "Runs on all fours, below where everybody aims. Lower your sights, or let the sandbags stop it.",
-  },
-  [ZombieKind.trencher]: {
-    name: "Trencher",
-    role: "From wave 18",
-    text: "Dug in once and never took off the breastplate. Aim for the head, or for the legs.",
-  },
-  [ZombieKind.drowned]: {
-    name: "Drowned",
-    role: "Special, from wave 4",
-    text: "Swollen and glowing. It bursts into a puddle that hurts and slows. Shoot it far away, or among its friends.",
-  },
-  [ZombieKind.howler]: {
-    name: "Howler",
-    role: "Special, from wave 5",
-    text: "An air-raid warden with a siren on the back. If it finishes cranking, more of them come. Interrupt it.",
-  },
-  [ZombieKind.leaper]: {
-    name: "Leaper",
-    role: "Special, from wave 6",
-    text: "Torn parachute, long jump. It pins one of you until a friend helps, and never comes for someone who plays alone.",
-  },
-  [ZombieKind.doorman]: {
-    name: "Doorman",
-    role: "Special, from wave 8",
-    text: "Carries a farmhouse door, and a crowd behind it. Go around, aim for the legs, or use a grenade.",
-  },
-  [ZombieKind.conscript]: {
-    name: "Conscript",
-    role: "Special, from wave 11",
-    text: "Nobody told it to stop firing. Its bullets are slow enough to step aside, and its rifle was never cleaned.",
-  },
-  [ZombieKind.cinder]: {
-    name: "Cinder",
-    role: "Special, from wave 13",
-    text: "Burns, and does not mind. Where it falls the ground burns too, so do not let it fall at your feet.",
-  },
-  [ZombieKind.courier]: {
-    name: "Courier",
-    role: "Special, from wave 16",
-    text: "Still has a parcel to deliver. Hit the satchel on its side, and it is delivered early.",
-  },
-  [ZombieKind.digger]: {
-    name: "Digger",
-    role: "Special, from wave 21",
-    text: "Goes under the ground and comes up beside you. When the earth shakes, take a step back.",
-  },
-  [ZombieKind.sawbones]: {
-    name: "Sawbones",
-    role: "Special, from wave 25",
-    text: "Sews the others together again while you look elsewhere. Find it behind the crowd, and first.",
-  },
-  [ZombieKind.drummer]: {
-    name: "Drummer",
-    role: "Special, from wave 31",
-    text: "Whoever hears its drum walks faster. Kill the music, and they remember how tired they are.",
-  },
-  [ZombieKind.spitter]: {
-    name: "Spitter",
-    role: "Special, from wave 35",
-    text: "Keeps its distance and lobs puddles at your favourite corner. Move, or have a rifle ready.",
-  },
-  [ZombieKind.frostbite]: {
-    name: "Frostbite",
-    role: "Special, from wave 41",
-    text: "Frozen through. It breaks like glass, and leaves ice on which nobody gets anywhere. Fire suits it badly.",
-  },
-  [ZombieKind.wireman]: {
-    name: "Wireman",
-    role: "Special, from wave 51",
-    text: "Touched the wrong wire once. Throws lightning around, and takes none itself. Break its line of sight.",
-  },
-  [ZombieKind.shade]: {
-    name: "Shade",
-    role: "Special, from wave 61",
-    text: "Dark before the dark. Only its eyes give it away, and your torch. Listen for the whispers.",
-  },
-  [ZombieKind.widow]: {
-    name: "Widow",
-    role: "Special, from wave 71",
-    text: "Sits and weeps. Let her. Whoever shoots at her or comes too close will wish that they had not.",
-  },
-  [ZombieKind.ox]: {
-    name: "The Ox",
-    role: "Miniboss of wave 7",
-    text: "Charges in a straight line, and straight through brick. Step aside, then shoot the lantern on its back.",
-  },
-  [ZombieKind.butcher]: {
-    name: "The Butcher",
-    role: "Miniboss of wave 17",
-    text: "Jumps into the room with a cleaver and asks what it may be. Keep moving, and aim for the glow in his belly.",
-  },
-  [ZombieKind.undertaker]: {
-    name: "The Undertaker",
-    role: "Miniboss of wave 27",
-    text: "Digs up others right where you stand, and leaves through the ground when it gets hot. The coffin is his weak spot.",
-  },
-  [ZombieKind.stoker]: {
-    name: "The Stoker",
-    role: "Miniboss of wave 37",
-    text: "Breathes fire and shovels more of it across the street. Fight from afar, and get behind the furnace.",
-  },
-  [ZombieKind.bellringer]: {
-    name: "The Bellringer",
-    role: "Miniboss of wave 47",
-    text: "One stroke of his bell throws everybody on their backs. Be further away than he thinks, or up some stairs.",
-  },
-  [ZombieKind.sapper]: {
-    name: "The Sapper",
-    role: "Miniboss of wave 57",
-    text: "Throws one satchel after the other from behind steel plates. Two kegs of powder on the back are asking for it.",
-  },
-  [ZombieKind.matron]: {
-    name: "The Matron",
-    role: "Miniboss of wave 67",
-    text: "Makes all the others whole again, and throws her medicine at you. Aim for the light in her chest before you aim at anybody else.",
-  },
-  [ZombieKind.hussar]: {
-    name: "The Hussar",
-    role: "Miniboss of wave 77",
-    text: "Has not let go of the merry-go-round, and charges on it again and again. Let the horse pass, then shoot the music box.",
-  },
-  [ZombieKind.oldIron]: {
-    name: "Old Iron",
-    role: "Boss of wave 10",
-    text: "Something large that wears a burnt-out tank. Blow its plates off, or get behind it and shoot the furnace.",
-  },
-  [ZombieKind.organist]: {
-    name: "The Organist",
-    role: "Boss of wave 20",
-    text: "Was interrupted during evensong. Every pipe on his back fires, and the choir comes when he calls. Stay behind something thick.",
-  },
-  [ZombieKind.millpond]: {
-    name: "The Millpond",
-    role: "Boss of wave 30",
-    text: "Everything that ever fell into it, on two legs. Fire goes out on it. It floods the ground, so fight uphill.",
-  },
-  [ZombieKind.bertha]: {
-    name: "Big Bertha",
-    role: "Boss of wave 40",
-    text: "A siege gun that has learned to walk. Three shells at a time, and no wall lasts. Move from house to house, and shoot the shells on her back.",
-  },
-  [ZombieKind.baron]: {
-    name: "The Baron",
-    role: "Boss of wave 50",
-    text: "Fell out of the sky, and jumps back into it at midnight. When the propeller howls, leave the spot where you stand.",
-  },
-  [ZombieKind.boilerman]: {
-    name: "The Boilerman",
-    role: "Boss of wave 60",
-    text: "Forty years under a steam boiler, and now inside it. He turns the whole yard into fire. Rockets open the plates, and fire only feeds him.",
-  },
-  [ZombieKind.elmo]: {
-    name: "Saint Elmo",
-    role: "Boss of wave 70",
-    text: "Came down from a mast in a storm. Is here, then there, then behind you, and lightning all the while. Aim for the light in his chest.",
-  },
-  [ZombieKind.colossus]: {
-    name: "The Colossus",
-    role: "Boss of wave 80",
-    text: "There are several people in there, and none of them agree on anything but you. Its fists shake the whole village.",
-  },
-  [ZombieKind.winter]: {
-    name: "General Winter",
-    role: "Boss of wave 90",
-    text: "Has never lost a war. His breath freezes the ground and whoever stands on it. Break the ice on his chest, and keep moving.",
-  },
-  [ZombieKind.miller]: {
-    name: "The Miller",
-    role: "Boss of wave 100",
-    text: "It was his mill, and he wants it back. He can do whatever all the others can. Hold out until he falls, and the sun rises.",
-  },
+  [ZombieKind.guest]: dead(
+    ZombieKind.guest,
+    "Night Guest",
+    "Came for the season and stayed. Evening dress, no manners, and always in a hurry. Never alone.",
+  ),
+  [ZombieKind.runner]: dead(
+    ZombieKind.runner,
+    "Runner",
+    "Still in field grey, and faster than you can walk. You can outrun it, but not while you shoot.",
+  ),
+  [ZombieKind.creeper]: dead(
+    ZombieKind.creeper,
+    "Creeper",
+    "Runs on all fours, below where everybody aims. Lower your sights.",
+  ),
+  [ZombieKind.trencher]: dead(
+    ZombieKind.trencher,
+    "Trencher",
+    "Dug in once and never took off the breastplate. Aim for the head, or for the legs.",
+  ),
+  [ZombieKind.drowned]: dead(
+    ZombieKind.drowned,
+    "Drowned",
+    "Found the swimming pool before it was finished. Bursts into a puddle that burns and slows, so shoot it far away.",
+  ),
+  [ZombieKind.howler]: dead(
+    ZombieKind.howler,
+    "Howler",
+    "An air-raid warden with a siren on the back. If it finishes cranking, more of them come. Interrupt it.",
+  ),
+  [ZombieKind.leaper]: dead(
+    ZombieKind.leaper,
+    "Leaper",
+    "Torn parachute, long jump. It pins one of you until a friend helps, and never comes for someone who plays alone.",
+  ),
+  [ZombieKind.doorman]: dead(
+    ZombieKind.doorman,
+    "Doorman",
+    "Holds the door for a crowd, in front of him. Go around, aim for the legs, or use a grenade.",
+  ),
+  [ZombieKind.cinder]: dead(
+    ZombieKind.cinder,
+    "Cinder",
+    "A cook who would not leave the kitchen. Where it falls the floor burns, so do not let it fall at your feet.",
+  ),
+  [ZombieKind.courier]: dead(
+    ZombieKind.courier,
+    "Courier",
+    "Has an urgent delivery for you. Hit the satchel on its side, and it is delivered early.",
+  ),
+  [ZombieKind.digger]: dead(
+    ZombieKind.digger,
+    "Digger",
+    "Goes under the floor and comes up beside you. When the boards shake, take a step back.",
+  ),
+  [ZombieKind.wireman]: dead(
+    ZombieKind.wireman,
+    "Wireman",
+    "Came to repair the wiring. Throws lightning around, and takes none itself. Break its line of sight.",
+  ),
+  [ZombieKind.shade]: dead(
+    ZombieKind.shade,
+    "Shade",
+    "Dark before the dark. Only its eyes give it away, and your torch. Listen for the whispers.",
+  ),
+  [ZombieKind.widow]: dead(
+    ZombieKind.widow,
+    "Widow",
+    "Sits and weeps. Let her. Whoever shoots at her or comes too close will wish that they had not.",
+  ),
+  [ZombieKind.patient]: dead(
+    ZombieKind.patient,
+    "Patient Guest",
+    "Stands perfectly still while anybody looks at it. Do not blink, and count them again when you turn round.",
+  ),
+  [ZombieKind.porter]: dead(
+    ZombieKind.porter,
+    "Porter",
+    "Carries a heavy trunk upstairs. There is company in it, which gets out when he falls.",
+  ),
+  [ZombieKind.impostor]: dead(
+    ZombieKind.impostor,
+    "Impostor",
+    "Lies on the floor under the name of a friend and calls for help. Look twice, and shoot once.",
+  ),
+  [ZombieKind.butcher]: dead(
+    ZombieKind.butcher,
+    "The Butcher",
+    "Jumps into the room with a cleaver and asks what it may be. Keep moving, and aim for the glow in his belly.",
+  ),
+  [ZombieKind.stoker]: dead(
+    ZombieKind.stoker,
+    "The Stoker",
+    "Keeps the hotel warm, whoever is in it. Fight from afar, and get behind the furnace.",
+  ),
+  [ZombieKind.concierge]: dead(
+    ZombieKind.concierge,
+    "The Concierge",
+    "One stroke of the desk bell, and the lamps go out. When they come on again, he stands behind one of you. All the keys of the house hang on his back.",
+  ),
+  [ZombieKind.soprano]: dead(
+    ZombieKind.soprano,
+    "The Soprano",
+    "Blind since the ballroom burnt, and she hears a pin drop. She goes for whoever is loudest. Her high note bursts every lamp, and bares her throat.",
+  ),
+  [ZombieKind.foreman]: dead(
+    ZombieKind.foreman,
+    "The Foreman",
+    "Runs the Office of Night Work. Whoever falls near him clocks in again, for as long as the time clock on his chest runs.",
+  ),
+  [ZombieKind.marshal]: dead(
+    ZombieKind.marshal,
+    "The Field Marshal",
+    "Lost Belgium at cards and ordered a wake-up call for everybody. Plays one suit at a time, and means every one. If he falls, the sun rises.",
+  ),
 };
 
 export const TEAM_STORIES: Readonly<Record<Team, string>> = {

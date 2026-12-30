@@ -1,4 +1,5 @@
-import { WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import type { House } from "@rookmarch/shared/maps/game-map";
+import { BLOCK_METRES, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { colorOf } from "../scene/chunks/block-textures.ts";
@@ -12,11 +13,25 @@ const SHADE = 0.66;
 /** Colours as bright as snow are toned down to this, or a roof could not be brighter than the ground. */
 const BRIGHTEST = 196;
 
+/** What lies above a floor of a house, from a height on and between two corners. All in blocks. */
+export type Lid = { from: readonly [x: number, z: number]; to: readonly [x: number, z: number]; bottom: number };
+
+/** The ceiling above somebody at such a height, or that of the highest floor. */
+export function lidOver({ area: { x, z, width, depth }, ceilings }: House, height: number): Lid {
+  const ceiling = ceilings.find((one) => height < one) ?? ceilings.at(-1) ?? WORLD_BLOCKS.y * BLOCK_METRES;
+  return {
+    from: [x / BLOCK_METRES, z / BLOCK_METRES],
+    to: [(x + width) / BLOCK_METRES, (z + depth) / BLOCK_METRES],
+    bottom: ceiling / BLOCK_METRES,
+  };
+}
+
 /** How high the columns of a world are. Each is looked at once, as its neighbours ask for it too. */
 export class Heights {
   readonly #world: VoxelWorld;
   /** 0 stands for one that has not been looked at. No column is that low. */
   readonly #known: Uint8Array;
+  #lid: Lid | null = null;
 
   /** `known` is what has been looked at already, as `VoxelWorld.tops` tells it. */
   constructor(world: VoxelWorld, known = new Uint8Array(WORLD_BLOCKS.x * WORLD_BLOCKS.z)) {
@@ -30,9 +45,15 @@ export class Heights {
     if (known > 0) {
       return known;
     }
-    const top = this.#world.topAt(x, z);
+    const top = this.#world.topAt(x, z, this.#isUnderLid(x, z) ? this.#lid?.bottom : undefined);
     this.#known[column] = top;
     return top;
+  }
+
+  /** Leaves out all that is above this from now on. */
+  lift(lid: Lid | null): void {
+    this.#lid = lid;
+    this.forgetAll();
   }
 
   /** The world has become another one. */
@@ -46,6 +67,14 @@ export class Heights {
       const start = west + z * WORLD_BLOCKS.x;
       this.#known.fill(0, start, start + blocks);
     }
+  }
+
+  #isUnderLid(x: number, z: number): boolean {
+    if (this.#lid === null) {
+      return false;
+    }
+    const { from, to } = this.#lid;
+    return x >= from[0] && z >= from[1] && x < to[0] && z < to[1];
   }
 }
 

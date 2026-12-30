@@ -6,7 +6,7 @@ import { HordePlayback } from "#/night/horde-playback.ts";
 
 function zombie(id: number, x: number, yaw = 0): ZombiePose {
   const looks = {
-    kind: ZombieKind.shambler,
+    kind: ZombieKind.guest,
     action: ZombieAction.walk,
     hasHelmet: true,
     hasLegs: true,

@@ -40,14 +40,23 @@ export const BLOCKBUSTER = {
   blast: { damage: 2600, metres: 20, armour: { front: 700, side: 900, rear: 1100 }, nearArmour: 900, power: 6 },
 } as const satisfies Firearm;
 
-/** Of an old cannon that somebody has filled with nails. */
-export const GRAPESHOT = {
+/** A ton of glass and brass from the ceiling. */
+export const CHANDELIER = {
   ...CARGO,
-  muzzleSpeed: 220,
-  lifetimeTicks: TICKS_PER_SECOND / 3,
-  force: { damage: 130, from: 25, to: 60, leastShare: 0.5 },
-  blast: null,
-  pierces: 6,
+  blast: { damage: 1600, metres: 7, armour: LITTLE_ARMOUR, nearArmour: 100, power: 0 },
+} as const satisfies Firearm;
+
+/** Opens where it comes to rest, and draws in whoever is near. */
+export const SNOW_GLOBE = {
+  ...THROWN,
+  muzzleSpeed: 17,
+  lifetimeTicks: TICKS_PER_SECOND * 0.9,
+} as const satisfies Firearm;
+
+/** How it closes again. It is a small globe. */
+export const BLIZZARD = {
+  ...CARGO,
+  blast: { damage: 1500, metres: 5, armour: LITTLE_ARMOUR, nearArmour: 40, power: 0 },
 } as const satisfies Firearm;
 
 /** Of the Clockwork Gunner, who never misses for long. */

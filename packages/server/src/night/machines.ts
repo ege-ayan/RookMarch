@@ -1,8 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletAlong } from "@rookmarch/shared/combat/bullet";
 import type { EngineSite } from "@rookmarch/shared/maps/game-map";
-import { groundedAt } from "@rookmarch/shared/maps/stage";
-import { directionOf } from "@rookmarch/shared/movement/angles";
+import { standingAt as standsAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { standingAt } from "@rookmarch/shared/movement/player";
 import type { WeaponEffect } from "@rookmarch/shared/night/afflictions";
@@ -23,14 +22,14 @@ const BITES_EVERY = TICKS_PER_SECOND / 4;
 type Bite = { dead: number; people: number; effect: WeaponEffect };
 const BITES: Readonly<Partial<Record<EngineKind, Bite>>> = {
   [EngineKind.fence]: { dead: 0.22, people: 5, effect: { shockSeconds: 0.35 } },
-  [EngineKind.saw]: { dead: 0.6, people: 12, effect: {} },
   [EngineKind.burner]: { dead: 0.2, people: 5, effect: { burn: { seconds: 4, share: 0.35 } } },
 };
 
 const WELL_HEALTH = 150;
 /** The Clockwork Gunner stands on a post. In metres, and in ticks between two shots. */
 const GUNNER = { height: 1.7, metres: 42, every: 6, strays: 0.02 } as const;
-const CANNON = { height: 1, ahead: 1.4, balls: 26, wide: 0.14, high: 0.05 } as const;
+/** Every lamp of it is a blow of its own, so many metres apart. */
+const LAMPS_METRES = 3;
 
 /** What a machine has done to one of the dead. */
 export type Bitten = { zombie: Zombie; damage: number; culpritId: number; effect: WeaponEffect };
@@ -108,16 +107,15 @@ export class Machines {
       case EngineKind.well:
         buyer.heal(WELL_HEALTH);
         break;
-      case EngineKind.cannon:
-        this.#fireCannon(site, owner);
+      case EngineKind.chandelier:
+        this.#drop(site, owner);
         break;
-      case EngineKind.cart:
+      case EngineKind.lift:
         if (site.exit !== undefined) {
           buyer.place(standingAt(site.exit));
         }
         break;
       case EngineKind.fence:
-      case EngineKind.saw:
       case EngineKind.burner:
       case EngineKind.gunner:
         break;
@@ -191,7 +189,7 @@ export class Machines {
   }
 
   #placeOf({ at, level }: EngineSite): Position {
-    return level === undefined ? groundedAt(this.#battle.stage.world, at) : [at[0], level, at[1]];
+    return standsAt(this.#battle.stage.world, { at, ...(level === undefined ? {} : { level }) });
   }
 
   #fireGunner(site: EngineSite, owner: Shooter): void {
@@ -218,13 +216,35 @@ export class Machines {
     }
   }
 
-  #fireCannon(site: EngineSite, owner: Shooter): void {
-    const [x, y, z] = this.#placeOf(site);
-    for (let ball = 0; ball < CANNON.balls; ball += 1) {
-      const [byX, byY, byZ] = directionOf(site.yaw + this.#strays(CANNON.wide), this.#strays(CANNON.high));
-      const from: Position = [x + byX * CANNON.ahead, y + CANNON.height, z + byZ * CANNON.ahead];
-      this.#battle.fireFor(owner, bulletAlong(Weapon.grapeshot, from, [byX, byY, byZ]));
+  /** It comes down on all of the floor below it, and breaks nothing that is not already dead. */
+  #drop({ reach }: EngineSite, owner: Shooter): void {
+    if (reach === undefined) {
+      return;
     }
+    const { from, to } = reach;
+    for (let x = from[0] + LAMPS_METRES / 2; x < to[0]; x += LAMPS_METRES) {
+      for (let z = from[2] + LAMPS_METRES / 2; z < to[2]; z += LAMPS_METRES) {
+        this.#battle.explodeFor(owner, Weapon.chandelier, [x, from[1] + 0.6, z]);
+      }
+    }
+  }
+
+  /** The lights go out, and with them everything that needs power. */
+  blowFuse(): void {
+    for (const [engine, { kind }] of this.#sites.entries()) {
+      const running = this.#running[engine];
+      const isPowered = kind === EngineKind.generator || ENGINE_TRAITS[kind].needsPower;
+      if (running !== undefined && isPowered) {
+        running.state = { status: kind === EngineKind.generator ? EngineStatus.ready : EngineStatus.dead, until: 0 };
+      }
+    }
+    this.#told = null;
+  }
+
+  get hasPower(): boolean {
+    return this.#sites.some(({ kind }, engine) => {
+      return kind === EngineKind.generator && this.#running[engine]?.state.status === EngineStatus.works;
+    });
   }
 
   /** Somewhere between so much to the one side and to the other. */

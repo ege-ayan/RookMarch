@@ -471,12 +471,14 @@ test("friends see each other's names on the map", async ({ browser }) => {
 test("a player holds out in a night of their own", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await page.getByRole("button", { name: "Night Shift" }).click();
+  // The film comes before the first night only.
+  await page.getByRole("button", { name: "Skip" }).click();
   await expect(page.getByText("Night Shift on")).toBeVisible();
   await expect(page.getByRole("region").getByRole("listitem")).toHaveText([/^Ege/]);
   await takeControl(page, null);
   const dead = page.getByLabel("The dead");
   await expect(dead).toHaveText(/^in \d+$/);
-  await expect(page.getByText("Wave 1 of 100", { exact: true })).toBeVisible();
+  await expect(page.getByText("Wave 1", { exact: true })).toBeVisible();
   await expect(dead).toHaveText(/^\d+ left$/, { timeout: 30_000 });
 });
 

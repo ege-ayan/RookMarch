@@ -14,8 +14,7 @@ type PromptProps = {
 export function Prompt({ press = "F", prompt: { before, name, after }, children }: PromptProps): JSX.Element {
   return (
     <p class="prompt">
-      <kbd>{press}</kbd> {before} <strong>{name}</strong> {after}
-      {children}
+      <kbd>{press}</kbd> {before} <strong>{name}</strong> {after} {children}
     </p>
   );
 }

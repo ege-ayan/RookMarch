@@ -1,7 +1,22 @@
 import { NightPhase } from "@rookmarch/shared/night/night-state";
+import { Omen } from "@rookmarch/shared/night/omens";
+import { bossOf } from "@rookmarch/shared/night/waves";
+import { type Boss, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { Team } from "@rookmarch/shared/team";
 
-import { ANTHEMS, COLOSSUS, GRAVEYARD, ONSLAUGHT, THEME, type Track } from "./tracks.ts";
+import {
+  ANTHEMS,
+  COLOSSUS,
+  CONCIERGE,
+  DO_NOT_DISTURB,
+  LAST_HAND,
+  LAST_WALTZ,
+  ONSLAUGHT,
+  SOPRANO,
+  THEME,
+  type Track,
+  WAKE_UP_CALL,
+} from "./tracks.ts";
 
 /** What is to be heard: a track, how loud from 0 to 1, and where in it to begin, in seconds. */
 export type Cue = { track: Track; loudness: number; from: number };
@@ -22,7 +37,7 @@ export type Occasion =
       progress: number;
     }
   | { scene: typeof Scene.result; winner: Team | null }
-  | { scene: typeof Scene.night; team: Team; phase: NightPhase; hasBoss: boolean };
+  | { scene: typeof Scene.night; team: Team; phase: NightPhase; wave: number; omen: Omen };
 
 /** In a battle the anthem is heard now and then, so that nobody gets tired of it, and steps can be heard. */
 const SILENCE_SECONDS = 150;
@@ -36,10 +51,22 @@ const LOUDNESS = {
   lobby: 0.8,
   battle: 0.5,
   finale: 0.7,
-  graveyard: 0.9,
-  onslaught: 0.6,
-  colossus: 0.75,
+  rest: 0.7,
+  wave: 0.6,
+  quietWave: 0.9,
+  boss: 0.75,
 } as const;
+
+const BOSS_TRACKS: Readonly<Record<Boss, Track>> = {
+  [ZombieKind.concierge]: CONCIERGE,
+  [ZombieKind.soprano]: SOPRANO,
+  [ZombieKind.foreman]: COLOSSUS,
+  [ZombieKind.marshal]: LAST_HAND,
+};
+/** The wave in which one listens for steps. */
+const QUIET_WAVE = 5;
+/** From this wave on they do not only get up, they come for somebody. */
+const FIRST_ONSLAUGHT = 7;
 
 /** What to play on an occasion, or null for silence. */
 export function cueFor(occasion: Occasion): Cue | null {
@@ -70,18 +97,30 @@ function battleCue(
   return from < track.seconds - LAST_SECONDS ? { track, loudness: LOUDNESS.battle, from } : null;
 }
 
-function nightCue({ phase, hasBoss }: { phase: NightPhase; hasBoss: boolean }, anthem: Track): Cue {
+type NightOccasion = { phase: NightPhase; wave: number; omen: Omen };
+
+function nightCue({ phase, wave, omen }: NightOccasion, anthem: Track): Cue | null {
   switch (phase) {
     case NightPhase.rest:
     case NightPhase.lost:
-      return { track: GRAVEYARD, loudness: LOUDNESS.graveyard, from: 0 };
+      return { track: LAST_WALTZ, loudness: LOUDNESS.rest, from: 0 };
     case NightPhase.wave:
-      return hasBoss
-        ? { track: COLOSSUS, loudness: LOUDNESS.colossus, from: 0 }
-        : { track: ONSLAUGHT, loudness: LOUDNESS.onslaught, from: 0 };
+      // Only the cock is heard, and everybody believes it.
+      return omen === Omen.falseDawn ? null : waveCue(wave);
     case NightPhase.dawn:
       return triumph(anthem);
   }
+}
+
+function waveCue(wave: number): Cue {
+  const boss = bossOf(wave);
+  if (boss !== null) {
+    return { track: BOSS_TRACKS[boss], loudness: LOUDNESS.boss, from: 0 };
+  }
+  if (wave === QUIET_WAVE) {
+    return { track: DO_NOT_DISTURB, loudness: LOUDNESS.quietWave, from: 0 };
+  }
+  return { track: wave < FIRST_ONSLAUGHT ? WAKE_UP_CALL : ONSLAUGHT, loudness: LOUDNESS.wave, from: 0 };
 }
 
 function triumph(track: Track): Cue {

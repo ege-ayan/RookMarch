@@ -1,19 +1,21 @@
 import type { Soldier } from "@rookmarch/shared/combat/soldier";
 import type { Area } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Fate, NightPhase, type NightState, type Puddle } from "@rookmarch/shared/night/night-state";
+import { DRINKS, Drink, hasDrink } from "@rookmarch/shared/night/drinks";
+import { heatForce } from "@rookmarch/shared/night/heat";
+import { Fate, NightPhase, type NightState, type Puddle, type Survivor } from "@rookmarch/shared/night/night-state";
+import { Omen } from "@rookmarch/shared/night/omens";
 import { PUDDLE_METRES, type PuddleKind } from "@rookmarch/shared/night/puddles";
-import { hasRation, RATIONS, Ration } from "@rookmarch/shared/night/rations";
-import { DAWN_WAVE, firstWaveOf, heaviesOf, hourOf, twistOf } from "@rookmarch/shared/night/waves";
+import { actOf, firstWaveOf } from "@rookmarch/shared/night/waves";
 import { isHeavy } from "@rookmarch/shared/night/zombie-kinds";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
-import type { HudStore } from "../night/shopper.ts";
+import { type HudStore, polishInHand } from "../night/shopper.ts";
+import { actName } from "./act-names.ts";
 import { HEAVY_NAMES } from "./dead-names.ts";
-import { hourName } from "./hour-names.ts";
-import { BOON_NAMES, clockText, TWIST_NAMES } from "./night-words.ts";
-import { RATION_NAMES, TUNING_NAMES } from "./store-names.ts";
+import { BOON_NAMES, clockText, DAWN_TIME, type Herald, waveHerald } from "./night-words.ts";
+import { DRINK_NAMES } from "./store-names.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
 const HELPING_METRES = 2.2;
@@ -31,25 +33,30 @@ export type HudSurvivor = {
   hasHope: boolean;
 };
 
-/** What is said as a wave comes: that it is unlike others, or that somebody large is on their way. */
-export type HudOmen = { title: string; text: string | null };
+/** A streak of kills. `force` is how much harder the player hits because of it. */
+export type HudHeat = { step: number; force: number; coolsAt: number };
 
 /** What the player sees of a night. */
 export type HudNight = {
   phase: NightPhase;
   wave: number;
-  /** On the church clock. */
+  /** On the hotel clock. */
   time: string;
-  omen: HudOmen;
+  herald: Herald;
   left: number;
   /** Until the next wave, null while one goes on. */
   secondsToWave: number | null;
   survivors: readonly HudSurvivor[];
   /** Who could be helped up from here. */
   patient: HudSurvivor | null;
-  /** What the player has eaten, and what the armourer has done for them. */
-  boosts: readonly string[];
-  hasSalts: boolean;
+  /** What the player has drunk. */
+  drinks: readonly string[];
+  /** Gets up by themselves. */
+  isRevived: boolean;
+  /** How often the weapon in the player's hands has been polished. */
+  polish: number;
+  /** Null for whoever has not killed anybody for a while. */
+  heat: HudHeat | null;
   /** One of the dead holds the player down. */
   isPinned: boolean;
   /** What the player stands in that burns, bites or freezes. */
@@ -77,7 +84,7 @@ type Surroundings = {
 };
 
 export function hudNight(
-  { phase, wave, left, endsAt, survivors, heavies, puddles, boons }: NightState,
+  { phase, wave, left, endsAt, omen, survivors, heavies, puddles, boons }: NightState,
   { playerId, soldier, feet, area, store, poses, roster, secondsUntil }: Surroundings,
 ): HudNight {
   const people = survivors.map(({ playerId: id, points, fate, until, revival, hasHope }) => ({
@@ -95,17 +102,20 @@ export function hudNight(
     return pose !== undefined && feet !== null && distance(pose.feet, feet) < HELPING_METRES;
   };
   const patient = people.find(({ id, fate, isSelf }) => fate === Fate.down && !isSelf && isInReach(id)) ?? null;
+  const self = survivors.find((one) => one.playerId === playerId);
   return {
     phase,
     wave,
-    time: clockText(wave),
-    omen: omenOf(phase, wave),
+    time: omen.kind === Omen.falseDawn || phase === NightPhase.dawn ? DAWN_TIME : clockText(wave),
+    herald: heraldOf(phase, wave),
     left,
     secondsToWave: phase === NightPhase.rest ? secondsUntil(endsAt) : null,
     survivors: people.map(withoutId),
     patient: patient === null ? null : withoutId(patient),
-    boosts: boostsOf(soldier, survivors.find((one) => one.playerId === playerId)?.tuning ?? 0),
-    hasSalts: hasRation(soldier.rations, Ration.salts),
+    drinks: DRINKS.filter((drink) => hasDrink(soldier.drinks, drink)).map((drink) => DRINK_NAMES[drink]),
+    isRevived: hasDrink(soldier.drinks, Drink.corpseReviver),
+    polish: self === undefined ? 0 : polishInHand(soldier, self),
+    heat: self === undefined || self.heat === 0 ? null : heatOf(self),
     isPinned: soldier.isPinned,
     puddle: soldier.isAlive ? (puddles.find((puddle) => isWithin(puddle, soldier.body.feet))?.kind ?? null) : null,
     heavies: heavies.flatMap(({ kind, share }) => {
@@ -117,32 +127,23 @@ export function hudNight(
   };
 }
 
-/** What is to be known before a wave, or once it is over. */
-function omenOf(phase: NightPhase, wave: number): HudOmen {
-  const hour = hourOf(wave);
-  const isNewHour = wave === firstWaveOf(hour);
-  if (phase === NightPhase.rest) {
-    const title = wave === 1 || isNewHour ? hourName(hour) : `Wave ${wave - 1} is over`;
-    return { title, text: isNewHour ? `Hour ${hour} of the night` : null };
+/** What is to be known before a wave, or as it comes. */
+function heraldOf(phase: NightPhase, wave: number): Herald {
+  if (phase === NightPhase.wave) {
+    return waveHerald(wave);
   }
-  const twist = TWIST_NAMES[twistOf(wave)];
-  if (twist !== null) {
-    return { title: `Wave ${wave}: ${twist.name}`, text: twist.effect };
-  }
-  const coming = heaviesOf(wave).flatMap((kind) => (isHeavy(kind) ? [HEAVY_NAMES[kind].name] : []));
-  const isLast = wave === DAWN_WAVE;
-  const herald = `${new Intl.ListFormat("en").format(coming)} ${coming.length === 1 ? "is" : "are"} coming`;
-  const text = coming.length === 0 ? null : herald;
-  return { title: `Wave ${wave}`, text: isLast ? "Hold out until the sun rises" : text };
+  const act = actOf(wave);
+  return wave === firstWaveOf(act)
+    ? { title: actName(act), text: `Act ${act} of the night` }
+    : { title: "It is quiet again", text: null };
+}
+
+function heatOf({ heat, coolsAt }: Survivor): HudHeat {
+  return { step: heat, force: heatForce(heat), coolsAt };
 }
 
 function isWithin({ kind, place: [x, y, z] }: Pick<Puddle, "kind" | "place">, feet: Position): boolean {
   return Math.hypot(feet[0] - x, feet[2] - z) < PUDDLE_METRES[kind] && Math.abs(feet[1] - y) < 1.2;
-}
-
-function boostsOf({ rations }: Soldier, tuning: number): string[] {
-  const eaten = RATIONS.filter((ration) => hasRation(rations, ration)).map((ration) => RATION_NAMES[ration]);
-  return tuning === 0 ? eaten : [TUNING_NAMES[tuning] ?? "", ...eaten];
 }
 
 function isInside({ x, z, width, depth }: Area, [east, , south]: Position): boolean {

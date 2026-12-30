@@ -26,10 +26,14 @@ function placed(x: number, z: number, blocks = 0): Position {
   return [x, (GROUND + blocks) / 2, z];
 }
 
-/** Lets one jogger go after someone. Returns the seconds until its first blow, or null. */
+function someoneAt(feet: Position): Prey {
+  return { id: 1, feet, yaw: 0, noise: 0 };
+}
+
+/** Lets one guest go after someone. Returns the seconds until its first blow, or null. */
 function chase(world: VoxelWorld, from: Position, victim: Prey, seconds = 40): number | null {
   const horde = new Horde(world, new HordeGrid(world, AREA), () => 0.5);
-  horde.raise({ kind: ZombieKind.jogger, feet: from, yaw: 0, hasHelmet: false }, 100);
+  horde.raise({ kind: ZombieKind.guest, feet: from, yaw: 0, hasHelmet: false }, 100);
   horde.scout([victim]);
   for (let tick = 1; tick <= seconds * TICKS_PER_SECOND; tick += 1) {
     if (horde.step([victim]).blows.length > 0) {
@@ -41,10 +45,10 @@ function chase(world: VoxelWorld, from: Position, victim: Prey, seconds = 40): n
 
 describe("one of the dead", () => {
   it("walks up to somebody and strikes", () => {
-    const seconds = chase(worldWith(), placed(5.5, 5.5), { id: 1, feet: placed(20.5, 5.5) });
+    const seconds = chase(worldWith(), placed(5.5, 5.5), someoneAt(placed(20.5, 5.5)));
     // It takes a while to get up, and to strike.
-    expect(seconds).toBeGreaterThan(5);
-    expect(seconds).toBeLessThan(7);
+    expect(seconds).toBeGreaterThan(3);
+    expect(seconds).toBeLessThan(5.5);
   });
 
   it("walks around a wall that is too high", () => {
@@ -52,7 +56,7 @@ describe("one of the dead", () => {
       [24, 0, 0],
       [26, 14, 30],
     ] as const;
-    expect(chase(worldWith(wall), placed(5.5, 5.5), { id: 1, feet: placed(20.5, 5.5) })).toBeGreaterThan(9);
+    expect(chase(worldWith(wall), placed(5.5, 5.5), someoneAt(placed(20.5, 5.5)))).toBeGreaterThan(6);
   });
 
   it("gets at somebody who leans on a wall under high eaves", () => {
@@ -64,7 +68,7 @@ describe("one of the dead", () => {
       [20, 14, 0],
       [40, 15, 60],
     ] as const;
-    expect(chase(worldWith(wall, eaves), placed(5.5, 5.5), { id: 1, feet: placed(10.25, 15.5) })).not.toBeNull();
+    expect(chase(worldWith(wall, eaves), placed(5.5, 5.5), someoneAt(placed(10.25, 15.5)))).not.toBeNull();
   });
 
   it("comes down from an upper floor, whatever lies beneath it", () => {
@@ -76,7 +80,7 @@ describe("one of the dead", () => {
       [40, 0, 10],
       [42, 1, 20],
     ] as const;
-    expect(chase(worldWith(loft, step), placed(15.5, 7.5, 7), { id: 1, feet: placed(30.5, 7.5) })).toBeLessThan(9);
+    expect(chase(worldWith(loft, step), placed(15.5, 7.5, 7), someoneAt(placed(30.5, 7.5)))).toBeLessThan(9);
   });
 
   it("climbs onto a roof that no ladder leads to", () => {
@@ -84,7 +88,7 @@ describe("one of the dead", () => {
       [30, 0, 30],
       [50, 8, 50],
     ] as const;
-    expect(chase(worldWith(house), placed(5.5, 20.5), { id: 1, feet: placed(20.5, 20.5, 8) })).not.toBeNull();
+    expect(chase(worldWith(house), placed(5.5, 20.5), someoneAt(placed(20.5, 20.5, 8)))).not.toBeNull();
   });
 
   it("jumps down from a roof", () => {
@@ -92,7 +96,7 @@ describe("one of the dead", () => {
       [30, 0, 30],
       [50, 8, 50],
     ] as const;
-    expect(chase(worldWith(house), placed(20.5, 20.5, 8), { id: 1, feet: placed(5.5, 20.5) })).not.toBeNull();
+    expect(chase(worldWith(house), placed(20.5, 20.5, 8), someoneAt(placed(5.5, 20.5)))).not.toBeNull();
   });
 
   it("finds the stairs to the next floor and the way into a closed room once its wall is broken", () => {
@@ -119,7 +123,7 @@ describe("one of the dead", () => {
       ],
     ] as const;
     const world = worldWith(...room);
-    const victim = { id: 1, feet: placed(15.5, 15.5) };
+    const victim = someoneAt(placed(15.5, 15.5));
     expect(chase(world, placed(3.5, 15.5), victim, 20)).toBeNull();
     const grid = new HordeGrid(world, AREA);
     const horde = new Horde(world, grid, () => 0.5);
@@ -130,7 +134,7 @@ describe("one of the dead", () => {
       world.setBlock({ place, material: Material.air });
     }
     grid.resurvey(hole);
-    horde.raise({ kind: ZombieKind.jogger, feet: placed(3.5, 15.5), yaw: 0, hasHelmet: false }, 100);
+    horde.raise({ kind: ZombieKind.guest, feet: placed(3.5, 15.5), yaw: 0, hasHelmet: false }, 100);
     horde.scout([victim]);
     const steps = Array.from({ length: 20 * TICKS_PER_SECOND }, () => horde.step([victim]).blows.length);
     expect(steps.some((blows) => blows > 0)).toBe(true);
@@ -143,9 +147,9 @@ describe("a crowd", () => {
     const horde = new Horde(world, new HordeGrid(world, AREA), () => 0.5);
     for (let index = 0; index < 30; index += 1) {
       const feet = placed(4.5 + (index % 6), 4.5 + Math.floor(index / 6));
-      horde.raise({ kind: ZombieKind.jogger, feet, yaw: 0, hasHelmet: false }, 100);
+      horde.raise({ kind: ZombieKind.guest, feet, yaw: 0, hasHelmet: false }, 100);
     }
-    const victim = { id: 1, feet: placed(20.5, 20.5) };
+    const victim = someoneAt(placed(20.5, 20.5));
     horde.scout([victim]);
     let most = 0;
     for (let tick = 0; tick < 20 * TICKS_PER_SECOND; tick += 1) {

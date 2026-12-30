@@ -5,7 +5,7 @@ import { Color, Group, InstancedMesh, Matrix4, Object3D, type ShaderMaterial } f
 import type { Haze } from "../finish.ts";
 import { type ModelBox, modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
-import { ENGINE_MODELS, GUNNER_HEAD, SAW_BLADE, trapModel } from "./engine-models.ts";
+import { CHANDELIER, ENGINE_MODELS, GUNNER_HEAD, trapModel } from "./engine-models.ts";
 
 /** In metres. All of it stands on the ground beneath. */
 export type ShownReach = { middle: Position; width: number; depth: number };
@@ -24,9 +24,11 @@ export type ShownEngine = {
 const VOXEL_METRES = 0.1;
 /** The height at which the head of the Clockwork Gunner sits. */
 const NECK_METRES = 1.3;
-/** Blades stand this far apart, and this high once they are up. */
-const BLADES = { every: 1.1, up: 0.35, down: -1.1, risePerSecond: 3, radiansPerSecond: 24 } as const;
-const MOST_BLADES = 60;
+/** How high a chandelier hangs over the floor, in metres, and how it comes down and goes up again. */
+export const HANGS_METRES = 5.6;
+const FALLS = { lies: 0.8, gravity: 16, risesPerSecond: 1.6 } as const;
+/** Of machines of the same kind there are never more. */
+const MOST = 8;
 const DIM = new Color("#7d7d7d");
 const BRIGHT = new Color("#ffffff");
 
@@ -40,16 +42,15 @@ export class EnginesView {
   /** The machines and the traps, in the order in which they are shown. */
   #bodies: InstancedMesh[] = [];
   #traps: InstancedMesh[] = [];
-  readonly #blades: InstancedMesh;
+  readonly #chandeliers: InstancedMesh;
   readonly #heads: InstancedMesh;
-  /** How far the blades of each are up, from 0 to 1. */
-  #raised: number[] = [];
-  #age = 0;
+  /** How high each chandelier hangs and how fast it falls, by its place in the list. */
+  readonly #hanging = new Map<number, { metres: number; speed: number }>();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#blades = this.#many(SAW_BLADE, MOST_BLADES);
-    this.#heads = this.#many(GUNNER_HEAD, 8);
+    this.#chandeliers = this.#many(CHANDELIER, MOST);
+    this.#heads = this.#many(GUNNER_HEAD, MOST);
     this.#placed.rotation.order = "YXZ";
   }
 
@@ -58,8 +59,7 @@ export class EnginesView {
     if (engines.length !== this.#bodies.length) {
       this.#build(engines);
     }
-    this.#age += seconds;
-    this.#blades.count = 0;
+    this.#chandeliers.count = 0;
     this.#heads.count = 0;
     for (const [index, engine] of engines.entries()) {
       const isAwake = engine.status !== EngineStatus.dead && engine.status !== EngineStatus.rests;
@@ -68,11 +68,9 @@ export class EnginesView {
       if (colors !== undefined && colors !== null) {
         colors.needsUpdate = true;
       }
-      const share = BLADES.risePerSecond * seconds * (engine.status === EngineStatus.works ? 1 : -1);
-      this.#raised[index] = Math.min(1, Math.max(0, (this.#raised[index] ?? 0) + share));
-      this.#move(engine, this.#raised[index] ?? 0);
+      this.#move(engine, index, seconds);
     }
-    for (const mesh of [this.#blades, this.#heads]) {
+    for (const mesh of [this.#chandeliers, this.#heads]) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
@@ -80,36 +78,38 @@ export class EnginesView {
 
   dispose(): void {
     this.#clear();
-    for (const mesh of [this.#blades, this.#heads]) {
+    for (const mesh of [this.#chandeliers, this.#heads]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
     this.#material.dispose();
   }
 
-  #move({ kind, place, aim, reach, status }: ShownEngine, raised: number): void {
+  #move({ kind, place, aim, reach, status }: ShownEngine, index: number, seconds: number): void {
     if (kind === EngineKind.gunner) {
       this.#placed.position.set(place[0], place[1] + NECK_METRES, place[2]);
       this.#placed.rotation.set(status === EngineStatus.works ? 0 : -0.35, aim, 0);
       this.#add(this.#heads);
     }
-    if (kind === EngineKind.saw && reach !== null && raised > 0) {
-      this.#raise(reach, raised);
+    if (kind === EngineKind.chandelier && reach !== null) {
+      const [x, y, z] = reach.middle;
+      const metres = this.#hang(index, status === EngineStatus.rests, seconds);
+      this.#placed.position.set(x, y + metres, z);
+      // It lies crooked, and hangs still.
+      this.#placed.rotation.set(0.22 * (1 - Math.min(1, (metres - FALLS.lies) * 2)), 0.3, 0);
+      this.#add(this.#chandeliers);
     }
   }
 
-  #raise({ middle: [x, y, z], width, depth }: ShownReach, raised: number): void {
-    const isWide = width >= depth;
-    const length = Math.max(width, depth);
-    const count = Math.max(1, Math.round(length / BLADES.every));
-    const height = BLADES.down + (BLADES.up - BLADES.down) * raised;
-    for (let index = 0; index < count; index += 1) {
-      const along = ((index + 0.5) / count - 0.5) * length;
-      this.#placed.position.set(x + (isWide ? along : 0), y + height, z + (isWide ? 0 : along));
-      // They run across the way that they close.
-      this.#placed.rotation.set(this.#age * BLADES.radiansPerSecond + index, isWide ? 0 : Math.PI / 2, 0);
-      this.#add(this.#blades);
-    }
+  /** How high a chandelier is now, in metres. While it rests it has fallen, and is pulled up once that is over. */
+  #hang(index: number, hasFallen: boolean, seconds: number): number {
+    const last = this.#hanging.get(index) ?? { metres: hasFallen ? FALLS.lies : HANGS_METRES, speed: 0 };
+    const speed = hasFallen ? last.speed + FALLS.gravity * seconds : 0;
+    const metres = hasFallen
+      ? Math.max(FALLS.lies, last.metres - speed * seconds)
+      : Math.min(HANGS_METRES, last.metres + FALLS.risesPerSecond * seconds);
+    this.#hanging.set(index, { metres, speed });
+    return metres;
   }
 
   #add(mesh: InstancedMesh): void {
@@ -123,7 +123,6 @@ export class EnginesView {
 
   #build(engines: readonly ShownEngine[]): void {
     this.#clear();
-    this.#raised = engines.map(() => 0);
     this.#bodies = engines.map(({ kind, place, yaw }) => this.#one(ENGINE_MODELS[kind], place, yaw));
     this.#traps = engines.flatMap(({ kind, reach }) => {
       const model = reach === null ? [] : trapModel(kind, reach.width / VOXEL_METRES, reach.depth / VOXEL_METRES);
@@ -160,5 +159,6 @@ export class EnginesView {
     }
     this.#bodies = [];
     this.#traps = [];
+    this.#hanging.clear();
   }
 }

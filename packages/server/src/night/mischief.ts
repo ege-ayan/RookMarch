@@ -27,7 +27,6 @@ type Splash = { metres: number; people: number; dead: number; weapon: Weapon; pu
 const SPLASHES: Readonly<Partial<Record<ZombieKind, Splash>>> = {
   [ZombieKind.drowned]: { metres: 3.6, people: 38, dead: 1.2, weapon: Weapon.bile, puddle: PuddleKind.bile },
   [ZombieKind.cinder]: { metres: 3.2, people: 16, dead: 0.7, weapon: Weapon.bile, puddle: PuddleKind.fire },
-  [ZombieKind.frostbite]: { metres: 4, people: 14, dead: 0.3, weapon: Weapon.bile, puddle: PuddleKind.frost },
   [ZombieKind.courier]: { metres: 5, people: 0, dead: 2.4, weapon: Weapon.satchel, puddle: null },
 };
 
@@ -57,7 +56,6 @@ export class Mischief {
   readonly #puddles = new Puddles();
   /** How hard all of this is, next to the first waves. */
   force = 1;
-  commonHealth = 100;
 
   constructor(battle: Battle, horde: Horde, random: Random) {
     this.#battle = battle;
@@ -94,7 +92,7 @@ export class Mischief {
       const puddle = this.#puddles.at(zombie.feet);
       if (puddle?.kind === PuddleKind.blaze) {
         const culpritId = puddle.culpritId ?? FIRST_FOE_ID;
-        this.#horde.afflict(zombie, BLAZE, { culpritId, commonHealth: this.commonHealth, towards: [0, 0] });
+        this.#horde.afflict(zombie, BLAZE, { culpritId, commonHealth: this.#horde.commonHealth, towards: [0, 0] });
       }
     }
   }
@@ -105,7 +103,7 @@ export class Mischief {
   }
 
   /** Carries out what one of them has done. */
-  commit(deed: Exclude<Deed, { kind: typeof DeedKind.summon }>): void {
+  commit(deed: Exclude<Deed, { kind: typeof DeedKind.summon | typeof DeedKind.omen }>): void {
     const { zombie } = deed;
     switch (deed.kind) {
       case DeedKind.burst:
@@ -125,24 +123,10 @@ export class Mischief {
       case DeedKind.quake:
         this.#shake(zombie, deed);
         break;
-      case DeedKind.mend:
-        for (const other of this.#near(zombie, deed.metres)) {
-          other.health = Math.min(other.fullHealth, other.health + other.fullHealth * deed.share);
-        }
-        break;
       case DeedKind.spill:
         this.#puddles.layLater(deed.puddle, deed.place, this.#battle.tick + deed.inTicks);
         break;
-      case DeedKind.drum:
-        this.#horde.excite(zombie.feet, deed.metres, deed.ticks);
-        break;
     }
-  }
-
-  #near(zombie: Zombie, metres: number): Zombie[] {
-    return Array.from(this.#horde.zombies).filter(
-      (other) => other !== zombie && away(zombie.feet, other.feet) < metres,
-    );
   }
 
   #astray([x, y, z]: Position, metres: number): Position {
@@ -197,7 +181,7 @@ export class Mischief {
       }
     }
     for (const { id, feet: near } of Array.from(this.#horde.zombies)) {
-      const damage = splash.dead * this.commonHealth * splashAt(splash, feet, near);
+      const damage = splash.dead * this.#horde.commonHealth * splashAt(splash, feet, near);
       if (damage > 0) {
         const injury = { shooter: culprit, from: feet, victimId: FIRST_FOE_ID + id, damage, part: null };
         this.#battle.injure({ ...injury, means: KillMeans.blast, weapon: splash.weapon });

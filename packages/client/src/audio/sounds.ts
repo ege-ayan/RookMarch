@@ -6,7 +6,8 @@ import { type Cry, type DeadVoice, deadVoice } from "../night/dead-voices.ts";
 import { blastVoice } from "./blast-voices.ts";
 import { Engines, type RunningEngine } from "./engines.ts";
 import { mixer } from "./mixer.ts";
-import { NIGHT_SOUNDS, type NightSound } from "./night-voices.ts";
+import { mumble, type Utterance } from "./mumble.ts";
+import { type Chord, NIGHT_SOUNDS, type NightSound } from "./night-voices.ts";
 import { SHOTS, type Voice, workVoices } from "./shot-voices.ts";
 
 const METRES_PER_SECOND = 343;
@@ -269,7 +270,11 @@ export class Sounds {
 
   /** Something of the night, heard from a place, or by everybody. */
   night(sound: NightSound, place: Position | null = null): void {
-    const { hisses, tones } = NIGHT_SOUNDS[sound];
+    this.play(NIGHT_SOUNDS[sound], place);
+  }
+
+  /** Several sounds at once, from a place or for everybody. */
+  play({ hisses, tones }: Chord, place: Position | null = null): void {
     const output = this.#outputAt(place, NEAR_METRES * 2);
     for (const hiss of hisses) {
       this.#hiss(output, hiss);
@@ -277,6 +282,11 @@ export class Sounds {
     for (const tone of tones) {
       this.#tone(output, tone);
     }
+  }
+
+  /** Somebody says something that only a subtitle explains. */
+  say(utterance: Utterance, place: Position | null): void {
+    mumble(this.#context, { noise: this.#noise, output: this.#outputAt(place).node }, utterance);
   }
 
   /** The church bell tolls, for everyone to hear. */

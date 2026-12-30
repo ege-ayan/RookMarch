@@ -124,8 +124,10 @@ function plan(map: GameMap): Html {
   const starts = (BATTLE_MAP_IDS.includes(id) ? sides : sides.slice(0, 1)).flatMap(({ team, spawns }) =>
     spawns.flatMap(({ places: [at] }) => (at === undefined ? [] : [{ at, team }])),
   );
+  // Of a house with several floors the plan shows the one on which people begin.
+  const isShown = ({ level }: { level?: number }): boolean => night?.house === undefined || level === night.start.level;
   const [stores, doors, engines] = [night?.stores ?? [], night?.doors ?? [], night?.engines ?? []].map((sites) =>
-    sites.map(({ at }) => ({ at, team: null })),
+    sites.filter(isShown).map(({ at }) => ({ at, team: null })),
   );
   const [owned, open] = [[...tanks], [...planes]].map((stands) => stands.map(({ at, make }) => ({ at, team: make })));
   const [emplaced, parked] = [[...guns], [...cars]].map((stands) => stands.map(({ at, make }) => ({ at, team: make })));
@@ -138,7 +140,7 @@ function plan(map: GameMap): Html {
   const found = MARKS.filter((_, kind) => (marked[kind] ?? []).length > 0);
   return html`<section class="plan">
       <h2>From above</h2>
-      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft arrive further out." : "You start where the S is, and pay for everything else."}</p>
+      <p>A pixel for every block, north at the top. ${BATTLE_MAP_IDS.includes(id) ? "The fight is in the middle. Tanks and aircraft arrive further out." : "This is the floor on which you start. There is more of it above, and more than you would like below."}</p>
       <div class="sheet">
         <img src="${planOf(id)}" width="${area.width * 2}" height="${area.depth * 2}" loading="lazy" alt="Plan of ${name}" />
         ${MARKS.flatMap(([what, letter], kind) =>

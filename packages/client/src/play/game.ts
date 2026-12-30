@@ -11,10 +11,11 @@ import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { isSwimming } from "@rookmarch/shared/movement/swimming";
+import { Drink, hasDrink, NO_DRINKS } from "@rookmarch/shared/night/drinks";
 import { EngineStatus } from "@rookmarch/shared/night/engines";
-import { type Gift, NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
-import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
-import { firstWaveOf, hourOf } from "@rookmarch/shared/night/waves";
+import { type Gift, NightPhase, type NightState, type Survivor, UNPOLISHED } from "@rookmarch/shared/night/night-state";
+import { isDark, Omen } from "@rookmarch/shared/night/omens";
+import { actOf, firstWaveOf } from "@rookmarch/shared/night/waves";
 import { isBoss } from "@rookmarch/shared/night/zombie-kinds";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RoomOrder } from "@rookmarch/shared/protocol/room-messages";
@@ -61,6 +62,7 @@ import {
   weaponOf,
 } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
+import { ENCORE_HERALD, FUSE_HERALD, OMEN_HERALDS } from "../hud/night-words.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
@@ -69,7 +71,8 @@ import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { BattleNight } from "../night/battle-night.ts";
-import { beamsOf, cockpitLamp, planeMarkers, spillOf } from "../night/beams.ts";
+import { type Bearers, beamsOf, cockpitLamp, planeMarkers, spillOf } from "../night/beams.ts";
+import { rememberAct } from "../night/furthest-act.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
@@ -91,6 +94,7 @@ import {
   droppedSigns,
   engineSigns,
   friendsNames,
+  impostorNames,
   marksOnEnemies,
   shownDriver,
   shownGuns,
@@ -101,6 +105,7 @@ import {
   supplySigns,
   type Tagged,
   type Viewer,
+  withinSight,
 } from "./cast.ts";
 import { PilotHead } from "./cockpit-sight.ts";
 import { Crosshair } from "./crosshair.ts";
@@ -180,6 +185,21 @@ const SHARE_STEPS = 50;
 const FLIGHT = { middle: [256, 160], radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
 
 /** How hard the ground shakes when something comes down on it that is as large as a man. */
+function isTorch(lamp: Lamp): boolean {
+  return lamp === Lamp.torch || lamp === Lamp.nightTorch;
+}
+
+/** What is heard as the night does something to everybody. */
+const OMEN_SOUNDS: Readonly<Record<Omen, NightSound | null>> = {
+  [Omen.none]: null,
+  [Omen.darkness]: NightSound.fuse,
+  [Omen.falseDawn]: NightSound.cockcrow,
+  [Omen.highNote]: null,
+  [Omen.spades]: NightSound.card,
+  [Omen.clubs]: NightSound.card,
+  [Omen.hearts]: NightSound.card,
+  [Omen.diamonds]: NightSound.card,
+};
 const QUAKE_POWER = 3.5;
 
 /** By which side of the picture they are out of sight at, from the left to the right. */
@@ -552,7 +572,7 @@ export class Game {
     const soldiers = [...cast, ...this.#ownDriver(viewer)];
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
     this.#spectacle.advance(seconds, this.#shown, viewpoint, this.#hearing());
-    const night = this.#showNight(now, seconds, viewpoint.eyes);
+    const night = this.#showNight(now, seconds, viewpoint);
     const isUnder = this.#isUnderWater(viewpoint.eyes);
     this.#sounds?.submerge(isUnder);
     this.#ripple(viewer, seconds);
@@ -582,7 +602,8 @@ export class Game {
         });
     this.#tellLoading();
     this.#controls.zoom = this.#view.zoom;
-    const names = friendsNames(this.#shown, soldiers, { roster, viewerId: viewer.id, eyes: viewpoint.eyes });
+    const reader = { roster, viewerId: viewer.id, eyes: viewpoint.eyes };
+    const names = [...friendsNames(this.#shown, soldiers, reader), ...impostorNames(this.#shown.zombies, reader)];
     this.#nameTags.show(
       [...names, ...marksOnEnemies(this.#shown), ...this.#signs(viewpoint.eyes, now)].flatMap((tagged) => {
         return this.#inPicture(tagged);
@@ -755,7 +776,7 @@ export class Game {
 
   #handling(): Handling | null {
     const player = this.#walkingPlayer();
-    if (player === null) {
+    if (player === null || this.#match?.night?.phase === NightPhase.lost) {
       return null;
     }
     const { body, arms } = player.soldier;
@@ -779,7 +800,7 @@ export class Game {
       isSprinting: arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND,
       isClimbing: body.climbTicks > 0,
       isSwimming: isSwimming(body),
-      isLit: this.#controls.isLit && this.#controls.lamp === Lamp.torch,
+      isLit: this.#controls.isLit && isTorch(this.#controls.lamp),
     };
   }
 
@@ -903,12 +924,14 @@ export class Game {
     const missing = this.#match?.night?.doors ?? [];
     const states = this.#match?.night?.engines ?? [];
     return [
-      ...storeSigns(this.#night?.stores ?? [], eyes),
-      ...doorSigns(night?.doors ?? [], missing, eyes),
-      ...engineSigns(this.#night?.engines ?? [], states, {
-        eyes,
-        secondsUntil: (tick) => this.#match?.secondsUntil(tick, now) ?? 0,
-      }),
+      ...withinSight(this.#world, eyes, [
+        ...storeSigns(this.#night?.stores ?? [], eyes),
+        ...doorSigns(night?.doors ?? [], missing, eyes),
+        ...engineSigns(this.#night?.engines ?? [], states, {
+          eyes,
+          secondsUntil: (tick) => this.#match?.secondsUntil(tick, now) ?? 0,
+        }),
+      ]),
       ...zoneSigns(this.#zones, eyes),
       ...beaconSigns(this.#beacons.shown(now), { roster: this.#match?.roster ?? new Map(), zones: this.#zones, eyes }),
       ...supplySigns(this.#shown.crates, this.#match?.team ?? Team.allies, eyes),
@@ -982,14 +1005,20 @@ export class Game {
   /** Whether the player stands where they could take a vehicle. */
   #isAtBase(): boolean {
     const [match, player] = [this.#match, this.#walkingPlayer()];
-    return match !== null && player !== null && isAtBase(this.#battlefield, match.team, player.soldier.body.feet);
+    // Among the dead there are no bases, and nobody has a map.
+    return (
+      match !== null &&
+      match.night === null &&
+      player !== null &&
+      isAtBase(this.#battlefield, match.team, player.soldier.body.feet)
+    );
   }
 
   /** Lets the player turn to the map, and choose with the number keys what to go into battle in. */
   #deploy(now: number): void {
     const match = this.#match;
     const isWaiting = match?.isWaiting === true && !this.#aftermath.isPlaying(now);
-    if (this.#controls.takeMap()) {
+    if (this.#controls.takeMap() && match?.night === null) {
       this.#isMapOpen = !(this.#isMapOpen || isWaiting);
     }
     // The server tells what vehicles there are a moment later. They would move what the player is about to click on.
@@ -1040,6 +1069,7 @@ export class Game {
       match.player === null ||
       !controls.isSteering ||
       match.isOver ||
+      match.night !== null ||
       this.#aftermath.isPlaying(now)
     ) {
       return null;
@@ -1059,7 +1089,6 @@ export class Game {
     this.#map.show({
       mode: this.#mapMode(now),
       map: this.#battlefield.map,
-      isNight: match.night !== null,
       hour: this.#battleNight === null ? Hour.day : Hour.night,
       scenery: this.#shown,
       zones: this.#zones,
@@ -1083,11 +1112,12 @@ export class Game {
   }
 
   /** What there is to see of a night, null by day. */
-  #showNight(now: number, seconds: number, eyes: Position): ShownNight | null {
+  #showNight(now: number, seconds: number, viewpoint: Viewpoint): ShownNight | null {
     if (this.#night === null || this.#match === null) {
       return null;
     }
     const match = this.#match;
+    const { eyes } = viewpoint;
     const news = {
       zombies: this.#shown.zombies,
       falls: match.takeFalls(now),
@@ -1101,11 +1131,12 @@ export class Game {
     for (const { place, size } of landed) {
       this.#spectacle.tremor.feel(QUAKE_POWER * size, Math.hypot(place[0] - eyes[0], place[2] - eyes[2]));
     }
+    const bearers = this.#bearers(viewpoint);
+    const { torch } = bearers.self;
     return this.#night.shown(eyes, {
-      others: this.#shown.poses,
-      flashes: this.#spectacle.flashes,
-      torch: this.#walkingPlayer() === null ? 0.35 : 1,
-      hasNightEyes: hasRation(match.player?.soldier.rations ?? NO_RATIONS, Ration.carrots),
+      beams: beamsOf(this.#world, eyes, bearers),
+      flashes: [...(torch === null ? [] : [spillOf(torch)]), ...this.#spectacle.flashes],
+      hasNightEyes: hasDrink(match.player?.soldier.drinks ?? NO_DRINKS, Drink.whiteLady),
     });
   }
 
@@ -1121,15 +1152,9 @@ export class Game {
     for (const burst of this.#battleNight.advance(this.#match?.timeLeft(now) ?? 0, seconds)) {
       this.#view.burst(burst);
     }
-    const { isLit, lamp } = this.#controls;
-    const { eyes, yaw, pitch } = viewpoint;
-    const torch = isLit && lamp === Lamp.torch ? { lamp: this.#view.ownTorch(viewpoint), eyes, yaw, pitch } : null;
-    const bearers = {
-      ...this.#shown,
-      self: { id: this.#match?.playerId ?? -1, isLit, torch },
-      springs: this.#view.tankSprings,
-      torchOf: (id: number) => this.#view.torchOf(id),
-    };
+    const { eyes } = viewpoint;
+    const bearers = this.#bearers(viewpoint);
+    const { torch } = bearers.self;
     return {
       lights: [
         ...(cockpit === null ? [] : [cockpitLamp(cockpit)]),
@@ -1141,10 +1166,29 @@ export class Game {
     };
   }
 
-  /** What the player could light now. By day, and when they fight the dead, there is nothing to choose. */
+  /** Whose lamps are lit, and where the torch of the player is. */
+  #bearers(viewpoint: Viewpoint): Bearers {
+    const { isLit, lamp } = this.#controls;
+    const { eyes, yaw, pitch } = viewpoint;
+    const torch = isLit && isTorch(lamp) ? { lamp: this.#view.ownTorch(viewpoint), eyes, yaw, pitch } : null;
+    return {
+      ...this.#shown,
+      self: { id: this.#match?.playerId ?? -1, isLit, torch },
+      springs: this.#view.tankSprings,
+      torchOf: (id) => this.#view.torchOf(id),
+    };
+  }
+
+  /** What the player could light now. By day there is nothing to choose. */
   #lampAtHand(): Lamp {
     const seat = this.#ride?.seat;
-    if (this.#battleNight === null || this.#night !== null || this.#match?.player?.soldier.isAlive !== true) {
+    if (this.#match?.player?.soldier.isAlive !== true) {
+      return Lamp.none;
+    }
+    if (this.#night !== null) {
+      return Lamp.nightTorch;
+    }
+    if (this.#battleNight === null) {
       return Lamp.none;
     }
     if (seat === Seat.driver || seat === Seat.pilot) {
@@ -1156,9 +1200,13 @@ export class Game {
   /** The bell tolls when a wave comes, and when the sun rises. */
   #tellNight(night: NightState, before: NightState | null): void {
     const { phase } = night;
+    rememberAct(actOf(night.wave));
     this.#tellPoints(this.#self(before), this.#self(night));
     this.#tellDoors(night, before);
     if (before !== null) {
+      this.#tellHeat(this.#self(before), this.#self(night));
+      this.#tellPolish(this.#self(before), this.#self(night));
+      this.#tellOmens(night, before);
       this.#tellHeavies(night, before);
       this.#tellBoons(night, before);
       this.#tellEngines(night, before);
@@ -1166,12 +1214,54 @@ export class Game {
     if (before === null || before.phase === phase) {
       return;
     }
-    if (phase === NightPhase.wave) {
+    if (phase === NightPhase.wave && night.wave === 1) {
+      this.#sounds?.night(NightSound.telephones);
+    } else if (phase === NightPhase.wave) {
       this.#sounds?.toll(1);
-    } else if (phase === NightPhase.rest && night.wave === firstWaveOf(hourOf(night.wave))) {
-      this.#sounds?.night(NightSound.hour);
+    } else if (phase === NightPhase.rest && night.wave === firstWaveOf(actOf(night.wave))) {
+      this.#sounds?.night(NightSound.act);
     } else if (phase === NightPhase.dawn) {
       this.#sounds?.toll(4);
+    }
+  }
+
+  /** Lets everybody hear and read what the night does to them. */
+  #tellOmens({ omen, phase }: NightState, { omen: before }: NightState): void {
+    if (omen.kind === before.kind) {
+      return;
+    }
+    const sound = OMEN_SOUNDS[omen.kind];
+    if (sound !== null) {
+      this.#sounds?.night(sound);
+    }
+    // Lamps that go out for a moment are a trick of somebody. Those that stay out are a fuse.
+    const isFuse = omen.kind === Omen.darkness && omen.until === 0;
+    const isEncore = before.kind === Omen.falseDawn && phase === NightPhase.wave;
+    if (isEncore) {
+      this.#sounds?.night(NightSound.rewind);
+    } else if (isDark(before.kind) && omen.kind === Omen.none && phase === NightPhase.wave) {
+      this.#sounds?.night(NightSound.powerOn);
+    }
+    const usual = isEncore ? ENCORE_HERALD : OMEN_HERALDS[omen.kind];
+    const herald = isFuse ? FUSE_HERALD : usual;
+    if (herald !== null) {
+      this.#events.newsArrived({ kind: HudNewsKind.omen, herald });
+    }
+  }
+
+  #tellPolish(before: Survivor | undefined, now: Survivor | undefined): void {
+    const [last, next] = [before?.polish ?? UNPOLISHED, now?.polish ?? UNPOLISHED];
+    if (next.first > last.first || next.second > last.second || next.blade > last.blade) {
+      this.#sounds?.night(NightSound.polish);
+    }
+  }
+
+  #tellHeat(before: Survivor | undefined, now: Survivor | undefined): void {
+    const [last, next] = [before?.heat ?? 0, now?.heat ?? 0];
+    if (next > last) {
+      this.#sounds?.night(NightSound.heat);
+    } else if (next === 0 && last > 0) {
+      this.#sounds?.night(NightSound.cooled);
     }
   }
 

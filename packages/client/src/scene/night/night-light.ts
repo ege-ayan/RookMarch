@@ -40,7 +40,6 @@ type Lamp = Beam & { place: Position };
 export class NightLight {
   readonly uniforms: Readonly<Record<string, IUniform>>;
   readonly #night: IUniform<number> = { value: 0 };
-  readonly #torch: IUniform<number> = { value: 0 };
   readonly #streetLamps: IUniform<number> = { value: 1 };
   readonly #moonlight = new Color(0, 0, 0);
   readonly #lights = Array.from({ length: MOST_LIGHTS }, () => new Vector4());
@@ -57,7 +56,6 @@ export class NightLight {
   constructor() {
     this.uniforms = {
       night: this.#night,
-      torch: this.#torch,
       streetLamps: this.#streetLamps,
       moonlight: { value: this.#moonlight },
       lights: { value: this.#lights },
@@ -76,11 +74,6 @@ export class NightLight {
   set moonlight(color: Color | null) {
     this.#night.value = color === null ? 0 : 1;
     this.#moonlight.copy(color ?? NO_LIGHT);
-  }
-
-  /** From 0 to 1. */
-  set torch(strength: number) {
-    this.#torch.value = strength;
   }
 
   /** Whether the lamps that are built of blocks burn. */

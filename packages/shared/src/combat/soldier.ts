@@ -13,7 +13,7 @@ import {
 import { isSprinting, stepPlayer } from "../movement/step-player.ts";
 import { isSwimming } from "../movement/swimming.ts";
 import { nightMagazines } from "../night/ammunition.ts";
-import { hasRation, NO_RATIONS, Ration, type Rations } from "../night/rations.ts";
+import { Drink, type Drinks, hasDrink, NO_DRINKS } from "../night/drinks.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { ARSENAL, type HandWeapon, type ThrownWeapon, type Weapon } from "./arsenal.ts";
 import { type Firearm, type FirearmState, loaded, NO_FIREARM, stepFirearm } from "./firearm.ts";
@@ -21,7 +21,7 @@ import type { Loadout } from "./loadouts.ts";
 import { UTILITIES } from "./utilities.ts";
 
 export const FULL_HEALTH = 100;
-const IRON_HEALTH = 150;
+const FENCED_HEALTH = 175;
 
 /** How long it takes until a weapon just taken up can be fired. */
 export const DRAW_TICKS = 24;
@@ -40,7 +40,7 @@ export const THROW_TICKS = { all: 40, released: 22 } as const;
 const LANDS_AFTER = 0.34;
 
 /** How fast someone moves whom a blow has just hit, and who crawls because they cannot stand, as shares of their speed. */
-const PACE = { slowed: 0.6, down: 0.45, socks: 1.1 } as const;
+const PACE = { slowed: 0.6, down: 0.45, mule: 1.12 } as const;
 /** How long a blow slows someone down. */
 export const SLOW_TICKS = 24;
 /** The share of the time to load and to draw that is left to whoever is wide awake. */
@@ -90,18 +90,18 @@ export type Soldier = {
   isPinned: boolean;
   /** Ticks until a blow no longer slows them down. */
   slowTicks: number;
-  rations: Rations;
+  drinks: Drinks;
 };
 
 export function freshSoldier(feet: Position, loadout: Loadout): Soldier {
   return { body: standingAt(feet), arms: armsOf(loadout), isAlive: true, ...UNHURT };
 }
 
-const UNHURT = { isDown: false, isPinned: false, slowTicks: 0, rations: NO_RATIONS } as const;
+const UNHURT = { isDown: false, isPinned: false, slowTicks: 0, drinks: NO_DRINKS } as const;
 
 /** The health of someone who is unhurt. */
-export function fullHealth({ rations }: Pick<Soldier, "rations">): number {
-  return hasRation(rations, Ration.iron) ? IRON_HEALTH : FULL_HEALTH;
+export function fullHealth({ drinks }: Pick<Soldier, "drinks">): number {
+  return hasDrink(drinks, Drink.stoneFence) ? FENCED_HEALTH : FULL_HEALTH;
 }
 
 /** Hands a soldier everything that belongs to a loadout. */
@@ -111,13 +111,13 @@ export function rearmed(soldier: Soldier, loadout: Loadout): Soldier {
 
 function armsOf({ primary, secondary, blade, utility }: Loadout): Arms {
   const weapons = { first: primary, second: secondary, blade };
-  return fullArms({ weapons, isRationed: false, thrown: utility, rations: NO_RATIONS });
+  return fullArms({ weapons, isRationed: false, thrown: utility, drinks: NO_DRINKS });
 }
 
 /** A soldier at the beginning of a night: with nothing but a pistol, a blade and something to throw. */
 export function forNight(soldier: Soldier, weapons: Omit<Carried, "first">, thrown: ThrownWeapon): Soldier {
-  const { rations } = soldier;
-  return { ...soldier, arms: fullArms({ weapons: { first: null, ...weapons }, isRationed: true, thrown, rations }) };
+  const { drinks } = soldier;
+  return { ...soldier, arms: fullArms({ weapons: { first: null, ...weapons }, isRationed: true, thrown, drinks }) };
 }
 
 /** Replaces what a soldier has used up. What they are doing with their weapons goes on. */
@@ -187,7 +187,7 @@ function lacksRefill(soldier: Soldier): boolean {
 
 /** Puts a weapon into a soldier's hands. It takes an empty place, or else that of the one in their hands. */
 export function takenUp(soldier: Soldier, weapon: HandWeapon): Soldier {
-  const { arms, rations } = soldier;
+  const { arms, drinks } = soldier;
   const slot = placeFor(arms, weapon);
   const name = NAMES[slot];
   return {
@@ -195,7 +195,7 @@ export function takenUp(soldier: Soldier, weapon: HandWeapon): Soldier {
     arms: {
       ...arms,
       weapons: { ...arms.weapons, [name]: weapon },
-      [name]: stocked(weapon, arms.isRationed, rations),
+      [name]: stocked(weapon, arms.isRationed, drinks),
       slot,
       drawTicks: DRAW_TICKS,
       throwTicks: 0,
@@ -256,8 +256,8 @@ function placeFor({ weapons, slot }: Arms, weapon: HandWeapon): HeldSlot {
   return weapons.first !== null && slot === Slot.second ? Slot.second : Slot.first;
 }
 
-function fullOf({ arms, rations }: Soldier): Arms {
-  return fullArms({ ...arms, rations });
+function fullOf({ arms, drinks }: Soldier): Arms {
+  return fullArms({ ...arms, drinks });
 }
 
 /** Lets a soldier throw something else from now on. */
@@ -265,22 +265,22 @@ export function throwing(soldier: Soldier, thrown: ThrownWeapon): Soldier {
   return withThrown({ ...soldier, arms: { ...soldier.arms, thrown, thrownLeft: 0 } });
 }
 
-type Kept = Pick<Arms, "weapons" | "isRationed" | "thrown"> & Pick<Soldier, "rations">;
+type Kept = Pick<Arms, "weapons" | "isRationed" | "thrown"> & Pick<Soldier, "drinks">;
 
 /** These weapons, with everything that belongs to them. */
-function fullArms({ weapons, isRationed, thrown, rations }: Kept): Arms {
+function fullArms({ weapons, isRationed, thrown, drinks }: Kept): Arms {
   const { first, second, blade } = weapons;
-  const pockets = hasRation(rations, Ration.pockets) ? 1 : 0;
+  const more = hasDrink(drinks, Drink.moscowMule) ? 1 : 0;
   return {
     weapons: { first, second, blade },
     isRationed,
     slot: first === null ? Slot.second : Slot.first,
     drawTicks: 0,
-    first: first === null ? NO_FIREARM : stocked(first, isRationed, rations),
-    second: stocked(second, isRationed, rations),
-    blade: stocked(blade, isRationed, rations),
+    first: first === null ? NO_FIREARM : stocked(first, isRationed, drinks),
+    second: stocked(second, isRationed, drinks),
+    blade: stocked(blade, isRationed, drinks),
     thrown,
-    thrownLeft: thrown === null ? 0 : UTILITIES[thrown].count + pockets,
+    thrownLeft: thrown === null ? 0 : UTILITIES[thrown].count + more,
     throwTicks: 0,
     blowTicks: 0,
     raiseTicks: 0,
@@ -290,9 +290,9 @@ function fullArms({ weapons, isRationed, thrown, rations }: Kept): Arms {
 }
 
 /** A loaded weapon and all the ammunition that belongs to it. */
-export function stocked(weapon: HandWeapon, isRationed: boolean, rations: Rations): FirearmState {
+export function stocked(weapon: HandWeapon, isRationed: boolean, drinks: Drinks): FirearmState {
   const firearm = ARSENAL[weapon];
-  return loaded(isRationed ? { ...firearm, spares: nightMagazines(firearm, rations) } : firearm);
+  return loaded(isRationed ? { ...firearm, spares: nightMagazines(firearm, drinks) } : firearm);
 }
 
 /** The weapon in a soldier's hands. */
@@ -319,7 +319,7 @@ export function stepSoldier(
   wish: PlayerInput,
   hulls: readonly Hull[],
 ): { soldier: Soldier; fired: Weapon | null } {
-  const { body, arms, isAlive, rations } = soldier;
+  const { body, arms, isAlive, drinks } = soldier;
   if (!isAlive) {
     // The dead lie still, whatever drives over them.
     return { soldier: { ...soldier, body: stepPlayer(world, body, idle(wish, body), hulls) }, fired: null };
@@ -334,7 +334,7 @@ export function stepSoldier(
   const { arms: next, fired } = stepArms(
     { ...(isAfloat ? unloading(arms) : arms), raiseTicks, isBraced, unrest: unrestAfter(arms.unrest, moved) },
     isAfloat ? { ...input, reload: false, utility: false } : input,
-    hastinessOf(rations),
+    hastinessOf(drinks),
   );
   const slowTicks = Math.max(0, soldier.slowTicks - 1);
   return { soldier: { ...soldier, body: moved, arms: next, slowTicks }, fired };
@@ -363,15 +363,15 @@ function crawling(input: PlayerInput, isAfloat: boolean): PlayerInput {
 }
 
 /** How fast someone moves, as a share of what is usual. */
-function paceOf({ isDown, slowTicks, rations }: Soldier, input: PlayerInput): number {
+function paceOf({ isDown, slowTicks, drinks }: Soldier, input: PlayerInput): number {
   if (isDown) {
     return PACE.down;
   }
-  const hasSocks = hasRation(rations, Ration.socks);
-  if (slowTicks > 0 && !hasSocks) {
+  const isMule = hasDrink(drinks, Drink.moscowMule);
+  if (slowTicks > 0 && !isMule) {
     return PACE.slowed;
   }
-  return hasSocks && input.sprint ? PACE.socks : 1;
+  return isMule && input.sprint ? PACE.mule : 1;
 }
 
 type ArmsStep = { arms: Arms; fired: Weapon | null };
@@ -429,13 +429,13 @@ function unloading(arms: Arms): Arms {
 }
 
 /** How long it takes a soldier to load what they hold. */
-export function loadingTicks({ arms, rations }: Pick<Soldier, "arms" | "rations">): number {
-  return quickened(ARSENAL[heldWeapon(arms)], hastinessOf(rations)).reloadTicks;
+export function loadingTicks({ arms, drinks }: Pick<Soldier, "arms" | "drinks">): number {
+  return quickened(ARSENAL[heldWeapon(arms)], hastinessOf(drinks)).reloadTicks;
 }
 
 /** How much of the usual time it takes someone to load and to draw. */
-function hastinessOf(rations: Rations): number {
-  return hasRation(rations, Ration.coffee) ? AWAKE_SHARE : 1;
+function hastinessOf(drinks: Drinks): number {
+  return hasDrink(drinks, Drink.irishCoffee) ? AWAKE_SHARE : 1;
 }
 
 function quickened(firearm: Firearm, share: number): Firearm {

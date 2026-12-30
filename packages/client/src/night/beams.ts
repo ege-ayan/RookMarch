@@ -39,7 +39,7 @@ type HeldTorch = { lamp: Position; eyes: Position; yaw: number; pitch: number };
 const SPILL = { metres: 2.2, color: new Color("#ffe6b4").multiplyScalar(0.55) } as const;
 
 /** Whose lamps are lit, and what the player at this computer does with theirs. */
-type Bearers = Pick<Scenery, "poses" | "tanks" | "planes"> & {
+export type Bearers = Pick<Scenery, "poses" | "tanks" | "planes"> & {
   /** Without a `torch` for whoever has none in their hands that burns. */
   self: { id: number; isLit: boolean; torch: HeldTorch | null };
   springs: TankSprings;

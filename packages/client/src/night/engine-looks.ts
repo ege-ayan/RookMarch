@@ -11,11 +11,6 @@ export function wireSparks([x, y, z]: Position): Burst {
   return { place, towards: UP, color: "#9fdcff", shines: true, count: 3, size: 0.07, speed: 4, seconds: 0.22 };
 }
 
-export function bladeSparks([x, y, z]: Position): Burst {
-  const place: Position = [x, y + 0.1, z];
-  return { place, towards: UP, color: "#ffcf7a", shines: true, count: 2, size: 0.06, speed: 5.5, seconds: 0.35 };
-}
-
 /** Fire shoots up out of a pipe. */
 export function jetBursts([x, y, z]: Position): Burst[] {
   const place: Position = [x, y + 0.3, z];
@@ -53,6 +48,15 @@ export function giftSpark([x, y, z]: Position): Burst {
     seconds: 0.9,
     gravity: -0.4,
   };
+}
+
+/** Snow that turns around a globe, and draws in more of itself. */
+export function blizzardBurst([x, y, z]: Position): Burst {
+  const [turn, away] = [Math.random() * Math.PI * 2, 1.5 + Math.random() * 6];
+  const place: Position = [x + Math.cos(turn) * away, y + Math.random() * 2.2, z + Math.sin(turn) * away];
+  // Around it, and a little towards it.
+  const towards: Position = [-Math.sin(turn) - Math.cos(turn) * 0.6, 0.05, Math.cos(turn) - Math.sin(turn) * 0.6];
+  return { place, towards, color: "#e4f2f8", shines: true, count: 2, size: 0.1, speed: 9, seconds: 0.6, gravity: 0 };
 }
 
 /** What burns or freezes on the ground. */

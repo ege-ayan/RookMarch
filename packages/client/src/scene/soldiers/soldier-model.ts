@@ -26,8 +26,18 @@ const SOLE = "#14110f";
 
 export function soldierModel(team: Team): Readonly<Record<SoldierPart, readonly Solid[]>> {
   const uniform = UNIFORMS[team];
+  const { head, torso, ...others } = unladen(team, uniform);
   return {
-    head: [...face(uniform), ...headgearOf(team, uniform)],
+    ...others,
+    head: [...head, ...headgearOf(team, uniform)],
+    torso: [...torso, ...kitOf(team, uniform)],
+  };
+}
+
+/** Somebody in a uniform of a team, or one cut like it, with nothing on their head and nothing to carry. */
+export function unladen(team: Team, uniform: Uniform): Readonly<Record<SoldierPart, readonly Solid[]>> {
+  return {
+    head: face(uniform),
     torso: torsoOf(team, uniform),
     hips: hipsOf(uniform),
     upperArm: [
@@ -107,7 +117,6 @@ function torsoOf(team: Team, uniform: Uniform): Solid[] {
     // The row of buttons.
     { from: [-0.12, 2, -2.2], to: [0.12, 8.6, -1.8], color: "#3a3226" },
     ...(team === Team.axis ? [] : [collar(jacket)]),
-    ...kitOf(team, uniform),
   ];
 }
 

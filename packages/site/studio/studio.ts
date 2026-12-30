@@ -1,16 +1,15 @@
 import { CATALOGUE, SECTION_IDS } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
 import { Showcase } from "@rookmarch/client/armoury/showcase";
-import { Heights, reliefAt } from "@rookmarch/client/map/relief";
+import { Heights, lidOver, reliefAt } from "@rookmarch/client/map/relief";
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { STORES } from "@rookmarch/shared/combat/loadouts";
-import { type Area, MapId } from "@rookmarch/shared/maps/game-map";
+import { MapId } from "@rookmarch/shared/maps/game-map";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
-import { buildStage } from "@rookmarch/shared/maps/stage";
+import { buildStage, type Stage } from "@rookmarch/shared/maps/stage";
 import { Mode } from "@rookmarch/shared/rules";
 import { TEAMS } from "@rookmarch/shared/team";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
-import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { mapSlug, pictureOf, planOf, scene } from "../src/addresses.ts";
 import { plannedArea } from "../src/plan-area.ts";
@@ -47,12 +46,10 @@ const SCENES: readonly (readonly [card: string, scene: string])[] = [
   [mapCard(MapId.mortain), "mortain"],
   [mapCard(MapId.prokhorovka), "prokhorovka"],
   [mapCard(MapId.trieste), "trieste"],
-  [mapCard(MapId.vauclairMill), "mill-yard"],
-  [mapCard(MapId.hollenfels), "hollenfels"],
-  [mapCard(MapId.saltgrave), "saltgrave"],
+  [mapCard(MapId.hotelMorgenruh), "hotel"],
   [`games/${Mode.battle}`, "mortain-square"],
   [`games/${Mode.zones}`, "flag"],
-  [`games/${Mode.night}`, "horde"],
+  [`games/${Mode.night}`, "hotel-lobby"],
 ];
 
 /** Whatever somebody can put into their loadout. */
@@ -82,7 +79,7 @@ for (const [card, name] of SCENES) {
   cards.set(card, () => shrunken(scene(name), CARD_WIDTHS.scene));
 }
 for (const id of MAP_IDS) {
-  shots.set(nameOf(planOf(id)), () => Promise.resolve(plan(buildStage(mapOf(id)).world, plannedArea(mapOf(id)))));
+  shots.set(nameOf(planOf(id)), () => Promise.resolve(plan(buildStage(mapOf(id)))));
 }
 
 const studio: Studio = {
@@ -158,12 +155,16 @@ function rangeOf(values: readonly number[]): [least: number, most: number] {
 }
 
 /** The world from straight above, a pixel for every block, lit from the north-west. */
-function plan(world: VoxelWorld, area: Area): string {
+function plan({ map, world }: Stage): string {
+  const area = plannedArea(map);
   const [left, north] = [area.x / BLOCK_METRES, area.z / BLOCK_METRES];
   const [width, depth] = [area.width / BLOCK_METRES, area.depth / BLOCK_METRES];
   const context = sheet(width, depth);
   const image = context.createImageData(width, depth);
   const heights = new Heights(world);
+  if (map.night?.house !== undefined) {
+    heights.lift(lidOver(map.night.house, map.night.start.level ?? 0));
+  }
   for (let pixel = 0; pixel < width * depth; pixel += 1) {
     const [x, z] = [left + (pixel % width), north + Math.floor(pixel / width)];
     image.data.set([...reliefAt(world, heights, [x, z]), 255], pixel * 4);

@@ -1,75 +1,78 @@
 import { CATALOGUE, SectionId } from "@rookmarch/client/armoury/catalogue";
-import { hourName } from "@rookmarch/client/hud/hour-names";
-import { clockText } from "@rookmarch/client/hud/night-words";
-import { mapOf, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
-import { RATIONS } from "@rookmarch/shared/night/rations";
-import { MOST_TUNING, tunedForce } from "@rookmarch/shared/night/stores";
-import {
-  blowDamage,
-  commonHealth,
-  DAWN_WAVE,
-  FIRST_WAVES,
-  firstWaveOf,
-  heaviesOf,
-  hourOf,
-  NIGHT_HOURS,
-  NIGHT_PLAYERS,
-  paceShares,
-  WAVES_PER_HOUR,
-  waveSize,
-} from "@rookmarch/shared/night/waves";
+import { MapId } from "@rookmarch/shared/maps/game-map";
+import { mapOf } from "@rookmarch/shared/maps/maps";
+import { DRINKS, MOST_DRINKS } from "@rookmarch/shared/night/drinks";
+import { heatForce, MOST_HEAT } from "@rookmarch/shared/night/heat";
+import { MOST_POLISH, polishedForce } from "@rookmarch/shared/night/polish";
+import { NIGHT_PLAYERS } from "@rookmarch/shared/night/waves";
 import { BOSSES, COMMONS, MINIBOSSES, SPECIALS, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
-import { mapPath, pathOf, scene } from "../addresses.ts";
+import { GAME, mapPath, pathOf, scene } from "../addresses.ts";
 import { deadEntry } from "../dead-entries.ts";
 import { described, titled } from "../discovery/search-texts.ts";
 import { collectionOf } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import { MAP_STORIES } from "../map-stories.ts";
 import { isInvention, NIGHT_ARMS } from "../night-arms.ts";
-import { boonList, doorList, engineList, storeLists, twistList } from "../night-goods.ts";
+import { boonList, doorList, engineList, storeLists } from "../night-goods.ts";
 import type { Page } from "../page.ts";
-import { capitalized, card, counted, link, opening, photo, playLink, portrait, table } from "../pieces.ts";
-import { deadPages, FIRST_COMMONS } from "./the-dead.ts";
+import { capitalized, card, counted, opening, photo, playLink, portrait } from "../pieces.ts";
+import { deadPages } from "./the-dead.ts";
 
-/** What each hour of the night is like, from eight in the evening on. */
-const HOUR_STORIES = [
-  "Slow ones, and time to look around. Buy a gun, open a door, laugh a little. Then something in the shape of a tank walks up the road.",
-  "They fire back now, and some of them burn. On the hour somebody plays the organ, on himself.",
-  "The ground is not safe any more, and what you kill is sewn together again. Then the pond comes to visit.",
-  "Drums, and puddles in every good corner. No wall that you like will live to see eleven.",
-  "The first frost, from the wrong season. At midnight, look up.",
-  "Lightning in the lanes. Bosses stop coming alone, and fire stops being your friend.",
-  "Some of them you can only see by their eyes. The storm has a name and a hat.",
-  "Somebody weeps in the dark, and you had better let her. Then the houses begin to shake.",
-  "Nobody new comes, only all of them, two large ones at a time. The breath in front of your face is not yours.",
-  "Three large ones in one wave, and one more hour. It was his mill, all along.",
-] as const;
+const HOTEL = MapId.hotelMorgenruh;
 
-/** The sky over each hour, from dusk to dawn. */
-const HOUR_SKIES = [
-  ...["#43304f", "#33294f", "#262650", "#1c2149", "#141a3f"],
-  ...["#101738", "#102142", "#16304f", "#33405f", "#7a4a42"],
+/** How it came to all this, with the sky that each hour has. */
+const EVENING = [
+  {
+    clock: "22:00",
+    where: "Card room",
+    sky: "#43304f",
+    name: "Four men who should not know each other",
+    text: "An American general, a British brigadier, a Soviet marshal and a German field marshal meet once a year in a hotel that is closed, and play cards. For the war. Romania is on the table, and two goats.",
+  },
+  {
+    clock: "23:40",
+    where: "Card room",
+    sky: "#33294f",
+    name: "Four kings",
+    text: "The field marshal bets Berlin. He has an excellent hand. The marshal opposite him has a better one, and the brigadier is so kind as to explain what that means.",
+  },
+  {
+    clock: "23:50",
+    where: "Front desk",
+    sky: "#262650",
+    name: "A wake-up call, please",
+    text: "He has had enough of this year. Six o'clock, he tells the night porter. For whom, sir? For everybody. The night porter does what he is told. That is all that is wrong with him.",
+  },
+  {
+    clock: "00:00",
+    where: "Office of Night Work",
+    sky: "#141a3f",
+    name: "The telephones ring",
+    text: "When Germany ran out of soldiers, a clerk in the cellar of this hotel read the small print of their contracts: service does not end with death. The wake-up line has been connected to his drawers ever since. They open.",
+  },
+  {
+    clock: "00:04",
+    where: "Lobby",
+    sky: "#102142",
+    name: "Your generals have checked out",
+    text: "They took the window. Their four drivers had only come in to get warm, and nobody has told them anything. The other guests are on their way down. You are the drivers.",
+  },
 ] as const;
 
 const BOSS_SCENE =
-  "The bosses of the Night Shift in front of a castle in the snow: the Miller in the middle, General Winter, the Organist, the Boilerman and others beside him.";
+  "The Concierge, the Soprano, the Foreman and the Field Marshal side by side in the dark ballroom of a hotel.";
 
 const DEAD_GROUPS = [
-  ["crowd", "The crowd", "They come by the dozen. What changes is how fast they are, and what they wear.", COMMONS],
+  ["crowd", "The guests", "They come by the dozen, from every side at once, and they run.", COMMONS],
   [
     "special",
-    "The special ones",
-    "Each of them punishes a habit: staying together, walking alone, standing still, not looking up.",
+    "The special guests",
+    "Each of them punishes a habit: not looking up, looking away, running to help.",
     SPECIALS,
   ],
-  [
-    "minibosses",
-    "The minibosses",
-    "A new one in every seventh wave of an hour, and later old friends in every third.",
-    MINIBOSSES,
-  ],
-  ["bosses", "The bosses", "One on every hour. The night goes on when they do not.", BOSSES],
+  ["minibosses", "The staff", "A new face in the middle of a wave that was bad enough without it.", MINIBOSSES],
+  ["bosses", "The management", "A wave belongs to each of these. The night goes on when they do not.", BOSSES],
 ] as const satisfies readonly (readonly [string, string, string, readonly ZombieKind[]])[];
 
 export function nightPages(): Page[] {
@@ -83,29 +86,33 @@ function overview(): Page {
     parents: [],
     title: titled("Night Shift: co-op zombie survival in the browser"),
     description: described(
-      `Free co-op WW2 zombies in your browser: ${DAWN_WAVE} waves, ${BOSSES.length} bosses, ${CATALOGUE.dead.length} kinds of dead, ${NIGHT_ARMS.length} weapons of their own, traps, perks and doors.`,
+      `Free co-op WW2 zombies in your browser: a haunted hotel, ${CATALOGUE.dead.length} kinds of dead, bosses, ${NIGHT_ARMS.length} weapons of their own, traps, perks and doors.`,
       `For one to ${counted(NIGHT_PLAYERS)}.`,
     ),
-    share: { picture: scene("night-bosses"), alt: BOSS_SCENE, line: `Co-op zombies, ${DAWN_WAVE} waves until sunrise` },
+    share: {
+      picture: scene("night-bosses"),
+      alt: BOSS_SCENE,
+      line: "Co-op zombies in a hotel that is closed for the winter",
+    },
     isAtNight: true,
     subject: collectionOf(CATALOGUE.dead.map(({ id, name }) => ({ name, path: pathOf(SectionId.dead, id) }))),
     body: html`${opening(
       "Night Shift",
-      `One to ${counted(NIGHT_PLAYERS)} of you, ${counted(NIGHT_HOURS.length)} hours of darkness, and the dead in ${DAWN_WAVE} waves. Whoever still stands after the last one sees the sun rise.`,
+      `One to ${counted(NIGHT_PLAYERS)} of you, one snowed-in hotel, and the dead, who have been promised a wake-up call. Hold out until morning. Nobody can tell you how long that is.`,
       "night-bosses",
       BOSS_SCENE,
     )}
     <ul class="counts">${[
-      [DAWN_WAVE, "waves", "#hours"],
       [CATALOGUE.dead.length, "kinds of dead", "#dead"],
       [BOSSES.length, "bosses", "#bosses"],
       [NIGHT_ARMS.length, "weapons only at night", "#arms"],
-      [NIGHT_MAP_IDS.length, "places", "#places"],
+      [DRINKS.length, "cocktails", "#stores"],
+      [1, "way out", "#story"],
     ].map(
       ([count, what, to]) => html`<li><a href="${to ?? ""}"><strong>${count ?? 0}</strong> ${what ?? ""}</a></li>`,
     )}</ul>
+    ${story()}
     ${howItGoes()}
-    ${hours()}
     <div id="dead">${DEAD_GROUPS.map(
       ([id, name, text, kinds]) => html`<section class="shelf" id="${id}">
       <header><h2>${name}</h2><p>${text}</p></header>
@@ -114,14 +121,24 @@ function overview(): Page {
     )}</div>
     ${arms()}
     ${goods()}
-    ${places()}
-    <section class="ledger">
-      <h2>In numbers</h2>
-      <p>What the server counts with. Health is that of a Shambler, for any number of people. The armourer makes your weapons hit up to ${tunedForce(MOST_TUNING)} times as hard, which is about what you will need.</p>
-      ${table(["Wave", "Clock", "Dead, for one", `Dead, for ${counted(NIGHT_PLAYERS)}`, "Health", "That run", "A blow takes"], [1, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map(waveRow))}
-    </section>
+    ${place()}
     <section class="moment dawn"><p>Bring three friends, or go alone and see how far you get.</p>${playLink("Start the shift")}</section>`,
   };
+}
+
+function story(): Html {
+  return html`<section class="hours" id="story">
+      <header><h2>New Year's Eve 1944</h2><p>The evening so far. The game opens with a film of it, and you can watch that as often as you like from the <a href="${GAME}">main menu</a>.</p></header>
+      <ol>${EVENING.map(
+        ({ clock, where, sky, name, text }) => html`<li style="--sky-now: ${sky}">
+          <p class="clock">${clock}<small>${where}</small></p>
+          <div>
+            <h3>${name}</h3>
+            <p>${text}</p>
+          </div>
+        </li>`,
+      )}</ol>
+    </section>`;
 }
 
 function howItGoes(): Html {
@@ -129,47 +146,14 @@ function howItGoes(): Html {
       <h2>How a night goes</h2>
       <ol>
         <li><h3>You have next to nothing</h3><p>A pistol, a combat knife and two grenades. That is the same for everybody, and it will not do for long.</p></li>
-        <li><h3>They come</h3><p>From the dark, from the side that you are not watching. Every wave has something that the last one did not have.</p></li>
+        <li><h3>They come to you</h3><p>Through windows, vents, floors and lift doors, on all sides at once. You will not have to look for anybody.</p></li>
+        <li><h3>You get into it</h3><p>Every kill in quick succession makes you hit harder, up to ${counted(heatForce(MOST_HEAT))} times as hard. Stop for a few seconds, and it is gone.</p></li>
         <li><h3>You are paid</h3><p>Half of what each is worth goes to whoever hurt it, and half to everybody who is still alive. So nobody has to steal a kill. A shot in the head pays extra.</p></li>
-        <li><h3>You go shopping</h3><p>Between two waves there is time for the gun rack, the rations and the armourer, and more of it after a boss. The stores stay open during a wave, if you are brave.</p></li>
-        <li><h3>You switch things on</h3><p>Start the generator, and the wires, saws and organs of the place work for you. Lure them in, pay, pull the lever.</p></li>
+        <li><h3>You spend it</h3><p>On a gun, on a drink, on a door, or on the shoe polisher in the cellar, who makes one weapon up to ${counted(polishedForce(MOST_POLISH))} times as strong and gives it a silly name.</p></li>
         <li><h3>Somebody goes down</h3><p>Hold F beside them and they get up again. Nobody comes in time? Once the wave is over they can press Respawn, and start again without what they had bought.</p></li>
       </ol>
-      <p>A night has ${counted(NIGHT_HOURS.length)} hours of ${counted(WAVES_PER_HOUR)} waves. If all of you fall, the next one begins with the hour that you had reached, and whoever opens a room can begin with any of them: later hours come with points, tuning and a longer time to spend it all. If you would rather not learn everything the hard way, read <a href="/manual/survive-the-night-shift/">how to survive the Night Shift</a>.</p>
+      <p>Whoever plays alone does not need anybody: what takes two people never comes, and nothing holds you in one place. If all of you fall, the next night begins near where this one ended. If you would rather not learn everything the hard way, read <a href="/manual/survive-the-night-shift/">how to survive the Night Shift</a>.</p>
     </section>`;
-}
-
-function hours(): Html {
-  return html`<section class="hours" id="hours">
-      <header><h2>From dusk to dawn</h2><p>Every ${counted(WAVES_PER_HOUR)} waves the church clock strikes, and somebody comes who has been waiting for it.</p></header>
-      <ol>${NIGHT_HOURS.map(hourLine)}</ol>
-    </section>`;
-}
-
-function hourLine(hour: number): Html {
-  const [first, last] = [firstWaveOf(hour), hour * WAVES_PER_HOUR];
-  const isNew = (wave: number): boolean => hourOf(wave) === hour;
-  const fresh = [
-    ...COMMONS.filter((kind) => isNew(FIRST_COMMONS.get(kind) ?? 1)),
-    ...SPECIALS.filter((kind) => isNew(FIRST_WAVES[kind])),
-  ].map(deadEntry);
-  const [boss] = heaviesOf(last);
-  const minibosses = heaviesOf(last - 3);
-  return html`<li style="--sky-now: ${HOUR_SKIES[hour - 1] ?? ""}">
-          <p class="clock">${clockText(first)}<small>Waves ${first} to ${last}</small></p>
-          <div>
-            <h3>${hourName(hour)}</h3>
-            <p>${HOUR_STORIES[hour - 1] ?? ""}</p>
-            ${fresh.length === 0 ? null : html`<p class="fresh">New: ${fresh.map((entry, index) => html`${index === 0 ? null : ", "}${link(SectionId.dead, entry)}`)}</p>`}
-          </div>
-          <ul>${minibosses.map((kind) => visitor(kind, last - 3))}${boss === undefined ? null : visitor(boss, last)}</ul>
-        </li>`;
-}
-
-/** One of the large ones, with the wave in which it comes. */
-function visitor(kind: ZombieKind, wave: number): Html {
-  const entry = deadEntry(kind);
-  return html`<li><a href="${pathOf(SectionId.dead, entry.id)}">${portrait(SectionId.dead, entry)}${entry.name}<small>Wave ${wave}</small></a></li>`;
 }
 
 function arms(): Html {
@@ -179,7 +163,7 @@ function arms(): Html {
       <ul class="cards">${inventions.map((entry) => card(SectionId.weapons, entry, 2))}</ul>
     </section>
     <section class="shelf">
-      <header><h2>What else is only sold at night</h2><p>All <a href="/weapons/">weapons of the battle</a> are there as well.</p></header>
+      <header><h2>What else is only sold at night</h2><p>Many <a href="/weapons/">weapons of the battle</a> are there as well.</p></header>
       <ul class="people wide">${others.map(
         (entry) =>
           html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}${entry.name}<small>${entry.role}</small></a></li>`,
@@ -188,55 +172,34 @@ function arms(): Html {
 }
 
 function goods(): Html {
-  const doors = NIGHT_MAP_IDS.map(mapOf).flatMap(({ id, name, night }) =>
-    night === null || night.doors.length === 0
-      ? []
-      : [doorList(html`Doors of <a href="${mapPath(id)}">${name}</a>`, night.doors)],
-  );
+  const doors = mapOf(HOTEL).night?.doors ?? [];
   return html`<section class="stores" id="stores">
       <h2>What points can buy</h2>
-      <div>${[...storeLists()]}${doors}</div>
-      <p>A door costs so much for four people, and a quarter of it for one. Everybody can put something in, from either side. All ${counted(RATIONS.length)} rations work at the same time, if you can pay for them. Going down does not cost you any of it. Dying does.</p>
+      <div>${[...storeLists(), doorList("Doors", doors)]}</div>
+      <p>A door costs so much for four people, and a quarter of it for one. Everybody can put something in, from either side. Nobody can hold more than ${counted(MOST_DRINKS)} of the ${counted(DRINKS.length)} drinks, so choose. Going down does not cost you any of it. Dying does.</p>
     </section>
     <section class="stores machines" id="machines">
-      <h2>What the place does for you</h2>
+      <h2>What the house does for you</h2>
       <p>Traps, guns and stranger things stand about everywhere. Each is paid for once and works for everybody.</p>
       ${engineList()}
-      ${photo("night-trap", "The dead burn in the gateway of a castle, where flames come out of pipes in the ground.", "A burner in the main gate of Hollenfels. They walk in all by themselves.")}
+      ${photo("night-trap", "The dead twitch in blue lightning in a dark corridor of guest rooms.", "The wires in the corridor upstairs. They walk in all by themselves.")}
       <h3>What they let fall</h3>
       <p>Now and then one of them has something on it that glows. Whoever walks over it wins it for everybody.</p>
       ${boonList()}
-      <h3>Waves unlike all others</h3>
-      <p>From the ninth wave on, every fifth is a surprise.</p>
-      ${twistList()}
     </section>`;
 }
 
-function places(): Html {
-  return html`<div id="places">${NIGHT_MAP_IDS.map((id) => {
-    const { pictures, setting, text } = MAP_STORIES[id];
-    const [[picture, alt] = ["night-bosses", ""]] = pictures;
-    const { stores = [], engines = [], doors = [] } = mapOf(id).night ?? {};
-    return html`<section class="place">
-        <a href="${mapPath(id)}" tabindex="-1"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /></a>
+function place(): Html {
+  const { pictures, setting, text } = MAP_STORIES[HOTEL];
+  const [[picture, alt] = ["night-bosses", ""]] = pictures;
+  const { stores = [], engines = [], doors = [] } = mapOf(HOTEL).night ?? {};
+  return html`<div id="places"><section class="place">
+        <a href="${mapPath(HOTEL)}" tabindex="-1"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /></a>
         <div>
           <p class="role">${setting}</p>
-          <h2><a href="${mapPath(id)}">${mapOf(id).name}</a></h2>
+          <h2><a href="${mapPath(HOTEL)}">${mapOf(HOTEL).name}</a></h2>
           <p>${text}</p>
-          <p>${capitalized(counted(stores.length))} stores, ${counted(engines.length)} machines, ${doors.length === 0 ? "and not a single door" : `${counted(doors.length)} doors`}</p>
+          <p>${capitalized(counted(stores.length))} stores, ${counted(engines.length)} machines, ${counted(doors.length)} doors, three floors.</p>
         </div>
-      </section>`;
-  })}</div>`;
-}
-
-function waveRow(wave: number): (Html | string | number)[] {
-  return [
-    wave,
-    clockText(wave),
-    waveSize(wave, 1),
-    waveSize(wave, NIGHT_PLAYERS),
-    commonHealth(wave),
-    `${Math.round(paceShares(wave).sprinters * 100)}%`,
-    blowDamage(wave),
-  ];
+      </section></div>`;
 }

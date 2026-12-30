@@ -32,7 +32,7 @@ function seeded(seed: number): () => number {
 export type Scene = { battle: Battle; night: Night; people: Fighter[]; falls: FallNews[] };
 
 /** A night with so many people, who stand where they start. */
-export function nightWith(count: number, map: GameMap = VILLAGE, hour = 1): Scene {
+export function nightWith(count: number, map: GameMap = VILLAGE, act = 1): Scene {
   const stage = atNight(buildStage(map));
   const { night: plan } = map;
   if (plan === null) {
@@ -40,7 +40,7 @@ export function nightWith(count: number, map: GameMap = VILLAGE, hour = 1): Scen
   }
   const battle = new Battle(stage, DEAF);
   const falls: FallNews[] = [];
-  const night = new Night(battle, plan, seeded(7), { fell: (news) => falls.push(news) }, hour);
+  const night = new Night({ battle, plan, random: seeded(7), events: { fell: (news) => falls.push(news) } }, act);
   const people = Array.from({ length: count }, (_, id) => {
     return battle.enlist(id, { team: Team.allies, loadouts: PRESETS[Trade.rifleman] }).fighter;
   });

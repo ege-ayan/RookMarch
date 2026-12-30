@@ -2,7 +2,8 @@ import type { Position } from "../movement/collision.ts";
 import type { Afflictions } from "../night/afflictions.ts";
 import { BOONS } from "../night/boons.ts";
 import { ENGINE_STATUSES } from "../night/engines.ts";
-import { FATES, type Lying, NIGHT_PHASES, type NightState, type Survivor } from "../night/night-state.ts";
+import { FATES, type Lying, NIGHT_PHASES, type NightState, type Survivor, TOY_KINDS } from "../night/night-state.ts";
+import { OMENS } from "../night/omens.ts";
 import { PUDDLE_KINDS } from "../night/puddles.ts";
 import { ZOMBIE_ACTIONS, ZOMBIE_KINDS, type ZombieAction, type ZombieKind } from "../night/zombie-kinds.ts";
 import type { ByteReader } from "./byte-reader.ts";
@@ -31,13 +32,13 @@ export type FallNews = { tick: number; zombieId: number; means: FallMeans; yaw: 
 
 export const ZOMBIE_POSE_BYTES = 11;
 export const FALL_BYTES = 7;
-const SURVIVOR_BYTES = 13;
+const SURVIVOR_BYTES = 17;
 const HEAVY_BYTES = 2;
 const LYING_BYTES = 10;
 const TIMED_BYTES = 5;
 const DOOR_BYTES = 2;
 /** What is always told, with the length of each list. */
-const NIGHT_STATE_BYTES = 16;
+const NIGHT_STATE_BYTES = 21;
 
 /** What is wrong with it shares a byte with the flags. */
 const Flag = { helmet: 1, legs: 2 } as const;
@@ -47,7 +48,6 @@ const TURN = Math.PI * 2;
 /** A turn in 256 steps is enough for a crowd. */
 const YAW_STEPS = 0x1_00;
 const REVIVAL_STEPS = 0xff;
-const MOST_COUNTED = 0xff;
 const SHARE_STEPS = 0xff;
 
 export function writeZombiePose(writer: ByteWriter, pose: ZombiePose): void {
@@ -91,13 +91,12 @@ export function readFall(reader: ByteReader): FallNews {
 
 /** The bytes of a night with so many of everything. */
 export function nightStateBytes(state: NightState): number {
-  const { survivors, heavies, puddles, clocks, gifts, boons, doors, engines } = state;
+  const { survivors, heavies, puddles, toys, gifts, boons, doors, engines } = state;
   return [
     NIGHT_STATE_BYTES,
     survivors.length * SURVIVOR_BYTES,
     heavies.length * HEAVY_BYTES,
-    (puddles.length + gifts.length) * (LYING_BYTES + 1),
-    clocks.length * LYING_BYTES,
+    (puddles.length + gifts.length + toys.length) * (LYING_BYTES + 1),
     boons.length * TIMED_BYTES,
     doors.length * DOOR_BYTES,
     engines.length * TIMED_BYTES,
@@ -105,14 +104,16 @@ export function nightStateBytes(state: NightState): number {
 }
 
 export function writeNightState(writer: ByteWriter, state: NightState): void {
-  const { phase, wave, endsAt, left, survivors, heavies, puddles, clocks, gifts, boons, doors, engines } = state;
-  writer.uint8(phase).uint8(wave).uint32(endsAt).uint16(left);
+  const { phase, wave, endsAt, left, omen, survivors, heavies, puddles, toys, gifts, boons, doors, engines } = state;
+  writer.uint8(phase).uint8(wave).uint32(endsAt).uint16(left).uint8(omen.kind).uint32(omen.until);
   writeAll(writer, survivors, writeSurvivor);
   writeAll(writer, heavies, (_, { kind, share }) => writer.uint8(kind).uint8(Math.ceil(share * SHARE_STEPS)));
   writeAll(writer, puddles, (_, puddle) => {
     writeLying(writer.uint8(puddle.kind), puddle);
   });
-  writeAll(writer, clocks, writeLying);
+  writeAll(writer, toys, (_, toy) => {
+    writeLying(writer.uint8(toy.kind), toy);
+  });
   writeAll(writer, gifts, (_, gift) => {
     writeLying(writer.uint8(gift.kind), gift);
   });
@@ -127,10 +128,11 @@ export function readNightState(reader: ByteReader): NightState {
     wave: reader.uint8(),
     endsAt: reader.uint32(),
     left: reader.uint16(),
+    omen: { kind: readMember(reader, OMENS), until: reader.uint32() },
     survivors: readAll(reader, readSurvivor),
     heavies: readAll(reader, () => ({ kind: readMember(reader, ZOMBIE_KINDS), share: reader.uint8() / SHARE_STEPS })),
     puddles: readAll(reader, () => ({ kind: readMember(reader, PUDDLE_KINDS), ...readLying(reader) })),
-    clocks: readAll(reader, readLying),
+    toys: readAll(reader, () => ({ kind: readMember(reader, TOY_KINDS), ...readLying(reader) })),
     gifts: readAll(reader, () => ({ kind: readMember(reader, BOONS), ...readLying(reader) })),
     boons: readAll(reader, () => ({ kind: readMember(reader, BOONS), until: reader.uint32() })),
     doors: readAll(reader, () => reader.uint16()),
@@ -162,23 +164,36 @@ function readLying(reader: ByteReader): Lying {
   return { place: readPlace(reader), until: reader.uint32() };
 }
 
+/** Each step of polish has two bits. */
+const POLISH = { bits: 2, mask: 3 } as const;
+
 function writeSurvivor(writer: ByteWriter, survivor: Survivor): void {
-  const { playerId, points, fate, until, revival, hasHope, tuning, saltsBought } = survivor;
+  const { playerId, points, fate, until, revival, hasHope, polish, heat, coolsAt } = survivor;
+  const polished = polish.first | (polish.second << POLISH.bits) | (polish.blade << (POLISH.bits * 2));
   writer
     .uint8(playerId)
     .uint32(points)
     .uint8(fate)
     .uint32(until)
     .uint8(Math.round(revival * REVIVAL_STEPS))
-    .uint8(tuning * 2 + (hasHope ? 1 : 0))
-    .uint8(Math.min(MOST_COUNTED, saltsBought));
+    .uint8(heat * 2 + (hasHope ? 1 : 0))
+    .uint8(polished)
+    .uint32(coolsAt);
 }
 
 function readSurvivor(reader: ByteReader): Survivor {
   const [playerId, points, fate] = [reader.uint8(), reader.uint32(), readMember(reader, FATES)];
   const [until, revival] = [reader.uint32(), reader.uint8() / REVIVAL_STEPS];
-  const [bits, saltsBought] = [reader.uint8(), reader.uint8()];
-  return { playerId, points, fate, until, revival, hasHope: bits % 2 === 1, tuning: Math.floor(bits / 2), saltsBought };
+  const [bits, polished, coolsAt] = [reader.uint8(), reader.uint8(), reader.uint32()];
+  const polish = {
+    first: polished & POLISH.mask,
+    second: (polished >> POLISH.bits) & POLISH.mask,
+    blade: (polished >> (POLISH.bits * 2)) & POLISH.mask,
+  };
+  return {
+    ...{ playerId, points, fate, until, revival, polish, coolsAt },
+    ...{ hasHope: bits % 2 === 1, heat: Math.floor(bits / 2) },
+  };
 }
 
 function writeRoughYaw(writer: ByteWriter, yaw: number): void {

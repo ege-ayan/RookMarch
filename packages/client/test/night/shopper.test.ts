@@ -2,7 +2,8 @@ import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { NightPlan } from "@rookmarch/shared/maps/game-map";
 import { EngineKind, EngineStatus } from "@rookmarch/shared/night/engines";
-import { Fate, NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
+import { Fate, NightPhase, type NightState, UNPOLISHED } from "@rookmarch/shared/night/night-state";
+import { Omen } from "@rookmarch/shared/night/omens";
 import { StoreKind } from "@rookmarch/shared/night/stores";
 import { Team } from "@rookmarch/shared/team";
 import { describe, expect, it } from "vitest";
@@ -11,7 +12,7 @@ import { type Presses, Shopper } from "#/night/shopper.ts";
 
 const COUNTERS: Pick<NightPlan, "stores" | "doors" | "engines"> = {
   stores: [
-    { kind: StoreKind.rations, at: [50, 50], yaw: 0 },
+    { kind: StoreKind.bar, at: [50, 50], yaw: 0 },
     { kind: StoreKind.guns, at: [10, 10], yaw: 0 },
   ],
   doors: [
@@ -29,9 +30,9 @@ function soldierAt(x: number, z: number): Soldier {
 
 /** A night in which player 1 has so many points, and only the first door is still shut. */
 function nightWith(points: number, fate: Fate = Fate.up, status: EngineStatus = EngineStatus.ready): NightState {
-  const unhurt = { until: 0, revival: 0, hasHope: false, tuning: 0, saltsBought: 0 };
+  const unhurt = { until: 0, revival: 0, hasHope: false, polish: UNPOLISHED, heat: 0, coolsAt: 0 };
   const survivors = [{ playerId: 1, points, fate, ...unhurt }];
-  const lying = { heavies: [], puddles: [], clocks: [], gifts: [], boons: [] };
+  const lying = { heavies: [], puddles: [], toys: [], omen: { kind: Omen.none, until: 0 }, gifts: [], boons: [] };
   const engines = [{ status, until: 600 }];
   return { phase: NightPhase.rest, wave: 1, endsAt: 0, left: 0, survivors, ...lying, doors: [380, 0], engines };
 }
@@ -45,27 +46,27 @@ describe("a shopper", () => {
     const shopper = new Shopper(COUNTERS);
     expect(visit(shopper, soldierAt(20, 20), nightWith(700), NOTHING).hud).toBeNull();
     expect(visit(shopper, soldierAt(11, 10), nightWith(700), NOTHING).hud).toMatchObject({ offers: null });
-    const { hud } = visit(shopper, soldierAt(11, 10), nightWith(700), USE);
+    const { hud } = visit(shopper, soldierAt(11, 10), nightWith(950), USE);
     const named = (name: string): unknown => hud?.offers?.find((offer) => offer.name === name);
-    expect(named("MP 40")).toMatchObject({ price: 700, isAffordable: true, isUseful: true });
-    expect(named("PPSh-41")).toMatchObject({ price: 900, isAffordable: false });
+    expect(named("MP 40")).toMatchObject({ price: 900, isAffordable: true, isUseful: true });
+    expect(named("PPSh-41")).toMatchObject({ price: 1200, isAffordable: false });
   });
 
   it("buys by number, but not from a closed store", () => {
     const shopper = new Shopper(COUNTERS);
     const second = { use: false, number: 2 };
     expect(visit(shopper, soldierAt(11, 10), nightWith(700), second).purchase).toBeNull();
-    visit(shopper, soldierAt(11, 10), nightWith(700), USE);
+    visit(shopper, soldierAt(11, 10), nightWith(950), USE);
     expect(visit(shopper, soldierAt(11, 10), nightWith(700), second).purchase).toEqual({ store: 1, offer: 1 });
     expect(visit(shopper, soldierAt(11, 10), nightWith(700), { use: false, number: 0 }).purchase).toBeNull();
   });
 
   it("closes a store by walking away or going down", () => {
     const shopper = new Shopper(COUNTERS);
-    visit(shopper, soldierAt(11, 10), nightWith(700), USE);
+    visit(shopper, soldierAt(11, 10), nightWith(950), USE);
     visit(shopper, soldierAt(20, 20), nightWith(700), NOTHING);
     expect(visit(shopper, soldierAt(11, 10), nightWith(700), NOTHING).hud).toMatchObject({ offers: null });
-    visit(shopper, soldierAt(11, 10), nightWith(700), USE);
+    visit(shopper, soldierAt(11, 10), nightWith(950), USE);
     expect(visit(shopper, soldierAt(11, 10), nightWith(700, Fate.down), NOTHING).hud).toBeNull();
     expect(shopper.isOpen).toBe(false);
   });

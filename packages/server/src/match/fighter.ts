@@ -29,7 +29,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { leanToRight } from "@rookmarch/shared/movement/leaning";
 import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
 import { isDiving, isSwimming, sunkFeet } from "@rookmarch/shared/movement/swimming";
-import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
+import { type Drink, NO_DRINKS } from "@rookmarch/shared/night/drinks";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { BASE_POINT } from "@rookmarch/shared/spawn-points";
@@ -41,8 +41,8 @@ import type { Berth } from "@rookmarch/shared/vehicles/seats";
 import { CommandQueue } from "./command-queue.ts";
 import type { Spawn } from "./spawns.ts";
 
-/** Health comes back after this long without a hit, and sooner with a medic's flask. */
-const RECOVERY_DELAY_TICKS = { usual: TICKS_PER_SECOND * 5, short: TICKS_PER_SECOND * 3 } as const;
+/** Health comes back after this long without a hit. */
+const RECOVERY_DELAY_TICKS = TICKS_PER_SECOND * 5;
 const TICKS_PER_RECOVERED_HEALTH = 3;
 
 /** Whoever gets out of their tank and holds the key for so long sets a charge in it. */
@@ -273,30 +273,20 @@ export class Fighter {
     return left;
   }
 
-  eat(ration: Ration): void {
+  drink(drink: Drink): void {
     const before = this.#fullHealth;
-    this.#soldier = { ...this.#soldier, rations: this.#soldier.rations | ration };
+    this.#soldier = { ...this.#soldier, drinks: this.#soldier.drinks | drink };
     this.#health += this.#fullHealth - before;
   }
 
-  /** Takes the good of a ration away again. */
-  useUp(ration: Ration): void {
-    this.#soldier = { ...this.#soldier, rations: this.#soldier.rations & ~ration };
-  }
-
-  /** Something that would have killed them leaves them with hardly any health. */
-  cling(): void {
-    this.#health = 1;
-    this.#ticksSinceHit = 0;
+  /** Takes the good of a drink away again. */
+  useUp(drink: Drink): void {
+    this.#soldier = { ...this.#soldier, drinks: this.#soldier.drinks & ~drink };
   }
 
   get #fullHealth(): number {
     const bandaged = this.#allies.has(StrongholdKind.hospital) ? BANDAGED_HEALTH : 0;
     return fullHealth(this.#soldier) + bandaged;
-  }
-
-  get #recoveryDelay(): number {
-    return hasRation(this.#soldier.rations, Ration.flask) ? RECOVERY_DELAY_TICKS.short : RECOVERY_DELAY_TICKS.usual;
   }
 
   /** Lets a blow slow them down. */
@@ -329,7 +319,7 @@ export class Fighter {
         ...arms,
         weapons: { ...arms.weapons, first: null, second: pistol },
         first: NO_FIREARM,
-        second: { ...stocked(pistol, false, NO_RATIONS), reserve: null },
+        second: { ...stocked(pistol, false, NO_DRINKS), reserve: null },
         slot: Slot.second,
         throwTicks: 0,
         blowTicks: 0,
@@ -376,7 +366,7 @@ export class Fighter {
     }
     this.#ticksSinceHit += this.isDown ? 0 : 1;
     const isHealing =
-      this.#ticksSinceHit > this.#recoveryDelay && this.#ticksSinceHit % TICKS_PER_RECOVERED_HEALTH === 0;
+      this.#ticksSinceHit > RECOVERY_DELAY_TICKS && this.#ticksSinceHit % TICKS_PER_RECOVERED_HEALTH === 0;
     if (isHealing && this.#health < this.#fullHealth) {
       this.#health += 1;
     }

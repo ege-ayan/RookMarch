@@ -1,6 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Affliction, type Afflictions } from "@rookmarch/shared/night/afflictions";
-import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { Color, Group, InstancedMesh, Matrix4, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
@@ -9,11 +9,10 @@ import { type ModelBox, modelGeometry } from "../solid/box-model.ts";
 import { shining, solidMaterial } from "../solid/solid-material.ts";
 import { LOOKS } from "./zombie-looks.ts";
 import {
+  ARMS,
   DRESSES,
   type Dress,
-  HEADGEAR,
-  HELMETS,
-  type Headgear,
+  PlainPart,
   TORSOS,
   VariedPart,
   ZOMBIE_PARTS,
@@ -27,7 +26,7 @@ export type ShownZombie = { stance: Stance; body: Body; hasHelmet: boolean; affl
 
 /** Something that has come off and flies about. */
 export type ShownPiece = {
-  part: ZombiePart | "helmet" | Prop;
+  part: ZombiePart | Prop;
   place: Position;
   turn: Position;
   luck: number;
@@ -47,7 +46,7 @@ const BURNT = new Color("#ff9a4a").multiplyScalar(1.3);
 const CHARRED = new Color("#6a5144");
 const FIRE = shining(new Color("#ff8a2a").multiplyScalar(1.8));
 /** Of all kinds but the ordinary ones only a few are ever about. */
-const PROP_CAPACITY = 48;
+const PROP_CAPACITY = 72;
 /** How much one swells before it bursts, in a second. */
 const SWELLING = 0.42;
 /** The light goes out of them. */
@@ -65,7 +64,6 @@ export class ZombiesView {
   readonly #parts = new Map<string, InstancedMesh>();
   readonly #loose = new Object3D();
   readonly #swollen = new Matrix4();
-  readonly #turned = new Object3D();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
@@ -74,9 +72,7 @@ export class ZombiesView {
     }
     for (const dress of DRESSES) {
       this.#addMesh(torsoName(dress), TORSOS[dress]);
-    }
-    for (const headgear of HEADGEAR) {
-      this.#addMesh(helmetName(headgear), HELMETS[headgear]);
+      this.#addMesh(armName(dress), ARMS[dress]);
     }
     for (const [prop, model] of Object.entries(PROPS)) {
       this.#addMesh(prop, model, PROP_CAPACITY);
@@ -97,7 +93,7 @@ export class ZombiesView {
       this.#loose.position.set(...place);
       this.#loose.rotation.set(...turn);
       this.#loose.updateMatrix();
-      this.#add(part === VariedPart.helmet ? helmetName(headgearOf(luck)) : part, this.#loose.matrix, tintOf(luck));
+      this.#add(part, this.#loose.matrix, tintOf(luck));
     }
     for (const mesh of this.#parts.values()) {
       mesh.visible = mesh.count > 0;
@@ -119,7 +115,8 @@ export class ZombiesView {
   #showZombie(zombie: ShownZombie): void {
     const { stance, body, afflictions } = zombie;
     const tint = complexionOf(stance, afflictions);
-    const eyes = stance.fall === 0 ? LOOKS[stance.kind].eyes : DEAD_EYES;
+    // One that begs keeps them shut, or it would give itself away.
+    const eyes = stance.fall === 0 && stance.action !== ZombieAction.plead ? LOOKS[stance.kind].eyes : DEAD_EYES;
     this.#rig.pose(stance, body, (part, at) => {
       const model = modelOf(part, zombie);
       if (model !== null) {
@@ -133,9 +130,6 @@ export class ZombiesView {
   #dressUp(part: Parameters<Placing>[0], stance: Stance, at: Matrix4): void {
     const { action, age, kind } = stance;
     const props = propsOn(part, stance);
-    if (part === VariedPart.torso) {
-      this.#turn(stance, at);
-    }
     if (props.length === 0) {
       return;
     }
@@ -144,18 +138,6 @@ export class ZombiesView {
     const place = this.#swollen.copy(at).scale(this.#loose.scale.setScalar(swelling));
     for (const prop of props) {
       this.#add(prop, place, SHINING_PROPS.has(prop) ? glowOf(prop, stance) : (LOOKS[kind].skin ?? PLAIN));
-    }
-  }
-
-  /** Sails and propellers go on turning until their owner falls. */
-  #turn({ kind, fall }: Stance, at: Matrix4): void {
-    const { turning } = LOOKS[kind];
-    if (turning !== undefined) {
-      const { prop, at: place, radiansPerSecond } = turning;
-      this.#turned.position.set(...place);
-      this.#turned.rotation.z = fall === 0 ? (performance.now() / 1000) * radiansPerSecond : 0;
-      this.#turned.updateMatrix();
-      this.#add(prop, this.#swollen.multiplyMatrices(at, this.#turned.matrix), PLAIN);
     }
   }
 
@@ -179,47 +161,53 @@ export class ZombiesView {
 }
 
 function dressOf(kind: ZombieKind, luck: number): Dress {
-  return LOOKS[kind].dress ?? oneOf(DRESSES, luck * 7);
+  return oneOf(LOOKS[kind].dresses, luck * 7);
 }
 
 /** What to draw for a part of this one, null if it has none. */
 function modelOf(part: Parameters<Placing>[0], { stance, hasHelmet }: ShownZombie): string | null {
   const { kind, luck } = stance;
-  const { arms, onHead } = LOOKS[kind];
-  if (part === VariedPart.torso) {
-    return torsoName(dressOf(kind, luck));
+  const dress = dressOf(kind, luck);
+  switch (part) {
+    case VariedPart.torso:
+      return torsoName(dress);
+    case VariedPart.hips:
+      return null;
+    case VariedPart.helmet:
+      return hasHelmet && LOOKS[kind].shield === undefined ? part : null;
+    case VariedPart.arm:
+    case VariedPart.rightArm:
+      return LOOKS[kind].arms ?? armName(dress);
+    case PlainPart.head:
+    case PlainPart.jaw:
+    case VariedPart.eyes:
+    case PlainPart.thigh:
+    case PlainPart.shin:
+    case PlainPart.stump:
+      return part;
   }
-  if (part === VariedPart.hips) {
-    return null;
-  }
-  if (part === VariedPart.helmet) {
-    return hasHelmet && onHead === undefined ? helmetName(headgearOf(luck)) : null;
-  }
-  if (part === VariedPart.rightArm) {
-    return rightArmOf(stance);
-  }
-  return part === VariedPart.arm ? (arms?.left ?? part) : part;
-}
-
-/** Old Iron has its gun only as long as it has its plates. */
-function rightArmOf({ kind, isArmoured }: Stance): ZombiePart | Prop {
-  return kind === ZombieKind.oldIron && isArmoured ? Prop.gun : (LOOKS[kind].arms?.right ?? VariedPart.arm);
 }
 
 /** What else is on a part of this one. */
-function propsOn(part: Parameters<Placing>[0], { kind, isArmoured }: Stance): readonly Prop[] {
-  const { wears = [], onHead = [], onHips = [], holds, shield, isShieldLow = false } = LOOKS[kind];
+function propsOn(part: Parameters<Placing>[0], { kind, isArmoured, luck }: Stance): readonly Prop[] {
+  const { wears = [], onHead = [], mayWear = [], holds, shield, isShieldLow = false } = LOOKS[kind];
   const worn = (isLow: boolean): readonly Prop[] =>
     isArmoured && shield !== undefined && isShieldLow === isLow ? [shield] : [];
   const held = (thing: Prop | undefined): readonly Prop[] => (thing === undefined ? [] : [thing]);
   const props = new Map<Parameters<Placing>[0], readonly Prop[]>([
     [VariedPart.torso, [...wears, ...worn(false)]],
-    [VariedPart.hips, [...onHips, ...worn(true)]],
-    [HEAD, onHead],
+    [VariedPart.hips, worn(true)],
+    [HEAD, [...onHead, ...hatOf(mayWear, luck)]],
     [VariedPart.arm, held(holds?.left)],
     [VariedPart.rightArm, held(holds?.right)],
   ]);
   return props.get(part) ?? [];
+}
+
+/** About every other one has lost its hat on the way. */
+function hatOf(hats: readonly Prop[], luck: number): readonly Prop[] {
+  const hat = hats[Math.floor(((luck * 11) % 1) * hats.length * 2)];
+  return hat === undefined ? [] : [hat];
 }
 
 /** How somebody looks whom something has happened to: burning, frozen or struck by lightning. */
@@ -249,10 +237,6 @@ function glowOf(prop: Prop, { kind, action, age, fall }: Stance): Color {
   return LOOKS[kind].glow ?? FIRE;
 }
 
-function headgearOf(luck: number): Headgear {
-  return oneOf(HEADGEAR, luck * 13);
-}
-
 function tintOf(luck: number): Color {
   return oneOf(TINTS, luck * 29);
 }
@@ -270,6 +254,6 @@ function torsoName(dress: Dress): string {
   return `torso ${dress}`;
 }
 
-function helmetName(headgear: Headgear): string {
-  return `helmet ${headgear}`;
+function armName(dress: Dress): string {
+  return `arm ${dress}`;
 }

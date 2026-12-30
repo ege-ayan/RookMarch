@@ -5,8 +5,11 @@ import type { EngineSite, GameMap } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Affliction } from "@rookmarch/shared/night/afflictions";
 import { ENGINE_TRAITS, EngineKind, EngineStatus } from "@rookmarch/shared/night/engines";
+import { heatForce } from "@rookmarch/shared/night/heat";
 import { NightPhase } from "@rookmarch/shared/night/night-state";
+import { Omen } from "@rookmarch/shared/night/omens";
 import { PuddleKind } from "@rookmarch/shared/night/puddles";
+import { StoreKind } from "@rookmarch/shared/night/stores";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
@@ -64,14 +67,40 @@ function earn(scene: Scene, points: number): void {
   }
 }
 
-function hit(scene: Scene, weapon: Weapon, damage: number, part = BodyPart.chest): void {
-  const [target] = scene.night.targets;
+type Target = Scene["night"]["targets"][number];
+
+function hit(scene: Scene, weapon: Weapon, damage: number, target: Target | undefined = scene.night.targets[0]): void {
   if (target === undefined) {
     throw new Error("Nobody is up.");
   }
   const shooter = { id: 0, team: Team.allies, tankId: null };
   const from: Position = [target.feet[0] - 4, target.feet[1], target.feet[2]];
-  scene.battle.injure({ shooter, from, victimId: target.id, damage, means: KillMeans.shot, weapon, part });
+  scene.battle.injure({
+    shooter,
+    from,
+    victimId: target.id,
+    damage,
+    means: KillMeans.shot,
+    weapon,
+    part: BodyPart.chest,
+  });
+}
+
+/** Waits until two of the dead are so near to each other, in metres. */
+function crowd(scene: Scene, metres: number): Target | undefined {
+  for (let tenth = 0; tenth < 600; tenth += 1) {
+    const { targets } = scene.night;
+    const one = targets.find((each) =>
+      targets.some(
+        (other) => other !== each && Math.hypot(other.feet[0] - each.feet[0], other.feet[2] - each.feet[2]) < metres,
+      ),
+    );
+    if (one !== undefined) {
+      return one;
+    }
+    pass(scene.battle, 0.1);
+  }
+  return undefined;
 }
 
 function comeUp(scene: Scene): void {
@@ -112,7 +141,7 @@ describe("the machines of a night", () => {
 
   it("take somebody elsewhere", () => {
     const exit = [AT[0] + 30, 14, AT[1]] as const;
-    const map = mapWith({ kind: EngineKind.cart, exit });
+    const map = mapWith({ kind: EngineKind.lift, exit });
     const scene = nightWith(1, map);
     start(scene, map, 0);
     expect(scene.people[0]?.soldier.body.feet[0]).toBeCloseTo(exit[0], 0);
@@ -146,8 +175,7 @@ describe("what weapons do to the dead", () => {
 
   it("jumps from one to the next", () => {
     const scene = nightWith(1);
-    comeUp(scene);
-    hit(scene, Weapon.arcLamp, 1);
+    hit(scene, Weapon.arcLamp, 1, crowd(scene, 5));
     const shocked = scene.night.poses.filter(({ afflictions }) => afflictions === Affliction.shock);
     expect(shocked.length).toBeGreaterThan(1);
   });
@@ -168,18 +196,17 @@ describe("what people throw", () => {
   it("rings, and goes off at last", () => {
     const scene = nightWith(1);
     scene.night.landed(thrownBy(scene, Weapon.alarmClock, groundAt(scene, AT)));
-    expect(scene.night.state.clocks).toHaveLength(1);
+    expect(scene.night.state.toys).toHaveLength(1);
     pass(scene.battle, 7.1);
-    expect(scene.night.state.clocks).toHaveLength(0);
+    expect(scene.night.state.toys).toHaveLength(0);
   });
 });
 
-describe("the hours of a night", () => {
-  it("can be the first of a night, with points and arms to match", () => {
+describe("the acts of a night", () => {
+  it("can be the first of a night, with points to match", () => {
     const { battle, night } = nightWith(1, VILLAGE, 4);
-    expect(night.state.wave).toBe(31);
+    expect(night.state.wave).toBe(10);
     expect(night.state.survivors[0]?.points).toBeGreaterThan(5000);
-    expect(night.state.survivors[0]?.tuning).toBeGreaterThan(0);
     pass(battle, 40);
     expect(night.state.phase).toBe(NightPhase.rest);
     pass(battle, 6);
@@ -191,19 +218,19 @@ describe("the hours of a night", () => {
     const { battle, night } = scene;
     pass(battle, 46);
     mowDown(scene);
-    expect(night.state.wave).toBe(12);
+    expect(night.state.wave).toBe(5);
     strike(battle, 0, FULL_HEALTH);
     pass(battle, 16);
     expect(night.state.phase).toBe(NightPhase.lost);
     night.restart();
-    expect(night.state).toMatchObject({ phase: NightPhase.rest, wave: 11 });
+    expect(night.state).toMatchObject({ phase: NightPhase.rest, wave: 4 });
   });
 
   it("end with a great one, which leaves something for everybody", () => {
     const scene = nightWith(1, VILLAGE, 1);
     const { battle, night } = scene;
     pass(battle, 13);
-    while (night.state.wave < 10) {
+    while (night.state.wave < 3) {
       mowDown(scene);
       pass(battle, night.state.phase === NightPhase.rest ? 1 : 0);
     }
@@ -211,8 +238,8 @@ describe("the hours of a night", () => {
       shootAll(scene);
       battle.step();
     }
-    expect(night.state.heavies).toMatchObject([{ kind: ZombieKind.oldIron, share: 1 }]);
-    const boss = night.poses.find(({ kind }) => kind === ZombieKind.oldIron);
+    expect(night.state.heavies).toMatchObject([{ kind: ZombieKind.concierge, share: 1 }]);
+    const boss = night.poses.find(({ kind }) => kind === ZombieKind.concierge);
     const shooter = { id: 0, team: Team.allies, tankId: null };
     const injury = { shooter, from: [0, 0, 0], victimId: FIRST_FOE_ID + (boss?.id ?? 0), damage: 1_000_000 } as const;
     battle.injure({ ...injury, means: KillMeans.shot, weapon: null, part: BodyPart.sore });
@@ -238,5 +265,112 @@ describe("a gift", () => {
     person?.place({ ...person.soldier.body, feet: gift?.place ?? [0, 0, 0] });
     pass(battle, 0.1);
     expect(night.state.gifts).not.toContain(gift);
+  });
+});
+
+describe("how hard people hit", () => {
+  const hitting = (scene: Scene, weapon: Weapon, damage: number): number => {
+    const [target] = scene.night.targets;
+    const shooter = { id: 0, team: Team.allies, tankId: null };
+    const from: Position = [0, 0, 0];
+    const victimId = target?.id ?? 0;
+    const news = scene.night.injured({
+      shooter,
+      from,
+      victimId,
+      damage,
+      means: KillMeans.shot,
+      weapon,
+      part: BodyPart.chest,
+    });
+    return news?.damage ?? 0;
+  };
+
+  it("grows with a streak of kills, and wears off", () => {
+    const scene = nightWith(1);
+    comeUp(scene);
+    expect(hitting(scene, Weapon.colt, 10)).toBe(10);
+    for (let kills = 0; kills < 4; kills += 1) {
+      hitting(scene, Weapon.colt, 9999);
+      comeUp(scene);
+    }
+    expect(scene.night.state.survivors[0]?.heat).toBe(1);
+    expect(hitting(scene, Weapon.colt, 10)).toBeCloseTo(10 * heatForce(1));
+    pass(scene.battle, 5.1);
+    expect(scene.night.state.survivors[0]?.heat).toBe(0);
+  });
+
+  it("doubles and more with each visit to the polisher", () => {
+    const scene = nightWith(1);
+    const [person] = scene.people;
+    earn(scene, 2500);
+    const store = VILLAGE.night?.stores.findIndex(({ kind }) => kind === StoreKind.polisher) ?? 0;
+    const at = VILLAGE.night?.stores[store]?.at ?? [0, 0];
+    person?.place({ ...person.soldier.body, feet: groundAt(scene, at) });
+    if (person !== undefined) {
+      scene.night.sell(person, { store, offer: 0 });
+    }
+    expect(scene.night.state.survivors[0]?.polish).toMatchObject({ second: 1, blade: 0 });
+    comeUp(scene);
+    pass(scene.battle, 6);
+    person?.getUp(FULL_HEALTH);
+    expect(hitting(scene, Weapon.colt, 10)).toBeGreaterThanOrEqual(20);
+  });
+});
+
+describe("the twists of a night", () => {
+  it("blow the fuse in the second wave, until somebody starts the generator", () => {
+    const map = mapWith({ kind: EngineKind.generator });
+    const scene = nightWith(1, map);
+    pass(scene.battle, 13);
+    mowDown(scene);
+    pass(scene.battle, 25);
+    expect(scene.night.state).toMatchObject({ wave: 2, omen: { kind: Omen.darkness } });
+    scene.people[0]?.getUp(FULL_HEALTH);
+    start(scene, map, 0);
+    expect(scene.night.state.omen.kind).toBe(Omen.none);
+  });
+
+  it("let people believe that they have won", () => {
+    const scene = nightWith(1, VILLAGE, 3);
+    const { battle, night } = scene;
+    const omens = new Set<Omen>();
+    for (let tenth = 0; tenth < 3000 && night.state.wave < 9; tenth += 1) {
+      shootAll(scene);
+      scene.people[0]?.getUp(FULL_HEALTH);
+      pass(battle, 0.1);
+      if (night.state.omen.kind === Omen.falseDawn && !omens.has(Omen.falseDawn)) {
+        expect(night.state).toMatchObject({ phase: NightPhase.wave, wave: 8, left: 0 });
+      }
+      omens.add(night.state.omen.kind);
+    }
+    expect(omens).toContain(Omen.falseDawn);
+    expect(night.state.wave).toBe(9);
+  });
+
+  it("give whoever falls beside the foreman only a break", () => {
+    const scene = nightWith(1, VILLAGE, 3);
+    const { battle, night } = scene;
+    for (let tenth = 0; tenth < 4000 && night.state.heavies.length === 0; tenth += 1) {
+      if (night.state.wave < 9) {
+        shootAll(scene);
+      }
+      scene.people[0]?.getUp(FULL_HEALTH);
+      pass(battle, 0.1);
+    }
+    const foreman = night.poses.find(({ kind }) => kind === ZombieKind.foreman);
+    const isNear = ({ feet, kind }: { feet: Position; kind: ZombieKind }): boolean =>
+      kind !== ZombieKind.foreman &&
+      Math.hypot(feet[0] - (foreman?.feet[0] ?? 0), feet[2] - (foreman?.feet[2] ?? 0)) < 9;
+    let victim = night.poses.find(isNear);
+    for (let tenth = 0; tenth < 100 && victim === undefined; tenth += 1) {
+      pass(battle, 0.1);
+      victim = night.poses.find(isNear);
+    }
+    const { left } = night.state;
+    const shooter = { id: 0, team: Team.allies, tankId: null };
+    const injury = { shooter, from: [0, 0, 0], victimId: FIRST_FOE_ID + (victim?.id ?? 0), damage: 99_999 } as const;
+    battle.injure({ ...injury, means: KillMeans.shot, weapon: null, part: BodyPart.chest });
+    expect(night.state.left).toBe(left);
   });
 });

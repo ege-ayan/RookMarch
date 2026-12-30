@@ -18,15 +18,15 @@ describe("the maps of a room", () => {
   });
 
   it("are never one without places for two teams", () => {
-    expect(mapsFor({ mode: Mode.battle, map: MapId.vauclairMill }, () => 0)).toHaveLength(6);
+    expect(mapsFor({ mode: Mode.battle, map: MapId.hotelMorgenruh }, () => 0)).toHaveLength(6);
   });
 
   it("are those with walls at night, or another one that has a night", () => {
     const atNight = (map: MapId | null): readonly MapId[] => mapsFor({ mode: Mode.night, map }, () => 0);
-    const { vauclairMill, hollenfels, saltgrave } = MapId;
-    expect(atNight(null)).toEqual([vauclairMill, hollenfels, saltgrave]);
-    expect(atNight(MapId.berlin)).toEqual([vauclairMill, hollenfels, saltgrave]);
-    expect(atNight(saltgrave)).toEqual([saltgrave]);
+    const { hotelMorgenruh } = MapId;
+    expect(atNight(null)).toEqual([hotelMorgenruh]);
+    expect(atNight(MapId.berlin)).toEqual([hotelMorgenruh]);
+    expect(atNight(hotelMorgenruh)).toEqual([hotelMorgenruh]);
   });
 });
 

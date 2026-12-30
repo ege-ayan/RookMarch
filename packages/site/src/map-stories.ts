@@ -207,92 +207,46 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       text: "Partisans of Yugoslavia reached Trieste on 1 May 1945, and soldiers from New Zealand a day later. For weeks both held the town with the safety catches off. Churchill named it in 1946 as the southern end of the iron curtain, and until 1954 it belonged to no country at all. It never came to a battle. The square, the canal, the castle and the lighthouse are real.",
     },
   },
-  [MapId.vauclairMill]: {
-    setting: "In the north of France, at night",
-    text: "A walled village with a mill, a church and six closed doors. You start on the farm, and every door that you pay for makes it larger. It belongs to somebody, by the way.",
-    lanes: [
-      ["The street", "A bakery with rations and an inn with a view. The cheapest way out of the farm."],
-      [
-        "The mill and its workshops",
-        "The armourer has his forge here, the inventor his bench, and the generator its shed. The stream behind it slows you down, and the dead too.",
-      ],
-      [
-        "The churchyard",
-        "Rations, graves, a bell that calls them all, and a tower that you can climb. There is one ladder, and Leapers do not need it.",
-      ],
-      [
-        "The flak hill",
-        "An orchard with a gun on top that was made for aircraft. The dead do not mind what it was made for.",
-      ],
-    ],
-    moment: "Everybody has put in their last points, the gate falls, and somebody has been waiting behind it.",
-    pictures: [
-      ["mill-wheel", "The dead wade along the stream past a large wooden mill wheel at night."],
-      ["mill-street", "The dead between a bakery and an inn, in the light of a lamp."],
-      ["mill-church", "The dead come out of a graveyard beside a stone church."],
-      ["mill-farm", "Two soldiers hold the yard of the farm against a crowd at its wall."],
-      ["mill-yard", "The Miller stands in front of his mill, with sails on his back and a scythe in his hand."],
-      ["mill-guns", "The Stoker climbs over sandbags in the farmyard, in front of somebody with a Thunder Bell."],
-    ],
-  },
-  [MapId.hollenfels]: {
-    setting: "In the mountains, in the deepest winter",
-    text: "A castle on three terraces, with a frozen moat before it and a mountain behind. You begin at the bottom. The best things are at the top, and so are the best places to die.",
+  [MapId.hotelMorgenruh]: {
+    setting: "In the Alps, New Year's Eve 1944",
+    text: "A grand hotel, snowed in and closed for the winter. That is what the sign says. You are the drivers of four generals who have just left through a window. You start in the lobby, and every door that you pay for gives you more room, and them another way in.",
     lanes: [
       [
-        "The kitchen court",
-        "Rations, blades and a crate, behind the cheapest gate. Saws come out of the ramp if you ask them to.",
+        "The lobby",
+        "Reception, a telephone that works and a gallery all around. Windows on every side, so they do not have to queue.",
       ],
       [
-        "The great hall",
-        "Long tables under half a roof, the armourer by the fire, and the generator that wakes everything else up.",
-      ],
-      ["The armoury court", "The quartermaster, a cannon and two ways in. Hold the ramp, and it is yours."],
-      [
-        "The chapel garden",
-        "Snowed-in hedges, a bell that calls them, and an organ that makes them dance. The windows are large. That works both ways.",
+        "The bar and the card room",
+        "Nine cocktails, a fire that is still burning, and a table with a very good hand on it. The window is broken. That was the generals.",
       ],
       [
-        "The keep",
-        "The inventor lives here, next to a telephone. There is a gunner on the roof, and a chute down to the gate for whoever has to leave quickly.",
+        "The ballroom",
+        "A stage, an organ that makes anybody dance, and a chandelier that has been hanging there for far too long.",
+      ],
+      [
+        "The winter garden and the kitchen",
+        "Glass on three sides here, ovens and knives there. In both of them something is always moving.",
+      ],
+      [
+        "Upstairs",
+        "Two corridors of guest rooms. Some of the doors are locked from the inside, and some of the guests stand in front of them.",
+      ],
+      [
+        "The cellar",
+        "The generator, a shoe polisher who asks no questions, and the Office of Night Work. Somebody has to go down there when the lights fail. It is your turn.",
       ],
     ],
-    moment: "The generator starts, every lamp in the castle comes on, and now you see how many there are.",
+    moment: "The lights go out, the lift bell rings, and none of you has called the lift.",
     pictures: [
-      ["hollenfels", "General Winter and his followers on the road below a castle gate with two snowed-in towers."],
-      ["hollenfels-yard", "The Butcher crosses the snowy yard of the castle towards somebody with an Arc Lamp."],
-      ["hollenfels-hall", "The Colossus fills the great hall, between long tables and under a broken roof."],
-      ["hollenfels-garden", "The Undertaker, a Widow and a crowd of the dead beside the chapel."],
-      ["hollenfels-keep", "General Winter in front of the keep, whose roof is covered with snow."],
-      ["night-trap", "The dead burn in the main gate, where flames come out of pipes in the ground."],
-    ],
-  },
-  [MapId.saltgrave]: {
-    setting: "An island in the North Sea, at low tide",
-    text: "A fishing port that nobody has sailed to for a while. The sea has gone out, and what lay at its bottom comes up the slipway. Walls stand on both sides of you, so you know where they come from. At first.",
-    lanes: [
+      ["hotel", "A snowed-in grand hotel at night, with lit windows and the dead on their way to its door."],
       [
-        "The cannery",
-        "Brick, belts and the generator, with the armourer in the corner. From its gangway one can see the ship.",
+        "hotel-lobby",
+        "The dead come up the red carpet of a hotel lobby, in evening dress and in uniform, past a Christmas tree.",
       ],
-      ["The freighter", "It lies out in the mud with a crate in its hold. You can wade there. So can everybody else."],
-      ["The boatyard", "The quartermaster between two hulls, and room to run in circles."],
-      [
-        "The village",
-        "A tavern with rations, a green with small houses around it, and a street organ that still plays for whoever has power.",
-      ],
-      [
-        "The lighthouse",
-        "The inventor, the telephone, and a ladder to the top. The view is worth it. The dead can climb it, too.",
-      ],
-    ],
-    moment: "Something large walks out of the sea, and the water runs off it for a long time.",
-    pictures: [
-      ["saltgrave", "The Millpond and a few of the Drowned come over the sand towards the slipway of a small port."],
-      ["saltgrave-quay", "The dead climb onto the fish quay in front of somebody with a flamethrower."],
-      ["saltgrave-village", "The Bellringer in front of a white tavern, beside a colourful street organ."],
-      ["saltgrave-rock", "Saint Elmo and three Wiremen on the rock below a red and white lighthouse."],
-      ["saltgrave-ship", "The dead wade through shallow water in front of a stranded freighter and a brick cannery."],
+      ["hotel-bar", "Four generals play cards at a table that is covered with a map."],
+      ["hotel-ballroom", "The Soprano holds her high note on the dance floor of a dark ballroom."],
+      ["hotel-corridor", "Patient Guests stand in a long corridor of guest rooms, in the light of a torch."],
+      ["hotel-cellar", "The Foreman between the filing cabinets of the Office of Night Work."],
     ],
   },
 };

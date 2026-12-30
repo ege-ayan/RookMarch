@@ -9,7 +9,6 @@ const OLIVE = { light: "#5f6b3c", dark: "#464f2e" } as const;
 const CLOTH = "#b9ab86";
 const BRASS = "#c79a3e";
 const RED = "#9c3227";
-const GREEN = "#3d7a4b";
 const TIN = "#a9b0ae";
 
 /** The size of a voxel of these, in metres. They stand on the ground at 0 and their front looks to -z. */
@@ -56,49 +55,70 @@ const GUNS: readonly ModelBox[] = [
   box([-3, 15, 2.4], [3, 17.6, 3], CLOTH),
 ];
 
-/** A stall with a striped awning, tins, a loaf and a pot on a small stove. */
-const RATIONS: readonly ModelBox[] = [
-  box([-10, 0, -2], [10, 8, 3], WOOD.old),
-  box([-10.6, 8, -3], [10.6, 9, 3.6], WOOD.light),
-  box([-10, 2, -2.3], [10, 6, -2], CLOTH),
-  box([-1, 2.6, -2.5], [1, 5.4, -2.3], GREEN),
-  box([-2.2, 3.4, -2.5], [2.2, 4.6, -2.3], GREEN),
-  box([-10, 9, 2.6], [-9, 20, 3.4], WOOD.dark),
-  box([9, 9, 2.6], [10, 20, 3.4], WOOD.dark),
-  ...[-9, -5.4, -1.8, 1.8, 5.4].map((x, index) => box([x, 19, -4], [x + 3.6, 20, 4], index % 2 === 0 ? RED : CLOTH)),
-  ...[-8, -6, -4].map((x) => box([x - 0.7, 9, -1], [x + 0.7, 11, 0.4], TIN)),
-  ...[-7, -5].map((x) => box([x - 0.7, 11, -1], [x + 0.7, 13, 0.4], BRASS)),
-  box([-1.8, 9, -1.4], [2.2, 10.6, 0.8], "#a8743a"),
-  box([4.6, 9, -1.6], [8.6, 12, 1.6], STEEL.dark),
-  box([5, 12, -1.2], [8.2, 13.2, 1.2], TIN),
+const MARBLE = "#cfc6b4";
+const MAHOGANY = { light: "#7a3f28", dark: "#4d2619" } as const;
+const BOTTLES = ["#3f7a4a", "#b8862f", "#8c2f2a", "#d9d2b0", "#2f5a6b", "#6b3d7a"] as const;
+
+/** A bar with a mirror behind the bottles, and a shaker on the marble. */
+const DRINKS: readonly ModelBox[] = [
+  box([-11, 0, -3], [11, 8.6, 1], MAHOGANY.dark),
+  box([-11.8, 8.6, -4], [11.8, 9.6, 1.6], MARBLE),
+  ...[-7.4, 0, 7.4].map((x) => box([x - 2.6, 1.6, -3.4], [x + 2.6, 7.4, -3], MAHOGANY.light)),
+  // A rail for tired feet.
+  box([-11, 1.4, -5], [11, 2, -4.4], BRASS),
+  box([-11, 0, 3], [11, 22, 4.4], MAHOGANY.dark),
+  box([-9.6, 10.6, 2.7], [9.6, 20.6, 3], "#8fa3a6"),
+  box([-12, 22, 2], [12, 23.4, 5], MAHOGANY.light),
+  box([-3.4, 23.4, 2.6], [3.4, 25, 4], BRASS),
+  ...[10.4, 15.6].flatMap((y, shelf) => [
+    box([-10, y - 0.6, 1.4], [10, y, 3], MAHOGANY.light),
+    ...[-8.6, -6.4, -4, -1.6, 0.8, 3.2, 5.8, 8.2].flatMap((x, index) => {
+      const color = BOTTLES[(index * 5 + shelf * 2) % BOTTLES.length] ?? BRASS;
+      return [
+        box([x - 0.7, y, 1.6], [x + 0.7, y + 2.6 + (index % 3) * 0.4, 2.7], color),
+        box([x - 0.3, y + 2.6 + (index % 3) * 0.4, 1.9], [x + 0.3, y + 4, 2.4], color),
+      ];
+    }),
+  ]),
+  box([-6, 9.6, -2.4], [-4.4, 12.4, -0.8], TIN),
+  box([-5.8, 12.4, -2.2], [-4.6, 13.4, -1], STEEL.light),
+  ...[1, 3.4, 5.8].flatMap((x, index) => [
+    box([x - 0.2, 9.6, -2], [x + 0.2, 10.8, -1.6], TIN),
+    box([x - 0.7, 10.8, -2.5], [x + 0.7, 11.8, -1.1], [RED, "#e3a63c", "#dfe7d6"][index] ?? RED),
+  ]),
 ];
 
-/** A workbench with a vice, a grindstone and a board full of tools. */
-const ARMOURER: readonly ModelBox[] = [
-  box([-10, 0, -2], [-8.6, 8, 3], WOOD.dark),
-  box([8.6, 0, -2], [10, 8, 3], WOOD.dark),
-  box([-9, 2, -1.4], [9, 3, 2.6], WOOD.old),
-  box([-10.6, 8, -2.8], [10.6, 9.4, 3.6], WOOD.light),
-  box([-10, 9.4, 3], [10, 19, 3.6], WOOD.old),
-  box([-9, 9.4, -2.4], [-6, 11, 0], STEEL.dark),
-  box([-8.6, 11, -2.6], [-6.4, 12.2, -1.6], STEEL.light),
-  box([-8.6, 11, -0.8], [-6.4, 12.2, 0.2], STEEL.light),
-  box([5, 9.4, -1.6], [8, 10.4, 1.4], STEEL.dark),
-  box([5.4, 10.4, -1.4], [7.6, 14, 1.2], "#8d8a80"),
-  box([-3, 9.4, -1], [3.4, 10, 0.4], STEEL.dark),
-  box([3.4, 9.5, -0.6], [6, 9.9, 0], STEEL.light),
-  ...[-7, -4, -1, 2, 5].flatMap((x, index) => [
-    box([x, 12.4, 2.5], [x + 0.6, 15, 3], WOOD.dark),
-    box([x - 0.8, 15, 2.4], [x + 1.4, 16.2 + (index % 2), 3], index % 2 === 0 ? STEEL.light : RED),
+/** A shoeshine machine for guests of rank: two large brushes, a brass coin box, and a pair of boots that nobody fetched. */
+const POLISHER: readonly ModelBox[] = [
+  box([-9, 0, -4], [9, 2, 5], MAHOGANY.dark),
+  box([-8, 2, 0], [8, 19, 5], MAHOGANY.light),
+  box([-9, 19, -1], [9, 20.6, 5.6], BRASS),
+  box([-6.4, 14, -0.4], [6.4, 18, 0], "#26303a"),
+  // Its name is in small lamps.
+  ...[-5, -3, -1, 1, 3, 5].map((x) => box([x - 0.5, 15.5, -0.8], [x + 0.5, 16.5, -0.3], "#ffd98a")),
+  // The brushes, over the rest on which a foot goes, or a barrel.
+  ...[-4.4, 4.4].flatMap((x) => [
+    box([x - 3, 6, -4.4], [x + 3, 12, 0], "#3a2a22"),
+    box([x - 2.2, 5.2, -3.6], [x + 2.2, 12.8, -0.8], "#54392a"),
+    box([x - 3.6, 8.4, -2.8], [x + 3.6, 9.6, -1.6], STEEL.light),
   ]),
-  box([-8, 3, -1], [-3, 6, 2], OLIVE.dark),
+  box([-1, 2, -5.6], [1, 5.6, -1], STEEL.dark),
+  box([-1.8, 5.6, -6], [1.8, 6.4, 0], BRASS),
+  box([8, 8, -1], [10.4, 13, 3], BRASS),
+  box([8.8, 11.2, -1.3], [9.6, 11.8, -0.9], STEEL.dark),
+  box([10.4, 9.6, 0.4], [12, 10.4, 1.2], STEEL.light),
+  box([11.4, 9.6, -2], [12, 10.4, 1.2], RED),
+  ...[-8, -5.4].flatMap((x) => [
+    box([x, 2, -3.6], [x + 1.8, 3.2, -0.2], "#15130f"),
+    box([x, 3.2, -1.8], [x + 1.8, 7, -0.2], "#1d1a15"),
+  ]),
 ];
 
 export const STORE_MODELS: Readonly<Record<StoreKind, readonly ModelBox[]>> = {
   [StoreKind.ammunition]: AMMUNITION,
   [StoreKind.guns]: GUNS,
-  [StoreKind.rations]: RATIONS,
-  [StoreKind.armourer]: ARMOURER,
+  [StoreKind.bar]: DRINKS,
+  [StoreKind.polisher]: POLISHER,
   [StoreKind.quartermaster]: QUARTERMASTER,
   [StoreKind.blades]: BLADES,
   [StoreKind.inventor]: INVENTOR,

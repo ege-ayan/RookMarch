@@ -46,6 +46,13 @@ const RESISTANCE: Readonly<Record<Material, number>> = {
   [Material.copper]: 2.5,
   [Material.ash]: 2.5,
   [Material.canvas]: 0.5,
+  [Material.carpet]: 1.5,
+  [Material.wallpaper]: 2.5,
+  [Material.marble]: 4,
+  [Material.panelling]: 1.5,
+  [Material.parquet]: 1.5,
+  [Material.tile]: 2.5,
+  [Material.brass]: 4,
 };
 
 /** How much of a blast a material takes until it breaks. */

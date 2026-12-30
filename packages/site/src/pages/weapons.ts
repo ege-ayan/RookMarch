@@ -1,5 +1,6 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { ExhibitType } from "@rookmarch/client/armoury/exhibit";
+import { polishedName } from "@rookmarch/client/hud/polished-names";
 import { STORE_NAMES } from "@rookmarch/client/hud/store-names";
 import { TRADE_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
@@ -8,16 +9,9 @@ import { BodyPart, DAMAGE_SHARE } from "@rookmarch/shared/combat/hit-boxes";
 import { PRESETS, STORES, TRADES } from "@rookmarch/shared/combat/loadouts";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { effectOf } from "@rookmarch/shared/night/afflictions";
-import {
-  IN_CRATES,
-  MOST_TUNING,
-  OFFERS,
-  OfferKind,
-  priceOf,
-  STORE_KINDS,
-  tunedForce,
-} from "@rookmarch/shared/night/stores";
-import { commonHealth, hourOf } from "@rookmarch/shared/night/waves";
+import { MOST_POLISH, polishedForce, TEMPERED_FROM, Temper, temperOf } from "@rookmarch/shared/night/polish";
+import { IN_CRATES, OFFERS, OfferKind, priceOf, STORE_KINDS } from "@rookmarch/shared/night/stores";
+import { waveAt } from "@rookmarch/shared/night/waves";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS } from "@rookmarch/shared/team";
 
@@ -53,7 +47,18 @@ import { ARMOURED, hitsToStop } from "./vehicle-tables.ts";
 
 const DISTANCES = [10, 40, 80, 150] as const;
 /** In which waves the page of a weapon says how many hits it takes. */
-const WAVES = [1, 10, 25, 50, 75, 100] as const;
+const WAVES = [1, 4, 7, 10] as const;
+
+/** How often somebody can take a weapon to the polisher. */
+const VISITS = Array.from({ length: MOST_POLISH }, (_, index) => index + 1);
+const VISIT_WORDS = ["once", "twice", "three times"] as const;
+const ORDINALS = ["first", "second", "third"] as const;
+/** What the second visit puts into it. */
+const TEMPER_WORDS: Readonly<Record<Temper, string>> = {
+  [Temper.fire]: "sets fire to whatever it hits",
+  [Temper.frost]: "slows whatever it hits",
+  [Temper.lightning]: "leaps from one of them to the next",
+};
 
 /** What is found under each heading, by the roles of the armoury. */
 const GROUPS: readonly (readonly [name: string, text: string, roles: readonly string[]])[] = [
@@ -236,17 +241,17 @@ function wordsFor(entry: Entry, history: History | null): Pick<Page, "title" | "
   };
 }
 
-/** How long it takes to stop a Shambler, for whoever goes to the armourer once in an hour, and for whoever never does. */
+/** How long it takes to stop a Night Guest with it, before the polisher has seen it and after each visit. */
 function hitsOnTheDead(weapon: HandWeapon): Html {
   const damage = damageOf(ARSENAL[weapon]);
-  const hits = (wave: number, tuning: number): number =>
-    Math.ceil(commonHealth(wave) / (damage * tunedForce(tuning)) - 1e-6);
+  const hits = (wave: number, polish: number): number =>
+    Math.ceil(waveAt(wave).health / (damage * polishedForce(polish)) - 1e-6);
   return html`<section>
         <h2>What it takes to stop one</h2>
-        <p>Shots or blows at a Shambler's chest, if all of it hits. In the head it takes half as many.</p>
+        <p>Shots or blows at the chest of a Night Guest, if all of it hits. In the head it takes half as many, and a streak of kills makes each hit do up to three times as much.</p>
         ${table(
-          ["Wave", "As it was sold", "Tuned once an hour"],
-          WAVES.map((wave) => [wave, hits(wave, 0), hits(wave, Math.min(MOST_TUNING, hourOf(wave) - 1))]),
+          ["Wave", "As it was sold", ...VISITS.map((polish) => `Polished ${VISIT_WORDS[polish - 1] ?? ""}`)],
+          WAVES.map((wave) => [wave, hits(wave, 0), ...VISITS.map((polish) => hits(wave, polish))]),
         )}
       </section>`;
 }
@@ -340,7 +345,7 @@ function atNight(weapon: HandWeapon): Html | null {
   const sold = STORE_KINDS.flatMap((store) =>
     OFFERS[store].flatMap((offer) =>
       offer.kind === OfferKind.weapon && offer.weapon === weapon
-        ? [{ store: STORE_NAMES[store], price: priceOf(offer, { tuning: 0, saltsBought: 0 }) }]
+        ? [{ store: STORE_NAMES[store], price: priceOf(offer, { polish: 0 }) }]
         : [],
     ),
   )[0];
@@ -351,9 +356,9 @@ function atNight(weapon: HandWeapon): Html | null {
         <h2>On the Night Shift</h2>
         <p>${
           sold === undefined
-            ? "No store has it. All that you can do is open a lucky crate, and another one, and another one."
-            : `The ${sold.store.replace("The ", "").toLowerCase()} has one for ${sold.price} points, whoever you are.`
-        } The <a href="/night-shift/#stores">armourer</a> makes it hit up to ${tunedForce(MOST_TUNING)} times as hard.</p>
+            ? "No store has it. All that you can do is look through the lost property, again and again."
+            : `You find it for ${sold.price} points under "${sold.store}", whoever you are.`
+        } The <a href="/night-shift/#stores">shoe polisher</a> makes it hit up to ${polishedForce(MOST_POLISH)} times as hard. After the ${ORDINALS[TEMPERED_FROM - 1] ?? ""} visit it also ${TEMPER_WORDS[temperOf(weapon)]}, and after the last one it is called "${polishedName(weapon, MOST_POLISH)}".</p>
       </section>`;
 }
 

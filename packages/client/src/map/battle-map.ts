@@ -1,4 +1,4 @@
-import type { Area, FlatPlace, GameMap } from "@rookmarch/shared/maps/game-map";
+import type { FlatPlace, GameMap } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CrateKind } from "@rookmarch/shared/protocol/poses";
@@ -32,8 +32,6 @@ export type MapFrame = {
   /** Null while there is none. */
   mode: MapMode | null;
   map: GameMap;
-  /** Whether this is a night of the dead. */
-  isNight: boolean;
   hour: Hour;
   scenery: Scenery;
   /** What the match is about, if it is about zones. */
@@ -48,11 +46,9 @@ export type MapFrame = {
 };
 
 /** How many metres the small map shows to each side of the player. */
-const RANGE = { onFoot: 62, atNight: 40, driving: 105, flying: 210 } as const;
+const RANGE = { onFoot: 62, driving: 105, flying: 210 } as const;
 /** How quickly the small map gets to another range: this share is left after a second. */
 const RANGE_LEFT_PER_SECOND = 0.02;
-/** What is shown around the part of a map that a night takes place in, in metres. */
-const NIGHT_MARGIN = 6;
 /** Screens finer than this are not worth the work. */
 const FINEST = 2;
 const SIGNS = { gun: 20, crate: 14 } as const;
@@ -198,7 +194,7 @@ export class BattleMap {
     }
   }
 
-  #showPlaces(pen: MapPen, { map, isNight, scenery: { guns, crates }, self }: MapFrame): void {
+  #showPlaces(pen: MapPen, { map, scenery: { guns, crates }, self }: MapFrame): void {
     for (const { kind, place } of guns.filter(({ health }) => health > 0)) {
       pen.sign(weaponOutline(GUN_TRAITS[kind].weapon), place, SIGN_COLOR, SIGNS.gun);
     }
@@ -207,46 +203,35 @@ export class BattleMap {
         pen.sign(CRATE_SIGNS[kind], place, SIGN_COLOR, SIGNS.crate);
       }
     }
-    if (!isNight) {
-      for (const { team } of map.sides) {
-        const [x, z] = baseOf(map, team);
-        pen.base(team, [x, 0, z], team === self.team);
-      }
+    for (const { team } of map.sides) {
+      const [x, z] = baseOf(map, team);
+      pen.base(team, [x, 0, z], team === self.team);
     }
   }
 
   /** The small map turns with the player, and the large one has north at the top. */
-  #framingOf(mode: MapMode, { map, isNight, scenery, self, seconds }: MapFrame): Framing {
+  #framingOf(mode: MapMode, { scenery, self, seconds }: MapFrame): Framing {
     const { width, height } = this.#canvas;
     if (mode === MapMode.corner) {
-      const wanted = rangeFor(scenery, self.id, isNight);
+      const wanted = rangeFor(scenery, self.id);
       this.#range = wanted + (this.#range - wanted) * RANGE_LEFT_PER_SECOND ** seconds;
       const [x, , z] = selfOn(scenery, self)?.place ?? self.eyes;
       return { middle: [x, z], pixelsPerMetre: width / (this.#range * 2), turn: self.yaw };
     }
-    const area = isNight ? nightAreaOf(map) : EVERYTHING;
     return {
-      middle: [area.x + area.width / 2, area.z + area.depth / 2],
-      pixelsPerMetre: Math.min(width / area.width, height / area.depth),
+      middle: [WORLD_METRES.x / 2, WORLD_METRES.z / 2],
+      pixelsPerMetre: Math.min(width / WORLD_METRES.x, height / WORLD_METRES.z),
       turn: 0,
     };
   }
 }
 
-const EVERYTHING: Area = { x: 0, z: 0, width: WORLD_METRES.x, depth: WORLD_METRES.z };
-
-function nightAreaOf({ night }: GameMap): Area {
-  const { x, z, width, depth } = night?.area ?? EVERYTHING;
-  const both = NIGHT_MARGIN * 2;
-  return { x: x - NIGHT_MARGIN, z: z - NIGHT_MARGIN, width: width + both, depth: depth + both };
-}
-
-function rangeFor({ tanks, planes }: Scenery, id: number, isNight: boolean): number {
+function rangeFor({ tanks, planes }: Scenery, id: number): number {
   if (planeOf(id, planes) !== null) {
     return RANGE.flying;
   }
   if (tankOf(id, tanks) !== null) {
     return RANGE.driving;
   }
-  return isNight ? RANGE.atNight : RANGE.onFoot;
+  return RANGE.onFoot;
 }

@@ -81,6 +81,11 @@ const ADVICE: Readonly<Record<ThrownWeapon, readonly string[]>> = {
     "It is what gets you to somebody who lies on the ground.",
     "Bosses do not care what time it is.",
   ],
+  [Weapon.snowGlobe]: [
+    "Everybody within nine metres is drawn into it for four seconds, and then it closes.",
+    "Throw it where they come from, not where they are. It holds as many as you like.",
+    "The great ones are too large for it. What is around them is not.",
+  ],
 };
 
 export function equipmentPages(): Page[] {

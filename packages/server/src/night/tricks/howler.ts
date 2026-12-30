@@ -4,7 +4,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { begin, type Zombie } from "../zombie.ts";
 import { AS_USUAL, BUSY, DeedKind, type Surroundings, type Turn } from "./trick.ts";
 
-const CRANKING_TICKS = TICKS_PER_SECOND * 4;
+const CRANKING_TICKS = TICKS_PER_SECOND * 3;
 const REST_TICKS = TICKS_PER_SECOND * 11;
 /** Metres. Any nearer it would rather bite, and it stops at the second one. */
 const HOWLS = { from: 5, stop: 19, to: 28 } as const;

@@ -85,7 +85,9 @@ export function gunSites({ map, world }: Stage): VehicleSite<GunKind>[] {
 /** Where a team may start, area by area. */
 export function spawnSites({ map, world }: Stage, team: Team): SpawnSite[] {
   const areas = map.sides.find((side) => side.team === team)?.spawns ?? [];
-  return areas.flatMap(({ places, yaw }) => places.map((place) => ({ feet: groundedAt(world, place), yaw })));
+  return areas.flatMap(({ places, yaw, level }) => {
+    return places.map((at) => ({ feet: standingAt(world, { at, ...(level === undefined ? {} : { level }) }), yaw }));
+  });
 }
 
 /** Whether someone who stands there is where a team starts, and can have a vehicle. */
@@ -121,6 +123,11 @@ export function supplySites({ map, world }: Stage): Position[] {
 
 function siteOf<Kind>(world: VoxelWorld, { at, ...stand }: VehicleStand<Kind>): VehicleSite<Kind> {
   return { ...stand, place: groundedAt(world, at) };
+}
+
+/** Where something of a night stands: on its floor, or on the ground where it names none. */
+export function standingAt(world: VoxelWorld, { at, level }: { at: FlatPlace; level?: number }): Position {
+  return level === undefined ? groundedAt(world, at) : [at[0], level, at[1]];
 }
 
 /** The lowest place there with room to stand, looking up from the bottom of the deepest crater. */

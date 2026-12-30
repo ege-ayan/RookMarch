@@ -40,6 +40,11 @@ export class Music {
     );
   }
 
+  /** For music that is made after the click that asked for it. */
+  start(): void {
+    this.#wake();
+  }
+
   /** From 0 to 1. Without any volume nothing is even loaded. */
   setVolume(share: number): void {
     this.#volume = share;

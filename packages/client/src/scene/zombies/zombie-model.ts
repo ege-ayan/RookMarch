@@ -3,17 +3,29 @@ import type { ModelBox } from "../solid/box-model.ts";
 /** Voxels are as large as those of soldiers, and so are the lengths between joints. */
 
 /** What the dead were before they got up again. */
-export const Dress = { tunic: 0, shirt: 1, apron: 2, coat: 3 } as const;
+export const Dress = {
+  fieldGrey: 0,
+  shirt: 1,
+  apron: 2,
+  coat: 3,
+  /** For a ball at the turn of the year. */
+  tails: 4,
+  gown: 5,
+  livery: 6,
+  nightshirt: 7,
+  /** Of the sort that a driver of the players could have worn. */
+  olive: 8,
+} as const;
 export type Dress = (typeof Dress)[keyof typeof Dress];
 export const DRESSES: readonly Dress[] = Object.values(Dress);
 
-/** A helmet of any army that ever dug in here. */
-export const Headgear = { bowl: 0, brimmed: 1, crested: 2 } as const;
-export type Headgear = (typeof Headgear)[keyof typeof Headgear];
-export const HEADGEAR: readonly Headgear[] = Object.values(Headgear);
-
 /** The rigid parts that every one of them has, and that can come off. */
-/** The parts that do not look alike on all of them. */
+export type ZombiePart = "head" | "jaw" | "eyes" | "arm" | "thigh" | "shin" | "stump" | "helmet";
+
+/** The parts that look alike on all of them, but for their colour. */
+export const PlainPart = { head: "head", jaw: "jaw", thigh: "thigh", shin: "shin", stump: "stump" } as const;
+
+/** Those that do not. */
 export const VariedPart = {
   torso: "torso",
   helmet: "helmet",
@@ -23,12 +35,9 @@ export const VariedPart = {
   arm: "arm",
 } as const;
 
-export type ZombiePart = "head" | "jaw" | "eyes" | "arm" | "thigh" | "shin" | "stump";
-
 const SKIN = { light: "#8e9a72", dark: "#66734f", rot: "#4c5638" } as const;
 const FLESH = "#5c1f1c";
 const BONE = "#cfc6a4";
-const RAGS = "#5a5848";
 const MUD = "#40362a";
 
 export const ZOMBIE_PARTS: Readonly<Record<ZombiePart, readonly ModelBox[]>> = {
@@ -54,15 +63,7 @@ export const ZOMBIE_PARTS: Readonly<Record<ZombiePart, readonly ModelBox[]>> = {
     { from: [-1.35, 3.2, -2.2], to: [-0.7, 3.8, -2.05], color: "#ffffff" },
     { from: [0.7, 3.2, -2.2], to: [1.35, 3.8, -2.05], color: "#ffffff" },
   ],
-  arm: [
-    { from: [-1, -3, -1], to: [1, 1, 1], color: RAGS },
-    { from: [-1.1, -4, -0.4], to: [0.2, -2.6, 1.1], color: RAGS },
-    { from: [-0.75, -7.4, -0.75], to: [0.75, -3, 0.75], color: SKIN.light },
-    { from: [-0.8, -5.6, -0.82], to: [0.1, -4.4, 0], color: FLESH },
-    { from: [-0.9, -9.2, -0.5], to: [-0.4, -7.2, 0.4], color: SKIN.dark },
-    { from: [-0.2, -9.6, -0.5], to: [0.3, -7.2, 0.4], color: SKIN.dark },
-    { from: [0.5, -9.1, -0.5], to: [0.95, -7.2, 0.4], color: SKIN.dark },
-  ],
+  arm: armIn("#5a5848"),
   thigh: [
     { from: [-1.3, -7, -1.4], to: [1.3, 1, 1.4], color: MUD },
     { from: [-1.35, -5.5, -1.45], to: [0.2, -3.8, 0], color: SKIN.dark },
@@ -77,6 +78,38 @@ export const ZOMBIE_PARTS: Readonly<Record<ZombiePart, readonly ModelBox[]>> = {
     { from: [-1, -2.5, -1.1], to: [1, -1.8, 1.1], color: FLESH },
     { from: [-0.35, -3.4, -0.35], to: [0.35, -2.5, 0.35], color: BONE },
   ],
+  helmet: [
+    { from: [-2.3, 4.6, -2.3], to: [2.3, 6.9, 2.3], color: "#4f564e" },
+    { from: [-2.6, 4, -3], to: [2.6, 4.8, 2.6], color: "#454b44" },
+    { from: [-2.7, 3, -1], to: [-2.2, 4.6, 2.7], color: "#454b44" },
+    { from: [2.2, 3, -1], to: [2.7, 4.6, 2.7], color: "#454b44" },
+    { from: [-2.6, 2.8, 2.2], to: [2.6, 4.6, 2.8], color: "#454b44" },
+  ],
+};
+
+/** In a torn sleeve of this colour. */
+function armIn(sleeve: string): ModelBox[] {
+  return [
+    { from: [-1, -3, -1], to: [1, 1, 1], color: sleeve },
+    { from: [-1.1, -4, -0.4], to: [0.2, -2.6, 1.1], color: sleeve },
+    { from: [-0.75, -7.4, -0.75], to: [0.75, -3, 0.75], color: SKIN.light },
+    { from: [-0.8, -5.6, -0.82], to: [0.1, -4.4, 0], color: FLESH },
+    { from: [-0.9, -9.2, -0.5], to: [-0.4, -7.2, 0.4], color: SKIN.dark },
+    { from: [-0.2, -9.6, -0.5], to: [0.3, -7.2, 0.4], color: SKIN.dark },
+    { from: [0.5, -9.1, -0.5], to: [0.95, -7.2, 0.4], color: SKIN.dark },
+  ];
+}
+
+export const ARMS: Readonly<Record<Dress, readonly ModelBox[]>> = {
+  [Dress.fieldGrey]: armIn("#555c55"),
+  [Dress.shirt]: armIn("#a39b84"),
+  [Dress.apron]: armIn("#4e5a66"),
+  [Dress.coat]: armIn("#4b463a"),
+  [Dress.tails]: armIn("#1c1b22"),
+  [Dress.gown]: armIn(SKIN.light),
+  [Dress.livery]: armIn("#7a2230"),
+  [Dress.nightshirt]: armIn("#b9b7a6"),
+  [Dress.olive]: armIn("#626847"),
 };
 
 /** Bare ribs show through a hole in most of what they wear. */
@@ -86,10 +119,11 @@ const RIBS: readonly ModelBox[] = [
 ];
 
 export const TORSOS: Readonly<Record<Dress, readonly ModelBox[]>> = {
-  [Dress.tunic]: [
-    { from: [-3, 0, -2], to: [3, 10, 2], color: "#66664e" },
+  [Dress.fieldGrey]: [
+    { from: [-3, -2, -2], to: [3, 10, 2], color: "#59605a" },
     { from: [-3.2, 1, -2.2], to: [3.2, 2.2, 2.2], color: "#2e2820" },
-    { from: [-3.2, 8, -2.2], to: [-1, 10.2, 2.2], color: "#575742" },
+    { from: [-3.2, 8, -2.2], to: [-1, 10.2, 2.2], color: "#4b524c" },
+    { from: [-1.2, 9, -2.3], to: [1.2, 10.4, -1.8], color: "#3a4039" },
     { from: [-2.6, 2.4, -2.25], to: [-1.8, 9, -1.9], color: "#2e2820" },
     ...RIBS,
   ],
@@ -113,21 +147,50 @@ export const TORSOS: Readonly<Record<Dress, readonly ModelBox[]>> = {
     { from: [-3.3, 2, -2.3], to: [3.3, 3, 2.4], color: "#2a261f" },
     ...RIBS,
   ],
-};
-
-export const HELMETS: Readonly<Record<Headgear, readonly ModelBox[]>> = {
-  [Headgear.bowl]: [
-    { from: [-2.3, 4.6, -2.3], to: [2.3, 6.8, 2.3], color: "#5a5d48" },
-    { from: [-2.6, 4, -2.9], to: [2.6, 4.9, 2.6], color: "#6b4b30" },
+  [Dress.tails]: [
+    { from: [-3, 0, -2], to: [3, 10, 2], color: "#1c1b22" },
+    { from: [-1.3, 2.6, -2.25], to: [1.3, 10, -1.95], color: "#cfc8b4" },
+    { from: [-1.1, 3, -2.4], to: [0.8, 6.4, -2.2], color: "#6d2a22" },
+    { from: [-1, 9.1, -2.6], to: [1, 10, -2.2], color: "#e6e0cc" },
+    { from: [-2.2, 5, -2.35], to: [-1.2, 10, -2.1], color: "#2b2933" },
+    { from: [1.2, 5, -2.35], to: [2.2, 10, -2.1], color: "#2b2933" },
+    { from: [-2.9, -5.6, 1.1], to: [-0.3, 0.2, 2.2], color: "#1c1b22" },
+    { from: [0.3, -4.4, 1.1], to: [2.9, 0.2, 2.2], color: "#1c1b22" },
   ],
-  [Headgear.brimmed]: [
-    { from: [-2.2, 4.8, -2.2], to: [2.2, 6.6, 2.2], color: "#63604a" },
-    { from: [-3.6, 4.4, -3.6], to: [3.6, 5, 3.6], color: "#58563f" },
-    { from: [0.6, 5, -2.4], to: [2, 6.2, -2.1], color: "#6b4b30" },
+  [Dress.gown]: [
+    { from: [-2.8, 0, -1.9], to: [2.8, 8.8, 1.9], color: "#8a5a62" },
+    { from: [-2.6, 8.8, -1.7], to: [2.6, 10.2, 1.7], color: SKIN.light },
+    { from: [-1.7, 8.7, -2.2], to: [1.7, 9.3, -1.8], color: "#e6e0cc" },
+    { from: [-3.4, -4, -2.7], to: [3.4, 0.6, 2.7], color: "#7a4c55" },
+    { from: [-4, -8, -3.3], to: [2.4, -3.6, 3.3], color: "#8a5a62" },
+    { from: [2.4, -6.2, -3], to: [4, -3.6, 3.2], color: "#7a4c55" },
+    { from: [-2, 2, -2.15], to: [0.6, 5.4, -1.85], color: FLESH },
+    { from: [-2.9, 0, -2.1], to: [2.9, 1, 2.1], color: "#c9a24a" },
   ],
-  [Headgear.crested]: [
-    { from: [-2.3, 4.4, -2.4], to: [2.3, 6.7, 2.4], color: "#4c5862" },
-    { from: [-0.4, 6.7, -2.6], to: [0.4, 7.6, 2.6], color: "#3e4850" },
-    { from: [-2.7, 4, -3.2], to: [2.7, 4.6, 3], color: "#6b4b30" },
+  [Dress.livery]: [
+    { from: [-3, 0, -2], to: [3, 10, 2], color: "#7a2230" },
+    { from: [-3.1, 0, -2.1], to: [3.1, 1, 2.1], color: "#26190f" },
+    { from: [-1.6, 9, -2.2], to: [1.6, 10.6, 2.2], color: "#c9a24a" },
+    { from: [-3.4, 9.2, -1.6], to: [-2, 10.5, 1.6], color: "#c9a24a" },
+    { from: [2, 9.2, -1.6], to: [3.4, 10.5, 1.6], color: "#c9a24a" },
+    ...[2, 3.8, 5.6, 7.4].flatMap((y): ModelBox[] =>
+      [-1.7, 1.1].map((x) => ({ from: [x, y, -2.35], to: [x + 0.6, y + 0.6, -1.95], color: "#c9a24a" })),
+    ),
+    { from: [-0.9, 2.4, -2.2], to: [0.9, 6, -1.95], color: FLESH },
+  ],
+  [Dress.nightshirt]: [
+    { from: [-3, -5, -2.1], to: [3, 10, 2.1], color: "#b9b7a6" },
+    ...[-2.6, -1.4, -0.2, 1, 2.2].map(
+      (x): ModelBox => ({ from: [x, -5.1, -2.2], to: [x + 0.4, 10, 2.2], color: "#5a6a86" }),
+    ),
+    { from: [-3.3, -8.4, -2.3], to: [1, -4.8, 2.3], color: "#aeac9b" },
+    { from: [-1, 9, -2.4], to: [1, 10.3, -1.9], color: "#8d8b7c" },
+  ],
+  [Dress.olive]: [
+    { from: [-3, -1, -2], to: [3, 10, 2], color: "#6b7050" },
+    { from: [-3.2, 1, -2.2], to: [3.2, 2.2, 2.2], color: "#3a3324" },
+    { from: [-2.5, 6, -2.3], to: [-0.6, 8.4, -1.95], color: "#5c6144" },
+    { from: [0.6, 6, -2.3], to: [2.5, 8.4, -1.95], color: "#5c6144" },
+    { from: [-1.4, 9, -2.3], to: [1.4, 10.3, 2.2], color: "#5c6144" },
   ],
 };

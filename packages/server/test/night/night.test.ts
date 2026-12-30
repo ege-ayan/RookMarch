@@ -1,11 +1,13 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
-import { VAUCLAIR_MILL } from "@rookmarch/shared/maps/vauclair-mill/vauclair-mill";
+import { HOTEL_MORGENRUH } from "@rookmarch/shared/maps/hotel-morgenruh/hotel-morgenruh";
+import { doorOffers, doorPrice } from "@rookmarch/shared/night/doors";
+import { Drink, hasDrink } from "@rookmarch/shared/night/drinks";
 import { BLEEDING_SECONDS, Fate, NightPhase } from "@rookmarch/shared/night/night-state";
-import { hasRation, Ration } from "@rookmarch/shared/night/rations";
 import { OFFERS, OfferKind, StoreKind } from "@rookmarch/shared/night/stores";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { describe, expect, it } from "vitest";
@@ -111,8 +113,22 @@ describe("a night", () => {
   });
 });
 
+/** Lets the dead come until they have bitten the first one. Whether that has slowed them down. */
+function isSlowedByABite({ battle, people: [victim] }: Scene): boolean {
+  for (let second = 0; second < 60 && victim?.health === FULL_HEALTH; second += 1 / TICKS_PER_SECOND) {
+    pass(battle, 1 / TICKS_PER_SECOND);
+  }
+  expect(victim?.health).toBeLessThan(FULL_HEALTH);
+  return (victim?.soldier.slowTicks ?? 0) > 0;
+}
+
 describe("someone alone in a night", () => {
-  it("gets up by a kill, but only once", () => {
+  it("is not held back by blows, unlike somebody with friends", () => {
+    expect(isSlowedByABite(nightWith(1))).toBe(false);
+    expect(isSlowedByABite(nightWith(2))).toBe(true);
+  });
+
+  it("gets up by a kill, but only once in a wave", () => {
     const scene = nightWith(1);
     const { battle, night, people } = scene;
     pass(battle, 14);
@@ -206,12 +222,12 @@ describe("the points of a night", () => {
     }
     night.sell(person, { store, offer });
     expect(person.soldier.arms.weapons.first).toBeNull();
-    earn(scene, 700);
+    earn(scene, 900);
     goTo(scene, person, StoreKind.guns);
     const before = night.state.survivors[0]?.points ?? 0;
     night.sell(person, { store, offer });
     expect(person.soldier.arms.weapons).toMatchObject({ first: Weapon.trenchGun, second: Weapon.colt });
-    expect(night.state.survivors[0]?.points).toBe(before - 600);
+    expect(night.state.survivors[0]?.points).toBe(before - 900);
   });
 
   it("buy nothing from afar", () => {
@@ -219,15 +235,15 @@ describe("the points of a night", () => {
     const { night, people } = scene;
     const [person] = people;
     earn(scene, 2000);
-    const store = goTo(scene, person, StoreKind.armourer);
+    const store = goTo(scene, person, StoreKind.polisher);
     person?.place({ ...person.soldier.body, feet: [256, 20, 160] });
     if (person !== undefined) {
       night.sell(person, { store, offer: 0 });
     }
-    expect(night.state.survivors[0]?.tuning).toBe(0);
+    expect(night.state.survivors[0]?.polish.second).toBe(0);
   });
 
-  it("buy rations, which save someone and are lost with a life", () => {
+  it("buy drinks, which save someone and are lost with a life", () => {
     const scene = nightWith(2);
     const { battle, night, people } = scene;
     const [person] = people;
@@ -235,97 +251,80 @@ describe("the points of a night", () => {
     if (person === undefined) {
       throw new Error("There is nobody.");
     }
-    const store = goTo(scene, person, StoreKind.rations);
-    const buy = (ration: Ration): void => {
-      const offer = OFFERS[StoreKind.rations].findIndex(
-        (one) => one.kind === OfferKind.ration && one.ration === ration,
-      );
+    const store = goTo(scene, person, StoreKind.bar);
+    const buy = (drink: Drink): void => {
+      const offer = OFFERS[StoreKind.bar].findIndex((one) => one.kind === OfferKind.drink && one.drink === drink);
       night.sell(person, { store, offer });
     };
-    buy(Ration.iron);
-    buy(Ration.salts);
-    expect(person.health).toBe(150);
-    strike(battle, 0, 150);
+    buy(Drink.stoneFence);
+    buy(Drink.corpseReviver);
+    expect(person.health).toBe(175);
+    strike(battle, 0, 175);
     expect(night.state.survivors[0]).toMatchObject({ fate: Fate.down, hasHope: true });
     pass(battle, 4.5);
     expect(person.isDown).toBe(false);
-    expect(hasRation(person.soldier.rations, Ration.salts)).toBe(false);
-    expect(hasRation(person.soldier.rations, Ration.iron)).toBe(true);
+    expect(hasDrink(person.soldier.drinks, Drink.corpseReviver)).toBe(false);
+    expect(hasDrink(person.soldier.drinks, Drink.stoneFence)).toBe(true);
     battle.giveUp(person);
     person.wait(1);
     person.ask();
     pass(battle, 0.1);
     expect(person.isAlive).toBe(true);
-    expect(person.soldier.rations).toBe(0);
+    expect(person.soldier.drinks).toBe(0);
   });
 });
 
-/** Puts someone before the first door of the mill, which costs four people 750. Returns its number in purchases. */
+const { stores: STORES, doors: DOORS } = HOTEL_MORGENRUH.night ?? { stores: [], doors: [] };
+const [DOOR] = DOORS;
+
+/** Puts someone before the first door of the hotel. Returns its number in purchases. */
 function goToDoor({ people }: Scene, id: number): number {
-  const { stores = [], doors = [] } = VAUCLAIR_MILL.night ?? {};
-  const [x, z] = doors[0]?.at ?? [0, 0];
+  const [x, z] = DOOR?.at ?? [0, 0];
   const person = people[id];
-  person?.place({ ...person.soldier.body, feet: [x, 20, z + 1.5] });
-  return stores.length;
+  person?.place({ ...person.soldier.body, feet: [x, DOOR?.level ?? 0, z] });
+  return STORES.length;
 }
 
 function isShut({ battle }: Scene): boolean {
-  const [x, y, z] = VAUCLAIR_MILL.night?.doors[0]?.box.from ?? [0, 0, 0];
+  const [x, y, z] = DOOR?.box.from ?? [0, 0, 0];
   return battle.stage.world.isSolidAt(x, y, z);
 }
 
 describe("the doors of a night", () => {
+  const priceFor = (people: number): number => doorPrice(DOOR?.price ?? 0, people);
+
   it("open once people have paid enough together, and are shut again in the next night", () => {
-    const scene = nightWith(2, VAUCLAIR_MILL);
+    const scene = nightWith(2, HOTEL_MORGENRUH);
     const { battle, night, people } = scene;
-    const [one, other] = people;
-    if (one === undefined || other === undefined) {
-      throw new Error("There is nobody.");
+    const price = priceFor(2);
+    expect(night.state.doors[0]).toBe(price);
+    let missing = price;
+    for (let turn = 0; missing > 0 && turn < 20; turn += 1) {
+      expect(isShut(scene)).toBe(true);
+      const person = people[turn % 2];
+      const store = goToDoor(scene, turn % 2);
+      if (person !== undefined) {
+        night.sell(person, { store, offer: doorOffers(missing).length - 1 });
+      }
+      pass(battle, 0.1);
+      missing = night.state.doors[0] ?? 0;
     }
-    expect(night.state.doors[0]).toBe(380);
-    const store = goToDoor(scene, 0);
-    night.sell(one, { store, offer: 1 });
-    pass(battle, 0.1);
-    expect(night.state.doors[0]).toBe(280);
-    expect(isShut(scene)).toBe(true);
-    goToDoor(scene, 1);
-    night.sell(other, { store, offer: 0 });
-    pass(battle, 0.1);
-    expect(night.state.doors[0]).toBe(0);
-    expect(night.state.survivors.map(({ points }) => points)).toEqual([400, 220]);
     expect(isShut(scene)).toBe(false);
+    expect(night.state.survivors.reduce((sum, { points }) => sum + points, 0)).toBe(1000 - price);
     battle.stage.world.repair();
     night.restart();
-    expect(night.state.doors[0]).toBe(380);
+    expect(night.state.doors[0]).toBe(price);
     expect(isShut(scene)).toBe(true);
   });
 
-  it("take nothing from afar, nor from whoever has too little", () => {
-    const scene = nightWith(4, VAUCLAIR_MILL);
+  it("take nothing from afar", () => {
+    const scene = nightWith(4, HOTEL_MORGENRUH);
     const { night, people } = scene;
     const [person] = people;
-    if (person === undefined) {
-      throw new Error("There is nobody.");
-    }
     const store = goToDoor(scene, 0);
-    night.sell(person, { store, offer: 0 });
-    night.sell(person, { store: store + 1, offer: 1 });
-    expect(night.state.doors.slice(0, 2)).toEqual([750, 1500]);
+    if (person !== undefined) {
+      night.sell(person, { store: store + 1, offer: 1 });
+    }
     expect(night.state.survivors[0]?.points).toBe(500);
-  });
-
-  it("open for less when somebody leaves", () => {
-    const scene = nightWith(2, VAUCLAIR_MILL);
-    const { battle, night, people } = scene;
-    const [one, other] = people;
-    if (one === undefined || other === undefined) {
-      throw new Error("There is nobody.");
-    }
-    const store = goToDoor(scene, 0);
-    night.sell(one, { store, offer: 1 });
-    night.sell(one, { store, offer: 1 });
-    battle.discharge(other);
-    pass(battle, 0.1);
-    expect(isShut(scene)).toBe(false);
   });
 });

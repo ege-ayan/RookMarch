@@ -3,13 +3,14 @@ import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
+import { furthestAct } from "../night/furthest-act.ts";
 import { Picker, type PickerProps } from "../picker/picker.tsx";
 import {
   GAME_CHOICES,
   HOUR_CHOICES,
   LENGTH_CHOICES,
-  mapChoicesOf,
-  NIGHT_HOUR_CHOICES,
+  MAP_CHOICES,
+  nightActChoices,
   POINT_CHOICES,
 } from "./rule-choices.ts";
 
@@ -25,6 +26,8 @@ type RulesFormProps = {
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
   const isNight = mode === Mode.night;
+  // The host may have got further than whoever looks on.
+  const acts = nightActChoices(Math.max(furthestAct(), settings.nightAct));
   return (
     <form class="rules" aria-label="Rules">
       <Field
@@ -37,27 +40,30 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           onChange({ mode: wanted });
         }}
       />
-      <Field
-        label="Map"
-        value={map}
-        groups={mapChoicesOf(mode)}
-        hasCards
-        isDisabled={isDisabled}
-        onChange={(wanted) => {
-          onChange({ map: wanted });
-        }}
-      />
-      {isNight ? (
+      {!isNight && (
         <Field
-          label="Begins with"
-          value={settings.nightHour}
-          groups={NIGHT_HOUR_CHOICES}
+          label="Map"
+          value={map}
+          groups={MAP_CHOICES}
+          hasCards
           isDisabled={isDisabled}
-          onChange={(nightHour) => {
-            onChange({ nightHour });
+          onChange={(wanted) => {
+            onChange({ map: wanted });
           }}
         />
-      ) : (
+      )}
+      {isNight && acts.length > 1 && (
+        <Field
+          label="Begins with"
+          value={settings.nightAct}
+          groups={acts}
+          isDisabled={isDisabled}
+          onChange={(nightAct) => {
+            onChange({ nightAct });
+          }}
+        />
+      )}
+      {!isNight && (
         <Field
           label="Time"
           value={hour}

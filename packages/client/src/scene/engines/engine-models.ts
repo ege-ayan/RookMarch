@@ -138,66 +138,76 @@ const ORGAN: readonly ModelBox[] = [
   box([2, 22, -1.7], [3.2, 23.2, -0.4], "#c9a36a"),
 ];
 
-const CANNON: readonly ModelBox[] = [
-  ...[-6, 4.6].flatMap((x) => [
-    box([x, 1, -4.6], [x + 1.4, 9, 3.4], WOOD.dark),
-    box([x, 0, -2.6], [x + 1.4, 10, 1.4], WOOD.dark),
-    box([x - 0.2, 3.8, -1.8], [x + 1.6, 6.2, 0.6], IRON.dark),
-  ]),
-  box([-4.6, 4, -1.4], [4.6, 5.6, 0.2], IRON.black),
-  box([-3.4, 3, -3], [-2, 8, 12], WOOD.old),
-  box([2, 3, -3], [3.4, 8, 12], WOOD.old),
-  box([-3.4, 1, 10], [3.4, 4, 14], WOOD.old),
-  box([-2.4, 7, -6], [2.4, 12, 6], BRASS),
-  box([-1.9, 7.6, -16], [1.9, 11.4, -6], BRASS),
-  box([-2.6, 7, -17.4], [2.6, 12, -15.6], BRASS),
-  box([-1.2, 8.4, -17.6], [1.2, 10.6, -17.2], "#14150f"),
-  box([-1.6, 8, 6], [1.6, 11, 8], BRASS),
-  ...[8, 10.4, 12.8].map((x) => box([x, 0, 4], [x + 2, 2, 6], IRON.black)),
-  ...[9.2, 11.6].map((x) => box([x, 2, 4], [x + 2, 4, 6], IRON.black)),
+/** A drum with a rope, and an axe beside it. */
+const WINCH: readonly ModelBox[] = [
+  box([-6, 0, -1], [6, 1.4, 3], WOOD.dark),
+  box([-5.4, 1.4, 0], [-4, 12, 1.6], WOOD.old),
+  box([4, 1.4, 0], [5.4, 12, 1.6], WOOD.old),
+  box([-4, 6, -1.4], [4, 10.4, 3], "#b9a878"),
+  box([-4.4, 5.4, -2], [-3.6, 11, 3.6], IRON.dark),
+  box([3.6, 5.4, -2], [4.4, 11, 3.6], IRON.dark),
+  box([5.4, 7.6, 0.4], [8, 8.6, 1.2], IRON.light),
+  box([7.2, 7.6, 0.4], [8, 11, 1.2], RED),
+  box([-0.4, 10, 0.4], [0.4, 40, 1], "#b9a878"),
+  box([-1.4, 12.6, -0.8], [1.4, 15.4, -0.2], CLOTH),
 ];
 
-const CART: readonly ModelBox[] = [
-  ...[-9, -5, -1, 3, 7].map((z) => box([-7, 0, z], [7, 0.8, z + 2], WOOD.dark)),
-  box([-5, 0.8, -11], [-4, 1.8, 11], IRON.light),
-  box([4, 0.8, -11], [5, 1.8, 11], IRON.light),
-  ...[-5, 3].flatMap((z) => [
-    box([-5.4, 1.4, z], [-3.8, 4.4, z + 3], IRON.dark),
-    box([3.8, 1.4, z], [5.4, 4.4, z + 3], IRON.dark),
-  ]),
-  box([-5.6, 4, -7], [5.6, 5.4, 8], IRON.rust),
-  box([-6, 5.4, -7.4], [6, 12, -6.2], IRON.rust),
-  box([-6, 5.4, 7.2], [6, 12, 8.4], IRON.rust),
-  box([-6.4, 5.4, -7], [-5.2, 12, 8], IRON.dark),
-  box([5.2, 5.4, -7], [6.4, 12, 8], IRON.dark),
-  box([-3, 5.4, 2], [3, 8, 6], "#7b5a36"),
-  box([8, 0, -2], [9, 13, -1], WOOD.dark),
-  box([7.4, 11, -3], [9.6, 14, -0.4], BRASS),
+/** A hatch in the wall, for whatever goes from the kitchen to the rooms. */
+const DUMB_WAITER: readonly ModelBox[] = [
+  box([-7, 0, 1], [7, 22, 3], WOOD.old),
+  box([-7.6, 21, 0], [7.6, 23, 3.4], BRASS),
+  box([-7.6, 0, 0], [-6, 22, 3.4], BRASS),
+  box([6, 0, 0], [7.6, 22, 3.4], BRASS),
+  box([-6, 4, 0.4], [6, 19, 1.4], "#14130f"),
+  box([-6, 3, -0.6], [6, 4.4, 2], WOOD.light),
+  box([-5.4, 11.6, 0.2], [5.4, 19, 0.9], IRON.light),
+  box([-2, 12.6, -0.2], [2, 13.4, 0.4], BRASS),
+  box([8, 10, 0.6], [10, 13, 2], BRASS),
+  box([8.6, 11.8, 0.2], [9.4, 12.6, 0.8], RED),
 ];
 
 export const ENGINE_MODELS: Readonly<Record<EngineKind, readonly ModelBox[]>> = {
   [EngineKind.generator]: GENERATOR,
   [EngineKind.fence]: switchPost("#3a4c57"),
-  [EngineKind.saw]: switchPost("#6b4a30"),
   [EngineKind.burner]: switchPost(RED),
   [EngineKind.bell]: BELL,
   [EngineKind.well]: WELL,
   [EngineKind.gunner]: GUNNER,
   [EngineKind.organ]: ORGAN,
-  [EngineKind.cannon]: CANNON,
-  [EngineKind.cart]: CART,
+  [EngineKind.chandelier]: WINCH,
+  [EngineKind.lift]: DUMB_WAITER,
 };
 
-/** One of the blades that rise from the floor. It lies in the plane of its axle, which runs along x. */
-export const SAW_BLADE: readonly ModelBox[] = [
-  box([-0.25, -7, -5], [0.25, 7, 5], "#b4bbbe"),
-  box([-0.25, -5, -7], [0.25, 5, 7], "#b4bbbe"),
-  box([-0.3, -8.4, -1.6], [0.3, 8.4, 0.4], "#dfe6e8"),
-  box([-0.3, -0.4, -8.4], [0.3, 1.6, 8.4], "#dfe6e8"),
-  box([-0.3, -6.6, -6.6], [0.3, -4.6, -4.6], "#dfe6e8"),
-  box([-0.3, 4.6, 4.6], [0.3, 6.6, 6.6], "#dfe6e8"),
-  box([-0.6, -1.4, -1.4], [0.6, 1.4, 1.4], IRON.black),
+const CRYSTAL = ["#dfeef4", "#b9d6e2"] as const;
+/** Two rings of candles and much glass, around the end of a chain. */
+export const CHANDELIER: readonly ModelBox[] = [
+  box([-0.5, 8, -0.5], [0.5, 30, 0.5], IRON.dark),
+  box([-1.6, -4, -1.6], [1.6, 10, 1.6], BRASS),
+  box([-1, -7, -1], [1, -4, 1], CRYSTAL[0]),
+  ...ring(20, 0, 16),
+  ...ring(11, 6, 8),
 ];
+
+/** One ring of it, so far from the middle and so high, with so many candles. */
+function ring(away: number, up: number, candles: number): ModelBox[] {
+  const beams = [
+    box([-away, up, -0.6], [away, up + 1, 0.6], BRASS),
+    box([-0.6, up, -away], [0.6, up + 1, away], BRASS),
+  ];
+  return [
+    ...beams,
+    ...Array.from({ length: candles }, (_, index): ModelBox[] => {
+      const turn = (index / candles) * Math.PI * 2;
+      const [x, z] = [Math.cos(turn) * away, Math.sin(turn) * away];
+      return [
+        box([x - 1.8, up - 0.4, z - 1.8], [x + 1.8, up + 0.8, z + 1.8], BRASS),
+        box([x - 0.5, up + 0.8, z - 0.5], [x + 0.5, up + 3.4, z + 0.5], "#ece4c8"),
+        box([x - 0.35, up + 3.4, z - 0.35], [x + 0.35, up + 4.6, z + 0.35], "#ffd98a"),
+        box([x - 0.6, up - 3.6 - (index % 3), z - 0.6], [x + 0.6, up - 0.4, z + 0.6], CRYSTAL[index % 2] ?? CRYSTAL[0]),
+      ];
+    }).flat(),
+  ];
+}
 
 /** What lies about where a trap bites, for a reach so long along x or z, in voxels of its own size. */
 export function trapModel(kind: EngineKind, width: number, depth: number): ModelBox[] {
@@ -219,12 +229,6 @@ export function trapModel(kind: EngineKind, width: number, depth: number): Model
           placed([half - 1, half + 0.2], [y - 0.6, y + 1], 1.3, "#d8e2e4"),
         ]),
       ];
-    case EngineKind.saw:
-      return [
-        placed([-half, half], [0, 0.5], 1.4, IRON.dark),
-        placed([-half, half], [0.5, 0.6], 0.6, "#0d0d0a"),
-        ...[-1, 1].map((side) => placed([side * half - 1, side * half + 1], [0, 2.4], 2, HAZARD)),
-      ];
     case EngineKind.burner:
       return [
         placed([-half, half], [0.2, 1.6], 0.7, COPPER),
@@ -238,8 +242,8 @@ export function trapModel(kind: EngineKind, width: number, depth: number): Model
     case EngineKind.well:
     case EngineKind.gunner:
     case EngineKind.organ:
-    case EngineKind.cannon:
-    case EngineKind.cart:
+    case EngineKind.chandelier:
+    case EngineKind.lift:
       return [];
   }
 }

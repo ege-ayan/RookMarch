@@ -52,6 +52,13 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.copper]: "#6f9a84",
   [Material.ash]: "#8a8478",
   [Material.canvas]: "#bab292",
+  [Material.carpet]: "#7a2028",
+  [Material.wallpaper]: "#40564a",
+  [Material.marble]: "#b8b4ac",
+  [Material.panelling]: "#58382a",
+  [Material.parquet]: "#8a6040",
+  [Material.tile]: "#c8ccc6",
+  [Material.brass]: "#c09a4a",
 };
 
 /** What flies up where a bullet strikes. */
@@ -174,8 +181,9 @@ export function caseBurst(place: Position, towards: Position): Burst {
 
 /** What hangs in the air in front of a muzzle after a shot. */
 export function muzzleSmoke(place: Position, [x, y, z]: Position): Burst {
-  const towards: Position = [x * 1.6, y * 1.6 + 0.3, z * 1.6];
-  return { place, towards, color: "#aaa598", count: 2, size: 0.13, speed: 1.1, seconds: 0.75, gravity: RISING / 3 };
+  // It has to leave the eyes of whoever fired quickly.
+  const towards: Position = [x * 3, y * 3 + 0.3, z * 3];
+  return { place, towards, color: "#aaa598", count: 4, size: 0.055, speed: 1.4, seconds: 0.5, gravity: RISING / 3 };
 }
 
 /** One puff of what a rocket leaves behind. */

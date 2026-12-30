@@ -25,9 +25,7 @@ const TIMES = {
   crouch: 33,
   slam: { lands: 60, over: 86 },
   breath: { from: 40, burnsEvery: 10, leavesEvery: 45, over: 150 },
-  call: 72,
   sink: 50,
-  cast: { done: 50, over: 70 },
   hurl: { done: 38, over: 62 },
 } as const;
 
@@ -46,11 +44,8 @@ const ACTIONS: Readonly<Record<MoveKind, readonly ZombieAction[]>> = {
   [MoveKind.pounce]: [ZombieAction.leap],
   [MoveKind.quake]: [ZombieAction.slam],
   [MoveKind.breathe]: [ZombieAction.breathe],
-  [MoveKind.call]: [ZombieAction.howl],
   [MoveKind.sink]: [ZombieAction.sink],
-  [MoveKind.mend]: [ZombieAction.cast],
   [MoveKind.spit]: [ZombieAction.hurl],
-  [MoveKind.drum]: [ZombieAction.howl],
 };
 
 type MoveOf<Kind extends MoveKind> = Extract<Move, { kind: Kind }>;
@@ -76,7 +71,16 @@ export function playMoves(zombie: Zombie, surroundings: Surroundings): Turn {
   return isFree ? choose(zombie, moves, surroundings) : AS_USUAL;
 }
 
-function isEnraged({ kind, health, fullHealth }: Zombie): boolean {
+/** Lets it do one of its moves at once, wherever anybody is. */
+export function force(zombie: Zombie, kind: MoveKind): void {
+  const index = MOVES[zombie.kind]?.findIndex((move) => move.kind === kind) ?? -1;
+  if (index >= 0) {
+    begin(zombie, ACTIONS[kind][0] ?? ZombieAction.walk);
+    zombie.move = index;
+  }
+}
+
+export function isEnraged({ kind, health, fullHealth }: Zombie): boolean {
   return isBoss(kind) && health < fullHealth * RAGE.below;
 }
 
@@ -111,19 +115,15 @@ function isPossible(
   }
   switch (move.kind) {
     case MoveKind.charge:
-      return Math.abs(prey.feet[1] - zombie.feet[1]) < CHARGES_HEIGHT && (move.needsSight !== true || sees(prey));
-    case MoveKind.shoot:
-      return (move.needsPlates !== true || zombie.hasHelmet) && sees(prey);
+      return Math.abs(prey.feet[1] - zombie.feet[1]) < CHARGES_HEIGHT;
     case MoveKind.pounce:
       return zombie.hasLegs && sees(prey);
+    case MoveKind.shoot:
     case MoveKind.breathe:
     case MoveKind.spit:
       return sees(prey);
     case MoveKind.sink:
     case MoveKind.quake:
-    case MoveKind.call:
-    case MoveKind.mend:
-    case MoveKind.drum:
       return true;
   }
 }
@@ -144,24 +144,6 @@ function play(zombie: Zombie, move: Move, surroundings: Surroundings): Turn {
       const { metres, damage, push } = move;
       return atTime(zombie, move, surroundings, TIMES.slam.lands, TIMES.slam.over, () => [
         { kind: DeedKind.quake, zombie, metres, damage, push },
-      ]);
-    }
-    case MoveKind.call: {
-      const { count, of } = move;
-      return atTime(zombie, move, surroundings, TIMES.call, TIMES.call, () => [
-        { kind: DeedKind.summon, zombie, count, of },
-      ]);
-    }
-    case MoveKind.mend: {
-      const { metres, share } = move;
-      return atTime(zombie, move, surroundings, TIMES.cast.done, TIMES.cast.over, () => [
-        { kind: DeedKind.mend, zombie, metres, share },
-      ]);
-    }
-    case MoveKind.drum: {
-      const { metres, rests } = move;
-      return atTime(zombie, move, surroundings, TIMES.call, TIMES.call, () => [
-        { kind: DeedKind.drum, zombie, metres, ticks: rests + TIMES.call },
       ]);
     }
     case MoveKind.spit:
@@ -336,7 +318,7 @@ function spitAt(zombie: Zombie, move: MoveOf<typeof MoveKind.spit>, prey: readon
   }).flat();
 }
 
-function recover(zombie: Zombie, { settle }: Surroundings): Turn {
+export function recover(zombie: Zombie, { settle }: Surroundings): Turn {
   settle();
   if (zombie.actionTicks >= STUNNED_TICKS) {
     begin(zombie, ZombieAction.walk);

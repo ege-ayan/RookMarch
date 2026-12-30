@@ -24,7 +24,7 @@ export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
   return (
     soldier.isAlive === other.soldier.isAlive &&
     soldier.isDown === other.soldier.isDown &&
-    soldier.rations === other.soldier.rations &&
+    soldier.drinks === other.soldier.drinks &&
     soldier.slowTicks === other.soldier.slowTicks &&
     areSameWeapons(soldier.arms, other.soldier.arms) &&
     !isRestocked(soldier.arms, other.soldier.arms) &&
@@ -69,12 +69,12 @@ function berthOf(ride: Ride | null): string {
   }
 }
 
-function isSameSoldier({ body, arms, isAlive, isDown, slowTicks, rations }: Soldier, other: Soldier): boolean {
+function isSameSoldier({ body, arms, isAlive, isDown, slowTicks, drinks }: Soldier, other: Soldier): boolean {
   return (
     isAlive === other.isAlive &&
     isDown === other.isDown &&
     slowTicks === other.slowTicks &&
-    rations === other.rations &&
+    drinks === other.drinks &&
     body.isGrounded === other.body.isGrounded &&
     body.isCrouched === other.body.isCrouched &&
     body.isParachuting === other.body.isParachuting &&

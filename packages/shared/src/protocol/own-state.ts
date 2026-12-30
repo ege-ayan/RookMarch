@@ -109,10 +109,7 @@ function readRide(reader: ByteReader): Ride | null {
   }
 }
 
-function writeSoldier(
-  writer: ByteWriter,
-  { body, arms, isAlive, isDown, isPinned, slowTicks, rations }: Soldier,
-): void {
+function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, isPinned, slowTicks, drinks }: Soldier): void {
   writeExact(writer, body.feet);
   writeExact(writer, body.velocity);
   writer
@@ -127,7 +124,7 @@ function writeSoldier(
         (arms.isRationed ? Flag.rationed : 0),
     )
     .uint8(slowTicks | (isPinned ? PINNED : 0))
-    .uint16(rations)
+    .uint16(drinks)
     .float32(body.lean[0])
     .float32(body.lean[1])
     .uint8(body.climbTicks)
@@ -157,7 +154,7 @@ function readSoldier(reader: ByteReader): Soldier {
   return {
     slowTicks: slowness & ~PINNED,
     isPinned: (slowness & PINNED) !== 0,
-    rations: reader.uint16(),
+    drinks: reader.uint16(),
     body: {
       feet,
       velocity,

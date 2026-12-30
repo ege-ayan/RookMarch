@@ -1,4 +1,5 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
+import type { Omen } from "@rookmarch/shared/night/omens";
 import type { PuddleKind } from "@rookmarch/shared/night/puddles";
 import type { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
@@ -14,9 +15,8 @@ export const DeedKind = {
   shell: 3,
   maul: 4,
   quake: 5,
-  mend: 6,
-  spill: 7,
-  drum: 8,
+  spill: 6,
+  omen: 7,
 } as const;
 export type DeedKind = (typeof DeedKind)[keyof typeof DeedKind];
 
@@ -37,12 +37,10 @@ export type Deed = { zombie: Zombie } & (
   | { kind: typeof DeedKind.maul; preyId: number; damage: number; push: Position | null }
   /** The ground shakes around it. */
   | { kind: typeof DeedKind.quake; metres: number; damage: number; push: number }
-  /** Gives back a share of the health of all others that are near. */
-  | { kind: typeof DeedKind.mend; metres: number; share: number }
   /** Something lies on the ground there after so many ticks. */
   | { kind: typeof DeedKind.spill; puddle: PuddleKind; place: Position; inTicks: number }
-  /** Makes all others faster that are near. */
-  | { kind: typeof DeedKind.drum; metres: number; ticks: number }
+  /** Changes the night for everybody, for so many ticks. */
+  | { kind: typeof DeedKind.omen; omen: Omen; ticks: number }
 );
 
 /** What one of the dead sees around it, and how it moves. */
@@ -59,6 +57,7 @@ export type Surroundings = {
   isClear: (from: Position, to: Position) => boolean;
   /** Somewhere to stand about so many metres from a place, null if nothing was found. */
   beside: (place: Position, metres: number) => Position | null;
+  random: () => number;
   face: (goal: Position) => void;
   /** Moves it as far as the ground lets it. */
   shift: (byX: number, byZ: number) => void;

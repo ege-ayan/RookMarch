@@ -1,5 +1,6 @@
-import type { Soldier } from "@rookmarch/shared/combat/soldier";
+import { heldWeapon, type Soldier } from "@rookmarch/shared/combat/soldier";
 import type { NightPlan } from "@rookmarch/shared/maps/game-map";
+import { Slot } from "@rookmarch/shared/movement/player";
 import { type Counter, CounterType, counterAt, counterInReach } from "@rookmarch/shared/night/counters";
 import { doorOffers } from "@rookmarch/shared/night/doors";
 import { ENGINE_TRAITS, EngineStatus } from "@rookmarch/shared/night/engines";
@@ -122,12 +123,26 @@ export class Shopper {
   }
 }
 
+/** How often the weapon in somebody's hands has been polished. */
+export function polishInHand({ arms }: Soldier, { polish }: Survivor): number {
+  switch (arms.slot) {
+    case Slot.first:
+      return polish.first;
+    case Slot.second:
+      return polish.second;
+    case Slot.blade:
+      return polish.blade;
+  }
+}
+
 function storeShowcase(kind: StoreKind, { soldier, self }: Buyer): Showcase {
-  const customer = { soldier, tuning: self.tuning, saltsBought: self.saltsBought };
+  const customer = { soldier, polish: polishInHand(soldier, self) };
+  const { arms } = soldier;
+  const belongings = { held: heldWeapon(arms), polish: customer.polish, thrown: arms.thrown };
   const offers = OFFERS[kind].map((offer) => {
     const price = priceOf(offer, customer);
     return {
-      ...describedOffer(offer, soldier.arms.thrown, self.tuning),
+      ...describedOffer(offer, belongings),
       price,
       isUseful: isUseful(offer, customer),
       isAffordable: self.points >= price,

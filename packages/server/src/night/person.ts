@@ -1,61 +1,77 @@
+import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { heldWeapon } from "@rookmarch/shared/combat/soldier";
+import { Drink, hasDrink } from "@rookmarch/shared/night/drinks";
+import { HEAT_TICKS, heatAfter, killsFor } from "@rookmarch/shared/night/heat";
 import { BLEEDING_SECONDS, Fate, type Survivor } from "@rookmarch/shared/night/night-state";
-import { hasRation, Ration } from "@rookmarch/shared/night/rations";
-import { isUseful, MOST_TUNING, type Offer, OfferKind, priceOf } from "@rookmarch/shared/night/stores";
-import { hourOf, WAVES_PER_HOUR } from "@rookmarch/shared/night/waves";
+import { isUseful, type Offer, OfferKind, priceOf } from "@rookmarch/shared/night/stores";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
 import type { Fighter } from "../match/fighter.ts";
 
-/**
- * Everybody has this much at first, and whoever comes later this much more for each wave that they have missed. The
- * armourer has worked for them once for each hour.
- */
-const FIRST_POINTS = { start: 500, perWave: 300, laterPerWave: 550 } as const;
-/** How long someone alone has to get up by a kill, and how soon smelling salts work. */
+/** Everybody has this much at first, and whoever comes later as much more as others have earned until then. */
+const FIRST_POINTS = { start: 500, perWave: 2400 } as const;
+/** How long someone alone has to get up by a kill, and how soon a Corpse Reviver works. */
 const SECOND_WIND_TICKS = TICKS_PER_SECOND * 15;
-const SALTS_TICKS = TICKS_PER_SECOND * 4;
+const REVIVER_TICKS = TICKS_PER_SECOND * 4;
 
 /** How someone who is down can still get up without a friend. */
-export const Hope = { none: 0, kill: 1, salts: 2 } as const;
+export const Hope = { none: 0, kill: 1, drink: 2 } as const;
 export type Hope = (typeof Hope)[keyof typeof Hope];
 
 /** How one of the people is doing in this night. */
 export class Person {
   /** With fractions, as bounties are shared. */
   points: number;
-  tuning: number;
   /** For how long someone has been helping them up. */
   helpTicks = 0;
-  /** For how long they have been out in the fields. */
+  /** For how long they have been out in the snow. */
   strayTicks = 0;
   /** The tick at which they die if nobody helps them, or get up by themselves. */
   until = 0;
   hope: Hope = Hope.none;
+  /** How far a streak of kills has got them. */
+  heat = 0;
+  /** The tick at which they lose a step of that. */
+  coolsAt = 0;
+  /** How many kills their streak has, as far as it still counts. */
+  #kills = 0;
+  readonly #polish = new Map<HandWeapon, number>();
   /** How often they went down in this wave. */
   #falls = 0;
-  #saltsBought = 0;
-  #hasUsedCharm = false;
   #hasUsedWind = false;
 
   constructor(wave: number) {
-    const missed = wave - 1;
-    const early = Math.min(missed, WAVES_PER_HOUR);
-    this.points = FIRST_POINTS.start + FIRST_POINTS.perWave * early + FIRST_POINTS.laterPerWave * (missed - early);
-    this.tuning = Math.min(MOST_TUNING, hourOf(wave) - 1);
+    this.points = FIRST_POINTS.start + FIRST_POINTS.perWave * (wave - 1);
   }
 
-  /** True once in a wave for whoever has a lucky charm. */
-  usesCharm({ soldier }: Fighter): boolean {
-    const isSaved = !this.#hasUsedCharm && hasRation(soldier.rations, Ration.charm);
-    this.#hasUsedCharm ||= isSaved;
-    return isSaved;
+  /** How often one of their weapons has been polished. It stays so, even if they lay it down. */
+  polishOf(weapon: HandWeapon | null): number {
+    return weapon === null ? 0 : (this.#polish.get(weapon) ?? 0);
+  }
+
+  /** They have laid one to rest, which makes them hit harder for a while. */
+  warmUp(tick: number): void {
+    this.#kills += 1;
+    this.heat = heatAfter(this.#kills);
+    this.coolsAt = this.heat === 0 ? 0 : tick + HEAT_TICKS;
+  }
+
+  /** True when a streak has worn off by a step. */
+  coolDown(tick: number): boolean {
+    const isDue = this.heat > 0 && tick >= this.coolsAt;
+    if (isDue) {
+      this.heat -= 1;
+      this.#kills = killsFor(this.heat);
+      this.coolsAt = this.heat === 0 ? 0 : tick + HEAT_TICKS;
+    }
+    return isDue;
   }
 
   goDown({ soldier }: Fighter, tick: number, isAlone: boolean): void {
     this.helpTicks = 0;
-    if (hasRation(soldier.rations, Ration.salts)) {
-      this.hope = Hope.salts;
-      this.until = tick + SALTS_TICKS;
+    if (hasDrink(soldier.drinks, Drink.corpseReviver)) {
+      this.hope = Hope.drink;
+      this.until = tick + REVIVER_TICKS;
     } else if (isAlone && !this.#hasUsedWind) {
       this.#hasUsedWind = true;
       this.hope = Hope.kill;
@@ -68,10 +84,10 @@ export class Person {
     this.#falls += 1;
   }
 
-  /** A wave is over. */
+  /** A wave is over. Whoever is alone may get up by a kill again. */
   rest(): void {
     this.#falls = 0;
-    this.#hasUsedCharm = false;
+    this.#hasUsedWind = false;
   }
 
   /** Takes the points, if they have so many. */
@@ -83,12 +99,12 @@ export class Person {
 
   /**
    * Hands over what they want and takes the points. False if they cannot have it. What is more than something for
-   * themselves is up to the night.
+   * themselves is up to the shop.
    */
   buy(fighter: Fighter, offer: Offer): boolean {
-    const customer = { soldier: fighter.soldier, tuning: this.tuning, saltsBought: this.#saltsBought };
-    const price = priceOf(offer, customer);
-    if (!(isUseful(offer, customer) && this.pay(price))) {
+    const weapon = heldWeapon(fighter.soldier.arms);
+    const customer = { soldier: fighter.soldier, polish: this.polishOf(weapon) };
+    if (!(isUseful(offer, customer) && this.pay(priceOf(offer, customer)))) {
       return false;
     }
     switch (offer.kind) {
@@ -101,12 +117,11 @@ export class Person {
       case OfferKind.weapon:
         fighter.takeUp(offer.weapon);
         break;
-      case OfferKind.ration:
-        fighter.eat(offer.ration);
-        this.#saltsBought += offer.ration === Ration.salts ? 1 : 0;
+      case OfferKind.drink:
+        fighter.drink(offer.drink);
         break;
-      case OfferKind.tuning:
-        this.tuning += 1;
+      case OfferKind.polish:
+        this.#polish.set(weapon, customer.polish + 1);
         break;
       case OfferKind.throwable:
         fighter.throwInstead(offer.weapon);
@@ -119,7 +134,8 @@ export class Person {
     return true;
   }
 
-  asTold({ id, isAlive, isDown }: Fighter, ticksToHelp: number): Survivor {
+  asTold({ id, isAlive, isDown, soldier }: Fighter, ticksToHelp: number): Survivor {
+    const { first, second, blade } = soldier.arms.weapons;
     const standing = isDown ? Fate.down : Fate.up;
     return {
       playerId: id,
@@ -128,8 +144,9 @@ export class Person {
       until: isDown ? this.until : 0,
       revival: isDown ? Math.min(1, this.helpTicks / ticksToHelp) : 0,
       hasHope: isDown && this.hope !== Hope.none,
-      tuning: this.tuning,
-      saltsBought: this.#saltsBought,
+      polish: { first: this.polishOf(first), second: this.polishOf(second), blade: this.polishOf(blade) },
+      heat: this.heat,
+      coolsAt: this.coolsAt,
     };
   }
 }

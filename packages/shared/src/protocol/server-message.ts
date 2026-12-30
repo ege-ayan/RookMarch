@@ -143,8 +143,11 @@ export type ShotNews = {
 export const HitPart = { body: 0, head: 1, armour: 2 } as const;
 export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 
-/** The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. */
-export type HitNews = { part: HitPart; isKill: boolean };
+/**
+ * The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. Only the dead of
+ * the night tell how much `damage` it did.
+ */
+export type HitNews = { part: HitPart; isKill: boolean; damage?: number };
 
 /**
  * `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. The dead
@@ -273,6 +276,7 @@ const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 
 /** Speeds are told to a fiftieth of a metre per second. */
 const SPEED_STEPS = 50;
+const MOST_DAMAGE_TOLD = 0xffff;
 
 const ARMOUR_SIDES: readonly ArmourSide[] = ["front", "side", "rear", "top"];
 
@@ -359,11 +363,12 @@ export function encodeShot({ tick, shooterId, weapon, from, yaw, pitch, speed }:
   return writer.uint16(Math.round(speed * SPEED_STEPS)).finish();
 }
 
-export function encodeHit({ part, isKill }: HitNews): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(3)
+export function encodeHit({ part, isKill, damage = 0 }: HitNews): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(5)
     .uint8(ServerMessageType.hit)
     .uint8(part)
     .uint8(isKill ? 1 : 0)
+    .uint16(Math.min(MOST_DAMAGE_TOLD, Math.round(damage)))
     .finish();
 }
 
@@ -609,7 +614,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         speed: reader.uint16() / SPEED_STEPS,
       };
     case ServerMessageType.hit:
-      return { type, part: readMember(reader, HIT_PARTS), isKill: reader.uint8() === 1 };
+      return { type, part: readMember(reader, HIT_PARTS), isKill: reader.uint8() === 1, damage: reader.uint16() };
     case ServerMessageType.hurt:
       return { type, from: readPlace(reader) };
     case ServerMessageType.kill:

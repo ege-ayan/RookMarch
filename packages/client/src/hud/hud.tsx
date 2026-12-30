@@ -15,6 +15,7 @@ import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
+import { polishedName } from "./polished-names.ts";
 import { Prompt } from "./prompt.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
@@ -55,7 +56,7 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {news.capture !== null && state.deployment === null && (
         <CaptureBadge key={news.capture.number} capture={news.capture} />
       )}
-      {isOver ? null : <Progress state={state} teams={teams} standings={standings} />}
+      {isOver ? null : <Progress state={state} news={news} teams={teams} standings={standings} />}
       {state.respawnSeconds === null && (
         <>
           <Vitals state={state} />
@@ -76,12 +77,17 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
 }
 
 /** What flashes up around the middle: hits, wounds and money. */
-function Signs({ state, news: { hit, hurt, points } }: Pick<HudProps, "state" | "news">): JSX.Element {
+function Signs({ state, news: { hit, hurt, damage, points } }: Pick<HudProps, "state" | "news">): JSX.Element {
   return (
     <>
       {state.respawnSeconds === null && state.isInScope && <div class="scope" />}
       {hit !== null && <div key={`hit ${hit.number}`} class={markerClass(hit)} />}
       {hurt !== null && <div key={`hurt ${hurt.number}`} class="hurt" style={{ rotate: `${hurt.angle}rad` }} />}
+      {damage.map(({ number, amount, isSore, isKill }) => (
+        <p key={`damage ${number}`} class={`damage way-${number % 5} ${toll({ isSore, isKill })}`}>
+          {amount}
+        </p>
+      ))}
       {state.night !== null && points !== null && (
         <p key={`points ${points.number}`} class="earned">
           +{points.amount}
@@ -92,9 +98,14 @@ function Signs({ state, news: { hit, hurt, points } }: Pick<HudProps, "state" | 
 }
 
 /** How the match or the night stands. */
-function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" | "standings">): JSX.Element | null {
+function Progress({
+  state,
+  news,
+  teams,
+  standings,
+}: Pick<HudProps, "state" | "news" | "teams" | "standings">): JSX.Element | null {
   if (state.night !== null) {
-    return <NightHud night={state.night} />;
+    return <NightHud night={state.night} omen={news.omen} />;
   }
   return standings === null ? null : (
     <>
@@ -134,7 +145,7 @@ function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): stri
   return isKill ? `${kind} kill` : kind;
 }
 
-function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: HudState }): JSX.Element {
+function Vitals({ state: { health, weapon, gear, vehicle, flight, night } }: { state: HudState }): JSX.Element {
   return (
     <>
       {flight !== null && <Flight flight={flight} />}
@@ -147,8 +158,8 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: H
       <div class="gear">
         {gear !== null && <Gear gear={gear} />}
         {weapon !== null && (
-          <span>
-            {WEAPON_NAMES[weapon.weapon]} <Icon outline={weaponOutline(weapon.weapon)} name="" />
+          <span class={`polish-${night?.polish ?? 0}`}>
+            {polishedName(weapon.weapon, night?.polish ?? 0)} <Icon outline={weaponOutline(weapon.weapon)} name="" />
           </span>
         )}
       </div>
@@ -350,4 +361,11 @@ function Fallen({ hasAsked, fate }: { hasAsked: boolean; fate: Kill | null }): J
 /** Minutes and seconds. */
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function toll({ isSore, isKill }: { isSore: boolean; isKill: boolean }): string {
+  if (isKill) {
+    return "kill";
+  }
+  return isSore ? "sore" : "";
 }

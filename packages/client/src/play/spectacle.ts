@@ -67,8 +67,6 @@ const SMOKY: ReadonlySet<Weapon> = new Set([
   Weapon.bazooka,
   Weapon.panzerschreck,
   Weapon.panzerfaust,
-  Weapon.pocketOrgan,
-  Weapon.berthaGun,
   Weapon.satchel,
   Weapon.barrage,
 ]);

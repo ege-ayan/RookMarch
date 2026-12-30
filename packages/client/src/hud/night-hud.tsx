@@ -1,24 +1,35 @@
+import { HEAT_TICKS } from "@rookmarch/shared/night/heat";
 import { Fate, NightPhase } from "@rookmarch/shared/night/night-state";
 import { PuddleKind } from "@rookmarch/shared/night/puddles";
-import { DAWN_WAVE, hourOf } from "@rookmarch/shared/night/waves";
+import { actOf } from "@rookmarch/shared/night/waves";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
-import { hourName } from "./hour-names.ts";
-import type { HudNight, HudSurvivor } from "./night-hud-state.ts";
+import { actName } from "./act-names.ts";
+import type { RecentNews } from "./hud-news.ts";
+import type { HudHeat, HudNight, HudSurvivor } from "./night-hud-state.ts";
+import type { Herald } from "./night-words.ts";
 import { StorePanel } from "./store-panel.tsx";
 
+type NightHudProps = {
+  night: HudNight;
+  /** What the night has just done to everybody. */
+  omen: RecentNews["omen"];
+};
+
 /** How the night stands, and how everyone in it is doing. */
-export function NightHud({ night }: { night: HudNight }): JSX.Element {
+export function NightHud({ night, omen }: NightHudProps): JSX.Element {
   const self = night.survivors.find(({ isSelf }) => isSelf);
   return (
     <>
       <NightBar night={night} />
-      {(night.phase === NightPhase.wave || night.phase === NightPhase.rest) && (
-        <p key={night.phase === NightPhase.wave ? night.wave : -night.wave} class="announcement">
-          {night.omen.title}
-          {night.omen.text !== null && <small>{night.omen.text}</small>}
-        </p>
-      )}
+      {/* It stays in place behind an omen, or it would be announced once more afterwards. */}
+      <Announcement
+        key={night.phase === NightPhase.wave ? night.wave : -night.wave}
+        herald={night.herald}
+        isCovered={omen !== null}
+      />
+      {omen !== null && <Announcement key={`omen ${omen.number}`} herald={omen.herald} />}
       {night.heavies.length > 0 && (
         <div class="heavies">
           {night.heavies.map((heavy, index) => (
@@ -35,21 +46,42 @@ export function NightHud({ night }: { night: HudNight }): JSX.Element {
         </p>
       )}
       <Survivors survivors={night.survivors} />
-      {night.boosts.length > 0 && (
-        <ul class="boosts" aria-label="What makes you stronger">
-          {night.boosts.map((boost) => (
-            <li key={boost}>{boost}</li>
+      {night.drinks.length > 0 && (
+        <ul class="boosts" aria-label="What you have drunk">
+          {night.drinks.map((drink) => (
+            <li key={drink}>{drink}</li>
           ))}
         </ul>
       )}
+      {night.heat !== null && <Heat heat={night.heat} />}
       {night.isAstray && (
         <p class="warning" role="alert">
           Everything out there belongs to the dead. Go back!
         </p>
       )}
       {night.store !== null && night.patient === null && <StorePanel store={night.store} />}
-      {self !== undefined && self.fate === Fate.down && <Bleeding self={self} hasSalts={night.hasSalts} />}
+      {self !== undefined && self.fate === Fate.down && <Bleeding self={self} isRevived={night.isRevived} />}
     </>
+  );
+}
+
+function Announcement({ herald, isCovered = false }: { herald: Herald; isCovered?: boolean }): JSX.Element {
+  const { title, text } = herald;
+  return (
+    <p class={isCovered ? "announcement covered" : "announcement"}>
+      {title}
+      {text !== null && <small>{text}</small>}
+    </p>
+  );
+}
+
+/** What a streak of kills is worth, and a fuse that burns down until some of it is lost. */
+function Heat({ heat: { step, force, coolsAt } }: { heat: HudHeat }): JSX.Element {
+  return (
+    <output class={`heat step-${step}`} aria-label="Damage of your streak">
+      <strong key={step}>×{force}</strong>
+      <span key={`fuse ${coolsAt}`} class="fuse" style={{ animationDuration: `${HEAT_TICKS / TICKS_PER_SECOND}s` }} />
+    </output>
   );
 }
 
@@ -76,10 +108,8 @@ function Boons({ boons }: Pick<HudNight, "boons">): JSX.Element {
 function NightBar({ night: { phase, wave, time, left, secondsToWave } }: { night: HudNight }): JSX.Element {
   return (
     <p class="night-bar">
-      <strong>
-        Wave {wave}
-        <small> of {DAWN_WAVE}</small>
-      </strong>
+      {/* Nobody is told how many there are. They hope for the morning, and that is all. */}
+      <strong>Wave {wave}</strong>
       <time>{time}</time>
       <output aria-label="The dead">{phase === NightPhase.wave ? `${left} left` : `in ${secondsToWave ?? 0}`}</output>
     </p>
@@ -119,9 +149,9 @@ function Survivors({ survivors }: { survivors: readonly HudSurvivor[] }): JSX.El
   );
 }
 
-type BleedingProps = { self: HudSurvivor; hasSalts: boolean };
+type BleedingProps = { self: HudSurvivor; isRevived: boolean };
 
-function Bleeding({ self, hasSalts }: BleedingProps): JSX.Element {
+function Bleeding({ self, isRevived }: BleedingProps): JSX.Element {
   const { seconds, revival } = self;
   return (
     <div class="bleeding" role="status">
@@ -130,18 +160,18 @@ function Bleeding({ self, hasSalts }: BleedingProps): JSX.Element {
         <progress value={revival} aria-label="Getting up" />
       ) : (
         <p class="countdown">
-          {wayUp(self, hasSalts)}: {seconds}
+          {wayUp(self, isRevived)}: {seconds}
         </p>
       )}
     </div>
   );
 }
 
-function wayUp({ hasHope }: HudSurvivor, hasSalts: boolean): string {
+function wayUp({ hasHope }: HudSurvivor, isRevived: boolean): string {
   if (!hasHope) {
     return "Hold out until somebody helps you";
   }
-  return hasSalts ? "The smelling salts are working" : "Kill one of the dead to get up again";
+  return isRevived ? "The Corpse Reviver is working" : "Kill one of the dead to get up again";
 }
 
 type NightResultProps = { night: HudNight; secondsLeft: number };
@@ -152,8 +182,11 @@ export function NightResult({ night: { phase, wave }, secondsLeft }: NightResult
     <div class="result" role="status">
       <h1>{phase === NightPhase.dawn ? "Dawn" : "The night has won"}</h1>
       <p>
-        {phase === NightPhase.dawn ? `You held out for all ${wave} waves` : `You held out until wave ${wave}`}. The next
-        night begins {phase === NightPhase.dawn ? "at nightfall" : `with ${hourName(hourOf(wave))}`} in {secondsLeft}
+        {phase === NightPhase.dawn
+          ? `You held out for ${wave} waves, and that was all of them`
+          : `You held out until wave ${wave}`}
+        . The next night begins {phase === NightPhase.dawn ? "at midnight" : `with ${actName(actOf(wave))}`} in{" "}
+        {secondsLeft}
       </p>
     </div>
   );

@@ -11,10 +11,11 @@ import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
 import { Affliction } from "../src/night/afflictions.ts";
 import { Boon } from "../src/night/boons.ts";
+import { Drink } from "../src/night/drinks.ts";
 import { EngineStatus } from "../src/night/engines.ts";
-import { Fate, NightPhase } from "../src/night/night-state.ts";
+import { Fate, NightPhase, ToyKind } from "../src/night/night-state.ts";
+import { Omen } from "../src/night/omens.ts";
 import { PuddleKind } from "../src/night/puddles.ts";
-import { Ration } from "../src/night/rations.ts";
 import { ZombieAction, ZombieKind } from "../src/night/zombie-kinds.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
 import { ByteWriter } from "../src/protocol/byte-writer.ts";
@@ -119,7 +120,7 @@ const settings = {
   mode: Mode.battle,
   map: MapId.stalingrad,
   hour: null,
-  nightHour: 3,
+  nightAct: 3,
   hasFriendlyFire: true,
   isOpen: false,
   matchMinutes: 30,
@@ -192,7 +193,7 @@ const self: Soldier = {
   isDown: true,
   isPinned: true,
   slowTicks: 7,
-  rations: Ration.coffee | Ration.horseshoe,
+  drinks: Drink.irishCoffee | Drink.bloodyMary,
 };
 const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, plates: 50 };
 const crates = [{ id: 7, kind: CrateKind.medicine, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
@@ -295,7 +296,7 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.settle, settings: { hour: null } },
       { order: OrderType.settle, settings: { hour: Hour.night } },
       { order: OrderType.settle, settings: { isOpen: false } },
-      { order: OrderType.settle, settings: { nightHour: 10 } },
+      { order: OrderType.settle, settings: { nightAct: 4 } },
       { order: OrderType.settle, settings: { matchMinutes: 5 } },
       { order: OrderType.settle, settings: { pointsToWin: 600 } },
       { order: OrderType.addBot, bot },
@@ -360,7 +361,7 @@ describe("messages arrive as they were sent", () => {
       speed: 46.5,
     });
     expect(arrived.type === ServerMessageType.shot && arrived.from[1]).toBeCloseTo(15.62, 1);
-    const hit = { part: HitPart.armour, isKill: true };
+    const hit = { part: HitPart.armour, isKill: true, damage: 412 };
     expect(decodeServerMessage(encodeHit(hit))).toEqual({ type: ServerMessageType.hit, ...hit });
     const kill = { killerId: 1, victimId: 23, means: KillMeans.crush, weapon: null };
     expect(decodeServerMessage(encodeKill(kill))).toEqual({ type: ServerMessageType.kill, ...kill });
@@ -634,7 +635,7 @@ describe("a night", () => {
   it("tells of the dead to a centimetre, in few bytes", () => {
     const zombies: [ZombiePose] = [
       {
-        ...{ id: 255, kind: ZombieKind.jogger, action: ZombieAction.climb, hasHelmet: true, hasLegs: false },
+        ...{ id: 255, kind: ZombieKind.runner, action: ZombieAction.climb, hasHelmet: true, hasLegs: false },
         ...{ feet: [120.25, 14, 99.75], yaw: -1.5, afflictions: Affliction.burn | Affliction.shock },
       },
     ];
@@ -661,18 +662,20 @@ describe("a night", () => {
   });
 
   it("tells how it stands with everybody", () => {
-    const bought = { hasHope: true, tuning: 3, saltsBought: 2 };
-    const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1, ...bought };
+    const strength = { hasHope: true, polish: { first: 3, second: 0, blade: 1 }, heat: 2, coolsAt: 950 };
+    const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1, ...strength };
     const state = { phase: NightPhase.wave, wave: 12, endsAt: 0, left: 300, survivors: [survivor] };
+    const omen = { kind: Omen.darkness, until: 640 };
     const lying = { place: asSentPlace([12.5, 20, 200]), until: 700 };
-    const nothing = { heavies: [], puddles: [], clocks: [], gifts: [], boons: [], doors: [], engines: [] };
+    const nothing = { heavies: [], puddles: [], toys: [], gifts: [], boons: [], doors: [], engines: [], omen };
     const everything = {
       heavies: [
-        { kind: ZombieKind.miller, share: 0.2 },
-        { kind: ZombieKind.ox, share: 1 },
+        { kind: ZombieKind.concierge, share: 0.2 },
+        { kind: ZombieKind.butcher, share: 1 },
       ],
       puddles: [{ ...lying, kind: PuddleKind.frost }],
-      clocks: [lying],
+      omen: { kind: Omen.spades, until: 0 },
+      toys: [{ ...lying, kind: ToyKind.snowGlobe }],
       gifts: [{ ...lying, kind: Boon.payday }],
       boons: [{ kind: Boon.sureShot, until: 1200 }],
       doors: [0, 1500, 190],

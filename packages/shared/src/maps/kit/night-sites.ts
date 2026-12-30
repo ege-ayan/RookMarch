@@ -15,7 +15,7 @@ type EnginePlan = {
   name: string;
   at: FlatPlace;
   yaw: number;
-  /** In blocks, for what does not stand on the ground. */
+  /** In blocks above the floor of the place. */
   up?: number;
   /** The two corners of what a trap closes. */
   reach?: readonly [from: FlatPlace, to: FlatPlace];
@@ -28,15 +28,16 @@ export function sitesFrom(origin: Origin): {
   engine: (plan: EnginePlan) => EngineSite;
 } {
   const flat = ([east, south]: FlatPlace): FlatPlace => [origin.x + east, origin.z + south];
+  const levelAt = (up: number): number => (origin.level + up) * BLOCK_METRES;
   const place = ([east, up, south]: Spot): Position => {
-    return [origin.x + east, (origin.level + up) * BLOCK_METRES, origin.z + south];
+    return [origin.x + east, levelAt(up), origin.z + south];
   };
   return {
-    store: (kind, at, yaw) => ({ kind, at: flat(at), yaw }),
-    engine: ({ at, up, reach, exit, ...plan }) => ({
+    store: (kind, at, yaw) => ({ kind, at: flat(at), yaw, level: levelAt(0) }),
+    engine: ({ at, up = 0, reach, exit, ...plan }) => ({
       ...plan,
       at: flat(at),
-      ...(up === undefined ? {} : { level: (origin.level + up) * BLOCK_METRES }),
+      level: levelAt(up),
       ...(reach === undefined
         ? {}
         : {

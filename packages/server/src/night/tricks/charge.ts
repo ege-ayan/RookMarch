@@ -23,14 +23,19 @@ export function stamp(zombie: Zombie, { nearest, face, settle }: Surroundings): 
   settle();
   if (nearest !== null && zombie.actionTicks < AIMED_TICKS) {
     face(nearest.prey.feet);
-    const [x, , z] = directionTo(zombie.feet, nearest.prey.feet);
-    zombie.dash = [x * CHARGE.metresPerSecond, 0, z * CHARGE.metresPerSecond];
+    aimAt(zombie, nearest.prey.feet);
   }
   if (zombie.actionTicks >= STAMPING_TICKS) {
     begin(zombie, ZombieAction.charge);
     zombie.blockedTicks = 0;
     zombie.preyId = null;
   }
+}
+
+/** Straight at a place, from where it stands. */
+export function aimAt(zombie: Zombie, goal: Position): void {
+  const [x, , z] = directionTo(zombie.feet, goal);
+  zombie.dash = [x * CHARGE.metresPerSecond, 0, z * CHARGE.metresPerSecond];
 }
 
 /** Runs straight on. `isOver` once it is tired or something has stopped it. */

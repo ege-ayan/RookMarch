@@ -23,6 +23,7 @@ type MenuProps = {
   notice: string | null;
   busy: boolean;
   onPlay: (name: string, destination: Destination) => void;
+  onWatchFilm: () => void;
   onOpenArmoury: () => void;
   onOpenSettings: () => void;
 };
@@ -35,14 +36,15 @@ const WAYS = {
   },
   invitation: { figure: Figure.rook, about: "Straight into the room that you were sent a link to." },
   ownRoom: { figure: Figure.flag, about: "A room of your own. You pick the map, the rules, the sides and every bot." },
-  night: { figure: Figure.skull, about: "One to four of you, a hundred waves of the dead, and one sunrise." },
+  night: { figure: Figure.skull, about: "One to four of you, one grand hotel, and everybody who ever died in it." },
   armoury: { figure: Figure.gun, about: "Every weapon and vehicle to turn around, and your five loadouts." },
   settings: { figure: Figure.spanner, about: "The mouse, the picture, the sound, and what every key does." },
 } as const;
 type Way = (typeof WAYS)[keyof typeof WAYS];
 
 /** A name, and five ways on. Everything else waits behind them. */
-export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSettings }: MenuProps): JSX.Element {
+export function Menu(props: MenuProps): JSX.Element {
+  const { invitedTo, notice, busy, onPlay, onWatchFilm, onOpenArmoury, onOpenSettings } = props;
   const [name, setName] = useState(rememberedName);
   const [problem, setProblem] = useState<string | null>(null);
   const [pointed, setPointed] = useState<Way | null>(null);
@@ -111,6 +113,9 @@ export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSet
           ) : (
             <a href="/">Play somewhere else</a>
           )}
+          <button type="button" class="link" onClick={onWatchFilm}>
+            Watch the film
+          </button>
           <a href={WEBSITE}>rookmarch.party</a>
         </footer>
       </section>

@@ -282,11 +282,11 @@ export class Room {
 
   #newMatch(): Match {
     const { arenaOf, random } = this.#setup;
-    const { mode, nightHour, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
+    const { mode, nightAct, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
     const length = { matchMinutes, pointsToWin };
     const [maps, hours] = [this.#maps, this.#hours];
     const bots = this.#botPlans;
-    return new Match({ mode, maps, hours, nightHour, length, arenaOf, bots, hasFriendlyFire, random });
+    return new Match({ mode, maps, hours, nightAct, length, arenaOf, bots, hasFriendlyFire, random });
   }
 
   #move(connection: Connection, person: Person, side: Side): void {

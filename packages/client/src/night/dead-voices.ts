@@ -20,7 +20,15 @@ export const Cry = {
   wheeze: 12,
   /** Somebody who once had a good voice. */
   aria: 13,
-  gale: 14,
+  /** A note that goes through walls. */
+  highNote: 14,
+  /** Sounds like somebody who can still be helped. */
+  plea: 15,
+  /** Clears its throat, so as not to intrude. */
+  courtesy: 16,
+  /** Has given orders all its life. */
+  order: 17,
+  giggle: 18,
 } as const;
 export type Cry = (typeof Cry)[keyof typeof Cry];
 
@@ -115,9 +123,42 @@ const VOICES: Readonly<Record<Cry, readonly DeadVoice[]>> = {
     { pitches: [147, 175, 220, 196, 147], vowels: [560, 720, 820, 640, 420], seconds: 2.4, volume: 1.2, rasp: 0.12 },
     { pitches: [131, 156, 131, 98], vowels: [520, 760, 600, 380], seconds: 2.2, volume: 1.2, rasp: 0.14 },
   ],
-  [Cry.gale]: [
-    { pitches: [48, 66, 54, 42], vowels: [380, 1100, 700, 300], seconds: 2.3, volume: 1.2, rasp: 2.2 },
-    { pitches: [44, 58, 70, 40], vowels: [340, 820, 1300, 320], seconds: 2.6, volume: 1.2, rasp: 2.2 },
+  [Cry.highNote]: [
+    {
+      pitches: [440, 880, 910, 870, 915, 872, 918, 875, 1046, 1040],
+      vowels: [700, 900, 980, 900, 980, 900, 980, 920, 1200, 900],
+      seconds: 3.4,
+      volume: 1.5,
+      rasp: 0.06,
+    },
+  ],
+  [Cry.plea]: [
+    { pitches: [150, 190, 140, 165, 118], vowels: [420, 640, 380, 700, 340], seconds: 1.3, volume: 0.65, rasp: 0.18 },
+    { pitches: [165, 215, 150, 128], vowels: [380, 760, 520, 330], seconds: 1.1, volume: 0.65, rasp: 0.2 },
+    { pitches: [140, 170, 176, 120, 108], vowels: [340, 600, 780, 420, 300], seconds: 1.6, volume: 0.6, rasp: 0.22 },
+  ],
+  [Cry.courtesy]: [
+    { pitches: [92, 84, 60, 98, 86], vowels: [340, 300, 220, 360, 300], seconds: 0.9, volume: 0.9, rasp: 0.35 },
+    { pitches: [88, 104, 96, 82], vowels: [320, 520, 440, 300], seconds: 1.2, volume: 0.9, rasp: 0.2 },
+  ],
+  [Cry.order]: [
+    {
+      pitches: [120, 160, 110, 150, 105, 190, 90],
+      vowels: [420, 980, 400, 900, 380, 1250, 420],
+      seconds: 1.3,
+      volume: 1.3,
+      rasp: 0.5,
+    },
+    { pitches: [130, 175, 118, 205, 96], vowels: [440, 1050, 420, 1320, 440], seconds: 0.95, volume: 1.3, rasp: 0.55 },
+  ],
+  [Cry.giggle]: [
+    {
+      pitches: [420, 520, 400, 510, 390, 500, 370, 470],
+      vowels: [900, 1500, 880, 1480, 860, 1440, 820, 1300],
+      seconds: 1.2,
+      volume: 0.45,
+      rasp: 0.5,
+    },
   ],
   [Cry.gasp]: [
     { pitches: [110, 74, 46], vowels: [640, 380, 220], seconds: 0.7, volume: 0.55, rasp: 0.5 },
@@ -138,42 +179,27 @@ export function deadVoice(cry: Cry, luck: number): DeadVoice {
 
 /** What one of a kind calls out while it looks for people. */
 export const CALLS: Readonly<Record<ZombieKind, Cry>> = {
-  [ZombieKind.shambler]: Cry.groan,
-  [ZombieKind.jogger]: Cry.groan,
-  [ZombieKind.sprinter]: Cry.shriek,
+  [ZombieKind.guest]: Cry.groan,
+  [ZombieKind.runner]: Cry.shriek,
+  [ZombieKind.creeper]: Cry.hiss,
+  [ZombieKind.trencher]: Cry.groan,
   [ZombieKind.drowned]: Cry.gurgle,
   [ZombieKind.howler]: Cry.groan,
   [ZombieKind.leaper]: Cry.hiss,
-  [ZombieKind.doorman]: Cry.groan,
-  [ZombieKind.ox]: Cry.bellow,
-  [ZombieKind.oldIron]: Cry.grind,
-  [ZombieKind.creeper]: Cry.hiss,
-  [ZombieKind.trencher]: Cry.groan,
-  [ZombieKind.conscript]: Cry.groan,
+  [ZombieKind.doorman]: Cry.courtesy,
   [ZombieKind.cinder]: Cry.gasp,
   [ZombieKind.courier]: Cry.shriek,
   [ZombieKind.digger]: Cry.snarl,
-  [ZombieKind.sawbones]: Cry.wheeze,
-  [ZombieKind.drummer]: Cry.groan,
-  [ZombieKind.spitter]: Cry.gurgle,
-  [ZombieKind.frostbite]: Cry.chatter,
-  [ZombieKind.wireman]: Cry.hiss,
+  [ZombieKind.wireman]: Cry.chatter,
   [ZombieKind.shade]: Cry.whisper,
   [ZombieKind.widow]: Cry.sob,
+  [ZombieKind.patient]: Cry.giggle,
+  [ZombieKind.porter]: Cry.wheeze,
+  [ZombieKind.impostor]: Cry.plea,
   [ZombieKind.butcher]: Cry.bellow,
-  [ZombieKind.undertaker]: Cry.wheeze,
   [ZombieKind.stoker]: Cry.bellow,
-  [ZombieKind.bellringer]: Cry.bellow,
-  [ZombieKind.sapper]: Cry.grind,
-  [ZombieKind.matron]: Cry.wheeze,
-  [ZombieKind.hussar]: Cry.bellow,
-  [ZombieKind.organist]: Cry.aria,
-  [ZombieKind.millpond]: Cry.gurgle,
-  [ZombieKind.bertha]: Cry.grind,
-  [ZombieKind.baron]: Cry.cackle,
-  [ZombieKind.boilerman]: Cry.grind,
-  [ZombieKind.elmo]: Cry.gale,
-  [ZombieKind.colossus]: Cry.bellow,
-  [ZombieKind.winter]: Cry.gale,
-  [ZombieKind.miller]: Cry.cackle,
+  [ZombieKind.concierge]: Cry.courtesy,
+  [ZombieKind.soprano]: Cry.aria,
+  [ZombieKind.foreman]: Cry.grind,
+  [ZombieKind.marshal]: Cry.order,
 };

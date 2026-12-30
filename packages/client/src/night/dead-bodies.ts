@@ -1,3 +1,4 @@
+import { type Breach, BreachKind } from "@rookmarch/shared/maps/game-map";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Affliction } from "@rookmarch/shared/night/afflictions";
@@ -22,6 +23,9 @@ const SWIPE_SECONDS = 0.87;
 /** When everything comes down that a large one has lifted. */
 const SLAM_SECONDS = 1;
 
+/** One that is first seen this near to a way in has come through it. */
+const BREACH_METRES = 1.2;
+
 const HEIGHT = { head: 1.6, chest: 1.1, leg: 0.4 } as const;
 const WHOLE = { hasHead: true, hasLeftArm: true, hasRightArm: true } as const;
 
@@ -43,19 +47,18 @@ export type Happenings = {
 /** What nothing is left of, and what flies about then. */
 const SPLASHES = new Map<ZombieKind, (place: Position) => Burst[]>([
   [ZombieKind.drowned, bileBursts],
-  [ZombieKind.spitter, bileBursts],
-  [ZombieKind.millpond, (place) => [...bileBursts(place), ...farewellBursts(place, 2)]],
   [ZombieKind.cinder, cinderBursts],
-  [ZombieKind.frostbite, shardBursts],
 ]);
 
 /** How the dead move, fall and come apart, as this computer shows it. */
 export class DeadBodies {
+  readonly #breaches: readonly Breach[];
   readonly #remains: Remains;
   #up = new Map<number, ShownZombie>();
   #bursts: Burst[] = [];
 
-  constructor(world: VoxelWorld) {
+  constructor(world: VoxelWorld, breaches: readonly Breach[]) {
+    this.#breaches = breaches;
     this.#remains = new Remains(world);
   }
 
@@ -87,8 +90,8 @@ export class DeadBodies {
   /** Goes on to where the dead are now, `seconds` after the last frame. */
   advance(poses: readonly ZombiePose[], falls: readonly FallNews[], seconds: number): Happenings {
     const shattered = falls.flatMap(({ zombieId }) => {
-      const stance = this.#up.get(zombieId)?.stance;
-      return stance?.kind === ZombieKind.frostbite ? [stance.feet] : [];
+      const zombie = this.#up.get(zombieId);
+      return zombie !== undefined && isFrozen(zombie) ? [zombie.stance.feet] : [];
     });
     const fallen = falls.flatMap((fall) => this.#fell(fall));
     const [begun, clanged] = [new Set<number>(), [] as Position[]];
@@ -97,17 +100,12 @@ export class DeadBodies {
     const up = new Map<number, ShownZombie>();
     for (const pose of poses) {
       const before = this.#up.get(pose.id);
-      const shown = moved(before, pose, seconds);
+      const shown = moved(before ?? this.#entered(pose), pose, seconds);
       up.set(pose.id, shown);
       if (before?.stance.action !== pose.action) {
         begun.add(pose.id);
       }
-      if (before?.hasHelmet === true && !pose.hasHelmet) {
-        clanged.push(this.#disarm(before));
-      }
-      if (before?.body.hasLegs === true && !pose.hasLegs) {
-        this.#loseLegs(shown);
-      }
+      clanged.push(...this.#lose(before, shown));
       if (before !== undefined && hasLanded(before, shown)) {
         const { size } = ZOMBIE_TRAITS[pose.kind];
         landed.push({ place: pose.feet, size });
@@ -121,6 +119,31 @@ export class DeadBodies {
     this.#up = up;
     this.#remains.advance(seconds);
     return { begun, fallen, clanged, landed, struck, shattered };
+  }
+
+  /** What comes off one between two frames. Returns where its helmet did. */
+  #lose(before: ShownZombie | undefined, now: ShownZombie): Position[] {
+    if (before === undefined) {
+      return [];
+    }
+    if (before.body.hasLegs && !now.body.hasLegs) {
+      this.#loseLegs(now);
+    }
+    return before.hasHelmet && !now.hasHelmet ? [this.#disarm(before)] : [];
+  }
+
+  /** One that has not been seen before. */
+  #entered({ id, kind, action, feet, yaw, hasHelmet, hasLegs, afflictions }: ZombiePose): ShownZombie {
+    const breach = breachAt(this.#breaches, feet);
+    const isArmoured = hasHelmet && ZOMBIE_TRAITS[kind].armour > 0;
+    return {
+      stance: {
+        ...{ feet, yaw, kind, action, age: 0, stride: id, effort: 0, fall: 0, luck: luckOf(id), isArmoured, breach },
+      },
+      body: { ...WHOLE, hasLegs },
+      hasHelmet,
+      afflictions,
+    };
   }
 
   /** What it held or wore comes off. Returns where. */
@@ -152,7 +175,7 @@ export class DeadBodies {
     }
     const push = directionOf(yaw, 0);
     const [head, chest] = [above(feet, HEIGHT.head * size), above(feet, HEIGHT.chest * size)];
-    const splash = SPLASHES.get(kind);
+    const splash = isFrozen(zombie) ? shardBursts : SPLASHES.get(kind);
     if (splash !== undefined) {
       this.#bursts.push(...splash(chest));
       this.#tornApart(zombie, push);
@@ -213,14 +236,13 @@ export class DeadBodies {
   }
 }
 
-function moved(before: ShownZombie | undefined, pose: ZombiePose, seconds: number): ShownZombie {
-  const { id, kind, action, feet, yaw, hasHelmet, hasLegs, afflictions } = pose;
+function moved(before: ShownZombie, pose: ZombiePose, seconds: number): ShownZombie {
+  const { kind, action, feet, yaw, hasHelmet, hasLegs, afflictions } = pose;
   const body = { ...WHOLE, hasLegs };
-  const last = before?.stance;
+  const last = before.stance;
   const isArmoured = hasHelmet && ZOMBIE_TRAITS[kind].armour > 0;
-  if (last === undefined || seconds <= 0) {
-    const stance = { feet, yaw, kind, action, age: 0, stride: id, effort: 0, fall: 0, luck: luckOf(id), isArmoured };
-    return { stance: last ?? stance, body, hasHelmet, afflictions };
+  if (seconds <= 0) {
+    return { ...before, body, hasHelmet, afflictions };
   }
   const metres = Math.hypot(feet[0] - last.feet[0], feet[2] - last.feet[2]);
   const eased = 1 - EASING_LEFT_PER_SECOND ** seconds;
@@ -250,6 +272,19 @@ function hasLanded({ stance: before }: ShownZombie, { stance: now }: ShownZombie
     return before.action === ZombieAction.slam && before.age < SLAM_SECONDS && now.age >= SLAM_SECONDS;
   }
   return before.action === ZombieAction.leap && now.action !== ZombieAction.leap && isHeavy(now.kind);
+}
+
+/** What is cold through breaks like glass. The large ones are too warm for that. */
+function isFrozen({ afflictions, stance: { kind } }: ShownZombie): boolean {
+  return (afflictions & Affliction.chill) !== 0 && !isHeavy(kind);
+}
+
+/** The kind of way in that is nearest to where one is first seen. */
+function breachAt(breaches: readonly Breach[], feet: Position): BreachKind {
+  const near = breaches.find((breach) =>
+    breach.feet.every((at, axis) => Math.abs(at - (feet[axis] ?? 0)) < BREACH_METRES),
+  );
+  return near?.kind ?? BreachKind.ground;
 }
 
 function above([x, y, z]: Position, metres: number): Position {

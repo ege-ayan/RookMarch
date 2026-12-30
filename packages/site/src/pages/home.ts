@@ -2,7 +2,6 @@ import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/cata
 import { TEAM_STORIES } from "@rookmarch/client/armoury/stories";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { BATTLE_MAP_IDS, MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
-import { DAWN_WAVE } from "@rookmarch/shared/night/waves";
 import { BOSSES } from "@rookmarch/shared/night/zombie-kinds";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
@@ -36,7 +35,7 @@ const EXHIBITS = [
   ["PPSh-41", SectionId.weapons, "ppsh-41"],
   ["Marksman", SectionId.loadouts, "allies-marksman"],
   ["88 mm gun", SectionId.guns, "fixed-88-mm-gun"],
-  ["The Miller", SectionId.dead, "the-miller"],
+  ["The Field Marshal", SectionId.dead, "the-field-marshal"],
   ["Thunder Bell", SectionId.weapons, "thunder-bell"],
 ] as const;
 
@@ -114,11 +113,11 @@ export function homePage(): Page {
       })}</div>
     </section>
     <section class="night">
-      <img src="${scene("night-bosses")}" width="1280" height="720" loading="lazy" alt="Six giants among the dead in front of a castle in the snow, one with the sails of a mill on his back." />
+      <img src="${scene("night-bosses")}" width="1280" height="720" loading="lazy" alt="Four giants among the dead in the dark ballroom of a hotel, one of them with a general's cap." />
       <div class="words">
         <h2>Night Shift</h2>
-        <p>One to four of you, and the dead in ${DAWN_WAVE} waves: at <a href="${mapPath(MapId.vauclairMill)}">a mill</a>, in <a href="${mapPath(MapId.hollenfels)}">a castle in the snow</a>, or on <a href="${mapPath(MapId.saltgrave)}">an island at low tide</a>. Earn points, open doors, switch on traps, and pick your friends up when they go down.</p>
-        <p>There are ${dead.length} kinds of them, and ${NIGHT_ARMS.length} weapons that nobody would hand out by day. On every hour somebody large comes. Whoever outlives all ten of these sees the sun rise.</p>
+        <p>New Year's Eve 1944. Four generals play cards for the war in <a href="${mapPath(MapId.hotelMorgenruh)}">a hotel in the Alps</a>, one of them loses, and orders a wake-up call for everybody. The dead get up. The generals leave through a window. You are their drivers.</p>
+        <p>One to four of you hold out until morning, against ${dead.length} kinds of them, with ${NIGHT_ARMS.length} weapons that nobody would hand out by day. It begins with a film. It does not go on like one.</p>
         <p><a href="/night-shift/">Meet the dead</a></p>
       </div>
       <ul>${BOSSES.map(deadEntry).map((entry) => html`<li><a href="${pathOf(SectionId.dead, entry.id)}">${portrait(SectionId.dead, entry)}<span>${entry.name}</span></a></li>`)}</ul>

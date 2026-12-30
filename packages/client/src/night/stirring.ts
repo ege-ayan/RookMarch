@@ -4,8 +4,8 @@ import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 
 import type { Burst } from "../scene/effects/effects-view.ts";
 import type { ShownZombie } from "../scene/zombies/zombies-view.ts";
-import { furnaceBursts, graveBurst, scrapedBurst } from "./gore-looks.ts";
-import { breathBursts, chillBurst, flameBursts, mendingBurst, sparkBurst } from "./spell-looks.ts";
+import { entranceBurst, furnaceBursts, graveBurst, scrapedBurst } from "./gore-looks.ts";
+import { breathBursts, chillBurst, flameBursts, mendingBurst, noteBurst, sparkBurst } from "./spell-looks.ts";
 
 /** How tall one is that is as large as a soldier, and how high its mouth is, in metres. */
 const HEIGHT = { whole: 1.75, mouth: 1.5 } as const;
@@ -20,23 +20,24 @@ function heightOf({ stance }: ShownZombie): number {
 }
 
 const EARTH: Stir = { perSecond: 14, bursts: ({ stance }) => [graveBurst(stance.feet)] };
+const ENTRANCE: Stir = { perSecond: 26, bursts: ({ stance }) => [entranceBurst(stance.breach, stance.feet)] };
 const SCRAPING: Stir = { perSecond: 14, bursts: ({ stance }) => [scrapedBurst(stance.feet)] };
 const BREATH: Stir = {
   perSecond: 45,
   bursts: ({ stance: { kind, feet, yaw, age } }) =>
-    age < INHALES_SECONDS
-      ? []
-      : breathBursts(feet, yaw, HEIGHT.mouth * ZOMBIE_TRAITS[kind].size, kind === ZombieKind.winter),
+    age < INHALES_SECONDS ? [] : breathBursts(feet, yaw, HEIGHT.mouth * ZOMBIE_TRAITS[kind].size),
 };
+const NOTES: Stir = { perSecond: 40, bursts: (one) => [noteBurst(one.stance.feet, heightOf(one))] };
 const MENDING: Stir = { perSecond: 30, bursts: (one) => [mendingBurst(one.stance.feet, heightOf(one) * 1.4)] };
 
 const BY_ACTION = new Map<ZombieAction, Stir>([
-  [ZombieAction.rise, EARTH],
+  [ZombieAction.rise, ENTRANCE],
   [ZombieAction.sink, EARTH],
   [ZombieAction.stamp, SCRAPING],
   [ZombieAction.charge, SCRAPING],
   [ZombieAction.breathe, BREATH],
   [ZombieAction.cast, MENDING],
+  [ZombieAction.sing, NOTES],
 ]);
 
 const CHIMNEYS: Stir = {
@@ -48,16 +49,9 @@ const COLD: Stir = { perSecond: 9, bursts: (one) => [chillBurst(one.stance.feet,
 const SPARKS: Stir = { perSecond: 6, bursts: (one) => [sparkBurst(one.stance.feet, heightOf(one))] };
 
 const BY_KIND = new Map<ZombieKind, Stir>([
-  [ZombieKind.oldIron, CHIMNEYS],
   [ZombieKind.stoker, CHIMNEYS],
-  [ZombieKind.boilerman, CHIMNEYS],
-  [ZombieKind.bertha, CHIMNEYS],
-  [ZombieKind.baron, CHIMNEYS],
   [ZombieKind.cinder, FLAMES],
-  [ZombieKind.frostbite, COLD],
-  [ZombieKind.winter, COLD],
   [ZombieKind.wireman, SPARKS],
-  [ZombieKind.elmo, SPARKS],
 ]);
 
 const BY_AFFLICTION: readonly (readonly [Affliction, Stir])[] = [

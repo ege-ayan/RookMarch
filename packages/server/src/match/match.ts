@@ -99,8 +99,8 @@ export type MatchSetup = {
   /** Matches take place on these in turns. */
   maps: readonly MapId[];
   hours: readonly Hour[];
-  /** The hour of the night that a match against the dead begins with. */
-  nightHour: number;
+  /** The act of the night that a match against the dead begins with. */
+  nightAct: number;
   arenaOf: (map: MapId) => Arena;
   /** The bots at first. */
   bots: readonly BotPlan[];
@@ -203,13 +203,13 @@ export class Match {
     if (map.night === null) {
       throw new RangeError(`There is no night on ${map.name}.`);
     }
-    const { random, nightHour } = this.#setup;
+    const { random, nightAct } = this.#setup;
     const events = {
       fell: (news: FallNews): void => {
         this.#sendTo(() => true, encodeFall(news));
       },
     };
-    return new Night(battle, map.night, random, events, nightHour);
+    return new Night({ battle, plan: map.night, random, events }, nightAct);
   }
 
   get tick(): number {

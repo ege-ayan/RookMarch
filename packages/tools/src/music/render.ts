@@ -5,19 +5,33 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { onGramophone } from "./gramophone.ts";
 import type { Piece } from "./piece.ts";
 import { allies } from "./pieces/allies.ts";
 import { axis } from "./pieces/axis.ts";
 import { colossus } from "./pieces/colossus.ts";
 import { comintern } from "./pieces/comintern.ts";
-import { graveyard } from "./pieces/graveyard.ts";
+import { concierge } from "./pieces/concierge.ts";
+import { doNotDisturb } from "./pieces/do-not-disturb.ts";
+import { lastHand } from "./pieces/last-hand.ts";
+import { lastWaltz } from "./pieces/last-waltz.ts";
+import { newYearFoxtrot } from "./pieces/new-year-foxtrot.ts";
 import { onslaught } from "./pieces/onslaught.ts";
 import { rookmarch } from "./pieces/rookmarch.ts";
+import { soprano } from "./pieces/soprano.ts";
+import { wakeUpCall } from "./pieces/wake-up-call.ts";
 import { Score } from "./score.ts";
 import { RATE } from "./signal.ts";
 import type { Stereo } from "./stage.ts";
 
-const PIECES: Readonly<Record<string, Piece>> = { rookmarch, allies, axis, comintern, graveyard, onslaught, colossus };
+const PIECES: Readonly<Record<string, Piece>> = {
+  ...{ rookmarch, allies, axis, comintern, onslaught, colossus, concierge, soprano },
+  "last-waltz": lastWaltz,
+  "wake-up-call": wakeUpCall,
+  "do-not-disturb": doNotDisturb,
+  "last-hand": lastHand,
+  "new-year-foxtrot": newYearFoxtrot,
+};
 
 /**
  * An encoder leaves a short silence at both ends. So the end of a piece comes once more before its start, and its
@@ -55,7 +69,7 @@ function render(name: string, piece: Piece): void {
   const score = new Score(piece);
   piece.write(score);
   const raw = join(workshop, `${name}.raw`);
-  writeFileSync(raw, withMargins(score.record()));
+  writeFileSync(raw, withMargins(piece.isOnGramophone === true ? onGramophone(score.record()) : score.record()));
   const format = ["-f", "f32le", "-ar", String(RATE), "-ac", "2"];
   const encoding = ["-c:a", "libmp3lame", "-b:a", `${String(KILOBITS)}k`, "-map_metadata", "-1"];
   execFileSync("ffmpeg", ["-y", "-v", "error", ...format, "-i", raw, ...encoding, join(target, `${name}.mp3`)]);

@@ -20,19 +20,52 @@ export type NightPlan = {
   area: Area;
   /** Where the people start. */
   start: SpawnArea;
+  /** Where the dead come in. */
+  breaches: readonly Breach[];
   /** Where people spend what they earn. */
   stores: readonly StoreSite[];
   /** What keeps them out of the rest of the map until they pay for it together. */
   doors: readonly DoorSite[];
   /** What else there is to pay for that does something. */
   engines: readonly EngineSite[];
+  /** The house in which all of it happens, if it is one. */
+  house?: House;
 };
 
+/** Something with several floors. A map of it has to leave out what lies above somebody, or it would show a roof. */
+export type House = {
+  area: Area;
+  /** How high the ceiling of each floor is, in metres, from the lowest one up. */
+  ceilings: readonly number[];
+};
+
+export const BreachKind = {
+  /** They climb over the sill. */
+  window: 0,
+  /** They dig themselves out of snow or soil. */
+  ground: 1,
+  /** They fall through the ceiling. */
+  ceiling: 2,
+  /** They come out of the fire. */
+  chimney: 3,
+  /** The doors open, and it is not empty. */
+  lift: 4,
+  /** One of the drawers of the Office of Night Work. */
+  drawer: 5,
+} as const;
+export type BreachKind = (typeof BreachKind)[keyof typeof BreachKind];
+
+/** Where one of the dead comes in, and which way it looks then. */
+export type Breach = { kind: BreachKind; feet: Position; yaw: number };
+
+/** How high something stands, in metres, where there is more than one floor. Without it, on the lowest. */
+type OnFloor = { level?: number };
+
 /** A store and which way its front looks. */
-export type StoreSite = { kind: StoreKind; at: FlatPlace; yaw: number };
+export type StoreSite = OnFloor & { kind: StoreKind; at: FlatPlace; yaw: number };
 
 /** A door that somebody can pay for from both sides. It is gone for the rest of the night then. */
-export type DoorSite = {
+export type DoorSite = OnFloor & {
   name: string;
   /** For four people. Fewer pay a quarter each. */
   price: number;
@@ -43,22 +76,20 @@ export type DoorSite = {
 };
 
 /** Something that works for whoever pays for it. */
-export type EngineSite = {
+export type EngineSite = OnFloor & {
   kind: EngineKind;
   name: string;
   /** Where one pays, and which way its front looks. */
   at: FlatPlace;
   yaw: number;
-  /** How high that is, in metres, for what does not stand on the ground. */
-  level?: number;
   /** Where it does what it does, in metres. Nothing for what works everywhere, or for whoever pays. */
   reach?: { from: Position; to: Position };
-  /** Where a cart goes to. */
+  /** Where a lift goes to. */
   exit?: Position;
 };
 
 /** A few places to start beside each other, and which way to look then: towards the battle. */
-export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
+export type SpawnArea = OnFloor & { places: readonly FlatPlace[]; yaw: number };
 
 /** Where a vehicle comes into the battle, an aircraft high above it, or where a fixed gun stands. `make` is the side that built it and starts with it. */
 export type VehicleSite<Kind> = {
@@ -81,9 +112,7 @@ export const MapId = {
   mortain: 3,
   prokhorovka: 4,
   trieste: 5,
-  vauclairMill: 6,
-  hollenfels: 7,
-  saltgrave: 8,
+  hotelMorgenruh: 6,
 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 

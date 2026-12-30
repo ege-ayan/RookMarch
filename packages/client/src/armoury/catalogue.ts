@@ -118,8 +118,8 @@ const WEAPON_ORDER: readonly HandWeapon[] = [
   Weapon.pocket88,
   Weapon.scythe,
   Weapon.moonbeam,
-  Weapon.pocketOrgan,
-  Weapon.beehive,
+  Weapon.champagne,
+  Weapon.typewriter,
 ];
 
 /** What goes on the G key, and who hands it out. That of the Allies stands for what everybody has. */
@@ -134,6 +134,7 @@ const EQUIPMENT: readonly (readonly [ThrownWeapon, Team])[] = [
   [Weapon.bouncingMine, Team.axis],
   [Weapon.molotov, Team.comintern],
   [Weapon.alarmClock, Team.allies],
+  [Weapon.snowGlobe, Team.allies],
 ];
 
 /** All that there is of each. */

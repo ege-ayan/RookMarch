@@ -68,7 +68,7 @@ describe("the site", () => {
       expect.arrayContaining([
         "night-shift/index.html",
         ...CATALOGUE.dead.map(({ id }) => `night-shift/${id}/index.html`),
-        ...["weapons/arc-lamp/index.html", "maps/hollenfels/index.html", "manual/beat-the-bosses/index.html"],
+        ...["weapons/arc-lamp/index.html", "maps/hotel-morgenruh/index.html", "manual/beat-the-bosses/index.html"],
       ]),
     );
     const bright = ["index.html", "weapons/index.html", "weapons/m1-garand/index.html", "maps/mortain/index.html"];

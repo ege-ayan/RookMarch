@@ -83,8 +83,8 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> =
   [Weapon.pocket88]: wonders.POCKET_88_MODEL,
   [Weapon.scythe]: wonders.SCYTHE_MODEL,
   [Weapon.moonbeam]: wonders.MOONBEAM_MODEL,
-  [Weapon.pocketOrgan]: wonders.POCKET_ORGAN_MODEL,
-  [Weapon.beehive]: wonders.BEEHIVE_MODEL,
+  [Weapon.champagne]: wonders.CHAMPAGNE_MODEL,
+  [Weapon.typewriter]: wonders.TYPEWRITER_MODEL,
 };
 
 const TIPS: ReadonlyMap<HandWeapon, Position> = new Map(
@@ -115,7 +115,6 @@ const OTHER_CARRIAGES = new Map<HandWeapon, Carriage>([
   [Weapon.obrez, Carriage.short],
   [Weapon.panzerfaust, Carriage.shoulder],
   [Weapon.pocket88, Carriage.shoulder],
-  [Weapon.pocketOrgan, Carriage.shoulder],
   [Weapon.webley, Carriage.short],
   [Weapon.mauserC96, Carriage.short],
   [Weapon.grenadePistol, Carriage.short],

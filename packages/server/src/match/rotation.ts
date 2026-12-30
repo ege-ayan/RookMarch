@@ -19,8 +19,8 @@ const TURNS = [
   MapId.trieste,
 ] as const;
 
-/** Those with walls and doors. At night a room stays where it began, which is any of them. */
-const WALLED = [MapId.vauclairMill, MapId.hollenfels, MapId.saltgrave] as const;
+/** Where the dead get up. */
+const NIGHTS = [MapId.hotelMorgenruh] as const;
 
 /** One or more times of day that take turns. */
 export type Hours = readonly [Hour, ...Hour[]];
@@ -45,7 +45,7 @@ export function mapsFor({ mode, map }: Pick<RoomSettings, "mode" | "map">, rando
   if (map !== null && mapIdsFor(mode).includes(map)) {
     return [map];
   }
-  return inTurns<MapId>(mode === Mode.night ? WALLED : TURNS, random);
+  return inTurns<MapId>(mode === Mode.night ? NIGHTS : TURNS, random);
 }
 
 /** The times of day of a room, in the same way. The dead have a night of their own. */

@@ -17,6 +17,7 @@ import { TANK_FAULTS, type TankFault } from "@rookmarch/shared/vehicles/tank-fau
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
+import type { Lamp } from "../controls/controls.ts";
 import type { Holder } from "../scene/zones/holder.ts";
 import type { HudPrompt } from "./hud-prompt.ts";
 import type { HudNight } from "./night-hud-state.ts";
@@ -155,7 +156,7 @@ export type HudState = {
   isAtBase: boolean;
   isMapOpen: boolean;
   /** What the player could light to see more, null when that is lit already or it is day. */
-  unlit: "torch" | "headlamps" | null;
+  unlit: Exclude<Lamp, "none"> | null;
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
   /** Null in a match between two teams. */

@@ -216,25 +216,24 @@ export const POCKET_88_MODEL: readonly WeaponBox[] = [
   { from: [-5.2, 4.6, -18], to: [-4.8, 6, -17.6], color: STEEL },
 ];
 
-/** A dozen pipes in a frame. It plays only one tune. */
-export const POCKET_ORGAN_MODEL: readonly WeaponBox[] = [
-  ...[-2.4, 0, 2.4].flatMap((x): ModelBox[] =>
-    [0.8, 3.2, 5.6, 8].map((y) => ({ from: [x - 1, y, -30], to: [x + 1, y + 2, 16], color: "#5a6a48" })),
-  ),
-  ...[-2.4, 0, 2.4].flatMap((x): ModelBox[] =>
-    [0.8, 3.2, 5.6, 8].map((y) => ({
-      from: [x - 0.7, y + 0.3, -30.2],
-      to: [x + 0.7, y + 1.7, -29.9],
-      color: "#14150f",
-    })),
-  ),
-  ...[-26, -8, 10].map((z): ModelBox => ({ from: [-3.8, 0.4, z], to: [3.8, 10.4, z + 1.4], color: STEEL })),
-  { from: [-1, -1, -10], to: [1, 0.6, 8], color: WOOD },
-  { from: [-0.8, -4.4, -1.2], to: [0.8, 0.6, 1.2], color: DARK_WOOD },
-  { from: [-1, -6, 10], to: [1, 0.6, 14], color: DARK_WOOD },
-  { from: [3.8, 2, 11], to: [5.4, 6, 12.4], color: RED },
-  { from: [-5.2, 4.4, -22], to: [-3.6, 4.8, -21], color: STEEL },
-  { from: [-5.2, 4.6, -22], to: [-4.8, 6, -21.6], color: STEEL },
+/** A bottle that lies on its side, with a lever at the neck and a towel around it. */
+export const CHAMPAGNE_MODEL: readonly WeaponBox[] = [
+  ...HANDLE,
+  { from: [-1.2, -1.6, -8], to: [1.2, 0.4, 5], color: DARK_WOOD },
+  ...asPart(WeaponPart.magazine, [
+    { from: [-2.6, -2, -20], to: [2.6, 2.6, -6], color: "#1f4a2c" },
+    { from: [-2.2, -2.4, -19], to: [2.2, 3, -7], color: "#1f4a2c" },
+    { from: [-2.7, -0.8, -17], to: [2.7, 1.6, -11], color: "#efe3bd" },
+    { from: [-2.75, 0.1, -15.6], to: [2.75, 0.7, -12.4], color: RED },
+    { from: [-1.6, -1.1, -24], to: [1.6, 1.8, -20], color: "#1f4a2c" },
+    { from: [-1, -0.6, -31], to: [1, 1.3, -24], color: "#1f4a2c" },
+    { from: [-1.15, -0.8, -30], to: [1.15, 1.5, -25.4], color: BRASS },
+  ]),
+  { from: [-0.8, -0.4, -33], to: [0.8, 1.1, -31], color: "#c9a46a" },
+  { from: [-3, -2.6, -9.6], to: [3, 3.1, -7.4], color: "#e9e4d6" },
+  { from: [1.8, -4.4, -9.4], to: [3.1, -2.4, -7.6], color: "#e9e4d6" },
+  { from: [1.1, 1.3, -29], to: [1.7, 2, -22], color: BRIGHT_STEEL, part: WeaponPart.bolt },
+  ...beadSight(-30, -8, 3),
 ];
 
 /** Its last owner swung it for a long time. It is still warm. */
@@ -276,26 +275,31 @@ export const MOONBEAM_MODEL: readonly WeaponBox[] = [
   ...ironSights(-22.6, -2, 2),
 ];
 
-/** A straw hive with a bellows. Do not shake. */
-export const BEEHIVE_MODEL: readonly WeaponBox[] = [
+/** Somebody has bolted a barrel to an office typewriter. The keys still move. */
+export const TYPEWRITER_MODEL: readonly WeaponBox[] = [
   ...HANDLE,
-  { from: [-1.3, -1.6, -9], to: [1.3, 1.2, 5], color: WOOD },
-  // The bellows.
-  ...[-2, -0.4, 1.2, 2.8].map((z): ModelBox => ({ from: [-2, -1.9, z], to: [2, 1.4, z + 0.9], color: "#6d4a30" })),
-  { from: [1.3, 0, -6], to: [2.6, 0.7, -5], color: BRASS, part: WeaponPart.bolt },
+  { from: [-3.4, -2, -11], to: [3.4, 0.6, 4], color: "#1c1e21" },
+  { from: [-3, 0.6, -11], to: [3, 2.2, -4.6], color: "#26292d" },
+  { from: [-3.46, -1, -10], to: [3.46, -0.6, 3], color: BRASS },
+  // Four rows of keys, each a little higher than the one before.
+  ...[0, 1, 2, 3].flatMap((row): ModelBox[] =>
+    [-2.6, -1.5, -0.4, 0.7, 1.8].map((x) => ({
+      from: [x, 0.6 + row * 0.3, 2.4 - row * 1.7],
+      to: [x + 0.8, 1.1 + row * 0.3, 3.2 - row * 1.7],
+      color: "#e9e2cc",
+    })),
+  ),
+  // The roller, and a letter that nobody wants to get.
+  { from: [-4.6, 2, -9], to: [4.6, 3.4, -7.4], color: DARK, part: WeaponPart.bolt },
+  { from: [-2.6, 3.2, -8.2], to: [2.6, 7, -7.8], color: "#efe8d2" },
+  { from: [-1.8, 5.6, -7.8], to: [1.8, 6, -7.7], color: DARK },
+  { from: [-1.8, 4.6, -7.8], to: [0.8, 5, -7.7], color: DARK },
+  { from: [4.6, 2.2, -8.8], to: [6.6, 2.8, -8.2], color: BRIGHT_STEEL },
   ...asPart(WeaponPart.magazine, [
-    { from: [-3.2, -3.4, -14], to: [3.2, 2, -9], color: "#c79a4a" },
-    { from: [-3.8, -4, -18], to: [3.8, 2.3, -14], color: "#d3a856" },
-    { from: [-3.4, -3.6, -21.6], to: [3.4, 2.1, -18], color: "#c79a4a" },
-    { from: [-2.4, -2.8, -24], to: [2.4, 1.8, -21.6], color: "#d3a856" },
-    ...[-11.6, -14.6, -17.6, -20.6].map(
-      (z): ModelBox => ({ from: [-3.7, -3.9, z], to: [3.7, 2.2, z + 0.4], color: "#8d6a2e" }),
-    ),
-    { from: [-1, -1.6, -24.3], to: [1, 0.2, -23.9], color: "#221a0c" },
-    // Some of them are out already.
-    { from: [2.6, 2.3, -16.6], to: [3.2, 2.8, -15.8], color: "#2c2410" },
-    { from: [-2.9, 2.2, -19.6], to: [-2.3, 2.7, -18.8], color: "#e2b93a" },
-    { from: [3.8, -0.6, -15], to: [4.3, 0, -14.2], color: "#2c2410" },
+    { from: [-1, -8, -9.6], to: [1, -2, -6.4], color: STEEL },
+    { from: [-1.06, -7, -9.7], to: [1.06, -6.4, -6.3], color: BRASS },
   ]),
-  ...beadSight(-23, -8, 2.2),
+  { from: [-0.9, -1.2, -26], to: [0.9, 0.6, -11], color: STEEL },
+  ...[-14, -17, -20, -23].map((z): ModelBox => ({ from: [-1.2, -1.5, z], to: [1.2, 0.9, z + 1], color: DARK })),
+  ...beadSight(-25, -10, 1.6),
 ];

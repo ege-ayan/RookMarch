@@ -1,8 +1,8 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { paceAt } from "@rookmarch/shared/movement/wading";
-import { Affliction, type WeaponEffect } from "@rookmarch/shared/night/afflictions";
-import { isHeavy, isSpecial, ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
+import { Affliction, LETTERS_OF_DISMISSAL, type WeaponEffect } from "@rookmarch/shared/night/afflictions";
+import { isHeavy, isSpecial, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
@@ -14,7 +14,7 @@ import { Flow } from "./flow.ts";
 import { type HordeGrid, NOWHERE } from "./horde-grid.ts";
 import { type Deed, DeedKind, type Surroundings } from "./tricks/trick.ts";
 import { playTrick } from "./tricks/tricks.ts";
-import { ACTION_TICKS, begin, cool, isHeld, risen, sizeOf, speedOf, type Zombie } from "./zombie.ts";
+import { ACTION_TICKS, begin, cool, isHeld, risen, sizeOf, speedOf, tenderness, type Zombie } from "./zombie.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -53,9 +53,8 @@ const STUCK_METRES = 0.8;
 const LEGS_SHARE = 0.4;
 /** What takes this share of its health at once makes it stagger. */
 const STAGGER_SHARE = 0.35;
-/** Bullets do only so much to plates of iron, and nothing less than this to an ox that charges. */
-const PLATE_SHARE = 0.35;
-const STOPPING_DAMAGE = 250;
+/** Only this share of the common health at once stops a great one that charges. */
+const STOPPING_SHARE = 1.5;
 /** How long it takes one until it tries again what was spoiled. */
 const SHAKEN_TICKS = TICKS_PER_SECOND * 4;
 /** How often fire hurts, and which share of a push is left a tick later. */
@@ -68,8 +67,13 @@ const PIERCING_DAMAGE = 180;
 /** Radians. */
 const TURN_PER_TICK = 0.14;
 
-/** Someone the dead are after. */
-export type Prey = { id: number; feet: Position };
+/** For how long one is furious that has been dismissed. */
+const DISMISSED_TICKS = TICKS_PER_SECOND * 12;
+/** Whoever has been dismissed goes for a colleague this near, in metres, and takes such a share of the common health. */
+const GRUDGE = { sees: 14, reaches: 1.5, everyTicks: Math.round(TICKS_PER_SECOND * 0.6), share: 0.8 } as const;
+
+/** Someone the dead are after. `noise` goes from 0 to 1, which is a shot. */
+export type Prey = { id: number; feet: Position; yaw: number; noise: number };
 
 /** One of them has struck somebody. */
 export type Blow = { zombie: Zombie; preyId: number };
@@ -94,6 +98,8 @@ export class Horde {
   #lastId = -1;
   /** Where all of them want to go instead of to people, and until when. */
   #lure: { place: Position; until: number } | null = null;
+  /** What an ordinary one can take in this wave. */
+  commonHealth = 100;
   /** What all but the large ones do instead of anything else, and until when. */
   #spell: { action: ZombieAction; until: number } | null = null;
 
@@ -122,13 +128,14 @@ export class Horde {
   }
 
   /** `left` is the health of one that has been up before. */
-  raise(body: Pick<Zombie, "kind" | "feet" | "yaw" | "hasHelmet">, commonHealth: number, left?: number): void {
+  raise(body: Pick<Zombie, "kind" | "feet" | "yaw" | "hasHelmet">, commonHealth: number, left?: number): Zombie {
     do {
       this.#lastId = (this.#lastId + 1) % 0x1_00;
     } while (this.#zombies.has(this.#lastId));
     const zombie = risen(this.#lastId, body, commonHealth, this.#random());
     zombie.health = left ?? zombie.health;
     this.#zombies.set(zombie.id, zombie);
+    return zombie;
   }
 
   /** A siren makes all of them faster for a while that are near. */
@@ -153,7 +160,7 @@ export class Horde {
   /** Lets a weapon do to one of them what it does besides hurting. `push` is where to, one metre long. */
   afflict(
     zombie: Zombie,
-    { burn, chillSeconds = 0, shockSeconds = 0, push = 0 }: WeaponEffect,
+    { burn, chillSeconds = 0, shockSeconds = 0, push = 0, letters = 0 }: WeaponEffect,
     {
       culpritId,
       commonHealth,
@@ -170,6 +177,11 @@ export class Horde {
     }
     if (shockSeconds > 0 && !shrugsOff.includes(Affliction.shock)) {
       zombie.shockTicks = Math.max(zombie.shockTicks, Math.round(shockSeconds * TICKS_PER_SECOND));
+    }
+    if (letters > 0 && !isHeavy(zombie.kind)) {
+      zombie.letters += letters;
+      const isDismissed = zombie.letters >= LETTERS_OF_DISMISSAL && zombie.dismissed.ticks === 0;
+      zombie.dismissed = isDismissed ? { ticks: DISMISSED_TICKS, culpritId } : zombie.dismissed;
     }
     const speed = isHeavy(zombie.kind) ? 0 : push;
     zombie.shove = speed === 0 ? zombie.shove : [towards[0] * speed, towards[1] * speed];
@@ -210,6 +222,10 @@ export class Horde {
       scorched.push(...this.#suffer(zombie));
       if (this.#isSpellbound(zombie)) {
         this.#settle(zombie);
+        continue;
+      }
+      if (zombie.dismissed.ticks > 0) {
+        scorched.push(...this.#settleScores(zombie));
         continue;
       }
       const nearest = this.#isLured(zombie) ? null : nearestTo(zombie.feet, prey);
@@ -274,8 +290,56 @@ export class Horde {
     return false;
   }
 
+  /** The great ones do not care, but for the one that has nothing but her ears. */
   #isLured({ kind }: Zombie): boolean {
-    return this.#lure !== null && this.#lure.until > this.#tick && !isHeavy(kind);
+    const isDeaf = isHeavy(kind) && kind !== ZombieKind.soprano;
+    return this.#lure !== null && this.#lure.until > this.#tick && !isDeaf;
+  }
+
+  /** One that has lost its job goes for its colleagues, until it falls apart. */
+  #settleScores(zombie: Zombie): Scorch[] {
+    const { ticks, culpritId } = zombie.dismissed;
+    zombie.dismissed = { ticks: ticks - 1, culpritId };
+    this.#settle(zombie);
+    if (ticks === 1) {
+      return [{ zombie, culpritId, damage: zombie.fullHealth * 2 }];
+    }
+    const [rival] = Array.from(this.#zombies.values())
+      .filter((colleague) => colleague !== zombie && colleague.dismissed.ticks === 0)
+      .map((colleague) => ({ other: colleague, metres: distance(zombie.feet, colleague.feet) }))
+      .filter((colleague) => colleague.metres < GRUDGE.sees)
+      .toSorted((one, next) => one.metres - next.metres);
+    if (rival === undefined) {
+      return [];
+    }
+    const { other, metres } = rival;
+    if (metres > GRUDGE.reaches) {
+      const node = this.#grid.nodeAt(zombie.feet);
+      begin(zombie, ZombieAction.walk);
+      if (node !== NOWHERE) {
+        this.#approach(zombie, node, other.feet, GRUDGE.reaches / 2);
+      }
+      return [];
+    }
+    this.#face(zombie, other.feet);
+    if (zombie.action !== ZombieAction.swipe || zombie.actionTicks > ACTION_TICKS.swipe) {
+      begin(zombie, ZombieAction.swipe);
+    }
+    const isDue = ticks % GRUDGE.everyTicks === 0;
+    return isDue ? [{ zombie: other, culpritId, damage: this.commonHealth * GRUDGE.share }] : [];
+  }
+
+  /** Draws all but the large ones towards a place, by so many metres in this tick. */
+  draw(place: Position, within: number, metres: number): void {
+    for (const zombie of this.#zombies.values()) {
+      const [byX, byZ] = [place[0] - zombie.feet[0], place[2] - zombie.feet[2]];
+      const away = Math.hypot(byX, byZ);
+      const node = this.#grid.nodeAt(zombie.feet);
+      const isDrawn = away < within && away > 0.3 && Math.abs(place[1] - zombie.feet[1]) < 3 && !isHeavy(zombie.kind);
+      if (isDrawn && node !== NOWHERE) {
+        this.#shift(zombie, node, (byX / away) * metres, (byZ / away) * metres);
+      }
+    }
   }
 
   /** Lets one of them be hit. */
@@ -290,7 +354,7 @@ export class Horde {
         return { isKill: false, isBlocked: true };
       }
     }
-    zombie.health -= damage;
+    zombie.health -= damage * tenderness(zombie);
     if (zombie.health <= 0) {
       this.#zombies.delete(zombie.id);
       return { isKill: true, isBlocked: false };
@@ -304,13 +368,12 @@ export class Horde {
   }
 
   /** A door or plates take it, until they fall off. */
-  #strikeArmour(zombie: Zombie, { part, damage }: Strike): StrikeResult {
-    const { isIron } = ZOMBIE_TRAITS[zombie.kind];
-    zombie.armour -= isIron && part !== null ? damage * PLATE_SHARE : damage;
+  #strikeArmour(zombie: Zombie, { damage }: Strike): StrikeResult {
+    zombie.armour -= damage;
     if (zombie.armour <= 0) {
       zombie.armour = 0;
       zombie.hasHelmet = false;
-      begin(zombie, isIron ? ZombieAction.stunned : ZombieAction.stagger);
+      begin(zombie, isHeavy(zombie.kind) ? ZombieAction.stunned : ZombieAction.stagger);
       zombie.move = null;
     }
     return { isKill: false, isBlocked: true };
@@ -320,14 +383,16 @@ export class Horde {
   #shake(zombie: Zombie, damage: number): void {
     const { kind, action, fullHealth } = zombie;
     if (isHeavy(kind)) {
-      if (damage > STOPPING_DAMAGE && action === ZombieAction.charge) {
+      if (damage > this.commonHealth * STOPPING_SHARE && action === ZombieAction.charge) {
         begin(zombie, ZombieAction.stunned);
       }
       return;
     }
     // Any hit helps whoever lies under it, and an unlucky one spoils a jump or the siren.
     const share = isSpecial(kind) ? STAGGER_SHARE / 2 : STAGGER_SHARE;
-    const isShaken = action === ZombieAction.pin || (damage > fullHealth * share && action !== ZombieAction.rise);
+    // Those that lie in wait have an answer of their own.
+    const isAwake = action !== ZombieAction.rise && action !== ZombieAction.freeze && action !== ZombieAction.plead;
+    const isShaken = action === ZombieAction.pin || (damage > fullHealth * share && isAwake);
     if (isShaken) {
       begin(zombie, ZombieAction.stagger);
       zombie.cooldown = Math.max(zombie.cooldown, SHAKEN_TICKS);
@@ -354,6 +419,7 @@ export class Horde {
       },
       isClear: (from, to) => isClear(raised(from, 0.9), raised(to, 0.9)),
       beside: (place, metres) => this.placeBeside(place, metres),
+      random: this.#random,
       face: (goal) => {
         this.#face(zombie, goal);
       },
@@ -429,6 +495,11 @@ export class Horde {
       case ZombieAction.weep:
       case ZombieAction.hurl:
       case ZombieAction.dance:
+      case ZombieAction.ring:
+      case ZombieAction.freeze:
+      case ZombieAction.plead:
+      case ZombieAction.sing:
+      case ZombieAction.deal:
         return [];
     }
   }

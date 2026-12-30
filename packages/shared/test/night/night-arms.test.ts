@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ARSENAL, HAND_WEAPONS, NIGHT_WEAPONS } from "#/combat/arsenal.ts";
 import { nightMagazines } from "#/night/ammunition.ts";
-import { NO_RATIONS } from "#/night/rations.ts";
+import { NO_DRINKS } from "#/night/drinks.ts";
 import { IN_CRATES, OFFERS } from "#/night/stores.ts";
 
 describe("the weapons of the night", () => {
@@ -22,7 +22,7 @@ describe("the weapons of the night", () => {
       expect(offered.includes(weapon) || IN_CRATES.includes(weapon)).toBe(true);
     }
     for (const weapon of HAND_WEAPONS) {
-      expect(nightMagazines(ARSENAL[weapon], NO_RATIONS) ?? 1).toBeGreaterThan(0);
+      expect(nightMagazines(ARSENAL[weapon], NO_DRINKS) ?? 1).toBeGreaterThan(0);
     }
   });
 

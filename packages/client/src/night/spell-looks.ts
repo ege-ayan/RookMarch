@@ -36,21 +36,25 @@ export function sparkBurst(feet: Position, height: number): Burst {
   return { place, towards: UP, color: SPARK, shines: true, count: 3, size: 0.07, speed: 4.5, seconds: 0.25 };
 }
 
-/** What a mouth lets out that is `height` metres up: fire, or frost. */
-export function breathBursts([x, y, z]: Position, yaw: number, height: number, isCold: boolean): Burst[] {
+/** What a mouth lets out that is `height` metres up. */
+export function breathBursts([x, y, z]: Position, yaw: number, height: number): Burst[] {
   const towards = directionOf(yaw + (Math.random() - 0.5) * 0.7, -0.12 - Math.random() * 0.12);
   const place: Position = [x + towards[0] * 0.8, y + height, z + towards[2] * 0.8];
   const stream = { place, towards, speed: 12 + Math.random() * 5, seconds: 0.95, gravity: 1.5 } as const;
-  return isCold
-    ? [
-        { ...stream, color: FROST.bright, shines: true, count: 3, size: 0.24 },
-        { ...stream, color: FROST.mist, count: 2, size: 0.6 },
-      ]
-    : [
-        { ...stream, color: FLAME.hot, shines: true, count: 3, size: 0.26 },
-        { ...stream, color: FLAME.red, shines: true, count: 3, size: 0.42 },
-        { ...stream, color: FLAME.smoke, count: 1, size: 0.6 },
-      ];
+  return [
+    { ...stream, color: FLAME.hot, shines: true, count: 3, size: 0.26 },
+    { ...stream, color: FLAME.red, shines: true, count: 3, size: 0.42 },
+    { ...stream, color: FLAME.smoke, count: 1, size: 0.6 },
+  ];
+}
+
+/** Air that shakes around a mouth that sings. */
+export function noteBurst(feet: Position, height: number): Burst {
+  const [x, y, z] = feet;
+  const turn = Math.random() * Math.PI * 2;
+  const towards: Position = [Math.cos(turn), 0.1, Math.sin(turn)];
+  const place: Position = [x + towards[0] * 0.5, y + height * 0.9, z + towards[2] * 0.5];
+  return { place, towards, color: "#ff9ac0", shines: true, count: 1, size: 0.12, speed: 9, seconds: 0.9, gravity: 0 };
 }
 
 /** The ground jumps up in a ring around whatever has come down on it. */
@@ -67,7 +71,7 @@ export function quakeBursts([x, y, z]: Position, size: number): Burst[] {
   }).flat();
 }
 
-/** What the sawbones and the matron send to the others. */
+/** What makes one of the great ones whole again. */
 export function mendingBurst(feet: Position, height: number): Burst {
   const place = around(feet, height * 0.5, height);
   return {

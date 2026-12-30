@@ -28,7 +28,7 @@ const settings = {
   mode: Mode.battle,
   map: VILLAGE.id,
   hour: Hour.day,
-  nightHour: 1,
+  nightAct: 1,
   hasFriendlyFire: false,
   isOpen: false,
   ...USUAL_LENGTH,

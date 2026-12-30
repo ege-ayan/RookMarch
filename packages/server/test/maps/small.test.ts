@@ -1,4 +1,4 @@
-import { VAUCLAIR_MILL } from "@rookmarch/shared/maps/vauclair-mill/vauclair-mill";
+import { HOTEL_MORGENRUH } from "@rookmarch/shared/maps/hotel-morgenruh/hotel-morgenruh";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { describe } from "vitest";
 
@@ -9,6 +9,6 @@ describe("the village of the tests", () => {
   checkBattlefield(VILLAGE);
 });
 
-describe("Vauclair Mill", () => {
-  checkMemory(VAUCLAIR_MILL);
+describe("Hotel Morgenruh", () => {
+  checkMemory(HOTEL_MORGENRUH);
 });

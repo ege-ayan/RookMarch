@@ -1,3 +1,4 @@
+import { BreachKind } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 
 import type { Burst } from "../scene/effects/effects-view.ts";
@@ -31,6 +32,22 @@ export function goreBursts(place: Position, towards: Position, strength: number)
 export function graveBurst([x, y, z]: Position): Burst {
   const place: Position = [x + (Math.random() - 0.5) * 0.7, y + 0.1, z + (Math.random() - 0.5) * 0.7];
   return { place, towards: UP, color: EARTH, count: 3, size: 0.2, speed: 3, seconds: 0.7 };
+}
+
+/** What breaks where one of them comes in. */
+const DEBRIS: Readonly<Record<BreachKind, { color: string; height: number; size: number; shines?: boolean }>> = {
+  [BreachKind.window]: { color: "#b8d8e4", height: 1.2, size: 0.12, shines: true },
+  [BreachKind.ground]: { color: EARTH, height: 0.1, size: 0.2 },
+  [BreachKind.ceiling]: { color: "#8f8878", height: 2.6, size: 0.22 },
+  [BreachKind.chimney]: { color: "#1d1a18", height: 0.7, size: 0.4 },
+  [BreachKind.lift]: { color: "#5f6a62", height: 0.3, size: 0.5 },
+  [BreachKind.drawer]: { color: "#a9c4cc", height: 0.4, size: 0.5 },
+};
+
+export function entranceBurst(breach: BreachKind, [x, y, z]: Position): Burst {
+  const { height, ...look } = DEBRIS[breach];
+  const spread = (): number => (Math.random() - 0.5) * 1.1;
+  return { place: [x + spread(), y + height, z + spread()], towards: UP, ...look, count: 3, speed: 2.6, seconds: 0.8 };
 }
 
 /** A drowned one goes off like a bag of green water. */

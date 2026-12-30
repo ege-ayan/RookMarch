@@ -35,7 +35,12 @@ const BEST_PLANE = {
   agility: bestOf(ALL_PLANES, ({ agility }) => agility),
   firepower: bestOf(ALL_PLANES, firepowerOf),
 };
-const BEST_DEAD = { health: 76, speed: 7.2, force: 3 } as const;
+const ALL_DEAD = Object.values(ZOMBIE_TRAITS);
+const BEST_DEAD = {
+  health: bestOf(ALL_DEAD, ({ health }) => health),
+  speed: bestOf(ALL_DEAD, ({ speed }) => speed),
+  force: bestOf(ALL_DEAD, ({ force }) => force),
+} as const;
 
 /** The longest reload that anything in the hands takes, and the widest spread that is still worth a bar. */
 const WORST = { reloadSeconds: 6.5, spread: 0.05 } as const;

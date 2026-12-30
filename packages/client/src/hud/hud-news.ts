@@ -1,13 +1,14 @@
 import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Title } from "@rookmarch/shared/honours";
 import type { Boon } from "@rookmarch/shared/night/boons";
-import type { HitNews, KillMeans, StrikeNews } from "@rookmarch/shared/protocol/server-message";
+import { type HitNews, HitPart, type KillMeans, type StrikeNews } from "@rookmarch/shared/protocol/server-message";
 import type { StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { useCallback, useEffect, useReducer } from "preact/hooks";
 
 import { PRAISE_MS, type Praise } from "../honours/praises.ts";
+import type { Herald } from "./night-words.ts";
 
 export const HudNewsKind = {
   hit: "hit",
@@ -15,6 +16,7 @@ export const HudNewsKind = {
   kill: "kill",
   wreck: "wreck",
   points: "points",
+  omen: "omen",
   door: "door",
   boon: "boon",
   engine: "engine",
@@ -53,6 +55,9 @@ export type Capture = { name: string; stronghold: StrongholdKind | null; isOurs:
 /** Somebody is known for something from now on. */
 export type Renown = { party: KillParty; title: Title };
 
+/** `isSore` is for a hit that hurt more than others. */
+export type DealtDamage = { amount: number; isSore: boolean; isKill: boolean };
+
 /** Something that is shown for a moment. */
 export type HudNews =
   | ({ kind: typeof HudNewsKind.hit } & HitNews)
@@ -70,6 +75,8 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.title } & Renown)
   /** The player has hit a tank. */
   | ({ kind: typeof HudNewsKind.strike } & StrikeNews)
+  /** The night has done something to everybody. */
+  | { kind: typeof HudNewsKind.omen; herald: Herald }
   /** Points that the player has earned at night. */
   | { kind: typeof HudNewsKind.points; amount: number }
   /** The player has left the match, so its news are old. */
@@ -93,6 +100,9 @@ export type Deed = Extract<HudNews, Kill | Wreck>;
 export type RecentNews = {
   hit: Fleeting<HitNews> | null;
   hurt: Fleeting<{ angle: number }> | null;
+  /** What each of the last hits has done to one of the dead, the newest last. */
+  damage: readonly Fleeting<DealtDamage>[];
+  omen: Fleeting<{ herald: Herald }> | null;
   points: Fleeting<{ amount: number }> | null;
   /** Deaths, vehicles that were destroyed, doors that were opened and zones that were taken, the newest last. */
   feed: readonly Fleeting<FeedEntry>[];
@@ -108,6 +118,8 @@ export type RecentNews = {
 export const NO_NEWS: RecentNews = {
   hit: null,
   hurt: null,
+  damage: [],
+  omen: null,
   points: null,
   feed: [],
   deed: null,
@@ -118,10 +130,13 @@ export const NO_NEWS: RecentNews = {
   count: 0,
 };
 const SHOWN_ENTRIES = 5;
+const SHOWN_NUMBERS = 9;
 /** For how long each is seen, in milliseconds. The styles let it fade within that time. */
 const SEEN_MS = {
   hit: 700,
   hurt: 1200,
+  damage: 800,
+  omen: 4200,
   points: 1100,
   strike: 4350,
   capture: 5100,
@@ -162,15 +177,26 @@ export function useHudNews(): [RecentNews, (news: HudNews) => void] {
   return [recent, tell];
 }
 
-function fleeting({ hit, hurt, points, strike, capture, deed, praise, feed }: RecentNews): { until: number }[] {
-  return [hit, hurt, points, strike, capture, deed, praise, ...feed].filter((news) => news !== null);
+function fleeting({
+  hit,
+  hurt,
+  damage,
+  omen,
+  points,
+  strike,
+  capture,
+  deed,
+  praise,
+  feed,
+}: RecentNews): { until: number }[] {
+  return [hit, hurt, omen, points, strike, capture, deed, praise, ...damage, ...feed].filter((news) => news !== null);
 }
 
 export function withoutOld(recent: RecentNews, now: number): RecentNews {
   if (fleeting(recent).every(({ until }) => until > now)) {
     return recent;
   }
-  const { hit, hurt, points, strike, capture, deed, praise, feed } = recent;
+  const { hit, hurt, damage, omen, points, strike, capture, deed, praise, feed } = recent;
   const ifNew = <News extends { until: number }>(news: News | null): News | null => {
     return news !== null && news.until > now ? news : null;
   };
@@ -178,6 +204,8 @@ export function withoutOld(recent: RecentNews, now: number): RecentNews {
     ...recent,
     hit: ifNew(hit),
     hurt: ifNew(hurt),
+    damage: damage.filter(({ until }) => until > now),
+    omen: ifNew(omen),
     points: ifNew(points),
     strike: ifNew(strike),
     capture: ifNew(capture),
@@ -192,9 +220,11 @@ export function withNews(before: RecentNews, news: HudNews, now: number): Recent
   const recent = { ...before, count: number };
   switch (news.kind) {
     case HudNewsKind.hit:
-      return { ...recent, hit: { ...news, number, until: now + SEEN_MS.hit } };
+      return { ...withDamage(recent, news, now), hit: { ...news, number, until: now + SEEN_MS.hit } };
     case HudNewsKind.hurt:
       return { ...recent, hurt: { ...news, number, until: now + SEEN_MS.hurt } };
+    case HudNewsKind.omen:
+      return { ...recent, omen: { ...news, number, until: now + SEEN_MS.omen } };
     case HudNewsKind.points:
       return { ...recent, points: { ...news, number, until: now + SEEN_MS.points } };
     case HudNewsKind.strike:
@@ -220,6 +250,15 @@ export function withNews(before: RecentNews, news: HudNews, now: number): Recent
     case HudNewsKind.left:
       return NO_NEWS;
   }
+}
+
+function withDamage(recent: RecentNews, { damage: amount, part, isKill }: HitNews, now: number): RecentNews {
+  if (amount === undefined) {
+    return recent;
+  }
+  const isSore = part === HitPart.head;
+  const fresh = { amount, isSore, isKill, number: recent.count, until: now + SEEN_MS.damage };
+  return { ...recent, damage: [...recent.damage, fresh].slice(-SHOWN_NUMBERS) };
 }
 
 function withEntry(recent: RecentNews, entry: FeedEntry, now: number): RecentNews {

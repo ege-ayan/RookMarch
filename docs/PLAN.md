@@ -12,7 +12,7 @@ Last updated: 30 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Night Shift for one to four: 100 waves of the dead, ten hours with a boss each ([ZOMBIES.md](ZOMBIES.md)) |
+| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Night Shift for one to four: one night in a hotel full of the dead, which can be won, though nobody is told how long it is ([ZOMBIES.md](ZOMBIES.md)) |
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -35,19 +35,19 @@ Last updated: 30 December 2026
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
-**The menu** has five buttons and nothing else: Quick match, Custom lobby, Night Shift, Settings and Armoury. Night Shift opens the same lobby as Custom lobby, with that game chosen. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a skull for the Night Shift. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
+**The menu** has five buttons: Quick match, Custom lobby, Night Shift, Settings and Armoury. Below them there is only the field for a room code and a link to the film with which the first Night Shift opens. Night Shift opens the same lobby as Custom lobby, with that game chosen. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a skull for the Night Shift. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
 
 **A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, what everyone fights as and the player's own soldier in 3D. There
 
 - the host picks the game, the map, the time of day, how long a match is, how many points win it, friendly fire, and whether strangers may join by quick match once it runs,
 - the host adds bots one by one or fills a side, and gives each a kind of loadout and a difficulty (4.6),
 - everybody picks and fills their loadouts, and changes sides as long as there is a place,
-- for a night the host picks the hour at which it begins, from the first to the last of ten,
+- a night takes no map and no time of day: there is one hotel, and it is always night. The host picks the act with which it begins, out of those that they have reached before,
 - the host starts the match, may end it and come back to the lobby, and may send people away.
 
 The lobby is also what everyone sees during a match while their mouse is free, so loadouts, sides and bots can be changed at any time. Esc leads there and back again. The rules stay as they are during a match. A night has no bots, so its lobby offers none. A quick match has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
 
-Every weapon and vehicle of a battle is available to everyone from the start. The 29 weapons that only the Night Shift has are bought there with the points of that night. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
+Every weapon and vehicle of a battle is available to everyone from the start. The weapons that only the Night Shift has are bought there with the points of that night. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
 **Choosing from a list:** maps and weapons are chosen from a list of our own, with a picture of each and a few words about it (`packages/client/src/picker`). The browser's own lists look foreign and show no pictures. The pictures are drawn from the models of the game by the studio of the website.
 
@@ -55,7 +55,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 **Loading:** at first a screen with a bar covers everything until the font, the pictures, the first map and the shaders are there (`packages/client/src/loading`). `index.html` shows the same screen before the script has arrived. A match whose map is not there yet waits behind the same screen, with the name of that map. The screen waits for the picture of the map on paper too, which the worker draws right after the map. In a lobby nobody has to wait: the map is built while people choose, so that the match begins at once.
 
-**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. By night these are 40 % of that for whoever shows no light, and 130 % for whoever does (`CLARITY` in `shared/src/maps/hour.ts`, which bots go by too). Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody.
+**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. By night these are 40 % of that for whoever shows no light, and 130 % for whoever does (`CLARITY` in `shared/src/maps/hour.ts`, which bots go by too). Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody. In a night there is no map at all: nobody is to know what is behind the next door.
 
 **Pointing out a place:** T or the middle mouse button marks what the player looks at, or the place under the pointer on the open map (`shared/src/beacons.ts`). Their team sees it in the world and on the map for 14 seconds, one place for each person. Bots listen, but not too much: up to three who have nothing better to do and are within 170 m go there, each with a chance of 60 %, and a zone that somebody has pointed out counts as 70 m nearer when they choose one.
 
@@ -107,7 +107,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
 
-Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Vauclair Mill, Hollenfels and Saltgrave are for the night of the dead alone: they have no sides to hold, so teams are never sent there. Later candidate: the Ardennes.
+Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Hotel Morgenruh is for the night of the dead alone: it has no sides to hold, so teams are never sent there. It took the place of Vauclair Mill, Hollenfels and Saltgrave on 30 December 2026, as one map done properly frightens more than three. Later candidate: the Ardennes.
 
 **Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick matches have them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
 
@@ -579,7 +579,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. Since 28 December 2026 it has 100 waves, 38 kinds of dead, 29 weapons of its own, and three walled maps whose quarters people open with their points; section 0 there describes it.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It was written anew on 30 December 2026: one night in one hotel instead of 100 waves on three maps, with a film before it.
 
 ### 6.2 The great rework: loadouts, light vehicles and strongholds
 
@@ -592,7 +592,7 @@ Decided and built on 29 December 2026 after the owner's notes. The rules are in 
 | Leaning, climbing, falls along a logarithm | 2.8 |
 | Strongholds, length and points of a match, people among bots, five buttons in the menu, one medal at a time, coming back only when asked | 2.1 |
 | Crossroads gone | 2.2 |
-| A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), section 0 |
+| A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), section 3 |
 
 ### 6.3 The owner's notes of 30 December 2026
 
@@ -640,7 +640,7 @@ Money is not the reason. An hour alone on the server costs about $0.007, and an 
 
 **Measured** on an M4 under Node, one minute of a match with a map built on the spot and no saved ways:
 
-| | Berlin, 24 bots | Stalingrad, 24 bots | Hollenfels, night |
+| | Berlin, 24 bots | Stalingrad, 24 bots | Hollenfels (gone since), night |
 |---|---|---|---|
 | Building the map | 1.0 s | 1.3 s | 1.0 s |
 | Grids for bots and the dead | 0.8 s | 0.7 s | 1.0 s |

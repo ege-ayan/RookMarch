@@ -335,31 +335,27 @@ export const MOONBEAM = {
   pierces: 20,
 } as const satisfies Firearm;
 
-/** Twelve small rockets, which nobody has ever fired singly. */
-export const POCKET_ORGAN = {
-  ...LAUNCHER,
-  isAutomatic: true,
-  magazine: 12,
-  ticksPerShot: 7,
-  reloadTicks: TICKS_PER_SECOND * 5.6,
-  muzzleSpeed: 48,
-  spread: { aimed: 0.045, hip: 0.07 },
-  blast: { damage: 200, metres: 5.5, armour: { front: 100, side: 160, rear: 240 }, nearArmour: 30, power: 1.4 },
-  planeDamage: 120,
-  spares: 5,
+/** A magnum bottle, and corks that do not stop at the first head. */
+export const CHAMPAGNE = {
+  ...SMALL_ARM,
+  magazine: 10,
+  ticksPerShot: 16,
+  reloadTicks: TICKS_PER_SECOND * 2.4,
+  muzzleSpeed: 95,
+  lifetimeTicks: TICKS_PER_SECOND * 1.2,
+  spread: { aimed: 0.006, hip: 0.024 },
+  force: { damage: 95, from: 25, to: 60, leastShare: 0.7 },
+  planeDamage: 6,
+  pellets: 2,
 } as const satisfies Firearm;
 
-/** Nobody has ever looked inside for long. */
-export const BEEHIVE = {
-  ...SMALL_ARM,
-  magazine: 6,
-  ticksPerShot: 36,
-  reloadTicks: TICKS_PER_SECOND * 3,
-  muzzleSpeed: 32,
-  lifetimeTicks: TICKS_PER_SECOND * 1.3,
-  spread: { aimed: 0.14, hip: 0.17 },
-  force: { damage: 32, from: 30, to: 60, leastShare: 0.7 },
-  planeDamage: 1,
-  pellets: 14,
-  pierces: 3,
+/** Office equipment. Every hit is a letter, and enough of them are a dismissal. */
+export const TYPEWRITER = {
+  ...SUBMACHINE_GUN,
+  magazine: 64,
+  ticksPerShot: 5,
+  reloadTicks: TICKS_PER_SECOND * 2.2,
+  muzzleSpeed: 420,
+  spread: { aimed: 0.006, hip: 0.016 },
+  force: { damage: 26, from: 30, to: 90, leastShare: 0.7 },
 } as const satisfies Firearm;

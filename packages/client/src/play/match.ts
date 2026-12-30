@@ -13,7 +13,7 @@ import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
-import { isBoss } from "@rookmarch/shared/night/zombie-kinds";
+import { Omen } from "@rookmarch/shared/night/omens";
 import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
@@ -340,8 +340,8 @@ export class Match {
     const { lineup, plan } = this.#room;
     const standings = this.#standings;
     if (lineup?.mode === Mode.night) {
-      const { phase = NightPhase.rest, heavies = [] } = this.#night ?? {};
-      return { scene: Scene.night, team: this.team, phase, hasBoss: heavies.some(({ kind }) => isBoss(kind)) };
+      const { phase = NightPhase.rest, wave = 1, omen } = this.#night ?? {};
+      return { scene: Scene.night, team: this.team, phase, wave, omen: omen?.kind ?? Omen.none };
     }
     if (lineup === null || standings === null) {
       return { scene: Scene.lobby, team: teamInLobby(plan) };

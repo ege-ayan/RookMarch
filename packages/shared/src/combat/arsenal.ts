@@ -99,8 +99,8 @@ export const Weapon = {
   horns: 55,
   /** What a drowned one bursts with. */
   bile: 56,
-  /** The gun that Old Iron carries. */
-  ironGun: 57,
+  /** A playing card with an edge. */
+  card: 57,
   owen: 58,
   sten: 59,
   greaseGun: 60,
@@ -130,8 +130,8 @@ export const Weapon = {
   pocket88: 83,
   scythe: 84,
   moonbeam: 85,
-  pocketOrgan: 86,
-  beehive: 87,
+  champagne: 86,
+  typewriter: 87,
   molotov: 88,
   alarmClock: 89,
   /** How an alarm clock ends. */
@@ -140,12 +140,13 @@ export const Weapon = {
   barrage: 91,
   blockbuster: 92,
   /** Of the machines that stand about at night. */
-  grapeshot: 93,
+  chandelier: 93,
   clockGun: 94,
-  /** What the dead shoot, spit and throw. */
-  berthaGun: 95,
+  /** A souvenir of the hotel, and the blizzard that is in it. */
+  snowGlobe: 95,
+  blizzard: 97,
+  /** What the dead spit and throw. */
   satchel: 96,
-  musket: 97,
   spark: 98,
   gob: 99,
   piat: 100,
@@ -186,8 +187,8 @@ export const WONDERS = [
   Weapon.pocket88,
   Weapon.scythe,
   Weapon.moonbeam,
-  Weapon.pocketOrgan,
-  Weapon.beehive,
+  Weapon.champagne,
+  Weapon.typewriter,
 ] as const;
 
 /** All that the stores of the night sell. */
@@ -261,6 +262,7 @@ export const THROWN_WEAPONS = [
   Weapon.ammoBox,
   Weapon.molotov,
   Weapon.alarmClock,
+  Weapon.snowGlobe,
   Weapon.medicineBox,
   Weapon.repairKit,
   Weapon.sandbags,
@@ -328,7 +330,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.tokarev]: TOKAREV,
   [Weapon.horns]: dead.HORNS,
   [Weapon.bile]: dead.BILE,
-  [Weapon.ironGun]: dead.IRON_GUN,
+  [Weapon.card]: dead.CARD,
   [Weapon.owen]: issued.OWEN,
   [Weapon.sten]: night.STEN,
   [Weapon.greaseGun]: night.GREASE_GUN,
@@ -357,18 +359,18 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.pocket88]: night.POCKET_88,
   [Weapon.scythe]: night.SCYTHE,
   [Weapon.moonbeam]: night.MOONBEAM,
-  [Weapon.pocketOrgan]: night.POCKET_ORGAN,
-  [Weapon.beehive]: night.BEEHIVE,
+  [Weapon.champagne]: night.CHAMPAGNE,
+  [Weapon.typewriter]: night.TYPEWRITER,
   [Weapon.molotov]: engines.MOLOTOV,
   [Weapon.alarmClock]: engines.ALARM_CLOCK,
   [Weapon.clockwork]: engines.CLOCKWORK,
   [Weapon.barrage]: engines.BARRAGE,
   [Weapon.blockbuster]: engines.BLOCKBUSTER,
-  [Weapon.grapeshot]: engines.GRAPESHOT,
+  [Weapon.chandelier]: engines.CHANDELIER,
   [Weapon.clockGun]: engines.CLOCK_GUN,
-  [Weapon.berthaGun]: dead.BERTHA_GUN,
+  [Weapon.snowGlobe]: engines.SNOW_GLOBE,
+  [Weapon.blizzard]: engines.BLIZZARD,
   [Weapon.satchel]: dead.SATCHEL,
-  [Weapon.musket]: dead.MUSKET,
   [Weapon.spark]: dead.SPARK,
   [Weapon.gob]: dead.GOB,
   [Weapon.piat]: issued.PIAT,

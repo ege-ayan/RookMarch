@@ -119,7 +119,7 @@ describe("finding a room", () => {
       mode: Mode.battle,
       map: MapId.mortain,
       hour: Hour.day,
-      nightHour: 1,
+      nightAct: 1,
       hasFriendlyFire: false,
       isOpen: true,
       ...USUAL_LENGTH,

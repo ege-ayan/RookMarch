@@ -1,6 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Affliction, type Afflictions } from "@rookmarch/shared/night/afflictions";
-import { ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { CRAWL_SPEED, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 
@@ -8,7 +8,7 @@ import { NOWHERE } from "./horde-grid.ts";
 
 /** How long each thing takes that has an end. */
 export const ACTION_TICKS = {
-  rise: Math.round(TICKS_PER_SECOND * 1.3),
+  rise: TICKS_PER_SECOND,
   /** Long enough to be seen coming even over a slow network. */
   windUp: TICKS_PER_SECOND / 2,
   swipe: Math.round(TICKS_PER_SECOND * 0.85),
@@ -20,6 +20,7 @@ const FRENZY = 1.35;
 const CHILLED = 0.45;
 /** One that has been cold for longer than this at a time is frozen to the ground. */
 const FROZEN_TICKS = TICKS_PER_SECOND * 4;
+const FROZEN_STIFF = 0.35;
 const MOST_CHILL_TICKS = TICKS_PER_SECOND * 7;
 
 /** One of the dead that is up. `Horde` moves it. */
@@ -40,6 +41,7 @@ export type Zombie = {
   fellFrom: number;
   /** What its door or its plates can still take. */
   armour: number;
+  readonly fullArmour: number;
   action: ZombieAction;
   /** How long it has been busy with that. */
   actionTicks: number;
@@ -61,6 +63,18 @@ export type Zombie = {
   /** The number of what it does now among the moves of its kind, and of what it tries next. */
   move: number | null;
   nextMove: number;
+  /** Until it does the greatest of its tricks again, for those that have more than one. */
+  timer: number;
+  /** What it had left when it began with something that can be spoiled, and where it goes with that. */
+  healthBefore: number;
+  goal: Position;
+  /** How many letters of dismissal it has had, and for how long it has been furious about that, because of whom. */
+  letters: number;
+  dismissed: { ticks: number; culpritId: number };
+  /** Whether it has already come back from a break. */
+  isOnSecondShift: boolean;
+  /** Whether it has waited long enough to be found. */
+  isImpatient: boolean;
   /** For so long it is cold, or twitches. */
   chillTicks: number;
   shockTicks: number;
@@ -98,6 +112,7 @@ export function risen(
     fall: 0,
     fellFrom: feet[1],
     armour: Math.round(commonHealth * armour),
+    fullArmour: Math.round(commonHealth * armour),
     action: ZombieAction.rise,
     actionTicks: 0,
     hasHelmet: hasHelmet || armour > 0,
@@ -111,6 +126,13 @@ export function risen(
     tricks: 0,
     move: null,
     nextMove: 0,
+    timer: 0,
+    healthBefore: fullHealth,
+    goal: feet,
+    letters: 0,
+    dismissed: { ticks: 0, culpritId: -1 },
+    isOnSecondShift: false,
+    isImpatient: false,
     chillTicks: 0,
     shockTicks: 0,
     burn: { ticks: 0, damage: 0, culpritId: -1 },
@@ -136,12 +158,18 @@ export function cool(zombie: Zombie, ticks: number): void {
   zombie.chillTicks = Math.min(MOST_CHILL_TICKS, zombie.chillTicks + ticks);
 }
 
+/** How much of a hit it feels. One that does not stir is hard to hurt. */
+export function tenderness({ kind, action }: Pick<Zombie, "kind" | "action">): number {
+  return kind === ZombieKind.patient && action === ZombieAction.freeze ? FROZEN_STIFF : 1;
+}
+
 /** What everybody can see is wrong with it. */
-export function afflictionsOf({ burn, chillTicks, shockTicks }: Zombie): Afflictions {
+export function afflictionsOf({ burn, chillTicks, shockTicks, dismissed }: Zombie): Afflictions {
   return (
     (burn.ticks > 0 ? Affliction.burn : 0) |
     (chillTicks > 0 ? Affliction.chill : 0) |
-    (shockTicks > 0 ? Affliction.shock : 0)
+    (shockTicks > 0 ? Affliction.shock : 0) |
+    (dismissed.ticks > 0 ? Affliction.dismissed : 0)
   );
 }
 

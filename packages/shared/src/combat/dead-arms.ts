@@ -16,34 +16,20 @@ export const BILE = {
   blast: { damage: 0, metres: 1, armour: NO_ARMOUR, nearArmour: 0, power: 0 },
 } as const satisfies Firearm;
 
-/** Slow enough to be seen coming, and enough for a wall. */
-export const IRON_GUN = {
-  ...CARGO,
-  muzzleSpeed: 48,
-  lifetimeTicks: TICKS_PER_SECOND * 4,
-  blast: { damage: 75, metres: 4.5, armour: { front: 200, side: 300, rear: 400 }, nearArmour: 0, power: 5 },
-} as const satisfies Firearm;
-
-/** What Big Bertha has for an arm. It takes a house to stop it, and then there is no house. */
-export const BERTHA_GUN = {
-  ...IRON_GUN,
-  muzzleSpeed: 42,
-  blast: { ...IRON_GUN.blast, damage: 95, metres: 6, power: 6 },
-} as const satisfies Firearm;
-
 /** Full of whatever its owner was meant to deliver. Thrown, or carried until it goes off. */
 export const SATCHEL = {
-  ...IRON_GUN,
+  ...CARGO,
   muzzleSpeed: 24,
-  blast: { ...IRON_GUN.blast, damage: 80, metres: 5, power: 3.4 },
+  lifetimeTicks: TICKS_PER_SECOND * 4,
+  blast: { damage: 70, metres: 5, armour: { front: 200, side: 300, rear: 400 }, nearArmour: 0, power: 2.4 },
 } as const satisfies Firearm;
 
-/** A bullet that one can step out of the way of, as its rifle was never cleaned. */
-export const MUSKET = {
+/** Dealt from a hand that is as large as a door. Slow enough to step aside. */
+export const CARD = {
   ...CARGO,
-  muzzleSpeed: 75,
-  lifetimeTicks: TICKS_PER_SECOND * 1.2,
-  force: { damage: 13, from: 30, to: 80, leastShare: 0.6 },
+  muzzleSpeed: 26,
+  lifetimeTicks: TICKS_PER_SECOND * 1.6,
+  force: { damage: 15, from: 40, to: 60, leastShare: 0.8 },
   blast: null,
 } as const satisfies Firearm;
 

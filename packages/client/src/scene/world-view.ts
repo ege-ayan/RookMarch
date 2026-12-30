@@ -6,7 +6,7 @@ import type { CratePose, PlanePose } from "@rookmarch/shared/protocol/poses";
 import type { StrikeNews } from "@rookmarch/shared/protocol/server-message";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
-import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { Color, MathUtils, type Object3D, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { MeshWorkers } from "./chunks/mesh-workers.ts";
 import type { NightAir } from "./climates.ts";
@@ -25,7 +25,7 @@ import { GlaresView } from "./night/glares-view.ts";
 import { LampShadow } from "./night/lamp-shadow.ts";
 import { type Beam, type Light, type Marker, middleOf, NightLight } from "./night/night-light.ts";
 import { PoolsView, type ShownPuddle } from "./night/pools-view.ts";
-import { type ShownGift, TrinketsView } from "./night/trinkets-view.ts";
+import { type ShownGift, type ShownToy, TrinketsView } from "./night/trinkets-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
 import { SkyDome } from "./sky/sky-dome.ts";
@@ -68,20 +68,22 @@ export type Viewpoint = { eyes: Position; yaw: number; pitch: number; roll?: num
 /** How finely the scene is drawn, in pixels from top to bottom, and whether things cast shadows. */
 export type PictureQuality = { renderHeight: number; hasShadows: boolean };
 
-/** What there is only at night. `torch` is how bright the one in the player's hand is, from 0 to 1. */
+/** What there is only in a night among the dead. */
 export type ShownNight = {
   zombies: readonly ShownZombie[];
   pieces: readonly ShownPiece[];
   /** The most important ones first. */
   lights: readonly Light[];
-  torch: number;
+  /** The torches of everybody, that of the player first. */
+  beams: readonly Beam[];
   stores: readonly ShownStore[];
   engines: readonly ShownEngine[];
   puddles: readonly ShownPuddle[];
   gifts: readonly ShownGift[];
-  /** Alarm clocks that ring. */
-  clocks: readonly Position[];
+  toys: readonly ShownToy[];
   sky: NightSky;
+  /** No lamp burns, not even as a glow in its glass. */
+  areLampsOut: boolean;
 };
 
 /** What the air is like, which colours the light and hides what is far away. */
@@ -280,6 +282,11 @@ export class WorldView {
     }
   }
 
+  /** Puts something into the world that only its maker moves, in the same light and air as everything else. */
+  bring(make: (haze: Haze) => Object3D): void {
+    this.#scene.add(make(this.#haze));
+  }
+
   setQuality({ renderHeight, hasShadows }: PictureQuality): void {
     this.#renderHeight = renderHeight;
     this.#hasShadows = hasShadows;
@@ -369,8 +376,9 @@ export class WorldView {
     const weather = this.#weatherOf(frame);
     this.#illuminate(frame, weather);
     this.#shine(eyes, weather);
-    this.#glares.show(frame.darkness?.beams ?? NO_BEAMS, frame.darkness?.markers ?? NO_MARKERS);
-    this.#shineLamps(eyes, frame.darkness?.beams ?? NO_BEAMS);
+    const { beams } = frame.night ?? frame.darkness ?? { beams: NO_BEAMS };
+    this.#glares.show(beams, frame.darkness?.markers ?? NO_MARKERS);
+    this.#shineLamps(eyes, beams);
     this.#clear(eyes, weather);
     this.#renderer.clear();
     this.#renderer.render(this.#scene, this.#camera);
@@ -464,7 +472,7 @@ export class WorldView {
     this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
     this.#stores.show(night?.stores ?? NO_STORES);
     this.#engines.show(night?.engines ?? [], seconds);
-    this.#trinkets.show(night?.gifts ?? [], night?.clocks ?? [], seconds);
+    this.#trinkets.show(night?.gifts ?? [], night?.toys ?? [], seconds);
     this.#pools.show(night?.puddles ?? NO_PUDDLES);
     this.#tanks.show(tanks, viewpoint.eyes, seconds);
     this.#strike.expect(
@@ -509,9 +517,8 @@ export class WorldView {
     this.#light.moonlight = moonlight === null ? null : new Color(moonlight);
     this.#clouds.mesh.visible = night === null;
     this.#hazeColor.set(haze);
-    this.#light.torch = night?.torch ?? 0;
     // In a battle the towns are blacked out.
-    this.#light.hasStreetLamps = darkness === null;
+    this.#light.hasStreetLamps = darkness === null && night?.areLampsOut !== true;
     this.#light.show((night ?? darkness)?.lights ?? NO_LIGHTS, this.#camera.matrixWorldInverse);
   }
 

@@ -27,7 +27,7 @@ Open the page, type a name, and you are in a battle. Everybody has everything fr
 - **Fight your own way.** Go in on foot, in a tank or in an aircraft, and choose again before every life. There are 65 weapons, 12 tanks and cars and 9 aircraft, and each handles like itself.
 - **Take the walls down.** Shells open houses, bombs flatten them and tanks drive right through. Every player sees the same hole.
 - **Play for ground or for kills.** Zone capture and team deathmatch, on six battle maps a kilometre long, by day and by night.
-- **Survive the Night Shift.** One to four players against 100 waves of the dead, with 38 kinds of them and a boss every hour.
+- **Survive the Night Shift.** New Year's Eve 1944, a snowed-in hotel, and a wake-up call for everybody, the dead included. One to four players try to see the morning.
 - **Bring friends, or nobody.** A link takes them straight into your room. Bots fill the empty places, from recruits to aces.
 
 <table>
@@ -37,7 +37,7 @@ Open the page, type a name, and you are in a battle. Everybody has everything fr
   </tr>
   <tr>
     <td><img src="packages/site/src/pictures/scenes/choice.webp" alt="The choice before a battle: the map, five loadouts, and cards of tanks and aircraft."></td>
-    <td><img src="packages/site/src/pictures/scenes/night-bosses.webp" alt="Six giants among the dead in front of a castle in the snow."></td>
+    <td><img src="packages/site/src/pictures/scenes/night-bosses.webp" alt="Four giants among the dead in the dark ballroom of a hotel."></td>
   </tr>
 </table>
 

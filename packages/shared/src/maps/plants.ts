@@ -19,28 +19,6 @@ export function growTree(world: VoxelWorld, x: number, z: number): void {
   world.fill({ from: [x, ground, z], to: [x + 2, crown + 2, z + 2] }, Material.wood);
 }
 
-/** A small tree of an orchard, low enough to hide what stands under it from above. */
-export function growFruitTree(world: VoxelWorld, x: number, z: number): void {
-  const ground = world.groundAt(x, z);
-  const crown = ground + 5;
-  world.fill({ from: [x, ground, z], to: [x + 1, crown + 1, z + 1] }, Material.wood);
-  world.fill({ from: [x - 2, crown, z - 2], to: [x + 3, crown + 3, z + 3] }, Material.foliage);
-  world.fill({ from: [x - 1, crown + 3, z - 1], to: [x + 2, crown + 4, z + 2] }, Material.foliage);
-}
-
-/** A hedge on a bank of earth, too high to look or to jump over. Straight, from one place to another in blocks. */
-export function growHedge(world: VoxelWorld, from: readonly [number, number], to: readonly [number, number]): void {
-  const steps = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
-  for (let step = 0; step < steps; step += 1) {
-    const x = from[0] + Math.round(((to[0] - from[0]) * step) / steps);
-    const z = from[1] + Math.round(((to[1] - from[1]) * step) / steps);
-    const ground = world.groundAt(x, z);
-    const height = 5 + (scatter(x >> 2, z >> 2) % 3);
-    world.fill({ from: [x, ground, z], to: [x + 2, ground + 1, z + 2] }, Material.soil);
-    world.fill({ from: [x, ground + 1, z], to: [x + 2, ground + height, z + 2] }, Material.foliage);
-  }
-}
-
 const FRONDS = [
   [1, 0],
   [-1, 0],

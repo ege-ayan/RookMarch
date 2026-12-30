@@ -1,6 +1,7 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { BOONS, type Boon } from "@rookmarch/shared/night/boons";
+import { TOY_KINDS, ToyKind } from "@rookmarch/shared/night/night-state";
 import { Team } from "@rookmarch/shared/team";
 import { Color, Group, InstancedMesh, Object3D, type ShaderMaterial } from "three";
 
@@ -14,21 +15,29 @@ import { GIFT_MODELS } from "./trinket-models.ts";
 /** `secondsLeft` is how long it still lies there. */
 export type ShownGift = { kind: Boon; place: Position; secondsLeft: number };
 
+/** What somebody has thrown that goes on for a while. */
+export type ShownToy = { kind: ToyKind; place: Position };
+
+const TOY_WEAPONS: Readonly<Record<ToyKind, ThrownWeapon>> = {
+  [ToyKind.alarmClock]: Weapon.alarmClock,
+  [ToyKind.snowGlobe]: Weapon.snowGlobe,
+};
+
 const CAPACITY = 12;
 const GIFT = { voxelMetres: 0.045, height: 0.9, bob: 0.1, radiansPerSecond: 2 } as const;
 /** So long before it is gone it begins to flicker. */
 const FLICKERS_SECONDS = 6;
-/** The clock is larger on the ground than in a hand, so that it can be found. */
-const CLOCK_SCALE = WEAPON_VOXEL_METRES * 1.6;
+/** They are larger on the ground than in a hand, so that they can be found. */
+const TOY_SCALE = WEAPON_VOXEL_METRES * 1.6;
 const GIFT_LIGHT = shining(new Color("#ffffff").multiplyScalar(1.15));
 const PLAIN = new Color("#ffffff");
 
-/** Draws what lies about at night: what the dead have left, and clocks that ring. */
+/** Draws what lies about at night: what the dead have left, and toys that people have thrown. */
 export class TrinketsView {
   readonly group = new Group();
   readonly #material: ShaderMaterial;
   readonly #gifts = new Map<Boon, InstancedMesh>();
-  readonly #clocks: InstancedMesh;
+  readonly #toys = new Map<ToyKind, InstancedMesh>();
   readonly #placed = new Object3D();
   #age = 0;
 
@@ -37,14 +46,16 @@ export class TrinketsView {
     for (const boon of BOONS) {
       this.#gifts.set(boon, this.#mesh(GIFT_MODELS[boon]));
     }
-    this.#clocks = this.#mesh(thrownModel(Weapon.alarmClock, Team.allies));
+    for (const kind of TOY_KINDS) {
+      this.#toys.set(kind, this.#mesh(thrownModel(TOY_WEAPONS[kind], Team.allies)));
+    }
     this.show([], [], 0);
   }
 
   /** Shows exactly these. */
-  show(gifts: readonly ShownGift[], clocks: readonly Position[], seconds: number): void {
+  show(gifts: readonly ShownGift[], toys: readonly ShownToy[], seconds: number): void {
     this.#age += seconds;
-    for (const mesh of [...this.#gifts.values(), this.#clocks]) {
+    for (const mesh of [...this.#gifts.values(), ...this.#toys.values()]) {
       mesh.count = 0;
     }
     for (const { kind, place, secondsLeft } of gifts) {
@@ -58,14 +69,14 @@ export class TrinketsView {
         this.#add(mesh, GIFT_LIGHT);
       }
     }
-    for (const [x, y, z] of clocks) {
-      // It jumps about as it rings.
-      this.#placed.position.set(x, y + 0.03 + Math.abs(Math.sin(this.#age * 38)) * 0.05, z);
-      this.#placed.rotation.set(0, x + z, Math.sin(this.#age * 57) * 0.2);
-      this.#placed.scale.setScalar(CLOCK_SCALE);
-      this.#add(this.#clocks, PLAIN);
+    for (const { kind, place } of toys) {
+      const mesh = this.#toys.get(kind);
+      if (mesh !== undefined) {
+        this.#play(kind, place);
+        this.#add(mesh, PLAIN);
+      }
     }
-    for (const mesh of [...this.#gifts.values(), this.#clocks]) {
+    for (const mesh of [...this.#gifts.values(), ...this.#toys.values()]) {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor !== null) {
@@ -75,11 +86,26 @@ export class TrinketsView {
   }
 
   dispose(): void {
-    for (const mesh of [...this.#gifts.values(), this.#clocks]) {
+    for (const mesh of [...this.#gifts.values(), ...this.#toys.values()]) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
     this.#material.dispose();
+  }
+
+  /** A clock jumps about as it rings. A globe rises over its own blizzard and spins. */
+  #play(kind: ToyKind, [x, y, z]: Position): void {
+    this.#placed.scale.setScalar(TOY_SCALE);
+    switch (kind) {
+      case ToyKind.alarmClock:
+        this.#placed.position.set(x, y + 0.03 + Math.abs(Math.sin(this.#age * 38)) * 0.05, z);
+        this.#placed.rotation.set(0, x + z, Math.sin(this.#age * 57) * 0.2);
+        break;
+      case ToyKind.snowGlobe:
+        this.#placed.position.set(x, y + 0.7 + Math.sin(this.#age * 5) * 0.1, z);
+        this.#placed.rotation.set(0.3, this.#age * 11, 0);
+        break;
+    }
   }
 
   #add(mesh: InstancedMesh, tint: Color): void {

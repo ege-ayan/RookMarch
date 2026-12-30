@@ -22,7 +22,6 @@ export const FINISH_GLSL = /* glsl */ `
   uniform vec3 haze;
   uniform vec2 hazeRange;
   uniform float night;
-  uniform float torch;
   uniform vec3 moonlight;
   // Each at its place as the camera sees it, and how far it reaches.
   uniform vec4 lights[${MOST_LIGHTS}];
@@ -51,8 +50,6 @@ export const FINISH_GLSL = /* glsl */ `
 
   // Shades per colour channel. Few enough to see, which is the look we want.
   const float SHADES = 28.0;
-
-  const vec3 TORCHLIGHT = vec3(1.15, 1.0, 0.74);
 
   // An ordered 4x4 pattern from -0.5 to 0.5 that hides the steps between shades.
   float dither(ivec2 pixel) {
@@ -89,11 +86,9 @@ export const FINISH_GLSL = /* glsl */ `
     return light;
   }
 
-  // Everything that shines there at night: the moon, the torch in the hand, and lamps, flashes and fires.
-  vec3 nightLight(vec3 seen, float metres) {
-    float aside = length(seen.xy + vec2(0.0, 0.1)) / max(-seen.z, 0.01);
-    float cone = (1.0 - smoothstep(0.12, 0.5, aside)) * step(seen.z, 0.0);
-    vec3 light = moonlight + beamLight(seen) + TORCHLIGHT * torch * cone * (1.0 - smoothstep(3.0, 38.0, metres));
+  // Everything that shines there at night: the moon, lamps that shine one way, and lamps, flashes and fires.
+  vec3 nightLight(vec3 seen) {
+    vec3 light = moonlight + beamLight(seen);
     for (int index = 0; index < ${MOST_LIGHTS}; index += 1) {
       vec4 lamp = lights[index];
       float near = max(0.0, 1.0 - distance(seen, lamp.xyz) / max(lamp.w, 0.01));
@@ -118,7 +113,7 @@ export const FINISH_GLSL = /* glsl */ `
 
   vec4 finished(vec3 color, vec3 seen, float shines) {
     float metres = length(seen);
-    vec3 lit = night > 0.0 ? color * mix(vec3(1.0), nightLight(seen, metres), night * (1.0 - shines)) : color;
+    vec3 lit = night > 0.0 ? color * mix(vec3(1.0), nightLight(seen), night * (1.0 - shines)) : color;
     // What shines is seen through the haze from further away.
     float hidden = smoothstep(hazeRange.x, hazeRange.y, metres * (1.0 - 0.45 * night * shines));
     return shaded(hidden > 0.0 ? mix(lit, air(seen / metres), hidden) : lit);

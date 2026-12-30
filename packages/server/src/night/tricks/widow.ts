@@ -20,7 +20,7 @@ export function playWidow(zombie: Zombie, { nearest, sees, settle }: Surrounding
   }
   settle();
   const isDisturbed = nearest !== null && nearest.metres < PATIENCE_METRES && sees(nearest.prey);
-  if (isDisturbed || zombie.health < zombie.fullHealth || zombie.actionTicks > PATIENCE_TICKS) {
+  if (isDisturbed || zombie.health < zombie.fullHealth || zombie.isImpatient || zombie.actionTicks > PATIENCE_TICKS) {
     begin(zombie, ZombieAction.walk);
   }
   return BUSY;

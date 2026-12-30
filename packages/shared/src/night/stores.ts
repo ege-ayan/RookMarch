@@ -1,15 +1,16 @@
 import { HAND_WEAPONS, type HandWeapon, type ThrownWeapon, Weapon } from "../combat/arsenal.ts";
 import { lacksSpares, lacksThrown, type Soldier } from "../combat/soldier.ts";
-import { hasRation, Ration } from "./rations.ts";
+import { countDrinks, Drink, hasDrink, MOST_DRINKS } from "./drinks.ts";
+import { MOST_POLISH, polishPrice } from "./polish.ts";
 
 /** Where points can be spent. */
 export const StoreKind = {
   ammunition: 0,
   guns: 1,
-  /** What makes someone stronger until they die. */
-  rations: 2,
-  /** Makes all weapons of someone stronger for the rest of the night. */
-  armourer: 3,
+  /** Where a cocktail makes someone stronger until they die. */
+  bar: 2,
+  /** Makes the weapon in somebody's hands stronger, and gives it a new name. */
+  polisher: 3,
   /** Guns for whoever has saved up. */
   quartermaster: 4,
   /** What cuts, stabs and breaks bones. */
@@ -30,8 +31,8 @@ export const OfferKind = {
   spares: 0,
   thrown: 1,
   weapon: 2,
-  ration: 3,
-  tuning: 4,
+  drink: 3,
+  polish: 4,
   throwable: 5,
   lot: 6,
   call: 7,
@@ -59,8 +60,8 @@ export type Offer =
   | { kind: typeof OfferKind.weapon; weapon: HandWeapon; price: number }
   /** Takes the place of what they throw. */
   | { kind: typeof OfferKind.throwable; weapon: ThrownWeapon; price: number }
-  | { kind: typeof OfferKind.ration; ration: Ration }
-  | { kind: typeof OfferKind.tuning }
+  | { kind: typeof OfferKind.drink; drink: Drink }
+  | { kind: typeof OfferKind.polish }
   /** Any weapon at all. */
   | { kind: typeof OfferKind.lot }
   | { kind: typeof OfferKind.call; call: Call }
@@ -70,24 +71,22 @@ export type Offer =
 /** Who wants to buy something. */
 export type Customer = {
   soldier: Soldier;
-  /** How often the armourer has worked for them. */
-  tuning: number;
-  /** How often they have bought smelling salts, which get dearer. */
-  saltsBought: number;
+  /** How often the weapon in their hands has been polished. */
+  polish: number;
 };
 
-const PRICES = { spares: 300, thrown: 200, saltsRise: 500, lot: 950, repair: 600 } as const;
+const PRICES = { spares: 300, thrown: 200, lot: 950, repair: 600 } as const;
 
-const RATION_PRICES: Readonly<Record<Ration, number>> = {
-  [Ration.iron]: 2000,
-  [Ration.coffee]: 1500,
-  [Ration.socks]: 1500,
-  [Ration.flask]: 1500,
-  [Ration.pockets]: 1500,
-  [Ration.salts]: 1500,
-  [Ration.charm]: 3000,
-  [Ration.carrots]: 2500,
-  [Ration.horseshoe]: 2000,
+const DRINK_PRICES: Readonly<Record<Drink, number>> = {
+  [Drink.stoneFence]: 2000,
+  [Drink.irishCoffee]: 1500,
+  [Drink.moscowMule]: 1500,
+  [Drink.corpseReviver]: 1500,
+  [Drink.lastWord]: 2000,
+  [Drink.bloodyMary]: 2500,
+  [Drink.whiteLady]: 2500,
+  [Drink.blackVelvet]: 2000,
+  [Drink.blueBlazer]: 2000,
 };
 
 const CALL_PRICES: Readonly<Record<Call, number>> = {
@@ -96,55 +95,47 @@ const CALL_PRICES: Readonly<Record<Call, number>> = {
   [Call.supplies]: 2500,
 };
 
-/** What each visit to the armourer costs, and how much harder all weapons hit after so many: about one for each hour. */
-const TUNING_PRICES = [1500, 3000, 5000, 7000, 9000, 11_000, 13_000, 15_000, 18_000] as const;
-const TUNED_FORCE = [1, 1.5, 2.25, 3, 3.8, 4.8, 6, 7.4, 9, 11] as const;
-export const MOST_TUNING = TUNING_PRICES.length;
-
 type Priced = readonly (readonly [weapon: HandWeapon, price: number])[];
 
 const COMMON_GUNS: Priced = [
   [Weapon.webley, 400],
-  [Weapon.m1Carbine, 450],
-  [Weapon.garand, 500],
-  [Weapon.sten, 500],
-  [Weapon.trenchGun, 600],
-  [Weapon.sawnOff, 650],
-  [Weapon.mp40, 700],
-  [Weapon.mauserC96, 700],
-  [Weapon.ppsh, 900],
+  [Weapon.m1Carbine, 500],
+  [Weapon.garand, 600],
+  [Weapon.sten, 600],
+  [Weapon.sawnOff, 750],
+  [Weapon.trenchGun, 900],
+  [Weapon.mp40, 900],
+  [Weapon.ppsh, 1200],
 ];
 
 const FINE_GUNS: Priced = [
-  [Weapon.kar98kScoped, 1200],
-  [Weapon.stg44, 1500],
-  [Weapon.mg42, 1500],
-  [Weapon.bren, 1600],
-  [Weapon.auto5, 1700],
-  [Weapon.fg42, 1800],
-  [Weapon.grenadePistol, 1800],
-  [Weapon.panzerfaust, 2000],
-  [Weapon.browning, 2800],
+  [Weapon.mauserC96, 1000],
+  [Weapon.kar98kScoped, 1400],
+  [Weapon.stg44, 1700],
+  [Weapon.auto5, 1900],
+  [Weapon.fg42, 2000],
+  [Weapon.mg42, 2200],
+  [Weapon.grenadePistol, 2200],
+  [Weapon.browning, 3000],
 ];
 
 const BLADES: Priced = [
-  [Weapon.pitchfork, 700],
-  [Weapon.axe, 900],
-  [Weapon.sabre, 1200],
-  [Weapon.sledgehammer, 1600],
-  [Weapon.scythe, 6500],
+  [Weapon.pitchfork, 600],
+  [Weapon.axe, 800],
+  [Weapon.sabre, 1100],
+  [Weapon.sledgehammer, 1500],
+  [Weapon.scythe, 5000],
 ];
 
 const INVENTIONS: Priced = [
-  [Weapon.nailer, 4500],
-  [Weapon.icebox, 5500],
-  [Weapon.flamethrower, 6000],
-  [Weapon.turnipGun, 7000],
-  [Weapon.sawmill, 7500],
-  [Weapon.arcLamp, 8000],
-  [Weapon.moonbeam, 9000],
-  [Weapon.thunderBell, 10_000],
-  [Weapon.pocket88, 11_000],
+  [Weapon.champagne, 3500],
+  [Weapon.icebox, 4000],
+  [Weapon.flamethrower, 4500],
+  [Weapon.typewriter, 5500],
+  [Weapon.sawmill, 6000],
+  [Weapon.arcLamp, 6500],
+  [Weapon.thunderBell, 7500],
+  [Weapon.pocket88, 8500],
 ];
 
 /** What nobody would open a crate for. */
@@ -175,10 +166,11 @@ export const OFFERS: Readonly<Record<StoreKind, readonly Offer[]>> = {
     { kind: OfferKind.throwable, weapon: Weapon.grenade, price: 300 },
     { kind: OfferKind.throwable, weapon: Weapon.molotov, price: 500 },
     { kind: OfferKind.throwable, weapon: Weapon.alarmClock, price: 1200 },
+    { kind: OfferKind.throwable, weapon: Weapon.snowGlobe, price: 2500 },
   ],
   [StoreKind.guns]: forSale(COMMON_GUNS),
-  [StoreKind.rations]: Object.values(Ration).map((ration) => ({ kind: OfferKind.ration, ration })),
-  [StoreKind.armourer]: [{ kind: OfferKind.tuning }],
+  [StoreKind.bar]: Object.values(Drink).map((drink) => ({ kind: OfferKind.drink, drink })),
+  [StoreKind.polisher]: [{ kind: OfferKind.polish }],
   [StoreKind.quartermaster]: forSale(FINE_GUNS),
   [StoreKind.blades]: forSale(BLADES),
   [StoreKind.inventor]: forSale(INVENTIONS),
@@ -187,7 +179,7 @@ export const OFFERS: Readonly<Record<StoreKind, readonly Offer[]>> = {
   [StoreKind.mason]: [{ kind: OfferKind.repair }, { kind: OfferKind.throwable, weapon: Weapon.sandbags, price: 250 }],
 };
 
-export function priceOf(offer: Offer, { tuning, saltsBought }: Pick<Customer, "tuning" | "saltsBought">): number {
+export function priceOf(offer: Offer, { polish }: Pick<Customer, "polish">): number {
   switch (offer.kind) {
     case OfferKind.spares:
       return PRICES.spares;
@@ -196,10 +188,10 @@ export function priceOf(offer: Offer, { tuning, saltsBought }: Pick<Customer, "t
     case OfferKind.weapon:
     case OfferKind.throwable:
       return offer.price;
-    case OfferKind.ration:
-      return RATION_PRICES[offer.ration] + (offer.ration === Ration.salts ? saltsBought * PRICES.saltsRise : 0);
-    case OfferKind.tuning:
-      return TUNING_PRICES[Math.min(tuning, MOST_TUNING - 1)] ?? 0;
+    case OfferKind.drink:
+      return DRINK_PRICES[offer.drink];
+    case OfferKind.polish:
+      return polishPrice(polish);
     case OfferKind.lot:
       return PRICES.lot;
     case OfferKind.call:
@@ -210,8 +202,8 @@ export function priceOf(offer: Offer, { tuning, saltsBought }: Pick<Customer, "t
 }
 
 /** Whether somebody would get anything for their points. */
-export function isUseful(offer: Offer, { soldier, tuning }: Customer): boolean {
-  const { arms, rations } = soldier;
+export function isUseful(offer: Offer, { soldier, polish }: Customer): boolean {
+  const { arms, drinks } = soldier;
   switch (offer.kind) {
     case OfferKind.spares:
       return lacksSpares(soldier);
@@ -221,18 +213,13 @@ export function isUseful(offer: Offer, { soldier, tuning }: Customer): boolean {
       return arms.thrown !== offer.weapon;
     case OfferKind.weapon:
       return !Object.values(arms.weapons).includes(offer.weapon);
-    case OfferKind.ration:
-      return !hasRation(rations, offer.ration);
-    case OfferKind.tuning:
-      return tuning < MOST_TUNING;
+    case OfferKind.drink:
+      return !hasDrink(drinks, offer.drink) && countDrinks(drinks) < MOST_DRINKS;
+    case OfferKind.polish:
+      return polish < MOST_POLISH;
     case OfferKind.lot:
     case OfferKind.call:
     case OfferKind.repair:
       return true;
   }
-}
-
-/** How much harder the weapons of someone hit whom the armourer has helped so often. */
-export function tunedForce(tuning: number): number {
-  return TUNED_FORCE[Math.min(tuning, MOST_TUNING)] ?? 1;
 }

@@ -102,3 +102,21 @@ export function picked(notes: readonly Note[], beats: number): Note[] {
     })),
   );
 }
+
+/** One deep note and two high ones for each bar of three, as at a ball. The chords are held ones. */
+export function waltzed(
+  changes: readonly Chord[],
+  voices: readonly Note[],
+  from: number,
+): { deep: Note[]; high: Note[] } {
+  const bars = changes.flatMap(({ at, beats, bass }, index) => {
+    const pitches = voices[index]?.pitches ?? [];
+    return Array.from({ length: Math.round(beats / 3) }, (_, bar) => ({ at: at + bar * 3, bass, pitches }));
+  });
+  return {
+    deep: bars.map(({ at, bass }) => ({ at, beats: 0.9, pitches: [from + bass], force: 0.85 })),
+    high: bars.flatMap(({ at, pitches }) =>
+      [1, 2].map((beat) => ({ at: at + beat, beats: 0.45, pitches, force: beat === 1 ? 0.62 : 0.5 })),
+    ),
+  };
+}

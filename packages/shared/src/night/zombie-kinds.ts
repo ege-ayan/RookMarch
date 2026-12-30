@@ -1,130 +1,81 @@
-/** The dead that get up again. All of them share one body, the large ones a larger one. */
+/** The dead that work nights. All of them share one body, the large ones a larger one. */
 export const ZombieKind = {
-  /** Walks. */
-  shambler: 0,
-  jogger: 1,
-  sprinter: 2,
-  /** Full of water that has gone bad. Bursts beside people. */
-  drowned: 3,
-  /** Calls more of them with a siren. */
-  howler: 4,
-  /** Jumps at people and holds them down. */
-  leaper: 5,
-  /** Walks behind a door. */
-  doorman: 6,
-  /** Runs through walls. */
-  ox: 7,
-  /** Wears what is left of a tank, and its gun. */
-  oldIron: 8,
+  /** In evening dress, and in a hurry. */
+  guest: 0,
+  /** In field grey. Only somebody who sprints gets away from it. */
+  runner: 1,
   /** Runs on all fours, below where people aim. */
-  creeper: 9,
+  creeper: 2,
   /** Never took off its breastplate. */
-  trencher: 10,
-  /** Still fires its rifle, more or less at people. */
-  conscript: 11,
+  trencher: 3,
+  /** Full of water that has gone bad. Bursts beside people. */
+  drowned: 4,
+  /** Calls more of them with a siren. */
+  howler: 5,
+  /** Jumps at people and holds them down. */
+  leaper: 6,
+  /** Walks behind a door. */
+  doorman: 7,
   /** Burns, and leaves a fire where it falls. */
-  cinder: 12,
+  cinder: 8,
   /** Runs at people with a satchel that is about to go off. */
-  courier: 13,
+  courier: 9,
   /** Goes under the ground and comes up beside people. */
-  digger: 14,
-  /** Sews the others together again. */
-  sawbones: 15,
-  /** Drives on whoever hears its drum. */
-  drummer: 16,
-  /** Spits puddles from afar. */
-  spitter: 17,
-  /** Frozen through. The ground freezes with it where it breaks. */
-  frostbite: 18,
+  digger: 10,
   /** Throws lightning. */
-  wireman: 19,
+  wireman: 11,
   /** Can hardly be seen but for its eyes. */
-  shade: 20,
+  shade: 12,
   /** Weeps, and wants to be left alone. */
-  widow: 21,
+  widow: 13,
+  /** Only moves while nobody looks at it. */
+  patient: 14,
+  /** Carries a trunk with company in it. */
+  porter: 15,
+  /** Lies there under the name of a friend and calls for help. */
+  impostor: 16,
   /** Jumps into a room with a cleaver. */
-  butcher: 22,
-  /** Calls up others right where people stand. */
-  undertaker: 23,
+  butcher: 17,
   /** Breathes fire. */
-  stoker: 24,
-  /** Its bell throws everybody down who stands near. */
-  bellringer: 25,
-  /** Throws one satchel after the other. */
-  sapper: 26,
-  /** Makes all the others whole again. */
-  matron: 27,
-  /** Charges again and again. */
-  hussar: 28,
-  /** The great ones, one for each hour of the night. Old Iron is the first of them. */
-  organist: 29,
-  millpond: 30,
-  bertha: 31,
-  baron: 32,
-  boilerman: 33,
-  elmo: 34,
-  colossus: 35,
-  winter: 36,
-  miller: 37,
+  stoker: 18,
+  /** The great ones, one at the end of each act. */
+  concierge: 19,
+  soprano: 20,
+  foreman: 21,
+  marshal: 22,
 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 
 export const ZOMBIE_KINDS: readonly ZombieKind[] = Object.values(ZombieKind);
 
 /** Those that come in crowds. */
-export const COMMONS = [
-  ZombieKind.shambler,
-  ZombieKind.jogger,
-  ZombieKind.sprinter,
-  ZombieKind.creeper,
-  ZombieKind.trencher,
-] as const;
+export const COMMONS = [ZombieKind.guest, ZombieKind.runner, ZombieKind.creeper, ZombieKind.trencher] as const;
+export type Common = (typeof COMMONS)[number];
 
-/** Each of these breaks a habit of people. Only a few are up at the same time. They are in the order in which they first come. */
+/** Each of these breaks a habit of people. In the order in which they first come. */
 export const SPECIALS = [
-  ZombieKind.drowned,
-  ZombieKind.howler,
-  ZombieKind.leaper,
-  ZombieKind.doorman,
-  ZombieKind.conscript,
-  ZombieKind.cinder,
-  ZombieKind.courier,
-  ZombieKind.digger,
-  ZombieKind.sawbones,
-  ZombieKind.drummer,
-  ZombieKind.spitter,
-  ZombieKind.frostbite,
-  ZombieKind.wireman,
   ZombieKind.shade,
+  ZombieKind.leaper,
+  ZombieKind.porter,
+  ZombieKind.courier,
+  ZombieKind.drowned,
+  ZombieKind.patient,
   ZombieKind.widow,
+  ZombieKind.cinder,
+  ZombieKind.howler,
+  ZombieKind.impostor,
+  ZombieKind.doorman,
+  ZombieKind.digger,
+  ZombieKind.wireman,
 ] as const;
 export type Special = (typeof SPECIALS)[number];
 
 /** One of these is a fight of its own. In the order in which they first come. */
-export const MINIBOSSES = [
-  ZombieKind.ox,
-  ZombieKind.butcher,
-  ZombieKind.undertaker,
-  ZombieKind.stoker,
-  ZombieKind.bellringer,
-  ZombieKind.sapper,
-  ZombieKind.matron,
-  ZombieKind.hussar,
-] as const;
+export const MINIBOSSES = [ZombieKind.butcher, ZombieKind.stoker] as const;
 
-/** At the end of each hour one of these. */
-export const BOSSES = [
-  ZombieKind.oldIron,
-  ZombieKind.organist,
-  ZombieKind.millpond,
-  ZombieKind.bertha,
-  ZombieKind.baron,
-  ZombieKind.boilerman,
-  ZombieKind.elmo,
-  ZombieKind.colossus,
-  ZombieKind.winter,
-  ZombieKind.miller,
-] as const;
+/** At the end of each act one of these. */
+export const BOSSES = [ZombieKind.concierge, ZombieKind.soprano, ZombieKind.foreman, ZombieKind.marshal] as const;
+export type Boss = (typeof BOSSES)[number];
 
 export const HEAVIES = [...MINIBOSSES, ...BOSSES] as const;
 export type Heavy = (typeof HEAVIES)[number];
@@ -133,12 +84,17 @@ export function isSpecial(kind: ZombieKind): kind is Special {
   return SPECIALS.some((one) => one === kind);
 }
 
-export function isBoss(kind: ZombieKind): boolean {
+export function isBoss(kind: ZombieKind): kind is Boss {
   return BOSSES.some((one) => one === kind);
 }
 
 export function isHeavy(kind: ZombieKind): kind is Heavy {
   return HEAVIES.some((one) => one === kind);
+}
+
+/** Those that wait to be found. A wave does not hold back others because of them. */
+export function lurks(kind: ZombieKind): boolean {
+  return kind === ZombieKind.patient || kind === ZombieKind.widow || kind === ZombieKind.impostor;
 }
 
 /** What one of the dead is busy with, as far as it can be seen. How it walks shows by itself. */
@@ -180,6 +136,16 @@ export const ZombieAction = {
   hurl: 18,
   /** Cannot help it when the organ plays. */
   dance: 19,
+  /** Strikes the desk bell. When the light comes back, it is elsewhere. */
+  ring: 20,
+  /** Does not stir, because somebody looks. */
+  freeze: 21,
+  /** Lies on the floor and holds out a hand. */
+  plead: 22,
+  /** Holds a note that no lamp survives. */
+  sing: 23,
+  /** Lays a card on the table. */
+  deal: 24,
 } as const;
 export type ZombieAction = (typeof ZombieAction)[keyof typeof ZombieAction];
 

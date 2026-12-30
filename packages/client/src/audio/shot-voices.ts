@@ -178,9 +178,9 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.ram]: RELEASE,
   [Weapon.horns]: RELEASE,
   [Weapon.bile]: RELEASE,
-  [Weapon.ironGun]: {
-    hiss: { from: 2200, to: 80, seconds: 1.1, volume: 1.1 },
-    tone: { from: 70, to: 22, seconds: 0.7, volume: 1.3 },
+  [Weapon.card]: {
+    hiss: { from: 5200, to: 2200, seconds: 0.12, volume: 0.4 },
+    tone: { from: 520, to: 240, seconds: 0.05, volume: 0.15 },
   },
   [Weapon.flak]: {
     hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
@@ -351,30 +351,29 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 6400, to: 5200, seconds: 0.1, volume: 0.05 },
     tone: { from: 523, to: 520, seconds: 0.12, volume: 0.12 },
   },
-  [Weapon.pocketOrgan]: {
-    hiss: { from: 2600, to: 700, seconds: 0.5, volume: 0.6 },
-    tone: { from: 330, to: 120, seconds: 0.3, volume: 0.35 },
+  /** A cork. */
+  [Weapon.champagne]: {
+    hiss: { from: 3400, to: 1500, seconds: 0.32, volume: 0.35 },
+    tone: { from: 460, to: 130, seconds: 0.09, volume: 1 },
   },
-  [Weapon.beehive]: {
-    hiss: { from: 2400, to: 900, seconds: 0.4, volume: 0.4 },
-    tone: { from: 232, to: 208, seconds: 0.9, volume: 0.4 },
+  /** A key, and the bar that it throws. */
+  [Weapon.typewriter]: {
+    hiss: { from: 4600, to: 2100, seconds: 0.05, volume: 0.55 },
+    tone: { from: 240, to: 170, seconds: 0.05, volume: 0.5 },
   },
   [Weapon.molotov]: THROW,
   [Weapon.alarmClock]: THROW,
+  [Weapon.snowGlobe]: THROW,
+  [Weapon.blizzard]: RELEASE,
   [Weapon.clockwork]: RELEASE,
   [Weapon.barrage]: RELEASE,
   [Weapon.blockbuster]: RELEASE,
-  [Weapon.grapeshot]: SHOTGUN,
+  [Weapon.chandelier]: RELEASE,
   [Weapon.clockGun]: {
     hiss: { from: 3900, to: 420, seconds: 0.12, volume: 0.6 },
     tone: { from: 150, to: 60, seconds: 0.09, volume: 0.6 },
   },
-  [Weapon.berthaGun]: HEAVY_GUN,
   [Weapon.satchel]: THROW,
-  [Weapon.musket]: {
-    hiss: { from: 2600, to: 180, seconds: 0.4, volume: 0.6 },
-    tone: { from: 120, to: 40, seconds: 0.18, volume: 0.6 },
-  },
   [Weapon.spark]: {
     hiss: { from: 7000, to: 1200, seconds: 0.3, volume: 0.6 },
     tone: { from: 700, to: 80, seconds: 0.22, volume: 0.3 },
