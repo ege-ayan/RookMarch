@@ -8,6 +8,7 @@ Last updated: 29 December 2026
 | Topic | Decision |
 |---|---|
 | Name | Rookmarch. The repository is RookMarch, and its packages are `@rookmarch/*` |
+| Licence | MIT |
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |

@@ -73,3 +73,7 @@ After changing `packages/server/wrangler.jsonc`, run `pnpm --filter @rookmarch/s
 A quick match has bots to shoot at, and in a room of your own you add them yourself. For the load of real connections, send fake players into your room: `pnpm --filter @rookmarch/tools crowd CODE 6`. They run about, fire and now and then drive a tank or fly a plane until you stop the command.
 
 To feel the game on a bad network, open it with `?lag=150&loss=2`: 150 ms more to the server and back, and 2% of packets lost.
+
+## Licence
+
+[MIT](LICENSE).
