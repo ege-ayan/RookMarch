@@ -3,7 +3,13 @@ import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
 import { type Blast, type BulletForce, damageAt, shareAfter } from "@rookmarch/shared/combat/firearm";
 import { bounced } from "@rookmarch/shared/combat/grenade";
-import { BodyPart, DAMAGE_SHARE, firstBodyPart, firstStruckPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
+import {
+  BodyPart,
+  DAMAGE_SHARE,
+  firstBodyPart,
+  firstStruckPart,
+  type Target,
+} from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";

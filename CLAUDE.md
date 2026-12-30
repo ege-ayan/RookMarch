@@ -1,6 +1,6 @@
 # Rookmarch
 
-The game is called Rookmarch.
+The game is called Rookmarch. The repository is RookMarch, and its packages are `@rookmarch/*`.
 
 - Read [docs/PLAN.md](docs/PLAN.md) before designing anything, and update it when a decision changes.
 - Follow [CODING_STANDARDS.md](CODING_STANDARDS.md).
