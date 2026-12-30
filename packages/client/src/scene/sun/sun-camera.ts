@@ -13,7 +13,7 @@ import {
 import { SUNWARD } from "./sunlight.ts";
 
 /** From the cube that a camera sees to shares of its picture. */
-const TO_SHARES = new Matrix4().makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5);
+export const TO_SHARES = new Matrix4().makeScale(0.5, 0.5, 0.5).setPosition(0.5, 0.5, 0.5);
 
 /** Looks along the light of the sun at what is on a layer. */
 export class SunCamera extends OrthographicCamera {

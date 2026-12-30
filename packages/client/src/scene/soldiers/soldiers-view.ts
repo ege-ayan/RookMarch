@@ -3,12 +3,12 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { MAX_PLAYERS } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
-import { Group, InstancedMesh, type Matrix4, type ShaderMaterial } from "three";
+import { Group, InstancedMesh, type Matrix4, type ShaderMaterial, Vector3 } from "three";
 
 import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
 import { solidMaterial } from "../solid/solid-material.ts";
-import { WEAPON_MODELS } from "../weapons/weapon-models.ts";
+import { tipOf, WEAPON_MODELS } from "../weapons/weapon-models.ts";
 import type { Mount } from "./mount.ts";
 import { type SoldierPart, soldierModel } from "./soldier-model.ts";
 import { SoldierRig } from "./soldier-rig.ts";
@@ -38,6 +38,8 @@ export class SoldiersView {
   readonly #squads: Readonly<Record<Team, Squad>>;
   readonly #armoury: Armoury;
   #seen = new Map<number, { feet: Position; motion: Motion }>();
+  /** Where the muzzles were in the last frame. */
+  readonly #muzzles = new Map<number, Position>();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
@@ -60,6 +62,11 @@ export class SoldiersView {
     this.#jolt(id, { recoil: 1 });
   }
 
+  /** Where the weapon of a soldier ends, null for somebody who is not shown with one. */
+  muzzleOf(id: number): Position | null {
+    return this.#muzzles.get(id) ?? null;
+  }
+
   /** Lets whoever is hit at this place wince. */
   wince([x, y, z]: Position): void {
     const near = Array.from(this.#seen, ([id, { feet }]) => {
@@ -77,6 +84,7 @@ export class SoldiersView {
       squad.clear();
     }
     this.#armoury.clear();
+    this.#muzzles.clear();
     const seen = new Map<number, { feet: Position; motion: Motion }>();
     for (const { pose, team, weapon, mount, isCarried } of soldiers) {
       const before = this.#seen.get(pose.id);
@@ -88,6 +96,7 @@ export class SoldiersView {
         },
         weapon: (held, at) => {
           this.#armoury.add(held, at);
+          this.#muzzles.set(pose.id, new Vector3(...tipOf(held)).applyMatrix4(at).toArray());
         },
       });
     }

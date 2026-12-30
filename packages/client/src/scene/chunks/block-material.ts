@@ -65,7 +65,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   const float TEXELS_PER_METRE = ${BLOCK_PIXELS / BLOCK_METRES}.0;
 
   void main() {
-    float shines = vLayer == ${Material.lamp}.0 ? 1.0 : 0.0;
+    float shines = vLayer == ${Material.lamp}.0 ? streetLamps : 0.0;
     // Shadows have the same pixels as the pictures on the blocks.
     vec3 place = (floor(vPlace * TEXELS_PER_METRE) + 0.5) / TEXELS_PER_METRE;
     vec3 color = texture(blocks, vec3(vTile, vLayer)).rgb * mix(lightAt(place, vLight), vec3(1.0), shines);

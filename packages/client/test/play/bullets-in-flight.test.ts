@@ -33,6 +33,8 @@ const enemy: PlayerPose = {
   isDown: false,
   lean: 0,
   isClimbing: false,
+  isLit: false,
+  isSwimming: false,
 };
 
 /** Fires one bullet eastwards and lets half a second pass at 144 frames per second. */

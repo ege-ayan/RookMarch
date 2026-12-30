@@ -148,6 +148,7 @@ export class FakePlayer {
       case ServerMessageType.night:
       case ServerMessageType.stock:
       case ServerMessageType.zones:
+      case ServerMessageType.beacon:
         return false;
     }
   }
@@ -201,6 +202,7 @@ export class FakePlayer {
       // Gets out of a vehicle now and then, and into whatever is near.
       use: (seconds + this.#seed) % 40 > 39.9,
       slot: (seconds + this.#seed) % 20 < 14 ? Slot.first : Slot.second,
+      light: (seconds + this.#seed) % 30 < 15,
     };
   }
 

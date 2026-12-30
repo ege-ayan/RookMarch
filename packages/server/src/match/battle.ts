@@ -26,6 +26,7 @@ import {
   type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
+import { BASE_POINT, middleOfPoint, openPoints } from "@rookmarch/shared/spawn-points";
 import { type Standings, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
@@ -41,6 +42,7 @@ import { Material } from "@rookmarch/shared/world/material";
 import type { Block, BlockBox, BlockPlace, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { CAPTURE_POINTS, type ZoneState } from "@rookmarch/shared/zones";
 
+import { Beacons } from "./beacons.ts";
 import type { SeenCommand } from "./command-queue.ts";
 import { FieldWork, type Fire } from "./field-work.ts";
 import { Fighter, type Outfit } from "./fighter.ts";
@@ -124,6 +126,8 @@ type Shot = { fighter: Fighter; bullets: readonly Bullet[]; seenTick: number };
 
 /** The rules of the fight between two teams, one match after the other. */
 export class Battle {
+  /** What people have pointed out to their teams. */
+  readonly beacons = new Beacons();
   /** Whether weapons and tanks hurt friends too. */
   hasFriendlyFire = false;
   hour: Hour = Hour.day;
@@ -174,6 +178,11 @@ export class Battle {
         this.#scoreboard.entitle(id, title);
       },
     });
+  }
+
+  /** The points where a team may come in now. */
+  openPoints(team: Team): number[] {
+    return openPoints(this.#stage.map, this, team);
   }
 
   /** Where the match takes place. Another one after a restart. */
@@ -232,7 +241,7 @@ export class Battle {
     const present = this.fighters.filter(({ isChoosing }) => !isChoosing);
     return present.map((fighter) => ({
       ...fighter.pose,
-      feet: this.#vehicles.feetOf(fighter),
+      feet: this.#bodyOf(fighter),
       isMarked: this.#fieldWork.isMarked(fighter.id, this.#tick),
     }));
   }
@@ -310,6 +319,7 @@ export class Battle {
     this.#vehicles.leave(fighter);
     fighter.team = team;
     fighter.arrival = null;
+    fighter.spawnPoint = BASE_POINT;
     if (fighter.getsToChoose) {
       this.askFirst(fighter);
     } else if (fighter.isAlive) {
@@ -334,9 +344,11 @@ export class Battle {
     this.#zones = this.#zones === null ? null : new Zones(this.#stage);
     this.#scoreboard.restart(this.#tick);
     this.#honours = this.#newHonours();
+    this.beacons.clear();
     this.#events.restarted();
     for (const fighter of this.#fighters.values()) {
       fighter.berth = null;
+      fighter.spawnPoint = BASE_POINT;
       // Nobody is in the way of anybody before they have been given a place.
       fighter.die();
     }
@@ -546,7 +558,7 @@ export class Battle {
   }
 
   #respawn(fighter: Fighter): void {
-    const spawn = this.#spawnFor(fighter.team);
+    const spawn = this.#spawnAt(fighter) ?? this.#spawnFor(fighter.team);
     fighter.relyOn(this.#strongholds.heldBy(fighter.team));
     fighter.respawn(spawn);
     this.#foes?.equip(fighter);
@@ -881,6 +893,11 @@ export class Battle {
     return Object.values(crew).flatMap((id) => this.#fighters.get(id ?? -1) ?? []);
   }
 
+  /** Where the soles of somebody are, which may be under water. */
+  #bodyOf(fighter: Fighter): Position {
+    return fighter.berth === null ? fighter.pose.feet : this.#vehicles.feetOf(fighter);
+  }
+
   /** Everyone alive but those who are shut in. */
   #combatants(): Combatant[] {
     return Array.from(this.#fighters.values()).flatMap((fighter) => {
@@ -891,22 +908,30 @@ export class Battle {
         return [];
       }
       const { yaw, lean } = pose;
-      const feet = this.#vehicles.feetOf(fighter);
-      const isCrouched = berth === null && pose.isCrouched;
-      return [{ id, team, feet, yaw, lean, isCrouched, isSheltered: !isInTheOpen }];
+      const isOnFoot = berth === null;
+      const stance = { isCrouched: isOnFoot && pose.isCrouched, isSwimming: isOnFoot && pose.isSwimming };
+      return [{ id, team, feet: this.#bodyOf(fighter), yaw, lean, ...stance, isSheltered: !isInTheOpen }];
     });
   }
 
   #spawnFor(team: Team): Spawn {
-    const placesOf = (isWanted: (fighter: Fighter) => boolean): Position[] =>
-      Array.from(this.#fighters.values())
-        .filter((fighter) => fighter.isAlive && isWanted(fighter))
-        .map((fighter) => this.#vehicles.feetOf(fighter));
-    return this.#spawns.next(
-      team,
-      placesOf((fighter) => fighter.team === team),
-      placesOf((fighter) => fighter.team !== team),
-    );
+    return this.#spawns.next(team, this.#placesOf(team, true), this.#placesOf(team, false));
+  }
+
+  /** Beside the flag that somebody wants to come back at. Null for the base, from where all vehicles come. */
+  #spawnAt({ team, arrival, spawnPoint }: Fighter): Spawn | null {
+    const middle = middleOfPoint(this.#stage.map, spawnPoint);
+    if (middle === null || arrival !== null || !this.openPoints(team).includes(spawnPoint)) {
+      return null;
+    }
+    return this.#spawns.beside(middle, this.#placesOf(team, true), this.#placesOf(team, false));
+  }
+
+  /** Where everybody of a team is who lives, or everybody else. */
+  #placesOf(team: Team, areFriends: boolean): Position[] {
+    return this.fighters
+      .filter((fighter) => fighter.isAlive && (fighter.team === team) === areFriends)
+      .map((fighter) => this.#vehicles.feetOf(fighter));
   }
 }
 

@@ -1,3 +1,4 @@
+import type { Beacon } from "../beacons.ts";
 import { HAND_WEAPONS, Weapon } from "../combat/arsenal.ts";
 import type { DroppedWeapon } from "../combat/dropped-weapons.ts";
 import { type Loadout, TRADES, type Trade } from "../combat/loadouts.ts";
@@ -106,6 +107,7 @@ export const ServerMessageType = {
   medals: 26,
   strongholds: 27,
   droppedWeapons: 28,
+  beacon: 29,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -255,6 +257,8 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.strongholds; strongholds: ZoneState[] }
   /** All weapons that lie on the ground. Sent whenever that changes. */
   | { type: typeof ServerMessageType.droppedWeapons; weapons: DroppedWeapon[] }
+  /** Somebody on the receiver's team points something out. */
+  | ({ type: typeof ServerMessageType.beacon } & Beacon)
   /** The match is over, and the next one will be on this map. */
   | { type: typeof ServerMessageType.nextMap; map: MapId }
   /** The next match has begun, in a world that is whole again. */
@@ -501,6 +505,12 @@ export function encodeStandings({ isOver, endsAt, points, goal, scores }: Standi
   return writer.finish();
 }
 
+export function encodeBeacon({ playerId, place }: Beacon): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(8).uint8(ServerMessageType.beacon).uint8(playerId);
+  writePlace(writer, place);
+  return writer.finish();
+}
+
 export function encodeNextMap(map: MapId): Uint8Array<ArrayBuffer> {
   return new ByteWriter(2).uint8(ServerMessageType.nextMap).uint8(map).finish();
 }
@@ -663,6 +673,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, strongholds: Array.from({ length: reader.uint8() }, () => readZone(reader)) };
     case ServerMessageType.droppedWeapons:
       return { type, weapons: Array.from({ length: reader.uint8() }, () => readDropped(reader)) };
+    case ServerMessageType.beacon:
+      return { type, playerId: reader.uint8(), place: readPlace(reader) };
     case ServerMessageType.nextMap:
       return { type, map: readMember(reader, MAP_IDS) };
     case ServerMessageType.restart:

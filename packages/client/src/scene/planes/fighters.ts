@@ -4,7 +4,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, ribs, tube, wing } from "../solid/shapes.ts";
 import {
   BLACK,
-  canopy,
+  canopyOf,
   exhausts,
   FRAME,
   fin,
@@ -60,15 +60,6 @@ export const MUSTANG: PlaneModel = {
       SILVER.belly,
     ),
     box([-2.2, -8.6, -3.2], [2.2, -5.6, -2.9], BLACK),
-    ...canopy(
-      [
-        { z: -10, half: 1.8, y: [4.2, 4.7] },
-        { z: -5, half: 2.4, y: [4.2, 8], cut: 0.9 },
-        { z: 2, half: 2.6, y: [4.2, 9], cut: 1.2 },
-        { z: 13, half: 1.4, y: [4.2, 5.4], cut: 0.5 },
-      ],
-      [-4.6],
-    ),
     ...exhausts([-34, -22], 4.2, 1.8),
     ...mirrored(MUSTANG_WING),
     ...invasionStripes(MUSTANG_WING, 15, 2.2).flatMap(mirrored),
@@ -103,6 +94,15 @@ export const MUSTANG: PlaneModel = {
     ...onWing(MUSTANG_WING, [42, 0], (at) => roundTopStar(at, 4)).flatMap(mirrored),
     ...roundSideStar([3.5, 0.6, 17.6], 2.4).flatMap(mirrored),
   ],
+  canopy: canopyOf(
+    [
+      { z: -10, half: 1.8, y: [4.2, 4.7] },
+      { z: -5, half: 2.4, y: [4.2, 8], cut: 0.9 },
+      { z: 2, half: 2.6, y: [4.2, 9], cut: 1.2 },
+      { z: 13, half: 1.4, y: [4.2, 5.4], cut: 0.5 },
+    ],
+    [-4.6],
+  ),
   propellers: [{ at: [0, 0, -45], reach: 17 }],
   muzzles: [-33.8, -31.4, -29, 29, 31.4, 33.8].map((x) => [x, -2.1, -11]),
 };
@@ -152,15 +152,6 @@ export const MESSERSCHMITT: PlaneModel = {
     // The bulges over its machine guns, and the intake on the left.
     ...mirrored(tube([1.6, 3.2], [-26, -16], [0.6, 1.4], LIGHT_GREY.top)),
     tube([-4.4, 0.6], [-20, -14], 1.1, LIGHT_GREY.dark),
-    ...canopy(
-      [
-        { z: -11, half: 1.7, y: [3.8, 4.1] },
-        { z: -7.6, half: 2.1, y: [3.8, 7.4] },
-        { z: 2.4, half: 2.1, y: [3.8, 7.4] },
-      ],
-      [-7.4, -3.4, 2.2],
-    ),
-    box([-2.2, 7.3, -7.6], [2.2, 7.7, 2.4], FRAME),
     ribs(
       [
         { z: 2.4, half: 2.1, y: [3.4, 7.2], cut: 0.4 },
@@ -205,6 +196,17 @@ export const MESSERSCHMITT: PlaneModel = {
     ...onWing(MESSERSCHMITT_WING, [32, -1], (at) => topCross(at, 4)).flatMap(mirrored),
     ...sideCross([2.85, 0.6, 14], 2.6, 0).flatMap(mirrored),
     bandOn(MESSERSCHMITT_BODY, [25, 28], YELLOW),
+  ],
+  canopy: [
+    ...canopyOf(
+      [
+        { z: -11, half: 1.7, y: [3.8, 4.1] },
+        { z: -7.6, half: 2.1, y: [3.8, 7.4] },
+        { z: 2.4, half: 2.1, y: [3.8, 7.4] },
+      ],
+      [-7.4, -3.4, 2.2],
+    ),
+    box([-2.2, 7.3, -7.6], [2.2, 7.7, 2.4], FRAME),
   ],
   propellers: [{ at: [0, 0, -42], reach: 15 }],
   muzzles: [
@@ -258,16 +260,6 @@ export const YAK_9: PlaneModel = {
     ),
     box([-1.8, -7.2, -5.2], [1.8, -5.2, -4.9], BLACK),
     ...exhausts([-33, -22], 3.9, 1.4),
-    // Panes all the way back, where the 109 has none.
-    ...canopy(
-      [
-        { z: -10, half: 1.8, y: [3.9, 4.3] },
-        { z: -5, half: 2.3, y: [3.9, 7.8], cut: 0.9 },
-        { z: 4, half: 2.3, y: [3.9, 7.8], cut: 0.9 },
-        { z: 17, half: 1.4, y: [3.6, 4.6], cut: 0.4 },
-      ],
-      [-4.8, 3.8, 8],
-    ),
     ...mirrored(YAK_WING),
     ...mirrored(bandOn(YAK_WING, [9, 18], MEADOW.dark)),
     ...mirrored(bandOn(YAK_WING, [40, 45], MEADOW.dark)),
@@ -303,6 +295,16 @@ export const YAK_9: PlaneModel = {
     ...redSideStar([0.55, 6.6, 40.6], 2).flatMap(mirrored),
     tube([0, 0], [-47.4, -46], 0.5, STEEL),
   ],
+  // Panes all the way back, where the 109 has none.
+  canopy: canopyOf(
+    [
+      { z: -10, half: 1.8, y: [3.9, 4.3] },
+      { z: -5, half: 2.3, y: [3.9, 7.8], cut: 0.9 },
+      { z: 4, half: 2.3, y: [3.9, 7.8], cut: 0.9 },
+      { z: 17, half: 1.4, y: [3.6, 4.6], cut: 0.4 },
+    ],
+    [-4.8, 3.8, 8],
+  ),
   propellers: [{ at: [0, 0, -41], reach: 15 }],
   muzzles: [
     [0, 0, -48],

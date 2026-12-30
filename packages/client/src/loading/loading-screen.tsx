@@ -16,18 +16,15 @@ export function LoadingScreen({ title, about, share }: LoadingScreenProps): JSX.
   const [tip] = useState(anyTip);
   const percent = Math.round(share * 100);
   return (
-    <main class="loading-screen">
+    <main class="loading-screen" style={{ "--share": `${percent}%` }}>
+      <div class="rook" />
       <h1>
         {title} {about !== null && <small>{about}</small>}
       </h1>
-      <p class="word">Loading</p>
-      <div
-        class="loading-track"
-        role="progressbar"
-        aria-label="Loading"
-        aria-valuenow={percent}
-        style={{ "--share": `${percent}%` }}
-      />
+      <div class="loading-track" role="progressbar" aria-label="Loading" aria-valuenow={percent} />
+      <p class="word">
+        <span>Loading</span> <span>{percent}%</span>
+      </p>
       <p class="tip">{tip}</p>
     </main>
   );

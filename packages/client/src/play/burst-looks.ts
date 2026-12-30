@@ -152,10 +152,11 @@ export function falteringPuffs(place: Position, isLost: boolean): Burst[] {
 }
 
 /** What a muzzle throws out. `scale` is 1 for a rifle. */
-export function muzzleBurst(place: Position, towards: Position, scale: number): Burst {
+export function muzzleBurst(place: Position, towards: Position, scale: number, drift: Position): Burst {
   return {
     place,
     towards,
+    drift,
     color: "#ffd27a",
     shines: true,
     count: Math.round(9 * scale),

@@ -1,3 +1,4 @@
+import type { Beacon } from "@rookmarch/shared/beacons";
 import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
 import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dropped-weapons";
@@ -103,6 +104,8 @@ export type MatchEvents = {
   nightChanged: (state: NightState, before: NightState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
+  /** Somebody of the team has pointed something out, the player included. */
+  pointedOut: (beacon: Beacon) => void;
   /** Nothing is left of the last match. */
   restarted: () => void;
   /** The connection ended without `leave`. */
@@ -254,6 +257,7 @@ export class Match {
       stockChanged: (stocks) => {
         this.#stocks = stocks;
       },
+      pointedOut: events.pointedOut,
       nextMapKnown: events.nextMapKnown,
       restarted: async (map, hour) => {
         events.restarted();
@@ -486,6 +490,16 @@ export class Match {
   /** Asks to come back in a vehicle, or on foot. */
   book(arrival: Arrival): void {
     this.#connection.book(arrival);
+  }
+
+  /** Asks to come back at one of the points of the map. */
+  comeInAt(point: number): void {
+    this.#connection.comeInAt(point);
+  }
+
+  /** Shows a place to the whole team. */
+  pointOut(place: Position): void {
+    this.#connection.pointOut(place);
   }
 
   /** Asks for a change to the room, which comes as a new plan. */

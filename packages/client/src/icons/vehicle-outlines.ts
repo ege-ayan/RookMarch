@@ -54,7 +54,8 @@ function drawn(model: VehicleModel): Drawn {
   if (model.type === VehicleKind.tank) {
     return { model, icon: tankFrom(model, fromTheRight), plan: tankFrom(model, fromAbove) };
   }
-  const parts = [{ solids: PLANE_MODELS[model.kind][model.make].airframe }];
+  const { airframe, canopy } = PLANE_MODELS[model.kind][model.make];
+  const parts = [{ solids: [...airframe, ...canopy] }];
   return { model, icon: outlineOf(parts, fromAboveAcross), plan: outlineOf(parts, fromAbove) };
 }
 

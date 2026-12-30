@@ -51,7 +51,7 @@ export function Menu({ invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSet
             event.preventDefault();
             play(
               invitedTo === null
-                ? { kind: DestinationKind.quickPlay, mode: Mode.battle }
+                ? { kind: DestinationKind.quickPlay, mode: Mode.zones }
                 : { kind: DestinationKind.room, code: invitedTo },
             );
           }}
@@ -107,7 +107,7 @@ function OwnRooms({ busy, play }: WayProps): JSX.Element {
         type="button"
         disabled={busy}
         onClick={() => {
-          play({ kind: DestinationKind.newRoom, mode: Mode.battle });
+          play({ kind: DestinationKind.newRoom, mode: Mode.zones });
         }}
       >
         Custom lobby

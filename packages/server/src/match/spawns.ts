@@ -1,7 +1,10 @@
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { type SpawnSite, type Stage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
-import type { Position } from "@rookmarch/shared/movement/collision";
-import { STANDING } from "@rookmarch/shared/movement/player";
+import { lookAlong } from "@rookmarch/shared/movement/angles";
+import { isFree, type Position } from "@rookmarch/shared/movement/collision";
+import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
 import type { Team } from "@rookmarch/shared/team";
+import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -13,6 +16,12 @@ const SIGHT_METRES = 110;
 /** Each friend within `CROWD_METRES` makes a place as unattractive as so many more metres to walk. */
 const CROWD_METRES = 15;
 const METRES_PER_FRIEND = 12;
+
+/** Whoever comes in at a flag does so on a ring around it, in metres, under the open sky. */
+const RINGS = [13, 17, 21, 25] as const;
+const PLACES_PER_RING = 16;
+/** So far above or below the ground around it counts as the ground, in blocks. A roof does not. */
+const LEVEL_BLOCKS = 3;
 
 export type Spawn = SpawnSite;
 
@@ -42,6 +51,45 @@ export class Spawns {
       throw new RangeError(`Team ${team} has nowhere to start on this map.`);
     }
     return best;
+  }
+
+  /**
+   * A place beside a flag, looking towards it: out of danger if there is one, and else as far from every enemy as
+   * possible. Null where nobody could stand.
+   */
+  beside(middle: FlatPlace, friends: readonly Position[], enemies: readonly Position[]): Spawn | null {
+    const free = this.placesAround(middle).filter((place) => distanceToNearest(place, friends) >= OCCUPIED_METRES);
+    const safe = free.filter((place) => !this.#isInDanger(place, enemies));
+    const feet =
+      safe.length > 0
+        ? leastBy(safe, (place) => crowdAt(place, friends))
+        : leastBy(free, (place) => -distanceToNearest(place, enemies));
+    const [x, z] = middle;
+    return feet === null ? null : { feet, yaw: lookAlong([x - feet[0], 0, z - feet[2]]).yaw };
+  }
+
+  /** Everywhere around a flag that somebody could come in, on the ground as it is now. */
+  placesAround([x, z]: FlatPlace): Position[] {
+    return RINGS.flatMap((metres) =>
+      Array.from({ length: PLACES_PER_RING }, (_, index): FlatPlace => {
+        const turn = (index / PLACES_PER_RING) * Math.PI * 2;
+        return [x + Math.sin(turn) * metres, z + Math.cos(turn) * metres];
+      }),
+    )
+      .map((place) => this.#underTheSky(place))
+      .filter((place) => place !== null);
+  }
+
+  /** Where somebody stands there on the ground. Null on a roof, in a hole and where there is no room. */
+  #underTheSky([x, z]: FlatPlace): Position | null {
+    const [column, row] = [Math.floor(x / BLOCK_METRES), Math.floor(z / BLOCK_METRES)];
+    const height = this.#world.topAt(column, row);
+    if (Math.abs(height - this.#world.groundAt(column, row)) > LEVEL_BLOCKS) {
+      return null;
+    }
+    const feet: Position = [x, height * BLOCK_METRES, z];
+    const hasRoom = isFree(this.#world, { feet, halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height });
+    return hasRoom ? feet : null;
   }
 
   #isInDanger(feet: Position, enemies: readonly Position[]): boolean {

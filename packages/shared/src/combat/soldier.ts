@@ -11,6 +11,7 @@ import {
   UPRIGHT,
 } from "../movement/player.ts";
 import { isSprinting, stepPlayer } from "../movement/step-player.ts";
+import { isSwimming } from "../movement/swimming.ts";
 import { nightMagazines } from "../night/ammunition.ts";
 import { hasRation, NO_RATIONS, Ration, type Rations } from "../night/rations.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
@@ -326,13 +327,14 @@ export function stepSoldier(
   const input = wishOf(soldier, wish);
   const stepped = stepPlayer(world, body, input, hulls, paceOf(soldier, input));
   const moved = keptOut(world, stepped, hulls);
-  const isBusy = isSprinting(input, moved) || moved.climbTicks > 0;
+  const isAfloat = isSwimming(moved);
+  const isBusy = isSprinting(input, moved) || moved.climbTicks > 0 || isAfloat;
   const raiseTicks = isBusy ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
-  const isBraced = moved.isGrounded && isNearSandbags(world, moved.feet);
+  const isBraced = moved.isGrounded && !isAfloat && isNearSandbags(world, moved.feet);
   const { arms: next, fired } = stepArms(
-    { ...arms, raiseTicks, isBraced, unrest: unrestAfter(arms.unrest, moved) },
-    input,
-    hasRation(rations, Ration.coffee) ? AWAKE_SHARE : 1,
+    { ...(isAfloat ? unloading(arms) : arms), raiseTicks, isBraced, unrest: unrestAfter(arms.unrest, moved) },
+    isAfloat ? { ...input, reload: false, utility: false } : input,
+    hastinessOf(rations),
   );
   const slowTicks = Math.max(0, soldier.slowTicks - 1);
   return { soldier: { ...soldier, body: moved, arms: next, slowTicks }, fired };
@@ -343,14 +345,14 @@ function wishOf({ body, isDown, isPinned }: Soldier, wish: PlayerInput): PlayerI
   if (isPinned) {
     return idle(wish, body);
   }
-  return isDown ? crawling(wish) : wish;
+  return isDown ? crawling(wish, isSwimming(body)) : wish;
 }
 
-/** Whoever is down can only drag themselves along and fire. */
-function crawling(input: PlayerInput): PlayerInput {
+/** Whoever is down can only drag themselves along and fire, or keep their head above water. */
+function crawling(input: PlayerInput, isAfloat: boolean): PlayerInput {
   return {
     ...input,
-    crouch: true,
+    crouch: !isAfloat,
     jump: false,
     sprint: false,
     utility: false,
@@ -426,6 +428,16 @@ function unloading(arms: Arms): Arms {
   return withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
 }
 
+/** How long it takes a soldier to load what they hold. */
+export function loadingTicks({ arms, rations }: Pick<Soldier, "arms" | "rations">): number {
+  return quickened(ARSENAL[heldWeapon(arms)], hastinessOf(rations)).reloadTicks;
+}
+
+/** How much of the usual time it takes someone to load and to draw. */
+function hastinessOf(rations: Rations): number {
+  return hasRation(rations, Ration.coffee) ? AWAKE_SHARE : 1;
+}
+
 function quickened(firearm: Firearm, share: number): Firearm {
   return share === 1 ? firearm : { ...firearm, reloadTicks: Math.round(firearm.reloadTicks * share) };
 }
@@ -471,6 +483,7 @@ export function idle(
     use: false,
     lean: 0,
     slot: Slot.none,
+    light: false,
   };
 }
 
@@ -479,6 +492,7 @@ export function eyesOf({
   feet: [x, y, z],
   isCrouched,
   lean: [leanX, leanZ] = UPRIGHT,
-}: Pick<PlayerState, "feet" | "isCrouched"> & Partial<Pick<PlayerState, "lean">>): Position {
-  return [x + leanX, y + (isCrouched ? CROUCHED : STANDING).eyes, z + leanZ];
+  sink = 0,
+}: Pick<PlayerState, "feet" | "isCrouched"> & Partial<Pick<PlayerState, "lean" | "sink">>): Position {
+  return [x + leanX, y - sink + (isCrouched ? CROUCHED : STANDING).eyes, z + leanZ];
 }

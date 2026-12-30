@@ -135,6 +135,8 @@ export class Room {
       case ClientMessageType.arrival:
       case ClientMessageType.purchase:
       case ClientMessageType.respawn:
+      case ClientMessageType.spawnPoint:
+      case ClientMessageType.beacon:
         this.#play(connection, message);
         break;
     }

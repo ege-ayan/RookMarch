@@ -10,7 +10,7 @@ const LOUDEST = 4;
 const CURVE_POINTS = 4097;
 
 /** Higher than anyone hears, and what is left for whoever was too near to a blast, in hertz. */
-const EARS = { open: 20_000, deaf: 380 } as const;
+const EARS = { open: 20_000, deaf: 380, underWater: 520 } as const;
 /** How quickly everything else sinks under a blast, and comes back, in seconds. */
 const DUCKING = { down: 0.012, up: 0.28 } as const;
 
@@ -23,6 +23,8 @@ export type Mixer = {
   duck: (share: number, seconds: number, delay: number) => void;
   /** Muffles all but blasts, as for somebody whose ears ring. */
   deafen: (seconds: number) => void;
+  /** Muffles everything for as long as the ears are under water. */
+  submerge: (isUnder: boolean) => void;
   /** From 0 to 1. */
   setVolume: (share: number) => void;
 };
@@ -46,9 +48,10 @@ export function mixer(context: BaseAudioContext): Mixer {
   const blasts = new GainNode(context, { gain: BLAST_LOUDNESS });
   const fitted = new GainNode(context, { gain: 1 / LOUDEST });
   const rounded = new WaveShaperNode(context, { curve: roundedOff() });
+  const water = new BiquadFilterNode(context, { type: "lowpass", frequency: EARS.open });
   const volume = new GainNode(context);
   input.connect(levelled).connect(ears).connect(ducked).connect(fitted);
-  blasts.connect(fitted).connect(rounded).connect(volume).connect(context.destination);
+  blasts.connect(fitted).connect(rounded).connect(water).connect(volume).connect(context.destination);
   return {
     input,
     blasts,
@@ -64,6 +67,9 @@ export function mixer(context: BaseAudioContext): Mixer {
       ears.frequency.setValueAtTime(EARS.deaf, currentTime);
       ears.frequency.exponentialRampToValueAtTime(EARS.deaf * 2, currentTime + seconds / 2);
       ears.frequency.exponentialRampToValueAtTime(EARS.open, currentTime + seconds);
+    },
+    submerge: (isUnder) => {
+      water.frequency.setTargetAtTime(isUnder ? EARS.underWater : EARS.open, context.currentTime, 0.04);
     },
     setVolume: (share) => {
       // Ears hear loudness by its square, roughly.

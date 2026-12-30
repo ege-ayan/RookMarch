@@ -10,7 +10,10 @@ import { PLANE_VOXEL_METRES, type PlanePart } from "./plane-parts.ts";
 import { PropellerDiscs } from "./propeller-discs.ts";
 
 /** More than any map has of one model, and propellers for all of them. */
-const PARTS: readonly FleetPart<PlanePart>[] = [{ part: "airframe", capacity: 8 }];
+const PARTS: readonly FleetPart<PlanePart>[] = [
+  { part: "airframe", capacity: 8 },
+  { part: "canopy", capacity: 8 },
+];
 const MOST_PROPELLERS = 48;
 
 const WHOLE = new Color(1, 1, 1);
@@ -35,8 +38,8 @@ export class PlanesView {
     this.group.add(this.#fleet.group, this.#discs.mesh);
   }
 
-  /** Shows exactly these aircraft, `seconds` after the last frame. */
-  show(planes: readonly PlanePose[], seconds: number): void {
+  /** Shows exactly these aircraft, `seconds` after the last frame. The player sits in the one with the id `boarded`. */
+  show(planes: readonly PlanePose[], boarded: number | null, seconds: number): void {
     this.#fleet.clear();
     this.#discs.clear(seconds);
     for (const plane of planes) {
@@ -46,6 +49,9 @@ export class PlanesView {
       this.#airframe.rotation.set(pitch, yaw, roll);
       this.#airframe.updateMatrixWorld();
       this.#fleet.add(plane, "airframe", this.#airframe.matrixWorld, tint);
+      if (plane.id !== boarded) {
+        this.#fleet.add(plane, "canopy", this.#airframe.matrixWorld, tint);
+      }
       for (const { at, reach } of PLANE_MODELS[kind][make].propellers) {
         this.#propeller.position.set(...at);
         this.#propeller.scale.setScalar(reach);

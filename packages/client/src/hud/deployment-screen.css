@@ -35,12 +35,6 @@
   font-size: 1.3rem;
 }
 
-.deployment-screen .countdown {
-  grid-area: 1 / 2 / 3;
-  color: var(--signal);
-  font-size: 2rem;
-}
-
 .choices {
   grid-area: 1 / 2 / -1;
   display: grid;
@@ -230,7 +224,31 @@
 }
 
 .departure .primary {
-  font-size: 1.4rem;
+  position: relative;
+  min-width: 15rem;
+  padding-block: 0.7rem;
+  overflow: hidden;
+  font-size: 1.7rem;
+  isolation: isolate;
+}
+
+/* While the player has to wait, the button is dark and fills up. */
+.departure .primary:disabled {
+  color: var(--paper);
+  background: var(--field);
+  border-color: var(--line);
+  opacity: 1;
+}
+
+.departure .primary:disabled::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(216 102 47 / 0.55);
+  transform: scaleX(var(--waited));
+  transform-origin: left;
+  transition: transform 1s linear;
+  content: "";
 }
 
 :is(.slot-picker, .departure) [data-pointed] {

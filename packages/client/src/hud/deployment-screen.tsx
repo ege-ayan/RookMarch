@@ -11,11 +11,12 @@ import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { vehiclePicture } from "../pictures/pictures.ts";
 import type { Settings } from "../settings/settings.ts";
 import { fateOf } from "./death-card.tsx";
-import { Departure, waitingText } from "./departure.tsx";
+import { Departure } from "./departure.tsx";
 import type { Kill } from "./hud-news.ts";
-import type { HudChoice, HudDeployment } from "./hud-state.ts";
+import type { HudChoice, HudDeployment, HudPoint } from "./hud-state.ts";
 import { Manner } from "./kill-feed.tsx";
 import { SlotPicker } from "./slot-picker.tsx";
+import { SpawnPoints } from "./spawn-points.tsx";
 import { TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 
@@ -25,6 +26,8 @@ export type DeploymentDesk = {
   onSettingsChange: (settings: Settings) => void;
   /** Takes the number of a choice, from 1. */
   onChoose: (number: number) => void;
+  /** Takes the number of a place on the map. */
+  onChoosePoint: (point: number) => void;
   onRespawn: () => void;
 };
 
@@ -41,55 +44,58 @@ type DeploymentScreenProps = {
 /** Beside the map: everything that the player can go into battle in. */
 export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
   const { deployment, desk, team, seconds, fate } = props;
-  const { isBeginning, choices } = deployment;
+  const { isBeginning, points, choices } = deployment;
   const { settings, onSettingsChange } = desk;
   return (
-    <div class="deployment-screen">
-      <header>
-        <h1>
-          <EmblemIcon team={team} /> {TEAM_NAMES[team]}
-        </h1>
-        <p>
-          {seconds !== null && !isBeginning && fate !== null ? <Fate kill={fate} /> : "Choose how to go into battle"}
-        </p>
-        {seconds !== null && (
-          <p class="countdown" role="timer">
-            {waitingText(isBeginning, seconds)}
-          </p>
-        )}
-      </header>
-      <ol class="choices" aria-label="Go into battle">
-        {choices.map((choice, index) => (
-          <Choice key={index} number={index + 1} choice={choice} onChoose={desk.onChoose}>
-            {choice.model === null ? (
-              <SlotPicker
-                team={team}
-                kept={settings}
-                onChoose={(chosenSlot) => {
-                  onSettingsChange({ ...settings, chosenSlot });
-                }}
-              />
-            ) : (
-              <VehicleCard model={choice.model} choice={choice} />
+    <>
+      <SpawnPoints points={points} team={team} onChoose={desk.onChoosePoint} />
+      <div class="deployment-screen">
+        <header>
+          <h1>
+            <EmblemIcon team={team} /> {TEAM_NAMES[team]}
+          </h1>
+          <p>{seconds !== null && !isBeginning && fate !== null ? <Fate kill={fate} /> : adviceOn(points)}</p>
+        </header>
+        <ol class="choices" aria-label="Go into battle">
+          {choices.map((choice, index) => (
+            <Choice key={index} number={index + 1} choice={choice} onChoose={desk.onChoose}>
+              {choice.model === null ? (
+                <SlotPicker
+                  team={team}
+                  kept={settings}
+                  onChoose={(chosenSlot) => {
+                    onSettingsChange({ ...settings, chosenSlot });
+                  }}
+                />
+              ) : (
+                <VehicleCard model={choice.model} choice={choice} />
+              )}
+            </Choice>
+          ))}
+        </ol>
+        <footer>
+          {seconds !== null && <Departure isBeginning={isBeginning} seconds={seconds} onRespawn={desk.onRespawn} />}
+          <p class="legend">
+            <span class="friend">Friends</span>
+            <span class="person">Real players</span>
+            <span class="enemy">Enemies in sight</span>
+            {seconds === null && (
+              <span>
+                <kbd>M</kbd> Close the map
+              </span>
             )}
-          </Choice>
-        ))}
-      </ol>
-      <footer>
-        {seconds !== null && <Departure isBeginning={isBeginning} seconds={seconds} onRespawn={desk.onRespawn} />}
-        <p class="legend">
-          <span class="friend">Friends</span>
-          <span class="person">Real players</span>
-          <span class="enemy">Enemies in sight</span>
-          {seconds === null && (
             <span>
-              <kbd>M</kbd> Close the map
+              <kbd>T</kbd> Point out to your team
             </span>
-          )}
-        </p>
-      </footer>
-    </div>
+          </p>
+        </footer>
+      </div>
+    </>
   );
+}
+
+function adviceOn(points: readonly HudPoint[]): string {
+  return points.length > 1 ? "Choose where on the map to come in, and in what" : "Choose how to go into battle";
 }
 
 /** How the player has died, in words and signs. */

@@ -13,6 +13,10 @@ export const TagLook = {
   personToTheLeft: "person left",
   personToTheRight: "person right",
   supply: "supply",
+  /** Something that somebody has pointed out. It stays at the edge like people. */
+  beacon: "beacon",
+  beaconToTheLeft: "beacon left",
+  beaconToTheRight: "beacon right",
 } as const;
 export type TagLook = (typeof TagLook)[keyof typeof TagLook];
 

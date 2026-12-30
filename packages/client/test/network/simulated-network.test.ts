@@ -243,6 +243,7 @@ function restless(now: number): PlayerInput {
     aim: seconds % 13 > 10,
     reload: seconds % 17 < 0.1,
     use: false,
+    light: false,
     utility: seconds % 9 < 0.4,
     melee: seconds % 8 < 0.1,
     lean: Math.round(Math.sin(seconds * 0.6)),

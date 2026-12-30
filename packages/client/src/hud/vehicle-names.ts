@@ -4,7 +4,9 @@ import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { type Berth, Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
-import { tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
+
+import type { HudPrompt } from "./hud-prompt.ts";
 
 type Names<Kind extends number> = Readonly<Record<Kind, Readonly<Record<Team, string>>>>;
 
@@ -30,21 +32,23 @@ export function vehicleName(model: VehicleModel): string {
 }
 
 /** What pressing the key does for someone who stands beside a free seat. Null while it is not known. */
-export function boardingHint(berth: Berth, { tanks, planes, guns }: VehiclePoses): string | null {
+export function boardingHint(berth: Berth, { tanks, planes, guns }: VehiclePoses): HudPrompt | null {
   switch (berth.seat) {
     case Seat.driver:
     case Seat.gunner: {
       const tank = tanks.find(({ id }) => id === berth.tankId);
-      const task = berth.seat === Seat.driver ? "drive" : "man the machine gun";
-      return tank === undefined ? null : `Get into the ${vehicleName(tankModel(tank))} to ${task}`;
+      const after = berth.seat === Seat.driver ? "to drive" : "to man the machine gun";
+      return tank === undefined ? null : { before: "Get into the", name: vehicleName(tankModel(tank)), after };
     }
     case Seat.pilot: {
       const plane = planes.find(({ id }) => id === berth.planeId);
-      return plane === undefined ? null : `Take off in the ${PLANES[plane.kind][plane.make]}`;
+      return plane === undefined
+        ? null
+        : { before: "Take off in the", name: vehicleName(planeModel(plane)), after: "" };
     }
     case Seat.gun: {
       const gun = guns.find(({ id }) => id === berth.gunId);
-      return gun === undefined ? null : `Man the ${gunName(gun)}`;
+      return gun === undefined ? null : { before: "Man the", name: gunName(gun), after: "" };
     }
   }
 }

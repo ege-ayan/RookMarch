@@ -97,15 +97,53 @@ const FLOURISHES: Readonly<Record<Flourish, Fanfare>> = {
   },
 };
 
+/** A roll of drums, and then brass that opens up into a wide chord over a bell. */
+export const CONQUEST: Fanfare = {
+  hisses: [
+    ...[0, 0.07, 0.14, 0.21, 0.28, 0.35].map((delay, index) => {
+      return { from: 1500, to: 300, seconds: 0.08, volume: 0.18 + index * 0.05, delay };
+    }),
+    { from: 7600, to: 2600, seconds: 1.3, volume: 0.24, delay: 0.72 },
+  ],
+  tones: [
+    ...brass(392, { delay: 0.42, seconds: 0.14 }),
+    ...brass(523, { delay: 0.57, seconds: 0.14 }),
+    ...[392, 523, 659, 1047].flatMap((pitch) => brass(pitch, { delay: 0.72, seconds: 1.5, volume: 0.6 })),
+    { from: 98, to: 49, seconds: 0.5, volume: 0.6, delay: 0.72 },
+    { from: 1568, to: 1566, seconds: 1.9, volume: 0.07, delay: 0.74 },
+    { from: 2093, to: 2090, seconds: 1.5, volume: 0.05, delay: 0.74 },
+  ],
+  throats: [],
+};
+
+/** Low brass that sinks, over one blow of a drum. */
+export const DEFEAT: Fanfare = {
+  hisses: [{ from: 700, to: 90, seconds: 0.5, volume: 0.4 }],
+  tones: [
+    ...brass(294, { delay: 0, seconds: 0.26 }),
+    ...brass(277, { delay: 0.24, seconds: 0.26 }),
+    ...[110, 220, 262].flatMap((pitch) => brass(pitch, { delay: 0.48, seconds: 0.9, volume: 0.7 })),
+    { from: 82, to: 34, seconds: 0.6, volume: 0.5 },
+  ],
+  throats: [],
+};
+
+/** One note with everything that rings along. */
+function brass(
+  pitch: number,
+  { delay, seconds, volume: loudness = 1 }: { delay: number; seconds: number; volume?: number },
+): Voice[] {
+  return BRASS.map(([height, volume]) => {
+    return { from: pitch * height, to: pitch * height, seconds, volume: volume * loudness, delay };
+  });
+}
+
 /** What is heard with a medal. */
 export function fanfare(tier: Tier, flourish: Flourish): Fanfare {
   const notes = NOTES[tier];
   const melody = notes.flatMap((pitch, index) => {
     const seconds = index === notes.length - 1 ? NOTE_SECONDS.last : NOTE_SECONDS.short;
-    const delay = index * NOTE_SECONDS.apart;
-    return BRASS.map(([height, volume]): Voice => {
-      return { from: pitch * height, to: pitch * height, seconds, volume, delay };
-    });
+    return brass(pitch, { delay: index * NOTE_SECONDS.apart, seconds });
   });
   const { hisses, tones, throats } = FLOURISHES[flourish];
   return { hisses, tones: [...melody, ...tones], throats };

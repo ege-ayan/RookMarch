@@ -3,7 +3,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { OLIVE, STEEL } from "./paints.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { antenna, CANVAS, GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
+import { antenna, CANVAS, GLASS, headlamps, MACHINE_GUN, muzzleBrake, pairOf, type TankModel } from "./tank-parts.ts";
 
 /** The boxes for tools on its fenders, from the front to the back of each. */
 const LOCKERS = [
@@ -24,10 +24,13 @@ const PERSHING_GEAR: TrackGear = {
   paint: OLIVE,
 };
 
+const LAMP_PLACE = [8.6, 14.6, -25.2] as const;
+
 /** The M26: low and wide, with a round turret that hangs far over its back. */
 export const PERSHING: TankModel = {
   gear: PERSHING_GEAR,
   hull: [
+    ...headlamps(LAMP_PLACE, 5, OLIVE),
     // A cast bow that leans far back.
     tiers(
       [
@@ -112,4 +115,5 @@ export const PERSHING: TankModel = {
     tube([4.6, 0.4], [-7, -4], 0.4, STEEL),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(LAMP_PLACE),
 };

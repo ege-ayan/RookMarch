@@ -3,7 +3,17 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREEN, STEEL } from "./paints.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { antenna, fuelDrum, GLASS, MACHINE_GUN, muzzleBrake, type TankModel, WOOD } from "./tank-parts.ts";
+import {
+  antenna,
+  fuelDrum,
+  GLASS,
+  headlamps,
+  MACHINE_GUN,
+  muzzleBrake,
+  pairOf,
+  type TankModel,
+  WOOD,
+} from "./tank-parts.ts";
 
 /** Of the widest part of its turret: how much further in the sides are for every voxel up. */
 const LEAN = -0.32;
@@ -20,10 +30,13 @@ const IS_2_GEAR: TrackGear = {
   paint: GREEN,
 };
 
+const LAMP_PLACE = [10.4, 13.6, -21.8] as const;
+
 /** The IS-2: a pointed bow, a turret like an egg far ahead, and a gun with a brake as large as a bucket. */
 export const IS_2: TankModel = {
   gear: IS_2_GEAR,
   hull: [
+    ...headlamps(LAMP_PLACE, 4.6, GREEN),
     // The bow is cast in one piece, and narrower than the rest.
     tiers(
       [
@@ -95,4 +108,5 @@ export const IS_2: TankModel = {
     ...muzzleBrake(39, 3.6, GREEN.dark),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(LAMP_PLACE),
 };

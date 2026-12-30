@@ -71,6 +71,8 @@ export function soldierHand(haze: Haze): StageHand<{ team: Team; weapon: HandWea
         isMarked: false,
         isDown: false,
         isClimbing: false,
+        isLit: false,
+        isSwimming: false,
       };
       const pose = { id: 0, feet: HERE, yaw: 0, pitch: 0, weapon, lean: 0, ...flags };
       view.show([{ pose, team, weapon, mount: null, isCarried: false }], seconds);
@@ -146,6 +148,7 @@ export function tankHand(haze: Haze): StageHand<TankType> {
       const crew = { team: make, driverId: null, gunnerId: null, isFused: false };
       const turretYaw = Math.sin(age * 0.5) * 0.5;
       const pose = { ...parked, ...crew, id: 0, turretYaw, health: tankTraits(type).health };
+      view.springs.advance([pose], seconds);
       view.show([{ pose, gunner: null }], HERE, seconds);
       return tankTraits(type).isSoft ? CAR_FRAMING : TANK_FRAMING;
     },
@@ -163,7 +166,7 @@ export function planeHand(haze: Haze): StageHand<PlaneType> {
     show: (type, seconds, age) => {
       const attitude = { yaw: 0, pitch: Math.sin(age * 0.7) * 0.04, roll: Math.sin(age * 0.45) * 0.12 };
       const crew = { team: type.make, pilotId: 0, health: planeTraits(type).health };
-      view.show([{ id: 0, ...type, place: HERE, ...attitude, ...crew }], seconds);
+      view.show([{ id: 0, ...type, place: HERE, ...attitude, ...crew }], null, seconds);
       return { middle: [0, 0.3, 0], radius: 5.6, height: 1.9, floor: 0 };
     },
     dispose: () => {

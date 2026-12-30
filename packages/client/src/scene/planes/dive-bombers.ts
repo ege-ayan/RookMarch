@@ -5,7 +5,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, ribs, tiers, tube, wheel, wing } from "../solid/shapes.ts";
 import {
   BLACK,
-  canopy,
+  canopyOf,
   cowling,
   exhausts,
   fin,
@@ -73,15 +73,6 @@ export const DAUNTLESS: PlaneModel = {
       NAVY.belly,
     ),
     ...exhausts([-27, -23], 5.2, -3),
-    ...canopy(
-      [
-        { z: -15, half: 2, y: [4.6, 5] },
-        { z: -11, half: 2.7, y: [4.6, 8.6], cut: 0.9 },
-        { z: 12, half: 2.7, y: [4.4, 8.4], cut: 0.9 },
-        { z: 17, half: 2, y: [4, 6], cut: 0.7 },
-      ],
-      [-10.8, -6, -1, 4, 8.6, 11.8],
-    ),
     // Two machine guns look back.
     ...mirrored(tube([0.8, 7.8], [16, 26], 0.4, BLACK)),
     ...mirrored(DAUNTLESS_WING),
@@ -118,6 +109,15 @@ export const DAUNTLESS: PlaneModel = {
     ...onWing(DAUNTLESS_WING, [42, 0], (at) => roundTopStar(at, 5)).flatMap(mirrored),
     ...roundSideStar([3.6, 0.4, 19], 3).flatMap(mirrored),
   ],
+  canopy: canopyOf(
+    [
+      { z: -15, half: 2, y: [4.6, 5] },
+      { z: -11, half: 2.7, y: [4.6, 8.6], cut: 0.9 },
+      { z: 12, half: 2.7, y: [4.4, 8.4], cut: 0.9 },
+      { z: 17, half: 2, y: [4, 6], cut: 0.7 },
+    ],
+    [-10.8, -6, -1, 4, 8.6, 11.8],
+  ),
   propellers: [{ at: [0, 0, -41], reach: 16 }],
   muzzles: [
     [-1.4, 5.2, -41],
@@ -175,15 +175,6 @@ export const STUKA: PlaneModel = {
     ...spinner(-40, 3, MOSS.nose, WHITE),
     box([-2.6, -7, -34.9], [2.6, -3.8, -34.1], BLACK),
     ...exhausts([-33, -20], 4.4, 1.2),
-    ...canopy(
-      [
-        { z: -13, half: 2, y: [4.2, 4.6] },
-        { z: -9, half: 2.7, y: [4.2, 9.4], cut: 0.5 },
-        { z: 10, half: 2.7, y: [4.2, 9], cut: 0.5 },
-        { z: 18, half: 1.8, y: [4, 5.6], cut: 0.5 },
-      ],
-      [-8.8, -4, 1, 5.6, 9.8],
-    ),
     tube([0, 8], [15, 25], 0.4, BLACK),
     ...mirrored(GULL_WING),
     ...mirrored(bandOn(GULL_WING, [23, 30], MOSS.dark)),
@@ -232,6 +223,15 @@ export const STUKA: PlaneModel = {
     ...onWing(GULL_WING, [40, -0.4], (at) => topCross(at, 3.2)).flatMap(mirrored),
     ...sideCross([3.35, 0.4, 21], 2.8, 0).flatMap(mirrored),
   ],
+  canopy: canopyOf(
+    [
+      { z: -13, half: 2, y: [4.2, 4.6] },
+      { z: -9, half: 2.7, y: [4.2, 9.4], cut: 0.5 },
+      { z: 10, half: 2.7, y: [4.2, 9], cut: 0.5 },
+      { z: 18, half: 1.8, y: [4, 5.6], cut: 0.5 },
+    ],
+    [-8.8, -4, 1, 5.6, 9.8],
+  ),
   propellers: [{ at: [0, 0, -41], reach: 17 }],
   muzzles: [
     [-26, -6.2, -15],
@@ -281,15 +281,6 @@ export const IL_2: PlaneModel = {
     ),
     box([1, 5.4, -27.2], [3, 7, -26.9], BLACK),
     ...exhausts([-34, -21], 5.2, 1.8),
-    ...canopy(
-      [
-        { z: -13, half: 2, y: [5, 5.5] },
-        { z: -8.6, half: 2.8, y: [5, 9.8], cut: 0.7 },
-        { z: 4, half: 2.8, y: [4.8, 9.6], cut: 0.7 },
-        { z: 9, half: 2.4, y: [4.8, 7.4], cut: 0.7 },
-      ],
-      [-8.4, -3, 1, 3.8],
-    ),
     // The heavy machine gun of its second man.
     tube([0, 8.2], [8, 21], 0.6, BLACK),
     ...mirrored(IL_2_WING),
@@ -336,6 +327,15 @@ export const IL_2: PlaneModel = {
     ...redSideStar([3.7, 0.4, 25.6], 2.6).flatMap(mirrored),
     ...redSideStar([0.55, 9, 43], 2.8).flatMap(mirrored),
   ],
+  canopy: canopyOf(
+    [
+      { z: -13, half: 2, y: [5, 5.5] },
+      { z: -8.6, half: 2.8, y: [5, 9.8], cut: 0.7 },
+      { z: 4, half: 2.8, y: [4.8, 9.6], cut: 0.7 },
+      { z: 9, half: 2.4, y: [4.8, 7.4], cut: 0.7 },
+    ],
+    [-8.4, -3, 1, 3.8],
+  ),
   propellers: [{ at: [0, 0, -41], reach: 17 }],
   muzzles: [
     [-23.4, -4, -32],

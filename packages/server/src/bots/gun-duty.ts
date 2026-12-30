@@ -68,8 +68,8 @@ export class GunDuty {
   #watch(scene: Scene, { id, team }: Gunner, gun: GunPose | null, eyes: Position): void {
     const tanks = weaponOf(gun) === Weapon.heavyCannon ? tanksAsPrey(scene, team) : [];
     const all = [
-      ...nearest(eyes, SIGHT.tanks * scene.clarity, tanks),
-      ...nearest(eyes, SIGHT.people * scene.clarity, peopleAsPrey(scene, team)),
+      ...nearest(scene, eyes, SIGHT.tanks, tanks),
+      ...nearest(scene, eyes, SIGHT.people, peopleAsPrey(scene, team)),
     ];
     const known = this.#prey;
     if ((scene.tick + id) % LOOK_TICKS !== 0) {

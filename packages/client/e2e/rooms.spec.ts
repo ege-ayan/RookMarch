@@ -17,7 +17,7 @@ async function visitor(browser: Browser, path: string, name: string): Promise<Pa
 async function createRoom(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Custom lobby" }).click();
   await pick(page, "Map", "Trieste");
-  await expect(page.getByText("Team deathmatch on Trieste")).toBeVisible();
+  await expect(page.getByText("Zone capture on Trieste")).toBeVisible();
 }
 
 /** Opens a picker and takes something out of it. */
@@ -137,17 +137,37 @@ async function choose(page: Page, name: string): Promise<void> {
   await point(page, page.getByRole("list", { name: "Go into battle" }).getByRole("button", { name, exact: true }));
 }
 
-/** Clicks with the pointer that the game draws while it has locked the one of the browser. */
+/** How many pixels the pointer of the game goes at most for each of the mouse: fewer, the slower that is. */
+const MOST_HASTE = 4;
+
+/**
+ * Clicks with the pointer that the game draws while it has locked the one of the browser. As that one hurries along,
+ * this looks where it is and goes on from there, as a person does.
+ */
 async function point(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox({ timeout: 1000 });
   const size = page.viewportSize();
   if (box === null || size === null) {
     throw new Error("There is nothing to point at.");
   }
-  // All the way into the corner, from where it moves along with the mouse.
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  // All the way into the corner. From there the mouse has less far to go than the pointer, and stays on the page.
   await page.mouse.move(size.width - 1, size.height - 1);
   await page.mouse.move(0, 0);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const mouse = { x: 0, y: 0 };
+  await expect(async () => {
+    const tip = await page.locator(".pointer").evaluate(({ style }: HTMLElement) => {
+      const [across = 0, down = 0] = style.translate.split(" ").map((length) => Number.parseFloat(length));
+      return { across, down };
+    });
+    const [right, down] = [x - tip.across, y - tip.down];
+    if (Math.hypot(right, down) > 4) {
+      mouse.x += right / MOST_HASTE;
+      mouse.y += down / MOST_HASTE;
+      await page.mouse.move(mouse.x, mouse.y);
+    }
+    expect(Math.hypot(right, down)).toBeLessThanOrEqual(4);
+  }).toPass({ timeout: 10_000, intervals: [20] });
   await page.mouse.down();
   await page.mouse.up();
 }
@@ -383,10 +403,11 @@ test("nobody comes back who has not asked for it, and then with what they like",
   const respawn = page.getByRole("button", { name: "Respawn" });
   await expect(fate).toBeVisible({ timeout: 15_000 });
   await expect(respawn).toBeHidden();
-  await tap(page, "Space");
-  await expect(fate).toBeHidden();
   await page.keyboard.up("KeyF");
-  await expect(respawn).toBeDisabled();
+  // Nothing skips what they are shown now.
+  await tap(page, "Space");
+  await expect(fate).toBeVisible();
+  await expect(fate).toBeHidden({ timeout: 15_000 });
   await point(page, page.getByRole("button", { name: "Assault", exact: true }));
   await expect(respawn).toBeEnabled({ timeout: 10_000 });
   await page.waitForTimeout(2000);
@@ -401,6 +422,8 @@ test("a player goes into battle in a plane, drops a bomb and bails out", async (
   await takeControl(page, "Mustang");
   await expect(page.getByText("Mustang 390")).toBeVisible();
   await expect(page.getByLabel("Altitude")).toHaveText(/^\d+ m$/);
+  await tap(page, "KeyV");
+  await expect(page.getByText("Look from behind")).toBeVisible();
   await tap(page, "Space");
   await expect(page.getByLabel("Bombs")).toHaveText("500 lb bombs 1");
 
@@ -460,8 +483,6 @@ test("a player holds out in a night of their own", async ({ browser }) => {
 test("a player sees who holds the zones and the strongholds", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
-  await pick(page, "Game", "Zone capture");
-  await expect(page.getByText("Zone capture on Trieste")).toBeVisible();
   await takeControl(page);
   const zones = page.getByRole("list", { name: "Zones and strongholds" }).getByRole("listitem");
   await expect(zones).toHaveText(["A", "B", "C", "", ""]);
@@ -471,6 +492,8 @@ test("a player sees who holds the zones and the strongholds", async ({ browser }
 test("a host says how long a match is and how many points win it", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
+  await pick(page, "Game", "Team deathmatch");
+  await expect(page.getByText("Team deathmatch on Trieste")).toBeVisible();
   await pick(page, "Length", "5 minutes");
   await pick(page, "Points to win", "50");
   await expect(page.getByRole("combobox", { name: "Points to win" })).toHaveText("50");

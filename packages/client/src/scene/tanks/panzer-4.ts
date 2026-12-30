@@ -6,7 +6,9 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel } from "../solid/shapes.ts";
 import { SAND, STEEL, TRACK } from "./paints.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
+import { GLASS, headlamps, MACHINE_GUN, muzzleBrake, pairOf, type TankModel } from "./tank-parts.ts";
+
+export const PANZER_4_LAMP = [11.6, 11.9, -27.4] as const;
 
 /** Its camouflage: green and brown over the sand. */
 export const PATCHES = ["#5f6b3c", "#6e4630"] as const;
@@ -32,6 +34,7 @@ export const PANZER_4_GEAR: TrackGear = {
 
 /** Everything on tracks but the skirts, which the anti-aircraft tank goes without. */
 export const PANZER_4_HULL: readonly Solid[] = [
+  ...headlamps(PANZER_4_LAMP, 2.4, SAND),
   box([-8.6, 3, -22], [8.6, 10, 27], SAND.dark),
   // A stepped bow, with spare links of track as more armour.
   ribs(
@@ -126,4 +129,5 @@ export const PANZER_4: TankModel = {
     ...muzzleBrake(33, 2, SAND.dark),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(PANZER_4_LAMP),
 };

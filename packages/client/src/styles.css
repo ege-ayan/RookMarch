@@ -8,6 +8,8 @@
   --paper: #e8dcb5;
   --faded: #b3ab8a;
   --signal: #d8662f;
+  /* What the player is to notice at once. */
+  --highlight: #ffd94a;
   --allies: #a9c46c;
   --axis: #e58f6b;
   --comintern: #f0c64a;
@@ -53,6 +55,16 @@ h2 {
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
+}
+
+/* On the picture, but under everything that the player has to read. */
+.blood {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .panel {
@@ -153,6 +165,14 @@ button small {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
+/* A dot marks the very place. */
+.name-tags .beacon {
+  padding-bottom: 0.9rem;
+  color: var(--highlight);
+  background: radial-gradient(circle at 50% calc(100% - 0.4rem), var(--highlight) 0.28rem, transparent 0.32rem);
+  font-size: 1.35rem;
+}
+
 .name-tags .supply {
   color: var(--faded);
   font-size: 0.95rem;
@@ -191,6 +211,13 @@ button small {
   right: 1.5rem;
 }
 
+.rounds.loading {
+  bottom: 1.6rem;
+  color: var(--faded);
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+}
+
 .gear {
   position: fixed;
   right: 1.5rem;
@@ -219,20 +246,41 @@ button small {
   background: rgb(28 31 22 / 0.8);
 }
 
-.tank .bar {
+.breath {
+  position: fixed;
+  bottom: 4.9rem;
+  left: 1.5rem;
+  width: 9rem;
+  height: 1.2rem;
+  background: rgb(18 30 32 / 0.8);
+}
+
+.tank .bar,
+.breath .bar {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--line);
 }
 
-.tank.low .bar {
+.breath .bar {
+  background: #4d8790;
+}
+
+.tank.low .bar,
+.breath.low .bar {
   background: #a5371c;
 }
 
-.tank .amount {
+.tank .amount,
+.breath .amount {
   position: relative;
   padding: 0 0.5rem;
   line-height: 1.75rem;
+}
+
+.breath .amount {
+  font-size: 0.95rem;
+  line-height: 1.2rem;
 }
 
 .hint {
@@ -240,6 +288,35 @@ button small {
   inset: auto 0 1.5rem;
   text-align: center;
   text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+/* What the key for it does with whatever is in front of the player. */
+.prompt {
+  position: fixed;
+  inset: auto 0 29vh;
+  font-size: 2.1rem;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.75);
+  pointer-events: none;
+}
+
+.prompt strong {
+  color: var(--highlight);
+  font-weight: 400;
+}
+
+.prompt small {
+  display: block;
+  font-size: 1.3rem;
+}
+
+.prompt .price.dear {
+  color: var(--signal);
+}
+
+.prompt .price.useless {
+  opacity: 0.45;
 }
 
 kbd {
@@ -469,11 +546,6 @@ kbd {
   align-items: center;
 }
 
-.death-card .skip {
-  margin-top: 0.6rem;
-  font-size: 1.2rem;
-}
-
 .countdown {
   color: var(--faded);
 }
@@ -504,7 +576,7 @@ kbd {
 
 .night-bar time {
   margin-right: 0.75rem;
-  color: #ffd94a;
+  color: var(--highlight);
 }
 
 .night-bar output {
@@ -604,7 +676,7 @@ kbd {
 
 .boons strong,
 .boons .seconds {
-  color: #ffd94a;
+  color: var(--highlight);
   font-weight: 400;
 }
 
@@ -631,22 +703,8 @@ kbd {
 .announcement small {
   display: block;
   margin-top: 0.4rem;
-  color: #ffd94a;
+  color: var(--highlight);
   font-size: 1.75rem;
-}
-
-.deal strong {
-  color: #ffd94a;
-  font-weight: 400;
-}
-
-.deal strong.dear {
-  color: var(--signal);
-}
-
-.deal small {
-  display: block;
-  color: var(--faded);
 }
 
 .survivors {
@@ -705,7 +763,7 @@ kbd {
   top: 54%;
   left: 55%;
   margin: 0;
-  color: #ffd94a;
+  color: var(--highlight);
   font-size: 1.75rem;
   text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
   animation: earned 1.1s ease-out forwards;
@@ -754,7 +812,7 @@ kbd {
 }
 
 .store .price {
-  color: #ffd94a;
+  color: var(--highlight);
 }
 
 .store .dear .price {

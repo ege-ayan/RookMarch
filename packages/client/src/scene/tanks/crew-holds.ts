@@ -1,8 +1,11 @@
+import type { Position } from "@rookmarch/shared/movement/collision";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { Team } from "@rookmarch/shared/team";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
+import { Vector3 } from "three";
 
 import { type Grips, handsOn, type Mount, type Seat } from "../soldiers/mount.ts";
+import type { Sway } from "./suspension.ts";
 import { type GunnerLook, TankRig } from "./tank-rig.ts";
 
 type CarHolds = {
@@ -60,23 +63,38 @@ const HATCH: Grips = [
   [0.2, -2.8, -1.6],
 ];
 
-const AT_REST = { lift: 0, pitch: 0, roll: 0 } as const;
+const AT_REST: Sway = { lift: 0, pitch: 0, roll: 0 };
+/** From the feet of somebody to where they rest on the vehicle, in metres. */
+const SEAT_HEIGHT = 0.8;
 /** Posed for each of them in turn. */
 const rig = new TankRig();
 
 /** How whoever drives a car sits at its wheel. */
-export function driverMount(tank: TankPose): Mount {
+export function driverMount(tank: TankPose, sway: Sway): Mount {
   const { wheel, driver } = CARS[tank.make];
-  const { hull } = rig.pose({ tank, gunner: null }, 0, AT_REST);
-  return { hands: handsOn(hull, wheel), seat: { ...driver, yaw: tank.yaw } };
+  const { hull } = rig.pose({ tank, gunner: null }, 0, sway);
+  return { hands: handsOn(hull, wheel), seat: swayed(driver, tank, sway) };
 }
 
 /** How whoever looks that way has hold of the machine gun of a tank or a car. */
-export function gunnerMount(tank: TankPose, gunner: GunnerLook): Mount {
-  const { gun, machineGun } = rig.pose({ tank, gunner }, 0, AT_REST);
+export function gunnerMount(tank: TankPose, gunner: GunnerLook, sway: Sway): Mount {
+  const { gun, machineGun } = rig.pose({ tank, gunner }, 0, sway);
   if (tank.kind !== TankKind.car) {
     return { hands: handsOn(machineGun, HATCH), seat: null };
   }
   const car = CARS[tank.make];
-  return { hands: handsOn(gun, car.gun), seat: car.gunner === null ? null : { ...car.gunner, yaw: tank.yaw } };
+  return { hands: handsOn(gun, car.gun), seat: car.gunner === null ? null : swayed(car.gunner, tank, sway) };
+}
+
+/** Where the springs carry somebody in a vehicle whose feet would be there if it stood still. */
+export function carried([x, y, z]: Position, tank: TankPose, sway: Sway): Position {
+  const place = new Vector3(x, y + SEAT_HEIGHT, z);
+  rig.pose({ tank, gunner: null }, 0, AT_REST).hull.worldToLocal(place);
+  rig.pose({ tank, gunner: null }, 0, sway).hull.localToWorld(place);
+  return [place.x, place.y - SEAT_HEIGHT, place.z];
+}
+
+/** Whoever sits leans back with the seat when the nose goes up. */
+function swayed(seat: Omit<Seat, "yaw">, { yaw }: TankPose, { pitch }: Sway): Seat {
+  return { ...seat, yaw, lean: seat.lean - pitch };
 }

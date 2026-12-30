@@ -1,0 +1,41 @@
+/* How far the weapon in the hands is loaded: twelve pieces of a ring around the crosshair. */
+.reload-ring {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px;
+  background: conic-gradient(var(--paper) calc(var(--loaded) * 1turn), rgb(12 14 10 / 0.5) 0);
+  mask:
+    radial-gradient(circle, transparent 26px, #000 26.5px 31px, transparent 31.5px),
+    repeating-conic-gradient(from 3deg, #000 0 24deg, transparent 24deg 30deg);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+/* Where the gun of a tank points while its turret still turns, or the nose of an aircraft. */
+.gun-mark {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--paper);
+  border-radius: 50%;
+  outline: 1px solid rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+/* The ring closes while the gun is loaded. */
+.gun-mark.loading {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  outline: 0;
+  background: conic-gradient(var(--paper) calc(var(--loaded) * 1turn), rgb(12 14 10 / 0.5) 0);
+  mask:
+    radial-gradient(circle, transparent 17px, #000 17.5px),
+    repeating-conic-gradient(from 3deg, #000 0 24deg, transparent 24deg 30deg);
+  mask-composite: intersect;
+}

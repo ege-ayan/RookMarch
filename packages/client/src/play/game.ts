@@ -6,10 +6,11 @@ import type { Title } from "@rookmarch/shared/honours";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
-import { isAtBase } from "@rookmarch/shared/maps/stage";
+import { groundedAt, isAtBase, zoneSites } from "@rookmarch/shared/maps/stage";
 import { directionOf, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { isSwimming } from "@rookmarch/shared/movement/swimming";
 import { EngineStatus } from "@rookmarch/shared/night/engines";
 import { type Gift, NightPhase, type NightState, type Survivor } from "@rookmarch/shared/night/night-state";
 import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
@@ -36,18 +37,20 @@ import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
-import { holderOf, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
+import { holderOf, isInZone, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
 
 import { Music } from "../audio/music.ts";
 import { NightSound } from "../audio/night-voices.ts";
 import { cueFor, Scene } from "../audio/programme.ts";
 import { Sounds } from "../audio/sounds.ts";
-import { Controls } from "../controls/controls.ts";
+import { Controls, Lamp } from "../controls/controls.ts";
 import { Pointer } from "../controls/pointer.ts";
-import { fanfare } from "../honours/fanfares.ts";
+import { CONQUEST, DEFEAT, fanfare } from "../honours/fanfares.ts";
 import { Praises, weightOf } from "../honours/praises.ts";
-import { type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
+import { type Capture, type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
 import {
+  fullReloadTicks,
+  type HudFlight,
   type HudState,
   hasTrigger,
   hudFlight,
@@ -66,20 +69,23 @@ import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { BattleNight } from "../night/battle-night.ts";
+import { beamsOf, cockpitLamp } from "../night/beams.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
-import type { Light } from "../scene/night/night-light.ts";
+import type { Flight } from "../scene/cockpits/flight-readings.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { PictureArea } from "../scene/tanks/strike-view.ts";
 import { Countdown } from "../scene/weapons/countdown.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { reloadOf } from "../scene/weapons/reloads.ts";
-import { type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
+import { type Darkness, type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { ShownZone } from "../scene/zones/zones-view.ts";
 import type { Settings } from "../settings/settings.ts";
 import { Aftermath } from "./aftermath.ts";
 import type { Battlefield } from "./battlefield.ts";
+import { Beacons, beaconSigns, pointedAt } from "./beacons.ts";
+import { Blood } from "./blood.ts";
 import {
   doorSigns,
   droppedSigns,
@@ -96,19 +102,22 @@ import {
   type Tagged,
   type Viewer,
 } from "./cast.ts";
+import { PilotHead } from "./cockpit-sight.ts";
 import { Crosshair } from "./crosshair.ts";
-import { Deployment } from "./deployment.ts";
+import { Deployment, type Depot } from "./deployment.ts";
 import { along, type Look } from "./follow-view.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
 import { HeadMotion } from "./head-motion.ts";
+import { Heart } from "./heart.ts";
 import { KICKS } from "./kicks.ts";
 import { LastVehicle } from "./last-vehicle.ts";
-import { LoadingBar } from "./loading-bar.ts";
 import type { LocalPlayer } from "./local-player.ts";
 import { Mark } from "./mark.ts";
 import { Match, type RoomState, type Visit } from "./match.ts";
 import { type NameTag, NameTags, TagLook } from "./name-tags.ts";
 import { noseMark } from "./plane-sight.ts";
+import { ReloadRing } from "./reload-ring.ts";
+import { Ripples } from "./ripples.ts";
 import { NOTHING_SHOWN, riddenBy, type Scenery } from "./scenery.ts";
 import { seatViewpoint } from "./seat-view.ts";
 import { aboveTank, type Hearing, Spectacle } from "./spectacle.ts";
@@ -154,7 +163,8 @@ export type GameSurface = {
   crosshair: HTMLElement;
   gunMark: HTMLElement;
   bombMark: HTMLElement;
-  loadingBar: HTMLElement;
+  reloadRing: HTMLElement;
+  blood: HTMLCanvasElement;
   map: HTMLCanvasElement;
   pointer: HTMLElement;
   /** The inside of a tank is drawn where this is. */
@@ -173,10 +183,9 @@ const FLIGHT = { middle: [256, 160], radius: 62, height: 42, secondsAround: 150,
 const QUAKE_POWER = 3.5;
 
 /** By which side of the picture they are out of sight at, from the left to the right. */
-const PERSON_LOOKS = {
-  [-1]: TagLook.personToTheLeft,
-  [0]: TagLook.person,
-  [1]: TagLook.personToTheRight,
+const EDGE_LOOKS = {
+  [TagLook.person]: { [-1]: TagLook.personToTheLeft, [0]: TagLook.person, [1]: TagLook.personToTheRight },
+  [TagLook.beacon]: { [-1]: TagLook.beaconToTheLeft, [0]: TagLook.beacon, [1]: TagLook.beaconToTheRight },
 } as const;
 
 /** By day nobody sells anything. */
@@ -203,7 +212,10 @@ export class Game {
   readonly #crosshair: Crosshair;
   readonly #gunMark: Mark;
   readonly #bombMark: Mark;
-  readonly #loadingBar: LoadingBar;
+  readonly #reloadRing: ReloadRing;
+  readonly #blood: Blood;
+  readonly #heart = new Heart();
+  readonly #ripples = new Ripples();
   readonly #strikePicture: HTMLElement;
   /** How far the weapon that the player fires is loaded. */
   readonly #loading = new Countdown();
@@ -229,6 +241,7 @@ export class Game {
   #battleNight: BattleNight | null = null;
   #shopper = new Shopper(NO_COUNTERS);
   readonly #zoneScene = new ZoneScene();
+  readonly #beacons = new Beacons();
   /** Those of a match that is about them, as the last frame showed them. */
   #zones: readonly ShownZone[] = [];
   /** The store in front of the player. */
@@ -240,6 +253,9 @@ export class Game {
   readonly #deployment = new Deployment();
   readonly #aftermath = new Aftermath();
   readonly #head = new HeadMotion();
+  readonly #pilotHead = new PilotHead();
+  /** Pilots look out of their cockpit, and not at their aircraft from behind. */
+  #prefersCockpit = false;
   /** What everyone is known for, by their ids. */
   readonly #praises = new Praises();
   readonly #titles = new Map<number, Title>();
@@ -270,7 +286,8 @@ export class Game {
     this.#crosshair = new Crosshair(surface.crosshair);
     this.#gunMark = new Mark(surface.gunMark);
     this.#bombMark = new Mark(surface.bombMark);
-    this.#loadingBar = new LoadingBar(surface.loadingBar);
+    this.#reloadRing = new ReloadRing(surface.reloadRing);
+    this.#blood = new Blood(surface.blood);
     this.#strikePicture = surface.strikePicture;
     this.#map = new BattleMap(surface.map, this.#world);
     this.#pointer = new Pointer(surface.pointer);
@@ -358,17 +375,26 @@ export class Game {
         this.#tellNight(state, before);
       },
       zonesChanged: (zones, before) => {
-        this.#tellFlags(zones, before, ZONE_LETTERS);
+        const flags = ZONE_LETTERS.map((name) => ({ name, stronghold: null }));
+        this.#tellFlags(zones, before, flags);
       },
       strongholdsChanged: (strongholds, before) => {
-        const names = this.#battlefield.map.strongholds.map(({ kind }) => STRONGHOLDS[kind].name);
-        this.#tellFlags(strongholds, before, names);
+        const flags = this.#battlefield.map.strongholds.map(({ kind }) => {
+          return { name: STRONGHOLDS[kind].name, stronghold: kind };
+        });
+        this.#tellFlags(strongholds, before, flags);
       },
       restarted: () => {
         this.#night?.forget();
         this.#zoneScene.forget();
+        this.#beacons.forget();
+        this.#deployment.reset();
         this.#titles.clear();
         this.#praises.forget();
+      },
+      pointedOut: (beacon) => {
+        this.#beacons.hear(beacon, performance.now());
+        this.#sounds?.beacon();
       },
       nextMapKnown: (map) => {
         this.#battlefield.expect(map, this.#view);
@@ -448,6 +474,11 @@ export class Game {
     }
   }
 
+  /** Chooses where to come in, by the number of the place. */
+  comeInAt(point: number): void {
+    this.#deployment.chooseAt(point);
+  }
+
   /** Lets the player come in who has seen enough of the map. At night they come once the wave is over. */
   respawn(): void {
     this.#hasAsked = true;
@@ -467,6 +498,8 @@ export class Game {
     this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
     this.#zoneScene.forget();
+    this.#beacons.forget();
+    this.#deployment.reset();
     this.#aftermath.forget();
     this.#titles.clear();
     this.#praises.forget();
@@ -506,17 +539,25 @@ export class Game {
     this.#music.play(cueFor(this.#match?.occasion(now) ?? { scene: Scene.menu }));
     this.#board();
     this.#remember(now, seconds);
-    const viewpoint = this.#viewpoint(now);
+    const cockpit = this.#cockpit(now, seconds);
+    const viewpoint = this.#viewpoint(now, cockpit);
     const roster = this.#match?.roster ?? new Map();
     const viewer = { id: this.#match?.playerId ?? -1, team: this.#match?.team ?? Team.allies, look: this.#look };
-    const soldiers = [...shownSoldiers(this.#shown, roster, this.#night === null), ...this.#ownDriver(viewer)];
+    const springs = this.#view.tankSprings;
+    springs.advance(this.#shown.tanks, seconds);
+    const cast = shownSoldiers(this.#shown, roster, { springs, areWeaponsDropped: this.#night === null });
+    const soldiers = [...cast, ...this.#ownDriver(viewer)];
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
-    this.#spectacle.advance(seconds, this.#shown, this.#hearing());
+    this.#spectacle.advance(seconds, this.#shown, viewpoint, this.#hearing());
     const night = this.#showNight(now, seconds, viewpoint.eyes);
+    const isUnder = this.#isUnderWater(viewpoint.eyes);
+    this.#sounds?.submerge(isUnder);
+    this.#ripple(viewer, seconds);
     const zones = this.#shownZones(seconds);
     this.#zones = zones;
     const cost = this.#view.draw({
       viewpoint: this.#spectacle.tremor.shaken(viewpoint),
+      isUnderWater: isUnder,
       soldiers,
       self: this.#ownShadow(viewer),
       tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
@@ -528,8 +569,9 @@ export class Game {
       smoke: this.#spectacle.smoke,
       bullets: [...this.#spectacle.streaks(), ...(this.#night?.streaks() ?? [])],
       weapon: this.#handling(),
+      cockpit,
       night,
-      lights: this.#battleLights(now, seconds, viewpoint.eyes),
+      darkness: this.#darkness(now, seconds, { eyes: viewpoint.eyes, cockpit }),
       strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
       seconds,
     });
@@ -541,10 +583,12 @@ export class Game {
         return this.#inPicture(tagged);
       }),
     );
-    this.#showMarks();
+    this.#showMarks(cockpit !== null);
+    this.#bleed(seconds);
     this.#shop(now);
     this.#deploy(now);
     this.#showMap(now, seconds, viewpoint.eyes);
+    this.#pointOut(viewpoint);
     this.#praise(now);
     this.#showHud(now);
     const report = this.#meter.count(now, cost);
@@ -553,11 +597,11 @@ export class Game {
     }
   };
 
-  /** Where a tag is in the picture. That of a person who is out of sight stays at the edge. */
+  /** Where a tag is in the picture. That of a person or a beacon that is out of sight stays at the edge. */
   #inPicture({ place, ...tagged }: Tagged): NameTag[] {
-    if (tagged.look === TagLook.person) {
+    if (tagged.look === TagLook.person || tagged.look === TagLook.beacon) {
       const { side, ...at } = this.#view.towards(place);
-      return [{ ...tagged, place: at, look: PERSON_LOOKS[side] }];
+      return [{ ...tagged, place: at, look: EDGE_LOOKS[tagged.look][side] }];
     }
     const at = this.#view.inPicture(place);
     return at === null ? [] : [{ ...tagged, place: at }];
@@ -567,6 +611,7 @@ export class Game {
   #play(now: number, seconds: number): void {
     const wasReloading = this.#isReloading();
     this.#controls.settle(seconds);
+    this.#controls.lamp = this.#lampAtHand();
     const ride = this.#ride;
     if (ride?.seat === Seat.pilot) {
       this.#steer(ride.plane, seconds);
@@ -579,14 +624,16 @@ export class Game {
       this.#controls.taken();
     }
     const actor = this.#match?.player?.actor;
-    if (!wasReloading && this.#isReloading() && actor !== undefined) {
+    // The server may put right how long it still takes, which is no new start.
+    const isNew = actor !== undefined && weaponOf(actor).state.reloadTicks > fullReloadTicks(actor) / 2;
+    if (!wasReloading && isNew) {
       this.#hearReload(actor);
     }
     if (actor !== undefined) {
       this.#head.advance(actor.soldier, { yaw: this.#controls.yaw, isAiming: this.#controls.read().aim }, seconds);
     }
     const reloadTicks = actor?.soldier.isAlive === true ? weaponOf(actor).state.reloadTicks : 0;
-    this.#loaded = this.#loading.advance(reloadTicks, seconds);
+    this.#loaded = this.#loading.advance(reloadTicks, seconds, actor === undefined ? null : fullReloadTicks(actor));
   }
 
   #hearReload(actor: Actor): void {
@@ -689,7 +736,10 @@ export class Game {
   /** The player at the wheel of a car, whom they see from behind. */
   #ownDriver({ id, team }: Viewer): ShownSoldier[] {
     const tank = this.#ride?.seat === Seat.driver ? this.#ownTank() : null;
-    const driver = tank === null || this.#controls.read().aim ? null : shownDriver(id, tank, team);
+    if (tank === null || this.#controls.read().aim) {
+      return [];
+    }
+    const driver = shownDriver(id, tank, team, this.#view.tankSprings.of(tank.id));
     return driver === null ? [] : [driver];
   }
 
@@ -713,6 +763,7 @@ export class Game {
       thrown: arms.thrown,
       isAiming,
       reloadTicks,
+      allReloadTicks: fullReloadTicks(player.actor),
       waitTicks,
       drawTicks: arms.drawTicks,
       throwTicks: arms.throwTicks,
@@ -722,13 +773,36 @@ export class Game {
       climb: body.isGrounded ? 0 : body.velocity[1],
       isSprinting: arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND,
       isClimbing: body.climbTicks > 0,
+      isSwimming: isSwimming(body),
     };
+  }
+
+  /** Whether the eyes of the player are below the surface on which their body rests. */
+  #isUnderWater([, height]: Position): boolean {
+    const body = this.#walkingPlayer()?.soldier.body;
+    return body !== undefined && isSwimming(body) && height < body.feet[1];
+  }
+
+  /** Lets the water splash around everybody who gets into it. */
+  #ripple(viewer: Viewer, seconds: number): void {
+    const player = this.#walkingPlayer();
+    const self = player === null ? [] : [shownSelf(player.soldier, player.eyes(), viewer, false).pose];
+    const { bursts, splashes } = this.#ripples.advance([...this.#shown.poses, ...self], seconds);
+    for (const burst of bursts) {
+      this.#view.burst(burst);
+    }
+    for (const { place, strength } of splashes) {
+      this.#sounds?.splash(place, strength);
+    }
   }
 
   #showShot(shooterId: number, bullets: readonly Bullet[]): void {
     const isOwn = shooterId === this.#match?.playerId;
     const input = this.#controls.read();
-    this.#spectacle.fire({ id: shooterId, isOwn, isAiming: isOwn && input.aim }, bullets, this.#shown, this.#hearing());
+    this.#spectacle.fire({ id: shooterId, isOwn }, bullets);
+    if (isOwn) {
+      this.#pilotHead.feelShot();
+    }
     const weapon = bullets[0]?.weapon;
     const soldier = this.#match?.player?.soldier;
     if (isOwn && weapon !== undefined && soldier !== undefined) {
@@ -741,18 +815,15 @@ export class Game {
     }
   }
 
-  /** Shows a player who has died how that came. At night there is nothing to choose, and the same key brings them back. */
+  /** Shows a player who has died how that came. At night there is nothing to choose, and a key brings them back. */
   #remember(now: number, seconds: number): void {
-    const isSkipped = this.#controls.takeSkip();
+    const wantsBack = this.#controls.takeRespawn();
     if (this.#aftermath.isPlaying(now)) {
       const place = this.#ownPlace();
       this.#aftermath.watch(this.#shown, place);
       const { yaw, pitch } = this.#aftermath.turned(this.#look, place, seconds, now);
       this.#controls.hold(yaw, pitch);
-      if (isSkipped) {
-        this.#aftermath.skip(now);
-      }
-    } else if (isSkipped && this.#match?.night !== null && this.#match?.condition?.health === 0) {
+    } else if (wantsBack && this.#match?.night !== null && this.#match?.condition?.health === 0) {
       this.respawn();
     }
   }
@@ -833,6 +904,7 @@ export class Game {
         secondsUntil: (tick) => this.#match?.secondsUntil(tick, now) ?? 0,
       }),
       ...zoneSigns(this.#zones, eyes),
+      ...beaconSigns(this.#beacons.shown(now), { roster: this.#match?.roster ?? new Map(), zones: this.#zones, eyes }),
       ...supplySigns(this.#shown.crates, this.#match?.team ?? Team.allies, eyes),
       ...droppedSigns(this.#match?.droppedWeapons ?? [], eyes),
     ];
@@ -843,16 +915,47 @@ export class Game {
     return match === null ? [] : this.#zoneScene.shown(this.#battlefield.stage, match, match.team, seconds);
   }
 
-  /** Whoever takes a zone or a stronghold is heard by all. */
-  #tellFlags(flags: readonly ZoneState[], before: readonly ZoneState[], names: readonly string[]): void {
-    for (const [index, zone] of flags.entries()) {
-      const team = holderOf(zone);
-      const last = before[index];
-      if (team !== null && last !== undefined && holderOf(last) !== team) {
-        this.#sounds?.capture(team === this.#match?.team);
-        this.#events.newsArrived({ kind: HudNewsKind.zone, name: names[index] ?? "", team });
+  /**
+   * Whoever takes a zone or a stronghold is heard by all. A stronghold matters to everybody whose side takes or loses
+   * it, and a zone only gets a badge from those who were there.
+   */
+  #tellFlags(
+    states: readonly ZoneState[],
+    before: readonly ZoneState[],
+    flags: readonly Omit<Capture, "isOurs">[],
+  ): void {
+    for (const [index, flag] of flags.entries()) {
+      const [state, last] = [states[index], before[index]];
+      if (state !== undefined && last !== undefined && holderOf(state) !== holderOf(last)) {
+        this.#tellFlag(flag, { holder: holderOf(state), last: holderOf(last) }, index);
       }
     }
+  }
+
+  #tellFlag(
+    flag: Omit<Capture, "isOurs">,
+    { holder, last }: Readonly<Record<"holder" | "last", Team | null>>,
+    index: number,
+  ): void {
+    const own = this.#match?.team;
+    const isOurs = holder === own;
+    const isRemarkable = flag.stronghold === null ? isOurs && this.#isInZone(index) : isOurs || last === own;
+    if (holder !== null) {
+      this.#events.newsArrived({ kind: HudNewsKind.zone, name: flag.name, team: holder });
+    }
+    if (isRemarkable) {
+      this.#sounds?.praise(isOurs ? CONQUEST : DEFEAT);
+      this.#events.newsArrived({ kind: HudNewsKind.capture, ...flag, isOurs });
+    } else if (holder !== null) {
+      this.#sounds?.capture(isOurs);
+    }
+  }
+
+  /** Whether the player stands in the zone with this number. */
+  #isInZone(index: number): boolean {
+    const middle = zoneSites(this.#battlefield.stage)[index];
+    const feet = this.#walkingPlayer()?.soldier.body.feet;
+    return middle !== undefined && feet !== undefined && isInZone(middle, feet);
   }
 
   /** Lets the player buy with the number keys while a store is open. */
@@ -887,11 +990,40 @@ export class Game {
     const isStocked = (match?.stocks.length ?? 0) > 0;
     const canChoose = isStocked && (isWaiting || (this.#isMapOpen && this.#isAtBase()));
     this.#controls.isChoosing = this.#shopper.isOpen || canChoose;
-    this.#deployment.offer(canChoose ? match : null);
-    this.#pointer.show(this.#mapMode(now) === MapMode.deployment);
+    this.#deployment.offer(canChoose && match !== null ? this.#depotOf(match) : null);
+    const mode = this.#mapMode(now);
+    this.#pointer.show(mode === MapMode.deployment || mode === MapMode.whole);
     const number = this.#shopper.isOpen ? null : this.#controls.takeNumber();
     if (number !== null) {
       this.deploy(number);
+    }
+  }
+
+  #depotOf(match: Match): Depot {
+    const { zones, strongholds, stocks, team, isBeginning, isWaiting } = match;
+    return {
+      map: this.#battlefield.map,
+      ...{ zones, strongholds, stocks, team, isBeginning, isWaiting },
+      book: (arrival) => {
+        match.book(arrival);
+      },
+      comeInAt: (point) => {
+        match.comeInAt(point);
+      },
+    };
+  }
+
+  /** Lets the player show their team a place: what the pointer is on while the map is open, or else what they look at. */
+  #pointOut(viewpoint: Viewpoint): void {
+    if (!this.#controls.takePointingOut() || this.#match === null || this.#match.isOver) {
+      return;
+    }
+    const tip = this.#pointer.isShown ? this.#pointer.tip : null;
+    const onMap = tip === null ? null : this.#map.placeAt(tip);
+    const seen = this.#pointer.isShown ? null : pointedAt(this.#world, viewpoint);
+    const place = onMap === null ? seen : groundedAt(this.#world, onMap);
+    if (place !== null) {
+      this.#match.pointOut(place);
     }
   }
 
@@ -922,6 +1054,7 @@ export class Game {
       mode: this.#mapMode(now),
       map: this.#battlefield.map,
       isNight: match.night !== null,
+      hour: this.#battleNight === null ? Hour.day : Hour.night,
       scenery: this.#shown,
       zones: this.#zones,
       roster: match.roster,
@@ -932,6 +1065,7 @@ export class Game {
         isAlive: match.player?.soldier.isAlive === true,
         ...this.#look,
       },
+      beacons: this.#beacons.shown(now),
       smoke: this.#spectacle.smoke.map(({ middle }) => middle),
       now,
       seconds,
@@ -969,16 +1103,40 @@ export class Game {
     });
   }
 
-  /** What lights up a battle by night, null by day. */
-  #battleLights(now: number, seconds: number, eyes: Position): Light[] | null {
+  /** What there is to see by in a battle by night, null by day. */
+  #darkness(
+    now: number,
+    seconds: number,
+    { eyes, cockpit }: { eyes: Position; cockpit: Flight | null },
+  ): Darkness | null {
     if (this.#battleNight === null || this.#night !== null) {
       return null;
     }
     for (const burst of this.#battleNight.advance(this.#match?.timeLeft(now) ?? 0, seconds)) {
       this.#view.burst(burst);
     }
-    const { flashes } = this.#spectacle;
-    return this.#battleNight.lights(eyes, { flashes, tanks: this.#shown.tanks });
+    const { isLit, lamp } = this.#controls;
+    const self = { id: this.#match?.playerId ?? -1, isLit };
+    return {
+      lights: [
+        ...(cockpit === null ? [] : [cockpitLamp(cockpit)]),
+        ...this.#battleNight.lights(this.#spectacle.flashes),
+      ],
+      beams: beamsOf(this.#world, eyes, { ...this.#shown, self, springs: this.#view.tankSprings }),
+      torch: isLit && lamp === Lamp.torch ? 1 : 0,
+    };
+  }
+
+  /** What the player could light now. By day, and when they fight the dead, there is nothing to choose. */
+  #lampAtHand(): Lamp {
+    const seat = this.#ride?.seat;
+    if (this.#battleNight === null || this.#night !== null || this.#match?.player?.soldier.isAlive !== true) {
+      return Lamp.none;
+    }
+    if (seat === Seat.driver || seat === Seat.pilot) {
+      return Lamp.headlamps;
+    }
+    return seat === Seat.gunner ? Lamp.none : Lamp.torch;
   }
 
   /** The bell tolls when a wave comes, and when the sun rises. */
@@ -1078,9 +1236,9 @@ export class Game {
 
   /**
    * Marks where the guns of a vehicle point, which is not where its driver or pilot looks until it has
-   * turned there, and where a bomb would fall.
+   * turned there, and where a bomb would fall. A cockpit has a gunsight of its own.
    */
-  #showMarks(): void {
+  #showMarks(isInCockpit: boolean): void {
     const ride = this.#ride;
     const [tank, plane] = [this.#ownTank(), this.#ownPlane()];
     const inPicture = (place: Position | null) => (place === null ? null : this.#view.inPicture(place));
@@ -1090,7 +1248,7 @@ export class Game {
       gun = gunMark(this.#world, this.#shown, tank.driverId ?? -1, tank);
     }
     if (ride?.seat === Seat.pilot && plane !== null) {
-      gun = noseMark(this.#world, this.#shown, plane.pilotId ?? -1, plane);
+      gun = isInCockpit ? null : noseMark(this.#world, this.#shown, plane.pilotId ?? -1, plane);
       bomb = ride.plane.bombs.reloadTicks > 0 ? null : bombStrike(this.#world, { ...ride.plane, ...plane });
     }
     this.#crosshair.show(this.#spreadInPicture());
@@ -1098,7 +1256,20 @@ export class Game {
     this.#bombMark.show(inPicture(bomb), null);
     // A driver sees it around the mark of their gun.
     const isAtWheel = ride?.seat === Seat.driver;
-    this.#loadingBar.show(isAtWheel ? null : this.#loaded, this.#loading.secondsLeft);
+    this.#reloadRing.show(isAtWheel ? null : this.#loaded);
+  }
+
+  /** Lets the player see and hear how badly they are hurt. */
+  #bleed(seconds: number): void {
+    const { condition = null, player = null, isOver = true } = this.#match ?? {};
+    const isPlaying = this.#controls.isSteering && !isOver && player?.soldier.isAlive === true;
+    const health = isPlaying ? (condition?.health ?? null) : null;
+    this.#blood.show(health);
+    const danger = this.#heart.advance(health, seconds);
+    if (danger !== null) {
+      this.#sounds?.heartbeat(danger);
+      this.#blood.pulse();
+    }
   }
 
   /** How far from the middle a shot may go, in shares of the picture's height. Null when nothing is to show that. */
@@ -1109,6 +1280,9 @@ export class Game {
     }
     if (this.#ride !== null) {
       return this.#view.offMiddle(MOUNTED_SPREAD);
+    }
+    if (isSwimming(soldier.body)) {
+      return null;
     }
     const { aim } = this.#controls.read();
     // What is held in the hands has sights of its own to aim with.
@@ -1145,7 +1319,7 @@ export class Game {
       mustCrouch: ride === null && isAiming && !soldier.body.isCrouched && ARSENAL[weapon.weapon].needsRest,
       gear: hudGear(actor, plates),
       vehicle: ride === null ? null : hudVehicle(ride, match.vehicles),
-      flight: ride?.seat === Seat.pilot ? hudFlight(ride.plane, this.#isDiving(ride.plane)) : null,
+      flight: ride?.seat === Seat.pilot ? this.#hudFlight(ride.plane) : null,
       offer: berth === null ? swapHint(soldier, match.weaponInReach) : boardingHint(berth, match.vehicles),
       respawnSeconds: health > 0 ? null : secondsLeft(respawnTicks),
       hasAsked: this.#hasAsked,
@@ -1153,6 +1327,7 @@ export class Game {
       deployment: this.#deployment.hud((tick) => match.secondsUntil(tick, now)),
       isAtBase: this.#isAtBase(),
       isMapOpen: this.#isMapOpen,
+      unlit: this.#controls.unlit,
       secondsLeft: match.secondsLeft(now),
       night: this.#hudNight(match, now),
       zones: hudZones(this.#zones, {
@@ -1181,6 +1356,10 @@ export class Game {
         });
   }
 
+  #hudFlight(plane: PlaneState): HudFlight {
+    return hudFlight(plane, { isSinking: this.#isDiving(plane), isInCockpit: this.#prefersCockpit });
+  }
+
   /** Whether an aircraft would soon hit something if it went on like this. */
   #isDiving({ place, yaw, pitch, speed }: PlaneState): boolean {
     const ahead = along(place, directionOf(yaw, pitch), speed * PULL_UP_SECONDS);
@@ -1204,7 +1383,29 @@ export class Game {
     return isInSight ? ride.tankId : null;
   }
 
-  #viewpoint(now: number): Viewpoint {
+  /** What the instruments of the player's aircraft tell while they sit in its cockpit, or else null. */
+  #cockpit(now: number, seconds: number): Flight | null {
+    const [ride, plane] = [this.#ride, this.#ownPlane()];
+    const wantsChange = this.#controls.takeViewChange();
+    const isFlying = this.#match?.player?.soldier.isAlive === true && !this.#aftermath.isPlaying(now);
+    if (ride?.seat !== Seat.pilot || !isFlying) {
+      return null;
+    }
+    this.#prefersCockpit = this.#prefersCockpit !== wantsChange;
+    // Whoever has only just come in has an aircraft before it can be shown.
+    if (!this.#prefersCockpit || plane === null) {
+      return null;
+    }
+    const { speed, turn, climb, fuel } = ride.plane;
+    const flight = { ...plane, speed, turn, climb, fuel, throttle: this.#controls.read().forward };
+    this.#pilotHead.advance(flight, seconds);
+    return flight;
+  }
+
+  #viewpoint(now: number, cockpit: Flight | null): Viewpoint {
+    if (cockpit !== null) {
+      return this.#pilotHead.viewpoint(cockpit, this.#look, this.#controls.read().aim);
+    }
     const player = this.#match?.player ?? null;
     if (player !== null) {
       const { soldier, ride } = player.actor;

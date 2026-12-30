@@ -10,7 +10,7 @@ export const BANDAGED_HEALTH = 20;
 export const PLATES = 50;
 
 /** What those who help to take one get for themselves. */
-export const STRONGHOLD_POINTS = 2;
+export const STRONGHOLD_POINTS = 4;
 
 /** Which of them a team holds. `states` are in the order of `kinds`. */
 export function heldBy(

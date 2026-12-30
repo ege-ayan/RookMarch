@@ -19,6 +19,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 haze;
   uniform vec2 hazeRange;
   uniform float turn;
+  uniform float night;
   in vec2 vPlace;
   in float vDistance;
 
@@ -28,7 +29,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     // A faint gleam that wanders slowly round, as on a film.
     float gleam = pow(abs(cos(atan(vPlace.y, vPlace.x) - turn)), 12.0) * 0.1;
     vec3 color = mix(vec3(0.05), vec3(0.62, 0.48, 0.12), isTip);
+    color *= 1.0 - 0.88 * night;
     float alpha = mix(0.3, 0.12, away) + gleam + isTip * 0.06;
+    // A pilot looks right through it.
+    alpha *= mix(0.45, 1.0, smoothstep(4.5, 9.0, vDistance));
     float hidden = smoothstep(hazeRange.x, hazeRange.y, vDistance);
     gl_FragColor = linearToOutputTexel(vec4(mix(color, haze, hidden), alpha * (1.0 - hidden)));
   }

@@ -35,13 +35,15 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["Space", "Jump, climb over a wall", "-", "Drop a bomb"],
   ["Shift and Space", "Climb up whatever is in front of you", "-", "-"],
   ["Q and E", "Lean around a corner", "-", "-"],
-  ["C", "Crouch", "-", "-"],
+  ["C", "Crouch, or dive while you swim", "-", "-"],
   ["F", "Get in, take a gun, swap weapons, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
   ["R", "Reload", "Reload", "Reload the guns"],
-  ["V", "Strike with the blade", "-", "-"],
+  ["V", "Strike with the blade", "-", "Into the cockpit and out again"],
   ["G", "Your utility: throw it, set it down, build or repair", "-", "-"],
   ["1, 2 and 3", "Main weapon, second weapon, blade", "Change seat with 1 and 2", "-"],
+  ["L", "Your torch, at night", "The headlamps, at night", "The landing light, at night"],
   ["M", "The whole map. At your base, another choice", "The whole map", "The whole map"],
+  ["T or middle button", "Point a place out to your team", "The same", "The same"],
   ["Tab", "Scoreboard", "Scoreboard", "Scoreboard"],
 ];
 
@@ -87,7 +89,7 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
   ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
   [
     "Which game modes are there?",
-    "Three: team deathmatch and zone capture, both twelve against twelve, and the Night Shift, a co-op night against the dead.",
+    "Three: zone capture and team deathmatch, both twelve against twelve, and the Night Shift, a co-op night against the dead.",
   ],
   [
     "Does it have zombies?",
@@ -166,8 +168,8 @@ export function manualPage(): Page {
 function start(): Html {
   return html`<p>Open the game, type a name, and choose how you want to get in.</p>
     <dl class="terms">
-      <div><dt>Quick match</dt><dd>Puts you into a battle that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
-      <div><dt>Custom lobby</dt><dd>A room of your own, where you pick the game, the map, the sides, the length and every bot. This is also the way to <a href="#zones">zone capture</a>.</dd></div>
+      <div><dt>Quick match</dt><dd>Puts you into a battle for <a href="#zones">three zones</a> that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
+      <div><dt>Custom lobby</dt><dd>A room of your own, where you pick the game, the map, the sides, the length and every bot. This is also the way to a <a href="#points">team deathmatch</a>.</dd></div>
       <div><dt>Night Shift</dt><dd>The same room, ready for a night: up to four people against <a href="/night-shift/">the dead</a>.</dd></div>
       <div><dt>Armoury</dt><dd>Everything there is, to turn around and look into, and the place where you fill your <a href="/loadouts/">loadouts</a>.</dd></div>
       <div><dt>Room code</dt><dd>Five letters and digits from a friend. An invite link does the same without typing.</dd></div>
@@ -181,8 +183,9 @@ function choice(): Html {
     <ul class="advice">
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
       <li>Nobody is sent in before they ask for it. Study the map for as long as you like, and press the button when you are ready.</li>
-      <li>After a death you see who it was, with what and from how far, and then the camera shows them to you. Space skips that.</li>
-      <li>Then you wait for five seconds at least, and come back when you press Respawn. Never before.</li>
+      <li>A zone or a <a href="#strongholds">stronghold</a> that your side holds is a way in, too. Click on its flag on the map, and you begin right beside it, on foot. While an enemy is at the flag, that way is closed.</li>
+      <li>After a death you see who it was, with what and from how far, and then the camera shows them to you.</li>
+      <li>The button counts the last seconds, and then you come back when you press it. Never before.</li>
       <li>Changed your mind? Press M while you are still at your base.</li>
     </ul>`;
 }
@@ -200,6 +203,7 @@ function moving(): Html {
       <li>Walk into a ladder to go up, and away from it to come down. Jump to let go.</li>
       <li>You can fall three metres for free. The next few cost the most, but a fall from less than twelve always leaves you alive, if only just. From twelve on, nobody gets up.</li>
       <li>Tanks can be stood on, and they take you along. Your enemy's tank too, until somebody notices.</li>
+      <li>Deep water is for swimming. C takes you below the surface for ten seconds, and Space brings you out where the bank is low. Both hands are busy, so nobody fires from the water, and whoever falls into it is not hurt.</li>
       <li>Left alone for five seconds, you heal by yourself.</li>
     </ul>`;
 }
@@ -211,7 +215,7 @@ function shooting(): Html {
       <li>Bullets take time to arrive. Aim ahead of whoever runs, and further ahead of whatever flies.</li>
       <li>Machine guns hit hard. They are at their best when you crouch and aim.</li>
       <li>Sniper rifles, machine guns and everything larger shoot through people. Two enemies in one line are one bullet's work.</li>
-      <li>A bar shows how long a reload still takes. It cannot be hurried, but sprinting or a blow breaks it off.</li>
+      <li>A ring around your cross hairs shows how long a reload still takes. It cannot be hurried, but sprinting or a blow breaks it off.</li>
       <li>Sandbags steady the hands of everybody near them, whoever has put them there. A line on the screen tells you when.</li>
       <li>Somebody right in front of you and nothing in the magazine? V, whatever you are holding.</li>
       <li>A spade needs one blow. A knife leaves next to nothing, and from behind nothing at all.</li>
@@ -245,6 +249,7 @@ function battleMap(): Html {
   return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it, and real players among them are green, so you know who can hear you. Wherever you look, their names show you the way to them. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
     ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and three other tanks around it.")}
     <p>Boxes of ammunition, light vehicles and the strongholds on the outskirts are on the map too. In the list behind Tab every real player has a tag.</p>
+    <p>T or the middle mouse button points out what you are looking at. On the open map it is the place under your pointer. Everybody on your side sees it for a while, and bots who are near and have nothing better to do go and look.</p>
     <p>So looking at an enemy helps everybody on your side, even if you miss.</p>`;
 }
 
@@ -271,11 +276,11 @@ function signs(): Html {
 function points(): Html {
   return html`<p>The first side with ${USUAL_LENGTH.pointsToWin} points wins. After ${USUAL_LENGTH.matchMinutes} minutes it is whoever leads. In a room of your own you decide about both: from ${MATCH_MINUTES[0]} to ${MATCH_MINUTES.at(-1) ?? ""} minutes, and from ${WINNING_POINTS[0]} to ${WINNING_POINTS.at(-1) ?? ""} points.</p>
     ${table(
-      ["For", "Points"],
+      ["In a team deathmatch, for", "Points"],
       [
         ["An enemy soldier", 1],
-        ["An aircraft", WRECK_POINTS.plane],
-        ["A tank", WRECK_POINTS.tank],
+        ["An aircraft with somebody in it, beyond that", WRECK_POINTS.plane],
+        ["A tank with somebody in it, beyond that", WRECK_POINTS.tank],
       ],
     )}
     <p>Then the result shows for a moment, everybody loads the next map, and it starts again. Friends stay on the same side.</p>`;
@@ -342,13 +347,13 @@ function walls(): Html {
 }
 
 function byNight(): Html {
-  return html`<p>Every battle can be fought by moonlight, with the same maps, weapons and rules. Quick matches have days and nights in turns. In your own room you decide: day, night, or one after the other.</p>
-    ${photo("berlin-night", "A Soviet tank drives towards a gate with columns with its lamps on, under a sky that glows red.", "Nobody drives without lamps. Everybody sees them coming.")}
+  return html`<p>Every battle can be fought by moonlight, with the same maps, weapons and rules. It is dark, so take a light. Quick matches have days and nights in turns. In your own room you decide: day, night, or one after the other.</p>
+    ${photo("berlin-night", "A Soviet tank drives towards a gate with columns with its lamps on, under a sky that glows red.", "With your lamps on you see the road, and everybody sees you.")}
     <ul class="advice">
-      <li>Bots see little more than half as far at night. So do you, away from the lamps.</li>
-      <li>Street lamps light up whoever stands below them. A grenade puts one out.</li>
+      <li>The towns are blacked out: no lamp burns in any street. L lights your torch, the headlamps of your tank or the landing light of your aircraft.</li>
+      <li>A light gives you away. Without one, enemies notice you from less than half as far as by day. With one, from further away than by day.</li>
       <li>Every shot gives you away: the flash lights up the wall behind you.</li>
-      <li>Star shells go up over the places that are fought for. When one burns above you, get out of the street.</li>
+      <li>Now and then a star shell goes up over a place that is fought for. When one burns above you, get out of the street.</li>
     </ul>`;
 }
 

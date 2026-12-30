@@ -5,6 +5,7 @@ import type { DoorSite, EngineSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { leanToRight } from "@rookmarch/shared/movement/leaning";
 import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
+import { isSwimming } from "@rookmarch/shared/movement/swimming";
 import { type EngineState, EngineStatus } from "@rookmarch/shared/night/engines";
 import { CrateKind, type CratePose, type GunPose, type TankPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
@@ -19,7 +20,9 @@ import { crewMount } from "../scene/guns/gun-rig.ts";
 import type { ShownGun } from "../scene/guns/guns-view.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
 import type { ShownStore } from "../scene/stores/stores-view.ts";
-import { driverMount, gunnerMount } from "../scene/tanks/crew-holds.ts";
+import { carried, driverMount, gunnerMount } from "../scene/tanks/crew-holds.ts";
+import type { Sway } from "../scene/tanks/suspension.ts";
+import type { TankSprings } from "../scene/tanks/tank-springs.ts";
 import type { ShownTank } from "../scene/tanks/tanks-view.ts";
 import type { Look } from "./follow-view.ts";
 import { TagLook } from "./name-tags.ts";
@@ -49,20 +52,20 @@ export type Viewer = { id: number; team: Team; look: Look };
 /** Somebody who only sits there. */
 const SEATED = {
   ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isCrouched: false, isAlive: true, isAiming: false, isClimbing: false },
-  ...{ isReloading: false, isParachuting: false, isMarked: false, isDown: false },
+  ...{ isReloading: false, isParachuting: false, isMarked: false, isDown: false, isLit: false, isSwimming: false },
 } as const;
 
 /** Whoever drives in the open, with their hands on the wheel. Null for the driver of a tank, who is shut in. */
-export function shownDriver(id: number, tank: TankPose, team: Team): ShownSoldier | null {
+export function shownDriver(id: number, tank: TankPose, team: Team, sway: Sway): ShownSoldier | null {
   const feet = driverFeet(tank);
   if (feet === null) {
     return null;
   }
   return {
-    pose: { ...SEATED, id, feet, yaw: tank.yaw },
+    pose: { ...SEATED, id, feet: carried(feet, tank, sway), yaw: tank.yaw },
     team,
     weapon: null,
-    mount: driverMount(tank),
+    mount: driverMount(tank, sway),
     isCarried: true,
   };
 }
@@ -71,7 +74,7 @@ export function shownDriver(id: number, tank: TankPose, team: Team): ShownSoldie
 export function shownSoldiers(
   { poses, tanks, planes, guns }: Scenery,
   roster: Roster,
-  areWeaponsDropped: boolean,
+  { springs, areWeaponsDropped }: { springs: TankSprings; areWeaponsDropped: boolean },
 ): ShownSoldier[] {
   return poses.flatMap((pose): ShownSoldier[] => {
     const { id } = pose;
@@ -81,12 +84,14 @@ export function shownSoldiers(
       return [];
     }
     if (tank?.driverId === id) {
-      const driver = shownDriver(id, tank, team);
+      const driver = shownDriver(id, tank, team, springs.of(tank.id));
       return driver === null ? [] : [driver];
     }
     if (tank !== null) {
-      const stance = { ...pose, feet: gunnerFeet(tank), isCrouched: false, isAiming: true };
-      return [{ pose: stance, team, weapon: null, mount: gunnerMount(tank, pose), isCarried: true }];
+      const sway = springs.of(tank.id);
+      const feet = carried(gunnerFeet(tank), tank, sway);
+      const stance = { ...pose, feet, isCrouched: false, isAiming: true };
+      return [{ pose: stance, team, weapon: null, mount: gunnerMount(tank, pose, sway), isCarried: true }];
     }
     const gun = guns.find(({ gunnerId }) => gunnerId === id);
     if (gun !== undefined) {
@@ -111,8 +116,14 @@ export function shownSelf(
   const [x, z] = body.lean;
   const feet: Position = [eyes[0] - x, eyes[1] - (isCrouched ? CROUCHED : STANDING).eyes, eyes[2] - z];
   const lean = leanToRight(body.lean, look.yaw);
-  const state = { isAlive: true, isReloading: heldFirearm(arms).reloadTicks > 0, isMarked: false, isDown: false };
-  const stance = { isCrouched, isAiming, isParachuting, isClimbing: body.climbTicks > 0 };
+  const state = {
+    isAlive: true,
+    isReloading: heldFirearm(arms).reloadTicks > 0,
+    isMarked: false,
+    isDown: false,
+    isLit: false,
+  };
+  const stance = { isCrouched, isAiming, isParachuting, isClimbing: body.climbTicks > 0, isSwimming: isSwimming(body) };
   const pose = { id, feet, ...look, lean, weapon, ...stance, ...state };
   return { pose, team, weapon, mount: null, isCarried: false };
 }

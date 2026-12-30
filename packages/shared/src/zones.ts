@@ -10,7 +10,7 @@ export const ZONE_METRES = { across: 9, upwards: 10 } as const;
 /** Every zone earns the team that holds it a point this often. */
 export const ZONE_POINT_TICKS = TICKS_PER_SECOND * 5;
 /** What everybody who helped to take a zone gets for themselves. The team gets nothing for that. */
-export const CAPTURE_POINTS = 3;
+export const CAPTURE_POINTS = 5;
 
 /** How long one person needs to raise a flag, or to take one down. */
 const FLAG_SECONDS = 6;

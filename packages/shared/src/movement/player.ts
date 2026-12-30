@@ -1,4 +1,5 @@
 import type { Position } from "./collision.ts";
+import { MOST_AIR_TICKS } from "./swimming.ts";
 
 /** Everything about a player's movement that carries over from one tick to the next. */
 export type PlayerState = {
@@ -15,6 +16,10 @@ export type PlayerState = {
   lean: readonly [x: number, z: number];
   /** Ticks until they are up on what they climb, or over it. 0 while they do not. */
   climbTicks: number;
+  /** How far their soles are under the surface of the water, in metres. 0 on dry land. */
+  sink: number;
+  /** Ticks for which they can still hold their breath. */
+  airTicks: number;
 };
 
 /** What is chosen with the number keys: a weapon on foot, a seat in a vehicle. */
@@ -48,6 +53,8 @@ export type PlayerInput = {
   /** Out from behind a corner: 1 is right, -1 is left. */
   lean: number;
   slot: Slot;
+  /** Keeps the torch in their hand lit, or the lamps of what they drive. Everybody sees that. */
+  light: boolean;
 };
 
 /** One tick's input. A player's commands are numbered from 1 without gaps. */
@@ -62,5 +69,5 @@ export const UPRIGHT: PlayerState["lean"] = [0, 0];
 
 export function standingAt(feet: Position): PlayerState {
   const upright = { isGrounded: false, isCrouched: false, isParachuting: false, hasParachute: false };
-  return { feet, velocity: [0, 0, 0], ...upright, lean: UPRIGHT, climbTicks: 0 };
+  return { feet, velocity: [0, 0, 0], ...upright, lean: UPRIGHT, climbTicks: 0, sink: 0, airTicks: MOST_AIR_TICKS };
 }

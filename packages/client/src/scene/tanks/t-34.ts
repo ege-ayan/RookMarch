@@ -3,7 +3,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREEN, STEEL } from "./paints.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { antenna, fuelDrum, GLASS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
+import { antenna, fuelDrum, GLASS, headlamps, MACHINE_GUN, pairOf, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** How much further in the sides of its turret are for every voxel up. */
 const LEAN = -0.44;
@@ -19,10 +19,13 @@ const T_34_GEAR: TrackGear = {
   paint: GREEN,
 };
 
+const LAMP_PLACE = [9, 13.6, -25.4] as const;
+
 /** The T-34-85: every plate leans, five large wheels, and a turret far ahead. */
 export const T_34: TankModel = {
   gear: T_34_GEAR,
   hull: [
+    ...headlamps(LAMP_PLACE, 4, GREEN),
     tiers(
       [
         { y: 3.4, half: 8.8, z: [-23, 25] },
@@ -96,4 +99,5 @@ export const T_34: TankModel = {
     tube([0, 0], [-34, -10], [1.05, 1.4], GREEN.dark),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(LAMP_PLACE),
 };

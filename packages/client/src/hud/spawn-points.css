@@ -1,0 +1,67 @@
+/* As large as the map and above it, which comes after this on the page. */
+.spawn-points {
+  --width: min(54vw, (100vh - 10rem) * 1.6);
+
+  position: fixed;
+  top: 50%;
+  left: calc(2rem + 4px);
+  z-index: 1;
+  width: var(--width);
+  height: calc(var(--width) / 1.6);
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  translate: 0 -50%;
+  list-style: none;
+}
+
+.spawn-points li {
+  position: absolute;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * 100%);
+  translate: -50% -50%;
+}
+
+.spawn-points button {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  color: var(--side);
+  background: rgb(21 23 15 / 0.85);
+  border: 3px solid var(--side);
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+  pointer-events: auto;
+}
+
+.spawn-points button:disabled {
+  background: rgb(21 23 15 / 0.7);
+  border-style: dotted;
+  opacity: 1;
+}
+
+.spawn-points button[data-pointed]:enabled {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--paper);
+}
+
+.spawn-points button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--highlight);
+  border-color: var(--highlight);
+  animation: awaited 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes awaited {
+  from {
+    box-shadow: 0 0 0 0 rgb(255 217 74 / 0.7);
+  }
+
+  to {
+    box-shadow: 0 0 0 0.6rem rgb(255 217 74 / 0);
+  }
+}

@@ -22,6 +22,7 @@ import { DriveGrid } from "#/bots/drive-grid.ts";
 import type { Ground } from "#/bots/ground.ts";
 import { Search, UNREACHABLE } from "#/bots/search.ts";
 import { cellOf, WalkGrid } from "#/bots/walk-grid.ts";
+import { Spawns } from "#/match/spawns.ts";
 
 /** Everybody of a team can start at once. */
 const TEAM = 12;
@@ -126,6 +127,17 @@ export function checkLargeBattlefield(map: GameMap): void {
       expect(Math.min(...others.map(([x, z]) => Math.hypot(x - zone[0], z - zone[1])))).toBeGreaterThan(
         ZONE_METRES.across * 2,
       );
+    }
+  });
+
+  it("lets people come in around every flag, with a way to it from there", () => {
+    const { stage, grid } = fieldOf();
+    const spawns = new Spawns(stage);
+    for (const flag of [...stage.map.zones, ...stage.map.strongholds.map(({ at }) => at)]) {
+      const places = spawns.placesAround(flag);
+      expect(places.length).toBeGreaterThanOrEqual(TEAM);
+      const distances = waysFrom(grid, [flag[0], 0, flag[1]]);
+      expect(places.filter((place) => distances[cellOf(place)] === UNREACHABLE)).toEqual([]);
     }
   });
 

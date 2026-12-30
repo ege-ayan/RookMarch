@@ -19,7 +19,7 @@ const EMPTY_ROOM_LIFETIME_MS = 2 * 60 * 1000;
 const RECORD_KEY = "room";
 const roomRecord = z.object({
   code: z.string(),
-  mode: z.enum(Mode).default(Mode.battle),
+  mode: z.enum(Mode).default(Mode.zones),
   /** Whether whoever opened it prepares its matches, or quick play sends people here. */
   hasHost: z.boolean().default(false),
 });

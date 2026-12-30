@@ -25,6 +25,8 @@ function pose(x: number, yaw = 0): PlayerPose {
     isDown: false,
     lean: 0,
     isClimbing: false,
+    isLit: false,
+    isSwimming: false,
   };
 }
 

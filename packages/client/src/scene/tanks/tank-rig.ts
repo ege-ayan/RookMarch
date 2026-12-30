@@ -4,7 +4,7 @@ import { tankBuild } from "@rookmarch/shared/vehicles/tank-builds";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { MathUtils, Object3D } from "three";
 
-import type { Suspension } from "./suspension.ts";
+import type { Sway } from "./suspension.ts";
 import { TANK_VOXEL_METRES, type TankPart } from "./tank-parts.ts";
 
 /** Where the one in the hatch looks. */
@@ -38,7 +38,7 @@ export class TankRig {
   pose(
     { tank, gunner }: { tank: Omit<TankPose, "id">; gunner: GunnerLook | null },
     recoil: number,
-    springs: Pick<Suspension, "lift" | "pitch" | "roll">,
+    springs: Sway,
   ): Readonly<Record<BodyPart, Object3D>> {
     const { place, yaw, pitch, roll, turretYaw, gunPitch, health } = tank;
     const { ring, gun, hatch } = tankBuild(tank);

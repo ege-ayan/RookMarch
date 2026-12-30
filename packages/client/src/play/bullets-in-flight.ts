@@ -29,8 +29,15 @@ export type Impact = Met & { weapon: Weapon; breach: Breach | null };
 export const Sighting = { coming: 0, seen: 1, missed: 2 } as const;
 export type Sighting = (typeof Sighting)[keyof typeof Sighting];
 
-/** `number` counts the shots of whoever fired it. */
-export type Tracer = { weapon: Weapon; number: number; place: Position; yaw: number; pitch: number };
+/** `number` counts the shots of whoever fired it, and `metres` how far it has come. */
+export type Tracer = {
+  weapon: Weapon;
+  number: number;
+  place: Position;
+  yaw: number;
+  pitch: number;
+  metres: number;
+};
 
 type Flying = {
   bullet: Bullet;
@@ -113,7 +120,8 @@ export class BulletsInFlight {
       const [x, y, z] = placeBetween(bullet.position, next.position, this.#remainder);
       const aside = Math.max(0, 1 - (ticks - 1 + this.#remainder) / JOINS_SIGHT_TICKS);
       const place: Position = [x + muzzleOffset[0] * aside, y + muzzleOffset[1] * aside, z + muzzleOffset[2] * aside];
-      return [{ weapon: bullet.weapon, number, place, ...lookAlong(bullet.velocity) }];
+      const metres = ((ticks - 1 + this.#remainder) * Math.hypot(...bullet.velocity)) / TICKS_PER_SECOND;
+      return [{ weapon: bullet.weapon, number, place, metres, ...lookAlong(bullet.velocity) }];
     });
   }
 

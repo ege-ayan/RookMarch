@@ -3,7 +3,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREY, STEEL, TRACK } from "./paints.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { GLASS, MACHINE_GUN, muzzleBrake, type TankModel } from "./tank-parts.ts";
+import { GLASS, headlamps, MACHINE_GUN, muzzleBrake, pairOf, type TankModel } from "./tank-parts.ts";
 
 const TIGER_GEAR: TrackGear = {
   x: [9, 15.4],
@@ -17,10 +17,13 @@ const TIGER_GEAR: TrackGear = {
   paint: GREY,
 };
 
+const LAMP_PLACE = [10.6, 13.4, -25.6] as const;
+
 /** The Tiger: a huge box of upright plates on overlapping wheels, with a turret like a horseshoe and the longest gun. */
 export const TIGER: TankModel = {
   gear: TIGER_GEAR,
   hull: [
+    ...headlamps(LAMP_PLACE, 3, GREY),
     box([-9, 3, -24], [9, 10.6, 28], GREY.dark),
     ribs(
       [
@@ -111,4 +114,5 @@ export const TIGER: TankModel = {
     tube([5.6, 0], [-5, -3], 0.5, STEEL),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(LAMP_PLACE),
 };

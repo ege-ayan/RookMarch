@@ -4,7 +4,6 @@ import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { DAWN_WAVE, NIGHT_PLAYERS, WAVES_PER_HOUR } from "@rookmarch/shared/night/waves";
 import { BOSSES, MINIBOSSES } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
-import { WRECK_POINTS } from "@rookmarch/shared/standings";
 
 import { pathOf } from "../addresses.ts";
 import { deadEntry } from "../dead-entries.ts";
@@ -37,7 +36,7 @@ const GUIDES: readonly Guide[] = [
     title: "How to destroy a tank in a WW2 shooter, on foot",
     description:
       "Where a tank is weak, how many rockets, shells or bombs each one takes, and how to get close enough without being seen.",
-    text: `A tank is worth ${WRECK_POINTS.tank} points, and it cannot see what is right beside it. That is all the advantage you need.`,
+    text: "A tank cannot see what is right beside it, and its crew cannot hold a zone from inside. That is all the advantage you need.",
     picture: ["guettar-fort", "Two Shermans roll past a wrecked lorry towards a desert fort with white towers."],
     chapters: [
       [
@@ -121,6 +120,7 @@ const GUIDES: readonly Guide[] = [
         "Taking off",
         html`<p>Choose an aircraft in the list that opens before you go into battle, and you are in the air already. Nobody has ever crashed on the runway here, because nobody uses it.</p>
         <p>W gives more throttle and S less. The mouse does everything else: the aircraft turns towards the point that you look at, and leans into the turn by itself. It turns tighter when it is slower.</p>
+        <p>V takes you into the cockpit. Every instrument there works, and the mouse turns your head: over the shoulder, too, where the others come from.</p>
         ${photo("cockpit", "Behind a Mustang above the flat roofs of a desert town, with a small map in the corner.")}`,
       ],
       [
@@ -141,7 +141,7 @@ const GUIDES: readonly Guide[] = [
       [
         "Staying alive",
         html`<p>Shells of <a href="/vehicles/guns/">flak guns</a> and <a href="${pathOf(SectionId.tanks, "wirbelwind")}">flak tanks</a> burst near you, so close is close enough. Do not fly straight for more than a few seconds, and never come back along the way you went.</p>
-        <p>An aircraft is worth ${WRECK_POINTS.plane} points to the other side. That makes you popular.</p>`,
+        <p>Everybody on the ground can hear you coming, and half of them are at a gun. That makes you popular.</p>`,
       ],
     ],
     farewell: "Bots fly too, so look behind you now and then.",
@@ -266,8 +266,8 @@ const GUIDES: readonly Guide[] = [
       [
         "Decide what you play",
         html`<ul class="advice">
-          <li>A battle for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
-          <li>The same as <a href="/manual/#zones">zone capture</a>, where three flags count instead of kills.</li>
+          <li>A battle for <a href="/manual/#zones">three zones</a>, for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
+          <li>The same as a <a href="/manual/#points">team deathmatch</a>, where kills count instead of flags.</li>
           <li>The <a href="/night-shift/">Night Shift</a> for up to ${counted(NIGHT_PLAYERS)}, against the dead.</li>
           <li>A quick round of five minutes, or an evening of forty-five. You choose the length, and the points that win.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>

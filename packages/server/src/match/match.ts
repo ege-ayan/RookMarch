@@ -3,11 +3,13 @@ import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import type { NightState } from "@rookmarch/shared/night/night-state";
 import { type ClientMessage, ClientMessageType } from "@rookmarch/shared/protocol/client-message";
 import type { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import {
+  encodeBeacon,
   encodeBlocks,
   encodeBurst,
   encodeChunkChanges,
@@ -75,7 +77,9 @@ export type MatchMessage = Extract<
       | typeof ClientMessageType.chunkRequest
       | typeof ClientMessageType.arrival
       | typeof ClientMessageType.purchase
-      | typeof ClientMessageType.respawn;
+      | typeof ClientMessageType.respawn
+      | typeof ClientMessageType.spawnPoint
+      | typeof ClientMessageType.beacon;
   }
 >;
 
@@ -413,6 +417,21 @@ export class Match {
       case ClientMessageType.respawn:
         fighter.ask();
         return true;
+      case ClientMessageType.spawnPoint:
+        fighter.spawnPoint = message.point;
+        return true;
+      case ClientMessageType.beacon:
+        this.#pointOut(fighter, message.place);
+        return true;
+    }
+  }
+
+  /** Tells the friends of somebody what they point out. Whoever does so all the time is not heard. */
+  #pointOut({ id, team }: Fighter, place: Position): void {
+    if (this.#battle.beacons.add({ playerId: id, team, place }, this.#battle.tick)) {
+      const friends = new Set(this.#battle.fighters.filter((one) => one.team === team).map((one) => one.id));
+      this.#sendTo((playerId) => friends.has(playerId), encodeBeacon({ playerId: id, place }));
+      this.#squad?.heed(team, place);
     }
   }
 

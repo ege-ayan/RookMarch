@@ -1,6 +1,6 @@
 import type { Color, IUniform, Vector2 } from "three";
 
-import { MOST_LIGHTS, type NightLight } from "./night/night-light.ts";
+import { MOST_BEAMS, MOST_LIGHTS, type NightLight } from "./night/night-light.ts";
 import type { Sun } from "./sun/sun.ts";
 import { SUNSHINE_GLSL } from "./sun/sunlight.ts";
 
@@ -27,6 +27,19 @@ export const FINISH_GLSL = /* glsl */ `
   // Each at its place as the camera sees it, and how far it reaches.
   uniform vec4 lights[${MOST_LIGHTS}];
   uniform vec3 lightColors[${MOST_LIGHTS}];
+  // 1 while the lamps that are built of blocks burn.
+  uniform float streetLamps;
+
+  // Lamps that shine one way: where they are and how far they reach, that way and the cosine of how wide they are,
+  // their colour and how far there is nothing in their way.
+  uniform int beamCount;
+  uniform vec4 beams[${MOST_BEAMS}];
+  uniform vec4 beamWays[${MOST_BEAMS}];
+  uniform vec4 beamColors[${MOST_BEAMS}];
+  // What the first few of them see, from a place as the camera sees it.
+  uniform int shadedBeams;
+  uniform mat4 intoLamp;
+  uniform highp sampler2DShadow lampShade;
 
   // The colours of the sky high up and around the sun, and where those are as the camera sees them.
   uniform vec3 zenith;
@@ -47,11 +60,40 @@ export const FINISH_GLSL = /* glsl */ `
     return (float(PATTERN[(pixel.x & 3) + (pixel.y & 3) * 4]) + 0.5) / 16.0 - 0.5;
   }
 
+  // The lamps of vehicles and the torches of others. They light up only what is turned towards them.
+  vec3 beamLight(vec3 seen) {
+    vec3 light = vec3(0.0);
+    if (beamCount == 0) {
+      return light;
+    }
+    // Everything here has flat sides.
+    vec3 facing = normalize(cross(dFdx(seen), dFdy(seen)));
+    float open = 1.0;
+    if (shadedBeams > 0) {
+      vec4 place = intoLamp * vec4(seen + facing * 0.08, 1.0);
+      open = place.w > 0.0 ? through(lampShade, place.xyz / place.w, vec2(0.5)) : 0.0;
+    }
+    for (int index = 0; index < beamCount; index += 1) {
+      vec3 way = beams[index].xyz - seen;
+      float metres = length(way);
+      float ahead = -dot(way, beamWays[index].xyz);
+      float edge = beamWays[index].w;
+      float inside = smoothstep(edge, mix(edge, 1.0, 0.6), ahead / metres);
+      float near = max(0.0, 1.0 - metres / beams[index].w);
+      // Even the ground, which they only graze, is seen in their light.
+      float turned = clamp(dot(facing, way) / metres * 8.0 + 0.1, 0.0, 1.0);
+      bool isShaded = index < shadedBeams;
+      float free = isShaded ? open : 1.0 - smoothstep(0.6, 1.6, ahead - beamColors[index].w);
+      light += beamColors[index].rgb * inside * near * sqrt(near) * turned * free;
+    }
+    return light;
+  }
+
   // Everything that shines there at night: the moon, the torch in the hand, and lamps, flashes and fires.
   vec3 nightLight(vec3 seen, float metres) {
     float aside = length(seen.xy + vec2(0.0, 0.1)) / max(-seen.z, 0.01);
     float cone = (1.0 - smoothstep(0.12, 0.5, aside)) * step(seen.z, 0.0);
-    vec3 light = moonlight + TORCHLIGHT * torch * cone * (1.0 - smoothstep(3.0, 38.0, metres));
+    vec3 light = moonlight + beamLight(seen) + TORCHLIGHT * torch * cone * (1.0 - smoothstep(3.0, 38.0, metres));
     for (int index = 0; index < ${MOST_LIGHTS}; index += 1) {
       vec4 lamp = lights[index];
       float near = max(0.0, 1.0 - distance(seen, lamp.xyz) / max(lamp.w, 0.01));

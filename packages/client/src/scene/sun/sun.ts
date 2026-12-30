@@ -19,7 +19,7 @@ import { ShadowMap } from "./shadow-map.ts";
 import { SUNWARD } from "./sunlight.ts";
 
 /** What casts shadows: blocks, which are drawn only once until they change, and all that moves. */
-const Layer = { land: 1, moving: 2 } as const;
+export const Layer = { land: 1, moving: 2 } as const;
 
 /** A pixel of the map for what moves is less than a sixteenth of a metre near the ground. */
 const MOVING_SIZE = 1024;

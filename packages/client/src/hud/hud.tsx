@@ -8,12 +8,14 @@ import { Tags } from "../honours/tags.tsx";
 import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
+import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
 import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
+import { Prompt } from "./prompt.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
 import { vehicleName } from "./vehicle-names.ts";
@@ -50,6 +52,9 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       <KillFeed feed={news.feed} />
       <Tags deed={news.deed} praise={news.praise} />
       {news.strike !== null && <StrikeReport key={news.strike.number} strike={news.strike} />}
+      {news.capture !== null && state.deployment === null && (
+        <CaptureBadge key={news.capture.number} capture={news.capture} />
+      )}
       {isOver ? null : <Progress state={state} teams={teams} standings={standings} />}
       {state.respawnSeconds === null && (
         <>
@@ -138,6 +143,7 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: H
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
         {health}
       </output>
+      {gear !== null && gear.breath !== null && <Breath share={gear.breath} />}
       <div class="gear">
         {gear !== null && <Gear gear={gear} />}
         {weapon !== null && (
@@ -148,6 +154,16 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: H
       </div>
       {weapon !== null && <Rounds weapon={weapon} />}
     </>
+  );
+}
+
+/** How long the player can still stay under water. */
+function Breath({ share }: { share: number }): JSX.Element {
+  return (
+    <output class={share < 0.3 ? "breath low" : "breath"} aria-label="Breath">
+      <span class="bar" style={{ width: `${share * 100}%` }} />
+      <span class="amount">Breath</span>
+    </output>
   );
 }
 
@@ -218,34 +234,51 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
   if (ARSENAL[weapon.weapon].isBlade) {
     return null;
   }
+  if (isReloading) {
+    return (
+      <output class="vital rounds loading" aria-label="Rounds">
+        Reloading
+      </output>
+    );
+  }
   const isLow = rounds <= magazine / 4 || (rounds === 0 && reserve === 0);
   return (
     <output class={isLow ? "vital rounds low" : "vital rounds"} aria-label="Rounds">
-      {isReloading ? "Reloading" : `${rounds}/${reserve ?? magazine}`}
+      {`${rounds}/${reserve ?? magazine}`}
     </output>
   );
 }
 
-function WalkersHint({ state: { offer, mustCrouch, isAtBase, isMapOpen } }: { state: HudState }): JSX.Element | null {
+function WalkersHint({
+  state: { offer, mustCrouch, isAtBase, isMapOpen, unlit, gear },
+}: {
+  state: HudState;
+}): JSX.Element {
+  const isInWater = gear?.isAfloat === true;
   const canTakeVehicle = isAtBase && !isMapOpen;
-  return offer === null && !mustCrouch && !canTakeVehicle ? null : (
-    <p class="hint">
-      {canTakeVehicle && <Key name="M" does="Map and vehicles" />}
-      {offer !== null && <Key name="F" does={offer} />}
-      {mustCrouch && <Key name="C" does="Crouch to steady the gun" />}
-    </p>
+  return (
+    <>
+      {offer !== null && <Prompt prompt={offer} />}
+      {(mustCrouch || canTakeVehicle || isInWater || unlit !== null) && (
+        <p class="hint">
+          {canTakeVehicle && <Key name="M" does="Map and vehicles" />}
+          {isInWater && <Key name="C" does="Dive" />}
+          {isInWater && <Key name="Space" does="Climb out at a bank" />}
+          {mustCrouch && !isInWater && <Key name="C" does="Crouch to steady the gun" />}
+          {unlit !== null && <Key name="L" does="Light your torch" />}
+        </p>
+      )}
+    </>
   );
 }
 
 function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Element {
-  return (
-    <p class="hint">
-      {revival > 0 ? (
-        <progress value={revival} aria-label={`Helping ${name} up`} />
-      ) : (
-        <Key name="Hold F" does={`Help ${name} up`} />
-      )}
+  return revival > 0 ? (
+    <p class="prompt">
+      <progress value={revival} aria-label={`Helping ${name} up`} />
     </p>
+  ) : (
+    <Prompt press="Hold F" prompt={{ before: "Help", name, after: "up" }} />
   );
 }
 
@@ -281,6 +314,7 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
         <p class="hint">
           {flight !== null && flight.bombs !== null && <Key name="Space" does="Drop a bomb" />}
           <Key name="W S" does="Faster, slower" />
+          <Key name="V" does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
           {flight?.canBailOut === true && <Key name="F" does="Bail out" />}
         </p>
       );

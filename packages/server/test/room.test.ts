@@ -21,7 +21,7 @@ import {
   type Snapshot,
 } from "@rookmarch/shared/protocol/server-message";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode, RESPAWN_TICKS } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import type { Stock } from "@rookmarch/shared/vehicles/arrival";
@@ -239,7 +239,7 @@ describe("a room of quick play", () => {
     expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { soldier: { isAlive: false } } });
     expect(lastSnapshot(shooter).others[0]?.isAlive).toBe(false);
     room.receive(victim, encodeRespawn());
-    for (let tick = 0; tick < 60 * 5; tick += 1) {
+    for (let tick = 0; tick < RESPAWN_TICKS; tick += 1) {
       room.step();
     }
     expect(victim.received.some(({ type }) => type === ServerMessageType.spawn)).toBe(true);

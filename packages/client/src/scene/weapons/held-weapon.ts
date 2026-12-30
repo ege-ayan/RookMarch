@@ -1,5 +1,6 @@
 import { ARSENAL, type HandWeapon, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { DRAW_TICKS } from "@rookmarch/shared/combat/soldier";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import { Team } from "@rookmarch/shared/team";
 import { Group, MathUtils, type Object3D, Quaternion, type ShaderMaterial, Vector3 } from "three";
 
@@ -15,7 +16,7 @@ import { reloadOf } from "./reloads.ts";
 import { throwingHand } from "./thrower.ts";
 import { thrownModel } from "./thrown-models.ts";
 import { NOWHERE, type Spot, shifted, spotAt, type Track } from "./track.ts";
-import { Carriage, carriageOf, WEAPON_VOXEL_METRES } from "./weapon-models.ts";
+import { Carriage, carriageOf, tipOf, WEAPON_VOXEL_METRES } from "./weapon-models.ts";
 import { WeaponRack } from "./weapon-rack.ts";
 import { type Footwork, WeaponSway } from "./weapon-sway.ts";
 
@@ -27,6 +28,8 @@ export type Handling = Footwork & {
   thrown: ThrownWeapon | null;
   isAiming: boolean;
   reloadTicks: number;
+  /** How many of them it takes to load the weapon. */
+  allReloadTicks: number;
   drawTicks: number;
   throwTicks: number;
   /** Ticks until a stab is over that somebody has drawn their blade for. */
@@ -36,6 +39,8 @@ export type Handling = Footwork & {
   isSprinting: boolean;
   /** They pull themselves up on something and need both hands for it. */
   isClimbing: boolean;
+  /** The same for whoever has no ground under their feet. */
+  isSwimming: boolean;
 };
 
 const IDLE: Handling = {
@@ -44,6 +49,7 @@ const IDLE: Handling = {
   thrown: null,
   isAiming: false,
   reloadTicks: 0,
+  allReloadTicks: 1,
   drawTicks: 0,
   throwTicks: 0,
   blowTicks: 0,
@@ -53,6 +59,7 @@ const IDLE: Handling = {
   climb: 0,
   isSprinting: false,
   isClimbing: false,
+  isSwimming: false,
 };
 
 /** Carried across the chest, the muzzle to the left. Turns are in radians. */
@@ -64,8 +71,17 @@ const KICKED_BOLT = 4;
 
 /** Where the hands of a climber take hold, in metres from the eyes, and how far they pull in turn. */
 const LEDGE = { across: 0.2, up: -0.12, ahead: -0.52, pull: 0.09, perSecond: 9 } as const;
-/** So far below its place a weapon is out of sight. */
+/** How the hands of a swimmer go out and back in, in metres from the eyes, and how often: at rest, and for each metre per second. */
+const STROKE = {
+  across: [0.07, 0.42],
+  up: [-0.13, -0.2],
+  ahead: [-0.62, -0.34],
+  perSecond: 1.6,
+  perSpeed: 1.1,
+} as const;
+/** So far below its place a weapon is out of the way, and from this share of the way on it is out of sight. */
 const PUT_AWAY = 3.4;
+const GONE_FROM = 0.85;
 const CLIMB_LEFT_PER_SECOND = 1e-6;
 
 /** How quickly the weapon changes places, and rests after a shot: these shares are left after a second. */
@@ -111,6 +127,9 @@ export class HeldWeapon {
   /** How far the hands have left the weapon to climb, from 0 to 1, and for how many seconds they do. */
   #climb = 0;
   #climbing = 0;
+  /** The same for a swimmer, and how far their strokes have gone, in radians. */
+  #swim = 0;
+  #stroke = 0;
   /** How far the last shot has thrown the slide back, from 1 to 0. */
   #kick = 0;
   readonly #sway = new WeaponSway();
@@ -146,6 +165,13 @@ export class HeldWeapon {
     return this.#hasScope;
   }
 
+  /** Where the muzzle is for eyes that look along -z, in metres from them. */
+  muzzleOf(weapon: HandWeapon): Position {
+    const { group } = this.#rack;
+    group.updateMatrix();
+    return new Vector3(...tipOf(weapon)).applyMatrix4(group.matrix).toArray();
+  }
+
   /** `strength` is 1 for a rifle. */
   fire(strength: number): void {
     this.#kick = 1;
@@ -179,9 +205,11 @@ export class HeldWeapon {
 
   /** Lets everything move on that takes a while. */
   #advance(handling: Handling, seconds: number): void {
-    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, isSprinting, isClimbing } = handling;
+    const { weapon, isAiming, reloadTicks, drawTicks, throwTicks, blowTicks, isSprinting, isClimbing, isSwimming } =
+      handling;
     this.#hasScope = ARSENAL[weapon].hasScope;
-    const isFree = reloadTicks === 0 && drawTicks === 0 && throwTicks === 0 && blowTicks === 0 && !isClimbing;
+    const isAtWork = reloadTicks > 0 || drawTicks > 0 || throwTicks > 0 || blowTicks > 0;
+    const isFree = !(isAtWork || isClimbing || isSwimming);
     const wantedAim = isAiming && isFree ? 1 : 0;
     this.#aim = wantedAim + (this.#aim - wantedAim) * AIM_LEFT_PER_SECOND ** seconds;
     const wantedSprint = isSprinting && isFree ? 1 : 0;
@@ -189,14 +217,18 @@ export class HeldWeapon {
     const wantedClimb = isClimbing ? 1 : 0;
     this.#climb = wantedClimb + (this.#climb - wantedClimb) * CLIMB_LEFT_PER_SECOND ** seconds;
     this.#climbing = isClimbing ? this.#climbing + seconds : 0;
+    // Whoever stabs in the water needs a hand for the blade.
+    const wantedSwim = isSwimming && blowTicks === 0 ? 1 : 0;
+    this.#swim = wantedSwim + (this.#swim - wantedSwim) * CLIMB_LEFT_PER_SECOND ** seconds;
+    this.#stroke += (STROKE.perSecond + handling.speed * STROKE.perSpeed) * seconds;
     this.#kick *= KICK_LEFT_PER_SECOND ** seconds;
     this.#sway.advance(handling, { aim: this.#aim, sprint: this.#sprint }, seconds);
   }
 
   /** What the hands are doing now, null when they only hold the weapon. */
-  #movement({ weapon, reloadTicks, blowTicks, waitTicks }: Handling, seconds: number): Moving | null {
+  #movement({ weapon, reloadTicks, allReloadTicks, blowTicks, waitTicks }: Handling, seconds: number): Moving | null {
     const [reload, struck, waited] = [
-      this.#reload.advance(reloadTicks, seconds),
+      this.#reload.advance(reloadTicks, seconds, allReloadTicks),
       this.#blow.advance(blowTicks, seconds),
       this.#wait.advance(waitTicks, seconds),
     ];
@@ -249,7 +281,7 @@ export class HeldWeapon {
     this.#rack.pass(moving?.move.things ?? [], moving?.share ?? 0);
     const { group } = this.#rack;
     group.updateMatrix();
-    const right = this.#right.clone().applyMatrix4(group.matrix).lerp(this.#ledge(RIGHT), this.#climb);
+    const right = this.#right.clone().applyMatrix4(group.matrix).lerp(this.#away(RIGHT), this.#putAway);
     this.#arms.right.reach(team, right, group.quaternion);
     this.#placeLeftHand(handling);
   }
@@ -265,9 +297,9 @@ export class HeldWeapon {
       this.#arms.left.reach(team, this.#thrown.group.position, turn);
     } else if (carriageOf(weapon) === Carriage.blade) {
       const guard = new Vector3(...GUARD).addScaledVector(this.#shift, COUNTERSWING);
-      this.#arms.left.reach(team, guard.lerp(this.#ledge(LEFT), this.#climb), new Quaternion());
+      this.#arms.left.reach(team, guard.lerp(this.#away(LEFT), this.#putAway), new Quaternion());
     } else {
-      const left = this.#left.clone().applyMatrix4(group.matrix).lerp(this.#ledge(LEFT), this.#climb);
+      const left = this.#left.clone().applyMatrix4(group.matrix).lerp(this.#away(LEFT), this.#putAway);
       this.#arms.left.reach(team, left, group.quaternion);
     }
     if (throwing?.isFull === true && thrown !== null) {
@@ -275,6 +307,23 @@ export class HeldWeapon {
     } else {
       this.#thrown.shelf.hide();
     }
+  }
+
+  /** How far the hands have left the weapon, from 0 to 1. */
+  get #putAway(): number {
+    return Math.max(this.#climb, this.#swim);
+  }
+
+  /** Where a hand is that has left the weapon. */
+  #away(side: typeof LEFT | typeof RIGHT): Vector3 {
+    return this.#climb > this.#swim ? this.#ledge(side) : this.#paddle(side);
+  }
+
+  /** Both hands go out ahead, part the water and come back together. */
+  #paddle(side: typeof LEFT | typeof RIGHT): Vector3 {
+    const [out, back] = [0.5 - 0.5 * Math.cos(this.#stroke), 0.5 - 0.5 * Math.cos(this.#stroke - 0.9)];
+    const between = ([from, to]: readonly [number, number], share: number): number => MathUtils.lerp(from, to, share);
+    return new Vector3(side * between(STROKE.across, out), between(STROKE.up, out), between(STROKE.ahead, back));
   }
 
   /** Where a hand holds on to what somebody climbs. */
@@ -287,13 +336,14 @@ export class HeldWeapon {
     const { isBlade } = ARSENAL[weapon];
     const { shift, turn, side, bounce } = this.#sway;
     // A weapon that is just being taken up comes from below. In one hand it sinks a little.
-    const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0) + this.#drawn + this.#climb * PUT_AWAY;
+    const dip = (drawTicks / DRAW_TICKS) * 2 + (throwTicks > 0 ? 0.35 : 0) + this.#drawn + this.#putAway * PUT_AWAY;
     const { hip, aimed } = holdOf(weapon);
     const between = (axis: "x" | "y" | "z"): number =>
       MathUtils.lerp(MathUtils.lerp(hip[axis], SPRINTING[axis], this.#sprint), aimed[axis], this.#aim);
     // At the eye a movement must not hide what its holder aims at.
     const free = 1 - this.#aim * 0.6;
     const { group } = this.#rack;
+    group.visible = this.#putAway < GONE_FROM;
     group.position.set(
       between("x") + shift.x + this.#shift.x * free,
       between("y") + shift.y - dip * 0.12 + this.#shift.y * free,

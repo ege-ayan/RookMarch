@@ -12,7 +12,7 @@ Last updated: 30 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Team deathmatch and zone capture, 12v12. Night Shift for one to four: 100 waves of the dead, ten hours with a boss each ([ZOMBIES.md](ZOMBIES.md)) |
+| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Night Shift for one to four: 100 waves of the dead, ten hours with a boss each ([ZOMBIES.md](ZOMBIES.md)) |
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -27,7 +27,7 @@ Last updated: 30 December 2026
 
 1. The player types a name. Only their own browser remembers it.
 2. They enter a room in one of three ways, and teams are balanced automatically:
-   - **Quick match:** joins a public room with a free slot, or opens a new one. Always team deathmatch.
+   - **Quick match:** joins a public room with a free slot, or opens a new one. Always zone capture.
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
 3. They pick one of their five loadouts (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has a picture, its strengths, and how many there are or how long until the next. On foot, the loadout can still be changed there. A pointer chooses; the number keys do the same for the vehicles. "Go into battle" lets the player in, and nothing else does.
@@ -55,7 +55,9 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 **Loading:** at first a screen with a bar covers everything until the font, the pictures, the first map and the shaders are there (`packages/client/src/loading`). `index.html` shows the same screen before the script has arrived. A match whose map is not there yet waits behind the same screen, with the name of that map. The screen waits for the picture of the map on paper too, which the worker draws right after the map. In a lobby nobody has to wait: the map is built while people choose, so that the match begins at once.
 
-**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody.
+**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. By night these are 40 % of that for whoever shows no light, and 130 % for whoever does (`CLARITY` in `shared/src/maps/hour.ts`, which bots go by too). Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody.
+
+**Pointing out a place:** T or the middle mouse button marks what the player looks at, or the place under the pointer on the open map (`shared/src/beacons.ts`). Their team sees it in the world and on the map for 14 seconds, one place for each person. Bots listen, but not too much: up to three who have nothing better to do and are within 170 m go there, each with a chance of 60 %, and a zone that somebody has pointed out counts as 70 m nearer when they choose one.
 
 **People among bots:** real players are marked as such in the standings. Those of the player's own side are green on the map, and their names and distances stay on the screen wherever they are, at its edge when they are behind. Enemies who are people look like any other enemy, or the map would give them away.
 
@@ -65,17 +67,19 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 **Titles:** whoever keeps doing the same thing gets one of 15 for the rest of the match, such as Tank Hunter for two tanks destroyed on foot. It shows beside their name in the standings, and everybody is told. In matches between bots most people end without one, which is how it should be. Both are for the moment only, so nothing here is progression. All numbers are in `shared/src/honours.ts`.
 
-**Score:** 1 point per kill. Destroying a crewed tank gives +3, a crewed aircraft +2, on top of the point for each person in it. Empty vehicles give nothing.
+**Score:** in a team deathmatch a kill gives a team 1 point. Destroying a crewed tank or aircraft gives 1 more, on top of the point for each person in it. It used to be 3 and 2, which made hunting vehicles the point of the game. Empty vehicles give nothing.
 
-**Zone capture** is the same battle for three flags instead of kills (`shared/src/zones.ts`). A host chooses it for a room.
+**Zone capture** is the usual game: a battle for three flags instead of kills (`shared/src/zones.ts`). A host may choose a team deathmatch for a room instead.
 
 - The zones A, B and C are circles 9 m in radius, on every battle map: one near each side and one in the middle, always where the bots fight anyway. The map, the edge of the screen and signs in the world show the way.
 - Whoever stands in one on foot takes down the enemy's flag and then raises their own. Each way takes one person 6 seconds, and every other person makes it half as much quicker again, up to five people. While both teams are there, nothing moves. With nobody there, the flag goes back to how it was.
 - The crews of tanks and aircraft count nowhere, so these help but cannot take a zone. Whoever mans a gun that stands in one does count.
-- Each zone gives its team 1 point every 5 seconds, and nothing else gives a team points. 150 points win here too unless the host says otherwise, which takes 6 to 9 minutes with 24 bots. For themselves, people still get their kills, and 3 points for each zone that they help to take.
+- Each zone gives its team 1 point every 5 seconds, and nothing else gives a team points. 150 points win here too unless the host says otherwise, which takes 6 to 9 minutes with 24 bots. For themselves, people still get their kills, and 5 points for each zone that they help to take, 4 for a stronghold.
 - Bots choose a zone by how far it is, who holds it and how many friends are on their way. Tanks take posts from which they can fire into one. No more than 40 % of a team is busy with vehicles and guns, or nobody would be left to take anything.
 
-**After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Space skips to it. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
+- A zone or a stronghold that changes hands is announced to everybody with a badge in the middle of the screen, what it means, and a fanfare for whoever gained it or a low one for whoever lost it.
+
+**After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Nothing skips this. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
 
 **Strongholds** lie on the outskirts of every battle map, two of them, and only one on El Guettar (`shared/src/strongholds.ts`). No two maps have the same ones, which is part of what tells them apart (2.2). They are taken like zones, in every game, and give no points to a team. What they give is an advantage to everybody on the side that holds them, for as long as it does:
 
@@ -86,7 +90,9 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 | Arms dealer | More ammunition, and one more of whatever is on G |
 | Radio mast | Shows every enemy on the map for a moment, every 15 seconds |
 
-**Respawn:** whoever has died comes back when they press the button, 5 seconds after their death at the earliest, and nobody comes into a match before they ask for it either. There is no setting for it. Only bots come back by themselves. In a night the same holds once the wave is over. So everybody can study the map for as long as they like. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+**Respawn:** whoever has died comes back when they press the button, 8 seconds after their death at the earliest, which the button itself counts down, and nobody comes into a match before they ask for it either. There is no setting for it. Only bots come back by themselves. In a night the same holds once the wave is over. So everybody can study the map for as long as they like. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+
+**Spawn points:** whoever goes in on foot may also begin at any zone or stronghold that their side holds (`shared/src/spawn-points.ts`), chosen on the map. They come in on a ring 13 to 25 m around the flag, on open ground and out of sight of enemies if there is such a place. The point is closed while an enemy stands in it or its flag is on the way down. Vehicles always come from the base. Bots use these points for about half of their lives, as vehicles need crews.
 
 ### 2.2 Matchups and maps
 
@@ -105,10 +111,11 @@ Crossroads, the small village of M1, is gone since 29 December 2026: it never be
 
 **Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick matches have them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
 
-- The moon lights everything a little and throws shadows. Over Berlin the sky glows from the fires.
-- Street lamps burn until something breaks them. Tanks with a driver have their lamps on. Every shot lights up what is around the muzzle.
-- A star shell goes up every 24 seconds over one of the places that are fought for, and burns for 17 on its parachute. Everybody sees the same ones, as they follow from the time that is left.
-- Bots see 60 % as far as by day. The haze is nearer for people, too.
+- It is very dark. The moon leaves little more than outlines and their shadows. Over Berlin the sky glows from the fires.
+- The towns are blacked out: no street lamp burns. That is a trial. Light comes from what people carry: headlamps, a landing light or a torch, each a cone that stops at walls and glares at whoever looks into it. L switches it, and at first only vehicles have theirs on. Every shot lights up what is around the muzzle.
+- A light shows the way and gives its bearer away. Bots and the map notice whoever shows none from 40 % as far as by day, and whoever shows one from 130 %.
+- Bots drive with lamps. On foot only a few use a torch, and nobody does in a fight.
+- A star shell goes up every 80 seconds over one of the places that are fought for, and burns for 15 on its parachute. Everybody sees the same ones, as they follow from the time that is left.
 
 ### 2.3 Map size and aircraft
 
@@ -248,7 +255,7 @@ Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tan
 
 **Repairs.** Nothing gives health back to a tank, a car or a fixed gun but a repair kit, whoever holds it. Aircraft are mended over their own base.
 
-**Light vehicles** do stand about the maps, for whoever comes by, and nobody can choose one before a life. One person drives and one fires, or one alone does both by turns. Whoever drives sits and has both hands on the wheel or the handlebar, and whoever fires has hold of the gun (`scene/tanks/crew-holds.ts`). The jeep and the lorry have a windscreen. It is only for the eyes: it stops no bullet.
+**Light vehicles** do stand about the maps, for whoever comes by, and nobody can choose one before a life. One person drives and one fires, or one alone does both by turns. Whoever drives sits and has both hands on the wheel or the handlebar, and whoever fires has hold of the gun (`scene/tanks/crew-holds.ts`). The jeep and the lorry have a windscreen. It is only for the eyes: it stops no bullet. Vehicle, crew and gun hang on the same springs, so nobody floats while it shakes.
 
 | Light vehicle | Side | Health | Speed | Gun |
 |---|---|---|---|---|
@@ -276,6 +283,7 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 
 **Aircraft**
 - **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
+- **Cockpit:** V changes between that view and the seat of the pilot. Each of the nine aircraft has its own cockpit after the original, with a canopy, a gun sight and instruments that work: speed, height, horizon, compass, climb, throttle and fuel (`client/src/scene/cockpits`). The mouse still says where to fly, and the head turns that way, back over the shoulder too. The head is pressed down in a tight turn and shaken by the guns.
 - **Nothing keeps an aircraft from the ground.** Strafing, diving and ramming are up to the pilot, who is told "Pull up!" when it gets close. A dive gains speed and a climb costs it.
 - **Ramming:** an aircraft that hits something goes off like a bomb. That destroys any tank but a heavy one, and the pilot dies with it.
 - **Collisions:** aircraft that touch each other are both lost.
@@ -307,7 +315,8 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 - **Vaulting:** a jump clears 1 m. In front of something up to 1.5 m high, or a tank, the same key jumps higher. So a wall of 3 blocks means "over here", and one of 4 means "not here".
 - **Climbing:** Shift and Space pull the player onto or over whatever is up to 2.6 m high, with both hands, on foot or at the end of a jump. The weapon is down meanwhile.
 - **Leaning:** Q and E lean to the left and right, past the corner of a wall. The head can be hit where it shows. Nobody leans while sprinting or in the air.
-- **Falling** costs nothing up to 3.2 m. From there the damage follows a logarithm: 25 at 5 m, 49 at 8 m, 64 at 11 m. Up to 12 m a fall leaves even the weakest with 1 health; beyond that nobody survives. Ladders and parachutes break a fall.
+- **Falling** costs nothing up to 3.2 m. From there the damage follows a logarithm: 25 at 5 m, 49 at 8 m, 64 at 11 m. Up to 12 m a fall leaves even the weakest with 1 health; beyond that nobody survives. Ladders, parachutes and deep water break a fall.
+- **Swimming:** water deeper than a person carries them (`movement/swimming.ts`). They swim at 2.3 m/s and with Shift at 3.3, and C dives for up to 10 seconds of air. Space climbs out where the bank is low. Both hands are busy: nobody fires, reloads or throws there. Bots swim where the way around is three times as long, and do not fight meanwhile.
 - **Tanks** can be stood on, and carry whoever does. The player at a computer sees the tank under them where it is for them, a little ahead of what others see.
 - **The dead** lie still. Nothing pushes them.
 - **Friendly fire** is off unless whoever creates the room turns it on. It never gives points. Bots then hold their fire while a friend is in the way.
@@ -318,7 +327,7 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 - **Why 720:** a player 100 m away is about 13 pixels tall at 720p, 10 at 540p and 7 at 360p. 540 was the default until soldiers got faces and tanks got links, which it cannot show. On a 4K screen each of its pixels was a block of 16.
 - **Colour:** a limited palette per map, light dithering, 16x16 block textures.
 - **Light:** one directional sun with shadows, ambient occlusion baked into block corners, distance fog, and a sky with a sun, or with stars at night. Each climate has its own colours for all of it.
-- **Shadows** come from two maps (`packages/client/src/scene/sun`): a large one of the land, drawn again only when blocks change, and a small one around the player for all that moves, drawn every frame. The settings can switch them off. Nights have none, as their light comes from lamps.
+- **Shadows** come from two maps (`packages/client/src/scene/sun`): a large one of the land, drawn again only when blocks change, and a small one around the player for all that moves, drawn every frame. The settings can switch them off. By night the moon throws them, and so does one lamp, that of the player or else the nearest one, from a map of its own (`scene/night/lamp-shadow.ts`).
 - **Voxel sizes:** world 0.5 m, vehicles 0.1 m, characters 0.06 m, held weapons 0.02 m.
 - **Animation:** no skeletons. Head, torso, arms and legs are separate rigid parts moved by code, with elbows, hips and feet. Soldiers step the way they go, kneel, brace themselves on landing, flinch and fall in one of three ways. All of it is worked out from what the server sends anyway, so it costs no traffic. Weapons have parts of their own, such as a magazine and a bolt.
 - **Hands:** a movement is a list of places, each with its share of the time. Both arms reach from the shoulder to wherever the hands are, with a bend at the elbow, so an arm never comes loose from the body.
@@ -327,6 +336,9 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 - **Telling teams apart:** uniform colour and silhouette: olive jackets and round helmets for the Americans, field grey for the Germans, long tan coats and grey fur hats for the Soviets.
 - **Telling vehicles apart:** each one is built after its original and known at first glance by its outline: the tall round Sherman, the flat box of the Tiger, the sloped T-34, the twin booms of the Lightning, the bent wings of the Stuka.
 - **Names** show above friendly players.
+- **Health** shows on the picture itself: below 75 blood closes in from its edges, and below 30 the player hears their own heart, faster the less is left.
+- **Muzzles:** every shot starts at the end of its barrel, which is found in the model of the weapon (`scene/solid/muzzle-tips.ts`) and not set by hand.
+- **Reloading** shows as a ring that closes around the crosshair.
 
 ## 4. Technical architecture
 
@@ -580,7 +592,19 @@ Decided and built on 29 December 2026 after the owner's notes. The rules are in 
 | Crossroads gone | 2.2 |
 | A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), section 0 |
 
-### 6.3 Playing alone without a server
+### 6.3 The owner's notes of 30 December 2026
+
+Built on the same day, before anything else. The rules are in the sections above:
+
+| What | Where |
+|---|---|
+| Zone capture is the usual game, fewer points for vehicles, spawn points, pointing out places, captures announced, nothing skips the camera after a death | 2.1 |
+| Dark nights without street lamps, lights that show the way and give away | 2.2 |
+| Cockpits, crews that shake with their vehicle | 2.6 |
+| Swimming | 2.8 |
+| Blood and heartbeat, shots from the very muzzle, a ring for reloading | 3 |
+
+### 6.4 Playing alone without a server
 
 Planned on 30 December 2026, not built yet.
 

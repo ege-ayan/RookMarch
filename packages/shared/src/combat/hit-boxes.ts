@@ -1,4 +1,5 @@
 import type { Position } from "../movement/collision.ts";
+import { CROUCHED, STANDING } from "../movement/player.ts";
 import { entryInto, grown, type HitBox } from "./boxes.ts";
 
 export const BodyPart = {
@@ -30,6 +31,8 @@ export type Target = {
   feet: Position;
   yaw: number;
   isCrouched: boolean;
+  /** Has nothing but their head above the water. False by default. */
+  isSwimming?: boolean;
   /** How far their head is out to their right, in metres, 0 by default. */
   lean?: number;
   /** How large they are next to a soldier, 1 by default. */
@@ -37,6 +40,16 @@ export type Target = {
   /** What there is to hit besides the body of a soldier. */
   extras?: readonly PartBox[];
 };
+
+/** Where to aim at someone: at their chest, or at the head of a swimmer. */
+export function chestOf({
+  feet: [x, y, z],
+  isCrouched,
+  isSwimming = false,
+}: Pick<Target, "feet" | "isCrouched" | "isSwimming">): Position {
+  const { height, eyes } = isCrouched ? CROUCHED : STANDING;
+  return [x, y + (isSwimming ? eyes : height * 0.6), z];
+}
 
 /** `share` is how much of the line lies before the hit, from 0 to 1. */
 export type BodyHit = { part: BodyPart; share: number };

@@ -1,3 +1,4 @@
+import { chestOf } from "@rookmarch/shared/combat/hit-boxes";
 import { lookAlong, shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
@@ -5,7 +6,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 
 import type { Look } from "./aim.ts";
-import { chestOf, isInSight, metresBetween, type Person, type Scene } from "./scene.ts";
+import { clarityOf, hasLampsLit, isInSight, metresBetween, type Person, type Scene } from "./scene.ts";
 
 /** Metres. */
 const TANK_SIGHT = 70;
@@ -30,6 +31,9 @@ export type Target = {
   since: number;
   seenAt: number;
 };
+
+/** What there is to notice, and what hides it. */
+export type Surroundings = Pick<Scene, "tick" | "world" | "people" | "vehicles" | "clarity" | "lit" | "isSmokeBetween">;
 
 /** From where and which way somebody looks, and for whom. */
 type Viewer = { team: Team; eyes: Position; look: Look };
@@ -72,7 +76,7 @@ export class Attention {
   }
 
   /** Looks for enemies. Not needed in every tick. */
-  look(scene: Scene, viewer: Viewer): void {
+  look(scene: Surroundings, viewer: Viewer): void {
     this.#tank = this.#nearestTank(scene, viewer);
     const seen = this.#nearestEnemy(scene, viewer);
     if (seen !== null) {
@@ -89,14 +93,14 @@ export class Attention {
   }
 
   /** Follows whoever is in sight between two looks. */
-  follow({ people }: Scene): void {
+  follow({ people }: Surroundings): void {
     if (this.#target?.isVisible === true) {
       const person = people.find(({ id }) => id === this.#target?.id);
       this.#target = person === undefined ? null : { ...this.#target, person };
     }
   }
 
-  #nearestEnemy(scene: Scene, { team, eyes, look }: Viewer): Person | null {
+  #nearestEnemy(scene: Surroundings, { team, eyes, look }: Viewer): Person | null {
     const known = this.#target?.id;
     const isNoticed = (person: Person, metres: number): boolean => {
       const { yaw } = lookAlong([person.feet[0] - eyes[0], 0, person.feet[2] - eyes[2]]);
@@ -106,19 +110,23 @@ export class Attention {
       scene.people
         .filter((person) => person.team !== team)
         .map((person) => ({ person, metres: metresBetween(eyes, person.feet) }))
-        .filter(({ person, metres }) => metres < this.#sight * scene.clarity && isNoticed(person, metres))
+        .filter(
+          ({ person, metres }) => metres < this.#sight * clarityOf(scene, person.isLit) && isNoticed(person, metres),
+        )
         .toSorted((one, other) => one.metres - other.metres)
         // The walls are looked at last, as that costs the most.
         .find(({ person }) => isInSight(scene, eyes, chestOf(person)))?.person ?? null
     );
   }
 
-  #nearestTank(scene: Scene, { team, eyes }: Viewer): TankPose | null {
+  #nearestTank(scene: Surroundings, { team, eyes }: Viewer): TankPose | null {
     return (
       scene.vehicles.tanks
         .filter((tank) => tank.team !== team && tank.health > 0)
         .filter(({ driverId, gunnerId }) => driverId !== null || gunnerId !== null)
-        .filter(({ place }) => metresBetween(eyes, place) < TANK_SIGHT * scene.clarity)
+        .filter(({ place, driverId }) => {
+          return metresBetween(eyes, place) < TANK_SIGHT * clarityOf(scene, hasLampsLit(scene, driverId));
+        })
         .find((tank) => isInSight(scene, eyes, middleOf(tank))) ?? null
     );
   }

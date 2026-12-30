@@ -1,10 +1,12 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { chestOf } from "@rookmarch/shared/combat/hit-boxes";
 import { Trade } from "@rookmarch/shared/combat/loadouts";
 import { eyesOf, idle } from "@rookmarch/shared/combat/soldier";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import { isSwimming } from "@rookmarch/shared/movement/swimming";
 import type { GunPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -20,7 +22,7 @@ import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
 import { GunDuty } from "./gun-duty.ts";
 import { PlaneDuty } from "./plane-duty.ts";
-import { chestOf, flatMetres, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
+import { flatMetres, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
 import { between, SKILLS, type Skill } from "./skill.ts";
 import { TankDuty } from "./tank-duty.ts";
 import { Thrower } from "./thrower.ts";
@@ -63,6 +65,8 @@ const FRONT_METRES = 75;
 const ZONE_CHANCE = 0.85;
 /** By how many metres a zone seems further away that the team has already, or for each friend inside. */
 const ZONE_COSTS = { own: 110, friend: 12 } as const;
+/** By how many metres a zone seems nearer that people have pointed out, within so many metres of it. */
+const BEACON = { worth: 70, within: 25 } as const;
 /** The way to a zone seems longer by up to this share, for no reason. */
 const ZONE_WHIM = 1;
 /** A bot holds the place it came to for so long, which also makes for calmer matches. */
@@ -87,6 +91,9 @@ const HIDING_METRES = 9;
 const THERE_METRES = 0.8;
 /** How long a bot goes after someone who got out of sight. */
 const PURSUIT_TICKS = TICKS_PER_SECOND * 5;
+
+/** How many bots are careless with their lights. */
+const CARELESS_CHANCE = 0.4;
 
 /** On the way to a gun only enemies as near as this count. */
 const POSTING_METRES = 30;
@@ -134,6 +141,8 @@ export class Bot {
   /** Where someone went out of sight, for as long as it is worth going there. */
   #pursuit: { place: Position; until: number } | null = null;
   readonly #shakenHealth: number;
+  /** Whether it walks and flies with a light at night, although that gives it away. */
+  readonly #isCareless: boolean;
 
   constructor(name: string, fighter: Fighter, { plan, random }: { plan: BotPlan; random: Random }) {
     const skill: Skill = SKILLS[plan.difficulty];
@@ -149,6 +158,7 @@ export class Bot {
     this.#trigger = new Trigger(skill.pause, random);
     this.#thrower = new Thrower(skill.throwChance, random);
     this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
+    this.#isCareless = random() < CARELESS_CHANCE;
   }
 
   /** Whether it could man something: it is on foot, and nobody is near whom it has to fight. */
@@ -161,6 +171,13 @@ export class Bot {
   #isPressed(metres: number): boolean {
     const { target } = this.#attention;
     return target?.isVisible === true && metresBetween(this.fighter.soldier.body.feet, target.person.feet) < metres;
+  }
+
+  /** Somebody of its team wants it there. It leaves whatever it was after. */
+  goTo(goal: number): void {
+    this.#goal = goal;
+    this.#restsUntil = 0;
+    this.#walker.reset();
   }
 
   /** It hears a shot or a hit from there. */
@@ -176,7 +193,14 @@ export class Bot {
       return idle(look, soldier.body);
     }
     const keys = berth === null ? this.#act(scene) : this.#serve(scene);
-    return { ...idle(this.#aim.look, { isCrouched: false }), ...keys };
+    return { ...idle(this.#aim.look, { isCrouched: false }), light: this.#wantsLight(scene), ...keys };
+  }
+
+  /** At night nobody drives without lamps. On foot most do without, and nobody keeps a torch lit in a fight. */
+  #wantsLight({ clarity }: Scene): boolean {
+    const isDark = clarity.dark < clarity.lit;
+    const isDriving = this.fighter.berth?.seat === Seat.driver;
+    return isDark && (isDriving || (this.#isCareless && this.#attention.target === null));
   }
 
   #forget(): void {
@@ -285,10 +309,12 @@ export class Bot {
     const { target, tank } = this.#attention;
     const launcher = launcherOf(soldier.arms);
     // A rocket is for tanks, unless someone stands right in front.
-    if (tank !== null && launcher !== null && !this.#isPressed(ROCKET_METRES)) {
+    if (tank !== null && launcher !== null && !isSwimming(soldier.body) && !this.#isPressed(ROCKET_METRES)) {
       return this.#hunt(launcher, tank, eyes, scene);
     }
-    const mustFight = target?.isVisible === true && (this.post === null || this.#isPressed(POSTING_METRES));
+    // Nobody fires while they swim, so the only way out of danger is on.
+    const canFight = !isSwimming(soldier.body);
+    const mustFight = canFight && target?.isVisible === true && (this.post === null || this.#isPressed(POSTING_METRES));
     return mustFight ? this.#fight(target, eyes, scene) : this.#advance(scene, eyes);
   }
 
@@ -450,7 +476,7 @@ export class Bot {
       return { ...common, ...pursuit };
     }
     const noise = this.#attention.noiseAt(scene.tick);
-    if (scene.tick < this.#restsUntil && this.post === null) {
+    if (scene.tick < this.#restsUntil && this.post === null && !isSwimming(body)) {
       this.#watchOver(noise, eyes, scene.tick);
       return { ...common, crouch: this.#crouches };
     }
@@ -577,13 +603,16 @@ export class Bot {
   }
 
   /** The nearest zone, unless another one needs somebody more. */
-  #chooseZone({ people, zones }: Scene): number {
+  #chooseZone({ people, zones, beaconsOf }: Scene): number {
     const { id: self, team, soldier } = this.fighter;
     const [x, , z] = soldier.body.feet;
     const friends = people.filter((person) => person.team === team && person.id !== self);
+    const beacons = beaconsOf(team);
     const costs = zones.map(({ goal, place, holder }) => {
       const spared = holder === team ? ZONE_COSTS.own : crowdAt(place, friends, ZONE_METRES.across) * ZONE_COSTS.friend;
-      return { goal, cost: flatMetres(place, [x, z]) * (1 + this.#random() * ZONE_WHIM) + spared };
+      const isWanted = beacons.some(({ place: [at, , down] }) => flatMetres(place, [at, down]) < BEACON.within);
+      const metres = flatMetres(place, [x, z]) * (1 + this.#random() * ZONE_WHIM);
+      return { goal, cost: metres + spared - (isWanted ? BEACON.worth : 0) };
     });
     return costs.reduce((best, one) => (one.cost < best.cost ? one : best)).goal;
   }

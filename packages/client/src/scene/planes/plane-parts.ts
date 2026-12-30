@@ -9,8 +9,11 @@ import { box, ribs, tiers, tube } from "../solid/shapes.ts";
 
 export const PLANE_VOXEL_METRES = 0.1;
 
-/** Aircraft are only seen in the air, where their wheels are in and their propellers a blur. */
-export type PlanePart = "airframe";
+/**
+ * Aircraft are only seen in the air, where their wheels are in and their propellers a blur. Whoever sits in one does not
+ * see its canopy from outside.
+ */
+export type PlanePart = "airframe" | "canopy";
 
 /** Where the middle of a propeller is, in voxels, and how long its blades are. */
 export type Propeller = { at: readonly [x: number, y: number, z: number]; reach: number };
@@ -58,7 +61,7 @@ export function fin(list: readonly { y: number; z: Span; x?: number }[], color: 
 }
 
 /** Panes over the seats, with a frame at each of `frames`. */
-export function canopy(list: Parameters<typeof ribs>[0], frames: readonly number[]): Solid[] {
+export function canopyOf(list: Parameters<typeof ribs>[0], frames: readonly number[]): Solid[] {
   const glass = ribs(list, GLASS);
   return [glass, ...frames.map((z) => bandOn(glass, [z - 0.3, z + 0.3], FRAME))];
 }

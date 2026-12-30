@@ -1,8 +1,8 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
+import { chestOf } from "@rookmarch/shared/combat/hit-boxes";
 import { eyesOf, heldWeapon } from "@rookmarch/shared/combat/soldier";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -64,8 +64,8 @@ export class Lookouts {
     }
   }
 
-  #isSeen(eyes: Position, look: Position, { feet: [x, y, z], isCrouched }: Combatant): boolean {
-    const chest: Position = [x, y + (isCrouched ? CROUCHED : STANDING).height * 0.6, z];
+  #isSeen(eyes: Position, look: Position, enemy: Combatant): boolean {
+    const chest = chestOf(enemy);
     const way = [chest[0] - eyes[0], chest[1] - eyes[1], chest[2] - eyes[2]] as const;
     const metres = way[0] * look[0] + way[1] * look[1] + way[2] * look[2];
     const aside = Math.hypot(way[0] - look[0] * metres, way[1] - look[1] * metres, way[2] - look[2] * metres);

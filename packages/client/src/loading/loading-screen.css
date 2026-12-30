@@ -1,12 +1,20 @@
+/* A staff map by lamplight: a fine grid that fades into the dark, and the rook of the game that is put up on it. */
 .loading-screen {
+  --share: 0%;
+  --width: min(30rem, 80vw);
+  --grid: rgb(232 220 181 / 0.045);
+
   position: fixed;
   inset: 0;
   z-index: 2;
   display: grid;
-  align-content: end;
-  gap: 0.75rem;
-  padding: clamp(1.5rem, 7vh, 5rem) clamp(1.5rem, 7vw, 8rem);
-  background: var(--ink);
+  align-content: center;
+  justify-items: center;
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 10%, #14160f 78%),
+    repeating-linear-gradient(90deg, var(--grid) 0 2px, transparent 2px 4rem) 50% 0,
+    repeating-linear-gradient(var(--grid) 0 2px, transparent 2px 4rem) 0 50%,
+    radial-gradient(ellipse at 50% 42%, #3d4230, #1a1d14 70%);
 }
 
 /* Without a script nothing will ever be loaded, and the page says so. */
@@ -16,36 +24,110 @@
   }
 }
 
+/* Brick by brick from below, as far as everything is loaded. */
+.rook {
+  --brick: 0.9rem;
+  --seams:
+    linear-gradient(rgb(28 31 22 / 0.55) 2px, transparent 2px) 0 0 / var(--brick) var(--brick),
+    linear-gradient(90deg, rgb(28 31 22 / 0.55) 2px, transparent 2px) 0 0 / var(--brick) var(--brick);
+
+  position: relative;
+  width: calc(10 * var(--brick));
+  height: calc(14 * var(--brick));
+  margin-bottom: 2.2rem;
+  background: var(--seams), rgb(232 220 181 / 0.1);
+  clip-path: polygon(
+    0 0,
+    20% 0,
+    20% 14.286%,
+    40% 14.286%,
+    40% 0,
+    60% 0,
+    60% 14.286%,
+    80% 14.286%,
+    80% 0,
+    100% 0,
+    100% 28.571%,
+    80% 28.571%,
+    80% 71.429%,
+    100% 71.429%,
+    100% 100%,
+    0 100%,
+    0 71.429%,
+    20% 71.429%,
+    20% 28.571%,
+    0 28.571%
+  );
+}
+
+.rook::before,
+.rook::after {
+  position: absolute;
+  inset: auto 0 0;
+  content: "";
+}
+
+.rook::before {
+  /* Whole rows of bricks only. */
+  height: round(down, var(--share), 7.1429%);
+  background: var(--seams), linear-gradient(90deg, #f3e9c6, var(--paper) 45%, #b9ab7f);
+  background-position: 0 100%;
+}
+
+/* A light goes over it while a map is built, which nobody can tell the progress of. */
+.rook::after {
+  top: 0;
+  background: linear-gradient(115deg, transparent 40%, rgb(255 244 200 / 0.38) 50%, transparent 60%) 0 / 300% 100%;
+  animation: search 2.2s linear infinite;
+}
+
 .loading-screen h1 {
-  font-size: 3rem;
+  font-size: 3.4rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.45);
 }
 
 .loading-screen h1 small {
-  margin-left: 0.5rem;
+  display: block;
+  margin-top: 0.4rem;
   color: var(--faded);
-  font-size: 1.75rem;
-}
-
-/* As large as the window has room for. */
-.loading-screen .word {
-  margin: 0 0 0.1em -0.02em;
-  font-size: min(29vw, 62vh);
-  line-height: 0.75;
-}
-
-.loading-screen .tip {
-  font-size: 1.5rem;
-  min-height: 1.2em;
-  color: var(--faded);
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
 }
 
 .loading-track {
-  height: 1.5rem;
-  padding: 4px;
-  background: linear-gradient(90deg, transparent 30%, var(--line) 50%, transparent 70%) 0 / 300% 100% var(--field);
-  border: 4px solid var(--line);
-  /* It moves on while a map is built, which nobody can tell the progress of. */
-  animation: search 1.6s linear infinite;
+  width: var(--width);
+  height: 0.45rem;
+  margin: 1.6rem 0 0.6rem;
+  background: rgb(232 220 181 / 0.12);
+}
+
+.loading-track::before {
+  display: block;
+  width: var(--share);
+  height: 100%;
+  background: var(--signal);
+  box-shadow: 0 0 1.1rem rgb(216 102 47 / 0.65);
+  transition: width 0.3s;
+  content: "";
+}
+
+.loading-screen .word {
+  display: flex;
+  justify-content: space-between;
+  width: var(--width);
+  color: var(--faded);
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+}
+
+.loading-screen .tip {
+  min-height: 1.2em;
+  margin-top: 2.6rem;
+  padding: 0 1.5rem;
+  font-size: 1.35rem;
+  text-align: center;
 }
 
 @keyframes search {
@@ -56,13 +138,4 @@
   to {
     background-position-x: 0;
   }
-}
-
-.loading-track::before {
-  display: block;
-  width: var(--share, 0%);
-  height: 100%;
-  background: repeating-linear-gradient(90deg, var(--signal) 0 1rem, transparent 1rem calc(1rem + 4px));
-  transition: width 0.3s;
-  content: "";
 }

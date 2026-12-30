@@ -80,6 +80,8 @@ function isSameSoldier({ body, arms, isAlive, isDown, slowTicks, rations }: Sold
     body.isParachuting === other.body.isParachuting &&
     body.hasParachute === other.body.hasParachute &&
     body.climbTicks === other.body.climbTicks &&
+    body.airTicks === other.body.airTicks &&
+    Math.abs(body.sink - other.body.sink) < TOLERANCE &&
     body.lean.every((metres, axis) => Math.abs(metres - (other.body.lean[axis] ?? 0)) < TOLERANCE) &&
     isNear(body.feet, other.body.feet) &&
     isNear(body.velocity, other.body.velocity) &&

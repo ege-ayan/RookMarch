@@ -2,6 +2,7 @@ import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Title } from "@rookmarch/shared/honours";
 import type { Boon } from "@rookmarch/shared/night/boons";
 import type { HitNews, KillMeans, StrikeNews } from "@rookmarch/shared/protocol/server-message";
+import type { StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import type { VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 import { useCallback, useEffect, useReducer } from "preact/hooks";
@@ -18,6 +19,7 @@ export const HudNewsKind = {
   boon: "boon",
   engine: "engine",
   zone: "zone",
+  capture: "capture",
   praise: "praise",
   title: "title",
   strike: "strike",
@@ -45,6 +47,9 @@ export type StartedEngine = { name: string };
 /** A team has taken a zone or a stronghold. */
 export type TakenZone = { name: string; team: Team };
 
+/** The player's side has taken something, or lost it to the enemy. `stronghold` is null for a zone. */
+export type Capture = { name: string; stronghold: StrongholdKind | null; isOurs: boolean };
+
 /** Somebody is known for something from now on. */
 export type Renown = { party: KillParty; title: Title };
 
@@ -60,6 +65,7 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.boon } & FoundBoon)
   | ({ kind: typeof HudNewsKind.engine } & StartedEngine)
   | ({ kind: typeof HudNewsKind.zone } & TakenZone)
+  | ({ kind: typeof HudNewsKind.capture } & Capture)
   | { kind: typeof HudNewsKind.praise; praise: Praise }
   | ({ kind: typeof HudNewsKind.title } & Renown)
   /** The player has hit a tank. */
@@ -72,7 +78,15 @@ export type HudNews =
 /** The number tells one piece of news from the next one like it. `until` is when it has been seen. */
 type Fleeting<News> = News & { number: number; until: number };
 
-export type FeedEntry = Extract<HudNews, Kill | Wreck | OpenDoor | FoundBoon | StartedEngine | TakenZone | Renown>;
+type FeedKind =
+  | typeof HudNewsKind.kill
+  | typeof HudNewsKind.wreck
+  | typeof HudNewsKind.door
+  | typeof HudNewsKind.boon
+  | typeof HudNewsKind.engine
+  | typeof HudNewsKind.zone
+  | typeof HudNewsKind.title;
+export type FeedEntry = Extract<HudNews, { kind: FeedKind }>;
 /** What the player themselves has brought down. */
 export type Deed = Extract<HudNews, Kill | Wreck>;
 
@@ -85,6 +99,7 @@ export type RecentNews = {
   deed: Fleeting<Deed> | null;
   praise: Fleeting<{ praise: Praise }> | null;
   strike: Fleeting<StrikeNews> | null;
+  capture: Fleeting<Capture> | null;
   /** How the player died last. */
   fate: Kill | null;
   count: number;
@@ -98,6 +113,7 @@ export const NO_NEWS: RecentNews = {
   deed: null,
   praise: null,
   strike: null,
+  capture: null,
   fate: null,
   count: 0,
 };
@@ -108,6 +124,7 @@ const SEEN_MS = {
   hurt: 1200,
   points: 1100,
   strike: 4350,
+  capture: 5100,
   entry: 8000,
   deed: 2400,
   praise: PRAISE_MS,
@@ -145,15 +162,15 @@ export function useHudNews(): [RecentNews, (news: HudNews) => void] {
   return [recent, tell];
 }
 
-function fleeting({ hit, hurt, points, strike, deed, praise, feed }: RecentNews): { until: number }[] {
-  return [hit, hurt, points, strike, deed, praise, ...feed].filter((news) => news !== null);
+function fleeting({ hit, hurt, points, strike, capture, deed, praise, feed }: RecentNews): { until: number }[] {
+  return [hit, hurt, points, strike, capture, deed, praise, ...feed].filter((news) => news !== null);
 }
 
 export function withoutOld(recent: RecentNews, now: number): RecentNews {
   if (fleeting(recent).every(({ until }) => until > now)) {
     return recent;
   }
-  const { hit, hurt, points, strike, deed, praise, feed } = recent;
+  const { hit, hurt, points, strike, capture, deed, praise, feed } = recent;
   const ifNew = <News extends { until: number }>(news: News | null): News | null => {
     return news !== null && news.until > now ? news : null;
   };
@@ -163,6 +180,7 @@ export function withoutOld(recent: RecentNews, now: number): RecentNews {
     hurt: ifNew(hurt),
     points: ifNew(points),
     strike: ifNew(strike),
+    capture: ifNew(capture),
     deed: ifNew(deed),
     praise: ifNew(praise),
     feed: feed.filter(({ until }) => until > now),
@@ -181,6 +199,8 @@ export function withNews(before: RecentNews, news: HudNews, now: number): Recent
       return { ...recent, points: { ...news, number, until: now + SEEN_MS.points } };
     case HudNewsKind.strike:
       return { ...recent, strike: { ...news, number, until: now + SEEN_MS.strike } };
+    case HudNewsKind.capture:
+      return { ...recent, capture: { ...news, number, until: now + SEEN_MS.capture } };
     case HudNewsKind.praise:
       return { ...recent, praise: { ...news, number, until: now + SEEN_MS.praise } };
     case HudNewsKind.kill: {

@@ -28,9 +28,11 @@ import {
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { leanToRight } from "@rookmarch/shared/movement/leaning";
 import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
+import { isDiving, isSwimming, sunkFeet } from "@rookmarch/shared/movement/swimming";
 import { hasRation, NO_RATIONS, Ration } from "@rookmarch/shared/night/rations";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
-import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { BASE_POINT } from "@rookmarch/shared/spawn-points";
 import { BANDAGED_HEALTH, PLATES, StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
@@ -39,14 +41,15 @@ import type { Berth } from "@rookmarch/shared/vehicles/seats";
 import { CommandQueue } from "./command-queue.ts";
 import type { Spawn } from "./spawns.ts";
 
-const RESPAWN_TICKS = TICKS_PER_SECOND * 5;
-
 /** Health comes back after this long without a hit, and sooner with a medic's flask. */
 const RECOVERY_DELAY_TICKS = { usual: TICKS_PER_SECOND * 5, short: TICKS_PER_SECOND * 3 } as const;
 const TICKS_PER_RECOVERED_HEALTH = 3;
 
 /** Whoever gets out of their tank and holds the key for so long sets a charge in it. */
 const SCUTTLING_TICKS = Math.round(TICKS_PER_SECOND * 0.8);
+
+/** How far the dead lie in the water. */
+const AFLOAT_METRES = 0.15;
 
 /** A soldier this close to where they started may still change what they carry, in metres. */
 const BASE_METRES = 6;
@@ -56,7 +59,7 @@ const NO_STRONGHOLDS: ReadonlySet<StrongholdKind> = new Set();
 /** Whose side somebody is on, and what they carry on each of them. */
 export type Outfit = { team: Team; loadouts: LoadoutSet };
 
-type Look = Pick<PlayerInput, "yaw" | "pitch" | "aim">;
+type Look = Pick<PlayerInput, "yaw" | "pitch" | "aim" | "light">;
 
 /** A player's part in the match: their soldier, its health, and the wait after its death. */
 export class Fighter {
@@ -70,6 +73,8 @@ export class Fighter {
   lastTankId: number | null = null;
   /** What they want to come back in next time. */
   arrival: Arrival = null;
+  /** Where they want to come back on foot, for as long as that is open to their team. */
+  spawnPoint: number = BASE_POINT;
   /** Whether they are asked what to come in before a match begins for them. Bots are not. */
   getsToChoose = false;
   /** Whether they come back as soon as they may, and not only once they ask for it, as people have to. */
@@ -99,7 +104,7 @@ export class Fighter {
     this.#loadouts = loadouts;
     this.#base = feet;
     this.#soldier = freshSoldier(feet, loadouts[team]);
-    this.#look = { yaw, pitch: 0, aim: false };
+    this.#look = { yaw, pitch: 0, aim: false, light: false };
   }
 
   get soldier(): Soldier {
@@ -157,7 +162,7 @@ export class Fighter {
     const { yaw, pitch, aim } = this.#look;
     return {
       id: this.id,
-      feet: body.feet,
+      feet: this.isAlive ? sunkFeet(body) : floatingFeet(body),
       yaw,
       pitch,
       isCrouched: body.isCrouched,
@@ -169,14 +174,16 @@ export class Fighter {
       isClimbing: body.climbTicks > 0,
       isParachuting: body.isParachuting,
       isDown: this.#soldier.isDown,
+      isLit: this.isAlive && this.#look.light && !isDiving(body),
+      isSwimming: this.berth === null && isSwimming(body),
     };
   }
 
   /** Takes over what a command has led to. */
-  become(soldier: Soldier, { yaw, pitch, aim }: Look): void {
+  become(soldier: Soldier, { yaw, pitch, aim, light }: Look): void {
     this.#soldier = soldier;
     if (this.isAlive) {
-      this.#look = { yaw, pitch, aim };
+      this.#look = { yaw, pitch, aim, light };
     }
   }
 
@@ -429,10 +436,15 @@ export class Fighter {
     this.#ticksSinceHit = 0;
     this.#base = feet;
     this.#soldier = freshSoldier(feet, this.loadout);
-    this.#look = { yaw, pitch: 0, aim: false };
+    this.#look = { yaw, pitch: 0, aim: false, light: false };
     this.#plates = 0;
     this.#equipFrom(this.#allies);
   }
+}
+
+/** The dead drift on the water. */
+function floatingFeet({ feet, sink }: PlayerState): Position {
+  return sunkFeet({ feet, sink: Math.min(sink, AFLOAT_METRES) });
 }
 
 function isSameLoadout(one: Loadout, other: Loadout): boolean {

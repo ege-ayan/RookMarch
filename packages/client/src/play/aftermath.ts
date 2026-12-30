@@ -58,13 +58,6 @@ export class Aftermath {
     this.#death = null;
   }
 
-  /** The player has seen enough. */
-  skip(now: number): void {
-    if (this.#death !== null) {
-      this.#death.endsAt = Math.min(this.#death.endsAt, now);
-    }
-  }
-
   /** Follows the killer. Call in every frame. */
   watch(scenery: Scenery, ownPlace: Position | null): void {
     const death = this.#death;

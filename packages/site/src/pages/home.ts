@@ -65,8 +65,8 @@ export function homePage(): Page {
     <section class="battle">
       <div>
         <h2>Twelve against twelve</h2>
-        <p>The first side to ${USUAL_LENGTH.pointsToWin} points wins. Go in on foot, in a tank or straight from the air: you choose before every life, with the map in front of you. Anyone can drive and anyone can fly.</p>
-        <p>Or fight for ground: in <a href="/manual/#zones">zone capture</a> three flags count, and kills do not. In both, a hospital, an armoury and an arms dealer on the outskirts make a whole side stronger, for as long as it holds them.</p>
+        <p>Three zones lie between the two sides, and whoever holds them earns the points. The first side to ${USUAL_LENGTH.pointsToWin} wins. Go in on foot, in a tank or straight from the air: you choose before every life, with the map in front of you. Anyone can drive and anyone can fly.</p>
+        <p>Would you rather count kills? A room of your own can play a <a href="/manual/#points">team deathmatch</a>. In both, a hospital, an armoury and an arms dealer on the outskirts make a whole side stronger, for as long as it holds them.</p>
         <p>Shells open walls, bombs bring houses down, and tanks drive right through them, so the corner you hid behind may be gone the next time you need it. Bots fill the empty places, and there is always somebody to shoot at.</p>
         <p><a href="/manual/">Read the field manual</a></p>
       </div>

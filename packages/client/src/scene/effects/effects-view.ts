@@ -19,6 +19,8 @@ export type Burst = {
   seconds: number;
   /** Metres per second, per second, downwards. Smoke rises, with less than nothing. */
   gravity?: number;
+  /** What all of them come from moves on like this, in metres per second. */
+  drift?: Position;
   /** Fire is seen at night by its own light. */
   shines?: boolean;
 };
@@ -37,7 +39,7 @@ export const Glow = {
 } as const;
 export type Glow = (typeof Glow)[keyof typeof Glow];
 
-/** Something quick, drawn as a line along its way. Sizes are in metres. */
+/** Something quick, drawn as a line along its way that ends at `place`. Sizes are in metres. */
 export type Streak = {
   place: Position;
   yaw: number;
@@ -91,14 +93,18 @@ export class EffectsView {
     this.#placed.rotation.order = "YXZ";
   }
 
-  burst({ place, towards, color, count, size, speed, seconds, gravity = GRAVITY, shines = false }: Burst): void {
+  burst(burst: Burst): void {
+    const { place, towards, color, count, size, speed, seconds } = burst;
+    const { gravity = GRAVITY, drift = [0, 0, 0], shines = false } = burst;
     const stray = (): number => (Math.random() - 0.5) * 1.4;
     for (let index = 0; index < count; index += 1) {
       const pace = speed * (0.4 + Math.random() * 0.6);
       const shade = new Color(color).multiplyScalar(0.75 + Math.random() * 0.5);
       this.#specks.push({
         place: new Vector3(...place),
-        velocity: new Vector3(towards[0] + stray(), towards[1] + stray(), towards[2] + stray()).multiplyScalar(pace),
+        velocity: new Vector3(towards[0] + stray(), towards[1] + stray(), towards[2] + stray())
+          .multiplyScalar(pace)
+          .add(new Vector3(...drift)),
         color: shines ? shining(shade) : shade,
         size: size * (0.6 + Math.random() * 0.8),
         age: 0,
@@ -128,6 +134,7 @@ export class EffectsView {
       this.#placed.rotation.set(pitch, yaw, 0);
       this.#placed.scale.set(width, width, length);
       this.#placed.position.set(...place);
+      this.#placed.translateZ(length / 2);
       this.#add(GLOWS[glow]);
     }
     for (const attribute of [this.mesh.instanceMatrix, this.mesh.instanceColor]) {

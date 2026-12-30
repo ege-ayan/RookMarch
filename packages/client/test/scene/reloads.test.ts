@@ -60,4 +60,12 @@ describe("a countdown", () => {
     expect(Math.max(...steps)).toBeLessThan(0.02);
     expect(countdown.advance(0, 1 / 144)).toBeNull();
   });
+
+  it("does not start again when the server puts it right", () => {
+    const countdown = new Countdown();
+    countdown.advance(60, 0, 60);
+    expect(countdown.advance(30, 0.5, 60)).toBeCloseTo(0.5, 1);
+    // The server is behind by a few ticks.
+    expect(countdown.advance(36, 1 / 60, 60)).toBeCloseTo(0.4, 1);
+  });
 });

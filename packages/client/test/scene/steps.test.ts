@@ -19,6 +19,8 @@ const POSE: PlayerPose = {
   isDown: false,
   lean: 0,
   isClimbing: false,
+  isLit: false,
+  isSwimming: false,
 };
 const BEFORE = { feet: [0, 0, 0], motion: AT_REST } as const;
 

@@ -20,12 +20,6 @@ export function gunDirection(tank: Aimed): Position {
   return turnedOut(tank, directionOf(tank.turretYaw, tank.gunPitch));
 }
 
-export function gunMuzzle(tank: Aimed): Position {
-  const { length } = tankBuild(tank).gun;
-  const [x, y, z] = gunDirection(tank);
-  return plus(gunMount(tank), [x * length, y * length, z * length]);
-}
-
 /** Where the feet are of whoever drives in the open. Null for someone who is shut in. */
 export function driverFeet(tank: Pick<Aimed, "kind" | "make" | "place" | "yaw" | "pitch" | "roll">): Position | null {
   const { wheel } = tankBuild(tank);

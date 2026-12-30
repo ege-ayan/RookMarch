@@ -3,6 +3,7 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { isFree } from "./collision.ts";
 import { CROUCHED, type PlayerInput, type PlayerState, STANDING, UPRIGHT } from "./player.ts";
 import { isSprinting } from "./step-player.ts";
+import { isSwimming } from "./swimming.ts";
 
 /** How far a head comes out from behind a corner. */
 export const LEAN_METRES = 0.55;
@@ -16,7 +17,8 @@ type Lean = PlayerState["lean"];
 
 /** Where someone's head is a tick later. It never goes into a wall. */
 export function leanAfter(world: VoxelWorld, before: Lean, state: PlayerState, input: PlayerInput): Lean {
-  const isUpright = input.lean === 0 || !state.isGrounded || state.climbTicks > 0 || isSprinting(input, state);
+  const isUpright =
+    input.lean === 0 || !state.isGrounded || state.climbTicks > 0 || isSwimming(state) || isSprinting(input, state);
   const metres = isUpright ? 0 : Math.sign(input.lean) * LEAN_METRES;
   const wanted: Lean = [Math.cos(input.yaw) * metres, -Math.sin(input.yaw) * metres];
   const missing = Math.hypot(wanted[0] - before[0], wanted[1] - before[1]);

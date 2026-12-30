@@ -17,14 +17,15 @@ const SHOT = 0.62;
 /** Uneven ground, felt by the metre. */
 const RUMBLE = { pitch: 0.0035, roll: 0.0028, metres: 0.012, fullSpeed: 5 } as const;
 
+/** How the hull stands on its tracks: metres up, and radians that its nose is up and that it leans to the left. */
+export type Sway = { lift: number; pitch: number; roll: number };
+
 /** The springs of one tank, and how far its tracks have run. */
-export class Suspension {
+export class Suspension implements Sway {
   /** In metres, for the left and the right track. */
   readonly rolled = { left: 0, right: 0 };
-  /** Radians that the nose is up, and that the hull leans to the left, on top of how the tracks stand. */
   pitch = 0;
   roll = 0;
-  /** Metres. */
   lift = 0;
   readonly #pitch = new Spring(1.35, 0.3);
   readonly #roll = new Spring(1.5, 0.35);

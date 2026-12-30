@@ -206,7 +206,7 @@ export function openedPlane({ kind, make }: PlaneType): Opened {
   const model = PLANE_MODELS[kind][make];
   return {
     voxelMetres: PLANE_VOXEL_METRES,
-    shells: [{ solids: model.airframe }],
+    shells: [{ solids: [...model.airframe, ...model.canopy] }],
     insides: planeInsides(make, model, PLANS[kind][make]),
     frame: airframeLines(model.airframe),
   };

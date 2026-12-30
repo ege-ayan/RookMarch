@@ -28,8 +28,10 @@ import {
   encodeLoadout,
   encodeOrder,
   encodePing,
+  encodeBeacon as encodePointing,
   encodePurchase,
   encodeRespawn,
+  encodeSpawnPoint,
 } from "../src/protocol/client-message.ts";
 import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
 import { CrateKind, hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
@@ -37,6 +39,7 @@ import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import { OrderType, type PlanNews, type RoomOrder } from "../src/protocol/room-messages.ts";
 import {
   decodeServerMessage,
+  encodeBeacon,
   encodeBlocks,
   encodeBurst,
   encodeChunkChanges,
@@ -152,6 +155,7 @@ const input: PlayerInput = {
   utility: true,
   lean: -1,
   melee: true,
+  light: true,
   slot: Slot.second,
 };
 
@@ -165,6 +169,8 @@ const self: Soldier = {
     hasParachute: true,
     lean: [Math.fround(0.3), Math.fround(-0.2)],
     climbTicks: 13,
+    sink: Math.fround(1.38),
+    airTicks: 431,
   },
   arms: {
     weapons: { first: Weapon.panzerschreck, second: Weapon.luger, blade: Weapon.sabre },
@@ -200,6 +206,8 @@ const stance = {
   isMarked: true,
   isDown: true,
   isClimbing: true,
+  isSwimming: true,
+  isLit: true,
   lean: 0.55,
 };
 
@@ -222,6 +230,9 @@ describe("messages arrive as they were sent", () => {
       expect(decodeClientMessage(encodeArrival(arrival))).toEqual({ type: ClientMessageType.arrival, arrival });
     }
     expect(decodeClientMessage(encodeRespawn())).toEqual({ type: ClientMessageType.respawn });
+    expect(decodeClientMessage(encodeSpawnPoint(3))).toEqual({ type: ClientMessageType.spawnPoint, point: 3 });
+    const place = asSentPlace([12.5, 3, 40]);
+    expect(decodeClientMessage(encodePointing(place))).toEqual({ type: ClientMessageType.beacon, place });
     expect(decodeClientMessage(encodeLoadout(PRESETS[Trade.marksman]))).toEqual({
       type: ClientMessageType.loadout,
       loadouts: PRESETS[Trade.marksman],
@@ -314,6 +325,8 @@ describe("messages arrive as they were sent", () => {
     };
     const arrived = decodeServerMessage(encodeStandings(standings));
     expect(arrived).toEqual({ type: ServerMessageType.standings, ...standings });
+    const beacon = { playerId: 5, place: asSentPlace([12.5, 3, 40]) };
+    expect(decodeServerMessage(encodeBeacon(beacon))).toEqual({ type: ServerMessageType.beacon, ...beacon });
     const map = MapId.trieste;
     expect(decodeServerMessage(encodeNextMap(map))).toEqual({ type: ServerMessageType.nextMap, map });
     expect(decodeServerMessage(encodeRestart(map, Hour.night))).toEqual({

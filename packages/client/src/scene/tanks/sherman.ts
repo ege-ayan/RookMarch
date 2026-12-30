@@ -4,10 +4,12 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel, wing } from "../solid/shapes.ts";
 import { OLIVE, STEEL } from "./paints.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { antenna, CANVAS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
+import { antenna, CANVAS, headlamps, MACHINE_GUN, pairOf, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** Its wheels hang in pairs, on the middle of each of these. */
 const BOGIES = [-14.5, 0, 14.5] as const;
+
+export const SHERMAN_LAMP = [10.6, 14.2, -25.6] as const;
 
 export const SHERMAN_GEAR: TrackGear = {
   x: [9.6, 14],
@@ -21,6 +23,7 @@ export const SHERMAN_GEAR: TrackGear = {
 };
 
 export const SHERMAN_HULL: readonly Solid[] = [
+  ...headlamps(SHERMAN_LAMP, 3, OLIVE),
   ...BOGIES.flatMap((z) =>
     mirrored(
       tiers(
@@ -66,7 +69,6 @@ export const SHERMAN_HULL: readonly Solid[] = [
   ...mirrored(drum([6, 19.8, -14.6], 2.4, 0.5, OLIVE.dark)),
   tube([6, 13.4], [-26.4, -23], 1.3, OLIVE.dark),
   tube([6, 13.4], [-29, -26.4], 0.4, STEEL),
-  ...mirrored(tube([10.6, 14], [-25, -23], 0.9, OLIVE.light)),
   box([-8, 19.4, 9], [8, 19.8, 20], OLIVE.dark),
   // What the crew has tied on.
   wheel([-10, 18.9, 26], 1.8, 13, CANVAS),
@@ -116,4 +118,5 @@ export const SHERMAN: TankModel = {
     tube([3.6, 0.6], [-6, -3], 0.4, STEEL),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(SHERMAN_LAMP),
 };

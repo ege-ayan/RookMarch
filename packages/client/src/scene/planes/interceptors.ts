@@ -4,7 +4,7 @@ import { mirrored } from "../solid/mirrored.ts";
 import { box, ribs, tube, wing } from "../solid/shapes.ts";
 import {
   BLACK,
-  canopy,
+  canopyOf,
   cowling,
   exhausts,
   fin,
@@ -71,15 +71,6 @@ export const LIGHTNING: PlaneModel = {
       [1.6, -1.2],
     ].map(([x = 0, y = 0]) => tube([x, y], [-41, -33], 0.4, BLACK)),
     tube([0, -1.8], [-42.6, -33], 0.55, BLACK),
-    ...canopy(
-      [
-        { z: -15, half: 1.8, y: [2.6, 3.2] },
-        { z: -10, half: 2.5, y: [2.6, 7], cut: 1 },
-        { z: 0, half: 2.5, y: [2.6, 7], cut: 1 },
-        { z: 7, half: 1.6, y: [2.4, 3.6], cut: 0.4 },
-      ],
-      [-9.6, -1],
-    ),
     ...mirrored(LIGHTNING_WING),
     ...onWing(LIGHTNING_WING, [41, 0], (at) => roundTopStar(at, 4)).flatMap(mirrored),
     // One tailplane joins both booms, with an oval fin at each end.
@@ -115,6 +106,15 @@ export const LIGHTNING: PlaneModel = {
       ),
     ),
   ],
+  canopy: canopyOf(
+    [
+      { z: -15, half: 1.8, y: [2.6, 3.2] },
+      { z: -10, half: 2.5, y: [2.6, 7], cut: 1 },
+      { z: 0, half: 2.5, y: [2.6, 7], cut: 1 },
+      { z: 7, half: 1.6, y: [2.4, 3.6], cut: 0.4 },
+    ],
+    [-9.6, -1],
+  ),
   propellers: [
     { at: [-BOOM, 0, -41], reach: 15 },
     { at: [BOOM, 0, -41], reach: 15 },
@@ -167,15 +167,6 @@ export const FOCKE_WULF: PlaneModel = {
         BLACK,
       ),
     ),
-    ...canopy(
-      [
-        { z: -13, half: 1.9, y: [4.8, 5.3] },
-        { z: -8.6, half: 2.3, y: [4.8, 8.2], cut: 0.7 },
-        { z: -1, half: 2.2, y: [4.8, 8.2], cut: 0.9 },
-        { z: 10, half: 1.2, y: [4.4, 5.2], cut: 0.4 },
-      ],
-      [-8.4],
-    ),
     ...mirrored(FOCKE_WULF_WING),
     ...mirrored(bandOn(FOCKE_WULF_WING, [15, 22], SLATE.dark)),
     ...mirrored(bandOn(FOCKE_WULF_WING, [41, 46], SLATE.dark)),
@@ -202,6 +193,15 @@ export const FOCKE_WULF: PlaneModel = {
     ...onWing(FOCKE_WULF_WING, [32, -0.6], (at) => topCross(at, 4)).flatMap(mirrored),
     ...sideCross([3.35, 0.8, 15], 2.8, 0).flatMap(mirrored),
   ],
+  canopy: canopyOf(
+    [
+      { z: -13, half: 1.9, y: [4.8, 5.3] },
+      { z: -8.6, half: 2.3, y: [4.8, 8.2], cut: 0.7 },
+      { z: -1, half: 2.2, y: [4.8, 8.2], cut: 0.9 },
+      { z: 10, half: 1.2, y: [4.4, 5.2], cut: 0.4 },
+    ],
+    [-8.4],
+  ),
   propellers: [{ at: [0, 0, -43], reach: 16 }],
   muzzles: [-25, -9, 9, 25].map((x) => [x, -2.6, -20]),
 };
@@ -249,14 +249,6 @@ export const LA_5: PlaneModel = {
     box([-1, 5.4, -39.2], [1, 6.6, -38.9], BLACK),
     LA_5_BODY,
     ...exhausts([-25, -18], 5, -1.6),
-    ...canopy(
-      [
-        { z: -7, half: 1.9, y: [4.3, 4.8] },
-        { z: -3, half: 2.3, y: [4.3, 8.2], cut: 0.9 },
-        { z: 6, half: 2.3, y: [4.3, 8.2], cut: 0.9 },
-      ],
-      [-2.8, 5.8],
-    ),
     // Its back is as high as its canopy.
     ribs(
       [
@@ -292,9 +284,17 @@ export const LA_5: PlaneModel = {
     ...redSideStar([0.55, 7.4, 41], 2.4).flatMap(mirrored),
     ...mirrored(tube([1.9, 4.8], [-36, -26], 0.5, BLACK)),
   ],
+  canopy: canopyOf(
+    [
+      { z: -7, half: 1.9, y: [4.3, 4.8] },
+      { z: -3, half: 2.3, y: [4.3, 8.2], cut: 0.9 },
+      { z: 6, half: 2.3, y: [4.3, 8.2], cut: 0.9 },
+    ],
+    [-2.8, 5.8],
+  ),
   propellers: [{ at: [0, 0, -43], reach: 16 }],
   muzzles: [
-    [-1.9, 5, -44],
-    [1.9, 5, -44],
+    [-1.9, 4.8, -36],
+    [1.9, 4.8, -36],
   ],
 };

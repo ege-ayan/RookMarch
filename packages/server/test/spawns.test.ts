@@ -36,6 +36,17 @@ describe("a soldier who comes back", () => {
     expect(startOf([], [beforeTheWall])).toEqual(everyPlace.toSorted((one, other) => other[2] - one[2])[0]);
   });
 
+  it("comes in beside a flag, out of sight of enemies where that is possible", () => {
+    // The wall runs past the flag, with an enemy behind it.
+    const flag = [215, 160] as const;
+    const enemy: Position = [240, 14, 160];
+    const spawn = spawns.beside(flag, [], [enemy]);
+    const [x = 0, , z = 0] = spawn?.feet ?? [];
+    expect(Math.hypot(x - flag[0], z - flag[1])).toBeLessThan(26);
+    expect(Math.hypot(x - enemy[0], z - enemy[2])).toBeGreaterThan(45);
+    expect(spawns.beside(flag, spawn === null ? [] : [spawn.feet], [enemy])?.feet).not.toEqual(spawn?.feet);
+  });
+
   it("starts where there is room, and away from the crowd", () => {
     const [first] = everyPlace;
     expect(startOf([], [])).toEqual(first);

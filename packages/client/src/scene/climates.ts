@@ -26,9 +26,9 @@ export type ClimateLook = {
 export type NightAir = { haze: string; air: Air; moonlight: string };
 
 const CLEAR_NIGHT: NightAir = {
-  haze: "#1d2738",
-  air: { zenith: "#070b18", glow: "#2c3444", shade: 0.75 },
-  moonlight: "#8093b6",
+  haze: "#0a0e17",
+  air: { zenith: "#02040a", glow: "#141a26", shade: 0.75 },
+  moonlight: "#303b52",
 };
 
 const GRASS = "#6a743e";
@@ -52,7 +52,7 @@ export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
     air: { zenith: "#7c8790", glow: "#59422a", shade: 0.8 },
     fields: [GRASS, "#6f7046", "#7f7650", "#75694b", "#665a42", "#626441"],
     // The sky over a burning town.
-    night: { haze: "#3a2820", air: { zenith: "#0c0a10", glow: "#2e2a2c", shade: 0.6 }, moonlight: "#a69a9e" },
+    night: { haze: "#160e0b", air: { zenith: "#050407", glow: "#1c1614", shade: 0.6 }, moonlight: "#3c3539" },
   },
   [Climate.desert]: {
     haze: "#dcc89c",
@@ -61,7 +61,7 @@ export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
     fields: ["#c4ac7a", "#bfa672", "#c9b283", "#b99f6c", "#c4ac7a", "#b59a68"],
     woods: ["#7d7a45"],
     rim: "#b0986a",
-    night: { ...CLEAR_NIGHT, haze: "#222a3e", moonlight: "#838fac" },
+    night: { ...CLEAR_NIGHT, haze: "#0c101a", moonlight: "#2f384b" },
   },
   [Climate.winter]: {
     haze: "#a9b6c4",
@@ -79,6 +79,6 @@ export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
     ]),
     isSnowing: true,
     clouds: "#b4c4e4",
-    night: { haze: "#28344a", air: { zenith: "#0a1020", glow: "#262c38", shade: 0.6 }, moonlight: "#6c7c98" },
+    night: { haze: "#0e131d", air: { zenith: "#04060d", glow: "#12161e", shade: 0.6 }, moonlight: "#28324a" },
   },
 };

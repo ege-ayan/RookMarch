@@ -1,6 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Medal } from "@rookmarch/shared/honours";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import { StrongholdKind } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
 import { describe, expect, it } from "vitest";
 
@@ -28,6 +29,13 @@ describe("the news on the screen", () => {
     const twice = withNews(withNews(NO_NEWS, KILL, 0), KILL, 100);
     expect(twice.deed?.number).toBe(2);
     expect(twice.feed).toHaveLength(2);
+  });
+
+  it("show what was captured for a while", () => {
+    const capture = { name: "Hospital", stronghold: StrongholdKind.hospital, isOurs: true };
+    const recent = withNews(NO_NEWS, { kind: HudNewsKind.capture, ...capture }, 0);
+    expect(withoutOld(recent, 4000).capture).toMatchObject(capture);
+    expect(withoutOld(recent, 6000).capture).toBeNull();
   });
 
   it("remember how the player died, however long ago", () => {

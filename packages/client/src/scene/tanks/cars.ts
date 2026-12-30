@@ -3,11 +3,10 @@ import { PAPER_WHITE, redSideStar, sideCross, sideStar, topStar } from "../solid
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube, wheel } from "../solid/shapes.ts";
 import { GREEN, GREY, OLIVE, RUBBER, STEEL } from "./paints.ts";
-import { CANVAS, GLASS, type TankModel, WOOD } from "./tank-parts.ts";
+import { CANVAS, GLASS, LAMP, pairOf, type TankModel, WOOD } from "./tank-parts.ts";
 
 const SEAT = "#5b5138";
 const LEATHER = "#3a2a1e";
-const LAMP = "#d8cfa4";
 const BRASS = "#a5813a";
 const FLOOR = "#38351f";
 const PANE = "#c4d8dc";
@@ -88,6 +87,7 @@ export const JEEP: TankModel = {
     box([-0.12, 0.8, -2.4], [0.12, 1.4, -2.1], STEEL),
   ],
   machineGun: [],
+  lamps: pairOf([4, 7.4, -16.5]),
   panes: mirrored(box([0.25, 10.6, -5.75], [5.8, 15.6, -5.65], PANE)),
 };
 
@@ -186,6 +186,7 @@ export const SIDECAR: TankModel = {
     box([-0.1, 0.6, -8], [0.1, 1.3, -7.7], STEEL),
   ],
   machineGun: [],
+  lamps: [[-4, 9, -7.6]],
 };
 
 /** Where its four barrels lie beside each other. */
@@ -277,5 +278,6 @@ export const LORRY: TankModel = {
     ...BARRELS.map((x) => box([x - 0.5, -3.6, -0.8], [x + 0.5, -1.2, 0.8], BRASS)),
   ],
   machineGun: [],
+  lamps: pairOf([5.4, 10, -23.6]),
   panes: mirrored(box([0.3, 13, -11.15], [7.4, 18.4, -11.05], PANE)),
 };

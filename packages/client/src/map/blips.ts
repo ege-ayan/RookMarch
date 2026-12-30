@@ -1,3 +1,4 @@
+import { CLARITY, type Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
@@ -40,7 +41,7 @@ const HEIGHT = {
   beast: 1.2,
 } as const;
 
-/** From how far each of them is noticed, in metres. Nights are dark. */
+/** From how far each of them is noticed by day, in metres. The dead only come by night. */
 const REACH = { soldier: 130, tank: 260, plane: 450, beast: 42 } as const;
 
 /** Friends and the player, each with their own eyes. */
@@ -58,26 +59,32 @@ export function watchersOf({ poses, tanks }: Scenery, roster: Roster, self: Self
 
 type Enemy = { quarry: Quarry; yaw: number; model: VehicleModel | null; isBeast: boolean };
 
-/** All enemies, whether anybody sees them or not. */
-export function enemiesOf(scenery: Scenery, roster: Roster, team: Team): Enemy[] {
+/** All enemies, whether anybody sees them or not. By night a light gives away whoever carries it. */
+export function enemiesOf(scenery: Scenery, roster: Roster, { team, hour }: { team: Team; hour: Hour }): Enemy[] {
   const { poses, tanks, planes, zombies } = scenery;
+  const lit = new Set(poses.filter(({ isLit }) => isLit).map(({ id }) => id));
+  const { lit: far, dark: near } = CLARITY[hour];
+  const clarity = (id: number | null): number => (id !== null && lit.has(id) ? far : near);
   return [
     ...poses
       .filter((pose) => pose.isAlive && isOnFoot(pose, scenery) && (roster.get(pose.id)?.team ?? team) !== team)
       .map(({ id, feet, yaw, isCrouched }): Enemy => {
         const middle = above(feet, isCrouched ? HEIGHT.crouchedChest : HEIGHT.chest);
-        return { quarry: { key: `soldier ${id}`, middle, reach: REACH.soldier }, yaw, model: null, isBeast: false };
+        const quarry = { key: `soldier ${id}`, middle, reach: REACH.soldier * clarity(id) };
+        return { quarry, yaw, model: null, isBeast: false };
       }),
     ...tanks
       .filter((tank) => tank.team !== null && tank.team !== team && tank.health > 0)
       .map((tank): Enemy => {
-        const quarry = { key: `tank ${tank.id}`, middle: above(tank.place, HEIGHT.tank), reach: REACH.tank };
+        const reach = REACH.tank * clarity(tank.driverId);
+        const quarry = { key: `tank ${tank.id}`, middle: above(tank.place, HEIGHT.tank), reach };
         return { quarry, yaw: tank.yaw, model: tankModel(tank), isBeast: false };
       }),
     ...planes
       .filter((plane) => plane.team !== null && plane.team !== team && plane.health > 0)
       .map((plane): Enemy => {
-        const quarry = { key: `plane ${plane.id}`, middle: plane.place, reach: REACH.plane };
+        const reach = REACH.plane * clarity(plane.pilotId);
+        const quarry = { key: `plane ${plane.id}`, middle: plane.place, reach };
         return { quarry, yaw: plane.yaw, model: planeModel(plane), isBeast: false };
       }),
     ...zombies.map(({ id, feet, yaw }): Enemy => {

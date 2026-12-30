@@ -1,4 +1,5 @@
 import type { LoadoutSet } from "../combat/loadouts.ts";
+import type { Position } from "../movement/collision.ts";
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import type { Arrival } from "../vehicles/arrival.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
@@ -8,7 +9,7 @@ import { ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import { ByteWriter } from "./byte-writer.ts";
 import { readChunkNumber } from "./chunk-changes.ts";
 import { LOADOUTS_BYTES, readLoadouts, writeLoadouts } from "./loadout-bytes.ts";
-import { readAngle, readMember, readMoment, writeAngle, writeMoment } from "./quantities.ts";
+import { readAngle, readMember, readMoment, readPlace, writeAngle, writeMoment, writePlace } from "./quantities.ts";
 import { MOST_ORDER_BYTES, type RoomOrder, readOrder, writeOrder } from "./room-messages.ts";
 import { PROTOCOL_VERSION } from "./version.ts";
 
@@ -24,6 +25,8 @@ export const ClientMessageType = {
   purchase: 8,
   order: 9,
   respawn: 10,
+  spawnPoint: 11,
+  beacon: 12,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -42,6 +45,10 @@ export type ClientMessage =
   | ({ type: typeof ClientMessageType.purchase } & Purchase)
   /** The player wants to come in, or back, as soon as they may. Nobody does so before they ask. */
   | { type: typeof ClientMessageType.respawn }
+  /** The player wants to come back at this point, for as long as it is open to their team. */
+  | { type: typeof ClientMessageType.spawnPoint; point: number }
+  /** The player points this out to their team. */
+  | { type: typeof ClientMessageType.beacon; place: Position }
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
 
 /** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
@@ -73,6 +80,7 @@ const Button = {
   melee: 32_768,
   leanRight: 65_536,
   leanLeft: 131_072,
+  light: 262_144,
 } as const;
 
 const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
@@ -120,6 +128,16 @@ export function encodePurchase({ store, offer }: Purchase): Uint8Array<ArrayBuff
 
 export function encodeRespawn(): Uint8Array<ArrayBuffer> {
   return new ByteWriter(1).uint8(ClientMessageType.respawn).finish();
+}
+
+export function encodeSpawnPoint(point: number): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ClientMessageType.spawnPoint).uint8(point).finish();
+}
+
+export function encodeBeacon(place: Position): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(7).uint8(ClientMessageType.beacon);
+  writePlace(writer, place);
+  return writer.finish();
 }
 
 export function encodeOrder(order: RoomOrder): Uint8Array<ArrayBuffer> {
@@ -189,6 +207,16 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
     case ClientMessageType.respawn:
       reader.end();
       return { type };
+    case ClientMessageType.spawnPoint: {
+      const point = reader.uint8();
+      reader.end();
+      return { type, point };
+    }
+    case ClientMessageType.beacon: {
+      const place = readPlace(reader);
+      reader.end();
+      return { type, place };
+    }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);
   }
@@ -246,6 +274,7 @@ function buttonsOf(input: PlayerInput): number {
     (input.utility ? Button.utility : 0) |
     axisButtons(input.lean, Button.leanRight, Button.leanLeft) |
     (input.melee ? Button.melee : 0) |
+    (input.light ? Button.light : 0) |
     SLOT_BUTTONS[input.slot]
   );
 }
@@ -273,6 +302,7 @@ function readInput(reader: ByteReader): PlayerInput {
     utility: isDown(Button.utility),
     lean: Number(isDown(Button.leanRight)) - Number(isDown(Button.leanLeft)),
     melee: isDown(Button.melee),
+    light: isDown(Button.light),
     slot: slotOf(buttons),
     yaw: readAngle(reader),
     pitch: readAngle(reader),

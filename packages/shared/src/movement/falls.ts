@@ -9,9 +9,9 @@ const DEADLY_FALL = 12;
 /** The first metres beyond what is harmless cost the most. */
 const CURVE = { damage: 42, metres: 2.2 } as const;
 
-/** The health that someone has left who has come down as they did in one tick. A ladder or a parachute breaks any fall. */
+/** The health that someone has left who has come down as they did in one tick. A ladder, a parachute or deep water breaks any fall. */
 export function healthAfterFall(before: PlayerState, after: PlayerState, health: number): number {
-  if (before.isGrounded || !after.isGrounded || before.isParachuting) {
+  if (before.isGrounded || !after.isGrounded || before.isParachuting || after.sink > 0) {
     return health;
   }
   const speed = Math.max(0, GRAVITY / TICKS_PER_SECOND - before.velocity[1]);

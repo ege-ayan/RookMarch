@@ -1,7 +1,7 @@
-import type { Area, GameMap } from "@rookmarch/shared/maps/game-map";
+import type { Area, FlatPlace, GameMap } from "@rookmarch/shared/maps/game-map";
+import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CrateKind } from "@rookmarch/shared/protocol/poses";
-import type { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -11,11 +11,13 @@ import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import type { Outline } from "../icons/outline.ts";
 import { AMMO_BOX, BANDAGE, MINE } from "../icons/pixel-icons.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
+import type { ShownBeacon } from "../play/beacons.ts";
 import type { Roster } from "../play/cast.ts";
 import { planeOf, type Scenery, tankOf } from "../play/scenery.ts";
 import { colorOf } from "../scene/chunks/block-textures.ts";
 import { HOLDER_COLORS } from "../scene/zones/holder.ts";
 import type { ShownZone } from "../scene/zones/zones-view.ts";
+import { baseOf } from "./bases.ts";
 import { enemiesOf, friendsOf, type Self, seenEnemies, selfOn, watchersOf } from "./blips.ts";
 import { Lookout } from "./lookout.ts";
 import { type Framing, MapPen } from "./map-pen.ts";
@@ -30,12 +32,15 @@ export type MapFrame = {
   /** Null while there is none. */
   mode: MapMode | null;
   map: GameMap;
+  /** Whether this is a night of the dead. */
   isNight: boolean;
+  hour: Hour;
   scenery: Scenery;
   /** What the match is about, if it is about zones. */
   zones: readonly ShownZone[];
   roster: Roster;
   self: Self;
+  beacons: readonly ShownBeacon[];
   /** The middles of all clouds of smoke. */
   smoke: readonly Position[];
   now: number;
@@ -72,6 +77,8 @@ export class BattleMap {
   #mode: MapMode | null = null;
   /** Pixels of the canvas for one of the page. */
   #ratio = 1;
+  /** What the last frame showed, null for no map. */
+  #framing: Framing | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: VoxelWorld) {
     this.#canvas = canvas;
@@ -114,19 +121,38 @@ export class BattleMap {
     this.#resizes.disconnect();
   }
 
+  /** What lies there on the map that is shown, in pixels of the page. Null beside it. */
+  placeAt({ x, y }: { x: number; y: number }): FlatPlace | null {
+    const { left, top } = this.#canvas.getBoundingClientRect();
+    const { clientLeft, clientTop, clientWidth, clientHeight } = this.#canvas;
+    const [right, down] = [x - left - clientLeft, y - top - clientTop];
+    if (this.#framing === null || right < 0 || down < 0 || right > clientWidth || down > clientHeight) {
+      return null;
+    }
+    const { middle, pixelsPerMetre, turn } = this.#framing;
+    const scale = this.#ratio / pixelsPerMetre;
+    const [aside, below] = [(right - clientWidth / 2) * scale, (down - clientHeight / 2) * scale];
+    const east = middle[0] + aside * Math.cos(turn) + below * Math.sin(turn);
+    const south = middle[1] + below * Math.cos(turn) - aside * Math.sin(turn);
+    const isInWorld = east >= 0 && south >= 0 && east < WORLD_METRES.x && south < WORLD_METRES.z;
+    return isInWorld ? [east, south] : null;
+  }
+
   /** Call once a frame. */
   show(frame: MapFrame): void {
-    const { mode, scenery, zones, roster, self, smoke, now } = frame;
+    const { mode, hour, scenery, zones, roster, self, smoke, beacons, now } = frame;
     this.#terrain.refresh();
-    const enemies = enemiesOf(scenery, roster, self.team);
+    const enemies = enemiesOf(scenery, roster, { team: self.team, hour });
     const quarries = enemies.map(({ quarry }) => quarry);
     this.#lookout.watch({ now, watchers: watchersOf(scenery, roster, self), quarries, smoke });
     this.#appear(mode);
     const context = this.#canvas.getContext("2d");
     if (mode === null || context === null) {
+      this.#framing = null;
       return;
     }
-    const pen = new MapPen(context, this.#framing(mode, frame), this.#ratio);
+    this.#framing = this.#framingOf(mode, frame);
+    const pen = new MapPen(context, this.#framing, this.#ratio);
     const [red, green, blue] = colorOf(this.#world.surface);
     pen.terrain(this.#terrain.picture, this.#around, `rgb(${red} ${green} ${blue})`);
     for (const { name, kind, place, holder } of zones) {
@@ -143,6 +169,9 @@ export class BattleMap {
     }
     if (player !== null) {
       pen.blip(player);
+    }
+    for (const { place, age } of beacons) {
+      pen.beacon(place, age);
     }
     if (mode === MapMode.corner) {
       pen.north();
@@ -180,13 +209,14 @@ export class BattleMap {
     }
     if (!isNight) {
       for (const { team } of map.sides) {
-        pen.base(team, baseOf(map, team), team === self.team);
+        const [x, z] = baseOf(map, team);
+        pen.base(team, [x, 0, z], team === self.team);
       }
     }
   }
 
   /** The small map turns with the player, and the large one has north at the top. */
-  #framing(mode: MapMode, { map, isNight, scenery, self, seconds }: MapFrame): Framing {
+  #framingOf(mode: MapMode, { map, isNight, scenery, self, seconds }: MapFrame): Framing {
     const { width, height } = this.#canvas;
     if (mode === MapMode.corner) {
       const wanted = rangeFor(scenery, self.id, isNight);
@@ -219,12 +249,4 @@ function rangeFor({ tanks, planes }: Scenery, id: number, isNight: boolean): num
     return RANGE.driving;
   }
   return isNight ? RANGE.atNight : RANGE.onFoot;
-}
-
-/** The middle of the first places where a team starts. */
-function baseOf({ sides }: GameMap, team: Team): Position {
-  const places = sides.find((side) => side.team === team)?.spawns[0]?.places ?? [];
-  const mean = (axis: 0 | 1): number =>
-    places.reduce((sum, place) => sum + place[axis], 0) / Math.max(1, places.length);
-  return [mean(0), 0, mean(1)];
 }

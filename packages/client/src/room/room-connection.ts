@@ -1,3 +1,4 @@
+import type { Beacon } from "@rookmarch/shared/beacons";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Medal } from "@rookmarch/shared/honours";
@@ -8,6 +9,7 @@ import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
+  encodeBeacon,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -16,6 +18,7 @@ import {
   encodePing,
   encodePurchase,
   encodeRespawn,
+  encodeSpawnPoint,
   type PlayedCommands,
   type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
@@ -80,6 +83,8 @@ export type RoomEvents = {
   nightChanged: (state: NightState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
+  /** Somebody of the team has pointed something out, the player included. */
+  pointedOut: (beacon: Beacon) => void;
   /** These are the weapons that lie on the ground now. */
   weaponsDropped: (weapons: readonly DroppedWeapon[]) => void;
   /** What the player's team has of its vehicles now. */
@@ -178,6 +183,15 @@ export class RoomConnection {
   /** Asks to come back in a vehicle. */
   book(arrival: Arrival): void {
     this.#send(encodeArrival(arrival));
+  }
+
+  /** Asks to come back at one of the points of the map. */
+  comeInAt(point: number): void {
+    this.#send(encodeSpawnPoint(point));
+  }
+
+  pointOut(place: Position): void {
+    this.#send(encodeBeacon(place));
   }
 
   order(order: RoomOrder): void {
@@ -297,6 +311,9 @@ export class RoomConnection {
         break;
       case ServerMessageType.droppedWeapons:
         this.#events.weaponsDropped(message.weapons);
+        break;
+      case ServerMessageType.beacon:
+        this.#events.pointedOut(message);
         break;
       case ServerMessageType.stock:
         this.#events.stockChanged(message.stocks);

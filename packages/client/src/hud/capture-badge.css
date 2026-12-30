@@ -1,0 +1,132 @@
+/* Under the medals, and gone before anybody has to look past it for long. */
+.capture {
+  position: fixed;
+  top: 19vh;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  text-align: center;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.75);
+  translate: -50%;
+  pointer-events: none;
+  animation: capture-leaves 0.5s 4.6s ease-in forwards;
+}
+
+.capture .shield {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6.6rem;
+  height: 7.4rem;
+  font-size: 2.7rem;
+  line-height: 1;
+  background: var(--rim);
+  clip-path: polygon(
+    0 8%,
+    12% 8%,
+    12% 0,
+    88% 0,
+    88% 8%,
+    100% 8%,
+    100% 62%,
+    88% 62%,
+    88% 80%,
+    70% 80%,
+    70% 92%,
+    58% 92%,
+    58% 100%,
+    42% 100%,
+    42% 92%,
+    30% 92%,
+    30% 80%,
+    12% 80%,
+    12% 62%,
+    0 62%
+  );
+  animation: capture-lands 0.32s steps(6) backwards;
+}
+
+.capture .shield > span {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 0.8rem);
+  height: calc(100% - 0.8rem);
+  padding-bottom: 0.9rem;
+  color: var(--rim);
+  background: linear-gradient(var(--field), rgb(17 19 14));
+  clip-path: inherit;
+}
+
+/* Light runs over the metal once. */
+.capture .shield::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 40%, rgb(255 255 255 / 0.65) 50%, transparent 60%);
+  translate: -120%;
+  animation: capture-shines 0.7s 0.45s ease-out;
+  content: "";
+}
+
+.capture.ours {
+  --rim: #ffd23e;
+  --field: #35586b;
+}
+
+.capture.theirs {
+  --rim: #ff4b2e;
+  --field: #4b1c14;
+}
+
+.capture.theirs .shield {
+  width: 4.6rem;
+  height: 5.2rem;
+  font-size: 1.8rem;
+}
+
+.capture strong {
+  margin-top: 0.6rem;
+  color: var(--rim);
+  font-weight: 400;
+  font-size: 2.3rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+  animation: capture-rises 0.25s 0.2s steps(5) backwards;
+}
+
+.capture.theirs strong {
+  font-size: 1.7rem;
+}
+
+.capture small {
+  color: var(--paper);
+  font-size: 1.35rem;
+  animation: capture-rises 0.25s 0.4s steps(5) backwards;
+}
+
+@keyframes capture-lands {
+  from {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+
+@keyframes capture-shines {
+  to {
+    translate: 120%;
+  }
+}
+
+@keyframes capture-rises {
+  from {
+    opacity: 0;
+    translate: 0 0.8rem;
+  }
+}
+
+@keyframes capture-leaves {
+  to {
+    opacity: 0;
+    translate: -50% -1.5rem;
+  }
+}

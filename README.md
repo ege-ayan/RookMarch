@@ -26,7 +26,7 @@ Open the page, type a name, and you are in a battle. Everybody has everything fr
 
 - **Fight your own way.** Go in on foot, in a tank or in an aircraft, and choose again before every life. There are 65 weapons, 12 tanks and cars and 9 aircraft, and each handles like itself.
 - **Take the walls down.** Shells open houses, bombs flatten them and tanks drive right through. Every player sees the same hole.
-- **Play for kills or for ground.** Team deathmatch and zone capture, on six battle maps a kilometre long, by day and by night.
+- **Play for ground or for kills.** Zone capture and team deathmatch, on six battle maps a kilometre long, by day and by night.
 - **Survive the Night Shift.** One to four players against 100 waves of the dead, with 38 kinds of them and a boss every hour.
 - **Bring friends, or nobody.** A link takes them straight into your room. Bots fill the empty places, from recruits to aces.
 

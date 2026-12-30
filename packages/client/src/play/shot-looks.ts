@@ -1,7 +1,6 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, bulletTowards } from "@rookmarch/shared/combat/bullet";
-import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
-import type { Position } from "@rookmarch/shared/movement/collision";
+import { lookAlong } from "@rookmarch/shared/movement/angles";
 import { isBomb, isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
 
 import { Glow } from "../scene/effects/effects-view.ts";
@@ -179,71 +178,8 @@ export function streakOf(weapon: Weapon, number: number): StreakLook {
   return tracer !== undefined && number % tracer.every === 0 ? tracer.look : STREAKS[weapon];
 }
 
-/** Where the muzzle of a rifle is seen, in metres from the eyes. */
-const Muzzle = {
-  hip: { right: 0.15, up: -0.13, ahead: 1.2 },
-  aimed: { right: 0, up: -0.06, ahead: 1.1 },
-  others: { right: 0.1, up: -0.18, ahead: 1.2 },
-} as const;
-
-/** How much shorter other weapons are than a rifle, in metres. A longer one has less than none. */
-const SHORTER_METRES = new Map<Weapon, number>([
-  [Weapon.thompson, 0.32],
-  [Weapon.mp40, 0.34],
-  [Weapon.colt, 0.55],
-  [Weapon.luger, 0.52],
-  [Weapon.trenchGun, 0.18],
-  [Weapon.drilling, 0.2],
-  [Weapon.ppsh, 0.3],
-  [Weapon.tokarev, 0.55],
-  [Weapon.tozB, 0.16],
-  [Weapon.ptrs, -0.45],
-  [Weapon.owen, 0.34],
-  [Weapon.beretta38, 0.24],
-  [Weapon.pps43, 0.3],
-  [Weapon.volkssturmgewehr, 0.16],
-  [Weapon.fedorov, 0.18],
-  [Weapon.piat, 0.3],
-  [Weapon.welrod, 0.42],
-  [Weapon.p38, 0.54],
-  [Weapon.nagant, 0.52],
-  [Weapon.obrez, 0.4],
-  [Weapon.sten, 0.34],
-  [Weapon.greaseGun, 0.4],
-  [Weapon.m1Carbine, 0.16],
-  [Weapon.stg44, 0.14],
-  [Weapon.sawnOff, 0.46],
-  [Weapon.webley, 0.55],
-  [Weapon.mauserC96, 0.5],
-  [Weapon.grenadePistol, 0.55],
-  [Weapon.flamethrower, 0.34],
-  [Weapon.arcLamp, 0.4],
-  [Weapon.icebox, 0.44],
-  [Weapon.thunderBell, 0.5],
-  [Weapon.nailer, 0.5],
-  [Weapon.turnipGun, 0.42],
-  [Weapon.sawmill, 0.42],
-  [Weapon.moonbeam, 0.44],
-  [Weapon.beehive, 0.46],
-]);
-
-/** Someone who fires: whether it is the player at this computer, and whether they aim. */
-export type Marksman = { id: number; isOwn: boolean; isAiming: boolean };
-
-/** Where a shot is seen to come from that someone fires from their hands, whose eyes are there. */
-export function muzzleOf({ isOwn, isAiming }: Marksman, { weapon, position, velocity }: Bullet): Position {
-  const { yaw, pitch } = lookAlong(velocity);
-  const own = isAiming ? Muzzle.aimed : Muzzle.hip;
-  const { right, up, ahead: aheadOfLong } = isOwn ? own : Muzzle.others;
-  const ahead = aheadOfLong - (SHORTER_METRES.get(weapon) ?? 0);
-  const [aheadX, aheadY, aheadZ] = directionOf(yaw, pitch);
-  const [x, y, z] = position;
-  return [
-    x + aheadX * ahead + Math.cos(yaw) * right,
-    y + aheadY * ahead + up,
-    z + aheadZ * ahead - Math.sin(yaw) * right,
-  ];
-}
+/** Someone who fires, and whether it is the player at this computer. */
+export type Marksman = { id: number; isOwn: boolean };
 
 /** Whether nothing flashes when it is used. */
 export function hasNoMuzzle(weapon: Weapon): boolean {

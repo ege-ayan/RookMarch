@@ -1,4 +1,4 @@
-import { ARSENAL, HAND_WEAPONS, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, HAND_WEAPONS, type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { cloudOver, SMOKE } from "@rookmarch/shared/combat/smoke";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
@@ -8,12 +8,11 @@ import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
-import { GUN_TRAITS, GunKind, gunnerHeight } from "@rookmarch/shared/vehicles/fixed-gun";
+import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { TANK_KINDS, TankKind, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
-import { TANK_MACHINE_GUNS, tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
-import { gunMuzzle } from "@rookmarch/shared/vehicles/turret";
+import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { isBomb, isThrown } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
@@ -26,10 +25,9 @@ import { woundBurst } from "../night/gore-looks.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Streak } from "../scene/effects/effects-view.ts";
 import type { SmokeCloud } from "../scene/effects/smoke-view.ts";
+import { fixedMuzzles, gunnersMuzzles, mainGunMuzzles, planeMuzzles } from "../scene/muzzles.ts";
 import type { Light } from "../scene/night/night-light.ts";
-import { PLANE_MODELS } from "../scene/planes/plane-models.ts";
-import { PLANE_VOXEL_METRES } from "../scene/planes/plane-parts.ts";
-import type { WorldView } from "../scene/world-view.ts";
+import type { Viewpoint, WorldView } from "../scene/world-view.ts";
 import { Blazes } from "./blazes.ts";
 import { breachBursts, COLLAPSE_BLOCKS, middleOf } from "./breach-looks.ts";
 import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
@@ -49,7 +47,7 @@ import {
 } from "./burst-looks.ts";
 import { type Met, Surface } from "./first-met.ts";
 import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
-import { hasNoMuzzle, type Marksman, muzzleOf, pelletsOf, streakOf } from "./shot-looks.ts";
+import { hasNoMuzzle, type Marksman, pelletsOf, streakOf } from "./shot-looks.ts";
 import { Tremor } from "./tremor.ts";
 import { tipVapour, trackDust } from "./wakes.ts";
 import { clockworkBursts, wonderOf } from "./wonder-looks.ts";
@@ -81,11 +79,9 @@ const PUFFS_PER_SECOND = 12;
 /** An aircraft leaves its puffs behind so quickly that it takes more of them for a trail. */
 const TRAIL_PUFFS_PER_SECOND = 40;
 
-/** How far ahead of the eyes of its gunner the barrel of a gun ends, in metres. */
-const MUZZLE_AHEAD = { [GunKind.flak]: 2.6, [GunKind.heavy]: 6 } as const;
 /** Where a grenade leaves the hand, in metres from the eyes. */
 const THROWING_HAND: Position = [0.3, 0.05, -0.4];
-const IN_HANDS: ReadonlySet<Weapon> = new Set(HAND_WEAPONS);
+const STILL: Position = [0, 0, 0];
 /** Where a weapon throws out its cases, in metres from the eyes. */
 const BREECH: Position = [0.16, -0.12, -0.42];
 /** Where smoke leaves an aircraft, in metres from its middle. */
@@ -129,8 +125,13 @@ export class Spectacle {
   #before: Scenery = NOTHING_SHOWN;
   #untilPuff = 0;
   #untilTrailPuff = 0;
-  /** The guns of an aircraft take turns. */
-  #nextMuzzle = 0;
+  /** Those that were fired since the last frame. They leave their muzzles where these are seen in the next one. */
+  #shots: Shot[] = [];
+  /** Guns with several barrels fire them in turns. By shooter. */
+  readonly #turns = new Map<number, number>();
+  /** Metres per second, by aircraft. */
+  readonly #flights = new Map<number, Position>();
+  #viewpoint: Viewpoint = { eyes: [0, 0, 0], yaw: 0, pitch: 0 };
   #smoke: SmokeCloud[] = [];
   readonly #blazes = new Blazes();
   #flashes: (Light & { age: number; seconds: number })[] = [];
@@ -145,8 +146,20 @@ export class Spectacle {
     this.#bullets = new BulletsInFlight(world);
   }
 
-  /** Shows a shot, which may be of many pellets. `ears` is where it is heard from. */
-  fire(marksman: Marksman, bullets: readonly Bullet[], scenery: Scenery, { sounds, ears }: Hearing): void {
+  /** Shows a shot, which may be of many pellets. */
+  fire(marksman: Marksman, bullets: readonly Bullet[]): void {
+    this.#shots.push({ marksman, bullets });
+  }
+
+  #release(scenery: Scenery, hearing: Hearing): void {
+    const shots = this.#shots;
+    this.#shots = [];
+    for (const shot of shots) {
+      this.#show(shot, scenery, hearing);
+    }
+  }
+
+  #show({ marksman, bullets }: Shot, scenery: Scenery, { sounds, ears }: Hearing): void {
     const [first] = bullets;
     if (first === undefined) {
       return;
@@ -155,27 +168,32 @@ export class Spectacle {
     const { yaw, pitch } = lookAlong(first.velocity);
     const tank = isTankGun(weapon) ? tankOf(marksman.id, scenery.tanks) : null;
     const { flash, recoil } = ARSENAL[weapon].isAutomatic ? TANK_SHOT.automatic : TANK_SHOT.cannon;
-    const muzzle = tank === null ? this.#muzzleOf(marksman, first, scenery) : gunMuzzle(tank);
+    const muzzle = this.#muzzleOf(marksman, first, scenery);
     for (const bullet of pelletsOf(bullets)) {
       this.#bullets.add(marksman.id, bullet, muzzle);
     }
     if (!hasNoMuzzle(weapon)) {
-      this.#flare(weapon, muzzle, directionOf(yaw, pitch), isTankGun(weapon) ? flash : 1);
+      const drift = this.#flights.get(planeOf(marksman.id, scenery.planes)?.id ?? -1) ?? STILL;
+      this.#flare(weapon, { muzzle, towards: directionOf(yaw, pitch), drift }, isTankGun(weapon) ? flash : 1);
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
       this.tremor.jolt(marksman.isOwn ? recoil * JOLTS.gun : 0);
     }
-    if (IN_HANDS.has(weapon)) {
+    if (isInHands(weapon)) {
       this.#handle(marksman, first, muzzle);
     }
     sounds?.shot(weapon, marksman.isOwn ? null : muzzle, marksman.isOwn ? 0 : distance(muzzle, ears));
   }
 
   /** Shows what comes out of a muzzle. `size` is 1 for a rifle. */
-  #flare(weapon: Weapon, muzzle: Position, towards: Position, size: number): void {
+  #flare(
+    weapon: Weapon,
+    { muzzle, towards, drift }: Readonly<Record<"muzzle" | "towards" | "drift", Position>>,
+    size: number,
+  ): void {
     const wonder = wonderOf(weapon);
-    for (const burst of wonder?.muzzle(muzzle, towards) ?? [muzzleBurst(muzzle, towards, size)]) {
+    for (const burst of wonder?.muzzle(muzzle, towards) ?? [muzzleBurst(muzzle, towards, size, drift)]) {
       this.#view.burst(burst);
     }
     this.#flash(muzzle, { ...FLASH.muzzle, color: wonder?.light ?? FLASH.muzzle.color });
@@ -234,6 +252,8 @@ export class Spectacle {
 
   /** Shows a burst that the server tells of, once whatever bursts there is seen to arrive. */
   burst(ending: Ending, hearing: Hearing): void {
+    // It may tell of a shot that was fired in this very frame.
+    this.#release(this.#before, hearing);
     switch (this.#bullets.foretell(ending)) {
       case Sighting.coming:
         break;
@@ -246,8 +266,10 @@ export class Spectacle {
     }
   }
 
-  /** Lets time pass for everything in the air and all that burns. */
-  advance(seconds: number, scenery: Scenery, hearing: Hearing): void {
+  /** Lets time pass for everything in the air and all that burns, as seen from there. */
+  advance(seconds: number, scenery: Scenery, viewpoint: Viewpoint, hearing: Hearing): void {
+    this.#viewpoint = viewpoint;
+    this.#release(scenery, hearing);
     for (const impact of this.#bullets.advance(seconds, scenery)) {
       this.#strike(impact, hearing);
     }
@@ -293,7 +315,11 @@ export class Spectacle {
   }
 
   streaks(): Streak[] {
-    return this.#bullets.tracers().map(({ weapon, number, ...tracer }) => ({ ...tracer, ...streakOf(weapon, number) }));
+    return this.#bullets.tracers().map(({ weapon, number, metres, ...tracer }) => {
+      const look = streakOf(weapon, number);
+      // Nothing of it is seen behind the muzzle.
+      return { ...tracer, ...look, length: Math.min(look.length, metres) };
+    });
   }
 
   /** A vehicle blows up. */
@@ -419,11 +445,17 @@ export class Spectacle {
 
   /** Aircraft that are gone have hit something. The others may draw mist behind them. */
   #follow(planes: readonly PlanePose[], seconds: number, hearing: Hearing): void {
+    this.#flights.clear();
     for (const before of this.#before.planes) {
       const plane = planes.find(({ id }) => id === before.id);
       if (plane === undefined) {
         this.wreck(before.place, hearing);
         continue;
+      }
+      if (seconds > 0) {
+        const [x, y, z] = plane.place;
+        const [lastX, lastY, lastZ] = before.place;
+        this.#flights.set(plane.id, [(x - lastX) / seconds, (y - lastY) / seconds, (z - lastZ) / seconds]);
       }
       for (const burst of seconds > 0 ? tipVapour(plane, before, seconds) : []) {
         this.#view.burst(burst);
@@ -466,37 +498,57 @@ export class Spectacle {
     ];
   }
 
-  /** Where a shot from anything but a tank's main gun is seen to come from. */
-  #muzzleOf(marksman: Marksman, bullet: Bullet, { planes }: Scenery): Position {
+  /** Where a shot is seen to come from: the end of the very barrel that fires it. */
+  #muzzleOf(marksman: Marksman, bullet: Bullet, scenery: Scenery): Position {
     const { weapon, position, velocity } = bullet;
-    const plane = planeOf(marksman.id, planes);
-    if (plane !== null && !isBomb(weapon)) {
-      const { muzzles } = PLANE_MODELS[plane.kind][plane.make];
-      this.#nextMuzzle = (this.#nextMuzzle + 1) % muzzles.length;
-      const [x, y, z] = muzzles[this.#nextMuzzle] ?? [0, 0, 0];
-      const inMetres: Position = [x * PLANE_VOXEL_METRES, y * PLANE_VOXEL_METRES, z * PLANE_VOXEL_METRES];
-      return plus(plane.place, turnedOut(plane, inMetres));
-    }
-    const { yaw, pitch } = lookAlong(velocity);
-    if (weapon === Weapon.flak || weapon === Weapon.heavyCannon) {
-      const kind = weapon === Weapon.flak ? GunKind.flak : GunKind.heavy;
-      const below = gunnerHeight(kind, pitch) - GUN_TRAITS[kind].mount;
-      return plus(position, turnedOut({ yaw, pitch, roll: 0 }, [0, -below, -MUZZLE_AHEAD[kind]]));
-    }
+    const look = lookAlong(velocity);
     if (isThrown(weapon)) {
-      return plus(position, turnedOut({ yaw, pitch: 0, roll: 0 }, THROWING_HAND));
+      return plus(position, turnedOut({ yaw: look.yaw, pitch: 0, roll: 0 }, THROWING_HAND));
     }
-    return IN_HANDS.has(weapon) || HATCH_GUNS.has(weapon) ? muzzleOf(marksman, bullet) : position;
+    if (isInHands(weapon)) {
+      const muzzle = marksman.isOwn ? this.#view.ownMuzzle(weapon, this.#viewpoint) : this.#view.muzzleOf(marksman.id);
+      return muzzle ?? position;
+    }
+    const muzzles = isBomb(weapon) ? [] : this.#mountedMuzzles(marksman.id, weapon, look, scenery);
+    const turn = this.#turns.get(marksman.id) ?? 0;
+    this.#turns.set(marksman.id, turn + 1);
+    return muzzles[turn % Math.max(1, muzzles.length)] ?? position;
+  }
+
+  /** All barrels of what somebody fires from their seat. */
+  #mountedMuzzles(
+    id: number,
+    weapon: Weapon,
+    look: { yaw: number; pitch: number },
+    { planes, tanks, guns }: Scenery,
+  ): Position[] {
+    const plane = planeOf(id, planes);
+    if (plane !== null) {
+      return planeMuzzles(plane);
+    }
+    const tank = tankOf(id, tanks);
+    if (tank !== null) {
+      const sway = this.#view.tankSprings.of(tank.id);
+      return isTankGun(weapon) ? mainGunMuzzles(tank, sway) : gunnersMuzzles(tank, look, sway);
+    }
+    const gun = guns.find(({ gunnerId }) => gunnerId === id);
+    return gun === undefined ? [] : fixedMuzzles(gun, gunLook(gun, look));
   }
 }
+
+type Shot = { marksman: Marksman; bullets: readonly Bullet[] };
 
 /** `sounds` is null until the browser allows any. */
 export type Hearing = { sounds: Sounds | null; ears: Position };
 
-const HATCH_GUNS: ReadonlySet<Weapon> = new Set(TANK_MACHINE_GUNS);
+const IN_HANDS: ReadonlySet<Weapon> = new Set(HAND_WEAPONS);
 const TANK_GUNS: ReadonlySet<Weapon> = new Set(
   TEAMS.flatMap((make) => TANK_KINDS.map((kind) => tankTraits({ kind, make }).gun)).filter((gun) => gun !== null),
 );
+
+function isInHands(weapon: Weapon): weapon is HandWeapon {
+  return IN_HANDS.has(weapon);
+}
 
 function isTankGun(weapon: Weapon): boolean {
   return TANK_GUNS.has(weapon);

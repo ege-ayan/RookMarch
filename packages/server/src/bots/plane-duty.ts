@@ -140,7 +140,7 @@ export class PlaneDuty {
     }
     const hunts = state.bombs.rounds > 0 ? LADEN_HUNTS : HABITS[state.kind].hunts;
     const isKnown = this.#prey !== null;
-    const raider = nearest(state.place, hunts, planes).find(({ place }) => isInSight(scene, state.place, place));
+    const raider = nearest(scene, state.place, hunts, planes).find(({ place }) => isInSight(scene, state.place, place));
     const better = raider ?? (isKnown ? undefined : this.#findOnGround(scene, team, state));
     if (better !== undefined && better.id !== this.#prey?.id) {
       this.#prey = { ...better, since: scene.tick };
@@ -149,8 +149,8 @@ export class PlaneDuty {
 
   /** Tanks are for those who still have bombs. */
   #findOnGround(scene: Scene, team: Team, state: PlaneState): Prey | undefined {
-    const tanks = state.bombs.rounds > 0 ? nearest(state.place, GROUND_SIGHT, tanksAsPrey(scene, team)) : [];
-    const people = nearest(state.place, GROUND_SIGHT, peopleAsPrey(scene, team));
+    const tanks = state.bombs.rounds > 0 ? nearest(scene, state.place, GROUND_SIGHT, tanksAsPrey(scene, team)) : [];
+    const people = nearest(scene, state.place, GROUND_SIGHT, peopleAsPrey(scene, team));
     return [...tanks, ...people].find(({ place }) => isInSight(scene, state.place, place));
   }
 

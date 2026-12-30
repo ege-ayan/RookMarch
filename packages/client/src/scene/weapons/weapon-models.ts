@@ -1,5 +1,7 @@
-import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { HAND_WEAPONS, type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { Position } from "@rookmarch/shared/movement/collision";
 
+import { tipsOf } from "../solid/muzzle-tips.ts";
 import { PTRS_MODEL } from "./anti-tank-rifle-model.ts";
 import { KNIFE_MODEL, SPADE_MODEL } from "./blade-model.ts";
 import { SCOPED_KAR98K_MODEL, SCOPED_MOSIN_MODEL, SCOPED_SPRINGFIELD_MODEL } from "./bolt-action-model.ts";
@@ -84,6 +86,15 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> =
   [Weapon.pocketOrgan]: wonders.POCKET_ORGAN_MODEL,
   [Weapon.beehive]: wonders.BEEHIVE_MODEL,
 };
+
+const TIPS: ReadonlyMap<HandWeapon, Position> = new Map(
+  HAND_WEAPONS.map((weapon) => [weapon, tipsOf(WEAPON_MODELS[weapon])[0] ?? [0, 0, 0]] as const),
+);
+
+/** Where a weapon ends, in its voxels. */
+export function tipOf(weapon: HandWeapon): Position {
+  return TIPS.get(weapon) ?? [0, 0, 0];
+}
 
 /** How something is carried. It decides where the hands are. */
 export const Carriage = { long: 0, shoulder: 1, short: 2, blade: 3 } as const;

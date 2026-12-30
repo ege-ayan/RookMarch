@@ -45,6 +45,10 @@ type PoseFlags = {
   isDown: boolean;
   /** Pulls themselves up on something. */
   isClimbing: boolean;
+  /** Carries a torch that burns, or drives something with its lamps lit. */
+  isLit: boolean;
+  /** Has no ground under their feet, which are where the water is deep. */
+  isSwimming: boolean;
 };
 
 /** `make` is the side that built a vehicle, and `team` the one that it belongs to now, null for nobody. */
@@ -105,7 +109,7 @@ export type CratePose = { id: number; kind: CrateKind; team: Team; place: Positi
 
 export const NO_VEHICLES: VehiclePoses = { tanks: [], planes: [], guns: [] };
 
-export const PLAYER_POSE_BYTES = 14;
+export const PLAYER_POSE_BYTES = 15;
 const TANK_POSE_BYTES = 26;
 const PLANE_POSE_BYTES = 17;
 const GUN_POSE_BYTES = 13;
@@ -121,6 +125,7 @@ const Flag = {
   reloading: 64,
   climbing: 128,
 } as const;
+const MoreFlag = { lit: 1, swimming: 2 } as const;
 /** A lean is told in centimetres, from this far to the left on. */
 const LEAN = { steps: 100, zero: 128 } as const;
 const NOBODY = 0xff;
@@ -146,15 +151,21 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isClimbing ? Flag.climbing : 0),
   );
   writer.uint8(HAND_WEAPONS.indexOf(pose.weapon)).uint8(Math.round(pose.lean * LEAN.steps) + LEAN.zero);
+  writer.uint8((pose.isLit ? MoreFlag.lit : 0) | (pose.isSwimming ? MoreFlag.swimming : 0));
 }
 
 export function readPlayerPose(reader: ByteReader): PlayerPose {
   const pose = { id: reader.uint8(), feet: readPlace(reader), yaw: readAngle(reader), pitch: readAngle(reader) };
   const flags = reader.uint8();
+  const weapon = readMember(reader, HAND_WEAPONS);
+  const lean = (reader.uint8() - LEAN.zero) / LEAN.steps;
+  const more = reader.uint8();
   return {
     ...pose,
-    weapon: readMember(reader, HAND_WEAPONS),
-    lean: (reader.uint8() - LEAN.zero) / LEAN.steps,
+    weapon,
+    lean,
+    isLit: (more & MoreFlag.lit) !== 0,
+    isSwimming: (more & MoreFlag.swimming) !== 0,
     isCrouched: (flags & Flag.crouched) !== 0,
     isAiming: (flags & Flag.aiming) !== 0,
     isAlive: (flags & Flag.alive) !== 0,

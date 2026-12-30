@@ -8,10 +8,10 @@ import { Fleet, type FleetPart, type Model } from "../solid/fleet.ts";
 import { glassMaterial, solidMaterial } from "../solid/solid-material.ts";
 import { GearView } from "./gear-view.ts";
 import { beltsOf } from "./running-gear.ts";
-import { type Driving, Suspension } from "./suspension.ts";
 import { eachTank } from "./tank-models.ts";
 import type { TankPart } from "./tank-parts.ts";
 import { type BodyPart, type GunnerLook, TankRig } from "./tank-rig.ts";
+import { TankSprings } from "./tank-springs.ts";
 
 /** `gunner` is where the one in the hatch looks, null when nobody is there. */
 export type ShownTank = { pose: TankPose; gunner: GunnerLook | null };
@@ -24,7 +24,6 @@ const PARTS: readonly FleetPart<BodyPart>[] = [...UPPER_PARTS, "belts" as const]
   capacity: CAPACITY,
 }));
 
-const STANDING: Driving = { speed: 0, turn: 0 };
 const WHOLE = new Color(1, 1, 1);
 const BURNT = new Color(0.22, 0.2, 0.19);
 /** A tank's paint darkens with damage, by at most this share. */
@@ -36,17 +35,16 @@ const RECOIL_LEFT_PER_SECOND = 0.02;
 /** Draws all tanks. */
 export class TanksView {
   readonly group = new Group();
+  /** Whoever shows tanks lets these advance first, as the crews of light vehicles sway with them. */
+  readonly springs = new TankSprings();
   readonly #rig = new TankRig();
   readonly #material: ShaderMaterial;
   readonly #fleet: Fleet<BodyPart>;
   readonly #gear: GearView;
   readonly #glass: ShaderMaterial;
   readonly #panes: Fleet<"panes">;
-  readonly #springs = new Map<number, Suspension>();
   /** By tank: from 1 just after a shot to 0. */
   readonly #recoils = new Map<number, number>();
-  /** Shots that the springs have not felt yet, by tank. */
-  readonly #kicks = new Map<number, number>();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
@@ -73,7 +71,7 @@ export class TanksView {
   /** Lets the main gun of a tank kick. `strength` is 1 for a cannon. */
   fire(tankId: number, strength: number): void {
     this.#recoils.set(tankId, strength);
-    this.#kicks.set(tankId, strength);
+    this.springs.fire(tankId, strength);
   }
 
   /** Shows exactly these tanks, `seconds` after the last frame, to eyes at this place. */
@@ -84,7 +82,7 @@ export class TanksView {
     for (const { pose, gunner } of tanks) {
       const recoil = (this.#recoils.get(pose.id) ?? 0) * RECOIL_LEFT_PER_SECOND ** seconds;
       this.#recoils.set(pose.id, recoil);
-      const springs = this.#springsOf(pose, seconds);
+      const springs = this.springs.of(pose.id);
       const parts = this.#rig.pose({ tank: pose, gunner }, recoil, springs);
       const damage = 1 - pose.health / tankTraits(pose).health;
       const tint = WHOLE.clone().lerp(BURNT, pose.health === 0 ? 1 : SOOT * damage);
@@ -101,18 +99,6 @@ export class TanksView {
     this.#fleet.commit();
     this.#gear.commit();
     this.#panes.commit();
-  }
-
-  #springsOf({ id, speed, turn, turretYaw, health }: TankPose, seconds: number): Suspension {
-    const springs = this.#springs.get(id) ?? new Suspension();
-    this.#springs.set(id, springs);
-    const kick = this.#kicks.get(id);
-    if (kick !== undefined) {
-      springs.fire(kick, turretYaw);
-      this.#kicks.delete(id);
-    }
-    springs.advance(health === 0 ? STANDING : { speed, turn }, seconds);
-    return springs;
   }
 
   dispose(): void {

@@ -25,9 +25,9 @@ const FRAGMENT_SHADER = /* glsl */ `
   float stars(vec3 way) {
     vec3 sides = abs(way);
     float longest = max(sides.x, max(sides.y, sides.z));
-    vec3 cell = floor(way / longest * 90.0 + 0.5);
+    vec3 cell = floor(way / longest * 260.0 + 0.5);
     float chance = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    return step(0.9965, chance) * (0.3 + 0.7 * fract(chance * 7919.0)) * smoothstep(0.05, 0.35, way.y / longest);
+    return step(0.9975, chance) * (0.12 + 0.88 * pow(fract(chance * 7919.0), 3.0)) * smoothstep(0.05, 0.35, way.y / longest);
   }
 
   void main() {

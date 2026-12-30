@@ -46,7 +46,8 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   const crosshair = useRef<HTMLDivElement>(null);
   const gunMark = useRef<HTMLDivElement>(null);
   const bombMark = useRef<HTMLDivElement>(null);
-  const loadingBar = useRef<HTMLDivElement>(null);
+  const reloadRing = useRef<HTMLDivElement>(null);
+  const blood = useRef<HTMLCanvasElement>(null);
   const map = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<HTMLDivElement>(null);
   const strikePicture = useRef<HTMLDivElement>(null);
@@ -75,7 +76,8 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       crosshair: crosshair.current,
       gunMark: gunMark.current,
       bombMark: bombMark.current,
-      loadingBar: loadingBar.current,
+      reloadRing: reloadRing.current,
+      blood: blood.current,
       map: map.current,
       pointer: pointer.current,
       strikePicture: strikePicture.current,
@@ -165,11 +167,12 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   return (
     <>
       <canvas ref={canvas} class="arena" />
+      <canvas ref={blood} class="blood" hidden />
       <div ref={nameTags} class="name-tags" />
       <div ref={crosshair} class="crosshair" hidden />
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
-      <div ref={loadingBar} class="loading-bar" role="progressbar" aria-label="Reloading" hidden />
+      <div ref={reloadRing} class="reload-ring" role="progressbar" aria-label="Reloading" hidden />
       {isSteering && hud !== null && lineup !== null && (
         <Hud
           state={hud}
@@ -179,6 +182,9 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
             onSettingsChange,
             onChoose: (number) => {
               game.current?.deploy(number);
+            },
+            onChoosePoint: (point) => {
+              game.current?.comeInAt(point);
             },
             onRespawn: () => {
               game.current?.respawn();
@@ -243,15 +249,22 @@ function Waiting({ isOpen, assets, loading, room }: WaitingProps): JSX.Element |
 type Unmounted<Surface> = { [Part in keyof Surface]: Surface[Part] | null };
 
 /** Null until everything is on the page. */
-function surfaceOf({ canvas, map, pointer, strikePicture, ...marks }: Unmounted<GameSurface>): GameSurface | null {
-  const { nameTags, crosshair, gunMark, bombMark, loadingBar } = marks;
+function surfaceOf({
+  canvas,
+  blood,
+  map,
+  pointer,
+  strikePicture,
+  ...marks
+}: Unmounted<GameSurface>): GameSurface | null {
+  const { nameTags, crosshair, gunMark, bombMark, reloadRing } = marks;
   if (canvas === null || map === null || nameTags === null || crosshair === null || strikePicture === null) {
     return null;
   }
-  if (gunMark === null || bombMark === null || loadingBar === null || pointer === null) {
+  if (blood === null || gunMark === null || bombMark === null || reloadRing === null || pointer === null) {
     return null;
   }
-  return { canvas, map, pointer, strikePicture, nameTags, crosshair, gunMark, bombMark, loadingBar };
+  return { canvas, blood, map, pointer, strikePicture, nameTags, crosshair, gunMark, bombMark, reloadRing };
 }
 
 function Statistics({ report }: { report: GameReport }): JSX.Element {

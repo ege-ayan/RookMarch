@@ -1,13 +1,17 @@
+import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { CratePose, PlanePose } from "@rookmarch/shared/protocol/poses";
 import type { StrikeNews } from "@rookmarch/shared/protocol/server-message";
+import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color, MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
 import { MeshWorkers } from "./chunks/mesh-workers.ts";
 import type { NightAir } from "./climates.ts";
+import { CockpitView } from "./cockpits/cockpit-view.ts";
+import type { Flight } from "./cockpits/flight-readings.ts";
 import { CratesView } from "./crates/crates-view.ts";
 import { DroppedView } from "./crates/dropped-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
@@ -17,7 +21,9 @@ import type { Haze } from "./finish.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
 import { DeadOfNight, type NightSky } from "./night/dead-of-night.ts";
-import { type Light, NightLight } from "./night/night-light.ts";
+import { GlaresView } from "./night/glares-view.ts";
+import { LampShadow } from "./night/lamp-shadow.ts";
+import { type Beam, type Light, middleOf, NightLight } from "./night/night-light.ts";
 import { PoolsView, type ShownPuddle } from "./night/pools-view.ts";
 import { type ShownGift, TrinketsView } from "./night/trinkets-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
@@ -36,8 +42,14 @@ import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 type HazeMetres = Readonly<Record<"onTheGround" | "inTheAir" | "ofPlanes", readonly [from: number, to: number]>>;
 const HAZE_METRES = {
   day: { onTheGround: [80, 290], inTheAir: [170, 470], ofPlanes: [260, 850] },
-  night: { onTheGround: [55, 230], inTheAir: [130, 430], ofPlanes: [200, 700] },
+  night: { onTheGround: [40, 200], inTheAir: [110, 380], ofPlanes: [160, 600] },
 } as const satisfies Record<string, HazeMetres>;
+/** What is left of the light under water, by day and by night, and how far one sees there. */
+const UNDER_WATER = {
+  day: { haze: "#1d4542", zenith: "#4f8f86", glow: "#0c1f1d" },
+  night: { haze: "#030a0b", zenith: "#0a1c1e", glow: "#000000" },
+  metres: [0.2, 7.5],
+} as const;
 /** Between these heights the haze thins out, in metres. */
 const HAZE_TOP = { from: 30, to: 58 } as const;
 /** Where the haze is so thick that what it still lets through cannot be told from it, as a share of the way into it. */
@@ -79,13 +91,21 @@ type Weather = Omit<NightAir, "moonlight"> & {
   metres: HazeMetres;
 };
 
+/** What shines in a battle by night, the most important first. `torch` is how bright that of the player is, up to 1. */
+export type Darkness = { lights: readonly Light[]; beams: readonly Beam[]; torch: number };
+
 const NO_STORES: readonly ShownStore[] = [];
 const NO_LIGHTS: readonly Light[] = [];
+const NO_BEAMS: readonly Beam[] = [];
+/** Shadows are drawn for the nearest lamps, if these are no further away than so many metres. */
+const SHADED_METRES = 70;
 const NO_PUDDLES: readonly ShownPuddle[] = [];
 
 /** What a frame shows. */
 export type Frame = {
   viewpoint: Viewpoint;
+  /** The eyes are below the surface of the water. */
+  isUnderWater: boolean;
   soldiers: readonly ShownSoldier[];
   /** The player on their feet, whose shadow alone is seen. */
   self: ShownSoldier | null;
@@ -100,10 +120,12 @@ export type Frame = {
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
   weapon: Handling | null;
+  /** The aircraft that the player flies while they look out of its cockpit, or else null. */
+  cockpit: Flight | null;
   /** Null while nobody fights the dead. */
   night: ShownNight | null;
-  /** What shines in a battle by night, the most important first. Null by day. */
-  lights: readonly Light[] | null;
+  /** What there is to see by in a battle by night, null by day. */
+  darkness: Darkness | null;
   /** Where the inside of a tank goes that the player has hit, null while there is none. */
   strikeArea: PictureArea | null;
   /** Since the last frame. */
@@ -158,6 +180,8 @@ export class WorldView {
   readonly #trinkets = new TrinketsView(this.#haze);
   readonly #deadOfNight = new DeadOfNight();
   readonly #tanks = new TanksView(this.#haze);
+  /** To be advanced before each `draw`. */
+  readonly tankSprings = this.#tanks.springs;
   readonly #planes = new PlanesView(this.#skyHaze);
   readonly #guns = new GunsView(this.#haze);
   readonly #sky = new SkyDome(this.#haze);
@@ -168,6 +192,10 @@ export class WorldView {
   readonly #dropped = new DroppedView(this.#haze);
   readonly #zones = new ZonesView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
+  readonly #cockpit = new CockpitView(this.#haze);
+  readonly #glares = new GlaresView();
+  /** Null until the first lamp casts shadows. */
+  #lampShadow: LampShadow | null = null;
   readonly #strike = new StrikeView();
   readonly #resizes: ResizeObserver;
   #renderHeight: number;
@@ -188,7 +216,8 @@ export class WorldView {
     this.#dyeClouds();
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
     this.#scene.add(this.#crates.group, this.#dropped.group, this.#zones.group, this.#smoke.mesh);
-    this.#foreground.add(this.#weapon.group);
+    this.#scene.add(this.#glares.group);
+    this.#foreground.add(this.#weapon.group, this.#cockpit.group);
     Sun.castFrom(this.#tanks.casters);
     for (const { group } of [this.#soldiers, this.#planes, this.#guns, this.#crates, this.#zones]) {
       Sun.castFrom(group);
@@ -280,6 +309,16 @@ export class WorldView {
     this.#soldiers.fire(soldierId);
   }
 
+  /** Where the weapon of a soldier ends, null for somebody who is not shown with one. */
+  muzzleOf(soldierId: number): Position | null {
+    return this.#soldiers.muzzleOf(soldierId);
+  }
+
+  /** Where the weapon in front of the player's eyes ends. */
+  ownMuzzle(weapon: HandWeapon, { eyes, yaw, pitch, roll = 0 }: Viewpoint): Position {
+    return plus(eyes, turnedOut({ yaw, pitch, roll }, this.#weapon.muzzleOf(weapon)));
+  }
+
   /** Lets whoever is hit at this place wince. */
   wince(place: Position): void {
     this.#soldiers.wince(place);
@@ -319,6 +358,7 @@ export class WorldView {
     const weather = this.#weatherOf(frame);
     this.#illuminate(frame, weather);
     this.#shine(eyes, weather);
+    this.#shineLamps(eyes, frame.darkness?.beams ?? NO_BEAMS);
     this.#clear(eyes, weather);
     this.#renderer.clear();
     this.#renderer.render(this.#scene, this.#camera);
@@ -356,6 +396,7 @@ export class WorldView {
   dispose(): void {
     this.#resizes.disconnect();
     this.#weapon.dispose();
+    this.#cockpit.dispose();
     this.#strike.dispose();
     this.#effects.dispose();
     this.#smoke.dispose();
@@ -368,6 +409,8 @@ export class WorldView {
     this.#clouds.dispose();
     this.#sky.dispose();
     this.#sun.dispose();
+    this.#glares.dispose();
+    this.#lampShadow?.dispose();
     this.#soldiers.dispose();
     this.#self.dispose();
     this.#zombies.dispose();
@@ -398,6 +441,7 @@ export class WorldView {
     smoke,
     bullets,
     weapon,
+    cockpit,
     night,
     seconds,
   }: Frame): void {
@@ -415,7 +459,7 @@ export class WorldView {
       tanks.map(({ pose }) => pose),
       this.#renderer,
     );
-    this.#planes.show(planes, seconds);
+    this.#planes.show(planes, cockpit?.id ?? null, seconds);
     this.#guns.show(guns);
     this.#crates.show(crates);
     this.#dropped.show(droppedWeapons, seconds);
@@ -423,26 +467,56 @@ export class WorldView {
     this.#smoke.show(smoke);
     this.#effects.show(bullets, (place) => this.#land.isSolidAt(place), seconds);
     this.#weapon.show(weapon, seconds);
+    this.#cockpit.show(cockpit, seconds);
   }
 
-  #weatherOf({ night, lights, seconds }: Frame): Weather {
+  #weatherOf(frame: Frame): Weather {
+    const weather = this.#weatherAbove(frame);
+    if (!frame.isUnderWater) {
+      return weather;
+    }
+    const { metres } = UNDER_WATER;
+    const { haze, zenith, glow } = weather.moonlight === null ? UNDER_WATER.day : UNDER_WATER.night;
+    const air = { ...weather.air, zenith, glow };
+    return { ...weather, haze, air, metres: { onTheGround: metres, inTheAir: metres, ofPlanes: metres } };
+  }
+
+  #weatherAbove({ night, darkness, seconds }: Frame): Weather {
     const { look } = this.#land;
     if (night !== null) {
       const { metres, ...air } = this.#deadOfNight.advance(night.sky, seconds);
       return { ...air, metres: { onTheGround: metres, inTheAir: metres, ofPlanes: metres } };
     }
-    return lights === null
+    return darkness === null
       ? { haze: look.haze, air: look.air, moonlight: null, metres: HAZE_METRES.day }
       : { ...look.night, metres: HAZE_METRES.night };
   }
 
   /** Lights up a night, or lets the sun shine. */
-  #illuminate({ night, lights }: Frame, { haze, moonlight }: Weather): void {
+  #illuminate({ night, darkness }: Frame, { haze, moonlight }: Weather): void {
     this.#light.moonlight = moonlight === null ? null : new Color(moonlight);
     this.#clouds.mesh.visible = night === null;
     this.#hazeColor.set(haze);
-    this.#light.torch = night?.torch ?? 0;
-    this.#light.show(night?.lights ?? lights ?? NO_LIGHTS, this.#camera.matrixWorldInverse);
+    this.#light.torch = (night ?? darkness)?.torch ?? 0;
+    // In a battle the towns are blacked out.
+    this.#light.hasStreetLamps = darkness === null;
+    this.#light.show((night ?? darkness)?.lights ?? NO_LIGHTS, this.#camera.matrixWorldInverse);
+  }
+
+  /** Shows the lamps of vehicles and the torches of others, and what the nearest of them leave in the dark. */
+  #shineLamps(eyes: Position, beams: readonly Beam[]): void {
+    this.#glares.show(beams);
+    const [first] = beams;
+    const [x, y, z] = middleOf(first?.lamps ?? []);
+    const isNear = Math.hypot(x - eyes[0], y - eyes[1], z - eyes[2]) < SHADED_METRES;
+    const isShaded = this.#hasShadows && first !== undefined && isNear;
+    if (isShaded) {
+      this.#lampShadow ??= new LampShadow();
+      this.#lampShadow.draw(this.#renderer, this.#scene, first);
+      this.#light.intoLamp.value = this.#lampShadow.intoMap(this.#camera.matrixWorld);
+      this.#light.lampShade.value = this.#lampShadow.depths;
+    }
+    this.#light.showBeams(beams, eyes, this.#camera.matrixWorldInverse, isShaded);
   }
 
   /** Colours the sky and casts the shadows of the sun or the moon. */

@@ -1,6 +1,7 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { alongHull, type Hull } from "@rookmarch/shared/movement/hulls";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";
+import { Material } from "@rookmarch/shared/world/material";
 import { joined, parted } from "@rookmarch/shared/world/parts";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -21,6 +22,8 @@ const DROP = 6;
 
 /** A jump costs as much as this many steps. */
 export const JUMP_COST = 5;
+/** So does a metre of water, in which nobody can defend themselves. */
+const SWIM_COST = 3;
 
 /** From a cell to those beside it. */
 export const NEIGHBOURS = [1, -1, COLUMNS, -COLUMNS] as const;
@@ -32,18 +35,26 @@ export class WalkGrid {
   readonly #floors: Uint8Array;
   /** How many blocks above each floor are free. */
   readonly #rooms: Uint8Array;
+  /** 1 for each cell with water for a floor. */
+  readonly #isWater: Uint8Array;
   /** 1 for each cell that a vehicle stands on. */
   readonly #isTaken = new Uint8Array(CELL_COUNT);
   #taken: readonly number[] = [];
 
-  private constructor(world: VoxelWorld, floors: Uint8Array, rooms: Uint8Array) {
+  private constructor(world: VoxelWorld, floors: Uint8Array, rooms: Uint8Array, isWater: Uint8Array) {
     this.#world = world;
     this.#floors = floors;
     this.#rooms = rooms;
+    this.#isWater = isWater;
   }
 
   static over(world: VoxelWorld): WalkGrid {
-    const grid = new WalkGrid(world, new Uint8Array(CELL_COUNT), new Uint8Array(CELL_COUNT));
+    const grid = new WalkGrid(
+      world,
+      new Uint8Array(CELL_COUNT),
+      new Uint8Array(CELL_COUNT),
+      new Uint8Array(CELL_COUNT),
+    );
     const tops = world.tops();
     for (let cell = 0; cell < CELL_COUNT; cell += 1) {
       const block = (cell % COLUMNS) * CELL_BLOCKS + Math.floor(cell / COLUMNS) * CELL_BLOCKS * WORLD_BLOCKS.x;
@@ -55,20 +66,20 @@ export class WalkGrid {
 
   /** What was found out about a world, for a file. */
   save(): Uint8Array<ArrayBuffer> {
-    return joined([this.#floors, this.#rooms]);
+    return joined([this.#floors, this.#rooms, this.#isWater]);
   }
 
   static load(world: VoxelWorld, bytes: Uint8Array): WalkGrid {
-    const [floors, rooms] = parted(bytes);
-    if (floors?.length !== CELL_COUNT || rooms?.length !== CELL_COUNT) {
+    const [floors, rooms, isWater] = parted(bytes);
+    if (floors?.length !== CELL_COUNT || rooms?.length !== CELL_COUNT || isWater?.length !== CELL_COUNT) {
       throw new RangeError("This is no saved grid.");
     }
-    return new WalkGrid(world, floors, rooms);
+    return new WalkGrid(world, floors, rooms, isWater);
   }
 
   /** The same grid over a copy of its world, for next to nothing. */
   over(copy: VoxelWorld): WalkGrid {
-    return new WalkGrid(copy, this.#floors.slice(), this.#rooms.slice());
+    return new WalkGrid(copy, this.#floors.slice(), this.#rooms.slice(), this.#isWater.slice());
   }
 
   /** Looks again at the ground around these blocks. */
@@ -127,10 +138,13 @@ export class WalkGrid {
     if (rise > JUMP || rise < -DROP || low + this.#roomIn(from) < top || high + this.#roomIn(to) < top) {
       return 0;
     }
-    return rise > STEP ? JUMP_COST : 1;
+    if (rise > STEP) {
+      return JUMP_COST;
+    }
+    return this.#isWater[to] === 1 ? SWIM_COST : 1;
   }
 
-  /** Whether someone can walk straight from one place to another without a jump. */
+  /** Whether someone can walk straight from one place to another without a jump and with dry feet. */
   isStraight(from: Position, [x, , z]: Position): boolean {
     const [wayX, wayZ] = [x - from[0], z - from[2]];
     const metres = Math.hypot(wayX, wayZ);
@@ -175,6 +189,7 @@ export class WalkGrid {
     }
     this.#floors[cell] = floor;
     this.#rooms[cell] = room;
+    this.#isWater[cell] = this.#world.materialAt(x, floor - 1, z) === Material.water ? 1 : 0;
   }
 
   #isLayerFree(x: number, y: number, z: number): boolean {

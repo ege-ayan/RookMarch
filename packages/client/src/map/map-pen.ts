@@ -36,6 +36,9 @@ const EDGE_WIDTH = 2.4;
 /** How far the player's view is painted on the map, in metres, and how wide, in radians to each side. */
 const VIEW = { metres: 46, half: 0.7 } as const;
 
+/** How large the ring of a beacon is, in pixels of the page, and how often it spreads until the beacon goes out. */
+const BEACON = { color: "#ffd94a", least: 5, most: 26, rings: 12 } as const;
+
 /** Vehicles are drawn from the same few shapes in every frame. */
 const paths = new Map<string, Path2D>();
 
@@ -181,6 +184,29 @@ export class MapPen {
     this.#context.fillStyle = color;
     this.#context.strokeText(text, x, y);
     this.#context.fillText(text, x, y);
+  }
+
+  /** Something that somebody has pointed out: a ring that spreads again and again. `age` is from 0 to 1. */
+  beacon(place: Position, age: number): void {
+    const [x, y] = this.#onPaper(place);
+    const share = (age * BEACON.rings) % 1;
+    this.#context.strokeStyle = BEACON.color;
+    this.#context.fillStyle = BEACON.color;
+    this.#context.lineWidth = 3 * this.#ratio;
+    this.#context.globalAlpha = 1 - share;
+    this.#circle(x, y, BEACON.least + (BEACON.most - BEACON.least) * share);
+    this.#context.stroke();
+    this.#context.globalAlpha = 1;
+    this.#context.strokeStyle = EDGE;
+    this.#circle(x, y, BEACON.least);
+    this.#context.stroke();
+    this.#context.fill();
+  }
+
+  /** `radius` is in pixels of the page. */
+  #circle(x: number, y: number, radius: number): void {
+    this.#context.beginPath();
+    this.#context.arc(x, y, radius * this.#ratio, 0, Math.PI * 2);
   }
 
   /** Which way north is, at the edge of a map that turns. */

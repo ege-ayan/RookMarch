@@ -23,6 +23,8 @@ const Key = {
   bladeSlot: "Digit3",
   scores: "Tab",
   map: "KeyM",
+  pointOut: "KeyT",
+  light: "KeyL",
 } as const;
 
 const SLOT_KEYS = [
@@ -31,8 +33,12 @@ const SLOT_KEYS = [
   [Key.bladeSlot, Slot.blade],
 ] as const;
 
+/** What a player could light now: nothing by day, and nothing in the seat of a gunner. */
+export const Lamp = { none: "none", torch: "torch", headlamps: "headlamps" } as const;
+export type Lamp = (typeof Lamp)[keyof typeof Lamp];
+
 /** Named like keys, so that both are held in one set. */
-const Button = { fire: "Mouse0", aim: "Mouse2" } as const;
+const Button = { fire: "Mouse0", pointOut: "Mouse1", aim: "Mouse2" } as const;
 
 const GAME_KEYS: ReadonlySet<string> = new Set(Object.values(Key));
 
@@ -67,6 +73,9 @@ export class Controls {
   zoom = 1;
   /** The number keys mean something else than weapons. */
   isChoosing = false;
+  lamp: Lamp = Lamp.none;
+  /** A torch gives away whoever does not expect it. Nobody gets far without headlamps. */
+  readonly #lit: Record<Lamp, boolean> = { [Lamp.none]: false, [Lamp.torch]: false, [Lamp.headlamps]: true };
   readonly #pointer: Pointer;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
@@ -122,7 +131,9 @@ export class Controls {
           return;
         }
         this.#regainLock();
-        if (this.#pointer.isShown) {
+        if (`Mouse${button}` === Button.pointOut) {
+          this.#tapped.add(Key.pointOut);
+        } else if (this.#pointer.isShown) {
           this.#click(button);
         } else {
           this.#press(`Mouse${button}`);
@@ -179,6 +190,16 @@ export class Controls {
     return this.#isSteering;
   }
 
+  /** Whether the lamp that the player could light is lit. */
+  get isLit(): boolean {
+    return this.#lit[this.lamp];
+  }
+
+  /** What the player could light and has not. */
+  get unlit(): Exclude<Lamp, "none"> | null {
+    return this.lamp === Lamp.none || this.isLit ? null : this.lamp;
+  }
+
   get wantsScores(): boolean {
     return this.#held.has(Key.scores);
   }
@@ -217,8 +238,18 @@ export class Controls {
     return this.#tapped.delete(Key.map);
   }
 
-  /** Whether the key to go on was pressed since this was last asked. */
-  takeSkip(): boolean {
+  /** Whether a pilot wanted to look out of their cockpit, or to leave it again, since this was last asked. */
+  takeViewChange(): boolean {
+    return this.#tapped.delete(Key.melee);
+  }
+
+  /** Whether the player wanted to show their team something since this was last asked. */
+  takePointingOut(): boolean {
+    return this.#tapped.delete(Key.pointOut);
+  }
+
+  /** Whether the key to come back at night was pressed since this was last asked. */
+  takeRespawn(): boolean {
     return this.#tapped.delete(Key.jump);
   }
 
@@ -266,6 +297,7 @@ export class Controls {
       melee: this.#isAsked(Key.melee),
       lean: this.#axis(Key.leanRight, Key.leanLeft),
       slot: this.#slot(),
+      light: this.isLit,
     };
   }
 
@@ -318,12 +350,12 @@ export class Controls {
     }
   }
 
-  #turn({ movementX, movementY }: MouseEvent): void {
+  #turn({ movementX, movementY, timeStamp }: MouseEvent): void {
     if (!this.#isSteering) {
       return;
     }
     if (this.#pointer.isShown) {
-      this.#pointer.move(movementX, movementY);
+      this.#pointer.follow({ right: movementX, down: movementY, at: timeStamp });
       return;
     }
     const scale = (RADIANS_PER_PIXEL * this.sensitivity) / this.zoom;
@@ -349,6 +381,9 @@ export class Controls {
     if (!repeat) {
       this.#tapped.add(code);
     }
+    if (code === Key.light && !repeat && this.lamp !== Lamp.none) {
+      this.#lit[this.lamp] = !this.isLit;
+    }
     // A number that has chosen a vehicle is still held once its driver sits in it, and must not move them.
     const isSpent = digit !== undefined && (this.isChoosing || repeat);
     if (!isSpent) {
@@ -357,8 +392,9 @@ export class Controls {
   }
 
   #click(button: number): void {
-    if (`Mouse${button}` === Button.fire) {
-      this.#pointer.click();
+    // On the map itself there is nothing else that a click could mean.
+    if (`Mouse${button}` === Button.fire && !this.#pointer.click()) {
+      this.#tapped.add(Key.pointOut);
     }
   }
 

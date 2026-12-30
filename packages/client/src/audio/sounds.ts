@@ -58,6 +58,7 @@ export class Sounds {
   readonly #engines = new Engines(this.#context, this.#noise, this.#mixer.input);
   #ears: Position = [0, 0, 0];
   #crunchedAt = Number.NEGATIVE_INFINITY;
+  #isSubmerged = false;
   /** How many sounds are being played. */
   #voices = 0;
 
@@ -88,6 +89,26 @@ export class Sounds {
     follow(listener.positionZ, ears[2]);
     follow(listener.forwardX, -Math.sin(yaw));
     follow(listener.forwardZ, -Math.cos(yaw));
+  }
+
+  /** Whether the ears are under water from now on. */
+  submerge(isUnder: boolean): void {
+    if (isUnder !== this.#isSubmerged) {
+      this.#isSubmerged = isUnder;
+      this.#mixer.submerge(isUnder);
+    }
+  }
+
+  /** Somebody falls into the water, or parts it. `strength` is from 0 to 1, and `place` null for the player. */
+  splash(place: Position | null, strength: number): void {
+    const output = this.#outputAt(place);
+    const seconds = 0.22 + strength * 0.5;
+    this.#hiss(output, { from: 900, to: 2600, seconds: 0.12, volume: 0.25 + strength * 0.5 });
+    this.#hiss(output, { from: 2400, to: 260, seconds, volume: 0.2 + strength * 0.55, delay: 0.05 });
+    if (strength > 0.6) {
+      this.#tone(output, { from: 150, to: 48, seconds: 0.2, volume: strength * 0.5 });
+      this.#hiss(output, { from: 3800, to: 1100, seconds: 0.7, volume: 0.16, delay: 0.3 });
+    }
   }
 
   /** `place` is null for what the player fires themselves. */
@@ -289,6 +310,15 @@ export class Sounds {
     }
   }
 
+  /** Somebody of the team has pointed something out. */
+  beacon(): void {
+    for (const [index, pitch] of [880, 1320].entries()) {
+      const note = { from: pitch, to: pitch, seconds: 0.16, delay: index * 0.1 };
+      this.#tone(this.#own, { ...note, volume: 0.14 });
+      this.#tone(this.#own, { ...note, from: pitch * 2, to: pitch * 2, volume: 0.04 });
+    }
+  }
+
   /** Coins fall into a till. */
   till(): void {
     for (const [index, pitch] of [1320, 1760, 2640].entries()) {
@@ -321,6 +351,20 @@ export class Sounds {
 
   hurt(): void {
     this.#tone(this.#own, { from: 190, to: 60, seconds: 0.14, volume: 0.5 });
+  }
+
+  /** The player hears their own heart. `danger` is from 0 to 1. */
+  heartbeat(danger: number): void {
+    const volume = 0.5 + danger * 0.4;
+    for (const [delay, share] of [
+      [0, 1],
+      [0.17, 0.7],
+    ] as const) {
+      this.#tone(this.#own, { from: 74, to: 38, seconds: 0.16, volume: volume * share, delay });
+      // Small speakers play nothing as deep as that.
+      this.#tone(this.#own, { from: 148, to: 72, seconds: 0.1, volume: volume * share * 0.5, delay });
+      this.#hiss(this.#own, { from: 260, to: 60, seconds: 0.09, volume: volume * share * 0.8, delay });
+    }
   }
 
   /** Something clicks at each of these shares of the time that loading takes. */

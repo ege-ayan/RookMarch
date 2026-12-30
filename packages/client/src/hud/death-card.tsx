@@ -25,9 +25,6 @@ export function DeathCard({ kill, aftermath }: { kill: Kill; aftermath: HudAfter
         <Manner kill={kill} />
         {!isAlone(kill) && <span>{facts.filter(Boolean).join(" · ")}</span>}
       </p>
-      <p class="skip">
-        <kbd>Space</kbd> Skip
-      </p>
     </div>
   );
 }

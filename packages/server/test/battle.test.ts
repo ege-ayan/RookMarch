@@ -20,7 +20,7 @@ import {
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { INTERMISSION_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { BANDAGED_HEALTH, PLATES } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
@@ -423,7 +423,7 @@ describe("planes in a battle", () => {
     stage.play(MUSTANG_TRAITS.replacementTicks);
     pilot.suffer(FULL_HEALTH);
     pilot.arrival = IN_PLANE;
-    stage.play(60 * 5 + 1);
+    stage.play(RESPAWN_TICKS + 1);
     expect(stage.plane(0)).toMatchObject({ pilotId: pilot.id, health: MUSTANG_TRAITS.health });
   });
 
@@ -739,7 +739,7 @@ describe("utilities in a battle", () => {
     expect(stage.kills).toEqual([
       { killerId: shotgunner.id, victimId: enemy.id, means: KillMeans.blade, weapon: Weapon.axe },
     ]);
-    stage.play(60 * 6);
+    stage.play(RESPAWN_TICKS + 1);
     enemy.place(standingAt([114, 14, 128]));
     stage.play(120, [shotgunner, (tick) => ({ slot: Slot.first, pitch: -0.1, aim: true, fire: tick === 90 })]);
     expect(stage.kills).toHaveLength(2);
@@ -852,7 +852,7 @@ describe("a repair kit", () => {
     stage.play(60, [hunter, shoot]);
     expect(health()).toBe(0);
     expect(gunner.berth).toBeNull();
-    stage.play(60 * 6);
+    stage.play(RESPAWN_TICKS + 1);
     gunner.place(standingAt([x + 1.2, y, z]));
     stage.play(10, [gunner, use]);
     expect(gunner.berth).toBeNull();
@@ -964,7 +964,7 @@ describe("coming in a vehicle", () => {
     }
     stage.battle.book(driver, heavy);
     stage.battle.book(pilot, IN_PLANE);
-    stage.play(60 * 5 + 1);
+    stage.play(RESPAWN_TICKS + 1);
     expect(driver.berth?.seat).toBe(Seat.driver);
     expect(stage.battle.vehicles.tanks).toMatchObject([
       { driverId: driver.id, kind: TankKind.heavy, make: Team.allies },
@@ -973,7 +973,7 @@ describe("coming in a vehicle", () => {
     expect(stage.battle.vehicles.planes).toMatchObject([{ pilotId: pilot.id, kind: PlaneKind.fighter }]);
     driver.suffer(FULL_HEALTH);
     driver.berth = null;
-    stage.play(60 * 5 + 1);
+    stage.play(RESPAWN_TICKS + 1);
     expect(driver).toMatchObject({ isAlive: true, berth: null });
   });
 
@@ -984,7 +984,7 @@ describe("coming in a vehicle", () => {
       fighter.suffer(FULL_HEALTH);
       stage.battle.book(fighter, IN_TANK);
     }
-    stage.play(60 * 5 + 1);
+    stage.play(RESPAWN_TICKS + 1);
     expect([first, second].map(({ berth }) => berth)).toEqual([{ seat: Seat.driver, tankId: 0 }, null]);
   });
 
@@ -1039,7 +1039,7 @@ describe("coming back only when asked to", () => {
     expect(fighter.pose.weapon).toBe(Weapon.bar);
     fighter.suffer(FULL_HEALTH);
     fighter.ask();
-    stage.play(60 * 5 - 1);
+    stage.play(RESPAWN_TICKS - 1);
     expect(fighter.isAlive).toBe(false);
     stage.play(1);
     expect(fighter.isAlive).toBe(true);
@@ -1111,6 +1111,29 @@ describe("a battle for zones", () => {
     expect(scores).toMatchObject([{ playerId: 0, points: CAPTURE_POINTS, kills: 0 }]);
   });
 
+  it("lets somebody come back at a zone while it is theirs, and at the base once it is not", () => {
+    const stage = contested();
+    const holder = stage.join(zoneA);
+    const fallen = stage.join();
+    stage.battle.transfer(fallen, Team.allies);
+    fallen.spawnPoint = 1;
+    fallen.respawnsByItself = true;
+    const metres = (): number =>
+      Math.hypot(fallen.soldier.body.feet[0] - zoneA[0], fallen.soldier.body.feet[2] - zoneA[2]);
+    stage.play(RESPAWN_TICKS + 1);
+    expect(stage.battle.openPoints(Team.allies)).toEqual([0, 1]);
+    expect(metres()).toBeLessThan(26);
+
+    fallen.die();
+    stage.battle.discharge(holder);
+    const [x, y, z] = zoneA;
+    stage.join([x + 1, y, z]);
+    stage.join([x - 1, y, z]);
+    stage.play(RESPAWN_TICKS + 1);
+    expect(stage.battle.openPoints(Team.allies)).toEqual([0]);
+    expect(metres()).toBeGreaterThan(40);
+  });
+
   it("gives a team nothing for a kill", () => {
     const stage = contested();
     const driver = stage.joinIn(IN_TANK);
@@ -1156,7 +1179,7 @@ describe("a soldier in a battle", () => {
     fighter.choose(PRESETS[Trade.gunner]);
     expect(fighter.pose.weapon).toBe(Weapon.thompson);
     fighter.suffer(100);
-    stage.play(60 * 6);
+    stage.play(RESPAWN_TICKS + 1);
     expect(fighter.isAlive).toBe(true);
     expect(fighter.pose.weapon).toBe(Weapon.bar);
   });

@@ -6,7 +6,7 @@ import { TEAMS, type Team } from "./team.ts";
 export const INTERMISSION_TICKS = TICKS_PER_SECOND * 15;
 
 /** Points for what was destroyed with someone in it, beyond those for each of them. */
-export const WRECK_POINTS = { tank: 3, plane: 2 } as const;
+export const WRECK_POINTS = { tank: 1, plane: 1 } as const;
 
 /** `title` is what they have made a name for themselves with in this match, null for nothing yet. */
 export type Score = { playerId: number; points: number; kills: number; deaths: number; title: Title | null };

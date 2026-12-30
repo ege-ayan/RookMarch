@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 
 import type { HudOffer, HudStore } from "../night/shopper.ts";
+import { Prompt } from "./prompt.tsx";
 
 /** A store that somebody stands in front of, with all that it has once it is open. */
 export function StorePanel({ store: { name, offers, deal } }: { store: HudStore }): JSX.Element {
@@ -8,13 +9,7 @@ export function StorePanel({ store: { name, offers, deal } }: { store: HudStore 
     return <DealHint name={name} deal={deal} />;
   }
   if (offers === null) {
-    return (
-      <p class="hint">
-        <span>
-          <kbd>F</kbd> {name}
-        </span>
-      </p>
-    );
+    return <Prompt prompt={{ before: "", name, after: "" }} />;
   }
   return (
     <section class="store" aria-label={name}>
@@ -34,12 +29,10 @@ export function StorePanel({ store: { name, offers, deal } }: { store: HudStore 
 /** What a single key pays for. */
 function DealHint({ name, deal }: { name: string; deal: HudOffer }): JSX.Element {
   return (
-    <p class="hint deal">
-      <span>
-        <kbd>F</kbd> {name}: {deal.name} <strong class={classOf(deal)}>{deal.price}</strong>
-        {deal.effect !== null && <small>{deal.effect}</small>}
-      </span>
-    </p>
+    <Prompt prompt={{ before: `${name}:`, name: deal.name, after: "for" }}>
+      <span class={`price ${classOf(deal)}`}>{deal.price}</span>
+      {deal.effect !== null && <small>{deal.effect}</small>}
+    </Prompt>
   );
 }
 

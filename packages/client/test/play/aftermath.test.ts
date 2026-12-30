@@ -18,7 +18,7 @@ function killerAt(feet: Position, isAlive = true): Scenery {
   const pose: PlayerPose = {
     ...{ id: KILLER, feet, yaw: 0, pitch: 0, weapon: Weapon.garand, isAlive },
     ...{ isCrouched: false, isAiming: false, isReloading: false, isParachuting: false, isMarked: false, isDown: false },
-    ...{ lean: 0, isClimbing: false },
+    ...{ lean: 0, isClimbing: false, isLit: false, isSwimming: false },
   };
   return { ...NOTHING_SHOWN, poses: [pose] };
 }
@@ -40,12 +40,6 @@ describe("what a player sees after their death", () => {
     expect(Math.hypot(eyesX - x, eyesZ - z)).toBeLessThan(4);
     expect(aftermath.hud(6000)).toBeNull();
     expect(aftermath.viewpoint(stage.world, 6000)).toBeNull();
-  });
-
-  it("is over at once for whoever skips it", () => {
-    const aftermath = begun();
-    aftermath.skip(1000);
-    expect(aftermath.isPlaying(1000)).toBe(false);
   });
 
   it("is shorter for whoever has killed themselves", () => {

@@ -6,6 +6,7 @@ import { deckUnder, type Hull, isInHull, motionAt } from "./hulls.ts";
 import { type Ladder, ladderAt, topOf } from "./ladders.ts";
 import { leanAfter } from "./leaning.ts";
 import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerInput, type PlayerState, STANDING } from "./player.ts";
+import { afloatAfter, canDive, isDiving, isSwimming, swimSpeed } from "./swimming.ts";
 import { paceAt } from "./wading.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
@@ -31,6 +32,7 @@ export const PARACHUTE_OPENS_AT = 26;
 export const GRAVITY = 20;
 const GROUND_ACCELERATION = 55;
 const AIR_ACCELERATION = 14;
+const WATER_ACCELERATION = 7;
 
 /** One block: walked over without a jump. */
 const STEP_METRES = 0.5;
@@ -61,6 +63,8 @@ const CLIMBING_SPEED = 0.5;
 const ON_LADDER = { isParachuting: false, hasParachute: false, climbTicks: 0 } as const;
 
 type Horizontal = readonly [x: number, z: number];
+/** A body that has moved, before the water has done its part. */
+type Stepped = Omit<PlayerState, "sink" | "airTicks">;
 
 /**
  * Moves a player by one tick among the hulls of vehicles, on which they can stand. The same arguments
@@ -75,7 +79,8 @@ export function stepPlayer(
   pace = 1,
 ): PlayerState {
   const next = stepBody(world, state, input, hulls, pace);
-  return { ...next, lean: leanAfter(world, state.lean, next, input) };
+  const afloat = afloatAfter(world, state, next);
+  return { ...next, ...afloat, lean: leanAfter(world, state.lean, { ...next, ...afloat }, input) };
 }
 
 function stepBody(
@@ -84,8 +89,9 @@ function stepBody(
   input: PlayerInput,
   hulls: readonly Hull[],
   pace: number,
-): PlayerState {
-  const isCrouched = input.crouch || !hasRoomToStand(world, state);
+): Stepped {
+  const isAfloat = isSwimming(state);
+  const isCrouched = (input.crouch && (!isAfloat || canDive(state))) || !hasRoomToStand(world, state);
   const body: Body = {
     feet: state.feet,
     halfWidth: PLAYER_HALF_WIDTH,
@@ -94,7 +100,8 @@ function stepBody(
   if (state.climbTicks > 0) {
     return pulledUp(world, body, { ...state, isCrouched }, input, hulls);
   }
-  const wish = wantedVelocity(input, isCrouched, state.isGrounded ? pace * paceAt(world, state.feet) : pace);
+  const speed = isAfloat ? swimSpeed(input, isDiving(state)) : speedOf(input, isCrouched) * groundPace(world, state);
+  const wish = wantedVelocity(input, speed * pace);
   const ladder = input.jump || state.isParachuting || state.hasParachute ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
     return climbed(world, body, ladder, wish, { ...state, isCrouched });
@@ -111,8 +118,8 @@ function flying(
   state: PlayerState,
   input: PlayerInput,
   { wish, hulls }: Omit<Flight, "rise">,
-): PlayerState {
-  if (wantsToClimb(input) && canGrasp(state) && isAtClimb(world, body, { wish, hulls, upTo: GRASP.upTo })) {
+): Stepped {
+  if (wantsToClimb(input, state) && canGrasp(state) && isAtClimb(world, body, { wish, hulls, upTo: GRASP.upTo })) {
     return pulledUp(world, body, { ...state, climbTicks: CLIMB.mostTicks }, input, hulls);
   }
   const isParachuting = state.isParachuting || opensParachute(world, state, input);
@@ -121,8 +128,13 @@ function flying(
   return inTheAir(world, body, { ...state, isParachuting, hasParachute }, { wish, rise, hulls });
 }
 
-function wantsToClimb({ jump, sprint }: PlayerInput): boolean {
-  return jump && sprint;
+/** Out of the water there is no run-up, so a jump is enough. */
+function wantsToClimb({ jump, sprint }: PlayerInput, state: PlayerState): boolean {
+  return jump && (sprint || isSwimming(state));
+}
+
+function groundPace(world: VoxelWorld, { isGrounded, feet }: PlayerState): number {
+  return isGrounded ? paceAt(world, feet) : 1;
 }
 
 /** Nobody saves themselves from a deep fall by an edge. */
@@ -137,13 +149,13 @@ function fromTheGround(
   state: PlayerState,
   input: PlayerInput,
   { wish, hulls }: Omit<Flight, "rise">,
-): PlayerState {
+): Stepped {
   const ride = rideOn(hulls, state.feet);
   const carried = slide(world, body, ride).body;
-  if (wantsToClimb(input) && isAtClimb(world, carried, { wish, hulls, upTo: CLIMB.upTo })) {
+  if (wantsToClimb(input, state) && isAtClimb(world, carried, { wish, hulls, upTo: CLIMB.upTo })) {
     return pulledUp(world, carried, { ...state, climbTicks: CLIMB.mostTicks }, input, hulls);
   }
-  if (input.jump) {
+  if (input.jump && (!isSwimming(state) || isAtBank(world, carried, wish, hulls))) {
     // Whoever jumps off a moving vehicle keeps its speed.
     const [x, y, z] = state.velocity;
     const velocity: Position = [x + ride[0], y, z + ride[1]];
@@ -176,7 +188,7 @@ function onTheGround(
   state: PlayerState,
   wish: Horizontal,
   hulls: readonly Hull[],
-): PlayerState {
+): Stepped {
   const walk = walkAlong(world, body, accelerate(state, wish));
   const { isCrouched, lean } = state;
   const stance = { ...ON_LADDER, isGrounded: true, isCrouched, lean };
@@ -191,7 +203,7 @@ function onTheGround(
 
 type Flight = { wish: Horizontal; rise: number; hulls: readonly Hull[] };
 
-function inTheAir(world: VoxelWorld, body: Body, state: PlayerState, { wish, rise, hulls }: Flight): PlayerState {
+function inTheAir(world: VoxelWorld, body: Body, state: PlayerState, { wish, rise, hulls }: Flight): Stepped {
   const walk = slide(world, body, accelerate(state, wish));
   const { body: landed, isStopped } = fallen(world, walk.body, rise * TICK_SECONDS, hulls, DECK_REACH);
   const isGrounded = isStopped && rise <= 0;
@@ -231,6 +243,12 @@ function isAtVault(world: VoxelWorld, body: Body, wish: Horizontal, hulls: reado
   return ahead !== null && !hasRoomAt(world, ahead, VAULT.over, hulls) && hasRoomAt(world, ahead, VAULT.upTo, hulls);
 }
 
+/** Whether there is something ahead on which a swimmer can pull themselves up. Nobody jumps out of deep water. */
+function isAtBank(world: VoxelWorld, body: Body, wish: Horizontal, hulls: readonly Hull[]): boolean {
+  const ahead = bodyAhead(body, wish, VAULT.ahead);
+  return ahead !== null && !hasRoomAt(world, ahead, 0, hulls);
+}
+
 /** Whether something ahead can be climbed, with room above it and above whoever climbs. */
 function isAtClimb(
   world: VoxelWorld,
@@ -268,7 +286,7 @@ function pulledUp(
   state: PlayerState,
   { yaw }: PlayerInput,
   hulls: readonly Hull[],
-): PlayerState {
+): Stepped {
   const across: Horizontal = [-Math.sin(yaw) * CLIMB.across, -Math.cos(yaw) * CLIMB.across];
   const ahead = bodyAhead(body, across, CLIMB_REACH);
   const isOver = ahead === null || hasRoomAt(world, ahead, 0, hulls);
@@ -290,7 +308,7 @@ function climbed(
   ladder: Ladder,
   wish: Horizontal,
   { isCrouched, lean }: PlayerState,
-): PlayerState {
+): Stepped {
   const inwards = towards(ladder, wish);
   const left = topOf(ladder) - body.feet[1];
   const up = Math.min(CLIMB_SPEED.up, Math.max(0, left / TICK_SECONDS));
@@ -313,12 +331,7 @@ function towards({ wall }: Ladder, [x, z]: Horizontal): number {
   return x * wall[0] + z * wall[1];
 }
 
-function stateOf(
-  body: Body,
-  [x, z]: Horizontal,
-  rise: number,
-  stance: Omit<PlayerState, "feet" | "velocity">,
-): PlayerState {
+function stateOf(body: Body, [x, z]: Horizontal, rise: number, stance: Omit<Stepped, "feet" | "velocity">): Stepped {
   return { feet: rounded(body.feet), velocity: rounded([x, rise, z]), ...stance };
 }
 
@@ -330,13 +343,13 @@ function hasRoomToStand(world: VoxelWorld, { feet, isCrouched }: PlayerState): b
   return !isCrouched || isFree(world, { feet, halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height });
 }
 
-function wantedVelocity(input: PlayerInput, isCrouched: boolean, pace: number): Horizontal {
+function wantedVelocity(input: PlayerInput, metresPerSecond: number): Horizontal {
   const length = Math.hypot(input.forward, input.right);
   if (length === 0) {
     return [0, 0];
   }
   // Diagonal keys give no extra speed.
-  const speed = (speedOf(input, isCrouched) * pace) / Math.max(1, length);
+  const speed = metresPerSecond / Math.max(1, length);
   const sin = Math.sin(input.yaw);
   const cos = Math.cos(input.yaw);
   return [(input.right * cos - input.forward * sin) * speed, (-input.right * sin - input.forward * cos) * speed];
@@ -360,12 +373,13 @@ export function isSprinting(
   return sprint && forward > 0 && !aim && !isCrouched;
 }
 
-/** Brings the velocity closer to the wanted one, as fast as the ground or the air allows. */
-function accelerate({ velocity, isGrounded }: PlayerState, [wantedX, wantedZ]: Horizontal): Horizontal {
+/** Brings the velocity closer to the wanted one, as fast as the ground, the air or the water allows. */
+function accelerate({ velocity, isGrounded, sink }: PlayerState, [wantedX, wantedZ]: Horizontal): Horizontal {
   const missingX = wantedX - velocity[0];
   const missingZ = wantedZ - velocity[2];
   const missing = Math.hypot(missingX, missingZ);
-  const gain = (isGrounded ? GROUND_ACCELERATION : AIR_ACCELERATION) * TICK_SECONDS;
+  const onFoot = isGrounded ? GROUND_ACCELERATION : AIR_ACCELERATION;
+  const gain = (isSwimming({ sink }) ? WATER_ACCELERATION : onFoot) * TICK_SECONDS;
   if (missing <= gain) {
     return [wantedX, wantedZ];
   }

@@ -11,6 +11,11 @@ const TIPS = [
   "Walls do not last. Tanks and explosives open them.",
   "Out of an aircraft in trouble? F bails out, and there is a parachute.",
   "Fixed guns wait for anybody. Some of them reach aircraft.",
+  "At night a light shows you the way, and shows you to everybody else. L puts it out.",
+  "T shows your team a place. Bots listen, too, if they are near.",
+  "Hold a zone, and you can come back right beside it. Click on it on the map.",
+  "In an aircraft, V takes you into the cockpit and back out again.",
+  "Rivers can be swum, but nobody fires from the water. C dives for ten seconds.",
   "Machine guns need a rest. Crouch before you aim one.",
 ] as const;
 

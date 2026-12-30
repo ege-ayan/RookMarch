@@ -1,6 +1,8 @@
+import type { Beacon } from "@rookmarch/shared/beacons";
+import { chestOf } from "@rookmarch/shared/combat/hit-boxes";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
+import type { Clarity } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
 import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
@@ -11,7 +13,15 @@ import type { Routes } from "./routes.ts";
 import type { WalkGrid } from "./walk-grid.ts";
 
 /** Someone alive who can be seen: on foot, or looking out of a vehicle. */
-export type Person = { id: number; team: Team; feet: Position; velocity: Position; isCrouched: boolean };
+export type Person = {
+  id: number;
+  team: Team;
+  feet: Position;
+  velocity: Position;
+  isCrouched: boolean;
+  isSwimming: boolean;
+  isLit: boolean;
+};
 
 /** A zone or stronghold, which goal of the ways leads there, and which team holds it, null for none. */
 export type Objective = { goal: number; place: FlatPlace; holder: Team | null };
@@ -28,6 +38,8 @@ export type Scene = {
   front: FlatPlace | null;
   /** What the match is about, if it is about zones. */
   zones: readonly Objective[];
+  /** What people have pointed out to a team. */
+  beaconsOf: (team: Team) => readonly Beacon[];
   /** The places on the outskirts that help a team. */
   strongholds: readonly Objective[];
   /** Which of the hotspots have a box of ammunition. */
@@ -42,13 +54,19 @@ export type Scene = {
   isSmokeBetween: (from: Position, to: Position) => boolean;
   /** Whether shots hurt friends, so that nobody fires past them. */
   hasFriendlyFire: boolean;
-  /** How far one sees next to a clear day. */
-  clarity: number;
+  clarity: Clarity;
+  /** Who has a torch or lamps lit. */
+  lit: ReadonlySet<number>;
 };
 
-/** Where to shoot at someone. */
-export function chestOf({ feet: [x, y, z], isCrouched }: Pick<Person, "feet" | "isCrouched">): Position {
-  return [x, y + (isCrouched ? CROUCHED : STANDING).height * 0.6, z];
+/** By how much the distance changes from which something is noticed. */
+export function clarityOf({ clarity }: Pick<Scene, "clarity">, isLit: boolean): number {
+  return isLit ? clarity.lit : clarity.dark;
+}
+
+/** Whether whoever drives or flies something has its lamps lit. */
+export function hasLampsLit({ lit }: Pick<Scene, "lit">, driverId: number | null): boolean {
+  return driverId !== null && lit.has(driverId);
 }
 
 /** Whether neither smoke nor a block lies between two places. Leaves hide what is behind them. */

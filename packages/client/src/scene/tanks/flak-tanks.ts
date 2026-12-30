@@ -3,10 +3,10 @@ import { PAPER_WHITE, redSideStar, sideCross, sideStar } from "../solid/insignia
 import { mirrored } from "../solid/mirrored.ts";
 import { box, drum, ribs, tiers, tube } from "../solid/shapes.ts";
 import { GREEN, OLIVE, SAND, STEEL } from "./paints.ts";
-import { PANZER_4_GEAR, PANZER_4_HULL, PATCHES } from "./panzer-4.ts";
+import { PANZER_4_GEAR, PANZER_4_HULL, PANZER_4_LAMP, PATCHES } from "./panzer-4.ts";
 import type { TrackGear } from "./running-gear.ts";
-import { SHERMAN_GEAR, SHERMAN_HULL } from "./sherman.ts";
-import { antenna, GLASS, MACHINE_GUN, type TankModel, WOOD } from "./tank-parts.ts";
+import { SHERMAN_GEAR, SHERMAN_HULL, SHERMAN_LAMP } from "./sherman.ts";
+import { antenna, GLASS, headlamps, MACHINE_GUN, pairOf, type TankModel, WOOD } from "./tank-parts.ts";
 
 /** What can be seen of the inside from above. */
 const INSIDE = "#23241f";
@@ -65,6 +65,7 @@ export const SKINK: TankModel = {
     ...[-4.6, -1.6, 1.6, 4.6].map((x) => box([x - 0.5, 1, -1], [x + 0.5, 3.6, 2.4], WOOD)),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(SHERMAN_LAMP),
 };
 
 /** The whirlwind: nine plates without a roof, widest at half their height, around barrels in two rows. */
@@ -131,6 +132,7 @@ export const WIRBELWIND: TankModel = {
     ...mirrored(box([4, -2.6, -1], [6.4, -1.4, 3], BRASS)),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(PANZER_4_LAMP),
 };
 
 const ZSU_37_GEAR: TrackGear = {
@@ -144,6 +146,8 @@ const ZSU_37_GEAR: TrackGear = {
   drivesAhead: true,
   paint: GREEN,
 };
+
+const ZSU_37_LAMP = [10, 11.4, -24.6] as const;
 
 /** The ZSU-37: a small, light tank with a tall open box at its back, and one thin barrel. */
 export const ZSU_37: TankModel = {
@@ -172,7 +176,7 @@ export const ZSU_37: TankModel = {
       GREEN.light,
     ),
     box([-5.4, 11.4, -21.4], [-1.8, 12, -20], GLASS),
-    ...mirrored(tube([10, 11.4], [-24, -22], 0.9, GREEN.light)),
+    ...headlamps(ZSU_37_LAMP, 2.6, GREEN),
     ...[-12, -8.6, -5.2].map((z) => box([3, 13.4, z], [10, 13.8, z + 2.4], STEEL)),
     tube([13, 11.6], [-10, 4], 0.9, STEEL),
     tube([-13, 11.4], [-12, 8], 0.9, WOOD),
@@ -223,4 +227,5 @@ export const ZSU_37: TankModel = {
     ...mirrored(box([2.2, -0.6, -3.4], [4.4, 1.6, -2.8], GREEN.light)),
   ],
   machineGun: MACHINE_GUN,
+  lamps: pairOf(ZSU_37_LAMP),
 };
