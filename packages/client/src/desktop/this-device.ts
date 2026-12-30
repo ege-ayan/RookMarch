@@ -13,6 +13,8 @@ export function useDevice(): Device {
     };
     window.addEventListener("resize", look);
     MOUSE.addEventListener("change", look);
+    // The window may have changed since it was first drawn, before anybody listened.
+    look();
     return () => {
       window.removeEventListener("resize", look);
       MOUSE.removeEventListener("change", look);
