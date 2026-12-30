@@ -22,6 +22,8 @@ export default defineConfig({
   timeout: 4 * LOADING_MS,
   expect: { timeout: LOADING_MS },
   forbidOnly: ci,
+  // The computers of CI are shared and now and then stall while a map loads. What passes only then is told as flaky.
+  retries: ci ? 1 : 0,
   reporter: ci ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: ORIGIN,
