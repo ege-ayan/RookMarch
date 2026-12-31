@@ -370,7 +370,7 @@ function screen(): Html {
       <li>The game draws 720 lines and makes them larger. That is how it is meant to look. On a slow computer choose 360 in the settings and switch the shadows off, on a large screen choose 1080.</li>
       <li>A corner of the screen shows frames a second and your ping. Switch either of them off if it makes you nervous.</li>
       <li>Alt and Enter fill the whole screen.</li>
-      <li>Every faction has an anthem. Effects and music each have a volume of their own in the settings, all the way down to off.</li>
+      <li>There is no music, as you will want to hear where the shots come from. Wear headphones: a tank is heard long before it is seen.</li>
       <li>A recent Chrome, Edge, Firefox or Safari will do. Use a mouse: a touchpad works, but not for long.</li>
     </ul>`;
 }

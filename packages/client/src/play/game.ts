@@ -3,7 +3,7 @@ import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { heldWeapon, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Title } from "@rookmarch/shared/honours";
-import { MapId } from "@rookmarch/shared/maps/game-map";
+import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { groundedAt, isAtBase, zoneSites } from "@rookmarch/shared/maps/stage";
@@ -40,13 +40,12 @@ import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { holderOf, isInZone, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
 
-import { Music } from "../audio/music.ts";
+import type { Surroundings } from "../audio/ambience.ts";
 import { NightSound } from "../audio/night-voices.ts";
-import { cueFor, Scene } from "../audio/programme.ts";
 import { Sounds } from "../audio/sounds.ts";
 import { Controls, Lamp } from "../controls/controls.ts";
 import { Pointer } from "../controls/pointer.ts";
-import { CONQUEST, DEFEAT, fanfare } from "../honours/fanfares.ts";
+import { praising } from "../honours/cues.ts";
 import { Praises, weightOf } from "../honours/praises.ts";
 import { type Capture, type HudNews, HudNewsKind, type KillParty } from "../hud/hud-news.ts";
 import {
@@ -111,6 +110,7 @@ import { PilotHead } from "./cockpit-sight.ts";
 import { Crosshair } from "./crosshair.ts";
 import { Deployment, type Depot } from "./deployment.ts";
 import { along, type Look } from "./follow-view.ts";
+import { Footfalls } from "./footfalls.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
 import { HeadMotion } from "./head-motion.ts";
 import { Heart } from "./heart.ts";
@@ -214,6 +214,14 @@ const NO_COUNTERS = { stores: [], doors: [], engines: [] } as const;
 
 /** Faster than anyone walks. */
 const SPRINT_METRES_PER_SECOND = 5;
+/** Steps are not heard from further away than this. */
+const STEPS_METRES = 32;
+/** What is this near to a wall does not stand behind it. */
+const TOUCHING_METRES = 0.9;
+/** A roof is looked for this far over the eyes. */
+const ROOF_METRES = 9;
+/** How hard the wind blows near the ground, in metres per second. */
+const WEATHER = { mild: 5, cold: 13 } as const;
 
 /** How far apart the lines are for the guns of a vehicle, in radians. */
 const MOUNTED_SPREAD = 0.008;
@@ -237,6 +245,7 @@ export class Game {
   readonly #blood: Blood;
   readonly #heart = new Heart();
   readonly #ripples = new Ripples();
+  readonly #footfalls: Footfalls;
   readonly #strikePicture: HTMLElement;
   /** How far the weapon that the player fires is loaded. */
   readonly #loading = new Countdown();
@@ -255,8 +264,7 @@ export class Game {
   readonly #spectacle: Spectacle;
   /** Browsers allow sound only once the player has clicked. */
   #sounds: Sounds | null = null;
-  #effectsVolume: number;
-  readonly #music: Music;
+  #volume: number;
   #match: Match | null = null;
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
@@ -298,10 +306,10 @@ export class Game {
     this.#battlefield = battlefield;
     this.#events = events;
     this.#loadouts = chosenLoadouts(settings);
-    this.#effectsVolume = settings.effectsVolume;
-    this.#music = new Music(settings.musicVolume);
+    this.#volume = settings.volume;
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#battlefield.stage, settings);
+    this.#footfalls = new Footfalls(this.#world);
     this.#spectacle = new Spectacle(this.#world, this.#view, (chunks) => {
       this.#spoil(chunks);
     });
@@ -357,11 +365,10 @@ export class Game {
   }
 
   apply(settings: Settings): void {
-    const { sensitivity, effectsVolume, musicVolume } = settings;
+    const { sensitivity, volume } = settings;
     const loadouts = chosenLoadouts(settings);
-    this.#effectsVolume = effectsVolume;
-    this.#sounds?.setVolume(effectsVolume);
-    this.#music.setVolume(musicVolume);
+    this.#volume = volume;
+    this.#sounds?.setVolume(volume);
     this.#view.setQuality(settings);
     this.#controls.sensitivity = sensitivity;
     if (loadouts !== this.#loadouts) {
@@ -535,7 +542,8 @@ export class Game {
   /** Lets the mouse and keyboard steer. */
   takeControl(): void {
     this.#sounds ??= new Sounds();
-    this.#sounds.setVolume(this.#effectsVolume);
+    this.#sounds.walls = (from, to): boolean => isWalledOff(this.#world, from, to);
+    this.#sounds.setVolume(this.#volume);
     // Whoever took too long to come is on foot by now, and still where the vehicles are.
     this.#isMapOpen ||= this.#isAtBase();
     this.#controls.steer();
@@ -550,7 +558,6 @@ export class Game {
     this.#view.dispose();
     this.#map.dispose();
     void this.#sounds?.dispose();
-    void this.#music.dispose();
   }
 
   readonly #frame = (now: number): void => {
@@ -559,7 +566,6 @@ export class Game {
     this.#lastFrameAt = now;
     this.#play(now, seconds);
     this.#shown = this.#match?.shownAt(now) ?? NOTHING_SHOWN;
-    this.#music.play(cueFor(this.#match?.occasion(now) ?? { scene: Scene.menu }));
     this.#board();
     this.#remember(now, seconds);
     const cockpit = this.#cockpit(now, seconds);
@@ -576,6 +582,7 @@ export class Game {
     const isUnder = this.#isUnderWater(viewpoint.eyes);
     this.#sounds?.submerge(isUnder);
     this.#ripple(viewer, seconds);
+    this.#listen(viewer, viewpoint.eyes, seconds);
     const zones = this.#shownZones(seconds);
     this.#zones = zones;
     const cost = this.isHidden
@@ -666,7 +673,7 @@ export class Game {
     const { state, weapon } = weaponOf(actor);
     const seconds = state.reloadTicks / TICKS_PER_SECOND;
     const clicks = actor.ride === null ? reloadOf(heldWeapon(actor.soldier.arms)).clicks : MOUNTED_CLICKS;
-    this.#sounds?.reload(seconds, clicks);
+    this.#sounds?.reload(weapon, seconds, clicks);
     if (weapon === Weapon.garand) {
       this.#sounds?.ping(seconds * PING_AFTER);
     }
@@ -745,7 +752,7 @@ export class Game {
   }
 
   #hearing(): Hearing {
-    return { sounds: this.#sounds, ears: this.#ownPlace() ?? [0, 0, 0] };
+    return { sounds: this.#sounds, ears: this.#ownPlace() ?? [0, 0, 0], selfId: this.#match?.playerId ?? -1 };
   }
 
   #isReloading(): boolean {
@@ -823,6 +830,41 @@ export class Game {
     }
   }
 
+  /** Lets everybody's steps be heard, and what is around the player. */
+  #listen(viewer: Viewer, eyes: Position, seconds: number): void {
+    const { poses, tanks, planes, guns } = this.#shown;
+    const seated = new Set([
+      ...tanks.flatMap(({ driverId, gunnerId }) => [driverId, gunnerId]),
+      ...planes.map(({ pilotId }) => pilotId),
+      ...guns.map(({ gunnerId }) => gunnerId),
+    ]);
+    const player = this.#walkingPlayer();
+    const self = player === null ? [] : [shownSelf(player.soldier, player.eyes(), viewer, false).pose];
+    const others = poses.filter(({ id }) => id !== viewer.id && !seated.has(id));
+    const { steps, falls } = this.#footfalls.advance([...others, ...self], seconds);
+    for (const { id, place, ground, strength } of steps) {
+      if (Math.hypot(place[0] - eyes[0], place[1] - eyes[1], place[2] - eyes[2]) < STEPS_METRES) {
+        this.#sounds?.step(id === viewer.id ? null : place, ground, strength);
+      }
+    }
+    for (const { place } of falls) {
+      this.#sounds?.fall(place);
+    }
+    this.#sounds?.surround(this.#surroundings(eyes), seconds);
+  }
+
+  #surroundings(eyes: Position): Surroundings {
+    const isCold = this.#battlefield.map.climate === Climate.winter;
+    const plane = this.#ride?.seat === Seat.pilot ? this.#ride.plane : null;
+    const roof: Position = [eyes[0], eyes[1] + ROOF_METRES, eyes[2]];
+    return {
+      wind: this.#match === null ? 0 : (plane?.speed ?? WEATHER[isCold ? "cold" : "mild"]),
+      isCold,
+      isIndoors: plane === null && firstObstacle(this.#world, eyes, roof) !== null,
+      isWar: this.#match !== null && this.#night === null,
+    };
+  }
+
   #showShot(shooterId: number, bullets: readonly Bullet[]): void {
     const isOwn = shooterId === this.#match?.playerId;
     const input = this.#controls.read();
@@ -890,7 +932,7 @@ export class Game {
     const praise = this.#praises.next(now);
     if (praise !== null) {
       const { tier, flourish } = weightOf(praise);
-      this.#sounds?.praise(fanfare(tier, flourish));
+      this.#sounds?.praise(praising(tier, flourish));
       this.#events.newsArrived({ kind: HudNewsKind.praise, praise });
     }
   }
@@ -973,7 +1015,7 @@ export class Game {
       this.#events.newsArrived({ kind: HudNewsKind.zone, name: flag.name, team: holder });
     }
     if (isRemarkable) {
-      this.#sounds?.praise(isOurs ? CONQUEST : DEFEAT);
+      this.#sounds?.triumph(isOurs);
       this.#events.newsArrived({ kind: HudNewsKind.capture, ...flag, isOurs });
     } else if (holder !== null) {
       this.#sounds?.capture(isOurs);
@@ -1533,4 +1575,11 @@ export class Game {
     ];
     return { eyes, yaw: angle, pitch: FLIGHT.pitch };
   }
+}
+
+/** Whether something solid is between two places. What a sound comes from may itself touch the ground or a wall. */
+function isWalledOff(world: VoxelWorld, from: Position, to: Position): boolean {
+  const hit = firstObstacle(world, from, to);
+  const metres = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  return hit !== null && (1 - hit.share) * metres > TOUCHING_METRES;
 }

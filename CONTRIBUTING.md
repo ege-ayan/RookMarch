@@ -52,7 +52,7 @@ Some files are made by a command. Run it again after a change to what they come 
 | A model or a map | `pnpm --filter @rookmarch/site pictures`. `pictures tanks/` takes only those |
 | A page, a name or a picture of the website | `pnpm --filter @rookmarch/site cards`. `cards /weapons/` makes only those |
 | `packages/site/public/icon.svg` | `pnpm --filter @rookmarch/site icons` |
-| The score of the music | `pnpm --filter @rookmarch/tools music`. Needs `ffmpeg` |
+| Which recording makes which sound | `pnpm --filter @rookmarch/tools recordings <folder>`. Needs `ffmpeg` and both collections named in [SOURCES.md](packages/client/src/audio/recordings/SOURCES.md) |
 | `packages/server/wrangler.jsonc` | `pnpm --filter @rookmarch/server generate` |
 
 ## Sending it

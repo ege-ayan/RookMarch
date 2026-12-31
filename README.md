@@ -87,7 +87,7 @@ flowchart LR
 
 - **The server decides.** It simulates every match at 60 Hz, and clients send nothing but their input. They predict their own movement with the same code and correct it when the server disagrees.
 - **One set of rules.** `packages/shared` holds the whole simulation and runs on both sides. It is deterministic, so an explosion travels as 13 bytes and breaks the same blocks everywhere.
-- **Everything is code.** Maps, models, sounds and music are written in TypeScript. No map is ever downloaded: the browser builds it in a worker.
+- **Made by code.** Maps and models are written in TypeScript, and sounds are cut from public-domain recordings by a script. No map is ever downloaded: the browser builds it in a worker.
 - **No engine.** Physics, meshing, netcode and bots are our own, on a voxel world of 2048 × 128 × 1280 blocks.
 
 The reasons behind all of this are in the [game and technical plan](docs/PLAN.md).
@@ -111,7 +111,7 @@ The game is then on <http://localhost:5173>, and its server on port 8787. To pla
 | [`client`](packages/client) | The page: rendering, input, sound and menus |
 | [`server`](packages/server) | The lobby, the matches and the bots |
 | [`site`](packages/site) | The website, written from the game's own tables |
-| [`tools`](packages/tools) | Load test, fake players and the music |
+| [`tools`](packages/tools) | Load test, fake players and the cutting of recordings |
 
 ## Documentation
 

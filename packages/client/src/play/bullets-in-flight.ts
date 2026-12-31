@@ -51,6 +51,12 @@ type Flying = {
   pierced: Set<string>;
 };
 
+/** Whose ears hear what flies past them. */
+export type Listener = { id: number; ears: Position };
+
+/** A shot of somebody else that has flown past the ears without hitting anything there, so many metres away. */
+export type Passing = { weapon: Weapon; place: Position; metres: number };
+
 /** What has burst here before the server said so. */
 type Seen = { shooterId: number; weapon: Weapon; place: Position; ticksLeft: number };
 
@@ -60,6 +66,7 @@ export class BulletsInFlight {
   #flying: Flying[] = [];
   #seen: Seen[] = [];
   #remainder = 0;
+  #passings: Passing[] = [];
   /** By shooter. */
   readonly #shots = new Map<number, number>();
 
@@ -100,16 +107,23 @@ export class BulletsInFlight {
   }
 
   /** Lets time pass among everything that is shown. Returns what was struck. */
-  advance(seconds: number, scenery: Scenery): Impact[] {
+  advance(seconds: number, scenery: Scenery, listener: Listener | null = null): Impact[] {
     const impacts: Impact[] = [];
+    this.#passings = [];
     this.#remainder += seconds * TICKS_PER_SECOND;
     for (; this.#remainder >= 1; this.#remainder -= 1) {
       this.#seen = this.#seen
         .map((burst) => ({ ...burst, ticksLeft: burst.ticksLeft - 1 }))
         .filter(({ ticksLeft }) => ticksLeft > 0);
       this.#flying = this.#flying.filter((flying) => this.#fly(flying, scenery, impacts));
+      this.#listen(listener);
     }
     return impacts;
+  }
+
+  /** What has flown past the listener in the last advance. */
+  get passings(): readonly Passing[] {
+    return this.#passings;
   }
 
   tracers(): Tracer[] {
@@ -123,6 +137,21 @@ export class BulletsInFlight {
       const metres = ((ticks - 1 + this.#remainder) * Math.hypot(...bullet.velocity)) / TICKS_PER_SECOND;
       return [{ weapon: bullet.weapon, number, place, metres, ...lookAlong(bullet.velocity) }];
     });
+  }
+
+  #listen(listener: Listener | null): void {
+    if (listener === null) {
+      return;
+    }
+    const { id, ears } = listener;
+    for (const { bullet, next, shooterId } of this.#flying) {
+      const share = shareNearest(bullet.position, next.position, ears);
+      if (shooterId !== id && share >= 0 && share < 1) {
+        const [x, y, z] = placeBetween(bullet.position, next.position, share);
+        const metres = Math.hypot(x - ears[0], y - ears[1], z - ears[2]);
+        this.#passings.push({ weapon: bullet.weapon, place: [x, y, z], metres });
+      }
+    }
   }
 
   /** False when the bullet has ended. */
@@ -198,6 +227,14 @@ function hasPassed({ position, velocity }: Bullet, place: Position): boolean {
     return sum + (metres - (position[axis] ?? 0)) * (velocity[axis] ?? 0);
   }, 0);
   return ahead <= 0;
+}
+
+/** The share of a straight way at which it comes nearest to a place. Less than 0 is before it, and more than 1 behind. */
+function shareNearest(from: Position, to: Position, place: Position): number {
+  const way = to.map((at, axis) => at - (from[axis] ?? 0));
+  const length = way.reduce((sum, metres) => sum + metres ** 2, 0);
+  const along = way.reduce((sum, metres, axis) => sum + metres * ((place[axis] ?? 0) - (from[axis] ?? 0)), 0);
+  return length === 0 ? -1 : along / length;
 }
 
 function isNear(one: Position, other: Position): boolean {

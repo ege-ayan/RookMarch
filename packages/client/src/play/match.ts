@@ -7,13 +7,10 @@ import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
-import { mapOf } from "@rookmarch/shared/maps/maps";
-import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import { NightPhase, type NightState } from "@rookmarch/shared/night/night-state";
-import { Omen } from "@rookmarch/shared/night/omens";
+import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
@@ -26,9 +23,8 @@ import type {
   StrikeNews,
   WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
-import { Side } from "@rookmarch/shared/room-plan";
-import { Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { leaderOf, type Standings } from "@rookmarch/shared/standings";
+import { type Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
@@ -36,7 +32,6 @@ import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { ZoneState } from "@rookmarch/shared/zones";
 
-import { type Occasion, Scene } from "../audio/programme.ts";
 import type { NetworkConditions } from "../network/simulated-network.ts";
 import { HordePlayback } from "../night/horde-playback.ts";
 import { type Entrant, RoomConnection } from "../room/room-connection.ts";
@@ -332,35 +327,6 @@ export class Match {
     return this.#standings === null ? null : this.secondsUntil(this.#standings.endsAt, now);
   }
 
-  /** What goes on, for the music to suit it. */
-  occasion(now: number): Occasion {
-    if (this.#room === null) {
-      return { scene: Scene.menu };
-    }
-    const { lineup, plan } = this.#room;
-    const standings = this.#standings;
-    if (lineup?.mode === Mode.night) {
-      const { phase = NightPhase.rest, wave = 1, omen } = this.#night ?? {};
-      return { scene: Scene.night, team: this.team, phase, wave, omen: omen?.kind ?? Omen.none };
-    }
-    if (lineup === null || standings === null) {
-      return { scene: Scene.lobby, team: teamInLobby(plan) };
-    }
-    const { team } = this;
-    if (standings.isOver) {
-      return { scene: Scene.result, winner: leaderOf(standings) };
-    }
-    const seconds = this.secondsUntil(standings.endsAt, now);
-    const progress = Math.max(...Object.values(standings.points)) / standings.goal;
-    return {
-      scene: Scene.battle,
-      team,
-      secondsPlayed: plan.settings.matchMinutes * 60 - seconds,
-      secondsLeft: seconds,
-      progress,
-    };
-  }
-
   /** The same to a fraction of a second, 0 before the first word of it. */
   timeLeft(now: number): number {
     return this.#standings === null ? 0 : this.#timeUntil(this.#standings.endsAt, now);
@@ -566,10 +532,4 @@ export class Match {
     this.#room = room;
     this.#events.roomChanged(room);
   }
-}
-
-/** The country of the side that the player has taken for the next match. */
-function teamInLobby({ firstMap, members, selfId }: PlanNews): Team {
-  const side = members.find(({ id }) => id === selfId)?.side ?? Side.west;
-  return teamsOf(mapOf(firstMap))[side];
 }

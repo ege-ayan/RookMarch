@@ -2,7 +2,6 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
 import { NightSound } from "../audio/night-voices.ts";
-import { FOXTROT } from "../audio/tracks.ts";
 import { Cry } from "../night/dead-voices.ts";
 import { atTable, MIDDLE } from "./card-table.ts";
 import { Role } from "./figure-models.ts";
@@ -38,7 +37,6 @@ function receiverOn([x, y, z]: Position, yaw: number = Facing.east): ShownProp {
 
 const CALL: Shot = {
   seconds: 12.2,
-  score: { track: FOXTROT, loudness: 0.34 },
   picture: (seconds) => {
     const caller: Player = {
       ...{ role: hohenlaun, ...CALLER, size: 0.96 },
@@ -112,7 +110,6 @@ function atDesk(isLifted: boolean): ShownProp[] {
 
 const FRONT_DESK: Shot = {
   seconds: 11,
-  score: { track: FOXTROT, loudness: 0.12 },
   picture: (seconds) => {
     const hasHungUp = seconds > 5;
     const clerk: Player = {
@@ -163,7 +160,6 @@ const LAMP_EVERY = 0.075;
 
 const SWITCHBOARD: Shot = {
   seconds: 6.6,
-  score: null,
   picture: (seconds) => {
     const into = eased(seconds, 0.7, PLUGGED_SECONDS);
     const [x, y, z] = at(22.24, 1.18, 41.1);
@@ -302,7 +298,6 @@ const QUEUE: readonly (readonly [east: number, south: number])[][] = [
 
 const CORRIDOR: Shot = {
   seconds: 7.6,
-  score: { track: FOXTROT, loudness: 0.07 },
   opensDoor: true,
   picture: (seconds) => {
     const isDark = BLINKS.some(({ from, to }) => seconds >= from && seconds < to);

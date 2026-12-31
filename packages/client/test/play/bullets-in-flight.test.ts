@@ -52,6 +52,22 @@ function fireAt(
 }
 
 describe("bullets in flight", () => {
+  it("are heard once by whoever they miss, and not by whoever fires them", () => {
+    const heardBy = (id: number, ears: [number, number, number]): number[] => {
+      const bullets = new BulletsInFlight(world);
+      bullets.add(1, bulletTowards(Weapon.garand, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
+      return Array.from({ length: 72 }, () => {
+        bullets.advance(1 / 144, NOTHING_SHOWN, { id, ears });
+        return bullets.passings.map(({ metres }) => metres);
+      }).flat();
+    };
+    const missed = heardBy(2, [30, 6.2, 23]);
+    expect(missed).toHaveLength(1);
+    expect(missed[0]).toBeCloseTo(3, 1);
+    expect(heardBy(1, [30, 6.2, 23])).toEqual([]);
+    expect(heardBy(2, [5, 6.2, 23])).toEqual([]);
+  });
+
   it("strike the wall behind once, on the side they came from", () => {
     const impacts = fireAt([]);
     expect(impacts).toHaveLength(1);

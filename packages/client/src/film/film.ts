@@ -4,7 +4,6 @@ import { Material } from "@rookmarch/shared/world/material";
 import type { Block } from "@rookmarch/shared/world/voxel-world";
 
 import { openness, type Syllable, syllablesOf } from "../audio/mumble.ts";
-import type { Music } from "../audio/music.ts";
 import type { Sounds } from "../audio/sounds.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
@@ -32,7 +31,6 @@ type FilmParts = {
   stage: Stage;
   quality: PictureQuality;
   sounds: Sounds;
-  music: Music;
   onWords: (words: Words) => void;
   onEnd: () => void;
 };
@@ -137,9 +135,6 @@ export class Film {
     this.#lastShotSeconds = 0;
     this.#acting.cut();
     this.#night.forget();
-    if (shot.score !== undefined) {
-      this.#parts.music.play(shot.score === null ? null : { from: 0, ...shot.score });
-    }
     if (shot.opensDoor === true) {
       this.#openDoor();
     }

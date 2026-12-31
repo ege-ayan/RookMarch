@@ -8,7 +8,7 @@
   "scripts": {
     "crowd": "node src/crowd.ts",
     "load-test": "node src/load-test.ts",
-    "music": "node src/music/render.ts",
+    "recordings": "node src/recordings/cut-recordings.ts",
     "typecheck": "tsc --build"
   },
   "dependencies": {

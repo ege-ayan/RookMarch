@@ -1,31 +1,65 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 
+import { Recorded } from "./recorded.ts";
+
 /** A short burst of noise or a tone. Frequencies are in hertz and glide from the first to the second. */
 export type Voice = { from: number; to: number; seconds: number; volume: number; delay?: number };
 
-/** What a shot sounds like: the crack and hiss of it, and the thump beneath. */
+/** A shot of which there is no recording: the crack and hiss of it, and the thump beneath. */
 export type ShotVoice = { hiss: Voice; tone: Voice };
 
-const RIFLE: ShotVoice = {
-  hiss: { from: 5200, to: 260, seconds: 0.32, volume: 0.9 },
-  tone: { from: 150, to: 38, seconds: 0.16, volume: 0.8 },
+/** A shot that was recorded. */
+export type ShotSound = {
+  near: Recorded;
+  /** What rings out after the last shot of a burst. Null for a shot that has its echo with it. */
+  echo: Recorded | null;
+  /** The same from so far away that only the low tones are left. */
+  far: Recorded;
+  volume: number;
+  /** How fast it is played: slower is deeper, and sounds larger. */
+  rate: number;
+  /** Up to so many metres it is as loud as it gets. */
+  reach: number;
 };
-const HEAVY_RIFLE: ShotVoice = {
-  hiss: { from: 5600, to: 200, seconds: 0.44, volume: 1 },
-  tone: { from: 138, to: 32, seconds: 0.2, volume: 0.95 },
+
+const RIFLE: ShotSound = {
+  ...{ near: Recorded.shotRifle, echo: null, far: Recorded.farShot },
+  ...{ volume: 0.85, rate: 1, reach: 18 },
 };
-const SHOTGUN: ShotVoice = {
-  hiss: { from: 3600, to: 130, seconds: 0.5, volume: 1.35 },
-  tone: { from: 118, to: 27, seconds: 0.3, volume: 1.4 },
+const CARBINE: ShotSound = { ...RIFLE, near: Recorded.shotCarbine };
+const MOSIN: ShotSound = { ...RIFLE, near: Recorded.shotMosin };
+const SEMI_AUTOMATIC: ShotSound = { ...RIFLE, near: Recorded.shotSemi, volume: 0.8 };
+const PISTOL: ShotSound = { ...RIFLE, near: Recorded.shotPistol, volume: 0.6, reach: 12 };
+const COLT: ShotSound = { ...PISTOL, near: Recorded.shotColt, volume: 0.68 };
+const REVOLVER: ShotSound = { ...PISTOL, near: Recorded.shotRevolver, volume: 0.75 };
+const SHOTGUN: ShotSound = { ...RIFLE, near: Recorded.shotShotgun, volume: 0.95 };
+const DOUBLE_BARREL: ShotSound = { ...SHOTGUN, near: Recorded.shotDouble };
+const SUBMACHINE_GUN: ShotSound = {
+  ...{ near: Recorded.burstSmg, echo: Recorded.echoSmg, far: Recorded.farShot },
+  ...{ volume: 0.62, rate: 1, reach: 14 },
 };
-const PISTOL: ShotVoice = {
-  hiss: { from: 3700, to: 480, seconds: 0.14, volume: 0.55 },
-  tone: { from: 205, to: 80, seconds: 0.08, volume: 0.5 },
+const PPSH: ShotSound = { ...SUBMACHINE_GUN, near: Recorded.burstPpsh, echo: Recorded.echoPpsh };
+const MACHINE_GUN: ShotSound = {
+  ...{ near: Recorded.burstGun, echo: Recorded.echoGun, far: Recorded.farShot },
+  ...{ volume: 0.74, rate: 1, reach: 20 },
 };
-const LAUNCHER: ShotVoice = {
-  hiss: { from: 1800, to: 420, seconds: 0.7, volume: 0.9 },
-  tone: { from: 95, to: 45, seconds: 0.3, volume: 0.6 },
+/** Of a calibre between that of a rifle and that of a cannon. */
+const WING_GUN: ShotSound = { ...MACHINE_GUN, near: Recorded.burstHeavy, volume: 0.6, rate: 1.2, reach: 26 };
+const LIGHT_CANNON: ShotSound = { ...WING_GUN, volume: 0.75, rate: 1 };
+const FLAK: ShotSound = {
+  ...{ near: Recorded.gunLight, echo: null, far: Recorded.farGun },
+  ...{ volume: 0.9, rate: 1, reach: 34 },
 };
+const TANK_GUN: ShotSound = { ...FLAK, near: Recorded.gunTank, volume: 1.15, reach: 45 };
+const HEAVY_GUN: ShotSound = { ...TANK_GUN, near: Recorded.gunHeavy, volume: 1.3, reach: 55 };
+const ROCKET: ShotSound = { ...FLAK, near: Recorded.gunRocket, volume: 0.95, reach: 24 };
+/** It whistles all the way down. */
+const BOMB: ShotSound = { ...FLAK, near: Recorded.shellFalls, far: Recorded.shellFalls, volume: 0.45, reach: 30 };
+
+function at(sound: ShotSound, change: Partial<ShotSound>): ShotSound {
+  return { ...sound, ...change };
+}
+
 /** The air that a blade cuts. */
 const BLADE: ShotVoice = {
   hiss: { from: 2600, to: 700, seconds: 0.13, volume: 0.3 },
@@ -42,138 +76,65 @@ const THROW: ShotVoice = {
   tone: { from: 120, to: 80, seconds: 0.05, volume: 0.06 },
 };
 
-const TANK_GUN: ShotVoice = {
-  hiss: { from: 2600, to: 90, seconds: 1, volume: 1.2 },
-  tone: { from: 88, to: 24, seconds: 0.6, volume: 1.4 },
-};
-/** Longer barrels crack. */
-const LONG_TANK_GUN: ShotVoice = {
-  hiss: { from: 3400, to: 100, seconds: 1.05, volume: 1.25 },
-  tone: { from: 96, to: 24, seconds: 0.6, volume: 1.35 },
-};
-const HEAVY_GUN: ShotVoice = {
-  hiss: { from: 2300, to: 70, seconds: 1.3, volume: 1.3 },
-  tone: { from: 74, to: 20, seconds: 0.8, volume: 1.5 },
-};
-const LIGHT_CANNONS: ShotVoice = {
-  hiss: { from: 3000, to: 260, seconds: 0.13, volume: 0.6 },
-  tone: { from: 142, to: 46, seconds: 0.1, volume: 0.7 },
-};
-const WING_GUNS: ShotVoice = {
-  hiss: { from: 3600, to: 420, seconds: 0.1, volume: 0.45 },
-  tone: { from: 118, to: 52, seconds: 0.08, volume: 0.5 },
-};
-const WING_CANNONS: ShotVoice = {
-  hiss: { from: 2900, to: 280, seconds: 0.15, volume: 0.6 },
-  tone: { from: 104, to: 40, seconds: 0.12, volume: 0.7 },
-};
-
 /** Only the clank of letting go. */
 const RELEASE: ShotVoice = {
   hiss: { from: 1300, to: 380, seconds: 0.12, volume: 0.4 },
   tone: { from: 210, to: 85, seconds: 0.14, volume: 0.35 },
 };
 
-export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
+export const SHOTS: Readonly<Record<Weapon, ShotSound | ShotVoice>> = {
   [Weapon.garand]: RIFLE,
-  [Weapon.gewehr43]: RIFLE,
-  [Weapon.springfieldScoped]: HEAVY_RIFLE,
-  [Weapon.kar98kScoped]: HEAVY_RIFLE,
-  [Weapon.thompson]: {
-    hiss: { from: 2900, to: 420, seconds: 0.12, volume: 0.55 },
-    tone: { from: 175, to: 70, seconds: 0.08, volume: 0.6 },
-  },
-  [Weapon.mp40]: {
-    hiss: { from: 3300, to: 520, seconds: 0.11, volume: 0.5 },
-    tone: { from: 205, to: 85, seconds: 0.07, volume: 0.55 },
-  },
-  [Weapon.bar]: {
-    hiss: { from: 4400, to: 240, seconds: 0.22, volume: 0.75 },
-    tone: { from: 128, to: 40, seconds: 0.13, volume: 0.8 },
-  },
-  /** So quick that the shots run into each other. */
-  [Weapon.mg42]: {
-    hiss: { from: 4900, to: 700, seconds: 0.07, volume: 0.55 },
-    tone: { from: 160, to: 62, seconds: 0.06, volume: 0.65 },
-  },
+  [Weapon.gewehr43]: CARBINE,
+  [Weapon.springfieldScoped]: at(RIFLE, { rate: 0.93 }),
+  [Weapon.kar98kScoped]: at(CARBINE, { rate: 0.93 }),
+  [Weapon.thompson]: at(SUBMACHINE_GUN, { rate: 0.84, volume: 0.75 }),
+  [Weapon.mp40]: SUBMACHINE_GUN,
+  [Weapon.bar]: at(MACHINE_GUN, { rate: 0.9 }),
+  [Weapon.mg42]: at(MACHINE_GUN, { rate: 1.14 }),
   [Weapon.trenchGun]: SHOTGUN,
-  [Weapon.svt40]: RIFLE,
-  [Weapon.mosinScoped]: HEAVY_RIFLE,
-  [Weapon.ppsh]: {
-    hiss: { from: 3900, to: 640, seconds: 0.09, volume: 0.48 },
-    tone: { from: 225, to: 95, seconds: 0.06, volume: 0.5 },
-  },
-  [Weapon.dp27]: {
-    hiss: { from: 4100, to: 260, seconds: 0.2, volume: 0.72 },
-    tone: { from: 118, to: 42, seconds: 0.13, volume: 0.8 },
-  },
-  /** Closer to a cannon than to a rifle. */
-  [Weapon.ptrs]: {
-    hiss: { from: 4600, to: 120, seconds: 0.62, volume: 1.15 },
-    tone: { from: 104, to: 26, seconds: 0.32, volume: 1.2 },
-  },
-  [Weapon.tozB]: SHOTGUN,
-  [Weapon.tokarev]: PISTOL,
-  [Weapon.drilling]: SHOTGUN,
-  [Weapon.colt]: PISTOL,
+  [Weapon.svt40]: SEMI_AUTOMATIC,
+  [Weapon.mosinScoped]: MOSIN,
+  [Weapon.ppsh]: PPSH,
+  [Weapon.dp27]: at(MACHINE_GUN, { rate: 0.86 }),
+  [Weapon.ptrs]: at(MOSIN, { rate: 0.66, volume: 1, reach: 26 }),
+  [Weapon.tozB]: DOUBLE_BARREL,
+  [Weapon.tokarev]: at(PISTOL, { rate: 1.08 }),
+  [Weapon.drilling]: DOUBLE_BARREL,
+  [Weapon.colt]: COLT,
   [Weapon.luger]: PISTOL,
-  [Weapon.bazooka]: LAUNCHER,
-  [Weapon.panzerschreck]: LAUNCHER,
+  [Weapon.bazooka]: ROCKET,
+  [Weapon.panzerschreck]: at(ROCKET, { rate: 0.9 }),
   [Weapon.spade]: BLADE,
   [Weapon.knife]: BLADE,
   [Weapon.grenade]: THROW,
   [Weapon.smokeGrenade]: THROW,
   [Weapon.ammoBox]: THROW,
-  [Weapon.machineGun]: {
-    hiss: { from: 3900, to: 300, seconds: 0.16, volume: 0.65 },
-    tone: { from: 130, to: 48, seconds: 0.1, volume: 0.7 },
-  },
+  [Weapon.machineGun]: at(MACHINE_GUN, { rate: 0.92 }),
   [Weapon.heavyCannon]: HEAVY_GUN,
   [Weapon.shermanGun]: TANK_GUN,
-  [Weapon.panzer4Gun]: LONG_TANK_GUN,
-  [Weapon.t34Gun]: TANK_GUN,
-  [Weapon.pershingGun]: HEAVY_GUN,
-  [Weapon.tigerGun]: {
-    hiss: { from: 3900, to: 80, seconds: 1.4, volume: 1.4 },
-    tone: { from: 86, to: 20, seconds: 0.85, volume: 1.5 },
-  },
-  /** More of a thump than a crack. */
-  [Weapon.is2Gun]: {
-    hiss: { from: 1700, to: 55, seconds: 1.7, volume: 1.4 },
-    tone: { from: 62, to: 16, seconds: 1.1, volume: 1.7 },
-  },
-  [Weapon.skinkGuns]: LIGHT_CANNONS,
-  /** So quick that its shots run into each other. */
-  [Weapon.wirbelwindGuns]: {
-    hiss: { from: 3300, to: 320, seconds: 0.1, volume: 0.55 },
-    tone: { from: 156, to: 54, seconds: 0.08, volume: 0.65 },
-  },
-  [Weapon.zsu37Gun]: {
-    hiss: { from: 3300, to: 160, seconds: 0.3, volume: 0.85 },
-    tone: { from: 124, to: 34, seconds: 0.2, volume: 0.95 },
-  },
-  [Weapon.mustangGuns]: WING_GUNS,
-  [Weapon.messerschmittGuns]: WING_CANNONS,
-  [Weapon.yak9Guns]: WING_CANNONS,
-  [Weapon.lightningGuns]: WING_GUNS,
-  [Weapon.fockeWulfGuns]: WING_CANNONS,
-  [Weapon.la5Guns]: WING_CANNONS,
-  [Weapon.dauntlessGuns]: WING_GUNS,
-  /** Of the calibre of a rifle. */
-  [Weapon.stukaGuns]: {
-    hiss: { from: 4300, to: 620, seconds: 0.08, volume: 0.35 },
-    tone: { from: 160, to: 70, seconds: 0.06, volume: 0.35 },
-  },
-  [Weapon.il2Guns]: {
-    hiss: { from: 2700, to: 200, seconds: 0.2, volume: 0.75 },
-    tone: { from: 98, to: 34, seconds: 0.16, volume: 0.85 },
-  },
-  [Weapon.mustangBomb]: RELEASE,
-  [Weapon.messerschmittBomb]: RELEASE,
-  [Weapon.yak9Bomb]: RELEASE,
-  [Weapon.dauntlessBomb]: RELEASE,
-  [Weapon.stukaBomb]: RELEASE,
-  [Weapon.il2Bomb]: RELEASE,
+  [Weapon.panzer4Gun]: at(TANK_GUN, { rate: 1.1 }),
+  [Weapon.t34Gun]: at(TANK_GUN, { rate: 0.95 }),
+  [Weapon.pershingGun]: at(HEAVY_GUN, { rate: 1.05 }),
+  [Weapon.tigerGun]: at(HEAVY_GUN, { rate: 1.12 }),
+  [Weapon.is2Gun]: at(HEAVY_GUN, { rate: 0.84 }),
+  [Weapon.skinkGuns]: LIGHT_CANNON,
+  [Weapon.wirbelwindGuns]: at(LIGHT_CANNON, { rate: 1.12 }),
+  [Weapon.zsu37Gun]: FLAK,
+  [Weapon.mustangGuns]: WING_GUN,
+  [Weapon.messerschmittGuns]: LIGHT_CANNON,
+  [Weapon.yak9Guns]: LIGHT_CANNON,
+  [Weapon.lightningGuns]: WING_GUN,
+  [Weapon.fockeWulfGuns]: LIGHT_CANNON,
+  [Weapon.la5Guns]: LIGHT_CANNON,
+  [Weapon.dauntlessGuns]: WING_GUN,
+  [Weapon.stukaGuns]: at(MACHINE_GUN, { rate: 1.1, volume: 0.6 }),
+  [Weapon.il2Guns]: at(LIGHT_CANNON, { rate: 0.85 }),
+  [Weapon.mustangBomb]: BOMB,
+  [Weapon.messerschmittBomb]: BOMB,
+  [Weapon.yak9Bomb]: BOMB,
+  [Weapon.dauntlessBomb]: BOMB,
+  [Weapon.stukaBomb]: BOMB,
+  [Weapon.il2Bomb]: BOMB,
   [Weapon.charge]: RELEASE,
   [Weapon.ram]: RELEASE,
   [Weapon.horns]: RELEASE,
@@ -182,14 +143,8 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 5200, to: 2200, seconds: 0.12, volume: 0.4 },
     tone: { from: 520, to: 240, seconds: 0.05, volume: 0.15 },
   },
-  [Weapon.flak]: {
-    hiss: { from: 3300, to: 180, seconds: 0.24, volume: 0.8 },
-    tone: { from: 135, to: 36, seconds: 0.17, volume: 0.9 },
-  },
-  [Weapon.owen]: {
-    hiss: { from: 2700, to: 480, seconds: 0.12, volume: 0.52 },
-    tone: { from: 182, to: 76, seconds: 0.08, volume: 0.58 },
-  },
+  [Weapon.flak]: FLAK,
+  [Weapon.owen]: at(SUBMACHINE_GUN, { rate: 0.94 }),
   /** A spring, and something heavy that leaves. */
   [Weapon.piat]: {
     hiss: { from: 900, to: 260, seconds: 0.24, volume: 0.5 },
@@ -200,48 +155,17 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 1100, to: 500, seconds: 0.07, volume: 0.14 },
     tone: { from: 170, to: 110, seconds: 0.05, volume: 0.1 },
   },
-  [Weapon.mg34]: {
-    hiss: { from: 4700, to: 520, seconds: 0.11, volume: 0.62 },
-    tone: { from: 150, to: 54, seconds: 0.08, volume: 0.7 },
-  },
-  [Weapon.beretta38]: {
-    hiss: { from: 3500, to: 460, seconds: 0.11, volume: 0.52 },
-    tone: { from: 195, to: 80, seconds: 0.07, volume: 0.55 },
-  },
-  [Weapon.p38]: PISTOL,
-  [Weapon.volkssturmgewehr]: {
-    hiss: { from: 4200, to: 340, seconds: 0.2, volume: 0.75 },
-    tone: { from: 156, to: 50, seconds: 0.11, volume: 0.7 },
-  },
-  [Weapon.avs36]: {
-    hiss: { from: 5400, to: 320, seconds: 0.2, volume: 0.8 },
-    tone: { from: 146, to: 42, seconds: 0.12, volume: 0.8 },
-  },
-  [Weapon.fedorov]: {
-    hiss: { from: 4300, to: 360, seconds: 0.16, volume: 0.68 },
-    tone: { from: 164, to: 54, seconds: 0.1, volume: 0.7 },
-  },
-  [Weapon.pps43]: {
-    hiss: { from: 3700, to: 600, seconds: 0.1, volume: 0.48 },
-    tone: { from: 215, to: 90, seconds: 0.07, volume: 0.5 },
-  },
-  [Weapon.maximTokarev]: {
-    hiss: { from: 3700, to: 240, seconds: 0.19, volume: 0.74 },
-    tone: { from: 108, to: 38, seconds: 0.14, volume: 0.88 },
-  },
-  [Weapon.nagant]: {
-    hiss: { from: 3300, to: 340, seconds: 0.2, volume: 0.65 },
-    tone: { from: 178, to: 60, seconds: 0.12, volume: 0.65 },
-  },
-  /** Most of its powder burns outside. */
-  [Weapon.obrez]: {
-    hiss: { from: 5000, to: 120, seconds: 0.6, volume: 1.4 },
-    tone: { from: 126, to: 28, seconds: 0.32, volume: 1.4 },
-  },
-  [Weapon.quadMaxim]: {
-    hiss: { from: 4000, to: 420, seconds: 0.09, volume: 0.6 },
-    tone: { from: 138, to: 52, seconds: 0.07, volume: 0.66 },
-  },
+  [Weapon.mg34]: at(MACHINE_GUN, { rate: 1.06 }),
+  [Weapon.beretta38]: at(SUBMACHINE_GUN, { rate: 1.05 }),
+  [Weapon.p38]: at(PISTOL, { rate: 0.96 }),
+  [Weapon.volkssturmgewehr]: at(SEMI_AUTOMATIC, { rate: 1.05 }),
+  [Weapon.avs36]: at(MACHINE_GUN, { rate: 0.96 }),
+  [Weapon.fedorov]: at(MACHINE_GUN, { rate: 1.03 }),
+  [Weapon.pps43]: at(PPSH, { rate: 0.94 }),
+  [Weapon.maximTokarev]: at(MACHINE_GUN, { rate: 0.84 }),
+  [Weapon.nagant]: REVOLVER,
+  [Weapon.obrez]: at(MOSIN, { rate: 0.9, volume: 1 }),
+  [Weapon.quadMaxim]: at(MACHINE_GUN, { rate: 1.02 }),
   [Weapon.medicineBox]: THROW,
   [Weapon.repairKit]: {
     hiss: { from: 4800, to: 2200, seconds: 0.07, volume: 0.3 },
@@ -255,51 +179,18 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.bouncingMine]: THROW,
   [Weapon.airStrike]: RELEASE,
   [Weapon.mineBurst]: RELEASE,
-  [Weapon.sten]: {
-    hiss: { from: 3100, to: 560, seconds: 0.1, volume: 0.5 },
-    tone: { from: 190, to: 82, seconds: 0.07, volume: 0.55 },
-  },
-  [Weapon.greaseGun]: {
-    hiss: { from: 2300, to: 300, seconds: 0.14, volume: 0.55 },
-    tone: { from: 150, to: 58, seconds: 0.1, volume: 0.7 },
-  },
-  [Weapon.m1Carbine]: {
-    hiss: { from: 4400, to: 380, seconds: 0.2, volume: 0.7 },
-    tone: { from: 170, to: 56, seconds: 0.11, volume: 0.6 },
-  },
-  [Weapon.webley]: {
-    hiss: { from: 3000, to: 180, seconds: 0.3, volume: 0.85 },
-    tone: { from: 150, to: 42, seconds: 0.17, volume: 0.95 },
-  },
-  [Weapon.mauserC96]: {
-    hiss: { from: 4100, to: 640, seconds: 0.09, volume: 0.5 },
-    tone: { from: 230, to: 96, seconds: 0.06, volume: 0.5 },
-  },
-  [Weapon.sawnOff]: {
-    hiss: { from: 3200, to: 100, seconds: 0.62, volume: 1.5 },
-    tone: { from: 110, to: 24, seconds: 0.36, volume: 1.6 },
-  },
-  [Weapon.stg44]: {
-    hiss: { from: 3900, to: 320, seconds: 0.15, volume: 0.68 },
-    tone: { from: 150, to: 52, seconds: 0.1, volume: 0.75 },
-  },
-  [Weapon.fg42]: {
-    hiss: { from: 4600, to: 300, seconds: 0.17, volume: 0.72 },
-    tone: { from: 140, to: 46, seconds: 0.11, volume: 0.78 },
-  },
-  [Weapon.bren]: {
-    hiss: { from: 4200, to: 240, seconds: 0.2, volume: 0.74 },
-    tone: { from: 124, to: 42, seconds: 0.14, volume: 0.82 },
-  },
-  [Weapon.browning]: {
-    hiss: { from: 4000, to: 260, seconds: 0.18, volume: 0.76 },
-    tone: { from: 112, to: 38, seconds: 0.13, volume: 0.88 },
-  },
-  [Weapon.auto5]: SHOTGUN,
-  [Weapon.panzerfaust]: {
-    hiss: { from: 1500, to: 240, seconds: 0.6, volume: 1 },
-    tone: { from: 88, to: 36, seconds: 0.32, volume: 0.9 },
-  },
+  [Weapon.sten]: at(SUBMACHINE_GUN, { rate: 1.08 }),
+  [Weapon.greaseGun]: at(SUBMACHINE_GUN, { rate: 0.76 }),
+  [Weapon.m1Carbine]: at(SEMI_AUTOMATIC, { rate: 1.12, volume: 0.7 }),
+  [Weapon.webley]: at(REVOLVER, { rate: 0.86 }),
+  [Weapon.mauserC96]: at(PISTOL, { rate: 1.14 }),
+  [Weapon.sawnOff]: at(DOUBLE_BARREL, { rate: 0.86, volume: 1 }),
+  [Weapon.stg44]: at(MACHINE_GUN, { rate: 1.08, volume: 0.75 }),
+  [Weapon.fg42]: at(MACHINE_GUN, { rate: 1 }),
+  [Weapon.bren]: at(MACHINE_GUN, { rate: 0.88 }),
+  [Weapon.browning]: at(MACHINE_GUN, { rate: 0.94 }),
+  [Weapon.auto5]: at(SHOTGUN, { rate: 1.05 }),
+  [Weapon.panzerfaust]: at(ROCKET, { rate: 0.8 }),
   [Weapon.grenadePistol]: {
     hiss: { from: 1400, to: 220, seconds: 0.22, volume: 0.65 },
     tone: { from: 140, to: 48, seconds: 0.2, volume: 0.85 },
@@ -339,10 +230,7 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
     hiss: { from: 6200, to: 2600, seconds: 0.7, volume: 0.55 },
     tone: { from: 310, to: 220, seconds: 0.4, volume: 0.4 },
   },
-  [Weapon.pocket88]: {
-    hiss: { from: 3700, to: 70, seconds: 1.5, volume: 1.5 },
-    tone: { from: 90, to: 20, seconds: 0.9, volume: 1.6 },
-  },
+  [Weapon.pocket88]: at(HEAVY_GUN, { rate: 1.1 }),
   [Weapon.scythe]: {
     hiss: { from: 3000, to: 600, seconds: 0.24, volume: 0.42 },
     tone: { from: 300, to: 140, seconds: 0.12, volume: 0.1 },
@@ -369,10 +257,7 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   [Weapon.barrage]: RELEASE,
   [Weapon.blockbuster]: RELEASE,
   [Weapon.chandelier]: RELEASE,
-  [Weapon.clockGun]: {
-    hiss: { from: 3900, to: 420, seconds: 0.12, volume: 0.6 },
-    tone: { from: 150, to: 60, seconds: 0.09, volume: 0.6 },
-  },
+  [Weapon.clockGun]: at(MACHINE_GUN, { rate: 1.1 }),
   [Weapon.satchel]: THROW,
   [Weapon.spark]: {
     hiss: { from: 7000, to: 1200, seconds: 0.3, volume: 0.6 },
@@ -384,11 +269,15 @@ export const SHOTS: Readonly<Record<Weapon, ShotVoice>> = {
   },
 };
 
-/** When the bolt or the pump of a weapon is heard after a shot, in seconds: back, and home again. */
-const BOLT = [0.38, 0.66] as const;
-const PUMP = [0.24, 0.44] as const;
+/** When the bolt or the pump of a weapon is heard after a shot, in seconds. */
+const BOLT = { sound: Recorded.bolt, delay: 0.36 } as const;
+const PUMP = { sound: Recorded.cock, delay: 0.24 } as const;
 
-const WORKED = new Map<Weapon, readonly number[]>([
+/** How the next round is loaded by hand, for weapons that need that. */
+export const WORKED: ReadonlyMap<Weapon, { sound: Recorded; delay: number }> = new Map<
+  Weapon,
+  { sound: Recorded; delay: number }
+>([
   [Weapon.springfieldScoped, BOLT],
   [Weapon.kar98kScoped, BOLT],
   [Weapon.mosinScoped, BOLT],
@@ -396,10 +285,3 @@ const WORKED = new Map<Weapon, readonly number[]>([
   [Weapon.obrez, BOLT],
   [Weapon.welrod, BOLT],
 ]);
-
-/** The clicks of loading the next round by hand. */
-export function workVoices(weapon: Weapon): Voice[] {
-  return (WORKED.get(weapon) ?? []).map((delay, index) => {
-    return { from: index === 0 ? 2700 : 3600, to: 1300, seconds: 0.06, volume: 0.26, delay };
-  });
-}

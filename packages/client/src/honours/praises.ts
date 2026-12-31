@@ -1,6 +1,6 @@
 import type { Medal, Title } from "@rookmarch/shared/honours";
 
-import { Flourish, Tier } from "./fanfares.ts";
+import { Flourish, Tier } from "./cues.ts";
 import { MEDAL_LOOKS } from "./medal-looks.ts";
 
 /** What the player is praised with: a medal, or what they are known for from now on. */

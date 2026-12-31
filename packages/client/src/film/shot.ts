@@ -1,7 +1,6 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 
-import type { Track } from "../audio/tracks.ts";
 import type { Hearing } from "../play/spectacle.ts";
 import type { Burst } from "../scene/effects/effects-view.ts";
 import type { Light } from "../scene/night/night-light.ts";
@@ -66,7 +65,6 @@ export type Title = { at: number; until: number; kind: TitleKind; lines: readonl
 
 /** Something that happens once. */
 export type Cue = { at: number; does: (hearing: Hearing & { burst: (burst: Burst) => void }) => void };
-export type Score = { track: Track; loudness: number; from?: number } | null;
 
 export type Shot = {
   seconds: number;
@@ -75,8 +73,6 @@ export type Shot = {
   speeches?: readonly Speech[];
   titles?: readonly Title[];
   cues?: readonly Cue[];
-  /** The music from here on. Left out, it goes on as before. */
-  score?: Score;
   /** From here on the door behind the table is one that can turn, and not part of the house. */
   opensDoor?: boolean;
 };

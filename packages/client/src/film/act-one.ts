@@ -1,5 +1,4 @@
 import { NightSound } from "../audio/night-voices.ts";
-import { FOXTROT } from "../audio/tracks.ts";
 import { atTable, faceOf, GOATS, MIDDLE, MONOCLE, TABLE_TOP } from "./card-table.ts";
 import { Role } from "./figure-models.ts";
 import { FilmProp } from "./film-props.ts";
@@ -26,7 +25,6 @@ const CLOSE = {
 
 const BLACK: Shot = {
   seconds: 6.4,
-  score: null,
   titles: [
     { at: 0.8, until: 5.8, kind: TitleKind.card, lines: ["The following is a true story."] },
     { at: 3.2, until: 5.8, kind: TitleKind.card, lines: ["", "Nobody in it has confirmed this."] },
@@ -36,7 +34,6 @@ const BLACK: Shot = {
 
 const HOTEL: Shot = {
   seconds: 10,
-  score: { track: FOXTROT, loudness: 0.16 },
   picture: (seconds) => ({
     view: camera(seconds, {
       ...{ from: at(33.6, 1.1, 57.2), to: at(31.4, 6.6, 63.4) },
@@ -57,7 +54,6 @@ const HOTEL: Shot = {
 
 const TABLE: Shot = {
   seconds: 6.6,
-  score: { track: FOXTROT, loudness: 0.62 },
   picture: (seconds) => ({
     view: camera(seconds, {
       ...{ from: at(58.4, 2.7, 30.7), to: at(57.4, 2.35, 29.9), look: at(53.2, 0.95, 27.3), degrees: 40, over: 6.6 },

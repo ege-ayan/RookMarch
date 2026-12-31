@@ -3,7 +3,6 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 
 import { NightSound } from "../audio/night-voices.ts";
-import { FOXTROT, ONSLAUGHT } from "../audio/tracks.ts";
 import { Cry } from "../night/dead-voices.ts";
 import { muzzleBurst } from "../play/burst-looks.ts";
 import { atTable, CIGAR, faceOf, MIDDLE, SEATS, TABLE_TOP } from "./card-table.ts";
@@ -47,7 +46,6 @@ const GLASS_UP: Position = [0.22, 1.5, -0.55];
 
 const TOAST: Shot = {
   seconds: 5.4,
-  score: { track: FOXTROT, loudness: 0.62, from: 33.1 },
   picture: (seconds) => {
     const { cast, props } = atTable(seconds, {
       focus: seconds < 2.6 ? faceOf(harlan) : MIDDLE,
@@ -150,7 +148,6 @@ const SERVED_SECONDS = 5.5;
 
 const ICE: Shot = {
   seconds: 12.4,
-  score: { track: FOXTROT, loudness: 0.34 },
   picture: (seconds) => {
     const near = eased(seconds, 0, 3.6);
     const waiter = corpse(9, along(at(52.6, 0, 22.4), at(53.05, 0, 24.75), near), Facing.south, {
@@ -226,7 +223,6 @@ const CIGAR_FALLS = 1.5;
 
 const SPEECHLESS: Shot = {
   seconds: 2.9,
-  score: null,
   picture: (seconds) => {
     const drop = Math.max(0, seconds - CIGAR_FALLS);
     const mouth = at(55.02, 1.42, 27.35);
@@ -328,7 +324,6 @@ const EXIT = at(61.2, 0, 26.5);
 
 const CHAOS: Shot = {
   seconds: 6.6,
-  score: { track: ONSLAUGHT, loudness: 0.85, from: 15.3 },
   picture: (seconds) => {
     const phase = seconds * 13;
     const flee = (from: Position, delay: number): { place: Position; yaw: number } => {
@@ -453,7 +448,6 @@ function flyingCards(seconds: number): ShownProp[] {
 
 const CAR_PARK: Shot = {
   seconds: 7,
-  score: { track: ONSLAUGHT, loudness: 0.5 },
   picture: (seconds) => {
     const metres = seconds * 4;
     const team = [
@@ -531,7 +525,6 @@ const LOBBY_PHONE = at(39.5, 0.5, 30.5);
 
 const DRIVERS: Shot = {
   seconds: 17.6,
-  score: null,
   picture: (seconds) => {
     const isUp = seconds > RINGS_SECONDS + 1.6;
     const cast = SOFA.map(({ role, south }, index): Player => {

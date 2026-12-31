@@ -37,7 +37,7 @@ import {
   SKULL,
   TRACK_OVER,
 } from "../icons/pixel-icons.ts";
-import { Flourish, Tier } from "./fanfares.ts";
+import { Flourish, Tier } from "./cues.ts";
 
 /** How a medal is called, what it is for, and what it looks and sounds like. */
 export type MedalLook = { name: string; blurb: string; icon: Outline; tier: Tier; flourish: Flourish };

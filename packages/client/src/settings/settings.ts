@@ -14,9 +14,8 @@ export type Settings = {
   /** Whether things cast shadows in the sun. */
   hasShadows: boolean;
   sensitivity: number;
-  /** How loud everything but the music is, from 0 to 1, and how loud the music. */
-  effectsVolume: number;
-  musicVolume: number;
+  /** How loud the game is, from 0 to 1. */
+  volume: number;
   /** What the player keeps to take into a match, and which of it they take. */
   slots: readonly LoadoutSlot[];
   chosenSlot: number;
@@ -30,8 +29,7 @@ const Key = {
   formerHeight: "rookmarch.renderHeight",
   shadows: "rookmarch.hasShadows",
   sensitivity: "rookmarch.sensitivity",
-  effectsVolume: "rookmarch.volume",
-  musicVolume: "rookmarch.musicVolume",
+  volume: "rookmarch.volume",
   slots: "rookmarch.loadouts",
   chosenSlot: "rookmarch.loadout",
   frameRate: "rookmarch.showsFrameRate",
@@ -53,8 +51,7 @@ export function loadSettings(): Settings {
     renderHeight: RENDER_HEIGHTS.find((known) => known === height) ?? (isSlow ? slowest : USUAL_HEIGHT),
     hasShadows: localStorage.getItem(Key.shadows) !== OFF,
     sensitivity: sensitivity >= SENSITIVITY.min && sensitivity <= SENSITIVITY.max ? sensitivity : 1,
-    effectsVolume: storedVolume(Key.effectsVolume) ?? 0.8,
-    musicVolume: storedVolume(Key.musicVolume) ?? 0.6,
+    volume: storedVolume(Key.volume) ?? 0.8,
     slots,
     chosenSlot: chosenSlot in slots ? chosenSlot : 0,
     showsFrameRate: localStorage.getItem(Key.frameRate) !== OFF,
@@ -68,13 +65,12 @@ function storedVolume(key: string): number | null {
 }
 
 export function saveSettings(settings: Settings): void {
-  const { renderHeight, hasShadows, sensitivity, effectsVolume, musicVolume } = settings;
+  const { renderHeight, hasShadows, sensitivity, volume } = settings;
   const { slots, chosenSlot, showsFrameRate, showsPing } = settings;
   localStorage.setItem(Key.renderHeight, String(renderHeight));
   localStorage.setItem(Key.shadows, hasShadows ? ON : OFF);
   localStorage.setItem(Key.sensitivity, String(sensitivity));
-  localStorage.setItem(Key.effectsVolume, String(effectsVolume));
-  localStorage.setItem(Key.musicVolume, String(musicVolume));
+  localStorage.setItem(Key.volume, String(volume));
   localStorage.setItem(Key.slots, JSON.stringify(slots));
   localStorage.setItem(Key.chosenSlot, String(chosenSlot));
   localStorage.setItem(Key.frameRate, showsFrameRate ? ON : OFF);

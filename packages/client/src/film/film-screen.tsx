@@ -2,7 +2,6 @@ import { MapId } from "@rookmarch/shared/maps/game-map";
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { Music } from "../audio/music.ts";
 import { Sounds } from "../audio/sounds.ts";
 import { LoadingScreen } from "../loading/loading-screen.tsx";
 import { BuildingSite } from "../play/building-site.ts";
@@ -122,25 +121,22 @@ async function show(
   if (isOver()) {
     return;
   }
-  const [sounds, music] = [new Sounds(), new Music(settings.musicVolume)];
-  sounds.setVolume(settings.effectsVolume);
+  const sounds = new Sounds();
+  sounds.setVolume(settings.volume);
   const film = new Film({
     canvas,
     stage,
     quality: settings,
     sounds,
-    music,
     onWords: telling.onWords,
     onEnd: telling.onEnd,
   });
   signal.addEventListener("abort", () => {
     film.dispose();
     void sounds.dispose();
-    void music.dispose();
   });
   // It has a click behind it that a browser accepts.
   void sounds.start();
-  music.start();
   for (let share = 0; share < 1 && !isOver(); ) {
     share = film.prepare();
     telling.onShare(BUILDING_SHARE + (1 - BUILDING_SHARE) * Math.min(share, 0.99));

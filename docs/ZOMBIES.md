@@ -120,7 +120,7 @@ It lasts about three and a half minutes and is played by the game's own engine i
 2. **The wake-up call.** He telephones the front desk: six o'clock, for everybody. The night porter asks once more, looks at his switchboard, and plugs in every line that there is, the one to Room 0 included. In the cellar a drawer rings.
 3. **Room service.** They toast to 1945. Somebody knocks, and the brigadier takes the waiter for the ice. The generals leave through the window, and remember their drivers in the snow. The drivers sit in the lobby. A telephone rings: "Your generals have checked out." "Did they pay?" "It has been put on your room."
 
-It is a list of shots with cameras, actors, lights, subtitles, sounds and music on one timeline (`packages/client/src/film/screenplay.ts`). Whoever changes it only writes down what is to be seen at which second: breath, blinking, eyes and lips come by themselves. Voices are mumbled by the synthesiser, each general with a throat of his own, and the subtitles say what they mean. The generals and all else in it are invented, and no joke is about victims.
+It is a list of shots with cameras, actors, lights, subtitles and sounds on one timeline (`packages/client/src/film/screenplay.ts`). Whoever changes it only writes down what is to be seen at which second: breath, blinking, eyes and lips come by themselves. Voices are mumbled by the synthesiser, each general with a throat of his own, and the subtitles say what they mean. The generals and all else in it are invented, and no joke is about victims.
 
 ## 7. Technical facts that hold
 
@@ -136,7 +136,7 @@ It is a list of shots with cameras, actors, lights, subtitles, sounds and music 
 2. The hotel.
 3. Bosses, new special dead and twists.
 4. Heat, polisher, drinks and weapons.
-5. Sound and music.
+5. Sound.
 6. The film.
 7. Armoury, website and balance with real people.
 

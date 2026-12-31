@@ -11,6 +11,8 @@ const CURVE_POINTS = 4097;
 
 /** Higher than anyone hears, and what is left for whoever was too near to a blast, in hertz. */
 const EARS = { open: 20_000, deaf: 380, underWater: 520 } as const;
+/** How a room answers: for how many seconds, and how loud. */
+const ROOM = { seconds: 0.5, share: 0.5 } as const;
 /** How quickly everything else sinks under a blast, and comes back, in seconds. */
 const DUCKING = { down: 0.012, up: 0.28 } as const;
 
@@ -23,6 +25,8 @@ export type Mixer = {
   duck: (share: number, seconds: number, delay: number) => void;
   /** Muffles all but blasts, as for somebody whose ears ring. */
   deafen: (seconds: number) => void;
+  /** Lets everything echo from the walls of a room, for as long as the ears are in one. */
+  enclose: (isIndoors: boolean) => void;
   /** Muffles everything for as long as the ears are under water. */
   submerge: (isUnder: boolean) => void;
   /** From 0 to 1. */
@@ -43,6 +47,9 @@ export function mixer(context: BaseAudioContext): Mixer {
     attack: 0.008,
     release: 0.22,
   });
+  const room = new GainNode(context, { gain: 0 });
+  const answer = new ConvolverNode(context, { buffer: roomAnswer(context) });
+  input.connect(room).connect(answer).connect(levelled);
   const ears = new BiquadFilterNode(context, { type: "lowpass", frequency: EARS.open });
   const ducked = new GainNode(context);
   const blasts = new GainNode(context, { gain: BLAST_LOUDNESS });
@@ -68,6 +75,9 @@ export function mixer(context: BaseAudioContext): Mixer {
       ears.frequency.exponentialRampToValueAtTime(EARS.deaf * 2, currentTime + seconds / 2);
       ears.frequency.exponentialRampToValueAtTime(EARS.open, currentTime + seconds);
     },
+    enclose: (isIndoors) => {
+      room.gain.setTargetAtTime(isIndoors ? ROOM.share : 0, context.currentTime, 0.15);
+    },
     submerge: (isUnder) => {
       water.frequency.setTargetAtTime(isUnder ? EARS.underWater : EARS.open, context.currentTime, 0.04);
     },
@@ -85,4 +95,17 @@ function roundedOff(): Float32Array<ArrayBuffer> {
     const room = 1 - UNCHANGED;
     return Math.sign(wanted) * (Math.min(Math.abs(wanted), UNCHANGED) + room * Math.tanh(excess / room));
   });
+}
+
+/** What is left of a clap in a room, a little different for each ear. */
+function roomAnswer(context: BaseAudioContext): AudioBuffer {
+  const length = Math.round(context.sampleRate * ROOM.seconds);
+  const buffer = context.createBuffer(2, length, context.sampleRate);
+  for (const channel of [0, 1]) {
+    const answer = Float32Array.from({ length }, (_, index) => {
+      return (Math.random() * 2 - 1) * Math.exp((-7 * index) / length);
+    });
+    buffer.copyToChannel(answer, channel);
+  }
+  return buffer;
 }

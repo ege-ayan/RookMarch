@@ -5,7 +5,7 @@ import type { Shot } from "./shot.ts";
 
 /**
  * How the night began. Everything in it is made while it runs: the camera, the acting and the sound are told by these
- * shots, and nothing is a recording but the music.
+ * shots.
  */
 export const SCREENPLAY: readonly Shot[] = [...ACT_ONE, ...ACT_TWO, ...ACT_THREE];
 

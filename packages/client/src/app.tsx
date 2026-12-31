@@ -129,7 +129,7 @@ export function App(): JSX.Element {
       <GameScreen
         visit={visit}
         isHidden={isInMenu || showing !== null}
-        settings={showing === null ? settings : { ...settings, musicVolume: 0 }}
+        settings={settings}
         onOpen={open}
         onSettingsChange={change}
         onOpenSettings={openSettings}

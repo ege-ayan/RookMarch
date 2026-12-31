@@ -1,7 +1,12 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { MathUtils } from "three";
+
+import { Recorded } from "./recorded.ts";
+import type { Recordings } from "./recordings.ts";
+import type { Space } from "./space.ts";
 
 /** What goes on sounding for as long as it runs. The siren is that of a dive bomber. */
-export const EngineKind = { tank: 0, plane: 1, siren: 2 } as const;
+export const EngineKind = { tank: 0, car: 1, fighter: 2, twin: 3, stuka: 4, siren: 5, fire: 6 } as const;
 export type EngineKind = (typeof EngineKind)[keyof typeof EngineKind];
 
 /**
@@ -10,116 +15,183 @@ export type EngineKind = (typeof EngineKind)[keyof typeof EngineKind];
  */
 export type RunningEngine = { name: string; kind: EngineKind; place: Position; effort: number; pitch: number };
 
-/**
- * What an engine sounds like when idling and at full speed. `pitch` is in hertz. `rumble` is noise with
- * everything above so many hertz taken out: the exhaust, and tracks or the wind. Up to `nearMetres` it is
- * as loud as it gets.
- */
-type EngineSound = Record<"pitch" | "volume" | "rumble", { idle: number; full: number }> & { nearMetres: number };
+type Range = { idle: number; full: number };
+/** One recording that goes round, and what becomes of it between idling and full speed. */
+type Part = { sound: Recorded; volume: Range; rate: Range };
+/** Up to `reach` metres it is as loud as it gets. */
+type EngineSound = { parts: readonly Part[]; reach: number };
 
 const SOUNDS: Readonly<Record<EngineKind, EngineSound>> = {
   [EngineKind.tank]: {
-    pitch: { idle: 46, full: 92 },
-    volume: { idle: 0.2, full: 0.38 },
-    rumble: { idle: 130, full: 260 },
-    nearMetres: 5,
+    parts: [
+      { sound: Recorded.engineTank, volume: { idle: 0.5, full: 0.95 }, rate: { idle: 0.66, full: 1.05 } },
+      { sound: Recorded.engineTracks, volume: { idle: 0, full: 0.75 }, rate: { idle: 0.7, full: 1.05 } },
+    ],
+    reach: 9,
   },
-  [EngineKind.plane]: {
-    pitch: { idle: 64, full: 132 },
-    volume: { idle: 0.2, full: 0.34 },
-    rumble: { idle: 220, full: 520 },
-    nearMetres: 22,
+  [EngineKind.car]: {
+    parts: [{ sound: Recorded.engineCar, volume: { idle: 0.4, full: 0.85 }, rate: { idle: 0.72, full: 1.3 } }],
+    reach: 6,
   },
+  [EngineKind.fighter]: plane(Recorded.engineFighter),
+  [EngineKind.twin]: plane(Recorded.engineTwin),
+  [EngineKind.stuka]: plane(Recorded.engineStuka),
   [EngineKind.siren]: {
-    pitch: { idle: 210, full: 560 },
-    volume: { idle: 0, full: 0.26 },
-    rumble: { idle: 200, full: 700 },
-    nearMetres: 34,
+    parts: [{ sound: Recorded.engineSiren, volume: { idle: 0, full: 0.7 }, rate: { idle: 0.55, full: 1.35 } }],
+    reach: 40,
+  },
+  [EngineKind.fire]: {
+    parts: [{ sound: Recorded.fire, volume: { idle: 0.4, full: 0.9 }, rate: { idle: 0.9, full: 1 } }],
+    reach: 4,
   },
 };
-const RUMBLE_VOLUME = 0.9;
+
+function plane(sound: Recorded): EngineSound {
+  return {
+    parts: [{ sound, volume: { idle: 0.6, full: 1.1 }, rate: { idle: 0.78, full: 1.2 } }],
+    reach: 26,
+  };
+}
+
 /** Seconds in which a sound follows a change. */
 const SMOOTHNESS = 0.2;
 const PLACE_SMOOTHNESS = 0.02;
+const METRES_PER_SECOND = 343;
+/** What comes nearer sounds higher. Nothing moves faster than this, in metres per second. */
+const FASTEST = 110;
+/** Seconds between two looks at whether something stands in front of an engine. */
+const LOOKS_SECONDS = 0.25;
 
 type Voice = {
-  tones: OscillatorNode[];
-  noise: AudioBufferSourceNode;
-  rumble: BiquadFilterNode;
-  gain: GainNode;
+  parts: { part: Part; source: AudioBufferSourceNode; gain: GainNode }[];
+  filter: BiquadFilterNode;
+  strength: GainNode;
   panner: PannerNode;
+  /** What both ears hear of it. */
+  around: GainNode;
+  /** How far it was, and when. */
+  metres: number;
+  heardAt: number;
+  lookedAt: number;
 };
 
-/** The engines of all vehicles that are in use. Each rumbles on until it is no longer named. */
+/** The engines of all vehicles that are in use. Each goes on until it is no longer named. */
 export class Engines {
   readonly #context: AudioContext;
-  readonly #noise: AudioBuffer;
+  readonly #recordings: Recordings;
+  readonly #space: Space;
   readonly #output: AudioNode;
   readonly #voices = new Map<string, Voice>();
 
-  constructor(context: AudioContext, noise: AudioBuffer, output: AudioNode) {
+  constructor(context: AudioContext, recordings: Recordings, { space, output }: { space: Space; output: AudioNode }) {
     this.#context = context;
-    this.#noise = noise;
+    this.#recordings = recordings;
+    this.#space = space;
     this.#output = output;
   }
 
   /** Lets exactly these engines run. */
   run(engines: readonly RunningEngine[]): void {
     for (const engine of engines) {
-      this.#tune(this.#voices.get(engine.name) ?? this.#start(engine), engine);
+      const voice = this.#voices.get(engine.name) ?? this.#start(engine);
+      if (voice !== null) {
+        this.#tune(voice, engine);
+      }
     }
+    const names = new Set(engines.map(({ name }) => name));
     for (const [name, voice] of this.#voices) {
-      if (!engines.some((engine) => engine.name === name)) {
+      if (!names.has(name)) {
         this.#stop(voice);
         this.#voices.delete(name);
       }
     }
   }
 
-  #tune({ tones, rumble, gain, panner }: Voice, { kind, place, effort, pitch }: RunningEngine): void {
+  #tune(voice: Voice, { kind, place, effort, pitch }: RunningEngine): void {
     const now = this.#context.currentTime;
-    const sound = SOUNDS[kind];
-    const at = ({ idle, full }: { idle: number; full: number }): number => idle + (full - idle) * effort;
-    for (const [index, { frequency }] of tones.entries()) {
-      // Slightly apart, so that they beat against each other like cylinders.
-      frequency.setTargetAtTime(at(sound.pitch) * pitch * (1 + index * 0.51), now, SMOOTHNESS);
+    const metres = this.#space.metresTo(place);
+    const seconds = now - voice.heardAt;
+    const leaves = seconds > 0 ? MathUtils.clamp((metres - voice.metres) / seconds, -FASTEST, FASTEST) : 0;
+    const shift = METRES_PER_SECOND / (METRES_PER_SECOND + leaves);
+    if (seconds > 0) {
+      Object.assign(voice, { metres, heardAt: now });
     }
-    rumble.frequency.setTargetAtTime(at(sound.rumble), now, SMOOTHNESS);
-    gain.gain.setTargetAtTime(at(sound.volume), now, SMOOTHNESS);
+    for (const { part, source, gain } of voice.parts) {
+      const { idle, full } = part.rate;
+      source.playbackRate.setTargetAtTime(MathUtils.lerp(idle, full, effort) * pitch * shift, now, SMOOTHNESS);
+      gain.gain.setTargetAtTime(MathUtils.lerp(part.volume.idle, part.volume.full, effort), now, SMOOTHNESS);
+    }
+    if (now - voice.lookedAt > LOOKS_SECONDS) {
+      voice.lookedAt = now;
+      const { hertz, share } = this.#space.muffling(place);
+      voice.filter.frequency.setTargetAtTime(hertz, now, SMOOTHNESS);
+      voice.strength.gain.setTargetAtTime(share, now, SMOOTHNESS);
+    }
+    voice.around.gain.setTargetAtTime(this.#space.aroundHead(place, SOUNDS[kind].reach), now, PLACE_SMOOTHNESS);
     // Moved in jumps, a sound this near would crackle.
-    panner.positionX.setTargetAtTime(place[0], now, PLACE_SMOOTHNESS);
-    panner.positionY.setTargetAtTime(place[1], now, PLACE_SMOOTHNESS);
-    panner.positionZ.setTargetAtTime(place[2], now, PLACE_SMOOTHNESS);
+    voice.panner.positionX.setTargetAtTime(place[0], now, PLACE_SMOOTHNESS);
+    voice.panner.positionY.setTargetAtTime(place[1], now, PLACE_SMOOTHNESS);
+    voice.panner.positionZ.setTargetAtTime(place[2], now, PLACE_SMOOTHNESS);
   }
 
-  #start({ name, kind, place: [positionX, positionY, positionZ] }: RunningEngine): Voice {
-    const { pitch, rumble: cutoff, nearMetres } = SOUNDS[kind];
-    const gain = new GainNode(this.#context, { gain: 0 });
-    const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance: nearMetres });
-    gain.connect(panner).connect(this.#output);
-    // Triangles are soft. Anything with sharp edges would buzz on a small speaker.
-    const tones = [0, 1].map(() => new OscillatorNode(this.#context, { type: "triangle", frequency: pitch.idle }));
-    for (const tone of tones) {
-      tone.connect(gain);
-      tone.start();
+  /** Null until its recordings have come. */
+  #start({ name, kind, place }: RunningEngine): Voice | null {
+    const { parts, reach } = SOUNDS[kind];
+    const [positionX, positionY, positionZ] = place;
+    const takes = parts.flatMap((part) => {
+      const take = this.#recordings.take(part.sound);
+      return take === null ? [] : [{ part, buffer: take.buffer }];
+    });
+    if (takes.length < parts.length) {
+      return null;
     }
-    const noise = new AudioBufferSourceNode(this.#context, { buffer: this.#noise, loop: true });
-    const rumble = new BiquadFilterNode(this.#context, { type: "lowpass", frequency: cutoff.idle });
-    noise
-      .connect(rumble)
-      .connect(new GainNode(this.#context, { gain: RUMBLE_VOLUME }))
-      .connect(gain);
-    noise.start();
-    const voice = { tones, noise, rumble, gain, panner };
+    const filter = new BiquadFilterNode(this.#context, { type: "lowpass" });
+    const strength = new GainNode(this.#context);
+    const panner = new PannerNode(this.#context, { positionX, positionY, positionZ, refDistance: reach });
+    const around = new GainNode(this.#context, { gain: 0 });
+    filter.connect(strength).connect(panner).connect(this.#output);
+    strength.connect(around).connect(this.#output);
+    const voice: Voice = {
+      parts: takes.map(({ part, buffer }) => {
+        const gain = new GainNode(this.#context, { gain: 0 });
+        const source = ringOf(this.#context, buffer);
+        source.connect(gain).connect(filter);
+        // No two vehicles of a kind may be at the same place of the recording.
+        source.start(0, Math.random() * source.loopEnd);
+        return { part, source, gain };
+      }),
+      ...{ filter, strength, panner, around },
+      ...{ metres: this.#space.metresTo(place), heardAt: this.#context.currentTime, lookedAt: 0 },
+    };
     this.#voices.set(name, voice);
     return voice;
   }
 
-  #stop({ tones, noise, gain }: Voice): void {
+  #stop({ parts, panner, around }: Voice): void {
     const now = this.#context.currentTime;
-    gain.gain.setTargetAtTime(0, now, SMOOTHNESS);
-    for (const source of [...tones, noise]) {
+    for (const { source, gain } of parts) {
+      gain.gain.setTargetAtTime(0, now, SMOOTHNESS);
       source.stop(now + SMOOTHNESS * 6);
     }
+    parts[0]?.source.addEventListener("ended", () => {
+      panner.disconnect();
+      around.disconnect();
+    });
   }
+}
+
+/**
+ * Lets a recording go round. Its beginning is there once more at its end, for `spare` seconds, so that the
+ * silence that an MP3 file may begin with is never heard.
+ */
+export function ringOf(context: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode {
+  const spare = 0.3;
+  const loopStart = spare / 2;
+  const loopEnd = loopStart + ringSeconds(buffer.duration, spare);
+  return new AudioBufferSourceNode(context, { buffer, loop: true, loopStart, loopEnd });
+}
+
+/** Every ring was cut to whole seconds. */
+function ringSeconds(duration: number, spare: number): number {
+  return Math.floor(duration - spare + 0.1);
 }

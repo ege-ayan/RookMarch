@@ -19,7 +19,7 @@ import { Color } from "three";
 
 import { EngineKind, type RunningEngine } from "../audio/engines.ts";
 import { NightSound } from "../audio/night-voices.ts";
-import type { Sounds } from "../audio/sounds.ts";
+import { HEARD_PASSING, type Sounds } from "../audio/sounds.ts";
 import { Cry } from "../night/dead-voices.ts";
 import { woundBurst } from "../night/gore-looks.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
@@ -93,7 +93,7 @@ const TANK_PITCH: Readonly<Record<TankKind, number>> = {
   [TankKind.medium]: 1,
   [TankKind.heavy]: 0.78,
   [TankKind.flak]: 1.08,
-  [TankKind.car]: 1.5,
+  [TankKind.car]: 1,
 };
 const PLANE_PITCH: Readonly<Record<PlaneKind, number>> = {
   [PlaneKind.fighter]: 1,
@@ -181,7 +181,14 @@ export class Spectacle {
     if (isInHands(weapon)) {
       this.#handle(marksman, first, muzzle);
     }
-    sounds?.shot(weapon, marksman.isOwn ? null : muzzle, marksman.isOwn ? 0 : distance(muzzle, ears));
+    this.#sound(weapon, marksman, muzzle, { sounds, ears });
+  }
+
+  #sound(weapon: Weapon, { id, isOwn }: Marksman, muzzle: Position, { sounds, ears }: Hearing): void {
+    sounds?.shot(weapon, isOwn ? null : muzzle, isOwn ? 0 : distance(muzzle, ears), id);
+    if (isOwn && isInHands(weapon) && ejects(weapon)) {
+      sounds?.dropCase();
+    }
   }
 
   /** Shows what comes out of a muzzle. `size` is 1 for a rifle. */
@@ -213,9 +220,9 @@ export class Spectacle {
     }
   }
 
-  /** Lets the case of a cartridge fly out of a weapon. Rockets leave none. */
+  /** Lets the case of a cartridge fly out of a weapon. */
   #eject({ weapon, position }: Bullet, { yaw, pitch }: { yaw: number; pitch: number }): void {
-    if (ARSENAL[weapon].blast === null) {
+    if (ejects(weapon)) {
       const attitude = { yaw, pitch, roll: 0 };
       const towards = turnedOut(attitude, [1, 0.75, 0.15]);
       this.#view.burst(caseBurst(plus(position, turnedOut(attitude, BREECH)), towards));
@@ -268,9 +275,11 @@ export class Spectacle {
   advance(seconds: number, scenery: Scenery, viewpoint: Viewpoint, hearing: Hearing): void {
     this.#viewpoint = viewpoint;
     this.#release(scenery, hearing);
-    for (const impact of this.#bullets.advance(seconds, scenery)) {
+    const listener = { id: hearing.selfId ?? -1, ears: viewpoint.eyes };
+    for (const impact of this.#bullets.advance(seconds, scenery, listener)) {
       this.#strike(impact, hearing);
     }
+    this.#hearPassing(hearing);
     this.tremor.advance(seconds);
     for (const burst of this.#blazes.advance(seconds)) {
       this.#view.burst(burst);
@@ -294,6 +303,16 @@ export class Spectacle {
       .filter((flash) => flash.age < flash.seconds);
     hearing.sounds?.engines(this.#engines(scenery, seconds));
     this.#before = scenery;
+  }
+
+  /** Lets what has missed the player be heard. */
+  #hearPassing({ sounds }: Hearing): void {
+    for (const { weapon, place, metres } of this.#bullets.passings) {
+      const isShell = ARSENAL[weapon].blast !== null;
+      if (metres < (isShell ? HEARD_PASSING.shell : HEARD_PASSING.bullet)) {
+        sounds?.pass(place, metres, isShell);
+      }
+    }
   }
 
   get smoke(): readonly SmokeCloud[] {
@@ -363,7 +382,7 @@ export class Spectacle {
       for (const burst of flakBursts(impact.place)) {
         this.#view.burst(burst);
       }
-      sounds?.airBurst(impact.place, distance(impact.place, ears));
+      sounds?.airBurst(impact.place);
       return;
     }
     this.#nick(impact, sounds);
@@ -379,11 +398,13 @@ export class Spectacle {
       sounds?.cry(Cry.gurgle, place);
       return;
     }
+    this.#flash(place, { ...FLASH.explosion, metres: SPLASH_METRES, color: wonder?.light ?? FLASH.muzzle.color });
     if (weapon === Weapon.molotov) {
       this.#blazes.add(place);
+      sounds?.shatter(place);
+    } else {
+      sounds?.night(NightSound.shatter, place);
     }
-    this.#flash(place, { ...FLASH.explosion, metres: SPLASH_METRES, color: wonder?.light ?? FLASH.muzzle.color });
-    sounds?.night(NightSound.shatter, place);
   }
 
   /** Shows where a bullet has hit. */
@@ -400,18 +421,18 @@ export class Spectacle {
     if (surface === Surface.armour) {
       sounds?.ricochet(place);
     } else {
-      sounds?.impact(place);
+      sounds?.impact(place, surface === Surface.block ? impact.material : null);
     }
   }
 
   /** Shows what has broken and what falls. */
-  #breach(breach: Breach, place: Position, { sounds, ears }: Hearing): void {
+  #breach(breach: Breach, place: Position, { sounds }: Hearing): void {
     this.#spoil(chunksShowing([...breach.broken, ...breach.fallen]));
     for (const burst of breachBursts(breach, place)) {
       this.#view.burst(burst);
     }
     if (breach.fallen.length >= COLLAPSE_BLOCKS) {
-      sounds?.collapse(place, distance(place, ears));
+      sounds?.collapse(place);
     }
   }
 
@@ -481,18 +502,22 @@ export class Spectacle {
         const { id, place } = tank;
         const speed = speedOf(place, this.#before.tanks.find((before) => before.id === id)?.place);
         const effort = Math.min(1, speed / tankTraits(tank).speed);
-        return { name: `tank ${id}`, kind: EngineKind.tank, place, effort, pitch: pitchOfTank(tank) };
+        const kind = tank.kind === TankKind.car ? EngineKind.car : EngineKind.tank;
+        return { name: `tank ${id}`, kind, place, effort, pitch: pitchOfTank(tank) };
       }),
       ...planes.map((plane) => {
         const { id, place } = plane;
         const speed = speedOf(place, this.#before.planes.find((before) => before.id === id)?.place);
         const effort = Math.min(1, speed / planeTraits(plane).speed.fast);
-        return { name: `plane ${id}`, kind: EngineKind.plane, place, effort, pitch: pitchOfPlane(plane) };
+        return { name: `plane ${id}`, kind: engineOf(plane), place, effort, pitch: pitchOfPlane(plane) };
       }),
       ...planes.filter(howls).map(({ id, place, pitch }) => {
         const effort = Math.min(1, (-pitch - HOWL.from) / (HOWL.to - HOWL.from));
         return { name: `siren ${id}`, kind: EngineKind.siren, place, effort, pitch: 1 };
       }),
+      ...tanks
+        .filter(({ health }) => health === 0)
+        .map(({ id, place }) => ({ name: `fire ${id}`, kind: EngineKind.fire, place, effort: 1, pitch: 1 })),
     ];
   }
 
@@ -536,8 +561,8 @@ export class Spectacle {
 
 type Shot = { marksman: Marksman; bullets: readonly Bullet[] };
 
-/** `sounds` is null until the browser allows any. */
-export type Hearing = { sounds: Sounds | null; ears: Position };
+/** `sounds` is null until the browser allows any, and `selfId` whoever hears them. */
+export type Hearing = { sounds: Sounds | null; ears: Position; selfId?: number };
 
 const IN_HANDS: ReadonlySet<Weapon> = new Set(HAND_WEAPONS);
 const TANK_GUNS: ReadonlySet<Weapon> = new Set(
@@ -558,6 +583,19 @@ function pitchOfTank({ kind, make }: TankType): number {
 
 function pitchOfPlane({ kind, make }: PlaneType): number {
   return PLANE_PITCH[kind] * PITCH_BY_MAKE[make];
+}
+
+/** The Lightning has two engines, and the Stuka is known by its own. */
+function engineOf({ kind, make }: PlaneType): EngineKind {
+  if (kind === PlaneKind.interceptor && make === Team.allies) {
+    return EngineKind.twin;
+  }
+  return kind === PlaneKind.diveBomber && make === Team.axis ? EngineKind.stuka : EngineKind.fighter;
+}
+
+/** Whether a shot throws out a case. Rockets leave none. */
+function ejects(weapon: Weapon): boolean {
+  return ARSENAL[weapon].blast === null && !ARSENAL[weapon].isBlade && !hasNoMuzzle(weapon);
 }
 
 /** Whether an aircraft is a Stuka in its dive. */

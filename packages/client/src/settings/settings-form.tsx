@@ -26,17 +26,10 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
         />
       </label>
       <VolumeRange
-        name="Effects volume"
-        volume={settings.effectsVolume}
-        onChange={(effectsVolume) => {
-          onChange({ ...settings, effectsVolume });
-        }}
-      />
-      <VolumeRange
-        name="Music volume"
-        volume={settings.musicVolume}
-        onChange={(musicVolume) => {
-          onChange({ ...settings, musicVolume });
+        name="Volume"
+        volume={settings.volume}
+        onChange={(volume) => {
+          onChange({ ...settings, volume });
         }}
       />
       <div class="field">
