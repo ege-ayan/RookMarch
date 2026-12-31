@@ -4,6 +4,9 @@ type Env = { ASSETS: { fetch: (request: Request) => Promise<Response> } };
 
 const HOST = "rookmarch.party";
 const WWW = `www.${HOST}`;
+/** A page that is away for a while. Browsers must not remember where it leads for ever. */
+const AWAY = 302;
+const MOVED = 301;
 const MARKDOWN = "text/markdown";
 const STRICT_TRANSPORT = { "Strict-Transport-Security": "max-age=31536000" } as const;
 
@@ -30,7 +33,8 @@ export default {
     if (isAlias) {
       target.hostname = HOST;
     }
-    return new Response(null, { status: 301, headers: { Location: target.href, ...STRICT_TRANSPORT } });
+    const status = found.status === AWAY ? AWAY : MOVED;
+    return new Response(null, { status, headers: { Location: target.href, ...STRICT_TRANSPORT } });
   },
 };
 

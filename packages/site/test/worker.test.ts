@@ -4,6 +4,7 @@ import worker from "../worker/worker.ts";
 
 const PLAY = "https://play.rookmarch.party/r/ABCDE";
 const PERMANENT = 301;
+const AWAY = 302;
 const FOUND = 200;
 
 /** Answers as the built files do: pages have a slash at the end, and invitations lead to the game. */
@@ -11,7 +12,10 @@ const ASSETS = {
   fetch: (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith("/r/")) {
-      return Promise.resolve(new Response(null, { status: 302, headers: { Location: PLAY } }));
+      return Promise.resolve(new Response(null, { status: AWAY, headers: { Location: PLAY } }));
+    }
+    if (pathname.startsWith("/night-shift/")) {
+      return Promise.resolve(new Response(null, { status: AWAY, headers: { Location: "/" } }));
     }
     const isFile = pathname.endsWith("/") || pathname.includes(".");
     return Promise.resolve(
@@ -44,6 +48,11 @@ describe("the Worker of the website", () => {
       expect((await answerFor(address)).headers.get("Location")).toBe(PLAY);
     },
   );
+
+  test("does not say that a page which is away for a while has moved for good", async () => {
+    const answer = await answerFor("https://rookmarch.party/night-shift/");
+    expect([answer.status, answer.headers.get("Location")]).toEqual([AWAY, "https://rookmarch.party/"]);
+  });
 
   test("leaves a page as it is", async () => {
     const answer = await answerFor("https://rookmarch.party/weapons/", { Accept: "text/html,*/*" });
