@@ -1,4 +1,3 @@
-import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
 import { MEDAL_LOOKS, TIER_CLASSES } from "@rookmarch/client/honours/medal-looks";
 import { TITLE_LOOKS } from "@rookmarch/client/honours/title-looks";
 import { STRONGHOLDS } from "@rookmarch/client/hud/stronghold-looks";
@@ -75,25 +74,18 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
     "Any with a recent Chrome, Edge, Firefox or Safari, a keyboard and a mouse. That includes Macs, Linux and most Chromebooks. On a slow one, choose 360 lines in the settings.",
   ],
   ["Can I play on a phone?", "No. It needs a keyboard and a mouse."],
-  ["Can I play alone?", "Yes. Bots are always there, and one person can take the Night Shift."],
+  ["Can I play alone?", "Yes. Bots are always there, and fill every place that nobody else has."],
   [
     "Can I play with friends in a private room?",
     "Yes. Open a custom lobby and send them the link. Strangers only come in if the host allows it.",
   ],
-  ["How many people fit into a match?", "24 in a battle, twelve on each side. The Night Shift is for one to four."],
+  ["How many people fit into a match?", "24 in a battle, twelve on each side."],
   [
     "Can I play at night?",
     "Yes. Every battle map can be played by day or by night. The host of a room picks the time, and quick matches have both in turns.",
   ],
   ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
-  [
-    "Which game modes are there?",
-    "Three: zone capture and team deathmatch, both twelve against twelve, and the Night Shift, a co-op night against the dead.",
-  ],
-  [
-    "Does it have zombies?",
-    `Yes, in the Night Shift: a haunted hotel, ${CATALOGUE.dead.length} kinds of dead, bosses, and guns, traps, doors and drinks to buy.`,
-  ],
+  ["Which game modes are there?", "Two: zone capture and team deathmatch, both twelve against twelve."],
   [
     "Are there classes?",
     "No. You fill five loadouts with whatever you like from the stores of each side, and pick one of them before every life.",
@@ -169,7 +161,6 @@ function start(): Html {
     <dl class="terms">
       <div><dt>Quick match</dt><dd>Puts you into a battle for <a href="#zones">three zones</a> that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
       <div><dt>Custom lobby</dt><dd>A room of your own, where you pick the game, the map, the sides, the length and every bot. This is also the way to a <a href="#points">team deathmatch</a>.</dd></div>
-      <div><dt>Night Shift</dt><dd>The same room, ready for a night: up to four people against <a href="/night-shift/">the dead</a>.</dd></div>
       <div><dt>Armoury</dt><dd>Everything there is, to turn around and look into, and the place where you fill your <a href="/loadouts/">loadouts</a>.</dd></div>
       <div><dt>Room code</dt><dd>Five letters and digits from a friend. An invite link does the same without typing.</dd></div>
     </dl>
@@ -245,7 +236,7 @@ function armour(): Html {
 }
 
 function battleMap(): Html {
-  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it, and real players among them are green, so you know who can hear you. Wherever you look, their names show you the way to them. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too. In a Night Shift nobody has a map.</p>
+  return html`<p>The corner of the screen shows what is around you, and M opens all of it. Your friends are always on it, and real players among them are green, so you know who can hear you. Wherever you look, their names show you the way to them. An enemy is only there while you or one of your friends can see them, and for a moment after that. Walls and smoke hide people from the map too.</p>
     ${photo("tank-sight", "Behind the turret of a Pershing in the desert, with a small map in the corner and three other tanks around it.")}
     <p>Boxes of ammunition, light vehicles and the strongholds on the outskirts are on the map too. In the list behind Tab every real player has a tag.</p>
     <p>T or the middle mouse button points out what you are looking at. On the open map it is the place under your pointer. Everybody on your side sees it for a while, and bots who are near and have nothing better to do go and look.</p>
@@ -261,7 +252,6 @@ const SIGNS: readonly (readonly [KillMeans, string])[] = [
   [KillMeans.downed, "Shot down in an aircraft"],
   [KillMeans.crash, "Flew into something"],
   [KillMeans.fall, "Fell too far"],
-  [KillMeans.mauled, "Torn apart by the dead"],
 ];
 
 function signs(): Html {
@@ -363,7 +353,6 @@ function rooms(): Html {
       <li>Everybody chooses one of their loadouts, and changes sides while there is a place.</li>
       <li>Each bot has a loadout and a difficulty of its own. Two against twelve? Go ahead.</li>
       <li>Tick "Strangers may join", and quick matches send people to you once the match runs.</li>
-      <li>For the <a href="/night-shift/">Night Shift</a> the host can also let the night begin later, as far as they have got before.</li>
       <li>When the host leaves, the next one takes over.</li>
     </ul>`;
 }
@@ -381,7 +370,7 @@ function screen(): Html {
       <li>The game draws 720 lines and makes them larger. That is how it is meant to look. On a slow computer choose 360 in the settings and switch the shadows off, on a large screen choose 1080.</li>
       <li>A corner of the screen shows frames a second and your ping. Switch either of them off if it makes you nervous.</li>
       <li>Alt and Enter fill the whole screen.</li>
-      <li>Every faction has an anthem, and so have the dead, in their way. Effects and music each have a volume of their own in the settings, all the way down to off.</li>
+      <li>Every faction has an anthem. Effects and music each have a volume of their own in the settings, all the way down to off.</li>
       <li>A recent Chrome, Edge, Firefox or Safari will do. Use a mouse: a touchpad works, but not for long.</li>
     </ul>`;
 }

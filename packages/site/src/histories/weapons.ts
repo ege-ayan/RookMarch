@@ -1,9 +1,9 @@
+import { FURTHER_WEAPON_HISTORIES } from "./further-weapons.ts";
 import type { History } from "./history.ts";
-import { NIGHT_WEAPON_HISTORIES } from "./night-weapons.ts";
 
 /** By the name of a weapon in its address. */
 export const WEAPON_HISTORIES: Readonly<Record<string, History>> = {
-  ...NIGHT_WEAPON_HISTORIES,
+  ...FURTHER_WEAPON_HISTORIES,
   "m1-garand": {
     article: "M1 Garand",
     text: "John Garand worked on it for more than a decade at the Springfield Armory. In 1936 the United States made it the first self-loading rifle that a whole army was given as its standard weapon. It is loaded with a clip of eight, which flies out with a ringing sound after the last shot. Everybody else still had to work a bolt.",

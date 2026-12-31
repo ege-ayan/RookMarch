@@ -253,7 +253,8 @@ export function withNews(before: RecentNews, news: HudNews, now: number): Recent
 }
 
 function withDamage(recent: RecentNews, { damage: amount, part, isKill }: HitNews, now: number): RecentNews {
-  if (amount === undefined) {
+  // Soldiers and vehicles do not tell how much a hit has done to them.
+  if (amount === undefined || amount === 0) {
     return recent;
   }
   const isSore = part === HitPart.head;

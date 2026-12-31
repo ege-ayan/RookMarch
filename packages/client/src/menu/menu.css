@@ -124,13 +124,6 @@
     background-size 0.16s;
 }
 
-.ways .night {
-  --brick-color: #7f96bd;
-  --glow: rgb(110 140 200 / 0.16);
-
-  color: #cfd9e6;
-}
-
 .ways .primary {
   --brick-color: #ffd9a8;
   --glow: var(--signal);
@@ -152,14 +145,9 @@
   outline: none;
 }
 
-.ways button:not(.primary, .night):is(:hover, :focus-visible):enabled {
+.ways button:not(.primary):is(:hover, :focus-visible):enabled {
   --brick-color: var(--signal);
   --glow: rgb(216 102 47 / 0.3);
-}
-
-.ways .night:is(:hover, :focus-visible):enabled {
-  --brick-color: #cfd9e6;
-  --glow: rgb(110 140 200 / 0.42);
 }
 
 .ways .primary:is(:hover, :focus-visible):enabled {
@@ -181,23 +169,12 @@
   align-items: end;
 }
 
-.orders footer a,
-.orders footer .link {
+.orders footer a {
   padding: 0 0 0.6rem;
   color: var(--faded);
 }
 
-/* It leads somewhere else, like the address next to it. */
-.orders footer .link {
-  border: 0;
-  background: none;
-  box-shadow: none;
-  font: inherit;
-  text-decoration: underline;
-}
-
-.orders footer a:hover,
-.orders footer .link:hover {
+.orders footer a:hover {
   color: var(--paper);
 }
 

@@ -10,12 +10,12 @@ const [wanted = "/"] = process.argv.slice(2);
 const NAME = { largest: 128, room: 1080 } as const;
 
 await inStudio("card.html", CARD_SIZE, async (page) => {
-  for (const { path, name, share, isAtNight = false } of PAGES.values()) {
+  for (const { path, name, share } of PAGES.values()) {
     if (!path.startsWith(wanted)) {
       continue;
     }
     await page.evaluate(
-      async ({ picture, title, line, isDark, size }) => {
+      async ({ picture, title, line, size }) => {
         const [image, heading, words] = [
           document.querySelector<HTMLImageElement>("#picture"),
           document.querySelector<HTMLElement>("#name"),
@@ -24,7 +24,7 @@ await inStudio("card.html", CARD_SIZE, async (page) => {
         if (image === null || heading === null || words === null) {
           throw new Error("The card has no place for a picture, a name or a line.");
         }
-        document.body.className = `${picture.includes("/exhibits/") ? "exhibit" : ""} ${isDark ? "dark" : ""}`;
+        document.body.className = picture.includes("/exhibits/") ? "exhibit" : "";
         heading.textContent = title;
         words.textContent = line;
         image.src = picture;
@@ -33,7 +33,7 @@ await inStudio("card.html", CARD_SIZE, async (page) => {
         heading.style.fontSize = `${size.largest}px`;
         heading.style.fontSize = `${Math.min(size.largest, (size.largest * size.room) / heading.offsetWidth)}px`;
       },
-      { picture: share.picture, title: name, line: share.line, isDark: isAtNight, size: NAME },
+      { picture: share.picture, title: name, line: share.line, size: NAME },
     );
     const file = join(SITE, "public", cardOf(path));
     await mkdir(dirname(file), { recursive: true });

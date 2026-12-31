@@ -1,12 +1,11 @@
 import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
 import { TRADE_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { TRADES } from "@rookmarch/shared/combat/loadouts";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 
 import { GAME, ICONS, loadoutPath, mapPath, pathOf } from "./addresses.ts";
 import { discoveryHead, hiddenHead, iconLinks } from "./discovery/head.ts";
 import { type Html, html } from "./html.ts";
-import { BATTLE_ARMS, NIGHT_ARMS } from "./night-arms.ts";
 import type { Page } from "./page.ts";
 import { GUIDE_LINKS } from "./pages/guides.ts";
 
@@ -16,12 +15,11 @@ const PARTS: readonly (readonly [name: string, path: string])[] = [
   ["Loadouts", "/loadouts/"],
   ["Vehicles", "/vehicles/"],
   ["Maps", "/maps/"],
-  ["Night Shift", "/night-shift/"],
   ["Field manual", "/manual/"],
 ];
 
-/** What a browser paints around the page, by day and on the Night Shift. */
-const THEME_COLORS = { day: "#23261c", night: "#0d1221" } as const;
+/** What a browser paints around the page. */
+const THEME_COLOR = "#23261c";
 
 /** The whole document of a page. */
 export function documentOf(page: Page): string {
@@ -33,15 +31,15 @@ export function hiddenDocumentOf(page: Page): string {
   return documentWith(page, hiddenHead());
 }
 
-function documentWith({ path, title, description, body, isAtNight = false }: Page, discovery: Html): string {
+function documentWith({ path, title, description, body }: Page, discovery: Html): string {
   return html`<!doctype html>
-<html lang="en"${isAtNight ? html` data-sky="night"` : null}>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
-    <meta name="theme-color" content="${isAtNight ? THEME_COLORS.night : THEME_COLORS.day}" />
+    <meta name="theme-color" content="${THEME_COLOR}" />
     ${discovery}
     ${iconLinks()}
     <link rel="stylesheet" href="/src/styles/site.css" />
@@ -83,15 +81,11 @@ function foot(): Html {
         <h2>${name}</h2>
         <ul>${links.map(([text, to]) => html`<li><a href="${to}">${text}</a></li>`)}</ul>
       </section>`;
-  const { equipment, tanks, aircraft, guns, dead } = CATALOGUE;
+  const { weapons, equipment, tanks, aircraft, guns } = CATALOGUE;
   return html`<footer class="foot">
       ${list(
         "Weapons",
-        BATTLE_ARMS.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
-      )}
-      ${list(
-        "Only at night",
-        NIGHT_ARMS.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
+        weapons.map(({ id, name }) => [name, pathOf("weapons", id)] as const),
       )}
       ${list(
         "Equipment",
@@ -111,11 +105,7 @@ function foot(): Html {
       )}
       ${list(
         "Maps",
-        MAP_IDS.map((id) => [mapOf(id).name, mapPath(id)] as const),
-      )}
-      ${list(
-        "The dead",
-        dead.map(({ id, name }) => [name, pathOf("dead", id)] as const),
+        BATTLE_MAP_IDS.map((id) => [mapOf(id).name, mapPath(id)] as const),
       )}
       ${list(
         "Loadouts",

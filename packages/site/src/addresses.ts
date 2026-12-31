@@ -27,7 +27,6 @@ const SECTION_PATHS: Readonly<Record<SectionId, string>> = {
   [SectionId.tanks]: "/vehicles/tanks/",
   [SectionId.aircraft]: "/vehicles/aircraft/",
   [SectionId.guns]: "/vehicles/guns/",
-  [SectionId.dead]: "/night-shift/",
 };
 
 /** Where the page of an entry of the armoury is. */

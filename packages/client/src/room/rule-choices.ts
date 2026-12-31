@@ -3,7 +3,7 @@ import { HOURS, type Hour } from "@rookmarch/shared/maps/hour";
 import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { ACTS, firstWaveOf } from "@rookmarch/shared/night/waves";
 import { DIFFICULTIES, type Difficulty, MATCH_MINUTES, WINNING_POINTS } from "@rookmarch/shared/room-plan";
-import { MODES, Mode } from "@rookmarch/shared/rules";
+import { Mode, OFFERED_MODES } from "@rookmarch/shared/rules";
 
 import { actName } from "../hud/act-names.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
@@ -19,7 +19,7 @@ const MODE_NOTES: Readonly<Record<Mode, string>> = {
 };
 
 export const GAME_CHOICES: readonly ChoiceGroup<Mode>[] = ungrouped(
-  MODES.map((mode) => ({
+  OFFERED_MODES.map((mode) => ({
     value: mode,
     name: MODE_NAMES[mode],
     note: MODE_NOTES[mode],

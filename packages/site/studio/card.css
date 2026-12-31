@@ -17,10 +17,6 @@ body {
     sans-serif;
 }
 
-body.dark {
-  background: radial-gradient(circle at 50% 30%, #6a7fa8, #33426a 78%);
-}
-
 #picture {
   position: absolute;
   top: 0;
@@ -65,18 +61,6 @@ h1 {
 #line {
   padding-top: 22px;
   color: #b3ab8a;
-}
-
-.dark :is(h1, .wordmark) {
-  color: #dce7f3;
-}
-
-.dark #line {
-  color: #8ce05a;
-}
-
-.dark .words {
-  background: linear-gradient(to top, #0d1221 24%, rgb(13 18 33 / 0.72) 62%, transparent);
 }
 
 .dark.exhibit .words {

@@ -7,7 +7,6 @@ import { loadoutPages } from "./pages/loadouts.ts";
 import { manualPage } from "./pages/manual.ts";
 import { mapPages } from "./pages/maps.ts";
 import { missingPage } from "./pages/missing.ts";
-import { nightPages } from "./pages/night-shift.ts";
 import { vehiclePages } from "./pages/vehicles.ts";
 import { weaponPages } from "./pages/weapons.ts";
 
@@ -20,7 +19,6 @@ export const PAGES: ReadonlyMap<string, Page> = new Map(
     ...loadoutPages(),
     ...vehiclePages(),
     ...mapPages(),
-    ...nightPages(),
     manualPage(),
     ...guidePages(),
   ].map((page) => [page.path, page]),

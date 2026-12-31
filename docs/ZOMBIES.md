@@ -1,5 +1,7 @@
 # Night Shift
 
+**Closed since 31 December 2026.** The owner wants it made anew from the beginning. Nobody can choose it (`OFFERED_MODES` in `packages/shared/src/rules.ts`), and the menu, the armoury and the website leave it out. This document describes the version that was closed.
+
 The co-op night of the dead for one to four people, and the plan for missions made of the same parts. All numbers live in `packages/shared/src/night/`; this document says what they are for.
 
 ## 1. What went wrong before

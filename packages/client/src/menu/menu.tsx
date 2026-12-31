@@ -23,7 +23,6 @@ type MenuProps = {
   notice: string | null;
   busy: boolean;
   onPlay: (name: string, destination: Destination) => void;
-  onWatchFilm: () => void;
   onOpenArmoury: () => void;
   onOpenSettings: () => void;
 };
@@ -36,15 +35,14 @@ const WAYS = {
   },
   invitation: { figure: Figure.rook, about: "Straight into the room that you were sent a link to." },
   ownRoom: { figure: Figure.flag, about: "A room of your own. You pick the map, the rules, the sides and every bot." },
-  night: { figure: Figure.skull, about: "One to four of you, one grand hotel, and everybody who ever died in it." },
   armoury: { figure: Figure.gun, about: "Every weapon and vehicle to turn around, and your five loadouts." },
   settings: { figure: Figure.spanner, about: "The mouse, the picture, the sound, and what every key does." },
 } as const;
 type Way = (typeof WAYS)[keyof typeof WAYS];
 
-/** A name, and five ways on. Everything else waits behind them. */
+/** A name, and four ways on. Everything else waits behind them. */
 export function Menu(props: MenuProps): JSX.Element {
-  const { invitedTo, notice, busy, onPlay, onWatchFilm, onOpenArmoury, onOpenSettings } = props;
+  const { invitedTo, notice, busy, onPlay, onOpenArmoury, onOpenSettings } = props;
   const [name, setName] = useState(rememberedName);
   const [problem, setProblem] = useState<string | null>(null);
   const [pointed, setPointed] = useState<Way | null>(null);
@@ -98,7 +96,18 @@ export function Menu(props: MenuProps): JSX.Element {
             <WayButton way={first} look="primary" disabled={busy} onPoint={setPointed}>
               {invitedTo === null ? "Quick match" : `Join room ${invitedTo}`}
             </WayButton>
-            {invitedTo === null && <OwnRooms busy={busy} play={play} onPoint={setPointed} />}
+            {invitedTo === null && (
+              <WayButton
+                way={WAYS.ownRoom}
+                disabled={busy}
+                onPoint={setPointed}
+                onClick={() => {
+                  play({ kind: DestinationKind.newRoom, mode: Mode.zones });
+                }}
+              >
+                Custom lobby
+              </WayButton>
+            )}
             <WayButton way={WAYS.armoury} onPoint={setPointed} onClick={onOpenArmoury}>
               Armoury
             </WayButton>
@@ -113,9 +122,6 @@ export function Menu(props: MenuProps): JSX.Element {
           ) : (
             <a href="/">Play somewhere else</a>
           )}
-          <button type="button" class="link" onClick={onWatchFilm}>
-            Watch the film
-          </button>
           <a href={WEBSITE}>rookmarch.party</a>
         </footer>
       </section>
@@ -130,7 +136,7 @@ type Pointing = { onPoint: (way: Way | null) => void };
 
 type WayButtonProps = Pointing & {
   way: Way;
-  look?: "primary" | "night";
+  look?: "primary";
   disabled?: boolean;
   /** Without one it sends the form. */
   onClick?: () => void;
@@ -162,35 +168,6 @@ function WayButton({ way, look, disabled = false, onPoint, onClick, children }: 
 }
 
 type WayProps = { busy: boolean; play: (destination: Destination) => void };
-
-/** Both lead to the same screen, where the host may still change everything. */
-function OwnRooms({ busy, play, onPoint }: WayProps & Pointing): JSX.Element {
-  return (
-    <>
-      <WayButton
-        way={WAYS.ownRoom}
-        disabled={busy}
-        onPoint={onPoint}
-        onClick={() => {
-          play({ kind: DestinationKind.newRoom, mode: Mode.zones });
-        }}
-      >
-        Custom lobby
-      </WayButton>
-      <WayButton
-        way={WAYS.night}
-        look="night"
-        disabled={busy}
-        onPoint={onPoint}
-        onClick={() => {
-          play({ kind: DestinationKind.newRoom, mode: Mode.night });
-        }}
-      >
-        Night Shift
-      </WayButton>
-    </>
-  );
-}
 
 /** For whoever was told a code instead of sent a link. */
 function CodeForm({ busy, play, setProblem }: WayProps & { setProblem: (problem: string) => void }): JSX.Element {

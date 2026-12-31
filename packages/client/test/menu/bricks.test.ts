@@ -26,7 +26,7 @@ describe("the bricks behind the menu", () => {
 
   it("set off from where they are, even in the middle of a flight", () => {
     const bricks = new Bricks(Figure.rook);
-    bricks.arrange(Figure.skull, false);
+    bricks.arrange(Figure.gun, false);
     bricks.advance(0.4);
     const before = bricks.shown().map(({ place }) => place);
     bricks.arrange(Figure.flag, false);

@@ -1,7 +1,7 @@
 import type { History } from "./history.ts";
 
-/** Those that only the Night Shift has, by their name in an address. An invention has what it was made of. */
-export const NIGHT_WEAPON_HISTORIES: Readonly<Record<string, History>> = {
+/** The second half of them, by their name in an address. */
+export const FURTHER_WEAPON_HISTORIES: Readonly<Record<string, History>> = {
   "m3-grease-gun": {
     fullName: "M3 submachine gun",
     article: "M3 submachine gun",
@@ -170,123 +170,6 @@ export const NIGHT_WEAPON_HISTORIES: Readonly<Record<string, History>> = {
       ["Made in", "Every village"],
       ["Made for", "Hay"],
       ["Prongs", "Two to five"],
-    ],
-  },
-  dragon: {
-    fullName: "flamethrower",
-    article: "Flamethrower",
-    text: "A tank of fuel, a tank of pressed gas, a hose and a small flame at the end. A German engineer built the first modern one shortly after 1900. In the Second World War nearly everybody had them, against bunkers above all. They were empty after a few seconds, and whoever carried one was the first to be aimed at. Ours is made of a garden sprayer and a kitchen boiler.",
-    facts: [
-      ["Known since", "1901"],
-      ["Range", "20 to 40 m"],
-      ["Lasts", "About ten seconds"],
-    ],
-  },
-  "arc-lamp": {
-    fullName: "Tesla coil",
-    article: "Tesla coil",
-    text: "Nikola Tesla built his coil in 1891. It turns ordinary current into a voltage so high that it leaps through the air, and he liked to stand beside it and let people watch. It lit lamps that no wire led to. For a while every radio station had something like it. It was never a weapon, whatever the newspapers wrote.",
-    facts: [
-      ["Invented in", "1891"],
-      ["Invented by", "Nikola Tesla"],
-      ["Used for", "Radio, medicine and amazement"],
-    ],
-  },
-  icebox: {
-    article: "Icebox",
-    text: "Before every kitchen had a refrigerator, it had a cupboard lined with cork or tin and a block of ice in it, which somebody brought to the door. The ice was cut from lakes in winter and kept in straw until summer. In 1833 a merchant shipped some from Boston to Calcutta, and enough of it arrived to be sold.",
-    facts: [
-      ["Common until", "The 1930s"],
-      ["Kept cold by", "A block of ice"],
-      ["Brought by", "The iceman"],
-    ],
-  },
-  "thunder-bell": {
-    fullName: "church bell",
-    article: "Church bell",
-    text: "Bronze was wanted for the war, and so Germany took about 175,000 bells from the towers of Europe. Most of them never came back. In Britain all bells fell silent in June 1940, because they were to ring only if an enemy landed. When they rang again in November 1942, it was for the victory at El Alamein.",
-    facts: [
-      ["Made of", "Bronze"],
-      ["Heard for", "Several kilometres"],
-      ["Not meant to be", "Carried"],
-    ],
-  },
-  nailer: {
-    fullName: "nail gun",
-    article: "Nail gun",
-    text: "Until the middle of the century every nail was driven by hand. The story goes that the first gun for them was thought up for the largest wooden aircraft ever built, the flying boat of Howard Hughes, which flew exactly once. In shops there were none before 1950. Ours came a few years early.",
-    facts: [
-      ["In shops from", "1950"],
-      ["Driven by", "Pressed air"],
-      ["Meant for", "Wood"],
-    ],
-  },
-  "turnip-gun": {
-    fullName: "turnip winter",
-    article: "Turnip Winter",
-    text: "In the winter of 1916 the potatoes rotted in German fields, and there was nothing left to eat but turnips: as soup, as bread, as jam and as coffee. People who had lived through it would not touch another for the rest of their lives. We have found a use for them.",
-    facts: [
-      ["When", "1916 to 1917"],
-      ["Eaten as", "Everything"],
-      ["Bounces", "Better than one would think"],
-    ],
-  },
-  sawmill: {
-    article: "Sawmill",
-    text: "Water has cut wood and stone since Roman times: a stone relief from the third century shows a wheel that drives two saws. Round blades came much later. They turn faster, never have to go back, and are the reason why old millers count to eight on their hands.",
-    facts: [
-      ["Known since", "The 3rd century"],
-      ["Driven by", "Water, later steam"],
-      ["Blades", "Best left where they are"],
-    ],
-  },
-  "pocket-88": {
-    fullName: "8.8 cm Flak",
-    article: "8.8 cm Flak 18/36/37/41",
-    text: "It was built against aircraft, and could throw a shell to a height of ten kilometres. Then somebody lowered the barrel, and tank crews on every front learned its name. In action it weighed about five tonnes and took a crew of ten or so. Somebody here has sawn it down to what fits on a shoulder, and has not been seen since the first shot.",
-    facts: [
-      ["Made in", "Germany"],
-      ["Muzzle speed", "About 820 m a second"],
-      ["Weight in action", "About 5 tonnes"],
-      ["In your pocket", "Rather less"],
-    ],
-  },
-  "the-scythe": {
-    fullName: "scythe",
-    article: "Scythe",
-    text: "For hundreds of years it brought in the hay of Europe, and paintings gave it to Death because everybody knew what it did to a meadow. Polish farmers turned the blades upright in 1794 and took Russian guns with them at Racławice. It has to be sharpened all day long. This one does not.",
-    facts: [
-      ["Made for", "Grass and corn"],
-      ["Sharpened", "Every few minutes"],
-      ["Former owner", "Tall, says little"],
-    ],
-  },
-  moonbeam: {
-    fullName: "searchlight",
-    article: "Searchlight",
-    text: "A carbon arc burned in front of a mirror as wide as a person is tall, and the beam stood in the sky for miles. In 1944 British crews pointed theirs at the clouds, and the light that came back lit the whole battlefield. Soldiers called it artificial moonlight. We have only made it narrower.",
-    facts: [
-      ["Light from", "A carbon arc"],
-      ["Mirror", "Up to 2 m across"],
-      ["Also used as", "Moonlight"],
-    ],
-  },
-  champagne: {
-    article: "Champagne",
-    text: "In 1940 the winegrowers of Champagne walled up their best bottles and told the buyers of the occupiers that this was all there was. Some even wrote the wrong year on bad wine. The pressure in a bottle is about that in the tyre of a bus, which is why the cork is held by wire.",
-    facts: [
-      ["Pressure", "About 6 bar"],
-      ["A cork leaves at", "Some 50 km/h"],
-      ["A magnum", "1.5 litres"],
-    ],
-  },
-  typewriter: {
-    article: "Typewriter",
-    text: "Armies ran on paper, and paper ran on typewriters. American factories stopped making them for civilians in 1942 and made rifles and carbines instead, while the government asked the public to give back half a million old machines. Soldiers called the submachine gun a typewriter long before anybody built this one.",
-    facts: [
-      ["Asked back in 1942", "Half a million"],
-      ["Its makers also built", "Rifles"],
-      ["Letters in a dismissal", "Six"],
     ],
   },
 };

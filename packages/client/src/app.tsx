@@ -32,8 +32,8 @@ const AVAILABILITY_NOTICES = {
 /** Together with Alt. */
 const FULLSCREEN_KEY = "Enter";
 
-/** The film, and where somebody goes once it is over: nowhere, if they only wanted to see it. */
-type Showing = { next: { name: string; destination: Destination } | null };
+/** Where somebody goes once the film is over. */
+type Showing = { name: string; destination: Destination };
 
 export function App(): JSX.Element {
   const [visit, setVisit] = useState<Visit | null>(null);
@@ -94,17 +94,16 @@ export function App(): JSX.Element {
   const play = (name: string, destination: Destination): void => {
     const isFirstNight = destination.kind !== DestinationKind.room && destination.mode === Mode.night && !hasSeenFilm();
     if (isFirstNight) {
-      setShowing({ next: { name, destination } });
+      setShowing({ name, destination });
     } else {
       void enter(name, destination);
     }
   };
   const endFilm = (): void => {
-    const next = showing?.next ?? null;
     rememberFilm();
     setShowing(null);
-    if (next !== null) {
-      void enter(next.name, next.destination);
+    if (showing !== null) {
+      void enter(showing.name, showing.destination);
     }
   };
 
@@ -145,9 +144,6 @@ export function App(): JSX.Element {
           notice={notice}
           busy={busy}
           onPlay={play}
-          onWatchFilm={() => {
-            setShowing({ next: null });
-          }}
           onOpenArmoury={() => {
             setIsInArmoury(true);
           }}

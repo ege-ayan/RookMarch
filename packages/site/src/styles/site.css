@@ -20,7 +20,6 @@
 @import "./home/turntable.css" layer(site);
 @import "./home/sides.css" layer(site);
 @import "./home/atlas.css" layer(site);
-@import "./home/night.css" layer(site);
 @import "./home/friends.css" layer(site);
 @import "./pages/exhibit.css" layer(site);
 @import "./pages/kitbags.css" layer(site);
@@ -30,14 +29,9 @@
 @import "./pages/place.css" layer(site);
 @import "./pages/steps.css" layer(site);
 @import "./pages/plan.css" layer(site);
-@import "./pages/stores.css" layer(site);
 @import "./pages/manual.css" layer(site);
 @import "./pages/guide.css" layer(site);
 @import "./pages/history.css" layer(site);
-@import "./night/hours.css" layer(site);
-@import "./night/wares.css" layer(site);
-@import "./night/torch.css" layer(site);
-@import "./night/sky.css" layer(site);
 
 /* Outside of the layer, so that it wins over whatever says how a thing is laid out. */
 [hidden] {

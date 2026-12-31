@@ -1,8 +1,6 @@
 import { ARSENAL, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type ArmourDamage, armourDamageOf, type Firearm } from "@rookmarch/shared/combat/firearm";
 import { UTILITIES } from "@rookmarch/shared/combat/utilities";
-import type { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS } from "@rookmarch/shared/team";
 import { GUN_TRAITS, type GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
@@ -35,12 +33,6 @@ const BEST_PLANE = {
   agility: bestOf(ALL_PLANES, ({ agility }) => agility),
   firepower: bestOf(ALL_PLANES, firepowerOf),
 };
-const ALL_DEAD = Object.values(ZOMBIE_TRAITS);
-const BEST_DEAD = {
-  health: bestOf(ALL_DEAD, ({ health }) => health),
-  speed: bestOf(ALL_DEAD, ({ speed }) => speed),
-  force: bestOf(ALL_DEAD, ({ force }) => force),
-} as const;
 
 /** The longest reload that anything in the hands takes, and the widest spread that is still worth a bar. */
 const WORST = { reloadSeconds: 6.5, spread: 0.05 } as const;
@@ -161,16 +153,6 @@ export function gunTraits(kind: GunKind): Trait[] {
   ];
 }
 
-export function deadTraits(kind: ZombieKind): Trait[] {
-  const { health, armour, speed, force } = ZOMBIE_TRAITS[kind];
-  const traits = [
-    { label: "Health", value: times(health), share: Math.sqrt(health / BEST_DEAD.health) },
-    { label: "Speed", value: kilometresPerHour(speed), share: speed / BEST_DEAD.speed },
-    { label: "Blow", value: times(force), share: force / BEST_DEAD.force },
-  ];
-  return armour === 0 ? traits : [...traits, plain("Armour", `Stops ${times(armour)} the common health`)];
-}
-
 function bladeTraits({ force, ticksPerShot }: Firearm): Trait[] {
   const damage = force?.damage ?? 0;
   return [
@@ -249,8 +231,4 @@ function kilometresPerHour(speed: number): string {
 
 function degrees(radians: number): number {
   return Math.round((radians * 180) / Math.PI);
-}
-
-function times(share: number): string {
-  return `${share}×`;
 }

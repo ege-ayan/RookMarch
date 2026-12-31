@@ -24,10 +24,9 @@ Twelve against twelve with tanks, planes and walls that break. No download, no a
 
 Open the page, type a name, and you are in a battle. Everybody has everything from the first minute: there are no levels, no unlocks and nothing to buy.
 
-- **Fight your own way.** Go in on foot, in a tank or in an aircraft, and choose again before every life. There are 65 weapons, 12 tanks and cars and 9 aircraft, and each handles like itself.
+- **Fight your own way.** Go in on foot, in a tank or in an aircraft, and choose again before every life. There are 53 weapons, 12 tanks and cars and 9 aircraft, and each handles like itself.
 - **Take the walls down.** Shells open houses, bombs flatten them and tanks drive right through. Every player sees the same hole.
 - **Play for ground or for kills.** Zone capture and team deathmatch, on six battle maps a kilometre long, by day and by night.
-- **Survive the Night Shift.** New Year's Eve 1944, a snowed-in hotel, and a wake-up call for everybody, the dead included. One to four players try to see the morning.
 - **Bring friends, or nobody.** A link takes them straight into your room. Bots fill the empty places, from recruits to aces.
 
 <table>
@@ -37,7 +36,7 @@ Open the page, type a name, and you are in a battle. Everybody has everything fr
   </tr>
   <tr>
     <td><img src="packages/site/src/pictures/scenes/choice.webp" alt="The choice before a battle: the map, five loadouts, and cards of tanks and aircraft."></td>
-    <td><img src="packages/site/src/pictures/scenes/night-bosses.webp" alt="Four giants among the dead in the dark ballroom of a hotel."></td>
+    <td><img src="packages/site/src/pictures/scenes/berlin-night.webp" alt="A Soviet tank drives towards a gate with columns with its lamps on, under a sky that glows red."></td>
   </tr>
 </table>
 
@@ -52,8 +51,8 @@ It runs in Chrome, Edge, Firefox and Safari on a desktop with a keyboard and a m
 | W A S D | Walk, climb a ladder | Drive and turn | Faster, slower, turn the view |
 | Mouse, left button | Aim, fire | Aim, fire | Fly there, fire |
 | Right button | Look along the sights | Gun sight | Look closer |
-| 1, 2, 3 | Primary, secondary, blade; what to buy at an open store | Driver's seat, machine gun | |
-| F | Get into a vehicle, or man a gun; take the weapon of somebody who has fallen; open a store or hold to help someone up at night | Get out; hold to blow it up | Bail out |
+| 1, 2, 3 | Primary, secondary, blade | Driver's seat, machine gun | |
+| F | Get into a vehicle, or man a gun; take the weapon of somebody who has fallen | Get out; hold to blow it up | Bail out |
 | R | Reload | Reload | Reload |
 | V | Strike with the blade | | |
 | G | Whatever utility is in the loadout: hold to ready a grenade and let go to throw, set down a box, put up sandbags, hold to repair | | |
@@ -120,7 +119,7 @@ The game is then on <http://localhost:5173>, and its server on port 8787. To pla
 |---|---|
 | [Plan](docs/PLAN.md) | What the game is, how it is built, and why |
 | [Maps](docs/MAPS.md) | Research, measurements and layouts of the maps |
-| [Night Shift](docs/ZOMBIES.md) | The waves, the dead and their weapons |
+| [Night Shift](docs/ZOMBIES.md) | A night against the dead, closed until it is made anew |
 | [Coding standards](CODING_STANDARDS.md) | The rules that all code here follows |
 | [Contributing](CONTRIBUTING.md) | How to set up, test and send a change |
 | [Releasing](docs/RELEASING.md) | How a version goes online |

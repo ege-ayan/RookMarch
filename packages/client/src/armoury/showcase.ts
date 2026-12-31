@@ -26,7 +26,6 @@ import {
   soldierHand,
   tankHand,
   weaponHand,
-  zombieHand,
 } from "./stage-hands.ts";
 import { type InsideStory, xrayed } from "./xray.ts";
 import { type XrayHand, xrayHand } from "./xray-hand.ts";
@@ -69,7 +68,6 @@ export class Showcase {
   readonly #tanks = new OnCall(this.#scene, () => tankHand(this.#haze));
   readonly #planes = new OnCall(this.#scene, () => planeHand(this.#haze));
   readonly #guns = new OnCall(this.#scene, () => gunHand(this.#haze));
-  readonly #zombies = new OnCall(this.#scene, () => zombieHand(this.#haze));
   #xrayHand: XrayHand | null = null;
   readonly #callouts: Callouts | null;
   #pointed: Inside | null = null;
@@ -149,7 +147,7 @@ export class Showcase {
   }
 
   get #hands(): { hide: () => void; dispose: () => void }[] {
-    return [this.#soldiers, this.#weapons, this.#equipment, this.#tanks, this.#planes, this.#guns, this.#zombies];
+    return [this.#soldiers, this.#weapons, this.#equipment, this.#tanks, this.#planes, this.#guns];
   }
 
   readonly #frame = (now: number): void => {
@@ -228,8 +226,6 @@ export class Showcase {
         return this.#planes.show(exhibit, seconds, this.#age);
       case ExhibitType.gun:
         return this.#guns.show(exhibit, seconds, this.#age);
-      case ExhibitType.zombie:
-        return this.#zombies.show(exhibit.kind, seconds, this.#age);
     }
   }
 

@@ -13,7 +13,8 @@ export type MapStory = {
   real?: { article: string; text: string };
 };
 
-export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
+/** Only for the maps that people fight on. */
+const MAP_STORIES: Readonly<Partial<Record<MapId, MapStory>>> = {
   [MapId.stalingrad]: {
     setting: "Stalingrad, winter 1942",
     text: "Ruined streets between a bare hill and a river that is frozen hard enough for tanks. Every house has been fought over twice, and it is your turn.",
@@ -207,46 +208,12 @@ export const MAP_STORIES: Readonly<Record<MapId, MapStory>> = {
       text: "Partisans of Yugoslavia reached Trieste on 1 May 1945, and soldiers from New Zealand a day later. For weeks both held the town with the safety catches off. Churchill named it in 1946 as the southern end of the iron curtain, and until 1954 it belonged to no country at all. It never came to a battle. The square, the canal, the castle and the lighthouse are real.",
     },
   },
-  [MapId.hotelMorgenruh]: {
-    setting: "In the Alps, New Year's Eve 1944",
-    text: "A grand hotel, snowed in and closed for the winter. That is what the sign says. You are the drivers of four generals who have just left through a window. You start in the lobby, and every door that you pay for gives you more room, and them another way in.",
-    lanes: [
-      [
-        "The lobby",
-        "Reception, a telephone that works and a gallery all around. Windows on every side, so they do not have to queue.",
-      ],
-      [
-        "The bar and the card room",
-        "Nine cocktails, a fire that is still burning, and a table with a very good hand on it. The window is broken. That was the generals.",
-      ],
-      [
-        "The ballroom",
-        "A stage, an organ that makes anybody dance, and a chandelier that has been hanging there for far too long.",
-      ],
-      [
-        "The winter garden and the kitchen",
-        "Glass on three sides here, ovens and knives there. In both of them something is always moving.",
-      ],
-      [
-        "Upstairs",
-        "Two corridors of guest rooms. Some of the doors are locked from the inside, and some of the guests stand in front of them.",
-      ],
-      [
-        "The cellar",
-        "The generator, a shoe polisher who asks no questions, and the Office of Night Work. Somebody has to go down there when the lights fail. It is your turn.",
-      ],
-    ],
-    moment: "The lights go out, the lift bell rings, and none of you has called the lift.",
-    pictures: [
-      ["hotel", "A snowed-in grand hotel at night, with lit windows and the dead on their way to its door."],
-      [
-        "hotel-lobby",
-        "The dead come up the red carpet of a hotel lobby, in evening dress and in uniform, past a Christmas tree.",
-      ],
-      ["hotel-bar", "Four generals play cards at a table that is covered with a map."],
-      ["hotel-ballroom", "The Soprano holds her high note on the dance floor of a dark ballroom."],
-      ["hotel-corridor", "Patient Guests stand in a long corridor of guest rooms, in the light of a torch."],
-      ["hotel-cellar", "The Foreman between the filing cabinets of the Office of Night Work."],
-    ],
-  },
 };
+
+export function storyOf(id: MapId): MapStory {
+  const story = MAP_STORIES[id];
+  if (story === undefined) {
+    throw new Error(`Nobody has written about ${id}.`);
+  }
+  return story;
+}

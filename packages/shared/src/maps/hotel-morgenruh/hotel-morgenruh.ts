@@ -13,7 +13,7 @@ import { buildForecourt } from "./forecourt.ts";
 import { furnishLobby } from "./lobby.ts";
 import { ENGINES, STORES } from "./machines.ts";
 import { furnishBar, furnishCardRoom } from "./parlours.ts";
-import { CELLAR, CORNER, FORECOURT, GROUND, HOUSE, hotelIn, SLAB, STOREY, UPPER } from "./plan.ts";
+import { CORNER, FORECOURT, GROUND, HOUSE, hotelIn } from "./plan.ts";
 import { furnishKitchen, furnishLuggageRoom } from "./service-rooms.ts";
 import { DOORS, openWays, raiseHouse } from "./shell.ts";
 import { buildStairs } from "./stairs.ts";
@@ -59,10 +59,6 @@ export const HOTEL_MORGENRUH: GameMap = {
     stores: STORES,
     doors: DOORS,
     engines: ENGINES,
-    house: {
-      area: { x: CORNER.x, z: CORNER.z, ...HOUSE },
-      ceilings: [CELLAR, GROUND, UPPER].map(({ level }) => (level + STOREY - SLAB) * BLOCK_METRES),
-    },
   },
 };
 

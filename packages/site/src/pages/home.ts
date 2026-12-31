@@ -1,30 +1,25 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { TEAM_STORIES } from "@rookmarch/client/armoury/stories";
-import { MapId } from "@rookmarch/shared/maps/game-map";
-import { BATTLE_MAP_IDS, MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
-import { BOSSES } from "@rookmarch/shared/night/zombie-kinds";
+import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 
 import { GAME, mapPath, pathOf, scene } from "../addresses.ts";
-import { deadEntry } from "../dead-entries.ts";
 import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
-import { MAP_STORIES } from "../map-stories.ts";
-import { BATTLE_ARMS, NIGHT_ARMS } from "../night-arms.ts";
+import { storyOf } from "../map-stories.ts";
 import type { Page } from "../page.ts";
 import { entryOf, photo, playLink, portrait, viewer } from "../pieces.ts";
 import { sideName } from "../signs.ts";
 import { GUIDE_LINKS } from "./guides.ts";
 
-const { tanks, aircraft, dead } = CATALOGUE;
+const { weapons, tanks, aircraft } = CATALOGUE;
 
 const COUNTS: readonly (readonly [count: number, what: string, path: string])[] = [
-  [CATALOGUE.weapons.length, "weapons", "/weapons/"],
+  [weapons.length, "weapons", "/weapons/"],
   [tanks.length, "tanks and cars", "/vehicles/tanks/"],
   [aircraft.length, "aircraft", "/vehicles/aircraft/"],
-  [MAP_IDS.length, "maps", "/maps/"],
-  [dead.length, "kinds of dead", "/night-shift/#dead"],
+  [BATTLE_MAP_IDS.length, "maps", "/maps/"],
   [0, "downloads", GAME],
 ];
 
@@ -35,12 +30,7 @@ const EXHIBITS = [
   ["PPSh-41", SectionId.weapons, "ppsh-41"],
   ["Marksman", SectionId.loadouts, "allies-marksman"],
   ["88 mm gun", SectionId.guns, "fixed-88-mm-gun"],
-  ["The Field Marshal", SectionId.dead, "the-field-marshal"],
-  ["Thunder Bell", SectionId.weapons, "thunder-bell"],
 ] as const;
-
-/** Those for everybody at once. */
-const LARGE_MAPS = BATTLE_MAP_IDS.filter((id) => mapOf(id).night === null);
 
 const LOBBY =
   "The lobby of a room: twelve places on each side, and a soldier with five loadouts to choose from in the middle.";
@@ -50,9 +40,9 @@ export function homePage(): Page {
     path: "/",
     name: "Rookmarch",
     parents: [],
-    title: "Rookmarch: free WW2 browser FPS with tanks, planes and zombies",
+    title: "Rookmarch: free WW2 browser FPS with tanks and planes",
     description:
-      "Free multiplayer WW2 shooter in your browser: 12 against 12 with tanks, planes and walls that break, or co-op zombies. No download, no account.",
+      "Free multiplayer WW2 shooter in your browser: 12 against 12 with tanks, planes, bots and walls that break. No download, no account.",
     share: {
       picture: scene("hero"),
       alt: "Rookmarch: a town square under fire, made of voxels, with a tank, soldiers and two aircraft.",
@@ -100,27 +90,17 @@ export function homePage(): Page {
       <div>${TEAMS.map(sideOf)}</div>
     </section>
     <section class="wall">
-      <header><h2>The gun rack</h2><p>All of it is yours from the first minute. <a href="/weapons/#night">${NIGHT_ARMS.length} more</a> come out at night.</p></header>
-      <ul>${BATTLE_ARMS.map((entry) => html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}<span>${entry.name}</span></a></li>`)}</ul>
+      <header><h2>The gun rack</h2><p>All of it is yours from the first minute.</p></header>
+      <ul>${weapons.map((entry) => html`<li><a href="${pathOf(SectionId.weapons, entry.id)}">${portrait(SectionId.weapons, entry)}<span>${entry.name}</span></a></li>`)}</ul>
     </section>
     <section class="atlas">
       <h2>Places to break</h2>
       <p>From a hall in Stalingrad to a canal in Trieste, each a kilometre long. All of them by day, and all of them <a href="/manual/#night">by night</a>.</p>
-      <div>${LARGE_MAPS.map((id) => {
-        const { pictures, setting } = MAP_STORIES[id];
+      <div>${BATTLE_MAP_IDS.map((id) => {
+        const { pictures, setting } = storyOf(id);
         const [[picture, alt] = ["hero", ""]] = pictures;
         return html`<a href="${mapPath(id)}"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /><strong>${mapOf(id).name}</strong><span>${setting}</span></a>`;
       })}</div>
-    </section>
-    <section class="night">
-      <img src="${scene("night-bosses")}" width="1280" height="720" loading="lazy" alt="Four giants among the dead in the dark ballroom of a hotel, one of them with a general's cap." />
-      <div class="words">
-        <h2>Night Shift</h2>
-        <p>New Year's Eve 1944. Four generals play cards for the war in <a href="${mapPath(MapId.hotelMorgenruh)}">a hotel in the Alps</a>, one of them loses, and orders a wake-up call for everybody. The dead get up. The generals leave through a window. You are their drivers.</p>
-        <p>One to four of you hold out until morning, against ${dead.length} kinds of them, with ${NIGHT_ARMS.length} weapons that nobody would hand out by day. It begins with a film. It does not go on like one.</p>
-        <p><a href="/night-shift/">Meet the dead</a></p>
-      </div>
-      <ul>${BOSSES.map(deadEntry).map((entry) => html`<li><a href="${pathOf(SectionId.dead, entry.id)}">${portrait(SectionId.dead, entry)}<span>${entry.name}</span></a></li>`)}</ul>
     </section>
     <section class="friends">
       ${photo("mortain-square", "Axis infantry on the cobbles in front of a church.")}

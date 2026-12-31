@@ -1,6 +1,5 @@
 import { type HandWeapon, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { PRESETS, STORES, TRADES, type Trade } from "@rookmarch/shared/combat/loadouts";
-import { ZOMBIE_KINDS } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAMS, Team } from "@rookmarch/shared/team";
 import { GUN_KINDS } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
@@ -13,8 +12,8 @@ import { gunName, vehicleName } from "../hud/vehicle-names.ts";
 import { contentsOf, TRADE_NAMES, WEAPON_NAMES } from "../hud/weapon-names.ts";
 import { type Exhibit, ExhibitType } from "./exhibit.ts";
 import { slugOf } from "./slug.ts";
-import { DEAD_STORIES, EQUIPMENT_STORIES, GUN_STORIES, TRADE_STORIES, WEAPON_STORIES } from "./stories.ts";
-import { deadTraits, equipmentTraits, gunTraits, type Trait, traitsOfVehicle, weaponTraits } from "./traits.ts";
+import { EQUIPMENT_STORIES, GUN_STORIES, TRADE_STORIES, WEAPON_STORIES } from "./stories.ts";
+import { equipmentTraits, gunTraits, type Trait, traitsOfVehicle, weaponTraits } from "./traits.ts";
 import { vehicleStory } from "./vehicle-stories.ts";
 
 /** Something to look at, with all that there is to say about it. */
@@ -37,7 +36,6 @@ export const SectionId = {
   tanks: "tanks",
   aircraft: "aircraft",
   guns: "guns",
-  dead: "dead",
 } as const;
 export type SectionId = (typeof SectionId)[keyof typeof SectionId];
 
@@ -50,7 +48,6 @@ export const SECTION_NAMES: Readonly<Record<SectionId, string>> = {
   [SectionId.tanks]: "Tanks and cars",
   [SectionId.aircraft]: "Aircraft",
   [SectionId.guns]: "Emplacements",
-  [SectionId.dead]: "The dead",
 };
 
 /** Like with like, and first whatever most people carry. */
@@ -108,18 +105,6 @@ const WEAPON_ORDER: readonly HandWeapon[] = [
   Weapon.sabre,
   Weapon.sledgehammer,
   Weapon.pitchfork,
-  Weapon.flamethrower,
-  Weapon.arcLamp,
-  Weapon.icebox,
-  Weapon.thunderBell,
-  Weapon.nailer,
-  Weapon.turnipGun,
-  Weapon.sawmill,
-  Weapon.pocket88,
-  Weapon.scythe,
-  Weapon.moonbeam,
-  Weapon.champagne,
-  Weapon.typewriter,
 ];
 
 /** What goes on the G key, and who hands it out. That of the Allies stands for what everybody has. */
@@ -133,11 +118,9 @@ const EQUIPMENT: readonly (readonly [ThrownWeapon, Team])[] = [
   [Weapon.signalSmoke, Team.allies],
   [Weapon.bouncingMine, Team.axis],
   [Weapon.molotov, Team.comintern],
-  [Weapon.alarmClock, Team.allies],
-  [Weapon.snowGlobe, Team.allies],
 ];
 
-/** All that there is of each. */
+/** All that there is of each, without what only the night has. */
 export const CATALOGUE: Readonly<Record<SectionId, readonly Entry[]>> = {
   [SectionId.weapons]: WEAPON_ORDER.map(weaponEntry),
   [SectionId.equipment]: EQUIPMENT.map(([weapon, make]) => equipmentEntry(weapon, make)),
@@ -160,11 +143,6 @@ export const CATALOGUE: Readonly<Record<SectionId, readonly Entry[]>> = {
       return { id: `fixed-${slugOf(name)}`, name, team: make, ...GUN_STORIES[kind], traits: gunTraits(kind), exhibit };
     }),
   ),
-  [SectionId.dead]: ZOMBIE_KINDS.map((kind) => {
-    const { name, role, text } = DEAD_STORIES[kind];
-    const exhibit = { type: ExhibitType.zombie, kind };
-    return { id: slugOf(name), name, team: null, role, text, traits: deadTraits(kind), exhibit };
-  }),
 };
 
 /** One of those that everybody finds in their slots at first. */

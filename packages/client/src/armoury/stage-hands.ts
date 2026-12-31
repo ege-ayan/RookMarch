@@ -1,8 +1,5 @@
 import type { HandWeapon, ThrownWeapon } from "@rookmarch/shared/combat/arsenal";
-import { BreachKind } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import type { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
@@ -22,7 +19,6 @@ import { solidMaterial } from "../scene/solid/solid-material.ts";
 import { TanksView } from "../scene/tanks/tanks-view.ts";
 import { thrownModel } from "../scene/weapons/thrown-models.ts";
 import { WEAPON_MODELS, WEAPON_VOXEL_METRES } from "../scene/weapons/weapon-models.ts";
-import { ZombiesView } from "../scene/zombies/zombies-view.ts";
 
 /**
  * What a camera has to keep in the picture: a ball around the middle of an exhibit, in metres. `height` is how far
@@ -40,7 +36,6 @@ export type StageHand<Shown> = {
 };
 
 const HERE: Position = [0, 0, 0];
-const WALK_RADIANS_PER_SECOND = 3.4;
 
 const GUN_RADIUS: Readonly<Record<GunKind, number>> = {
   [GunKind.flak]: 2.1,
@@ -48,7 +43,6 @@ const GUN_RADIUS: Readonly<Record<GunKind, number>> = {
   [GunKind.heavy]: 3.3,
 };
 
-const SOLDIER_METRES = 1.85;
 const TANK_FRAMING: Framing = { middle: [0, 1.3, -0.5], radius: 4, height: 4, floor: 3.8 };
 /** Closer, as there is more to see in it. */
 export const OPEN_TANK_FRAMING: Framing = { middle: [0, 1.35, -0.4], radius: 3.5, height: 2.9, floor: 0 };
@@ -186,35 +180,6 @@ export function gunHand(haze: Haze): StageHand<{ kind: GunKind; make: Team }> {
       view.show([{ pose: { id: kind, kind, make, place: HERE, yaw: 0, health, gunnerId: null }, gunner: null }]);
       const radius = GUN_RADIUS[kind];
       return { middle: [0, radius * 0.55, 0], radius, height: radius, floor: radius * 0.9 };
-    },
-    dispose: () => {
-      view.dispose();
-    },
-  };
-}
-
-export function zombieHand(haze: Haze): StageHand<ZombieKind> {
-  const view = new ZombiesView(haze);
-  const body = { hasHead: true, hasLeftArm: true, hasRightArm: true, hasLegs: true };
-  return {
-    group: view.group,
-    show: (kind, _seconds, age) => {
-      const stride = age * WALK_RADIANS_PER_SECOND;
-      const gait = { action: ZombieAction.walk, age, stride, effort: 0.35, fall: 0, luck: 0.3, isArmoured: true };
-      const breach = BreachKind.window;
-      view.show(
-        [
-          {
-            stance: { feet: HERE, yaw: 0, kind, breach, ...gait },
-            body,
-            hasHelmet: kind === ZombieKind.runner,
-            afflictions: 0,
-          },
-        ],
-        [],
-      );
-      const height = ZOMBIE_TRAITS[kind].size * SOLDIER_METRES;
-      return { middle: [0, height / 2, 0], radius: height * 0.62, height: height * 0.62, floor: height * 0.4 };
     },
     dispose: () => {
       view.dispose();

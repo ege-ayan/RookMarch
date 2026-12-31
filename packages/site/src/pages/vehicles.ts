@@ -244,7 +244,6 @@ export function isOn(exhibit: Exhibit, id: (typeof MAP_IDS)[number]): boolean {
     case ExhibitType.soldier:
     case ExhibitType.weapon:
     case ExhibitType.equipment:
-    case ExhibitType.zombie:
       return false;
   }
 }

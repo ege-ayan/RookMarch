@@ -130,7 +130,6 @@ function examined(exhibit: Exhibit): Xray | null {
     case ExhibitType.gun:
     case ExhibitType.equipment:
     case ExhibitType.soldier:
-    case ExhibitType.zombie:
       return null;
   }
 }

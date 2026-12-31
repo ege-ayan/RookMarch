@@ -1,7 +1,6 @@
 import { listen } from "./lists.ts";
 import { closeOutside } from "./menu.ts";
 import { sortable } from "./tables.ts";
-import { carryTorch } from "./torch.ts";
 import { VIEWERS, watch } from "./viewers.ts";
 
 /** What the pages can do beyond being read. Everything on them is there without it. */
@@ -12,5 +11,4 @@ for (const table of document.querySelectorAll<HTMLTableElement>("table[data-sort
 for (const bar of document.querySelectorAll<HTMLElement>(".bar")) {
   closeOutside(bar);
 }
-carryTorch(document.querySelectorAll<HTMLElement>('[data-sky="night"] .opening'));
 watch(document.querySelectorAll<HTMLElement>(VIEWERS));

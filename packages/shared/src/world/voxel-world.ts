@@ -196,8 +196,8 @@ export class VoxelWorld {
   }
 
   /** How many blocks high the column at a place is, up to its highest block. */
-  topAt(x: number, z: number, below: number = WORLD_BLOCKS.y): number {
-    let y = below;
+  topAt(x: number, z: number): number {
+    let y: number = WORLD_BLOCKS.y;
     while (y > 0) {
       const chunkFloor = ((y - 1) >> 5) << 5;
       if (this.uniformMaterial(x >> 5, chunkFloor >> 5, z >> 5) === Material.air) {

@@ -2,7 +2,6 @@
 export const Figure = {
   rook: "rook",
   flag: "flag",
-  skull: "skull",
   spanner: "spanner",
   gun: "gun",
 } as const;
@@ -19,7 +18,6 @@ type Drawing = {
 };
 
 const PAPER = "#e8dcb5";
-const BONE = "#cfd9e6";
 
 /** The rook has as many bricks as the one that is built up while the game loads. */
 const DRAWINGS: Readonly<Record<Figure, Drawing>> = {
@@ -61,27 +59,6 @@ const DRAWINGS: Readonly<Record<Figure, Drawing>> = {
       "||..............",
       "||..............",
       "||..............",
-    ],
-  },
-  [Figure.skull]: {
-    paints: { "#": BONE, "+": "#93a5bd" },
-    rows: [
-      "....########....",
-      "..############..",
-      ".##############.",
-      ".##############.",
-      "################",
-      "################",
-      "###....##....###",
-      "##.....##.....##",
-      "##.....##.....##",
-      "+###..####..###+",
-      ".+#####..#####+.",
-      "..+####..####+..",
-      "...##########...",
-      "...+#.####.#+...",
-      "...+#.####.#+...",
-      "....+######+....",
     ],
   },
   [Figure.spanner]: {
@@ -134,7 +111,6 @@ function cellsOf({ paints, rows }: Drawing): Cell[] {
 export const FIGURES: Readonly<Record<Figure, readonly Cell[]>> = {
   [Figure.rook]: cellsOf(DRAWINGS[Figure.rook]),
   [Figure.flag]: cellsOf(DRAWINGS[Figure.flag]),
-  [Figure.skull]: cellsOf(DRAWINGS[Figure.skull]),
   [Figure.spanner]: cellsOf(DRAWINGS[Figure.spanner]),
   [Figure.gun]: cellsOf(DRAWINGS[Figure.gun]),
 };

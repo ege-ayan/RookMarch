@@ -1,6 +1,6 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Medal } from "@rookmarch/shared/honours";
-import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import { HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { StrongholdKind } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
 import { describe, expect, it } from "vitest";
@@ -36,6 +36,12 @@ describe("the news on the screen", () => {
     const recent = withNews(NO_NEWS, { kind: HudNewsKind.capture, ...capture }, 0);
     expect(withoutOld(recent, 4000).capture).toMatchObject(capture);
     expect(withoutOld(recent, 6000).capture).toBeNull();
+  });
+
+  it("tell how much a hit did only if there is something to tell", () => {
+    const hit = { kind: HudNewsKind.hit, part: HitPart.body, isKill: false } as const;
+    expect(withNews(NO_NEWS, { ...hit, damage: 0 }, 0)).toMatchObject({ hit: { part: HitPart.body }, damage: [] });
+    expect(withNews(NO_NEWS, { ...hit, damage: 40 }, 0).damage).toMatchObject([{ amount: 40 }]);
   });
 
   it("remember how the player died, however long ago", () => {

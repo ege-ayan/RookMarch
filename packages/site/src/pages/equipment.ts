@@ -30,7 +30,7 @@ const PARENTS = [{ name: "Equipment", path: "/equipment/" }] as const;
 const { equipment } = CATALOGUE;
 
 /** How to use each of them, for its own page. */
-const ADVICE: Readonly<Record<ThrownWeapon, readonly string[]>> = {
+const ADVICE: Readonly<Partial<Record<ThrownWeapon, readonly string[]>>> = {
   [Weapon.grenade]: [
     "Hold G while you aim, and let go to throw. It bursts three and a half seconds later.",
     "It bounces. A wall behind them is as good as a straight throw.",
@@ -76,16 +76,6 @@ const ADVICE: Readonly<Record<ThrownWeapon, readonly string[]>> = {
     "Use it to close a door or a staircase for a while, rather than to hit somebody.",
     "The ground burns for seven seconds, for you as well. Do not follow it.",
   ],
-  [Weapon.alarmClock]: [
-    "Throw it away from your friends, and shoot while the dead look the other way.",
-    "It is what gets you to somebody who lies on the ground.",
-    "Bosses do not care what time it is.",
-  ],
-  [Weapon.snowGlobe]: [
-    "Everybody within nine metres is drawn into it for four seconds, and then it closes.",
-    "Throw it where they come from, not where they are. It holds as many as you like.",
-    "The great ones are too large for it. What is around them is not.",
-  ],
 };
 
 export function equipmentPages(): Page[] {
@@ -119,8 +109,6 @@ function overview(): Page {
 function equipmentPage(entry: Entry): Page {
   const { id, name, role, text, team, traits } = entry;
   const item = itemOf(entry);
-  const isAtNight = !TEAMS.some((one) => STORES[one].utility.includes(item));
-  const owner = isAtNight ? "only on the Night Shift" : teamName(team);
   return {
     path: pathOf(SectionId.equipment, id),
     name,
@@ -132,15 +120,14 @@ function equipmentPage(entry: Entry): Page {
     share: {
       picture: pictureOf(SectionId.equipment, id),
       alt: `${name}, a voxel model from Rookmarch.`,
-      line: isAtNight ? role : `${role}, ${owner}`,
+      line: `${role}, ${teamName(team)}`,
     },
     subject: thingOf(name, text),
-    isAtNight,
     body: html`<article class="exhibit">
       ${trail(PARENTS, name)}
       ${viewer(SectionId.equipment, entry)}
       <div class="about">
-        <p class="role">${role}${isAtNight ? null : html`, ${sideName(team)}`}</p>
+        <p class="role">${role}, ${sideName(team)}</p>
         <h1>${name}</h1>
         <p class="lead">${text}</p>
         ${traitList(traits)}
@@ -148,20 +135,13 @@ function equipmentPage(entry: Entry): Page {
       <div class="facts">
         <section>
           <h2>How to use it</h2>
-          <ul class="advice">${ADVICE[item].map((line) => html`<li>${line}</li>`)}</ul>
+          <ul class="advice">${(ADVICE[item] ?? []).map((line) => html`<li>${line}</li>`)}</ul>
         </section>
-        ${isAtNight ? soldAtNight() : carriers(item)}
+        ${carriers(item)}
       </div>
       ${neighbours(SectionId.equipment, id)}
     </article>`,
   };
-}
-
-function soldAtNight(): Html {
-  return html`<section>
-        <h2>Where to get it</h2>
-        <p>From the <a href="/night-shift/#stores">stores of the Night Shift</a>. Nobody would hand one out by day.</p>
-      </section>`;
 }
 
 /** Whose loadouts have it to begin with. */

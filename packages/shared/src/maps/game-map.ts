@@ -28,15 +28,6 @@ export type NightPlan = {
   doors: readonly DoorSite[];
   /** What else there is to pay for that does something. */
   engines: readonly EngineSite[];
-  /** The house in which all of it happens, if it is one. */
-  house?: House;
-};
-
-/** Something with several floors. A map of it has to leave out what lies above somebody, or it would show a roof. */
-export type House = {
-  area: Area;
-  /** How high the ceiling of each floor is, in metres, from the lowest one up. */
-  ceilings: readonly number[];
 };
 
 export const BreachKind = {

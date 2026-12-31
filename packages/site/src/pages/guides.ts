@@ -1,18 +1,13 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
-import { HEAVY_NAMES } from "@rookmarch/client/hud/dead-names";
 import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
-import { NIGHT_PLAYERS } from "@rookmarch/shared/night/waves";
-import { BOSSES, MINIBOSSES } from "@rookmarch/shared/night/zombie-kinds";
 import { TEAM_SIZE } from "@rookmarch/shared/rules";
 
 import { pathOf } from "../addresses.ts";
-import { DEAD_ADVICE } from "../dead-advice.ts";
-import { deadEntry } from "../dead-entries.ts";
 import { described, titled } from "../discovery/search-texts.ts";
 import { THE_GAME } from "../discovery/structured-data.ts";
 import { type Html, html } from "../html.ts";
 import type { Page } from "../page.ts";
-import { counted, link, opening, photo, playLink } from "../pieces.ts";
+import { counted, opening, photo, playLink } from "../pieces.ts";
 import { armour, ground, sky } from "./vehicle-tables.ts";
 
 /** Something that people want to know how to do, on a page of its own below the manual. */
@@ -25,19 +20,9 @@ type Guide = {
   text: string;
   picture: readonly [scene: string, alt: string];
   chapters: readonly (readonly [name: string, text: Html])[];
-  isAtNight?: boolean;
   /** The last words before the button. */
   farewell: string;
 };
-
-/** The great ones and those in between, each with what its own page says about it. */
-const HEAVY_CHAPTERS = [...BOSSES, ...MINIBOSSES].map((kind) => {
-  const entry = deadEntry(kind);
-  const text = html`<p>${HEAVY_NAMES[kind].hint}.</p>
-        <ul class="advice">${DEAD_ADVICE[kind].map((line) => html`<li>${line}</li>`)}</ul>
-        <p>${link(SectionId.dead, entry)} has a page with a model to turn around.</p>`;
-  return [entry.name, text] as const;
-});
 
 const GUIDES: readonly Guide[] = [
   {
@@ -157,91 +142,6 @@ const GUIDES: readonly Guide[] = [
     farewell: "Bots fly too, so look behind you now and then.",
   },
   {
-    slug: "survive-the-night-shift",
-    name: "How to survive the Night Shift",
-    title: "How to survive the zombie waves of the Night Shift",
-    description: `What to buy first, which door to open, and how one to ${counted(NIGHT_PLAYERS)} players get through the waves of zombies in the hotel until the sun rises.`,
-    text: "They run, they come from every side, and they do not stop. Most people who do not see the morning had enough points and nothing to show for them.",
-    picture: [
-      "hotel-lobby",
-      "The dead come up the red carpet of a hotel lobby, in evening dress and in uniform, past a Christmas tree.",
-    ],
-    isAtNight: true,
-    chapters: [
-      [
-        "The first minute",
-        html`<p>Everybody begins in the lobby with a pistol, a combat knife and grenades, whatever their loadouts say. Then all the telephones ring, and all the windows break. Do not stand in the middle. Put a wall behind you and aim for the head, because that pays extra.</p>
-        <p>Half of what each is worth goes to whoever hurt it and half to everybody alive. So shoot what is dangerous, not what is worth most.</p>`,
-      ],
-      [
-        "Keep it going",
-        html`<p>The number above the burning fuse is your streak. Four kills in a row, and you hit harder. Twenty-eight, and you hit three times as hard. After five seconds without a kill it falls by a step.</p>
-        <p>So do not run from a crowd that you can thin out. Back away, fire, back away. And keep a slow guest for the moment when nobody else is left.</p>`,
-      ],
-      [
-        "What to buy, and when",
-        html`<ul class="advice">
-          <li>First a gun with a large magazine from the cloakroom. They come in crowds, and a pistol loads too often.</li>
-          <li>Then the way to the <a href="/night-shift/#stores">shoe polisher</a> in the cellar. One good weapon that has been polished is worth more than three new ones.</li>
-          <li>Drinks next. A Stone Fence forgives one mistake. Whoever plays alone wants a Corpse Reviver, which gets you up once without a friend.</li>
-          <li>Then save for the <a href="/night-shift/#arms">inventor</a>. Between you, have one thing that stops a crowd, like the <a href="${pathOf(SectionId.weapons, "thunder-bell")}">Thunder Bell</a>, and one that hurts a boss, like the <a href="${pathOf(SectionId.weapons, "pocket-88")}">Pocket 88</a>.</li>
-          <li>The lost property is for whoever has points left. Nobody has ever found their own umbrella in there.</li>
-        </ul>
-        <p>All <a href="/night-shift/#stores">prices and effects</a> are on the page of the Night Shift.</p>`,
-      ],
-      [
-        "Doors and power",
-        html`<p>Every door gives you more room and better stores, and gives them another way in. Open the first one early, and agree on where all of you will run to when it gets tight. Everybody can put points into the same door.</p>
-        <p>Learn the way to the generator in the cellar while the lamps still burn. You will have to find it without them. Wires and the dance organ do nothing without power.</p>
-        ${photo("night-trap", "The dead twitch in blue lightning in a dark corridor of guest rooms.", "They never look at what they walk through.")}`,
-      ],
-      [
-        "Who to shoot first",
-        html`<p>Whoever makes the others worse: the <a href="${pathOf(SectionId.dead, "howler")}">Howler</a> and the <a href="${pathOf(SectionId.dead, "wireman")}">Wireman</a>. Then the <a href="${pathOf(SectionId.dead, "courier")}">Courier</a>, from as far away as you can. Keep an eye on the <a href="${pathOf(SectionId.dead, "patient-guest")}">Patient Guest</a>, literally, and leave the <a href="${pathOf(SectionId.dead, "widow")}">Widow</a> alone altogether.</p>
-        <p>Now and then somebody comes who takes a plan. There is <a href="/manual/beat-the-bosses/">a page about that</a>.</p>`,
-      ],
-      [
-        "When it gets quiet",
-        html`<p>It gets quiet when the house has something in mind. Load everything, count your friends, and look behind you.</p>
-        ${photo("hotel-corridor", "Patient Guests stand in a long corridor of guest rooms, in the light of a torch.", "They were further away a moment ago.")}`,
-      ],
-      [
-        "When somebody goes down",
-        html`<p>Clear the ground around them first, then hold F. Two people on the ground are worse than one. An alarm clock, the reception bell or the organ keeps the crowd busy for just long enough. Whoever is not helped in time can come back when the wave is over, once they press Respawn, but without what they had bought.</p>
-        <p>If all of you go down, the next night does not begin at the beginning, but close to where this one ended.</p>`,
-      ],
-    ],
-    farewell: "The sun rises for whoever is still there.",
-  },
-  {
-    slug: "beat-the-bosses",
-    name: "How to beat the bosses of the night",
-    title: "How to beat the zombie bosses of the Night Shift",
-    description:
-      "What each zombie boss of the Night Shift does, where its weak spot is and what stops it: the Concierge, the Soprano, the Foreman and the Field Marshal.",
-    text: "None of them is beaten by shooting more. Each of them plays by a rule, and wins against whoever has not understood it yet.",
-    picture: [
-      "night-bosses",
-      "The Concierge, the Soprano, the Foreman and the Field Marshal side by side in the dark ballroom of a hotel.",
-    ],
-    isAtNight: true,
-    chapters: [
-      [
-        "What all of them have in common",
-        html`<ul class="advice">
-          <li>Every one of them has a sore place. A hit there counts three times.</li>
-          <li>It takes a breath before everything that it does. Learn what it looks like, and be somewhere else.</li>
-          <li>With little left to lose it gets quicker. Keep something for the end.</li>
-          <li>The crowd keeps coming for as long as it stands. One of you looks after that, and the others look after the boss.</li>
-          <li>It gets stronger with each of you, but not as much as you do.</li>
-          <li>It always leaves something behind for everybody.</li>
-        </ul>`,
-      ],
-      ...HEAVY_CHAPTERS,
-    ],
-    farewell: "Checkout is at six.",
-  },
-  {
     slug: "play-with-friends",
     name: "How to play with friends",
     title: "Browser FPS to play with friends: private rooms",
@@ -260,7 +160,6 @@ const GUIDES: readonly Guide[] = [
         html`<ul class="advice">
           <li>A battle for <a href="/manual/#zones">three zones</a>, for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
           <li>The same as a <a href="/manual/#points">team deathmatch</a>, where kills count instead of flags.</li>
-          <li>The <a href="/night-shift/">Night Shift</a> for up to ${counted(NIGHT_PLAYERS)}, against the dead.</li>
           <li>A quick round of five minutes, or an evening of forty-five. You choose the length, and the points that win.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>
           <li>Friendly fire on, if you want to find out who your friends are.</li>
@@ -324,7 +223,7 @@ export function guidePages(): Page[] {
   return GUIDES.map(guidePage);
 }
 
-function guidePage({ slug, name, title, description, text, picture, chapters, farewell, isAtNight }: Guide): Page {
+function guidePage({ slug, name, title, description, text, picture, chapters, farewell }: Guide): Page {
   const path = `/manual/${slug}/`;
   const [scene, alt] = picture;
   return {
@@ -335,7 +234,6 @@ function guidePage({ slug, name, title, description, text, picture, chapters, fa
     description: described(description, "A guide to Rookmarch, the free WW2 browser FPS."),
     share: { picture: `/src/pictures/scenes/${scene}.webp`, alt, line: "From the field manual of Rookmarch" },
     subject: { about: THE_GAME },
-    isAtNight: isAtNight ?? false,
     body: html`${opening(name, text, scene, alt)}
     <div class="guide">
       <nav class="trail" aria-label="Where you are"><a href="/manual/">Field manual</a> / ${name}</nav>

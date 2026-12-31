@@ -8,7 +8,6 @@
   --faded: #b3ab8a;
   --signal: #d8662f;
   --sky: #a5a27e;
-  --night: #141a26;
   --allies: #a9c46c;
   --axis: #e58f6b;
   --comintern: #f0c64a;
@@ -147,4 +146,14 @@ button[aria-pressed="true"] {
 
 :is(.everybody, .role) {
   color: var(--faded);
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
 }

@@ -12,7 +12,7 @@ Last updated: 30 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Night Shift for one to four: one night in a hotel full of the dead, which can be won, though nobody is told how long it is ([ZOMBIES.md](ZOMBIES.md)) |
+| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. The Night Shift against the dead is closed since 31 December 2026 and will be made anew ([ZOMBIES.md](ZOMBIES.md)) |
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -35,7 +35,7 @@ Last updated: 30 December 2026
 5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
-**The menu** has five buttons: Quick match, Custom lobby, Night Shift, Settings and Armoury. Below them there is only the field for a room code and a link to the film with which the first Night Shift opens. Night Shift opens the same lobby as Custom lobby, with that game chosen. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a skull for the Night Shift. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
+**The menu** has four buttons: Quick match, Custom lobby, Armoury and Settings. Below them there is only the field for a room code. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a flag for the custom lobby. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
 
 **A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, what everyone fights as and the player's own soldier in 3D. There
 
@@ -47,7 +47,7 @@ Last updated: 30 December 2026
 
 The lobby is also what everyone sees during a match while their mouse is free, so loadouts, sides and bots can be changed at any time. Esc leads there and back again. The rules stay as they are during a match. A night has no bots, so its lobby offers none. A quick match has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
 
-Every weapon and vehicle of a battle is available to everyone from the start. The weapons that only the Night Shift has are bought there with the points of that night. The **armoury** in the menu shows all of them, and the dead, in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
+Every weapon and vehicle of a battle is available to everyone from the start. The **armoury** in the menu shows all of them in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
 **Choosing from a list:** maps and weapons are chosen from a list of our own, with a picture of each and a few words about it (`packages/client/src/picker`). The browser's own lists look foreign and show no pictures. The pictures are drawn from the models of the game by the studio of the website.
 
@@ -492,7 +492,7 @@ Measured on 29 December 2026 on the owner's Mac by day with 24 soldiers, at 60 f
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
 - **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show the website. That is a Worker of its own (`packages/site`), so that changing it never disconnects a match. All it does is leave one address for every page: `www` and a missing slash at the end lead there for good. An invite link typed without `play.` is sent on to the game.
-- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle, map and kind of dead, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. All that belongs to the Night Shift (its own pages, its maps, guides and weapons) is shown in other colours, with stars and a torch that follows the mouse: a page says so itself with `isAtNight`. The bar at the top has all parts of the site and a play button. In a narrow window the parts wait behind a menu button, which works without a script too. Phones and tablets get no play button anywhere, as the game does not run on them.
+- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle and battle map, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. It says nothing of the Night Shift while that is closed, and its former addresses lead to the nearest page for as long (`public/_redirects`). The bar at the top has all parts of the site and a play button. In a narrow window the parts wait behind a menu button, which works without a script too. Phones and tablets get no play button anywhere, as the game does not run on them.
 - **Being found:** every page has a title and a description of its own (built in `src/discovery`, with the real name of a thing, as people search for "Bf 109" and not for "Messerschmitt"), structured data, a share card and a Markdown version for language models, listed in `/llms.txt`. Weapons and machines also have the history of the real one, and the manual has guides, because a page with nothing but our numbers is not worth finding. A release compares what each page says with what is online, dates the changed ones in the sitemap and reports them to IndexNow. Invitations (`/r/…`) are not indexed.
 - **Headers:** `_headers` of both lets a page run and load only what comes from its own address and Cloudflare's visitor counter, and nobody may put it into a frame. A game portal that wants to embed the game needs an exception there (`frame-ancestors`, `X-Frame-Options`).
 - **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.
@@ -579,7 +579,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It was written anew on 30 December 2026: one night in one hotel instead of 100 waves on three maps, with a film before it.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It was written anew on 30 December 2026: one night in one hotel instead of 100 waves on three maps, with a film before it. The owner did not like that one either, so since 31 December 2026 nobody can choose it (`OFFERED_MODES` in `shared/src/rules.ts`), and the menu, the armoury and the website leave it out. Its code stays until the next one is designed.
 
 ### 6.2 The great rework: loadouts, light vehicles and strongholds
 
@@ -621,7 +621,7 @@ Planned on 30 December 2026, not built yet.
 Money is not the reason. An hour alone on the server costs about $0.007, and an hour of a room with 24 people about $0.045 once the plan's allowance is used up. Nearly all of the latter is what people send, 60 packets a second each. Sending them in pairs would save more, at the cost of up to 17 ms.
 
 **What the player sees**
-- The menu keeps its five buttons. Custom lobby and Night Shift open a room in the browser at once, with no code and no address of its own.
+- The menu keeps its buttons. Custom lobby opens a room in the browser at once, with no code and no address of its own.
 - "Copy invite link" moves the room to the server first and then copies the link. Letting strangers in does the same. The settings, the bots, the side and the loadouts move along. During a match the button says that inviting somebody ends it, as everybody then meets in the lobby.
 - While the mouse is free or the page is hidden, the match stands still.
 - Loading the page again loses the room. A room on the server waits two minutes for its people; this one has nowhere to wait.

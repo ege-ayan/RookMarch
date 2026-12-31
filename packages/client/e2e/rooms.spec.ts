@@ -113,9 +113,9 @@ async function tap(page: Page, key: string): Promise<void> {
 
 /**
  * Lets the mouse and keyboard steer, after starting the match if that is up to this player. Keys pressed
- * before that do nothing. `choice` is what they go into battle in, null in a night, where there is nothing to choose.
+ * before that do nothing. `choice` is what they go into battle in.
  */
-async function takeControl(page: Page, choice: string | null = "On foot"): Promise<void> {
+async function takeControl(page: Page, choice = "On foot"): Promise<void> {
   const start = page.getByRole("button", { name: "Start the match" });
   const play = page.getByRole("button", { name: "Play", exact: true });
   await start.or(play).click();
@@ -124,7 +124,7 @@ async function takeControl(page: Page, choice: string | null = "On foot"): Promi
     if (await play.isVisible()) {
       await play.click({ timeout: 1000 });
     }
-    if (choice !== null && (await page.getByRole("list", { name: "Go into battle" }).isVisible())) {
+    if (await page.getByRole("list", { name: "Go into battle" }).isVisible()) {
       await choose(page, choice);
       await point(page, page.getByRole("button", { name: "Go into battle" }));
     }
@@ -466,20 +466,6 @@ test("friends see each other's names on the map", async ({ browser }) => {
     await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
   }).toPass({ timeout: 15_000, intervals: [50] });
   await expect(enemy.locator(".name-tags").getByText("Ege")).toBeHidden();
-});
-
-test("a player holds out in a night of their own", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await page.getByRole("button", { name: "Night Shift" }).click();
-  // The film comes before the first night only.
-  await page.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByText("Night Shift on")).toBeVisible();
-  await expect(page.getByRole("region").getByRole("listitem")).toHaveText([/^Ege/]);
-  await takeControl(page, null);
-  const dead = page.getByLabel("The dead");
-  await expect(dead).toHaveText(/^in \d+$/);
-  await expect(page.getByText("Wave 1", { exact: true })).toBeVisible();
-  await expect(dead).toHaveText(/^\d+ left$/, { timeout: 30_000 });
 });
 
 test("a player sees who holds the zones and the strongholds", async ({ browser }) => {

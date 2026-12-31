@@ -19,6 +19,8 @@ export const Mode = {
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
 export const MODES: readonly Mode[] = Object.values(Mode);
+/** What players can choose. The night is closed until it has been made anew. */
+export const OFFERED_MODES: readonly Mode[] = MODES.filter((mode) => mode !== Mode.night);
 
 export const MAX_PLAYERS = 24;
 

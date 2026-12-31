@@ -77,11 +77,11 @@ function gameNode(): JsonLdNode {
     ...THE_GAME,
     name: "Rookmarch",
     description:
-      "A free multiplayer WW2 first-person shooter made of voxels that runs in the browser, with tanks, aircraft, walls that break, bots and a co-op zombie mode.",
+      "A free multiplayer WW2 first-person shooter made of voxels that runs in the browser, with tanks, aircraft, walls that break and bots.",
     url: GAME,
     mainEntityOfPage: `${ORIGIN}/`,
     image: `${ORIGIN}${cardOf(HOME)}`,
-    genre: ["First-person shooter", "Multiplayer", "Vehicle combat", "Zombie survival"],
+    genre: ["First-person shooter", "Multiplayer", "Vehicle combat"],
     applicationCategory: "GameApplication",
     gamePlatform: "Web browser",
     operatingSystem: "Any with a desktop browser",

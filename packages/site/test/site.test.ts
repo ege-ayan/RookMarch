@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { CATALOGUE, SECTION_IDS, SectionId } from "@rookmarch/client/armoury/catalogue";
-import { MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { describe, expect, test } from "vitest";
 
 import { HOME, mapPath, pathOf } from "../src/addresses.ts";
@@ -25,7 +25,7 @@ describe("the site", () => {
   test("has a page for everything in the armoury and every map", () => {
     const wanted = [
       ...WITH_OWN_PAGE.flatMap((section) => CATALOGUE[section].map(({ id }) => pathOf(section, id))),
-      ...MAP_IDS.map(mapPath),
+      ...BATTLE_MAP_IDS.map(mapPath),
     ];
     expect(wanted.filter((path) => !PAGES.has(path))).toEqual([]);
   });
@@ -60,19 +60,9 @@ describe("the site", () => {
     expect(blocked.map(([file]) => file)).toEqual([]);
   });
 
-  test("gets dark for all that belongs to the Night Shift, and for nothing else", () => {
-    const dark = DOCUMENTS.filter(([, text]) => text.includes('<html lang="en" data-sky="night">')).map(
-      ([file]) => file,
-    );
-    expect(dark).toEqual(
-      expect.arrayContaining([
-        "night-shift/index.html",
-        ...CATALOGUE.dead.map(({ id }) => `night-shift/${id}/index.html`),
-        ...["weapons/arc-lamp/index.html", "maps/hotel-morgenruh/index.html", "manual/beat-the-bosses/index.html"],
-      ]),
-    );
-    const bright = ["index.html", "weapons/index.html", "weapons/m1-garand/index.html", "maps/mortain/index.html"];
-    expect(bright.filter((file) => dark.includes(file))).toEqual([]);
+  test("says nothing of the night of the dead, which is closed", () => {
+    const telling = DOCUMENTS.filter(([, text]) => /night shift|night-shift|zombie|the dead|morgenruh/i.test(text));
+    expect(telling.map(([file]) => file)).toEqual([]);
   });
 
   test("has one main heading on every page", () => {
