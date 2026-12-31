@@ -12,6 +12,8 @@ export type Flight = PlaneType &
     health: number;
     /** 1 is faster, -1 slower. */
     throttle: number;
+    /** How many bombs could be dropped now. */
+    bombsReady: number;
   };
 
 const KILOMETRES_PER_HOUR = 3.6;
@@ -34,7 +36,7 @@ const BOOST = { slow: 0.24, cruise: 0.55, fast: 0.88 } as const;
 
 /** Where every needle points, from 0 to 1 on its scale. What tells an angle tells it in turns, to the left. */
 export function readingsOf(flight: Flight): Record<Dial, number> {
-  const { place, yaw, pitch, speed, turn, fuel, health, throttle } = flight;
+  const { place, yaw, pitch, speed, turn, fuel, health, throttle, bombsReady } = flight;
   const traits = planeTraits(flight);
   const altitude = Math.max(0, place[1] - GROUND_METRES);
   const isRunning = fuel > 0;
@@ -50,6 +52,7 @@ export function readingsOf(flight: Flight): Record<Dial, number> {
     [Dial.fuel]: fuel / traits.flightTicks,
     // An engine that has been hit loses its oil and runs hot.
     [Dial.oil]: 0.42 + 0.52 * (1 - health / traits.health),
+    [Dial.bombs]: bombsReady,
   };
 }
 

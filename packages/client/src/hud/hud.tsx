@@ -11,6 +11,8 @@ import { weaponOutline } from "../icons/weapon-outlines.ts";
 import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
+import { DrivePanel } from "./drive-panel.tsx";
+import { FlightPanel } from "./flight-panel.tsx";
 import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
@@ -24,7 +26,7 @@ import { WEAPON_NAMES } from "./weapon-names.ts";
 import { ZoneBar } from "./zone-bar.tsx";
 
 const ALARMS: Readonly<Record<Alarm, string>> = {
-  [Alarm.lowFuel]: "Low fuel. Fly low over your airfield to fill up",
+  [Alarm.lowFuel]: "Low fuel",
   [Alarm.noFuel]: "No fuel",
   [Alarm.turningBack]: "Turning back to the battle",
   [Alarm.pullUp]: "Pull up!",
@@ -149,6 +151,7 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight, night } }: { s
   return (
     <>
       {flight !== null && <Flight flight={flight} />}
+      {vehicle !== null && vehicle.drive !== null && <DrivePanel drive={vehicle.drive} />}
       {vehicle !== null && vehicle.condition !== null && <VehicleHealth {...vehicle.condition} />}
       {vehicle !== null && vehicle.faults.length > 0 && <Faults faults={vehicle.faults} />}
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
@@ -217,19 +220,12 @@ function Faults({ faults }: Pick<HudVehicle, "faults">): JSX.Element {
   );
 }
 
-function Flight({ flight: { speed, altitude, fuel, bombs, alarm } }: { flight: HudFlight }): JSX.Element {
+function Flight({ flight }: { flight: HudFlight }): JSX.Element {
+  const { alarm } = flight;
   return (
     <>
-      <p class="flight">
-        <output aria-label="Speed">{speed} km/h</output>
-        <output aria-label="Altitude">{altitude} m</output>
-        <output aria-label="Fuel">Fuel {clock(fuel)}</output>
-        {bombs !== null && (
-          <output aria-label="Bombs">
-            {bombs.isReloading ? "Loading bombs" : `${WEAPON_NAMES[bombs.weapon]} ${bombs.rounds}`}
-          </output>
-        )}
-      </p>
+      {/* A cockpit has instruments of its own. */}
+      {!flight.isInCockpit && <FlightPanel flight={flight} />}
       {alarm !== null && (
         <p class="warning" role="alert">
           {ALARMS[alarm]}
@@ -356,11 +352,6 @@ function Fallen({ hasAsked, fate }: { hasAsked: boolean; fate: Kill | null }): J
       </p>
     </div>
   );
-}
-
-/** Minutes and seconds. */
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function toll({ isSore, isKill }: { isSore: boolean; isKill: boolean }): string {

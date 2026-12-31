@@ -5,6 +5,7 @@ import "./picker/picker.css";
 import "./icons/icons.css";
 import "./map/map.css";
 import "./honours/tags.css";
+import "./hud/instruments.css";
 import "./hud/kill-feed.css";
 import "./hud/strike-report.css";
 import "./hud/deployment-screen.css";

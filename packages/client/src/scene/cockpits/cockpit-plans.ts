@@ -14,6 +14,8 @@ export const Dial = {
   boost: 7,
   fuel: 8,
   oil: 9,
+  /** How many bombs could be dropped now. */
+  bombs: 10,
 } as const;
 export type Dial = (typeof Dial)[keyof typeof Dial];
 
@@ -76,21 +78,25 @@ function row(y: number, spacing: number, radius: number, dials: readonly Dial[])
   return dials.map((dial, index) => ({ dial, x: (index - (dials.length - 1) / 2) * spacing, y, radius }));
 }
 
-/** Each air force had its own order, which a pilot knew blindfold. */
+/**
+ * Each air force has its own order, which a pilot knows blindfold. But what is needed in a fight is in the
+ * upper row of all of them, as the lower one is hidden by whatever the pilot looks past.
+ */
 const PANELS: Readonly<Record<Team, readonly Instrument[]>> = {
   [Team.allies]: [
-    ...row(-2.62, 1.12, 0.48, [Dial.altimeter, Dial.compass, Dial.horizon, Dial.revolutions, Dial.boost]),
-    ...row(-3.74, 1.12, 0.48, [Dial.airspeed, Dial.turn, Dial.climb, Dial.oil, Dial.fuel]),
+    ...row(-2.62, 1.12, 0.48, [Dial.airspeed, Dial.altimeter, Dial.horizon, Dial.fuel, Dial.bombs]),
+    ...row(-3.74, 1.12, 0.48, [Dial.compass, Dial.turn, Dial.climb, Dial.revolutions, Dial.oil]),
+    { dial: Dial.boost, x: 2.75, y: -4.7, radius: 0.36 },
   ],
   [Team.axis]: [
-    ...row(-2.66, 1.3, 0.54, [Dial.airspeed, Dial.horizon, Dial.altimeter, Dial.boost]),
+    ...row(-2.62, 1.12, 0.48, [Dial.airspeed, Dial.horizon, Dial.altimeter, Dial.bombs, Dial.fuel]),
     ...row(-3.8, 1.04, 0.44, [Dial.turn, Dial.climb, Dial.compass, Dial.revolutions, Dial.oil]),
-    { dial: Dial.fuel, x: 2.75, y: -4.7, radius: 0.36 },
+    { dial: Dial.boost, x: 2.75, y: -4.7, radius: 0.36 },
   ],
   [Team.comintern]: [
-    ...row(-2.68, 1.36, 0.56, [Dial.compass, Dial.airspeed, Dial.altimeter, Dial.revolutions]),
-    ...row(-3.86, 1.1, 0.46, [Dial.turn, Dial.climb, Dial.horizon, Dial.boost, Dial.fuel]),
-    { dial: Dial.oil, x: -2.75, y: -4.75, radius: 0.36 },
+    ...row(-2.62, 1.12, 0.48, [Dial.bombs, Dial.airspeed, Dial.altimeter, Dial.fuel, Dial.compass]),
+    ...row(-3.76, 1.1, 0.46, [Dial.turn, Dial.climb, Dial.horizon, Dial.revolutions, Dial.oil]),
+    { dial: Dial.boost, x: -2.75, y: -4.75, radius: 0.36 },
   ],
 };
 
@@ -119,6 +125,14 @@ function planOf(make: Team, eyes: Position, glass: Glasshouse, grip: Grip = Grip
   return { eyes, glass, grip, paint: PAINTS[make], instruments: PANELS[make], reticle: RETICLES[make] };
 }
 
+/** An aircraft without bombs has the dial of its engine where others count them. */
+function withoutBombs(plan: CockpitPlan): CockpitPlan {
+  const instruments = plan.instruments
+    .filter(({ dial }) => dial !== Dial.boost)
+    .map((one) => (one.dial === Dial.bombs ? { ...one, dial: Dial.boost } : one));
+  return { ...plan, instruments };
+}
+
 const { allies, axis, comintern } = Team;
 
 const PLANS: Readonly<Record<PlaneKind, Readonly<Record<Team, CockpitPlan>>>> = {
@@ -128,10 +142,12 @@ const PLANS: Readonly<Record<PlaneKind, Readonly<Record<Team, CockpitPlan>>>> = 
     [comintern]: planOf(comintern, [0, 7, 0.8], { ...BUBBLE, hoops: [-3.6, 3] }, Grip.ring),
   },
   [PlaneKind.interceptor]: {
-    [allies]: planOf(allies, [0, 6.2, -4], { ...CAGE, roof: 2, hoops: [-4, 3] }, Grip.yoke),
-    [axis]: planOf(axis, [0, 7.5, -2], { ...BUBBLE, pane: [1.6, 1.3], thick: 0.3 }),
+    [allies]: withoutBombs(planOf(allies, [0, 6.2, -4], { ...CAGE, roof: 2, hoops: [-4, 3] }, Grip.yoke)),
+    [axis]: withoutBombs(planOf(axis, [0, 7.5, -2], { ...BUBBLE, pane: [1.6, 1.3], thick: 0.3 })),
     // Its intake would otherwise be all that is seen ahead.
-    [comintern]: planOf(comintern, [0, 7.9, 2.6], { ...BUBBLE, hoops: [-3.4, 3.2], thick: 0.3 }, Grip.ring),
+    [comintern]: withoutBombs(
+      planOf(comintern, [0, 7.9, 2.6], { ...BUBBLE, hoops: [-3.4, 3.2], thick: 0.3 }, Grip.ring),
+    ),
   },
   [PlaneKind.diveBomber]: {
     [allies]: planOf(allies, [0, 7.7, -4.6], GLASSHOUSE),

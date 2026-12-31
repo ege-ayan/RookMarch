@@ -2,6 +2,7 @@ import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
 import { heldFirearm, heldWeapon, loadingTicks } from "@rookmarch/shared/combat/soldier";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
+import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import { isDiving, isSwimming, MOST_AIR_TICKS } from "@rookmarch/shared/movement/swimming";
 import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -13,9 +14,11 @@ import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
+import type { TankState } from "@rookmarch/shared/vehicles/tank";
 import { TANK_FAULTS, type TankFault } from "@rookmarch/shared/vehicles/tank-faults";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
+import { MathUtils } from "three";
 
 import type { Lamp } from "../controls/controls.ts";
 import type { Holder } from "../scene/zones/holder.ts";
@@ -54,6 +57,14 @@ const BREATHS = 50;
 export const Alarm = { lowFuel: 0, noFuel: 1, turningBack: 2, pullUp: 3 } as const;
 export type Alarm = (typeof Alarm)[keyof typeof Alarm];
 
+/** What a driver must know of their drive. */
+export type HudDrive = {
+  /** Kilometres per hour, also backwards. */
+  speed: number;
+  /** Degrees to the right of straight ahead that the turret points. Null without one. */
+  turret: number | null;
+};
+
 /** The vehicle that the player sits in. */
 export type HudVehicle = {
   seat: Seat;
@@ -63,6 +74,8 @@ export type HudVehicle = {
   faults: readonly { fault: TankFault; seconds: number }[];
   /** Somebody else sits in it, too. */
   hasCompany: boolean;
+  /** Null for whoever does not drive on the ground. */
+  drive: HudDrive | null;
 };
 
 /** What a pilot must know of their flight. */
@@ -73,6 +86,8 @@ export type HudFlight = {
   altitude: number;
   /** Seconds that the engine still runs. */
   fuel: number;
+  /** The same with full tanks. */
+  fullTanks: number;
   /** Null for an aircraft that carries none. */
   bombs: HudWeapon | null;
   alarm: Alarm | null;
@@ -168,10 +183,10 @@ export type HudState = {
 };
 
 /** Numbers that change all the time are shown in such steps, or nobody could read them. */
-const STEP = { speed: 5, altitude: 5 } as const;
+const STEP = { speed: 5, altitude: 5, turret: 3 } as const;
 const KILOMETRES_PER_HOUR = 3.6;
-/** With less fuel than for so many seconds it is time to go home. */
-const LOW_FUEL_SECONDS = 25;
+/** With less fuel than for so many seconds it is time for a last attack. */
+export const LOW_FUEL_SECONDS = 25;
 /** About where the ground of every map lies, in metres. */
 const GROUND_METRES = 20;
 
@@ -230,7 +245,7 @@ export function hudVehicle(ride: Ride, { tanks, planes }: VehiclePoses): HudVehi
     case Seat.gunner: {
       const tank = tanks.find(({ id }) => id === ride.tankId);
       if (tank === undefined) {
-        return { seat, condition: null, faults: [], hasCompany: false };
+        return { seat, condition: null, faults: [], hasCompany: false, drive: null };
       }
       const { health } = tankTraits(tank);
       const companion = seat === Seat.driver ? tank.gunnerId : tank.driverId;
@@ -242,17 +257,26 @@ export function hudVehicle(ride: Ride, { tanks, planes }: VehiclePoses): HudVehi
         condition,
         faults: broken.map((fault) => ({ fault, seconds: secondsLeft(faults?.[fault] ?? 0) })),
         hasCompany: companion !== null,
+        drive: ride.seat === Seat.driver ? hudDrive(ride.tank) : null,
       };
     }
     case Seat.pilot: {
       const plane = planes.find(({ id }) => id === ride.planeId);
       const { health: full } = planeTraits(ride.plane);
       const condition = plane === undefined ? null : { model: planeModel(plane), health: plane.health, full };
-      return { seat, condition, faults: [], hasCompany: false };
+      return { seat, condition, faults: [], hasCompany: false, drive: null };
     }
     case Seat.gun:
-      return { seat, condition: null, faults: [], hasCompany: false };
+      return { seat, condition: null, faults: [], hasCompany: false, drive: null };
   }
+}
+
+function hudDrive(tank: TankState): HudDrive {
+  const turn = -MathUtils.radToDeg(shortestTurn(0, tank.turretYaw));
+  return {
+    speed: Math.round(Math.abs(tank.speed) * KILOMETRES_PER_HOUR),
+    turret: tankTraits(tank).gun === null ? null : inSteps(turn, STEP.turret),
+  };
 }
 
 /** `isSinking` is whether the aircraft would soon hit something if it went on like this. */
@@ -261,7 +285,7 @@ export function hudFlight(
   { isSinking, isInCockpit }: { isSinking: boolean; isInCockpit: boolean },
 ): HudFlight {
   const { place, speed, bombs, fuel } = plane;
-  const { bombs: weapon } = planeTraits(plane);
+  const { bombs: weapon, flightTicks } = planeTraits(plane);
   const seconds = Math.ceil(fuel / TICKS_PER_SECOND);
   const alarms = [
     { alarm: Alarm.pullUp, isDue: isSinking },
@@ -271,6 +295,7 @@ export function hudFlight(
   ];
   return {
     fuel: seconds,
+    fullTanks: flightTicks / TICKS_PER_SECOND,
     speed: inSteps(speed * KILOMETRES_PER_HOUR, STEP.speed),
     altitude: inSteps(place[1] - GROUND_METRES, STEP.altitude),
     bombs: weapon === null ? null : hudWeapon({ weapon, state: bombs }),

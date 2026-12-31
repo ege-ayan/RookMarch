@@ -331,15 +331,6 @@ kbd {
   margin-left: 1rem;
 }
 
-.flight {
-  position: fixed;
-  bottom: 7rem;
-  left: 1.5rem;
-  display: grid;
-  margin: 0;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
-}
-
 .warning {
   position: fixed;
   inset: 22% 0 auto;

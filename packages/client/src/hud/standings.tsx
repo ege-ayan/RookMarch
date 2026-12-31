@@ -6,6 +6,7 @@ import type { JSX } from "preact";
 
 import { TITLE_LOOKS } from "../honours/title-looks.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
+import { clock } from "./clock.ts";
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 
 /** The one in the west first. */
@@ -135,8 +136,4 @@ function outcome(winner: Team | null, team: Team): string {
     return "Draw";
   }
   return winner === team ? "Victory" : "Defeat";
-}
-
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

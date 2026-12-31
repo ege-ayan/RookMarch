@@ -14,7 +14,7 @@ const TYPES = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => ({ kind, make })
 
 function flying(type: (typeof TYPES)[number], change: Partial<Flight> = {}): Flight {
   const { health, flightTicks: fuel } = planeTraits(type);
-  const still = { yaw: 0, pitch: 0, roll: 0, turn: 0, climb: 0, throttle: 0 };
+  const still = { yaw: 0, pitch: 0, roll: 0, turn: 0, climb: 0, throttle: 0, bombsReady: 0 };
   return { ...type, id: 0, place: [100, 60, 100], speed: 50, health, fuel, ...still, ...change };
 }
 
@@ -36,13 +36,24 @@ describe.each(TYPES)("the cockpit of aircraft $kind of team $make", (type) => {
 
   it("has every instrument once, on the panel and beside the others", () => {
     const { instruments } = plan;
-    expect(instruments.map(({ dial }) => dial).toSorted((one, other) => one - other)).toEqual(Object.values(Dial));
+    const carriesBombs = planeTraits(type).bombs !== null;
+    const needed = Object.values(Dial).filter((dial) => dial !== Dial.bombs || carriesBombs);
+    expect(instruments.map(({ dial }) => dial).toSorted((one, other) => one - other)).toEqual(needed);
     for (const [index, { x, y, radius }] of instruments.entries()) {
       expect(Math.abs(x) + radius).toBeLessThan(HALF);
       for (const other of instruments.slice(index + 1)) {
         expect(Math.hypot(x - other.x, y - other.y)).toBeGreaterThan(radius + other.radius);
       }
     }
+  });
+});
+
+describe("the upper row of every panel", () => {
+  it.each(TYPES)("tells speed, height and fuel in aircraft $kind of team $make", (type) => {
+    const { instruments } = cockpitPlan(type);
+    const top = Math.max(...instruments.map(({ y }) => y));
+    const upper = instruments.filter(({ y }) => y === top).map(({ dial }) => dial);
+    expect(upper).toEqual(expect.arrayContaining([Dial.airspeed, Dial.altimeter, Dial.fuel]));
   });
 });
 

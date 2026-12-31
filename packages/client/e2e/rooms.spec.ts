@@ -424,8 +424,11 @@ test("a player goes into battle in a plane, drops a bomb and bails out", async (
   await expect(page.getByLabel("Altitude")).toHaveText(/^\d+ m$/);
   await tap(page, "KeyV");
   await expect(page.getByText("Look from behind")).toBeVisible();
+  // The panel of the cockpit shows it there.
+  await expect(page.getByLabel("Altitude")).toBeHidden();
   await tap(page, "Space");
-  await expect(page.getByLabel("Bombs")).toHaveText("500 lb bombs 1");
+  await tap(page, "KeyV");
+  await expect(page.getByLabel("Bombs")).toHaveText("1/2");
 
   await tap(page, "KeyF");
   await expect(page.getByLabel("Altitude")).toBeHidden();

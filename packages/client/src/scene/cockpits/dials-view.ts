@@ -16,30 +16,52 @@ type Scale = {
   /** The number at the first long mark, and how much more each further one says. Nothing is written with a step of 0. */
   first: number;
   each: number;
-  /** From where on the scale is red, as a share of it. */
+  /** From where to where the scale is red, as shares of it. */
   red: number;
+  redTo: number;
+  /** What is written on the face, as places in `GLYPHS`. */
+  name: string;
+  /** How high over the middle that stands, as a share of the way to the rim. */
+  nameAt: number;
 };
 
 const NO_RED = 9;
-const GAUGE = { from: -0.375, sweep: 0.75, steps: 5, first: 0, red: NO_RED } as const;
+const GAUGE = {
+  from: -0.375,
+  sweep: 0.75,
+  steps: 5,
+  first: 0,
+  red: NO_RED,
+  redTo: NO_RED,
+  name: "",
+  nameAt: -0.44,
+} as const;
 
 const SCALES: Readonly<Record<Dial, Scale>> = {
-  [Dial.airspeed]: { ...GAUGE, marks: 8, each: 5, red: 0.86 },
-  [Dial.altimeter]: { ...GAUGE, from: 0, sweep: 1, marks: 11, each: 1 },
+  [Dial.airspeed]: { ...GAUGE, marks: 8, each: 5, red: 0.86, name: "KMH" },
+  [Dial.altimeter]: { ...GAUGE, from: 0, sweep: 1, marks: 11, each: 1, name: "ALT", nameAt: 0.3 },
   [Dial.horizon]: { ...GAUGE, marks: 0, each: 0 },
   [Dial.compass]: { ...GAUGE, from: 0, sweep: 1, marks: 13, steps: 3, each: 3 },
   [Dial.climb]: { ...GAUGE, from: -0.65, sweep: 0.8, marks: 9, steps: 2, each: 0 },
   [Dial.turn]: { ...GAUGE, from: -0.14, sweep: 0.28, marks: 3, steps: 2, each: 0 },
   [Dial.revolutions]: { ...GAUGE, marks: 7, each: 5, red: 0.92 },
   [Dial.boost]: { ...GAUGE, marks: 6, each: 2, red: 0.9 },
-  [Dial.fuel]: { ...GAUGE, from: -0.3, sweep: 0.6, marks: 5, steps: 2, each: 0 },
+  [Dial.fuel]: { ...GAUGE, from: -0.3, sweep: 0.6, marks: 5, steps: 2, each: 0, red: 0, redTo: 0.13, name: "FUEL" },
   [Dial.oil]: { ...GAUGE, from: -0.3, sweep: 0.6, marks: 5, steps: 2, each: 3, red: 0.74 },
+  [Dial.bombs]: { ...GAUGE, marks: 0, each: 0, name: "BOMB" },
 };
 
 const DIALS: readonly Dial[] = Object.values(Dial);
 
-/** Each digit is three pixels wide and five high, row by row from the top left. */
-const DIGITS = [0x7b6f, 0x2c97, 0x73e7, 0x73cf, 0x5bc9, 0x79cf, 0x79ef, 0x7249, 0x7bef, 0x7bcf] as const;
+/** Each digit and letter is three pixels wide and five high, row by row from the top left. */
+const GLYPHS: Readonly<Record<string, number>> = {
+  ...{ 0: 0x7b6f, 1: 0x2c97, 2: 0x73e7, 3: 0x73cf, 4: 0x5bc9, 5: 0x79cf, 6: 0x79ef, 7: 0x7249, 8: 0x7bef, 9: 0x7bcf },
+  ...{ A: 0x7bed, B: 0x6bae, E: 0x79a7, F: 0x79a4, H: 0x5bed, K: 0x5bad, L: 0x4927, M: 0x5fed, O: 0x7b6f, T: 0x7492 },
+  U: 0x5b6f,
+};
+const LETTERS = Object.keys(GLYPHS);
+/** No name is longer. */
+const NAME_LETTERS = 4;
 
 const VERTEX_SHADER = /* glsl */ `
   in vec2 face;
@@ -68,9 +90,14 @@ function floats(values: readonly number[]): string {
   return `float[${values.length}](${values.map((value) => value.toFixed(4)).join(", ")})`;
 }
 
-function perDial(name: keyof Scale): string {
+function perDial(name: Exclude<keyof Scale, "name">): string {
   return `const float ${name.toUpperCase()}[${DIALS.length}] = ${floats(DIALS.map((dial) => SCALES[dial][name]))};`;
 }
+
+/** The letters of all names, one name after the other, with -1 for none. */
+const NAMES = DIALS.flatMap((dial) => {
+  return Array.from({ length: NAME_LETTERS }, (_, index) => LETTERS.indexOf(SCALES[dial].name[index] ?? "none"));
+});
 
 const FRAGMENT_SHADER = /* glsl */ `
   in vec2 vFace;
@@ -85,8 +112,10 @@ const FRAGMENT_SHADER = /* glsl */ `
   ${FINISH_GLSL}
 
   const float TURN = 6.2831853;
-  ${(["from", "sweep", "marks", "steps", "first", "each", "red"] as const).map(perDial).join("\n  ")}
-  const int DIGITS[10] = int[10](${DIGITS.join(", ")});
+  ${(["from", "sweep", "marks", "steps", "first", "each", "red", "redTo", "nameAt"] as const).map(perDial).join("\n  ")}
+  const int GLYPHS[${LETTERS.length}] = int[${LETTERS.length}](${Object.values(GLYPHS).join(", ")});
+  const int NAMES[${NAMES.length}] = int[${NAMES.length}](${NAMES.join(", ")});
+  const float NAME_HIGH = 0.17;
 
   // How much of a pixel lies within so far of a line.
   float drawn(float away, float half_, float blur) {
@@ -98,6 +127,27 @@ const FRAGMENT_SHADER = /* glsl */ `
     return vec2(place.x * cos(angle) - place.y * sin(angle), place.x * sin(angle) + place.y * cos(angle));
   }
 
+  // One digit or letter. A place is in pixels from its lower left corner.
+  float glyph(vec2 at, int index) {
+    if (index < 0 || at.x < 0.0 || at.x >= 3.0 || at.y < 0.0 || at.y >= 5.0) {
+      return 0.0;
+    }
+    int bit = 14 - (int(4.999 - at.y) * 3 + int(at.x));
+    return float((GLYPHS[index] >> bit) & 1);
+  }
+
+  // What a dial measures, around the middle of a place.
+  float named(vec2 place) {
+    int first = vDial * ${NAME_LETTERS};
+    float letters = NAMES[first + ${NAME_LETTERS - 1}] < 0 ? 3.0 : 4.0;
+    vec2 at = place / (NAME_HIGH / 5.0) + vec2(letters * 2.0 - 0.5, 2.5);
+    int letter = int(floor(at.x / 4.0));
+    if (letter < 0 || letter >= ${NAME_LETTERS}) {
+      return 0.0;
+    }
+    return glyph(vec2(at.x - float(letter) * 4.0, at.y), NAMES[first + letter]);
+  }
+
   // A number around the middle of a place, whose digits are so high.
   float written(vec2 place, int number, float high) {
     float pixel_ = high / 5.0;
@@ -105,11 +155,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec2 at = place / pixel_ + vec2(isLong ? 3.5 : 1.5, 2.5);
     int digit = isLong ? (at.x < 4.0 ? number / 10 : number % 10) : number;
     float column = isLong && at.x >= 4.0 ? at.x - 4.0 : at.x;
-    if (column < 0.0 || column >= 3.0 || at.y < 0.0 || at.y >= 5.0) {
-      return 0.0;
-    }
-    int bit = 14 - (int(4.999 - at.y) * 3 + int(column));
-    return float((DIGITS[digit] >> bit) & 1);
+    return glyph(vec2(column, at.y), digit);
   }
 
   // A needle that points up, from behind the middle to its tip.
@@ -143,6 +189,16 @@ const FRAGMENT_SHADER = /* glsl */ `
       float body = drawn(away, 0.08, blur);
       ink = mix(ink, vec3(0.95, 0.62, 0.12), max(wings, body));
       paint = max(paint, max(wings, body));
+    } else if (vDial == ${Dial.bombs}) {
+      // A counter behind a small window, and a lamp that is green while there is something to drop.
+      int left = int(value + 0.5);
+      vec2 window = abs(vFace - vec2(0.0, 0.1)) - vec2(0.27, 0.36);
+      color = mix(color, vec3(0.05, 0.055, 0.05), step(max(window.x, window.y), 0.0));
+      paint = drawn(abs(max(window.x, window.y)), 0.025, blur) * 0.5;
+      paint = max(paint, written(vFace - vec2(0.0, 0.1), left, 0.5));
+      float lamp = drawn(length(vFace - vec2(0.0, 0.7)), 0.12, blur);
+      ink = mix(ink, left > 0 ? vec3(0.2, 0.85, 0.3) : vec3(0.35, 0.04, 0.03), lamp);
+      paint = max(paint, lamp);
     } else {
       bool isCompass = vDial == ${Dial.compass};
       // The card of a compass turns, and the needle of everything else.
@@ -157,7 +213,7 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (isOnScale) {
         paint = drawn(abs(near) / marks * arc, 0.028, blur) * step(0.76, away) * step(away, 0.95);
         paint = max(paint, drawn(abs(small) / (marks * STEPS[vDial]) * arc, 0.014, blur) * step(0.85, away) * step(away, 0.95) * 0.8);
-        if (share > RED[vDial] && away > 0.88) {
+        if (share >= RED[vDial] && share <= REDTO[vDial] && away > 0.88) {
           color = vec3(0.62, 0.05, 0.03);
         }
       }
@@ -192,6 +248,8 @@ const FRAGMENT_SHADER = /* glsl */ `
       paint = max(paint, hand);
       ink = mix(ink, vec3(0.97, 0.96, 0.88), hand);
     }
+
+    paint = max(paint, named(vFace - vec2(0.0, NAMEAT[vDial])) * 0.8);
 
     color = mix(color, ink, clamp(paint, 0.0, 1.0));
     // The rim of the case shades its face, and the glass over it catches some of the sky.
