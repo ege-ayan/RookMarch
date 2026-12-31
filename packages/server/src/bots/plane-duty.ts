@@ -60,20 +60,6 @@ const OUTLOOK = { seconds: 2.4, step: 7, aside: 6 } as const;
 const DELAY_SECONDS = 0.5;
 const CLIMB = { pulling: 0.75, away: 0.35, most: 0.4, least: -0.35, perMetre: 0.016 } as const;
 
-/** They go home with less fuel than for so many seconds beyond the way there, or less than this share of their health. */
-const RESERVE_SECONDS = 14;
-const SHAKEN_SHARE = 0.42;
-/** At home they stay until this share is mended and filled up, and fly this far above the ground. */
-const FIT_SHARE = 0.85;
-const SERVICE_METRES = 24;
-
-/** An aircraft in the air as its own pilot knows it. */
-export type Flight = {
-  state: PlaneState;
-  /** The middle of the airfield where it is served. */
-  home: Position;
-};
-
 type Keys = Partial<Pick<PlayerInput, "forward" | "fire" | "jump" | "use">>;
 type Pilot = { id: number; team: Team };
 
@@ -86,7 +72,6 @@ export class PlaneDuty {
   /** Which of the hotspots it flies over. */
   #beat: number | null = null;
   #isDiving = false;
-  #isGoingHome = false;
   #leavesUntil = 0;
 
   constructor(look: Look, { hand, reactionTicks }: { hand: Hand; reactionTicks: number }, random: Random) {
@@ -100,11 +85,10 @@ export class PlaneDuty {
   }
 
   /** What the pilot does in this tick. */
-  serve(scene: Scene, pilot: Pilot, plane: PlanePose, flight: Flight): Keys {
+  serve(scene: Scene, pilot: Pilot, plane: PlanePose, state: PlaneState): Keys {
     if (plane.health === 0) {
       return { use: scene.tick % 10 === 0 };
     }
-    const { state } = flight;
     this.#watch(scene, pilot, state);
     if (isNearGround(scene.world, state)) {
       return this.#pullUp(scene, state);
@@ -113,9 +97,9 @@ export class PlaneDuty {
     if (other !== null) {
       return this.#turnAside(state, other);
     }
-    this.#considerHome(plane, flight);
-    if (this.#isGoingHome) {
-      return this.#goHome(flight);
+    if (state.fuel === 0) {
+      // Nothing is left to do up here, but the battle goes on for whoever jumps into it.
+      return { ...this.#patrol(scene, state), use: scene.tick % 10 === 0 };
     }
     if (scene.tick < this.#leavesUntil) {
       return this.#steer({ yaw: state.yaw + weave(scene.tick), pitch: CLIMB.away }, 1);
@@ -181,28 +165,6 @@ export class PlaneDuty {
     this.#isDiving = false;
     this.#prey = null;
     this.#leavesUntil = tick + LEAVING_TICKS;
-  }
-
-  #considerHome({ health }: PlanePose, { state, home }: Flight): void {
-    const traits = planeTraits(state);
-    const [fuel, shape] = [state.fuel / traits.flightTicks, health / traits.health];
-    if (this.#isGoingHome) {
-      this.#isGoingHome = fuel < FIT_SHARE || shape < FIT_SHARE;
-      return;
-    }
-    const secondsHome = metresBetween(state.place, home) / traits.speed.cruise;
-    const isShort = state.fuel < (secondsHome + RESERVE_SECONDS) * TICKS_PER_SECOND;
-    if (isShort || (shape < SHAKEN_SHARE && !this.#isDiving)) {
-      this.#isGoingHome = true;
-      this.#isDiving = false;
-      this.#prey = null;
-    }
-  }
-
-  /** Low over the airfield, again and again, until it is whole and full. */
-  #goHome({ state, home: [x, y, z] }: Flight): Keys {
-    const isThere = metresBetween(state.place, [x, y, z]) < OUTLOOK.seconds * state.speed;
-    return this.#steer(towards(state.place, [x, y + SERVICE_METRES, z]), isThere ? -1 : 0);
   }
 
   #patrol({ hotspots, world, tick }: Scene, state: PlaneState): Keys {

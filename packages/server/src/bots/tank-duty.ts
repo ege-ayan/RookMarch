@@ -13,6 +13,7 @@ import { type Aim, lookToHit, type Random } from "./aim.ts";
 import { nearest, type Prey, peopleAsPrey, planesAsPrey, tanksAsPrey } from "./prey.ts";
 import type { Leg } from "./routes.ts";
 import { isFriendInTheWay, isInSight, metresBetween, type Scene } from "./scene.ts";
+import { Traffic } from "./traffic.ts";
 import type { Trigger } from "./trigger.ts";
 
 /** Metres. */
@@ -33,15 +34,17 @@ const ROLL_TICKS = TICKS_PER_SECOND * 5;
 
 /** Steps from a goal that count as being there. */
 const ARRIVAL_STEPS = 6;
-const HOLD_SECONDS = { least: 6, spread: 10 } as const;
+const HOLD_SECONDS = { least: 1, spread: 3 } as const;
 /** The driver of a light vehicle waits so long for somebody at its gun. */
-const BOARDING_TICKS = TICKS_PER_SECOND * 12;
+const BOARDING_TICKS = TICKS_PER_SECOND * 5;
 /** Radians that the hull may be off its way while it drives, and that are not worth a turn. */
 const HEADING = { most: 0.75, good: 0.06 } as const;
 
 /** Who has come less far than this in a second is stuck. */
 const LEAST_PROGRESS = 0.6;
 const BACKING_TICKS = TICKS_PER_SECOND * 1.6;
+/** Whoever finds no way past others makes room for them for so long. */
+const YIELDING_TICKS = TICKS_PER_SECOND * 0.7;
 /** After so many attempts to get free in a row, the crew leaves. */
 const MOST_ATTEMPTS = 5;
 
@@ -55,12 +58,17 @@ export class TankDuty {
   readonly #random: Random;
   #prey: (Prey & { since: number }) | null = null;
   #goal: number | null = null;
+  /** Where it has been last, as nobody is sent there again at once. */
+  #lastGoal: number | null = null;
   #leg: Leg | null = null;
   #holdsUntil = 0;
   #standsSince: number | null = null;
   #rollsUntil = 0;
-  #backing: { until: number; side: -1 | 1 } = { until: 0, side: 1 };
+  #backing: { until: number; side: -1 | 0 | 1 } = { until: 0, side: 1 };
   #attempts = 0;
+  #traffic: Traffic | null = null;
+  /** Where it drives, as far as others let it. Null while they do not. */
+  #heading: number | null = null;
   #boardedAt: number | null = null;
   /** Where it was a second ago, and whether it has tried to drive on ever since. */
   #from: { place: Position; tick: number } | null = null;
@@ -134,15 +142,33 @@ export class TankDuty {
       return {};
     }
     // Without a way there is no progress either, and another goal may have one.
-    this.#noticeProgress(tank.place, tick);
+    this.#noticeProgress(tank, tick);
     if (this.#leg === null) {
       return {};
     }
-    const turn = shortestTurn(tank.yaw, yawTo(tank.place, this.#leg.place));
+    this.#keepClear(scene, tank, this.#leg.place);
+    if (this.#heading === null) {
+      return {};
+    }
+    const turn = shortestTurn(tank.yaw, this.#heading);
     const right = Math.abs(turn) < HEADING.good ? 0 : -Math.sign(turn);
     // Wheels turn nothing while they stand.
     const rolls = tank.kind === TankKind.car || Math.abs(turn) < HEADING.most;
     return { forward: rolls ? 1 : 0, right };
+  }
+
+  /** Finds a way past the others, or makes room for them. */
+  #keepClear({ tick, drives, vehicles }: Scene, tank: TankPose, to: Position): void {
+    if (tick % LEG_TICKS !== 0 && this.#heading !== null) {
+      return;
+    }
+    this.#traffic ??= new Traffic(drives.ground);
+    this.#traffic.forget(tick);
+    const way = { yaw: yawTo(tank.place, to), metres: metresBetween(tank.place, to) };
+    this.#heading = this.#traffic.clearYaw(tank, vehicles.tanks, way);
+    if (this.#heading === null && !this.#traffic.isRearBlocked(tank, vehicles.tanks)) {
+      this.#backing = { until: tick + YIELDING_TICKS, side: 0 };
+    }
   }
 
   #standsToFire(place: Position, tick: number): boolean {
@@ -161,7 +187,7 @@ export class TankDuty {
   }
 
   #navigate({ tick, drives }: Scene, { place }: TankPose): void {
-    this.#goal ??= drives.goals[Math.floor(this.#random() * drives.goals.length)] ?? 0;
+    this.#goal ??= this.#nextGoal(drives.goals);
     if (tick % LEG_TICKS === 0) {
       this.#leg = drives.routes.next(place, this.#goal);
     }
@@ -173,8 +199,16 @@ export class TankDuty {
     }
   }
 
+  #nextGoal(goals: readonly number[]): number {
+    const others = goals.filter((one) => one !== this.#lastGoal);
+    const goal = others[Math.floor(this.#random() * others.length)] ?? 0;
+    this.#lastGoal = goal;
+    return goal;
+  }
+
   /** Backs out of wherever it does not get on. */
-  #noticeProgress(place: Position, tick: number): void {
+  #noticeProgress(tank: TankPose, tick: number): void {
+    const { place } = tank;
     if (this.#from === null) {
       this.#from = { place, tick };
       return;
@@ -188,6 +222,7 @@ export class TankDuty {
     this.#from = null;
     if (isStuck) {
       this.#backing = { until: tick + BACKING_TICKS, side: this.#random() < 0.5 ? -1 : 1 };
+      this.#traffic?.snagged(tank, this.#heading ?? tank.yaw, tick);
       this.#goal = null;
     }
   }

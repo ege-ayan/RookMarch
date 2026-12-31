@@ -1,7 +1,6 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
 import { Team } from "@rookmarch/shared/team";
-import { launchedPlane } from "@rookmarch/shared/vehicles/plane";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { describe, expect, it } from "vitest";
@@ -31,18 +30,5 @@ describe("an aircraft", () => {
     expect(plane.isReady).toBe(false);
     plane.age();
     expect(plane.isReady).toBe(true);
-  });
-  it("is mended over its airfield, and tells of whole points only", () => {
-    const plane = new Plane(0, site);
-    plane.launch(7);
-    plane.become({ ...launchedPlane(site.place, site.yaw, site), place: [20, 40, 20] });
-    plane.suffer(health / 2, { shooterId: 3, weapon: Weapon.flak });
-    const before = plane.pose.health;
-    const told = Array.from({ length: 200 }, () => {
-      plane.serve(true);
-      return plane.pose.health;
-    });
-    expect(told.every((points) => Number.isInteger(points))).toBe(true);
-    expect(told.at(-1)).toBeGreaterThan(before);
   });
 });

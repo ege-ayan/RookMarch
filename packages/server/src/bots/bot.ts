@@ -258,13 +258,13 @@ export class Bot {
 
   #fly(scene: Scene, planeId: number): Keys {
     const plane = scene.vehicles.planes.find(({ id }) => id === planeId);
-    const flight = scene.flights.get(planeId);
-    if (plane === undefined || flight === undefined) {
+    const state = scene.flights.get(planeId);
+    if (plane === undefined || state === undefined) {
       return {};
     }
     const talent = { hand: this.#hand, reactionTicks: this.#reactionTicks };
     this.#flying ??= new PlaneDuty({ yaw: plane.yaw, pitch: 0 }, talent, this.#random);
-    const keys = this.#flying.serve(scene, this.fighter, plane, flight);
+    const keys = this.#flying.serve(scene, this.fighter, plane, state);
     this.#aim.reset(this.#flying.look);
     return keys;
   }

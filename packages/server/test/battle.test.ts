@@ -487,28 +487,25 @@ describe("planes in a battle", () => {
     expect([0, axisPlaneId].map((id) => stage.plane(id))).toEqual([null, null]);
   });
 
-  it("run out of fuel, unless they come home for more", () => {
+  it("get neither fuel nor repairs over their own base", () => {
     const { stage, pilot } = withPilot();
-    const { flightTicks } = MUSTANG_TRAITS;
     const fuel = (): number => {
       const { ride } = stage.battle.actorOf(pilot);
       return ride?.seat === Seat.pilot ? ride.plane.fuel : 0;
     };
-    stage.play(600, [pilot, () => ({})]);
-    expect(fuel()).toBeGreaterThan(flightTicks - 620);
-    expect(fuel()).toBeLessThan(flightTicks - 300);
     // Around and low over the airfield.
     const homeward = () => {
       const [x, y, z] = stage.plane(0)?.place ?? alliedPlane;
       const [across, along] = [x - alliedPlane[0], z - alliedPlane[2]];
       return { yaw: Math.atan2(across, along), pitch: Math.min(0.3, (alliedPlane[1] + 22 - y) / 60) };
     };
-    let most = 0;
-    for (let tick = 0; tick < 60 * 25; tick += 1) {
+    const seconds = 20;
+    for (let tick = 0; tick < TICKS_PER_SECOND * seconds; tick += 1) {
+      const before = fuel();
       stage.play(1, [pilot, homeward]);
-      most = tick > 600 ? Math.max(most, fuel()) : most;
+      expect(fuel()).toBeLessThanOrEqual(before);
     }
-    expect(most).toBeGreaterThan(flightTicks - 60);
+    expect(fuel()).toBeLessThan(MUSTANG_TRAITS.flightTicks - TICKS_PER_SECOND * (seconds - 1));
   });
 
   it("are shot down from a flak gun together with their pilot", () => {

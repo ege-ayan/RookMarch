@@ -241,21 +241,21 @@ Medium tanks can do everything, heavy ones hold a place against tanks, and flak 
 
 | Aircraft | Health | Full speed | Turning | Fuel | Guns: damage to aircraft each second | Bombs | Back after |
 |---|---|---|---|---|---|---|---|
-| Mustang | 390 | 66 m/s | 1 | 220 s | 240 | 2 x 500 lb | 55 s |
-| Messerschmitt | 360 | 63 m/s | 1.08 | 105 s | 253 | 1 x 250 kg | 60 s |
-| Yak-9 | 330 | 60 m/s | 1.24 | 130 s | 228 | 2 x 100 kg | 50 s |
-| Lightning | 480 | 72 m/s | 0.92 | 260 s | 285 | - | 65 s |
-| Focke-Wulf | 410 | 71 m/s | 1 | 150 s | 360 | - | 65 s |
-| La-5 | 370 | 68 m/s | 1.16 | 120 s | 291 | - | 55 s |
-| Dauntless | 480 | 52 m/s | 1.04 | 190 s | 168 | 1 x 1000 lb | 60 s |
-| Stuka | 440 | 47 m/s | 0.98 | 120 s | 120 | 1 x 500 kg, breaks any tank | 65 s |
-| Il-2 | 780 | 50 m/s | 0.84 | 120 s | 257 | 4 x 100 kg | 60 s |
+| Mustang | 390 | 66 m/s | 1 | 440 s | 240 | 2 x 500 lb | 55 s |
+| Messerschmitt | 360 | 63 m/s | 1.08 | 210 s | 253 | 1 x 250 kg | 60 s |
+| Yak-9 | 330 | 60 m/s | 1.24 | 260 s | 228 | 2 x 100 kg | 50 s |
+| Lightning | 480 | 72 m/s | 0.92 | 520 s | 285 | - | 65 s |
+| Focke-Wulf | 410 | 71 m/s | 1 | 300 s | 360 | - | 65 s |
+| La-5 | 370 | 68 m/s | 1.16 | 240 s | 291 | - | 55 s |
+| Dauntless | 480 | 52 m/s | 1.04 | 380 s | 168 | 1 x 1000 lb | 60 s |
+| Stuka | 440 | 47 m/s | 0.98 | 240 s | 120 | 1 x 500 kg, breaks any tank | 65 s |
+| Il-2 | 780 | 50 m/s | 0.84 | 240 s | 257 | 4 x 100 kg | 60 s |
 
 Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tanks from above. The numbers are in `vehicles/tank-traits.ts`, `vehicles/plane-traits.ts` and the arms beside them.
 
 **No tank or aircraft stands about.** A map says what each team has and where it arrives, and it is there once somebody comes in it. A lost one can be chosen again after the time in the table.
 
-**Repairs.** Nothing gives health back to a tank, a car or a fixed gun but a repair kit, whoever holds it. Aircraft are mended over their own base.
+**Repairs.** Nothing gives health back to a tank, a car or a fixed gun but a repair kit, whoever holds it. Nothing mends an aircraft.
 
 **Light vehicles** do stand about the maps, for whoever comes by, and nobody can choose one before a life. One person drives and one fires, or one alone does both by turns. Whoever drives sits and has both hands on the wheel or the handlebar, and whoever fires has hold of the gun (`scene/tanks/crew-holds.ts`). The jeep and the lorry have a windscreen. It is only for the eyes: it stops no bullet. Vehicle, crew and gun hang on the same springs, so nobody floats while it shakes.
 
@@ -282,6 +282,7 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds.
 - **The opening:** both teams' tanks roll out together as the match starts. Bots drive all but one, which waits for a person.
+- **People choose first:** as a match begins, bots take no vehicle until everybody who was asked has chosen, or a minute has passed (`bots/first-pick.ts`).
 
 **Aircraft**
 - **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
@@ -289,8 +290,7 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **Nothing keeps an aircraft from the ground.** Strafing, diving and ramming are up to the pilot, who is told "Pull up!" when it gets close. A dive gains speed and a climb costs it.
 - **Ramming:** an aircraft that hits something goes off like a bomb. That destroys any tank but a heavy one, and the pilot dies with it.
 - **Collisions:** aircraft that touch each other are both lost.
-- **Fuel:** an aircraft without it can only glide.
-- **Service:** flying low over their own base fills the tanks within 4 seconds and mends the aircraft within 12. There is no landing.
+- **Fuel:** what an aircraft comes with has to last, and without it, it can only glide. There is no landing, and flying over the base brings neither fuel nor repairs: pilots circled there instead of fighting.
 - **Bailing out:** F leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
 - **Shot down:** whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. Small arms do a little and a tank shell destroys it.
 
@@ -451,11 +451,11 @@ Bots run on the server and give the same commands as players, so no rule is diff
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of the 17 to 19 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. The first ways come with the map, as section 5 says under Maps; once something has been blown up, a goal is searched for again. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
 - **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide and at several who stand together. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding, most of them around **the front**: one of the three zones, another one every 70 seconds. Without it 24 people hardly ever meet on maps of this size.
-- **Driving:** tanks have a grid of their own, of ground wide and flat enough for them. A driver goes from one post to the next, stops to fire for at most 7 seconds, and backs out of wherever it gets stuck. After five attempts in a row the crew gets out. Flak tanks look for aircraft first and leave other tanks alone.
+- **Driving:** tanks have a grid of their own, of ground wide and flat enough for them. A driver goes from one post to the next, stops to fire for at most 7 seconds, and backs out of wherever it gets stuck. It passes others on the right, and keeps clear for a while of the place where it got stuck (`bots/traffic.ts`). Where zones count, it uses only the three posts nearest to each. After five attempts in a row the crew gets out. Flak tanks look for aircraft first and leave other tanks alone.
 - **Riding along:** a bot at the base gets into the hatch of each tank that has just come. If there are other people in the team, that seat is left to them.
 - **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up, to a machine gun when enemies come in front of it, and to a heavy gun when it can reach a tank. They leave after a while without a target.
 - **On foot:** no more than half of a team is busy with vehicles and guns, and 40 % where zones count. Before that rule two thirds were, as there is so much to drive, and hardly anybody died of a bullet.
-- **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and go home for fuel and repairs. Two to four aircraft are up at a time, each for a minute or more among regular bots.
+- **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and fight on until they are shot down. Out of fuel, they jump out over the battle and go on with it on foot. Two to four aircraft are up at a time, each for a minute or more among regular bots.
 - **At the sky** bots fire in salvos with long pauses, at every difficulty. Otherwise nobody stays up for longer than 20 seconds, and there are no dogfights.
 - **Cost:** 24 bots take about 1 ms per tick, 1.4 ms in the first two seconds of a match, and about 3 ms or less in 99% of the ticks. A large bomb takes about 15 ms once, most of it for finding out what has lost its support.
 - **Pace:** bots alone get about 40 points a side in the first four minutes, so a match takes 12 to 15 minutes. They kill at 25-40 m and need about 20-30 s from their start to the first shot (medians, all six maps).

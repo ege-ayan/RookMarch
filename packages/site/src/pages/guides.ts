@@ -129,9 +129,9 @@ const GUIDES: readonly Guide[] = [
         ${sky()}`,
       ],
       [
-        "Coming home",
-        html`<p>There is no landing. Fly low over your own base, and the tanks fill up and the holes are mended. Watch the fuel: without it you can only glide.</p>
-        <p>If there is no way home, press F to jump out. The parachute opens with Space, or by itself near the ground. The aircraft goes on alone, and whoever it hits will not like it.</p>`,
+        "The way down",
+        html`<p>There is no landing, no fuel for the way and nobody who mends a hole. An aircraft is there to be used up. Watch the fuel: without it you can only glide.</p>
+        <p>When it is done for, press F to jump out. The parachute opens with Space, or by itself near the ground. The aircraft goes on alone, and whoever it hits will not like it.</p>`,
       ],
       [
         "Staying alive",

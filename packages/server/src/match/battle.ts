@@ -285,6 +285,11 @@ export class Battle {
   /** Lets somebody choose what to come in before they begin, now and in every match after this. */
   askFirst(fighter: Fighter): void {
     fighter.getsToChoose = true;
+    this.keepBack(fighter);
+  }
+
+  /** Takes somebody off the field until they come in. */
+  keepBack(fighter: Fighter): void {
     this.#vehicles.leave(fighter);
     fighter.letChoose(this.#spawnFor(fighter.team));
   }
@@ -373,8 +378,7 @@ export class Battle {
     for (const tank of this.#vehicles.garage.step(isHeard)) {
       this.#blowUp(tank);
     }
-    const hasKit = (id: number): boolean => this.#fighters.get(id)?.loadout.utility === Weapon.repairKit;
-    for (const plane of this.#vehicles.hangar.step({ isFlown: isHeard, hasKit }, hulls)) {
+    for (const plane of this.#vehicles.hangar.step(isHeard, hulls)) {
       this.#crash(plane);
     }
     this.#breakThrough();

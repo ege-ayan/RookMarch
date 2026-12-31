@@ -5,10 +5,11 @@ import type { Clarity } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
+import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import type { Flight } from "./plane-duty.ts";
+import type { DriveGrid } from "./drive-grid.ts";
 import type { Routes } from "./routes.ts";
 import type { WalkGrid } from "./walk-grid.ts";
 
@@ -45,11 +46,11 @@ export type Scene = {
   /** Which of the hotspots have a box of ammunition. */
   supplies: readonly number[];
   /** The ways that tanks can take, and which goals of these are worth it. */
-  drives: { routes: Routes; goals: readonly number[] };
+  drives: { ground: DriveGrid; routes: Routes; goals: readonly number[] };
   people: readonly Person[];
   vehicles: VehiclePoses;
   /** What only their pilots know of the aircraft that bots fly, by the numbers of these. */
-  flights: ReadonlyMap<number, Flight>;
+  flights: ReadonlyMap<number, PlaneState>;
   /** Whether smoke hides two places from each other. */
   isSmokeBetween: (from: Position, to: Position) => boolean;
   /** Whether shots hurt friends, so that nobody fires past them. */

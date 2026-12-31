@@ -63,7 +63,7 @@ const SHELVES: readonly Shelf[] = [
     text: "Choose one before you go into battle and you begin in the air. Look where you want to go, and the aircraft turns there by itself.",
     advice: [
       "The round mark is where your guns point, the square one where a bomb would fall.",
-      "There is no landing. Fly low over your own base to fill the tanks and mend the holes.",
+      "There is no landing. What is in the tanks has to do, and nobody mends a hole up there.",
       "Out of fuel, you can only glide. Out of luck, press F: the parachute opens with Space, or by itself near the ground.",
       "An aircraft that hits something goes off like a bomb, with you in it. Some call that a plan.",
     ],

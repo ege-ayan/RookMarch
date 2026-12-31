@@ -12,11 +12,6 @@ import type { Kept } from "./depot.ts";
 
 /** Whoever hit an aircraft within this time before it crashed has shot it down. */
 const BLAME_TICKS = TICKS_PER_SECOND * 8;
-/** Low over its airfield, an aircraft is served: this far away at most, and this far above, in metres. */
-const SERVICE = { metres: 55, height: 40 } as const;
-/** So long it takes to fill empty tanks, and to mend an aircraft that is nearly lost. */
-const REFUEL_TICKS = TICKS_PER_SECOND * 4;
-const REPAIR_TICKS = TICKS_PER_SECOND * 12;
 
 type Hit = { shooterId: number; weapon: Weapon; ticksAgo: number };
 
@@ -79,9 +74,7 @@ export class Plane {
     const { place, yaw, pitch, roll } = this.#state;
     const { id, team } = this;
     const { kind, make } = this.site;
-    // It is mended by less than a point at a time, and only whole ones are sent.
-    const health = Math.ceil(this.#health);
-    return { id, kind, make, team, place, yaw, pitch, roll, health, pilotId: this.#pilotId };
+    return { id, kind, make, team, place, yaw, pitch, roll, health: this.#health, pilotId: this.#pilotId };
   }
 
   /** Who is to blame if it crashes now, or null. */
@@ -113,21 +106,6 @@ export class Plane {
     this.#lastHit = { shooterId, weapon, ticksAgo: 0 };
     this.#health = Math.max(0, Math.round(this.#health - damage));
     return this.#health === 0;
-  }
-
-  /** Fills the tanks while its pilot flies low over their own airfield. Whoever has a repair kit gets it mended too. */
-  serve(hasKit: boolean): void {
-    const { place, fuel } = this.#state;
-    const [x, y, z] = this.site.place;
-    const isThere = Math.hypot(place[0] - x, place[2] - z) < SERVICE.metres && place[1] - y < SERVICE.height;
-    if (this.#pilotId === null || !this.isWhole || !isThere) {
-      return;
-    }
-    const { flightTicks, health } = this.traits;
-    this.#state = { ...this.#state, fuel: Math.min(flightTicks, fuel + Math.ceil(flightTicks / REFUEL_TICKS)) };
-    if (hasKit) {
-      this.#health = Math.min(health, this.#health + health / REPAIR_TICKS);
-    }
   }
 
   /** It is in pieces, and nothing is left of it. */

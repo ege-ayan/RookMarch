@@ -75,7 +75,7 @@ const PLANE_STORIES: Stories<PlaneKind> = {
     },
     [Team.axis]: {
       role: "Fighter",
-      text: "Climbs like nothing else, and its cannon needs only a few hits. It carries one large bomb and very little fuel: strike, and go home.",
+      text: "Climbs like nothing else, and its cannon needs only a few hits. It carries one large bomb and very little fuel: strike while it lasts.",
     },
     [Team.comintern]: {
       role: "Fighter",

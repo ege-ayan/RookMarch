@@ -14,6 +14,7 @@ import { BASE_POINT } from "@rookmarch/shared/spawn-points";
 import type { Team } from "@rookmarch/shared/team";
 import { arrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { isSameBerth, Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -26,11 +27,11 @@ import type { Battle } from "../match/battle.ts";
 import type { Random } from "./aim.ts";
 import { Bot, type Post } from "./bot.ts";
 import type { DriveGrid } from "./drive-grid.ts";
+import { FirstPick } from "./first-pick.ts";
 import { raiders } from "./flak-duty.ts";
 import { type FirstGoals, goalsOnFoot } from "./goals.ts";
 import { isInArc } from "./gun-duty.ts";
 import { freeName, isNameOf } from "./names.ts";
-import type { Flight } from "./plane-duty.ts";
 import { peopleAsPrey, tanksAsPrey } from "./prey.ts";
 import { Routes } from "./routes.ts";
 import { flatMetres, metresBetween, type Objective, type Person, type Scene } from "./scene.ts";
@@ -51,10 +52,12 @@ const GUN_REACH = { least: 12, most: 110, tanks: 210 } as const;
 const BOARDING_METRES = 45;
 /** The next aircraft waits until the last one is this far from where they come. */
 const RUNWAY_METRES = 70;
+/** Crews that have waited for the people to choose come on foot if there is nothing for them after so long. */
+const CREW_TICKS = TICKS_PER_SECOND * 8;
 /** Every so many ticks someone is sent where nobody is yet. */
 const CALL_TICKS = 30;
-/** A tank helps to hold a zone from this near. */
-const SHELLING_METRES = 40;
+/** Tanks go to so many of the places around each zone. With fewer they all queue for the same one. */
+const POSTS_PER_ZONE = 3;
 /** No more than this share of a team is busy with vehicles and guns, and fewer where only those on foot take a zone. */
 const CREW_SHARE = { battle: 0.35, zones: 0.25 } as const;
 /** Besides these, so many of a team take a light vehicle, which is of no use to anybody where it stands. */
@@ -87,10 +90,10 @@ type Terrain = {
   supplies: readonly number[];
   driveGrid: DriveGrid;
   driveRoutes: Routes;
-  /** All goals of tanks, and those from which they reach a zone with their guns. */
+  /** All goals of tanks, and those around the zones. */
   posts: readonly number[];
   postsAtZones: readonly number[];
-  /** Where each tank comes and each aircraft is served, by their numbers. */
+  /** Where each tank and each aircraft comes, by their numbers. */
   tanksAt: readonly Position[];
   planesAt: readonly Position[];
   carsAt: readonly Position[];
@@ -107,6 +110,9 @@ export class Squad {
   /** Which of the zones' places the fight is around, and until which tick. */
   #frontPlace = 0;
   #frontUntil = 0;
+  #firstPick = new FirstPick();
+  /** Those who wait at the start to come in whatever the people leave, and until when. Null before the start. */
+  #crews: { bots: readonly Bot[]; until: number } | null = null;
 
   constructor(battle: Battle, arena: Arena, random: Random) {
     this.#battle = battle;
@@ -194,6 +200,8 @@ export class Squad {
   /** The next match begins, in a world that is whole and maybe for another team. */
   restart(arena: Arena): void {
     this.#frontUntil = 0;
+    this.#firstPick = new FirstPick();
+    this.#crews = null;
     this.#terrain = terrainOf(this.#battle.stage, arena);
     const names: string[] = [];
     for (const bot of this.#bots.values()) {
@@ -250,20 +258,53 @@ export class Squad {
     routes.step(tick);
     driveRoutes.step(tick);
     this.#chooseSpawns();
+    const isPicked = this.#firstPick.isOver(tick, this.#battle.fighters);
+    this.#holdCrews(tick, isPicked);
     const scene = this.#scene();
     if (tick % CALL_TICKS === 0) {
       this.#manFlaks(scene);
       this.#mendGuns(scene);
-      this.#manCars(scene);
       this.#manGuns(scene);
-      this.#manVehicles();
       this.#crewTanks(scene);
+    }
+    if (isPicked && tick % CALL_TICKS === 0) {
+      this.#manCars(scene);
+      this.#manVehicles();
     }
     for (const bot of this.#bots.values()) {
       const { commands } = bot.fighter;
       const command = { sequence: commands.lastCommand + 1, input: asSent(bot.think(scene)) };
       commands.add({ seenTick: tick, commands: [command] });
     }
+  }
+
+  /** Keeps those who will drive and fly off the field until people have chosen, as they would be far from the base by then. */
+  #holdCrews(tick: number, isPicked: boolean): void {
+    this.#crews ??= { bots: isPicked ? [] : this.#keepCrews(), until: Number.POSITIVE_INFINITY };
+    const { bots, until } = this.#crews;
+    if (isPicked && until === Number.POSITIVE_INFINITY) {
+      this.#crews = { bots, until: tick + CREW_TICKS };
+    }
+    if (tick >= until) {
+      for (const { fighter } of bots) {
+        fighter.respawnsByItself = true;
+      }
+      this.#crews = { bots: [], until };
+    }
+  }
+
+  #keepCrews(): Bot[] {
+    const crews = teamsOf(this.#terrain.stage.map).flatMap((team) => {
+      const vehicles = this.#battle.stocksOf(team).reduce((sum, { ready }) => sum + ready, 0);
+      return this.bots
+        .filter(({ fighter }) => fighter.team === team)
+        .slice(0, Math.min(vehicles, this.#mostBusy(team)));
+    });
+    for (const { fighter } of crews) {
+      fighter.respawnsByItself = false;
+      this.#battle.keepBack(fighter);
+    }
+    return crews;
   }
 
   /** Vehicles that stand in the way. The others are gone before anybody has found a way around them. */
@@ -294,12 +335,11 @@ export class Squad {
           ]
         : [];
     });
-    const { stage, grid, routes, driveRoutes, posts, postsAtZones, planesAt, supplies } = this.#terrain;
+    const { stage, grid, routes, driveGrid, driveRoutes, posts, postsAtZones, supplies } = this.#terrain;
     const flights = new Map(
-      this.bots.flatMap(({ fighter }): [number, Flight][] => {
+      this.bots.flatMap(({ fighter }): [number, PlaneState][] => {
         const { ride } = this.#battle.actorOf(fighter);
-        const home = ride?.seat === Seat.pilot ? planesAt[ride.planeId] : undefined;
-        return ride?.seat === Seat.pilot && home !== undefined ? [[ride.planeId, { state: ride.plane, home }]] : [];
+        return ride?.seat === Seat.pilot ? [[ride.planeId, ride.plane]] : [];
       }),
     );
     return {
@@ -313,7 +353,7 @@ export class Squad {
       strongholds: this.#strongholds(),
       beaconsOf: (team) => this.#battle.beacons.seenBy(team, tick),
       supplies,
-      drives: { routes: driveRoutes, goals: this.#battle.zones.length > 0 ? postsAtZones : posts },
+      drives: { ground: driveGrid, routes: driveRoutes, goals: this.#battle.zones.length > 0 ? postsAtZones : posts },
       people,
       vehicles,
       flights,
@@ -427,13 +467,18 @@ export class Squad {
 
   /** Whether a team can do without another one of those who walk. */
   #canSpare(team: Team): boolean {
-    const share = this.#battle.zones.length === 0 ? CREW_SHARE.battle : CREW_SHARE.zones;
     const members = this.#battle.fighters.filter((fighter) => fighter.team === team);
     // Whoever mends something is soon back.
     const busy = members.filter(({ id, berth, arrival }) => {
       return berth !== null || arrival !== null || (this.#bots.get(id)?.post?.berth ?? null) !== null;
     });
-    return busy.length - this.#carCrew(team) + 1 <= members.length * share;
+    return busy.length - this.#carCrew(team) < this.#mostBusy(team);
+  }
+
+  /** How many of a team may be busy with vehicles and guns at once, besides those in light vehicles. */
+  #mostBusy(team: Team): number {
+    const share = this.#battle.zones.length === 0 ? CREW_SHARE.battle : CREW_SHARE.zones;
+    return Math.floor(this.#battle.fighters.filter((fighter) => fighter.team === team).length * share);
   }
 
   #canSend(team: Team, { goal, berth }: Post): boolean {
@@ -463,6 +508,7 @@ export class Squad {
     const pilot = wanted === undefined || isWaiting ? undefined : this.#crewFor(team, type);
     if (wanted !== undefined && pilot !== undefined) {
       this.#battle.book(pilot.fighter, arrivalIn(wanted));
+      pilot.fighter.respawnsByItself = true;
     }
   }
 
@@ -583,11 +629,20 @@ function terrainOf(stage: Stage, arena: Arena): Terrain {
     driveGrid,
     driveRoutes: new Routes(driveGrid, tankPosts, arena.savedWays.driving),
     posts,
-    postsAtZones: posts.filter((post) =>
-      zones.some((zone) => flatMetres(tankPosts[post] ?? zone, zone) < SHELLING_METRES),
-    ),
+    postsAtZones: postsNear(zones, tankPosts),
     tanksAt: tankSites(stage).map(({ place }) => place),
     planesAt: planeSites(stage).map(({ place }) => place),
     carsAt: carSites(stage).map(({ place }) => place),
   };
+}
+
+/** The posts closest to each zone, by their numbers. */
+function postsNear(zones: readonly FlatPlace[], posts: readonly FlatPlace[]): number[] {
+  const nearest = zones.flatMap((zone) => {
+    return Array.from(posts.entries())
+      .toSorted(([, one], [, other]) => flatMetres(one, zone) - flatMetres(other, zone))
+      .slice(0, POSTS_PER_ZONE)
+      .map(([post]) => post);
+  });
+  return Array.from(new Set(nearest));
 }

@@ -4,7 +4,7 @@ import { idle } from "@rookmarch/shared/combat/soldier";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { encodeHello } from "@rookmarch/shared/protocol/client-message";
+import { encodeHello, encodeRespawn } from "@rookmarch/shared/protocol/client-message";
 import {
   decodeServerMessage,
   type RosterEntry,
@@ -25,29 +25,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { isNameOf } from "#/bots/names.ts";
 import { Squad } from "#/bots/squad.ts";
 import { Arena } from "#/match/arena.ts";
-import { Battle, type BattleEvents } from "#/match/battle.ts";
+import { Battle } from "#/match/battle.ts";
 import type { Connection } from "#/match/match.ts";
 import { Room } from "#/match/room.ts";
 
+import { DEAF, seeded } from "./quiet.ts";
+
 const arena = new Arena(buildStage(VILLAGE));
 const TEAMS = teamsOf(VILLAGE);
-
-const nothing = (): void => undefined;
-/** For battles that nobody is told of. */
-const DEAF: BattleEvents = {
-  ...{ fired: nothing, hit: nothing, hurt: nothing, killed: nothing, wrecked: nothing, burst: nothing },
-  ...{ built: nothing, crushed: nothing, struck: nothing, honoured: nothing },
-  ...{ respawned: nothing, restarted: nothing },
-};
-
-/** The same numbers in every run. */
-function seeded(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state * 48_271) % 2_147_483_647;
-    return state / 2_147_483_647;
-  };
-}
 
 /** Keeps only the last message of each type, as a match with bots sends very many. */
 class Watcher implements Connection {
@@ -324,6 +309,8 @@ describe("bots", () => {
 
   it("find each other and fight, so that both teams score", () => {
     const watcher = join("Ege");
+    // They do not keep the bots waiting for what they want to come in.
+    room.receive(watcher, encodeRespawn());
     const visited = new Map<number, Set<string>>();
     for (let tick = 0; tick < TICKS_PER_SECOND * 60; tick += 1) {
       room.step();

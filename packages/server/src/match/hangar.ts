@@ -23,9 +23,6 @@ const TOUCHING_METRES = 13;
 /** The wing tips of one reach into the other when their middles pass this near to its frame. */
 const WING_ROOM = 1.6;
 
-/** What has to be known of pilots: whether they have flown themselves in this tick, and whether they have a repair kit. */
-export type PilotNews = { isFlown: (pilotId: number) => boolean; hasKit: (pilotId: number) => boolean };
-
 /** All aircraft of a match. */
 export class Hangar {
   readonly #world: VoxelWorld;
@@ -66,9 +63,9 @@ export class Hangar {
    * Lets one tick pass for every aircraft. Those that `isFlown` have already moved by their pilot's
    * commands. Returns those that hit the ground, a vehicle, or each other.
    */
-  step({ isFlown, hasKit }: PilotNews, hulls: readonly Hull[]): Plane[] {
+  step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): Plane[] {
     const before = new Map(this.#planes.map(({ id, state }) => [id, state.place]));
-    const fallen = this.#planes.filter((plane) => this.#stepOne(plane, { isFlown, hasKit }, hulls));
+    const fallen = this.#planes.filter((plane) => this.#stepOne(plane, isFlown, hulls));
     const flying = this.#planes.filter((plane) => plane.isThere && !fallen.includes(plane));
     const collided = flying.filter((plane) =>
       flying.some((other) => other !== plane && areTouching(plane, other, before.get(other.id) ?? other.state.place)),
@@ -77,10 +74,9 @@ export class Hangar {
   }
 
   /** True when that aircraft hits something. */
-  #stepOne(plane: Plane, { isFlown, hasKit }: PilotNews, hulls: readonly Hull[]): boolean {
+  #stepOne(plane: Plane, isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): boolean {
     const { pilotId } = plane;
     plane.age();
-    plane.serve(pilotId !== null && hasKit(pilotId));
     if (!plane.isThere || (pilotId !== null && isFlown(pilotId))) {
       return false;
     }
