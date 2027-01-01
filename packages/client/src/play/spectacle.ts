@@ -9,7 +9,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
-import { PlanePart, STUB_METRES } from "@rookmarch/shared/vehicles/plane-faults";
+import { PLANE_FAULTS, PlanePart, STUB_METRES } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { TANK_KINDS, TankKind, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -49,6 +49,7 @@ import {
   tornWingBursts,
   trailPuff,
 } from "./burst-looks.ts";
+import { FailingEngines } from "./failing-engines.ts";
 import { type Met, Surface } from "./first-met.ts";
 import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, pelletsOf, streakOf } from "./shot-looks.ts";
@@ -61,8 +62,8 @@ const SHELL_POWER = 6;
 const BURST_SCALE = { least: 0.6, most: 2.1 } as const;
 /** With what power the ammunition and the fuel of a vehicle go up. */
 const WRECK_POWER = 9;
-/** How strongly the driver of a tank feels its gun, and a wall that it breaks through, from 0 to 1. */
-const JOLTS = { gun: 0.35, wall: 0.4, wallMetres: 9 } as const;
+/** How strongly a driver feels their gun and a wall that they break through, and a pilot what breaks. 1 is a lot. */
+const JOLTS = { gun: 0.35, wall: 0.4, wallMetres: 9, wing: 1.2, part: 0.5 } as const;
 
 /** The dead use these. What they break or splash is all that is to be seen. */
 const QUIET: ReadonlySet<Weapon> = new Set([Weapon.horns, Weapon.bile]);
@@ -132,6 +133,7 @@ export class Spectacle {
   readonly #bullets: BulletsInFlight;
   /** Everything as it was a frame ago. */
   #before: Scenery = NOTHING_SHOWN;
+  readonly #failing = new FailingEngines();
   #untilPuff = 0;
   #untilTrailPuff = 0;
   /** Those that were fired since the last frame. They leave their muzzles where these are seen in the next one. */
@@ -312,6 +314,7 @@ export class Spectacle {
     this.#flashes = this.#flashes
       .map((flash) => ({ ...flash, age: flash.age + seconds }))
       .filter((flash) => flash.age < flash.seconds);
+    this.#failing.advance(scenery.planes, seconds);
     hearing.sounds?.engines(this.#engines(scenery, seconds));
     this.#before = scenery;
   }
@@ -488,6 +491,7 @@ export class Spectacle {
         const flight: Position = [(x - lastX) / seconds, (y - lastY) / seconds, (z - lastZ) / seconds];
         this.#flights.set(plane.id, flight);
         this.#tearOff(plane, before, flight);
+        this.#feelBreaking(plane, before, hearing);
       }
       for (const burst of seconds > 0 ? tipVapour(plane, before, seconds) : []) {
         this.#view.burst(burst);
@@ -500,6 +504,31 @@ export class Spectacle {
       for (const burst of tornWingBursts(plus(plane.place, turnedOut(plane, end)), flight)) {
         this.#view.burst(burst);
       }
+    }
+  }
+
+  /** Everybody hears what breaks and what catches fire, and whoever flies it is thrown about. */
+  #feelBreaking(plane: PlanePose, before: PlanePose, { sounds, selfId }: Hearing): void {
+    const broken = PLANE_FAULTS.filter((part) => plane.faults[part] && !before.faults[part]);
+    const isIgnited = plane.health === 0 && before.health > 0;
+    if (broken.length === 0 && !isIgnited) {
+      return;
+    }
+    const isOwn = before.pilotId !== null && before.pilotId === selfId;
+    const place = isOwn ? null : plane.place;
+    for (const part of broken) {
+      if (part === PlanePart.engine) {
+        sounds?.breakEngine(place);
+      } else {
+        sounds?.tearMetal(place, part !== PlanePart.tail);
+      }
+    }
+    if (isIgnited) {
+      sounds?.ignite(place);
+    }
+    if (isOwn) {
+      const isWing = broken.includes(PlanePart.leftWing) || broken.includes(PlanePart.rightWing);
+      this.tremor.jolt(isWing || isIgnited ? JOLTS.wing : JOLTS.part);
     }
   }
 
@@ -537,7 +566,15 @@ export class Spectacle {
         const { id, place } = plane;
         const speed = speedOf(place, this.#before.planes.find((before) => before.id === id)?.place);
         const effort = Math.min(1, speed / planeTraits(plane).speed.fast);
-        return { name: `plane ${id}`, kind: engineOf(plane), place, effort, pitch: pitchOfPlane(plane) };
+        const { loudness, pitch } = this.#failing.leftOf(plane);
+        return {
+          name: `plane ${id}`,
+          kind: engineOf(plane),
+          place,
+          effort,
+          pitch: pitchOfPlane(plane) * pitch,
+          loudness,
+        };
       }),
       ...planes.filter(howls).map(({ id, place, pitch }) => {
         const effort = Math.min(1, (-pitch - HOWL.from) / (HOWL.to - HOWL.from));
@@ -546,6 +583,9 @@ export class Spectacle {
       ...tanks
         .filter(({ health }) => health === 0)
         .map(({ id, place }) => ({ name: `fire ${id}`, kind: EngineKind.fire, place, effort: 1, pitch: 1 })),
+      ...planes
+        .filter(({ health }) => health === 0)
+        .map(({ id, place }) => ({ name: `blaze ${id}`, kind: EngineKind.blaze, place, effort: 1, pitch: 1 })),
     ];
   }
 
