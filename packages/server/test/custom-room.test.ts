@@ -1,5 +1,6 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
+import { DUD_PARK } from "@rookmarch/shared/maps/dud-park/dud-park";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { buildStage } from "@rookmarch/shared/maps/stage";
@@ -13,7 +14,7 @@ import {
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, Difficulty, Side, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { MAX_PLAYERS, Mode, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { FOOTBALL_TEAM_SIZE, MAX_PLAYERS, Mode, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { FREE_ZONE } from "@rookmarch/shared/zones";
@@ -24,6 +25,7 @@ import type { Connection } from "#/match/match.ts";
 import { Room } from "#/match/room.ts";
 
 const arena = new Arena(buildStage(VILLAGE));
+const park = new Arena(buildStage(DUD_PARK));
 const settings = {
   mode: Mode.battle,
   map: VILLAGE.id,
@@ -83,7 +85,7 @@ beforeEach(() => {
     hasHost: true,
     settings,
     bots: [],
-    arenaOf: () => arena,
+    arenaOf: (map) => (map === MapId.dudPark ? park : arena),
     random: () => 0.5,
     visited: () => undefined,
   });
@@ -164,6 +166,23 @@ describe("a room with a host", () => {
     expect(host.plan.settings.map).toBeNull();
     host.order({ order: OrderType.settle, settings: { map: MapId.berlin } });
     expect(host.plan.settings.map).toBeNull();
+  });
+
+  it("plays football with five on each side, whoever was too many", () => {
+    for (let count = 0; count < 8; count += 1) {
+      host.addBot(ace);
+    }
+    host.order({ order: OrderType.settle, settings: { mode: Mode.football } });
+    const countOn = (side: Side): number => host.plan.members.filter((member) => member.side === side).length;
+    expect([countOn(Side.west), countOn(Side.east)]).toEqual([1, FOOTBALL_TEAM_SIZE]);
+    host.order({ order: OrderType.start });
+    expect(host.plan.firstMap).toBe(MapId.dudPark);
+    expect(host.roster).toHaveLength(1 + FOOTBALL_TEAM_SIZE);
+    room.step();
+    room.step();
+    const news = host.received.findLast((message) => message.type === ServerMessageType.football);
+    expect(news).toMatchObject({ strain: 0, nextAt: 0 });
+    expect(news?.ball?.place[0]).toBe(512);
   });
 
   it("lets people change sides during a match, and come back to the plan after it", () => {

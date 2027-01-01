@@ -22,6 +22,7 @@ export const HudNewsKind = {
   engine: "engine",
   zone: "zone",
   capture: "capture",
+  goal: "goal",
   praise: "praise",
   title: "title",
   strike: "strike",
@@ -52,6 +53,9 @@ export type TakenZone = { name: string; team: Team };
 /** The player's side has taken something, or lost it to the enemy. `stronghold` is null for a zone. */
 export type Capture = { name: string; stronghold: StrongholdKind | null; isOurs: boolean };
 
+/** A goal for `team`, by nobody if `scorer` is null. */
+export type Goal = { team: Team; scorer: KillParty | null; isOwnGoal: boolean; isOurs: boolean };
+
 /** Somebody is known for something from now on. */
 export type Renown = { party: KillParty; title: Title };
 
@@ -71,6 +75,7 @@ export type HudNews =
   | ({ kind: typeof HudNewsKind.engine } & StartedEngine)
   | ({ kind: typeof HudNewsKind.zone } & TakenZone)
   | ({ kind: typeof HudNewsKind.capture } & Capture)
+  | ({ kind: typeof HudNewsKind.goal } & Goal)
   | { kind: typeof HudNewsKind.praise; praise: Praise }
   | ({ kind: typeof HudNewsKind.title } & Renown)
   /** The player has hit a tank. */
@@ -92,6 +97,7 @@ type FeedKind =
   | typeof HudNewsKind.boon
   | typeof HudNewsKind.engine
   | typeof HudNewsKind.zone
+  | typeof HudNewsKind.goal
   | typeof HudNewsKind.title;
 export type FeedEntry = Extract<HudNews, { kind: FeedKind }>;
 /** What the player themselves has brought down. */
@@ -104,12 +110,13 @@ export type RecentNews = {
   damage: readonly Fleeting<DealtDamage>[];
   omen: Fleeting<{ herald: Herald }> | null;
   points: Fleeting<{ amount: number }> | null;
-  /** Deaths, vehicles that were destroyed, doors that were opened and zones that were taken, the newest last. */
+  /** Deaths, vehicles that were destroyed, doors that were opened, zones that were taken and goals, the newest last. */
   feed: readonly Fleeting<FeedEntry>[];
   deed: Fleeting<Deed> | null;
   praise: Fleeting<{ praise: Praise }> | null;
   strike: Fleeting<StrikeNews> | null;
   capture: Fleeting<Capture> | null;
+  goal: Fleeting<Goal> | null;
   /** How the player died last. */
   fate: Kill | null;
   count: number;
@@ -126,6 +133,7 @@ export const NO_NEWS: RecentNews = {
   praise: null,
   strike: null,
   capture: null,
+  goal: null,
   fate: null,
   count: 0,
 };
@@ -140,6 +148,7 @@ const SEEN_MS = {
   points: 1100,
   strike: 4350,
   capture: 5100,
+  goal: 5100,
   entry: 8000,
   deed: 2400,
   praise: PRAISE_MS,
@@ -185,18 +194,21 @@ function fleeting({
   points,
   strike,
   capture,
+  goal,
   deed,
   praise,
   feed,
 }: RecentNews): { until: number }[] {
-  return [hit, hurt, omen, points, strike, capture, deed, praise, ...damage, ...feed].filter((news) => news !== null);
+  return [hit, hurt, omen, points, strike, capture, goal, deed, praise, ...damage, ...feed].filter(
+    (news) => news !== null,
+  );
 }
 
 export function withoutOld(recent: RecentNews, now: number): RecentNews {
   if (fleeting(recent).every(({ until }) => until > now)) {
     return recent;
   }
-  const { hit, hurt, damage, omen, points, strike, capture, deed, praise, feed } = recent;
+  const { hit, hurt, damage, omen, points, strike, capture, goal, deed, praise, feed } = recent;
   const ifNew = <News extends { until: number }>(news: News | null): News | null => {
     return news !== null && news.until > now ? news : null;
   };
@@ -209,6 +221,7 @@ export function withoutOld(recent: RecentNews, now: number): RecentNews {
     points: ifNew(points),
     strike: ifNew(strike),
     capture: ifNew(capture),
+    goal: ifNew(goal),
     deed: ifNew(deed),
     praise: ifNew(praise),
     feed: feed.filter(({ until }) => until > now),
@@ -231,6 +244,8 @@ export function withNews(before: RecentNews, news: HudNews, now: number): Recent
       return { ...recent, strike: { ...news, number, until: now + SEEN_MS.strike } };
     case HudNewsKind.capture:
       return { ...recent, capture: { ...news, number, until: now + SEEN_MS.capture } };
+    case HudNewsKind.goal:
+      return { ...withEntry(recent, news, now), goal: { ...news, number, until: now + SEEN_MS.goal } };
     case HudNewsKind.praise:
       return { ...recent, praise: { ...news, number, until: now + SEEN_MS.praise } };
     case HudNewsKind.kill: {

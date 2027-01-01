@@ -48,6 +48,8 @@ import {
   encodeCrush,
   encodeDroppedWeapons,
   encodeFall,
+  encodeFootball,
+  encodeGoal,
   encodeHit,
   encodeHorde,
   encodeHurt,
@@ -263,6 +265,22 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodeWelcome(welcome))).toEqual({ type: ServerMessageType.welcome, ...welcome });
     expect(decodeServerMessage(encodeRoster(roster))).toEqual({ type: ServerMessageType.roster, players: roster });
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
+  });
+
+  it("about a match of football", () => {
+    const ball = { place: [512.5, 21.75, 300], velocity: [3.5, 0, -8.25] } as const;
+    for (const news of [
+      { tick: 90_000, ball, strain: 100, nextAt: 0 },
+      { tick: 90_002, ball: null, strain: 0, nextAt: 90_240 },
+    ]) {
+      expect(decodeServerMessage(encodeFootball(news))).toEqual({ type: ServerMessageType.football, ...news });
+    }
+    for (const news of [
+      { team: Team.axis, scorerId: 7, isOwnGoal: false },
+      { team: Team.allies, scorerId: null, isOwnGoal: true },
+    ]) {
+      expect(decodeServerMessage(encodeGoal(news))).toEqual({ type: ServerMessageType.goal, ...news });
+    }
   });
 
   it("about the zones of a match", () => {

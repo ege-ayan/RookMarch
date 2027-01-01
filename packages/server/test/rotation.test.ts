@@ -1,9 +1,10 @@
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
+import { USUAL_FOOTBALL_LENGTH, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
 import { describe, expect, it } from "vitest";
 
-import { hoursFor, mapsFor } from "#/match/rotation.ts";
+import { changedSettings, hoursFor, mapsFor } from "#/match/rotation.ts";
 
 describe("the maps of a room", () => {
   it("are the one that was asked for", () => {
@@ -27,6 +28,27 @@ describe("the maps of a room", () => {
     expect(atNight(null)).toEqual([hotelMorgenruh]);
     expect(atNight(MapId.berlin)).toEqual([hotelMorgenruh]);
     expect(atNight(hotelMorgenruh)).toEqual([hotelMorgenruh]);
+  });
+});
+
+describe("the settings of a room", () => {
+  const battle = {
+    ...{ mode: Mode.battle, map: MapId.berlin, hour: null, nightAct: 1 },
+    ...{ hasFriendlyFire: true, isOpen: false, ...USUAL_LENGTH },
+  } as const;
+
+  it("have another map and count goals for football, and points again after it", () => {
+    const football = changedSettings(battle, { mode: Mode.football });
+    expect(football).toEqual({ ...battle, mode: Mode.football, map: null, ...USUAL_FOOTBALL_LENGTH });
+    expect(mapsFor(football, () => 0)).toEqual([MapId.dudPark]);
+    expect(changedSettings(football, { mode: Mode.zones })).toEqual({ ...battle, mode: Mode.zones, map: null });
+  });
+
+  it("take no number of points that the game does not know", () => {
+    const football = changedSettings(battle, { mode: Mode.football, pointsToWin: 3 });
+    expect(football.pointsToWin).toBe(3);
+    expect(changedSettings(football, { pointsToWin: USUAL_LENGTH.pointsToWin })).toMatchObject(USUAL_FOOTBALL_LENGTH);
+    expect(changedSettings(battle, { map: MapId.dudPark }).map).toBeNull();
   });
 });
 

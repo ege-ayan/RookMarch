@@ -16,6 +16,8 @@ export const Mode = {
   battle: "battle",
   /** Up to four people against the dead. */
   night: "night",
+  /** Two small teams in tanks that push an unexploded bomb into each other's goal. */
+  football: "football",
 } as const;
 export type Mode = (typeof Mode)[keyof typeof Mode];
 export const MODES: readonly Mode[] = Object.values(Mode);
@@ -26,10 +28,21 @@ export const MAX_PLAYERS = 24;
 
 /** Half of them on each side. */
 export const TEAM_SIZE = MAX_PLAYERS / 2;
+/** More tanks than these would only get in each other's way around one bomb. */
+export const FOOTBALL_TEAM_SIZE = 5;
+
+/** How many play on a side, people and bots. Against the dead all people are on the same one. */
+export const SIDE_FOR: Readonly<Record<Mode, number>> = {
+  [Mode.battle]: TEAM_SIZE,
+  [Mode.night]: NIGHT_PLAYERS,
+  [Mode.zones]: TEAM_SIZE,
+  [Mode.football]: FOOTBALL_TEAM_SIZE,
+};
 
 /** How many people fit into a room. */
 export const ROOM_FOR: Readonly<Record<Mode, number>> = {
   [Mode.battle]: MAX_PLAYERS,
   [Mode.night]: NIGHT_PLAYERS,
   [Mode.zones]: MAX_PLAYERS,
+  [Mode.football]: FOOTBALL_TEAM_SIZE * 2,
 };

@@ -210,11 +210,17 @@ p.begin {
   background: rgb(28 31 22 / 0.82);
 }
 
-.night-kit {
+.night-kit,
+.house-rules {
   display: grid;
   gap: 2px;
   padding: 0;
   list-style: none;
+}
+
+.house-rules li {
+  padding: 0.4rem 0.75rem;
+  background: var(--field);
 }
 
 .night-kit li {

@@ -2,7 +2,7 @@ import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { HOURS, type Hour } from "@rookmarch/shared/maps/hour";
 import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { ACTS, firstWaveOf } from "@rookmarch/shared/night/waves";
-import { DIFFICULTIES, type Difficulty, MATCH_MINUTES, WINNING_POINTS } from "@rookmarch/shared/room-plan";
+import { DIFFICULTIES, type Difficulty, MATCH_MINUTES, winningPointsIn } from "@rookmarch/shared/room-plan";
 import { Mode, OFFERED_MODES } from "@rookmarch/shared/rules";
 
 import { actName } from "../hud/act-names.ts";
@@ -15,6 +15,7 @@ import { DIFFICULTY_CLASSES, DIFFICULTY_NAMES, HOUR_NAMES, MODE_NAMES } from "./
 const MODE_NOTES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Two sides, and every kill counts",
   [Mode.zones]: "Hold three places for longer than they do",
+  [Mode.football]: "Push a live bomb into their goal, five tanks a side",
   [Mode.night]: "All of you against everybody who has died here",
 };
 
@@ -66,7 +67,9 @@ export const LENGTH_CHOICES = ungrouped(
   MATCH_MINUTES.map((minutes) => ({ value: minutes, name: `${minutes} minutes` })),
 );
 
-export const POINT_CHOICES = ungrouped(WINNING_POINTS.map((points) => ({ value: points, name: String(points) })));
+export function pointChoices(mode: Mode): readonly ChoiceGroup<number>[] {
+  return ungrouped(winningPointsIn(mode).map((points) => ({ value: points, name: String(points) })));
+}
 
 export const DIFFICULTY_CHOICES: readonly ChoiceGroup<Difficulty>[] = ungrouped(
   DIFFICULTIES.map((one) => ({ value: one, name: DIFFICULTY_NAMES[one], tone: DIFFICULTY_CLASSES[one] })),

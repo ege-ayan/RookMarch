@@ -46,6 +46,11 @@ const SUMMER: ClimateLook = {
 
 export const CLIMATE_LOOKS: Readonly<Record<Climate, ClimateLook>> = {
   [Climate.summer]: SUMMER,
+  // Lamps of blocks reach a few metres only, so what lights a whole stadium is part of its air.
+  [Climate.floodlights]: {
+    ...SUMMER,
+    night: { haze: "#11151c", air: { zenith: "#02040a", glow: "#232a33", shade: 0.75 }, moonlight: "#a3a294" },
+  },
   [Climate.smoke]: {
     ...SUMMER,
     haze: "#a9a496",

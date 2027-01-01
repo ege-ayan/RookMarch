@@ -1,7 +1,7 @@
 # Rookmarch: Game and Technical Plan
 
 An online 12v12 WW2 team shooter with a voxel, pixelated look that runs in the browser.
-Last updated: 30 December 2026
+Last updated: 2 January 2027
 
 ## 1. Settled decisions
 
@@ -12,8 +12,8 @@ Last updated: 30 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. The Night Shift against the dead is closed since 31 December 2026 and will be made anew ([ZOMBIES.md](ZOMBIES.md)) |
-| Players | 12v12; bots fill empty slots |
+| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Tank football, 5v5 (2.1). The Night Shift against the dead is closed since 31 December 2026 and will be made anew ([ZOMBIES.md](ZOMBIES.md)) |
+| Players | 12v12, 5v5 in tank football; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
 | Destruction | Partial: explosives and tanks breach structures, bullets break nothing, deep ground and core structures never break |
@@ -85,6 +85,18 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 - A zone or a stronghold that changes hands is announced to everybody with a badge in the middle of the screen, what it means, and one sound for whoever gained it and another for whoever lost it.
 
+**Tank football** is a game of its own, for a room with a host: a giant aircraft bomb that never went off is pushed into the goal of the other side (`shared/src/football`, `server/src/match/football.ts`).
+
+- Five on each side, each in the medium tank of theirs, which nobody can leave. There are no loadouts, vehicles to choose, zones or medals. In 24 matches between bots the Shermans scored 46 goals and the Panzer IVs 48, so neither needs a handicap.
+- It is played on a map of its own, Dud Park: a walled pitch of 96 × 60 m with goals 18 m wide and cut corners, in which nothing can get stuck. By night its floodlights make it far brighter than any other map.
+- The bomb rolls like a ball 1.6 m in radius, however it looks. It knows only the pitch and the tanks, not the blocks, so craters never change how it rolls, and server and browser always agree.
+- It takes up to 100 strain. Ramming it, a shell beside it, squeezing it and hard bounces off a wall add to that, and after 1.5 seconds without any of these it loses 5 a second. A tank that pushes it gently does no harm. A glow, a ticking that gets faster, smoke and a bar at the top show how it is.
+- At 100 it goes off and destroys every tank within about 11 m. That is no goal, and another one falls onto the middle after 4 seconds.
+- Shells kick the bomb and do nothing to tanks. So they are long passes and a last defence, paid for with strain.
+- It is a goal when all of the bomb is over the line. It then goes off in the goal, and after 4 seconds everybody lines up again. The goal belongs to whoever of that side touched it within the last 6 seconds, or else it is an own goal of whoever touched it last. It is worth 3 points to them.
+- Five goals win, or the lead after 10 minutes. A host may set 1, 3, 5, 7 or 10.
+- Whoever loses their tank gets the next one after 4 seconds, without the camera on the killer.
+
 **After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Nothing skips this. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
 
 **Strongholds** lie on the outskirts of every battle map, two of them, and only one on El Guettar (`shared/src/strongholds.ts`). No two maps have the same ones, which is part of what tells them apart (2.2). They are taken like zones, in every game, and give no points to a team. What they give is an advantage to everybody on the side that holds them, for as long as it does:
@@ -115,7 +127,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
 
-Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Hotel Morgenruh is for the night of the dead alone: it has no sides to hold, so teams are never sent there. It took the place of Vauclair Mill, Hollenfels and Saltgrave on 30 December 2026, as one map done properly frightens more than three. Later candidate: the Ardennes.
+Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Dud Park, a stadium, is for tank football alone ([2.1](#21-match-flow)) and not among the maps that take turns. Hotel Morgenruh is for the night of the dead alone: it has no sides to hold, so teams are never sent there. It took the place of Vauclair Mill, Hollenfels and Saltgrave on 30 December 2026, as one map done properly frightens more than three. Later candidate: the Ardennes.
 
 **Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick matches have them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
 
@@ -447,6 +459,8 @@ The server is the only authority. The client sends nothing but input.
 5. **Quantisation:** 16 bits per position axis, about 1.2 cm of precision over 768 m. A player's own state is sent exactly (32-bit floats), so that prediction and server agree to the bit.
 6. **Late commands:** the server plays a player's commands in order, one per tick, and up to 250 ms of held-up ones at double speed. Nobody gets more ticks than the match has. If the server itself stalls, the match catches up to 250 ms; what a player sent beyond that is dropped at once, so that nobody stays behind. After 250 ms of silence the body stops.
 
+7. **The bomb of tank football** is sent before each snapshot and taken in together with it. Near the player's own tank the client rolls it on to the present with the same code as the server, among the tanks as they will be by then, or it would move before it is touched. Further away it is shown in the past like the tanks that push it, and in between something of both (`client/src/play/ball-in-play.ts`).
+
 **Why complete snapshots:** with 24 players who shoot, 6 tanks, 6 aircraft and 6 fixed guns, everything together takes about 22 KB/s per player, still below the target. Deltas would add acknowledgements and history for nothing.
 
 **Trying a bad network:** `?lag=150&loss=2` in the address adds 150 ms to the round trip and loses 2% of the packets. `pnpm --filter @rookmarch/tools load-test` fills a room with 24 fake players and checks the limits below and in 4.9.
@@ -469,6 +483,7 @@ Bots run on the server and give the same commands as players, so no rule is diff
 - **On foot:** no more than half of a team is busy with vehicles and guns, and 40 % where zones count. Before that rule two thirds were, as there is so much to drive, and hardly anybody died of a bullet.
 - **Flying:** each team keeps the aircraft it has in the air, but leaves the fighter to people. A pilot with bombs looks for tanks first, then for people on foot; one without goes after other aircraft. They weave, pull up before the ground, get out of each other's way, and fight on until they are shot down. Out of fuel, they jump out over the battle and go on with it on foot. Two to four aircraft are up at a time, each for a minute or more among regular bots.
 - **At the sky** bots fire in salvos with long pauses, at every difficulty. Otherwise nobody stays up for longer than 20 seconds, and there are no dogfights.
+- **Football:** bots of a kind of their own (`bots/football-squad.ts`). In each team the nearest goes for the bomb, one comes behind, one keeps the goal once there are three, and the others stand ready on the wings. They drive around the bomb until it lies between them and the goal of the others, ram it less hard the better they are, and leave a worn one alone. Among themselves they score about four goals in ten minutes.
 - **Cost:** 24 bots take about 1 ms per tick, 1.4 ms in the first two seconds of a match, and about 3 ms or less in 99% of the ticks. A large bomb takes about 15 ms once, most of it for finding out what has lost its support.
 - **Pace:** bots alone get about 40 points a side in the first four minutes, so a match takes 12 to 15 minutes. They kill at 25-40 m and need about 20-30 s from their start to the first shot (medians, all six maps).
 

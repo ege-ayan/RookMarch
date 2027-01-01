@@ -148,6 +148,8 @@ export class FakePlayer {
       case ServerMessageType.night:
       case ServerMessageType.stock:
       case ServerMessageType.zones:
+      case ServerMessageType.football:
+      case ServerMessageType.goal:
       case ServerMessageType.beacon:
         return false;
     }

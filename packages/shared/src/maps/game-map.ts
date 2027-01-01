@@ -104,11 +104,13 @@ export const MapId = {
   prokhorovka: 4,
   trieste: 5,
   hotelMorgenruh: 6,
+  /** For tank football alone. */
+  dudPark: 7,
 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 
-/** What grows around a map, and what the air is like. */
-export const Climate = { summer: 0, smoke: 1, desert: 2, winter: 3 } as const;
+/** What grows around a map, and what the air is like. Under floodlights it is a summer whose nights are bright. */
+export const Climate = { summer: 0, smoke: 1, desert: 2, winter: 3, floodlights: 4 } as const;
 export type Climate = (typeof Climate)[keyof typeof Climate];
 
 export type Stronghold = { kind: StrongholdKind; at: FlatPlace };

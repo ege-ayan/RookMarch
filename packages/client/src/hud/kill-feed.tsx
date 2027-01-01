@@ -5,10 +5,18 @@ import type { ComponentChildren, JSX } from "preact";
 
 import { TITLE_LOOKS } from "../honours/title-looks.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
-import { BOLT, EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
+import { BOLT, BOMB, EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { meansOutline, vehicleArmedWith, weaponOutline } from "../icons/weapon-outlines.ts";
-import { type FeedEntry, HudNewsKind, type Kill, type KillParty, type RecentNews, type Wreck } from "./hud-news.ts";
+import {
+  type FeedEntry,
+  type Goal,
+  HudNewsKind,
+  type Kill,
+  type KillParty,
+  type RecentNews,
+  type Wreck,
+} from "./hud-news.ts";
 import { BOON_NAMES } from "./night-words.ts";
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
@@ -68,6 +76,8 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
           took {entry.name}
         </li>
       );
+    case HudNewsKind.goal:
+      return <GoalLine goal={entry} />;
     case HudNewsKind.title: {
       const { name, icon } = TITLE_LOOKS[entry.title];
       return (
@@ -83,6 +93,19 @@ function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
     case HudNewsKind.kill:
       return <KillLine kill={entry} />;
   }
+}
+
+function GoalLine({ goal: { team, scorer, isOwnGoal } }: { goal: Goal }): JSX.Element {
+  const isSelf = scorer?.isSelf === true;
+  return (
+    <Line isOwn={isSelf && !isOwnGoal} isAgainstSelf={isSelf && isOwnGoal}>
+      {scorer !== null && <Party party={scorer} />}
+      <Icon outline={BOMB} name={isOwnGoal ? "scored an own goal for" : "scored for"} />
+      <span class={TEAM_CLASSES[team]}>
+        <EmblemIcon team={team} /> {TEAM_NAMES[team]}
+      </span>
+    </Line>
+  );
 }
 
 function KillLine({ kill }: { kill: Kill }): JSX.Element {

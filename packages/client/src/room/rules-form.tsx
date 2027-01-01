@@ -11,7 +11,7 @@ import {
   LENGTH_CHOICES,
   MAP_CHOICES,
   nightActChoices,
-  POINT_CHOICES,
+  pointChoices,
 } from "./rule-choices.ts";
 
 type RulesFormProps = {
@@ -26,6 +26,8 @@ type RulesFormProps = {
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
   const isNight = mode === Mode.night;
+  // There is only one pitch, and no shell harms a tank on it.
+  const isFootball = mode === Mode.football;
   // The host may have got further than whoever looks on.
   const acts = nightActChoices(Math.max(furthestAct(), settings.nightAct));
   return (
@@ -40,7 +42,7 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           onChange({ mode: wanted });
         }}
       />
-      {!isNight && (
+      {!(isNight || isFootball) && (
         <Field
           label="Map"
           value={map}
@@ -75,15 +77,17 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
         />
       )}
       {!isNight && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
-      <Check
-        isOn={hasFriendlyFire}
-        isDisabled={isDisabled}
-        onChange={(isOn) => {
-          onChange({ hasFriendlyFire: isOn });
-        }}
-      >
-        Friendly fire
-      </Check>
+      {!isFootball && (
+        <Check
+          isOn={hasFriendlyFire}
+          isDisabled={isDisabled}
+          onChange={(isOn) => {
+            onChange({ hasFriendlyFire: isOn });
+          }}
+        >
+          Friendly fire
+        </Check>
+      )}
       <Check
         isOn={isOpen}
         isDisabled={isDisabled}
@@ -111,9 +115,9 @@ function LengthFields({ settings, isDisabled, onChange }: RulesFormProps): JSX.E
         }}
       />
       <Field
-        label="Points to win"
+        label={settings.mode === Mode.football ? "Goals to win" : "Points to win"}
         value={settings.pointsToWin}
-        groups={POINT_CHOICES}
+        groups={pointChoices(settings.mode)}
         isDisabled={isDisabled}
         onChange={(pointsToWin) => {
           onChange({ pointsToWin });

@@ -48,7 +48,7 @@ function fireAt(
   const bullets = new BulletsInFlight(world);
   bullets.add(1, bulletTowards(weapon, [10, 6.2, 20], east, 0), [10.5, 6, 20.2]);
   return Array.from({ length: 72 }, () =>
-    bullets.advance(1 / 144, { poses, tanks, planes, guns: [], crates: [], zombies: [] }),
+    bullets.advance(1 / 144, { poses, tanks, planes, guns: [], crates: [], zombies: [], ball: null }),
   ).flat();
 }
 

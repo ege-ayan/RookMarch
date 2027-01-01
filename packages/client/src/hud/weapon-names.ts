@@ -80,6 +80,7 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.bouncingMine]: "Bouncing mines",
   [Weapon.airStrike]: "Air strike",
   [Weapon.mineBurst]: "Bouncing mine",
+  [Weapon.dud]: "The bomb",
   [Weapon.quadMaxim]: "4 × Maxim",
   [Weapon.sten]: "Sten",
   [Weapon.greaseGun]: "M3 Grease Gun",

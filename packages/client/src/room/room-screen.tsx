@@ -2,12 +2,14 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
-import type { JSX } from "preact";
+import { Mode, SIDE_FOR } from "@rookmarch/shared/rules";
+import type { Team } from "@rookmarch/shared/team";
+import type { ComponentChildren, JSX } from "preact";
 
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
 import type { RoomState } from "../play/match.ts";
 import type { Settings } from "../settings/settings.ts";
+import { FootballStage } from "./football-stage.tsx";
 import { InviteButton } from "./invite-button.tsx";
 import { NightStage } from "./night-stage.tsx";
 import { MODE_NAMES, placeOf } from "./plan-names.ts";
@@ -29,7 +31,7 @@ type RoomScreenProps = {
 
 /** Who plays on which side and as what: before a match to prepare it, and during one whenever the mouse is free. */
 export function RoomScreen(props: RoomScreenProps): JSX.Element {
-  const { code, room, settings, order } = props;
+  const { code, room, order } = props;
   const { plan, lineup, latency } = room;
   const isNight = plan.settings.mode === Mode.night;
   const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
@@ -40,7 +42,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       key={side}
       side={side}
       team={teams[side]}
-      places={isNight ? ROOM_FOR[Mode.night] : TEAM_SIZE}
+      places={SIDE_FOR[plan.settings.mode]}
       plan={plan}
       players={lineup?.players ?? null}
       order={order}
@@ -64,15 +66,9 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
         </button>
       </header>
       {column(SIDES[0] ?? Side.west)}
-      {isNight ? (
-        <NightStage team={teams[Side.west]}>
-          <Begin {...props} isHost={isHost} />
-        </NightStage>
-      ) : (
-        <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
-          <Begin {...props} isHost={isHost} />
-        </LoadoutStage>
-      )}
+      <Stage mode={plan.settings.mode} team={teams[self?.side ?? Side.west]} {...props}>
+        <Begin {...props} isHost={isHost} />
+      </Stage>
       {!isNight && column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm
@@ -85,6 +81,29 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       )}
     </main>
   );
+}
+
+type StageProps = Pick<RoomScreenProps, "settings" | "onSettingsChange"> & {
+  mode: Mode;
+  team: Team;
+  children: ComponentChildren;
+};
+
+/** What the player goes into the match with. */
+function Stage({ mode, team, settings, onSettingsChange, children }: StageProps): JSX.Element {
+  switch (mode) {
+    case Mode.night:
+      return <NightStage team={team}>{children}</NightStage>;
+    case Mode.football:
+      return <FootballStage team={team}>{children}</FootballStage>;
+    case Mode.battle:
+    case Mode.zones:
+      return (
+        <LoadoutStage team={team} settings={settings} onChange={onSettingsChange}>
+          {children}
+        </LoadoutStage>
+      );
+  }
 }
 
 /** The way into the match, or whom it waits for. */

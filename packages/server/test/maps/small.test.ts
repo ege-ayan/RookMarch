@@ -1,3 +1,4 @@
+import { DUD_PARK } from "@rookmarch/shared/maps/dud-park/dud-park";
 import { HOTEL_MORGENRUH } from "@rookmarch/shared/maps/hotel-morgenruh/hotel-morgenruh";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { describe } from "vitest";
@@ -11,4 +12,8 @@ describe("the village of the tests", () => {
 
 describe("Hotel Morgenruh", () => {
   checkMemory(HOTEL_MORGENRUH);
+});
+
+describe("Dud Park", () => {
+  checkMemory(DUD_PARK);
 });

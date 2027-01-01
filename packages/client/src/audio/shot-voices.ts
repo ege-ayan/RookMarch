@@ -179,6 +179,7 @@ export const SHOTS: Readonly<Record<Weapon, ShotSound | ShotVoice>> = {
   [Weapon.bouncingMine]: THROW,
   [Weapon.airStrike]: RELEASE,
   [Weapon.mineBurst]: RELEASE,
+  [Weapon.dud]: RELEASE,
   [Weapon.sten]: at(SUBMACHINE_GUN, { rate: 1.08 }),
   [Weapon.greaseGun]: at(SUBMACHINE_GUN, { rate: 0.76 }),
   [Weapon.m1Carbine]: at(SEMI_AUTOMATIC, { rate: 1.12, volume: 0.7 }),

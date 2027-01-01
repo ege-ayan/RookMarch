@@ -27,7 +27,7 @@ import {
   TRENCH_GUN,
 } from "./hand-arms.ts";
 import * as issued from "./issued-arms.ts";
-import { CHARGE, FLAK, HEAVY_CANNON, MACHINE_GUN, QUAD_MAXIM, RAM } from "./mounted-arms.ts";
+import { CHARGE, DUD, FLAK, HEAVY_CANNON, MACHINE_GUN, QUAD_MAXIM, RAM } from "./mounted-arms.ts";
 import * as night from "./night-arms.ts";
 import * as planes from "./plane-arms.ts";
 import * as tanks from "./tank-arms.ts";
@@ -172,6 +172,8 @@ export const Weapon = {
   mineBurst: 118,
   /** On the bed of a lorry. */
   quadMaxim: 119,
+  /** The bomb that tanks play football with. */
+  dud: 120,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
 
@@ -321,6 +323,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.il2Bomb]: planes.IL2_BOMB,
   [Weapon.charge]: CHARGE,
   [Weapon.ram]: RAM,
+  [Weapon.dud]: DUD,
   [Weapon.ppsh]: PPSH,
   [Weapon.svt40]: SVT_40,
   [Weapon.dp27]: DP_27,

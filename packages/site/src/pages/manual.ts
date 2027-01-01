@@ -8,7 +8,13 @@ import { DIFFICULTY_NAMES } from "@rookmarch/client/room/plan-names";
 import { DROPPED_SECONDS } from "@rookmarch/shared/combat/dropped-weapons";
 import { MEDALS, TITLES } from "@rookmarch/shared/honours";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
-import { Difficulty, MATCH_MINUTES, USUAL_LENGTH, WINNING_POINTS } from "@rookmarch/shared/room-plan";
+import {
+  Difficulty,
+  MATCH_MINUTES,
+  USUAL_FOOTBALL_LENGTH,
+  USUAL_LENGTH,
+  WINNING_POINTS,
+} from "@rookmarch/shared/room-plan";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { WRECK_POINTS } from "@rookmarch/shared/standings";
 import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
@@ -80,13 +86,16 @@ const ANSWERS: readonly (readonly [question: string, answer: string])[] = [
     "Can I play with friends in a private room?",
     "Yes. Open a custom lobby and send them the link. Strangers only come in if the host allows it.",
   ],
-  ["How many people fit into a match?", "24 in a battle, twelve on each side."],
+  ["How many people fit into a match?", "24 in a battle, twelve on each side, and ten in tank football."],
   [
     "Can I play at night?",
     "Yes. Every battle map can be played by day or by night. The host of a room picks the time, and quick matches have both in turns.",
   ],
   ["Is there anything to unlock?", "No. Every weapon, tank and aircraft is yours from the start."],
-  ["Which game modes are there?", "Two: zone capture and team deathmatch, both twelve against twelve."],
+  [
+    "Which game modes are there?",
+    "Three: zone capture and team deathmatch, both twelve against twelve, and tank football, five against five.",
+  ],
   [
     "Are there classes?",
     "No. You fill five loadouts with whatever you like from the stores of each side, and pick one of them before every life.",
@@ -118,6 +127,7 @@ const CHAPTERS: readonly (readonly [id: string, name: string, text: () => Html])
   ["signs", "Who killed whom", signs],
   ["points", "Winning", points],
   ["zones", "Zone capture", zones],
+  ["football", "Tank football", football],
   ["strongholds", "On the outskirts", outskirts],
   ["night", "By night", byNight],
   ["medals", "Medals and titles", honours],
@@ -161,7 +171,7 @@ function start(): Html {
   return html`<p>Open the game, type a name, and choose how you want to get in.</p>
     <dl class="terms">
       <div><dt>Quick match</dt><dd>Puts you into a battle for <a href="#zones">three zones</a> that is going on, or begins one. Bots take the places that nobody else has.</dd></div>
-      <div><dt>Custom lobby</dt><dd>A room of your own, where you pick the game, the map, the sides, the length and every bot. This is also the way to a <a href="#points">team deathmatch</a>.</dd></div>
+      <div><dt>Custom lobby</dt><dd>A room of your own, where you pick the game, the map, the sides, the length and every bot. This is also the way to a <a href="#points">team deathmatch</a> and to <a href="#football">tank football</a>.</dd></div>
       <div><dt>Armoury</dt><dd>Everything there is, to turn around and look into, and the place where you fill your <a href="/loadouts/">loadouts</a>.</dd></div>
       <div><dt>Room code</dt><dd>Five letters and digits from a friend. An invite link does the same without typing.</dd></div>
     </dl>
@@ -288,6 +298,20 @@ function zones(): Html {
       <li>Nobody takes a zone from inside a tank. Get out, or bring somebody who walks.</li>
       <li>Helping to take one is worth ${CAPTURE_POINTS} points to you.</li>
       <li>Two zones win a match. Whoever runs after the third usually loses the first.</li>
+    </ul>`;
+}
+
+function football(): Html {
+  const { matchMinutes, pointsToWin } = USUAL_FOOTBALL_LENGTH;
+  return html`<p>The ball is a giant aircraft bomb that never went off. Five tanks on each side push it about a stadium, and it has to get into the other goal before somebody loses patience with it. You get there from a custom lobby.</p>
+    ${photo("football", "A Sherman pushes a striped bomb as high as itself over the grass of a stadium, next to the smoke of a shell.", "Gently. Gently!")}
+    <ul class="advice">
+      <li>The bar at the top shows how much the bomb has taken. Ramming it, shooting at it and squeezing it between tanks wears it out. Left alone, it calms down.</li>
+      <li>When the bar is full it goes off, and takes every tank near it along. Nobody gets a goal for that, and the next one falls from the sky.</li>
+      <li>Shells do nothing to tanks here. They kick the bomb, so they are your long passes, and your last hope in front of your own goal.</li>
+      <li>Get behind it before you push. Whoever drives at it from the side sends it there, and own goals count.</li>
+      <li>Everybody drives the medium tank of their side, and nobody gets out. A lost one is replaced within seconds.</li>
+      <li>${pointsToWin} goals win, or whoever leads after ${matchMinutes} minutes.</li>
     </ul>`;
 }
 

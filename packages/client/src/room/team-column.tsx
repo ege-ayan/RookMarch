@@ -32,8 +32,9 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   const isHost = plan.hostId === plan.selfId;
   const roster = isHost ? null : (players?.filter((player) => player.team === team) ?? null);
   const count = roster?.length ?? members.length;
-  // Everybody has the same in a night, and no bots help them.
+  // No bots help anybody in a night. In there and in football everybody has the same.
   const isNight = plan.settings.mode === Mode.night;
+  const hasLoadouts = !isNight && plan.settings.mode !== Mode.football;
   const others = plan.members.filter(({ name, side: where }) => name !== null && where !== side);
   // Strangers may not leave the smaller team.
   const canJoin =
@@ -60,14 +61,21 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
       </header>
       <ul>
         {roster?.map((player) => (
-          <PlayerRow key={player.id} player={player} hasLoadouts={!isNight}>
+          <PlayerRow key={player.id} player={player} hasLoadouts={hasLoadouts}>
             {plan.hostId === null && !player.isBot && (
               <VoteButton member={memberFor(player, roster, people)} plan={plan} order={order} />
             )}
           </PlayerRow>
         )) ??
           members.map((member) => (
-            <MemberRow key={member.id} member={member} team={team} plan={plan} order={order} hasLoadouts={!isNight} />
+            <MemberRow
+              key={member.id}
+              member={member}
+              team={team}
+              plan={plan}
+              order={order}
+              hasLoadouts={hasLoadouts}
+            />
           ))}
       </ul>
       {count < places && <p class="free">{count + 1 === places ? "1 place free" : `${places - count} places free`}</p>}

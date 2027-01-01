@@ -10,6 +10,7 @@ import {
   firstStruckPart,
   type Target,
 } from "@rookmarch/shared/combat/hit-boxes";
+import { firstOnBall } from "@rookmarch/shared/football/ball";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -42,6 +43,8 @@ export type Moment = {
   tanks: readonly TankPose[];
   planes: readonly PlanePose[];
   guns: readonly GunPose[];
+  /** The middle of a bomb that is a football. Null where there is none. */
+  ball: Position | null;
   /** Whether weapons hurt the friends of whoever fires them. */
   hasFriendlyFire: boolean;
 };
@@ -207,6 +210,10 @@ export class Projectiles {
     const block = firstObstacle(this.#world, from, to);
     const meetings: Meeting[] = block === null ? [] : [{ ...NOTHING_MET, share: block.share }];
     meetings.push(...metOnFoot({ shooter, bullet, struck }, moment, from, to));
+    const onBall = moment.ball === null ? null : firstOnBall({ place: moment.ball }, from, to);
+    if (onBall !== null) {
+      meetings.push({ ...NOTHING_MET, share: onBall });
+    }
     for (const tank of tanks) {
       const hit = tank.id === shooter.tankId ? null : firstArmour(tank, from, to);
       if (hit !== null) {

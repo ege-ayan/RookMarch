@@ -11,6 +11,7 @@ import {
   type RoomSettings,
   SIDES,
   type Side,
+  WINNING_GOALS,
   WINNING_POINTS,
 } from "../room-plan.ts";
 import { MODES } from "../rules.ts";
@@ -54,7 +55,7 @@ export const MOST_ORDER_BYTES = 11;
 /** Stands for no map, no trade, no host, and for a person where a bot has its difficulty. */
 const NONE = 0xff;
 const LENGTHS: readonly number[] = MATCH_MINUTES;
-const GOALS: readonly number[] = WINNING_POINTS;
+const GOALS: readonly number[] = [...WINNING_POINTS, ...WINNING_GOALS];
 /** Stands for whatever a change leaves as it is. */
 const SAME = 0xfe;
 

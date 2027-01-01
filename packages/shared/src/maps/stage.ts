@@ -23,6 +23,7 @@ const LANDS: Readonly<Record<Climate, { isWooded: boolean; surface: Material }>>
   [Climate.smoke]: { isWooded: true, surface: Material.grass },
   [Climate.desert]: { isWooded: false, surface: Material.sand },
   [Climate.winter]: { isWooded: true, surface: Material.snow },
+  [Climate.floodlights]: { isWooded: true, surface: Material.grass },
 };
 
 export function buildStage(map: GameMap): Stage {

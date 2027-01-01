@@ -15,6 +15,8 @@ import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
 import { DrivePanel } from "./drive-panel.tsx";
 import { FlightPanel } from "./flight-panel.tsx";
+import { FootballBar } from "./football-bar.tsx";
+import { GoalBadge } from "./goal-badge.tsx";
 import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
@@ -61,6 +63,7 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {news.capture !== null && state.deployment === null && (
         <CaptureBadge key={news.capture.number} capture={news.capture} />
       )}
+      {news.goal !== null && <GoalBadge key={news.goal.number} goal={news.goal} />}
       {isOver ? null : <Progress state={state} news={news} teams={teams} standings={standings} />}
       {state.respawnSeconds === null && (
         <>
@@ -118,6 +121,7 @@ function Progress({
   return standings === null ? null : (
     <>
       <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
+      {state.football !== null && <FootballBar football={state.football} />}
       {state.zones !== null && state.deployment === null && <ZoneBar zones={state.zones} />}
     </>
   );
@@ -144,6 +148,9 @@ function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | n
     return state.wantsScores ? null : (
       <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
     );
+  }
+  if (respawnSeconds !== null && state.football !== null) {
+    return <p class="fallen countdown">Your next tank comes in {respawnSeconds}</p>;
   }
   return respawnSeconds === null ? null : <Fallen hasAsked={hasAsked} fate={fate} />;
 }
@@ -307,6 +314,14 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
   if (vehicle === null) {
     // A store says for itself what the key does.
     return (night?.store ?? null) === null ? <WalkersHint state={state} /> : null;
+  }
+  if (state.football !== null) {
+    return (
+      <p class="hint">
+        <span>Push the bomb into their goal, but gently</span>
+        <Key action={Action.fire} does="Shoot it there" />
+      </p>
+    );
   }
   switch (vehicle.seat) {
     case Seat.driver:

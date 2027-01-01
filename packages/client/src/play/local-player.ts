@@ -2,6 +2,7 @@ import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { Loadout } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
+import { type Ball, stepBall } from "@rookmarch/shared/football/ball";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { deckUnder, type Hull, hullAfter } from "@rookmarch/shared/movement/hulls";
 import type { PlayerCommand, PlayerInput } from "@rookmarch/shared/movement/player";
@@ -12,11 +13,13 @@ import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
+import { tankHull } from "@rookmarch/shared/vehicles/tank-hulls";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { agree, isSameRole } from "./agreement.ts";
+import { between } from "./ball-in-play.ts";
 import { planeOnWay, tankOnWay } from "./others.ts";
 import { OwnEyes } from "./own-eyes.ts";
 import { OwnVehicle, type Travel } from "./own-vehicle.ts";
@@ -158,6 +161,29 @@ export class LocalPlayer {
     const isOnDeck = deck !== null && deck.height > body.feet[1] - FOOTING_METRES;
     const hull = isOnDeck ? this.hulls.find(({ tankId }) => tankId === deck.hull.tankId) : undefined;
     return hull === undefined ? null : hullAfter(hull, ticks + this.#share);
+  }
+
+  /** Where a bomb is for the player that the server has last told of, once their own tank has pushed it. */
+  foreseen(ball: Ball): Position {
+    let [before, after] = [ball, ball];
+    for (const [index, { actor }] of this.#predictions.entries()) {
+      before = after;
+      ({ ball: after } = stepBall(after, this.#hullsAround(actor, index + 1)));
+    }
+    return between(before.place, after.place, this.#share);
+  }
+
+  /** All hulls so many ticks after the last word of the server, that of the player where they steer it. */
+  #hullsAround({ ride }: Actor, ticks: number): readonly Hull[] {
+    const hulls = this.#hullsAfter(ticks);
+    if (ride?.seat !== Seat.driver) {
+      return hulls;
+    }
+    const { tankId, tank } = ride;
+    const { place, yaw, pitch, roll, speed, turn } = tank;
+    return hulls.map((hull) => {
+      return hull.tankId === tankId ? { tankId, place, yaw, pitch, roll, speed, turn, ...tankHull(tank) } : hull;
+    });
   }
 
   /** Vehicles go on moving in the ticks that the server has not told of yet. */

@@ -160,6 +160,7 @@ const GUIDES: readonly Guide[] = [
         html`<ul class="advice">
           <li>A battle for <a href="/manual/#zones">three zones</a>, for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
           <li>The same as a <a href="/manual/#points">team deathmatch</a>, where kills count instead of flags.</li>
+          <li><a href="/manual/#football">Tank football</a>, five tanks against five, with a live bomb for a ball.</li>
           <li>A quick round of five minutes, or an evening of forty-five. You choose the length, and the points that win.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>
           <li>Friendly fire on, if you want to find out who your friends are.</li>

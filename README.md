@@ -27,6 +27,7 @@ Open the page, type a name, and you are in a battle. Everybody has everything fr
 - **Fight your own way.** Go in on foot, in a tank or in an aircraft, and choose again before every life. There are 53 weapons, 12 tanks and cars and 9 aircraft, and each handles like itself.
 - **Take the walls down.** Shells open houses, bombs flatten them and tanks drive right through. Every player sees the same hole.
 - **Play for ground or for kills.** Zone capture and team deathmatch, on six battle maps a kilometre long, by day and by night.
+- **Or play football.** Five tanks a side, and the ball is an aircraft bomb that never went off. Treat it too roughly and it does.
 - **Bring friends, or nobody.** A link takes them straight into your room. Bots fill the empty places, from recruits to aces.
 
 <table>

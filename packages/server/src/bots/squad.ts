@@ -1,5 +1,5 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
+import { Trade } from "@rookmarch/shared/combat/loadouts";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { CLARITY } from "@rookmarch/shared/maps/hour";
 import { carSites, isAtBase, planeSites, type Stage, tankSites, teamsOf } from "@rookmarch/shared/maps/stage";
@@ -25,13 +25,13 @@ import { holderOf, type ZoneState } from "@rookmarch/shared/zones";
 import type { Arena } from "../match/arena.ts";
 import type { Battle } from "../match/battle.ts";
 import type { Random } from "./aim.ts";
+import { Bench, type Bots } from "./bench.ts";
 import { Bot, type Post } from "./bot.ts";
 import type { DriveGrid } from "./drive-grid.ts";
 import { FirstPick } from "./first-pick.ts";
 import { raiders } from "./flak-duty.ts";
 import { type FirstGoals, goalsOnFoot } from "./goals.ts";
 import { isInArc } from "./gun-duty.ts";
-import { freeName, isNameOf } from "./names.ts";
 import { peopleAsPrey, tanksAsPrey } from "./prey.ts";
 import { Routes } from "./routes.ts";
 import { flatMetres, metresBetween, type Objective, type Person, type Scene } from "./scene.ts";
@@ -102,10 +102,10 @@ type Terrain = {
 type Call = { team: Team; isNeeded: boolean; place: Position; reach: number };
 
 /** The soldiers of both teams that nobody plays. */
-export class Squad {
+export class Squad implements Bots {
   readonly #battle: Battle;
   readonly #random: Random;
-  readonly #bots = new Map<number, Bot>();
+  readonly #bench: Bench<Bot>;
   #terrain: Terrain;
   /** Which of the zones' places the fight is around, and until which tick. */
   #frontPlace = 0;
@@ -118,38 +118,26 @@ export class Squad {
     this.#battle = battle;
     this.#random = random;
     this.#terrain = terrainOf(battle.stage, arena);
+    this.#bench = new Bench(battle, {
+      tradeFor: (team) => this.#missingTrade(team),
+      member: (name, fighter, plan) => new Bot(name, fighter, { plan, random }),
+    });
   }
 
   get bots(): Bot[] {
-    return Array.from(this.#bots.values());
+    return this.#bench.members;
   }
 
   sizeOf(team: Team): number {
-    return this.bots.filter(({ fighter }) => fighter.team === team).length;
+    return this.#bench.sizeOf(team);
   }
 
-  /** Lets the first of these play for a team, as many as there are places. */
-  staff(team: Team, plans: readonly BotPlan[], places: number, freeId: () => number): void {
-    const members = this.bots.filter(({ fighter }) => fighter.team === team);
-    for (const bot of members.filter(({ plan }) => !plans.includes(plan))) {
-      this.#discharge(bot);
-    }
-    const wanted = Math.min(places, plans.length);
-    while (this.sizeOf(team) > wanted) {
-      this.#dismiss(team);
-    }
-    const employed = new Set(this.bots.map(({ plan }) => plan));
-    const missing = plans.filter((plan) => !employed.has(plan));
-    for (const plan of missing.slice(0, wanted - this.sizeOf(team))) {
-      this.recruit(freeId(), team, plan);
-    }
+  staff(...[team, plans, places, freeId]: Parameters<Bots["staff"]>): void {
+    this.#bench.staff(team, plans, places, freeId);
   }
 
   recruit(id: number, team: Team, plan: BotPlan): void {
-    const { fighter } = this.#battle.enlist(id, { team, loadouts: PRESETS[plan.trade ?? this.#missingTrade(team)] });
-    fighter.respawnsByItself = true;
-    const taken = this.bots.map(({ name }) => name);
-    this.#bots.set(id, new Bot(freeName(team, taken), fighter, { plan, random: this.#random }));
+    this.#bench.recruit(id, team, plan);
   }
 
   /** The trade that the fewest bots of a team have. */
@@ -159,24 +147,10 @@ export class Squad {
     return BOT_TRADES.reduce<Trade>((least, one) => (countOf(one) < countOf(least) ? one : least), BOT_TRADES[0]);
   }
 
-  /** Takes one bot out of a team, someone who waits to come back if there is one. */
-  #dismiss(team: Team): void {
-    const members = this.bots.filter(({ fighter }) => fighter.team === team);
-    const leaver = members.find(({ fighter }) => !fighter.isAlive) ?? members.at(-1);
-    if (leaver !== undefined) {
-      this.#discharge(leaver);
-    }
-  }
-
-  #discharge({ fighter }: Bot): void {
-    this.#bots.delete(fighter.id);
-    this.#battle.discharge(fighter);
-  }
-
   /** Someone fires. */
   heard({ shooterId, from }: ShotNews): void {
     const shooter = this.#battle.fighters.find(({ id }) => id === shooterId);
-    for (const bot of this.#bots.values()) {
+    for (const bot of this.bots) {
       const { team, soldier } = bot.fighter;
       if (shooter !== undefined && team !== shooter.team && metresBetween(soldier.body.feet, from) < EARSHOT) {
         bot.alert(from, this.#battle.tick);
@@ -185,7 +159,7 @@ export class Squad {
   }
 
   hurt(victimId: number, from: Position): void {
-    this.#bots.get(victimId)?.alert(from, this.#battle.tick);
+    this.#bench.member(victimId)?.alert(from, this.#battle.tick);
   }
 
   /** The ground at these blocks has changed. */
@@ -203,10 +177,8 @@ export class Squad {
     this.#firstPick = new FirstPick();
     this.#crews = null;
     this.#terrain = terrainOf(this.#battle.stage, arena);
-    const names: string[] = [];
-    for (const bot of this.#bots.values()) {
-      bot.name = isNameOf(bot.fighter.team, bot.name) ? bot.name : freeName(bot.fighter.team, names);
-      names.push(bot.name);
+    this.#bench.rename();
+    for (const bot of this.bots) {
       bot.post = null;
     }
   }
@@ -249,7 +221,7 @@ export class Squad {
   /** Lets every bot give its command for the next tick. */
   think(): void {
     const { tick } = this.#battle;
-    if (this.#bots.size === 0) {
+    if (this.bots.length === 0) {
       return;
     }
     const { grid, routes, driveRoutes } = this.#terrain;
@@ -272,7 +244,7 @@ export class Squad {
       this.#manCars(scene);
       this.#manVehicles();
     }
-    for (const bot of this.#bots.values()) {
+    for (const bot of this.bots) {
       const { commands } = bot.fighter;
       const command = { sequence: commands.lastCommand + 1, input: asSent(bot.think(scene)) };
       commands.add({ seenTick: tick, commands: [command] });
@@ -472,7 +444,7 @@ export class Squad {
     const members = this.#battle.fighters.filter((fighter) => fighter.team === team);
     // Whoever mends something is soon back.
     const busy = members.filter(({ id, berth, arrival }) => {
-      return berth !== null || arrival !== null || (this.#bots.get(id)?.post?.berth ?? null) !== null;
+      return berth !== null || arrival !== null || (this.#bench.member(id)?.post?.berth ?? null) !== null;
     });
     return busy.length - this.#carCrew(team) < this.#mostBusy(team);
   }
@@ -497,7 +469,7 @@ export class Squad {
     const { firstGoal } = this.#terrain;
     return fighters.filter(({ id, team: own, berth }) => {
       const isAboard = berth !== null && "tankId" in berth && cars.has(berth.tankId);
-      return own === team && (isAboard || (this.#bots.get(id)?.post?.goal ?? 0) >= firstGoal.cars);
+      return own === team && (isAboard || (this.#bench.member(id)?.post?.goal ?? 0) >= firstGoal.cars);
     }).length;
   }
 
@@ -545,7 +517,7 @@ export class Squad {
         continue;
       }
       const isLeftToPeople = this.#battle.fighters.some((fighter) => {
-        return fighter.team === team && fighter.id !== driverId && !this.#bots.has(fighter.id);
+        return fighter.team === team && fighter.id !== driverId && this.#bench.member(fighter.id) === undefined;
       });
       const mate = isLeftToPeople ? undefined : this.bots.find((bot) => bot.fighter.team === team && this.#isHome(bot));
       if (mate !== undefined) {
@@ -555,7 +527,9 @@ export class Squad {
   }
 
   #hasPeople(team: Team): boolean {
-    return this.#battle.fighters.some((fighter) => fighter.team === team && !this.#bots.has(fighter.id));
+    return this.#battle.fighters.some(
+      (fighter) => fighter.team === team && this.#bench.member(fighter.id) === undefined,
+    );
   }
 
   /** Nobody has to go there any more. */

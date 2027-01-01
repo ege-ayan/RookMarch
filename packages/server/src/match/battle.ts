@@ -4,6 +4,7 @@ import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import { dropped, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
+import type { FootballState, GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal } from "@rookmarch/shared/honours";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
@@ -26,14 +27,16 @@ import {
   type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { BASE_POINT, flagOfPoint, frontOf, openPoints } from "@rookmarch/shared/spawn-points";
 import { type Standings, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
-import { type Berth, Seat, type TankBerth } from "@rookmarch/shared/vehicles/seats";
+import { type Berth, Seat, type TankBerth, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { faultsFrom } from "@rookmarch/shared/vehicles/tank-insides";
+import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 import { firedWith } from "@rookmarch/shared/vehicles/vehicle-fire";
 import { planeModel, tankModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -46,6 +49,7 @@ import { Beacons } from "./beacons.ts";
 import type { SeenCommand } from "./command-queue.ts";
 import { FieldWork, type Fire } from "./field-work.ts";
 import { Fighter, type Outfit } from "./fighter.ts";
+import { Football, type FootballEvent, FootballEventKind, type Toucher } from "./football.ts";
 import { Honours } from "./honours.ts";
 import { MotorPool } from "./motor-pool.ts";
 import type { Plane } from "./plane.ts";
@@ -86,6 +90,8 @@ export type BattleEvents = {
   honoured: (playerId: number, medals: readonly Medal[]) => void;
   /** Someone has built something. The world has changed there already. */
   built: (blocks: readonly Block[]) => void;
+  /** A team has pushed the bomb into the goal of the other one. */
+  scored: (news: GoalNews) => void;
   respawned: (playerId: number, spawn: Spawn) => void;
   /** The next match begins, with everyone at their base and the world whole again. */
   restarted: () => void;
@@ -97,6 +103,13 @@ const MOST_BLOCKS_AT_ONCE = 0xff;
 const ELBOW_ROOM = { aside: 0.9, above: 2.2, below: 0.5 } as const;
 
 const NO_ZONES: readonly ZoneState[] = [];
+
+/** All that anybody plays football in. */
+const FOOTBALL_TANK: Arrival = { type: VehicleKind.tank, kind: TankKind.medium };
+/** Whoever loses their tank is back sooner than in a battle, as so few others play. */
+const SUBSTITUTION_TICKS = TICKS_PER_SECOND * 4;
+/** For whoever scores. Their team gets one. */
+const GOAL_POINTS = 3;
 
 /** Ids from here on belong to enemies who are no fighters. */
 export const FIRST_FOE_ID = 0x1_00;
@@ -141,6 +154,8 @@ export class Battle {
   #fieldWork: FieldWork;
   /** Null in a match that is not about them. */
   #zones: Zones | null = null;
+  /** Null in a match that is not about it. */
+  #football: Football | null = null;
   #strongholds: Strongholds;
   readonly #scoreboard = new Scoreboard();
   #honours: Honours;
@@ -202,6 +217,12 @@ export class Battle {
     this.#scoreboard.isByGrants = true;
   }
 
+  /** From now on everybody sits in a tank, nobody can shoot anybody, and only goals count. */
+  playFootball(): void {
+    this.#football = new Football(teamsOf(this.#stage.map));
+    this.#scoreboard.isByGrants = true;
+  }
+
   /** How long a match takes at most, and how many points end it before that. */
   limit(length: MatchLength): void {
     this.#scoreboard.limit(length);
@@ -227,6 +248,11 @@ export class Battle {
   /** None in a match that is not about them. */
   get zones(): readonly ZoneState[] {
     return this.#zones?.states ?? NO_ZONES;
+  }
+
+  /** Null in a match that is not about it. */
+  get football(): FootballState | null {
+    return this.#football?.state ?? null;
   }
 
   get strongholds(): readonly ZoneState[] {
@@ -279,6 +305,10 @@ export class Battle {
     this.#fighters.set(id, fighter);
     this.#foes?.equip(fighter);
     this.#scoreboard.add(id);
+    if (this.#football !== null) {
+      fighter.respawnsByItself = true;
+      return { fighter, spawn: { ...spawn, yaw: this.#mount(fighter) ?? spawn.yaw } };
+    }
     return { fighter, spawn };
   }
 
@@ -296,6 +326,9 @@ export class Battle {
 
   /** Someone wants to come in this. At their base they get it at once, and else with their next life. */
   book(fighter: Fighter, arrival: Arrival): void {
+    if (this.#football !== null) {
+      return;
+    }
     fighter.arrival = arrival;
     const { isAlive, isDown, berth, team, soldier } = fighter;
     const canBoard = isAlive && !isDown && berth === null && isAtBase(this.#stage, team, soldier.body.feet);
@@ -329,6 +362,7 @@ export class Battle {
       this.askFirst(fighter);
     } else if (fighter.isAlive) {
       fighter.die();
+      this.#substitute(fighter);
     }
   }
 
@@ -347,6 +381,7 @@ export class Battle {
     this.#fieldWork = new FieldWork(this.#stage);
     this.#strongholds = new Strongholds(this.#stage);
     this.#zones = this.#zones === null ? null : new Zones(this.#stage);
+    this.#football = this.#football === null ? null : new Football([west, east]);
     this.#scoreboard.restart(this.#tick);
     this.#honours = this.#newHonours();
     this.beacons.clear();
@@ -354,7 +389,15 @@ export class Battle {
     for (const fighter of this.#fighters.values()) {
       fighter.berth = null;
       fighter.spawnPoint = BASE_POINT;
+    }
+    this.#lineUp();
+  }
+
+  /** Brings everybody to where their team starts. */
+  #lineUp(): void {
+    for (const fighter of this.#fighters.values()) {
       // Nobody is in the way of anybody before they have been given a place.
+      this.#vehicles.leave(fighter);
       fighter.die();
     }
     for (const fighter of this.#fighters.values()) {
@@ -391,6 +434,7 @@ export class Battle {
     this.#foes?.step();
     this.#holdZones();
     this.#holdStrongholds();
+    this.#kick();
     const soldiers = this.#combatants();
     const foes = this.#foes?.targets ?? [];
     this.#fieldWork.step(
@@ -399,11 +443,62 @@ export class Battle {
       { ...this.#fire, hasFriendlyFire: this.hasFriendlyFire },
     );
     const combatants = [...soldiers, ...foes];
-    const moment = { tick: this.#tick, combatants, ...this.vehicles, hasFriendlyFire: this.hasFriendlyFire };
+    const { hasFriendlyFire } = this;
+    const ball = this.football?.ball?.place ?? null;
+    const moment = { tick: this.#tick, combatants, ...this.vehicles, ball, hasFriendlyFire };
     this.#settle(this.#projectiles.step(moment));
     for (const shot of shots) {
       this.#shoot(shot);
     }
+  }
+
+  /** Lets the bomb roll, and does what follows from that. */
+  #kick(): void {
+    if (this.#football === null) {
+      return;
+    }
+    for (const fighter of this.#fighters.values()) {
+      if (fighter.isAlive && fighter.berth === null) {
+        // Somebody stood wherever they could have come.
+        this.#mount(fighter);
+      }
+    }
+    const event = this.#football.step({
+      tick: this.#tick,
+      hulls: this.#vehicles.hulls,
+      driverOf: (tankId) => this.#driverOf(tankId),
+      isOver: this.standings.isOver,
+    });
+    switch (event?.kind) {
+      case FootballEventKind.goal: {
+        const { news, place, by } = event;
+        this.#scoreboard.grant(news.team, 1);
+        if (news.scorerId !== null && !news.isOwnGoal) {
+          this.#scoreboard.credit(news.scorerId, GOAL_POINTS);
+        }
+        this.#events.scored(news);
+        this.#goOff(place, by);
+        break;
+      }
+      case FootballEventKind.burst:
+        this.#goOff(event.place, event.by);
+        break;
+      case FootballEventKind.kickOff:
+        this.#lineUp();
+        break;
+      case undefined:
+        break;
+    }
+  }
+
+  /** The bomb does not care whose tanks are near. */
+  #goOff(place: Position, by: Extract<FootballEvent, { place: Position }>["by"]): void {
+    this.explodeFor({ id: by?.id ?? DEAD_OF_THE_NIGHT, team: null, tankId: null }, Weapon.dud, place);
+  }
+
+  #driverOf(tankId: number): Toucher | null {
+    const driver = this.#fighters.get(this.#vehicles.garage.tankOf({ tankId }).crew[Seat.driver] ?? -1);
+    return driver === undefined ? null : { id: driver.id, team: driver.team };
   }
 
   #holdZones(): void {
@@ -459,7 +554,9 @@ export class Battle {
 
   #play(fighter: Fighter, command: SeenCommand, hulls: readonly Hull[]): Shot[] {
     const { input, seenTick } = command;
-    this.#changePlaces(fighter, input);
+    if (this.#football === null) {
+      this.#changePlaces(fighter, input);
+    }
     const { body } = fighter.soldier;
     const { actor, fired, hasCrashed } = stepActor(this.#world, this.actorOf(fighter), input, hulls);
     fighter.become(actor.soldier, input);
@@ -566,8 +663,22 @@ export class Battle {
     fighter.relyOn(this.#strongholds.heldBy(fighter.team));
     fighter.respawn(spawn);
     this.#foes?.equip(fighter);
-    const yaw = this.#vehicles.arrive(fighter) ?? spawn.yaw;
+    const yaw = (this.#football === null ? this.#vehicles.arrive(fighter) : this.#mount(fighter)) ?? spawn.yaw;
     this.#events.respawned(fighter.id, { ...spawn, yaw });
+  }
+
+  /** Puts somebody into a tank for football, which there always is. Returns which way it looks. */
+  #mount(fighter: Fighter): number | null {
+    this.#vehicles.garage.fetchBack(fighter.team);
+    fighter.arrival = FOOTBALL_TANK;
+    return this.#vehicles.arrive(fighter);
+  }
+
+  /** Lets somebody who has just lost their tank come back as soon as it is usual in football. */
+  #substitute(fighter: Fighter): void {
+    if (this.#football !== null) {
+      fighter.wait(SUBSTITUTION_TICKS);
+    }
   }
 
   #tankSeen(tankId: number, seenTick: number): Aimed {
@@ -592,7 +703,10 @@ export class Battle {
       this.injure(injury);
     }
     for (const dent of dents) {
-      this.#dent(dent);
+      // Shells are for the bomb, and only that is for the tanks.
+      if (this.#football === null || dent.weapon === Weapon.dud) {
+        this.#dent(dent);
+      }
     }
     for (const hole of holes) {
       this.#pierce(hole);
@@ -611,6 +725,7 @@ export class Battle {
     const place = asSentPlace(exact);
     const news = { tick: this.#tick, shooterId: Math.min(shooter.id, DEAD_OF_THE_NIGHT), weapon, place };
     if (blast !== null) {
+      this.#football?.feel(place, blast, this.#toucherOf(shooter), this.#tick);
       const breach = shatter(this.#world, place, blast.power);
       this.#vehicles.settle();
       this.#fieldWork.settle();
@@ -624,6 +739,10 @@ export class Battle {
       this.#events.burst(news, NOTHING_BROKEN);
     }
     this.#foes?.landed({ shooter, weapon, place });
+  }
+
+  #toucherOf({ id, team }: Shooter): Toucher | null {
+    return team === null ? null : { id, team };
   }
 
   /** Hurts someone, whoever or whatever has done it. */
@@ -802,7 +921,8 @@ export class Battle {
   /** Lets somebody be praised for what they have done to an enemy. At night nobody counts medals. */
   #praise(killerId: number, victim: Fighter | undefined, praise: (killer: Fighter) => void): void {
     const killer = this.#fighters.get(killerId);
-    if (this.#foes === null && killer !== undefined && victim !== undefined && killer.team !== victim.team) {
+    const isBattle = this.#foes === null && this.#football === null;
+    if (isBattle && killer !== undefined && victim !== undefined && killer.team !== victim.team) {
       praise(killer);
     }
   }
@@ -859,6 +979,7 @@ export class Battle {
     this.#remark(victim, news, isFromBehind);
     this.#leaveWeapon(victim);
     this.#vehicles.leave(victim);
+    this.#substitute(victim);
     this.#fieldWork.forget(victim.id);
     this.#scoreboard.kill(this.#fighters.get(news.killerId), victim);
   }

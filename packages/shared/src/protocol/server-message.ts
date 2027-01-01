@@ -2,6 +2,8 @@ import type { Beacon } from "../beacons.ts";
 import { HAND_WEAPONS, Weapon } from "../combat/arsenal.ts";
 import type { DroppedWeapon } from "../combat/dropped-weapons.ts";
 import { type Loadout, TRADES, type Trade } from "../combat/loadouts.ts";
+import { MOST_STRAIN } from "../football/ball.ts";
+import type { FootballState, GoalNews } from "../football/football-state.ts";
 import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
 import type { MapId } from "../maps/game-map.ts";
 import { HOURS, type Hour } from "../maps/hour.ts";
@@ -108,6 +110,8 @@ export const ServerMessageType = {
   strongholds: 27,
   droppedWeapons: 28,
   beacon: 29,
+  football: 30,
+  goal: 31,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -201,6 +205,9 @@ export type StrikeNews = Breakthrough & {
 /** The dead of a night at one tick. */
 export type HordeNews = { tick: number; zombies: ZombiePose[] };
 
+/** The bomb on the pitch at one tick. */
+export type FootballNews = { tick: number } & FootballState;
+
 /** What a chunk's blocks add up to, right after everything that was sent before. */
 export type ChunkChecksum = { chunk: number; checksum: number };
 
@@ -260,6 +267,9 @@ export type ServerMessage =
   | { type: typeof ServerMessageType.strongholds; strongholds: ZoneState[] }
   /** All weapons that lie on the ground. Sent whenever that changes. */
   | { type: typeof ServerMessageType.droppedWeapons; weapons: DroppedWeapon[] }
+  /** Sent with every snapshot of a match of football. */
+  | ({ type: typeof ServerMessageType.football } & FootballNews)
+  | ({ type: typeof ServerMessageType.goal } & GoalNews)
   /** Somebody on the receiver's team points something out. */
   | ({ type: typeof ServerMessageType.beacon } & Beacon)
   /** The match is over, and the next one will be on this map. */
@@ -288,6 +298,8 @@ const NEVER = 0xffff_ffff;
 const NO_TITLE = 0xff;
 const ZONE_BYTES = 3;
 const DROPPED_BYTES = 9;
+/** Stands for nobody. */
+const NO_PLAYER = 0xff;
 /** Stands for no flag. */
 const NO_TEAM = 0xff;
 /** A zone is held, and it is contested. */
@@ -516,6 +528,24 @@ export function encodeBeacon({ playerId, place }: Beacon): Uint8Array<ArrayBuffe
   return writer.finish();
 }
 
+export function encodeFootball({ tick, ball, strain, nextAt }: FootballNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(35).uint8(ServerMessageType.football).uint32(tick).uint32(nextAt);
+  writer.uint8(Math.round((strain / MOST_STRAIN) * 0xff)).uint8(ball === null ? 0 : 1);
+  if (ball !== null) {
+    writeExact(writer, ball.place);
+    writeExact(writer, ball.velocity);
+  }
+  return writer.finish();
+}
+
+export function encodeGoal({ team, scorerId, isOwnGoal }: GoalNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(4).uint8(ServerMessageType.goal).uint8(team);
+  return writer
+    .uint8(scorerId ?? NO_PLAYER)
+    .uint8(isOwnGoal ? 1 : 0)
+    .finish();
+}
+
 export function encodeNextMap(map: MapId): Uint8Array<ArrayBuffer> {
   return new ByteWriter(2).uint8(ServerMessageType.nextMap).uint8(map).finish();
 }
@@ -680,6 +710,10 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, weapons: Array.from({ length: reader.uint8() }, () => readDropped(reader)) };
     case ServerMessageType.beacon:
       return { type, playerId: reader.uint8(), place: readPlace(reader) };
+    case ServerMessageType.football:
+      return { type, ...readFootball(reader) };
+    case ServerMessageType.goal:
+      return { type, ...readGoal(reader) };
     case ServerMessageType.nextMap:
       return { type, map: readMember(reader, MAP_IDS) };
     case ServerMessageType.restart:
@@ -691,6 +725,18 @@ function readServerMessage(reader: ByteReader): ServerMessage {
     default:
       throw new MalformedPacketError(`No server message has type ${type}.`);
   }
+}
+
+function readFootball(reader: ByteReader): FootballNews {
+  const [tick, nextAt] = [reader.uint32(), reader.uint32()];
+  const strain = (reader.uint8() / 0xff) * MOST_STRAIN;
+  const ball = reader.uint8() === 1 ? { place: readExact(reader), velocity: readExact(reader) } : null;
+  return { tick, ball, strain, nextAt };
+}
+
+function readGoal(reader: ByteReader): GoalNews {
+  const [team, scorerId] = [readMember(reader, TEAMS), reader.uint8()];
+  return { team, scorerId: scorerId === NO_PLAYER ? null : scorerId, isOwnGoal: reader.uint8() === 1 };
 }
 
 function readClock(reader: ByteReader): Pick<Standings, "isOver" | "endsAt" | "goal"> {

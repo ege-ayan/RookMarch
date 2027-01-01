@@ -11,6 +11,7 @@ import "./hud/strike-report.css";
 import "./hud/deployment-screen.css";
 import "./hud/spawn-points.css";
 import "./hud/capture-badge.css";
+import "./hud/football.css";
 import "./hud/zones.css";
 import "./play/marks.css";
 import "./loading/loading-screen.css";

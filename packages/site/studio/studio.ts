@@ -48,6 +48,7 @@ const SCENES: readonly (readonly [card: string, scene: string])[] = [
   [mapCard(MapId.trieste), "trieste"],
   [`games/${Mode.battle}`, "mortain-square"],
   [`games/${Mode.zones}`, "flag"],
+  [`games/${Mode.football}`, "football"],
 ];
 
 /** Whatever somebody can put into their loadout. */
