@@ -1,8 +1,93 @@
-# Night Shift
+# The dead
 
-**Closed since 31 December 2026.** The owner wants it made anew from the beginning. Nobody can choose it (`OFFERED_MODES` in `packages/shared/src/rules.ts`), and the menu, the armoury and the website leave it out. This document describes the version that was closed.
+Several modes against the dead instead of one. They share the same dead, the same darkness and the same battlefields, and differ in what people have to do. None of them tells a story, and none has a shop.
 
-The co-op night of the dead for one to four people, and the plan for missions made of the same parts. All numbers live in `packages/shared/src/night/`; this document says what they are for.
+| Mode | People | What it is about | State |
+|---|---|---|---|
+| **Last Stand** | 1 to 10 | Hold a position until dawn against a horde | The first version is being built |
+| **Supply Run** | 1 to 4 | Fetch three cans of fuel and get away. Noise draws the dead | Later |
+| **Outbreak** | 6 to 24 | Whoever is killed gets up on the other side | Later |
+
+Nobody can choose any of them yet: `OFFERED_MODES` in `packages/shared/src/rules.ts` leaves them out, and only the development server offers Last Stand. The Night Shift in the hotel was closed on 31 December 2026. Part B describes it, and its code goes once Last Stand can be played.
+
+# Part A: the new modes
+
+## 1. Last Stand
+
+The battle is over, and everybody who fell in it gets up again. Up to ten people hold a position on one of the battle maps by night, with the loadouts that they have chosen for themselves. There is nothing to buy and nothing to earn but the morning.
+
+### The night
+
+- **30 seconds to prepare.** Everybody is at the position, next to a box of ammunition.
+- **Five pushes.** In each the dead come for a minute and a half, without a break and from a side that is announced before. The later ones come from two and three sides at once.
+- **A breather of 25 seconds** after each. No more of them get up, whoever was killed comes back, whoever is down gets up, and everybody finds ammunition.
+- **Dawn** comes after about ten minutes, whatever is still standing. Whoever holds a position by then has won.
+
+The clock decides and not a count, so nobody ever looks for the last one.
+
+### Positions
+
+- A position is a place that people can see and walk around, and no fortress. Walls that are broken stay broken for the whole night.
+- **It falls when it is overrun:** when nobody has stood in it for 20 seconds. Whoever comes back wins that time back at half the speed.
+- Three of them lie near each other. When one falls, people fall back to the next, and with the third the night is lost. The first version has one.
+- The night is also lost as soon as nobody is standing any more.
+
+### People
+
+- Nobody dies at once. They go down, can crawl and fire a pistol, and a friend can help them up within 45 seconds.
+- Whoever bleeds to death is back with the next breather.
+- Somebody alone gets up by killing one of the dead within 15 seconds, once in each push.
+- Nothing may need a friend, so what pins people down never comes for somebody alone.
+
+### How many
+
+| People | Dead at the same time |
+|---|---|
+| 1 | 15 |
+| 4 | 43 |
+| 10 | 100 |
+
+The first push brings six tenths of that, and the last all of it. These numbers are where we start, and playing decides.
+
+## 2. The dead
+
+**They are the fallen of the same battle.** Each is one of the game's own soldiers, in the uniform of one of the three armies, grey in the face, torn and muddy. What makes a kind dangerous is always something that a soldier could have carried, and can be seen from afar in the dark.
+
+| Kind | What it does | What helps | How it looks |
+|---|---|---|---|
+| **Walker** | Walks slowly, and never alone | Anything | Infantry in what is left of the uniform |
+| **Runner** | Runs, and comes from another side than the rest | Shooting it first | No jacket and no helmet: shirt and braces |
+| **Howler** | Calls more of them by radio | Killing it before it has finished | A radio on its back with an aerial and an amber lamp, and headphones |
+| **Ox** | Charges straight on, through walls too | Stepping aside, and the drum of fuel on its back | A giant in tank tracks and steel plates |
+| Creeper | Runs on all fours | Aiming low | A torn shirt |
+| Ironclad | Its breastplate stops bullets | The head and the legs | A Soviet steel plate and a helmet |
+| Sapper | Runs at the position with a charge | Shooting it from afar | A satchel charge on its chest |
+| Burner | Burns, and leaves a fire where it falls | Killing it before it is there | A burnt man with the tanks of a flamethrower |
+| Jumper | Leaps at people and pins them down | A friend who hits it | A paratrooper who drags his silk |
+
+The first version has the first four. The others follow one by one, each once the ones before it are fun.
+
+As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camps, gas or ovens.
+
+## 3. Technical facts
+
+- **They need no map of their own.** The ways of the dead are worked out in 200 x 200 m around the position, on any battle map, within a tenth of a second.
+- **They get up out of sight:** 30 to 60 m from the position, under the open sky, on the side that the push comes from, and where nobody can see them or far enough away.
+- A hundred of them cost the server about 1.2 ms of the 16.6 ms of a tick on a fast computer. Cloudflare is several times slower and has not been measured.
+- A hundred take 16 KB/s for each player. All traffic together should stay below 25 KB/s.
+- The rules are in `packages/shared/src/last-stand` and `packages/server/src/last-stand`. Ways, blows and tricks of the dead are those of `packages/server/src/night`.
+
+## 4. Order of work
+
+1. Last Stand with one position and four kinds.
+2. Three positions.
+3. The other five kinds, one by one.
+4. The hotel, its film and its shop go.
+5. Supply Run, and then Outbreak.
+
+# Part B: Night Shift, closed
+
+The co-op night of the dead for one to four people, as it was when it was closed, and the plan for missions made of the same parts. All numbers live in `packages/shared/src/night/`; this part says what they are for.
 
 ## 1. What went wrong before
 

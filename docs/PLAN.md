@@ -12,7 +12,7 @@ Last updated: 30 December 2026
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. The Night Shift against the dead is closed since 31 December 2026 and will be made anew ([ZOMBIES.md](ZOMBIES.md)) |
+| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Several modes against the dead are being made, beginning with Last Stand for up to ten people ([ZOMBIES.md](ZOMBIES.md)). Nobody can choose them yet |
 | Players | 12v12; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -592,7 +592,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It was written anew on 30 December 2026: one night in one hotel instead of 100 waves on three maps, with a film before it. The owner did not like that one either, so since 31 December 2026 nobody can choose it (`OFFERED_MODES` in `shared/src/rules.ts`), and the menu, the armoury and the website leave it out. Its code stays until the next one is designed.
+- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It was written anew on 30 December 2026: one night in one hotel instead of 100 waves on three maps, with a film before it. The owner did not like that one either, so since 31 December 2026 nobody can choose it (`OFFERED_MODES` in `shared/src/rules.ts`), and the menu, the armoury and the website leave it out. Designed anew on 2 January 2027 as several modes without a story or a shop, on the battle maps and with the game's own soldiers as the dead. Last Stand comes first. The code of the hotel goes once that can be played.
 
 ### 6.2 The great rework: loadouts, light vehicles and strongholds
 
@@ -605,7 +605,7 @@ Decided and built on 29 December 2026 after the owner's notes. The rules are in 
 | Leaning, climbing, falls along a logarithm | 2.8 |
 | Strongholds, length and points of a match, people among bots, five buttons in the menu, one medal at a time, coming back only when asked | 2.1 |
 | Crossroads gone | 2.2 |
-| A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), section 3 |
+| A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), part B, section 3 |
 
 ### 6.3 The owner's notes of 30 December 2026
 
