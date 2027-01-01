@@ -150,6 +150,30 @@ describe("crouching", () => {
   });
 });
 
+describe("lying", () => {
+  const crawl: PlayerInput = { ...walk, prone: true };
+  const gap = floorWith({ from: [44, 2, 30], to: [50, 8, 50] });
+
+  it("gets through a gap that is too low to crouch in, but slowly", () => {
+    expect(run(gap, { ...walk, crouch: true }, 6).feet[0]).toBeCloseTo(21.7);
+    expect(run(gap, crawl, 6).feet[0]).toBeGreaterThan(25);
+    expect(run(floorWith(), crawl, 2).feet[0]).toBeLessThan(22.5);
+  });
+
+  it("lasts until there is room to get up", () => {
+    const inside = run(gap, crawl, 3);
+    expect(run(gap, still, 1, inside)).toMatchObject({ isProne: true, isCrouched: true });
+    expect(run(gap, walk, 6, inside)).toMatchObject({ isProne: false, isCrouched: false });
+  });
+
+  it("is for the ground only, and keeps whoever does it from jumping and leaning", () => {
+    const aloft = { ...start, feet: [20, FLOOR + 3, 20], isGrounded: false } as const;
+    expect(run(floorWith(), crawl, 0.1, aloft).isProne).toBe(false);
+    expect(highest(floorWith(), crawl, run(floorWith(), crawl, 0.5))).toBe(0);
+    expect(run(floorWith(), { ...crawl, lean: 1 }, 1).lean).toEqual([0, 0]);
+  });
+});
+
 describe("a parachute", () => {
   const jumper: PlayerState = { ...standingAt([20, FLOOR + 80, 20]), hasParachute: true };
 

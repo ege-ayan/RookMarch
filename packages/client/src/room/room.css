@@ -147,6 +147,20 @@
   background: #a5371c;
 }
 
+.team .vote {
+  padding: 0 0.5rem;
+  color: var(--faded);
+  font-size: 1rem;
+  line-height: 1.5;
+  background: transparent;
+  border: 0;
+}
+
+.team .vote:is(:hover, [aria-pressed="true"]) {
+  color: var(--paper);
+  background: #a5371c;
+}
+
 /* The harder a bot is, the hotter. */
 .team .recruit {
   color: #a9c46c;

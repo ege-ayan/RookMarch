@@ -5,9 +5,13 @@ import type { ComponentChildren, JSX } from "preact";
 
 import { traitsOfVehicle } from "../armoury/traits.ts";
 import { vehicleStory } from "../armoury/vehicle-stories.ts";
+import { Action } from "../controls/key-bindings.ts";
+import { useKeyNames } from "../controls/key-names.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { ON_FOOT } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
+import type { HudOrder } from "../orders/first-orders.ts";
+import { OrderCard } from "../orders/order-card.tsx";
 import { vehiclePicture } from "../pictures/pictures.ts";
 import type { Settings } from "../settings/settings.ts";
 import { fateOf } from "./death-card.tsx";
@@ -39,13 +43,15 @@ type DeploymentScreenProps = {
   seconds: number | null;
   /** How they died, null if they have not. */
   fate: Kill | null;
+  order: HudOrder | null;
 };
 
 /** Beside the map: everything that the player can go into battle in. */
 export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
-  const { deployment, desk, team, seconds, fate } = props;
+  const { deployment, desk, team, seconds, fate, order } = props;
   const { isBeginning, points, choices } = deployment;
   const { settings, onSettingsChange } = desk;
+  const key = useKeyNames();
   return (
     <>
       <SpawnPoints points={points} team={team} onChoose={desk.onChoosePoint} />
@@ -75,17 +81,18 @@ export function DeploymentScreen(props: DeploymentScreenProps): JSX.Element {
         </ol>
         <footer>
           {seconds !== null && <Departure isBeginning={isBeginning} seconds={seconds} onRespawn={desk.onRespawn} />}
+          {seconds !== null && order !== null && <OrderCard order={order} />}
           <p class="legend">
             <span class="friend">Friends</span>
             <span class="person">Real players</span>
             <span class="enemy">Enemies in sight</span>
             {seconds === null && (
               <span>
-                <kbd>M</kbd> Close the map
+                <kbd>{key(Action.map)}</kbd> Close the map
               </span>
             )}
             <span>
-              <kbd>T</kbd> Point out to your team
+              <kbd>{key(Action.pointOut)}</kbd> Point out to your team
             </span>
           </p>
         </footer>

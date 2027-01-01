@@ -4,7 +4,7 @@ import { heldFirearm, type Soldier, shownWeapon } from "@rookmarch/shared/combat
 import type { DoorSite, EngineSite } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { leanToRight } from "@rookmarch/shared/movement/leaning";
-import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
+import { sizeOf } from "@rookmarch/shared/movement/player";
 import { isSwimming } from "@rookmarch/shared/movement/swimming";
 import { type EngineState, EngineStatus } from "@rookmarch/shared/night/engines";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
@@ -58,7 +58,8 @@ export type Viewer = { id: number; team: Team; look: Look };
 
 /** Somebody who only sits there. */
 const SEATED = {
-  ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isCrouched: false, isAlive: true, isAiming: false, isClimbing: false },
+  ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isAlive: true, isAiming: false, isClimbing: false },
+  ...{ isCrouched: false, isProne: false },
   ...{ isReloading: false, isParachuting: false, isMarked: false, isDown: false, isLit: false, isSwimming: false },
 } as const;
 
@@ -97,13 +98,13 @@ export function shownSoldiers(
     if (tank !== null) {
       const sway = springs.of(tank.id);
       const feet = carried(gunnerFeet(tank), tank, sway);
-      const stance = { ...pose, feet, isCrouched: false, isAiming: true };
+      const stance = { ...pose, feet, isCrouched: false, isProne: false, isAiming: true };
       return [{ pose: stance, team, weapon: null, mount: gunnerMount(tank, pose, sway), isCarried: true }];
     }
     const gun = guns.find(({ gunnerId }) => gunnerId === id);
     if (gun !== undefined) {
       const look = gunLook(gun, pose);
-      const stance = { ...pose, ...look, isCrouched: false, isAiming: true };
+      const stance = { ...pose, ...look, isCrouched: false, isProne: false, isAiming: true };
       return [{ pose: stance, team, weapon: null, mount: crewMount(gun, look), isCarried: false }];
     }
     const hasDropped = areWeaponsDropped && !pose.isAlive;
@@ -118,10 +119,10 @@ export function shownSelf(
   { id, team, look }: Viewer,
   isAiming: boolean,
 ): ShownSoldier {
-  const { isCrouched, isParachuting } = body;
+  const { isCrouched, isProne, isParachuting } = body;
   const weapon = shownWeapon(arms);
   const [x, z] = body.lean;
-  const feet: Position = [eyes[0] - x, eyes[1] - (isCrouched ? CROUCHED : STANDING).eyes, eyes[2] - z];
+  const feet: Position = [eyes[0] - x, eyes[1] - sizeOf(body).eyes, eyes[2] - z];
   const lean = leanToRight(body.lean, look.yaw);
   const state = {
     isAlive: true,
@@ -130,7 +131,14 @@ export function shownSelf(
     isDown: false,
     isLit: false,
   };
-  const stance = { isCrouched, isAiming, isParachuting, isClimbing: body.climbTicks > 0, isSwimming: isSwimming(body) };
+  const stance = {
+    isCrouched,
+    isProne,
+    isAiming,
+    isParachuting,
+    isClimbing: body.climbTicks > 0,
+    isSwimming: isSwimming(body),
+  };
   const pose = { id, feet, ...look, lean, weapon, ...stance, ...state };
   return { pose, team, weapon, mount: null, isCarried: false };
 }
@@ -166,8 +174,8 @@ export function marksOnEnemies({ poses, tanks, planes }: Scenery): Tagged[] {
     .filter(({ id, isMarked, isAlive }) => {
       return isMarked && isAlive && tankOf(id, tanks) === null && planeOf(id, planes) === null;
     })
-    .map(({ id, feet: [x, y, z], isCrouched }) => {
-      const above = (isCrouched ? CROUCHED : STANDING).height + NAME_TAG.aboveHead;
+    .map(({ id, feet: [x, y, z], ...posture }) => {
+      const above = sizeOf(posture).height + NAME_TAG.aboveHead;
       return { id, name: "", place: [x, y + above, z], look: TagLook.marked };
     });
 }
@@ -262,8 +270,8 @@ export function friendsNames(
   const team = roster.get(viewerId)?.team;
   const onFoot = soldiers
     .filter(({ pose }) => pose.isAlive)
-    .map(({ pose: { id, feet, isCrouched } }) => {
-      return { id, at: feet, above: (isCrouched ? CROUCHED : STANDING).height + aboveHead, metres: visible };
+    .map(({ pose: { id, feet, ...posture } }) => {
+      return { id, at: feet, above: sizeOf(posture).height + aboveHead, metres: visible };
     });
   // Whoever drives in the open is among the soldiers.
   const driving = tanks

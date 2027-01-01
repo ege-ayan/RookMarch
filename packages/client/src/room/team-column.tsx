@@ -1,6 +1,6 @@
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
-import { type BotPlan, Difficulty, type RoomMember, type Side } from "@rookmarch/shared/room-plan";
+import { type BotPlan, Difficulty, type RoomMember, type Side, votesNeeded } from "@rookmarch/shared/room-plan";
 import { Mode } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
@@ -59,7 +59,13 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
         )}
       </header>
       <ul>
-        {roster?.map((player) => <PlayerRow key={player.id} player={player} hasLoadouts={!isNight} />) ??
+        {roster?.map((player) => (
+          <PlayerRow key={player.id} player={player} hasLoadouts={!isNight}>
+            {plan.hostId === null && !player.isBot && (
+              <VoteButton member={memberFor(player, roster, people)} plan={plan} order={order} />
+            )}
+          </PlayerRow>
+        )) ??
           members.map((member) => (
             <MemberRow key={member.id} member={member} team={team} plan={plan} order={order} hasLoadouts={!isNight} />
           ))}
@@ -86,14 +92,52 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   );
 }
 
-type PlayerRowProps = { player: RosterEntry; hasLoadouts: boolean };
+/** The same person in the plan of the room, which has numbers of its own. Both list people as they came. */
+function memberFor(
+  player: RosterEntry,
+  roster: readonly RosterEntry[],
+  people: readonly RoomMember[],
+): RoomMember | undefined {
+  const namesakes = roster.filter(({ name, isBot }) => !isBot && name === player.name);
+  return people.filter(({ name }) => name === player.name)[namesakes.indexOf(player)];
+}
 
-function PlayerRow({ player: { name, trade, isBot }, hasLoadouts }: PlayerRowProps): JSX.Element {
+type VoteButtonProps = { member: RoomMember | undefined; plan: PlanNews; order: (order: RoomOrder) => void };
+
+/** For strangers among themselves, who have no host to send somebody away. */
+function VoteButton({ member, plan: { members, selfId, votedId }, order }: VoteButtonProps): JSX.Element | null {
+  const people = members.filter((other) => other.name !== null).length;
+  const needed = votesNeeded(people);
+  if (member === undefined || member.name === null || member.id === selfId || needed > people - 1) {
+    return null;
+  }
+  const { id, name, votes } = member;
+  const isWanted = votedId === id;
+  return (
+    <button
+      type="button"
+      class="vote"
+      aria-pressed={isWanted}
+      aria-label={`Vote ${name} out`}
+      title={`${needed} votes send ${name} out of this room`}
+      onClick={() => {
+        order({ order: OrderType.vote, id: isWanted ? null : id });
+      }}
+    >
+      {votes > 0 ? `Vote out ${votes}/${needed}` : "Vote out"}
+    </button>
+  );
+}
+
+type PlayerRowProps = { player: RosterEntry; hasLoadouts: boolean; children: ComponentChildren };
+
+function PlayerRow({ player: { name, trade, isBot }, hasLoadouts, children }: PlayerRowProps): JSX.Element {
   return (
     <li class={isBot ? "bot" : "person"}>
       <span class="name">{name}</span>
       {hasLoadouts && <small>{TRADE_NAMES[trade]}</small>}
       {isBot && <small>Bot</small>}
+      {children}
     </li>
   );
 }

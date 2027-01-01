@@ -2,11 +2,11 @@ import { isNearSandbags } from "../building/sandbags.ts";
 import type { Position } from "../movement/collision.ts";
 import { type Hull, keptOut } from "../movement/hulls.ts";
 import {
-  CROUCHED,
   type PlayerInput,
   type PlayerState,
+  type Posture,
   Slot,
-  STANDING,
+  sizeOf,
   standingAt,
   UPRIGHT,
 } from "../movement/player.ts";
@@ -27,7 +27,9 @@ const FENCED_HEALTH = 175;
 export const DRAW_TICKS = 24;
 
 /** How long it takes to bring a weapon up after a sprint. */
-const RAISE_TICKS = 14;
+export const RAISE_TICKS = 14;
+/** The same for whoever lies down or gets up, so that nobody drops to the ground in the middle of a burst. */
+const TURN_TICKS = 27;
 
 /** The hands of someone who jumps are as unsteady as they get. They take a second to calm down. */
 export const MOST_UNREST = 60;
@@ -329,7 +331,8 @@ export function stepSoldier(
   const moved = keptOut(world, stepped, hulls);
   const isAfloat = isSwimming(moved);
   const isBusy = isSprinting(input, moved) || moved.climbTicks > 0 || isAfloat;
-  const raiseTicks = isBusy ? RAISE_TICKS : Math.max(0, arms.raiseTicks - 1);
+  const hasTurnedOver = moved.isProne !== body.isProne;
+  const raiseTicks = Math.max(isBusy ? RAISE_TICKS : 0, hasTurnedOver ? TURN_TICKS : 0, arms.raiseTicks - 1);
   const isBraced = moved.isGrounded && !isAfloat && isNearSandbags(world, moved.feet);
   const { arms: next, fired } = stepArms(
     { ...(isAfloat ? unloading(arms) : arms), raiseTicks, isBraced, unrest: unrestAfter(arms.unrest, moved) },
@@ -353,6 +356,7 @@ function crawling(input: PlayerInput, isAfloat: boolean): PlayerInput {
   return {
     ...input,
     crouch: !isAfloat,
+    prone: false,
     jump: false,
     sprint: false,
     utility: false,
@@ -465,12 +469,13 @@ function withHeld(arms: Arms, state: FirearmState): Arms {
 /** Looks the same way and keeps the stance, but does nothing. */
 export function idle(
   { yaw, pitch }: Pick<PlayerInput, "yaw" | "pitch">,
-  { isCrouched }: Pick<PlayerState, "isCrouched">,
+  { isCrouched, isProne = false }: Posture,
 ): PlayerInput {
   return {
     yaw,
     pitch,
     crouch: isCrouched,
+    prone: isProne,
     forward: 0,
     right: 0,
     jump: false,
@@ -491,8 +496,9 @@ export function idle(
 export function eyesOf({
   feet: [x, y, z],
   isCrouched,
+  isProne = false,
   lean: [leanX, leanZ] = UPRIGHT,
   sink = 0,
-}: Pick<PlayerState, "feet" | "isCrouched"> & Partial<Pick<PlayerState, "lean" | "sink">>): Position {
-  return [x + leanX, y - sink + (isCrouched ? CROUCHED : STANDING).eyes, z + leanZ];
+}: Pick<PlayerState, "feet"> & Posture & Partial<Pick<PlayerState, "lean" | "sink">>): Position {
+  return [x + leanX, y - sink + sizeOf({ isCrouched, isProne }).eyes, z + leanZ];
 }

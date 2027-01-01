@@ -7,7 +7,10 @@ export type PlayerState = {
   /** Metres per second. */
   velocity: Position;
   isGrounded: boolean;
+  /** Keeps low, on their knees or flat on the ground. */
   isCrouched: boolean;
+  /** Lies flat on the ground. Whoever does is crouched too. */
+  isProne: boolean;
   /** Sinks slowly under an open parachute, until they touch the ground. */
   isParachuting: boolean;
   /** Falls out of an aircraft with a parachute that is still closed. */
@@ -39,6 +42,8 @@ export type PlayerInput = {
   jump: boolean;
   sprint: boolean;
   crouch: boolean;
+  /** Wants to lie, for as long as this is true. */
+  prone: boolean;
   /** Whether the trigger is held. */
   fire: boolean;
   /** Through the sights: steadier and slower. */
@@ -63,11 +68,24 @@ export type PlayerCommand = { sequence: number; input: PlayerInput };
 export const PLAYER_HALF_WIDTH = 0.3;
 export const STANDING = { height: 1.8, eyes: 1.62 } as const;
 export const CROUCHED = { height: 1.2, eyes: 1.05 } as const;
+/** Propped up on the elbows, which is just enough to see over a single block. */
+export const PRONE = { height: 0.7, eyes: 0.55 } as const;
+
+/** How somebody holds themselves. Nobody lies unless it is said. */
+export type Posture = Pick<PlayerState, "isCrouched"> & Partial<Pick<PlayerState, "isProne">>;
+
+/** How tall somebody is now, and where their eyes are, in metres from their feet. */
+export function sizeOf({ isCrouched, isProne = false }: Posture): { height: number; eyes: number } {
+  if (isProne) {
+    return PRONE;
+  }
+  return isCrouched ? CROUCHED : STANDING;
+}
 
 /** The head right above the feet. */
 export const UPRIGHT: PlayerState["lean"] = [0, 0];
 
 export function standingAt(feet: Position): PlayerState {
-  const upright = { isGrounded: false, isCrouched: false, isParachuting: false, hasParachute: false };
+  const upright = { isGrounded: false, isCrouched: false, isProne: false, isParachuting: false, hasParachute: false };
   return { feet, velocity: [0, 0, 0], ...upright, lean: UPRIGHT, climbTicks: 0, sink: 0, airTicks: MOST_AIR_TICKS };
 }

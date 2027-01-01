@@ -193,6 +193,7 @@ export class FakePlayer {
       jump: (seconds + this.#seed) % 4 < 0.2,
       sprint: seconds % 5 < 3,
       crouch: (seconds + this.#seed) % 9 > 8,
+      prone: (seconds + this.#seed) % 23 > 20,
       fire: (seconds + this.#seed) % 3 < 0.1,
       aim: false,
       reload: false,

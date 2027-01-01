@@ -56,8 +56,9 @@ const HAZE_TOP = { from: 30, to: 58 } as const;
 const HAZE_HIDES = 0.9;
 const FARTHEST_METRES = HAZE_METRES.day.ofPlanes[1] + 10;
 
-/** Upright degrees that are seen. 50 is about 80 across on a wide screen. */
-const FIELD_OF_VIEW = { free: 50, aimed: 32, inScope: 11, sprinting: 55 } as const;
+/** Upright degrees that are seen. `sprinting` comes on top of what the player has set. */
+const FIELD_OF_VIEW = { aimed: 32, inScope: 11, sprinting: 5 } as const;
+const WIDE_SCREEN = 16 / 9;
 
 /**
  * Where a frame is seen from. Angles are in radians: `yaw` turns left from -z, `pitch` looks up.
@@ -65,8 +66,11 @@ const FIELD_OF_VIEW = { free: 50, aimed: 32, inScope: 11, sprinting: 55 } as con
  */
 export type Viewpoint = { eyes: Position; yaw: number; pitch: number; roll?: number; degrees?: number };
 
-/** How finely the scene is drawn, in pixels from top to bottom, and whether things cast shadows. */
-export type PictureQuality = { renderHeight: number; hasShadows: boolean };
+/**
+ * How finely the scene is drawn, in pixels from top to bottom, whether things cast shadows, and how many degrees are
+ * seen from left to right on a wide screen.
+ */
+export type PictureQuality = { renderHeight: number; hasShadows: boolean; fieldOfView: number };
 
 /** What there is only in a night among the dead. */
 export type ShownNight = {
@@ -151,7 +155,9 @@ export class WorldView {
   readonly #scene = new Scene();
   /** What is held close to the eyes. Drawn over the world, so that it never sticks into a wall. */
   readonly #foreground = new Scene();
-  readonly #camera = new PerspectiveCamera(FIELD_OF_VIEW.free, 1, 0.05, FARTHEST_METRES);
+  /** Upright degrees. */
+  #freeView: number;
+  readonly #camera: PerspectiveCamera;
   /** Of whatever land is shown. All that fades into it shares this one object. */
   readonly #hazeColor = new Color();
   readonly #light = new NightLight();
@@ -205,7 +211,9 @@ export class WorldView {
   #hasShadows: boolean;
 
   /** The scene is drawn `renderHeight` pixels high and scaled up unsmoothed: the pixelated look. */
-  constructor(canvas: HTMLCanvasElement, stage: Stage, { renderHeight, hasShadows }: PictureQuality) {
+  constructor(canvas: HTMLCanvasElement, stage: Stage, { renderHeight, hasShadows, fieldOfView }: PictureQuality) {
+    this.#freeView = uprightOf(fieldOfView);
+    this.#camera = new PerspectiveCamera(this.#freeView, 1, 0.05, FARTHEST_METRES);
     this.#canvas = canvas;
     this.#renderHeight = renderHeight;
     this.#hasShadows = hasShadows;
@@ -238,7 +246,7 @@ export class WorldView {
   /** How much larger things are seen than without aiming. */
   get zoom(): number {
     const halfHeightAt = (degrees: number): number => Math.tan(MathUtils.degToRad(degrees) / 2);
-    return halfHeightAt(FIELD_OF_VIEW.free) / halfHeightAt(this.#camera.fov);
+    return halfHeightAt(this.#freeView) / halfHeightAt(this.#camera.fov);
   }
 
   /** Whether the player looks through a telescope. */
@@ -287,7 +295,8 @@ export class WorldView {
     this.#scene.add(make(this.#haze));
   }
 
-  setQuality({ renderHeight, hasShadows }: PictureQuality): void {
+  setQuality({ renderHeight, hasShadows, fieldOfView }: PictureQuality): void {
+    this.#freeView = uprightOf(fieldOfView);
     this.#renderHeight = renderHeight;
     this.#hasShadows = hasShadows;
     this.#fit();
@@ -367,7 +376,7 @@ export class WorldView {
     this.#camera.position.set(...eyes);
     this.#camera.rotation.set(pitch, yaw, roll);
     const aimed = this.#weapon.hasScope ? FIELD_OF_VIEW.inScope : FIELD_OF_VIEW.aimed;
-    const unaimed = MathUtils.lerp(FIELD_OF_VIEW.free, FIELD_OF_VIEW.sprinting, this.#weapon.sprint);
+    const unaimed = this.#freeView + FIELD_OF_VIEW.sprinting * this.#weapon.sprint;
     this.#camera.fov = frame.viewpoint.degrees ?? MathUtils.lerp(unaimed, aimed, this.#weapon.aim);
     this.#camera.updateProjectionMatrix();
     this.#weapon.follow(this.#camera, frame.seconds);
@@ -572,4 +581,8 @@ export class WorldView {
     this.#camera.aspect = clientWidth / clientHeight;
     this.#renderer.setSize(Math.round(this.#renderHeight * this.#camera.aspect), this.#renderHeight, false);
   }
+}
+
+function uprightOf(across: number): number {
+  return MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(across) / 2) / WIDE_SCREEN));
 }

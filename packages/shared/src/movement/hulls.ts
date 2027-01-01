@@ -2,7 +2,7 @@ import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { directionOf } from "./angles.ts";
 import { type Body, isFree, type Position } from "./collision.ts";
-import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerState, STANDING } from "./player.ts";
+import { PLAYER_HALF_WIDTH, type PlayerState, sizeOf } from "./player.ts";
 
 /** Metres. */
 export type HullSize = { halfWidth: number; halfLength: number; height: number };
@@ -108,7 +108,7 @@ export function keptOut(world: VoxelWorld, state: PlayerState, hulls: readonly H
 
 function pushedOut(world: VoxelWorld, state: PlayerState, hull: Hull, deck: HullSize): PlayerState {
   const [x, y, z] = state.feet;
-  const { height } = state.isCrouched ? CROUCHED : STANDING;
+  const { height } = sizeOf(state);
   const [across, along] = alongHull(hull, x, z);
   if (y >= topOf(hull, deck, across, along) - DECK_TOLERANCE || y + height <= hull.place[1]) {
     return state;

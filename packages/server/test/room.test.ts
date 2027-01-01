@@ -8,10 +8,12 @@ import {
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
+  encodeOrder,
   encodePing,
   encodeRespawn,
 } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
+import { OrderType } from "@rookmarch/shared/protocol/room-messages";
 import {
   decodeServerMessage,
   HitPart,
@@ -21,7 +23,7 @@ import {
   type Snapshot,
 } from "@rookmarch/shared/protocol/server-message";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { MAX_PLAYERS, Mode, RESPAWN_TICKS } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode, RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import type { Stock } from "@rookmarch/shared/vehicles/arrival";
@@ -34,7 +36,7 @@ import { describe, expect, it } from "vitest";
 
 import { Arena } from "../src/match/arena.ts";
 import type { Connection } from "../src/match/match.ts";
-import { Room } from "../src/match/room.ts";
+import { Room, type Visit } from "../src/match/room.ts";
 
 class RecordedConnection implements Connection {
   readonly received: ServerMessage[] = [];
@@ -57,7 +59,7 @@ function levelGround(): VoxelWorld {
   return world;
 }
 
-function openRoom(world = levelGround()): Room {
+function openRoom(world = levelGround(), visited: (visit: Visit) => void = () => undefined): Room {
   const arena = new Arena({ map, world });
   return new Room({
     hasHost: false,
@@ -68,6 +70,7 @@ function openRoom(world = levelGround()): Room {
     bots: [],
     arenaOf: () => arena,
     random: Math.random,
+    visited,
   });
 }
 
@@ -283,6 +286,82 @@ describe("a room of quick play", () => {
       room.step();
     }
     expect(lastSnapshot(patient)).toMatchObject({ health: FULL_HEALTH, respawnTicks: 0 });
+  });
+
+  it("sends somebody away of whom it has heard nothing for a minute and a half", () => {
+    const room = openRoom();
+    const [here, gone] = [join(room, "Ege"), join(room, "Ada")];
+    for (let tick = 0; tick <= 90 * TICKS_PER_SECOND; tick += 1) {
+      if (tick % TICKS_PER_SECOND === 0) {
+        room.receive(here, encodePing(tick));
+      }
+      expect(gone.closedWith).toBeNull();
+      room.step();
+    }
+    expect(gone.closedWith).toBe(CloseCode.silent);
+    expect(here.closedWith).toBeNull();
+    expect(room.playerCount).toBe(1);
+  });
+
+  it("lets whoever was cut off come back to their friends, as long as that is fair", () => {
+    const room = openRoom();
+    const sideOf = (name: string): Team | undefined => {
+      const roster = lastRoster(ege);
+      return roster?.type === ServerMessageType.roster
+        ? roster.players.find((player) => player.name === name)?.team
+        : undefined;
+    };
+    const ege = join(room, "Ege");
+    const [ada] = ["Ada", "Cem", "Ida"].map((name) => join(room, name));
+    expect(sideOf("Ada")).toBe(Team.axis);
+    room.leave(ada ?? ege);
+    join(room, "Joe");
+    // Anybody else would be sent to the other side now.
+    join(room, "Ada");
+    expect(sideOf("Ada")).toBe(Team.axis);
+  });
+
+  it("counts how long somebody stayed, and when they went into battle", () => {
+    const visits: Visit[] = [];
+    const room = openRoom(levelGround(), (visit) => {
+      visits.push(visit);
+    });
+    const [fighting, watching] = [join(room, "Ege"), join(room, "Ada")];
+    for (let tick = 0; tick < TICKS_PER_SECOND * 2; tick += 1) {
+      if (tick === TICKS_PER_SECOND) {
+        room.receive(fighting, encodeRespawn());
+      }
+      room.step();
+    }
+    room.leave(watching);
+    room.leave(fighting);
+    const [spectator, busy] = visits;
+    expect(spectator).toMatchObject({ secondsToBattle: null, matches: 0 });
+    expect(busy?.seconds).toBeCloseTo(2);
+    expect(busy?.secondsToBattle).toBeCloseTo(1);
+  });
+
+  it("sends somebody away for good once more than half of the others want that", () => {
+    const room = openRoom();
+    const [pest, one, two, three] = ["Pest", "Ege", "Ada", "Cem"].map((name) => join(room, name));
+    if (pest === undefined || one === undefined || two === undefined || three === undefined) {
+      throw new Error("Somebody is missing.");
+    }
+    const against = (voter: RecordedConnection, id: number | null): void => {
+      room.receive(voter, encodeOrder({ order: OrderType.vote, id }));
+    };
+    against(one, 0);
+    // Nobody has two votes.
+    against(one, 0);
+    against(pest, 1);
+    expect(pest.closedWith).toBeNull();
+    against(one, null);
+    against(two, 0);
+    expect(pest.closedWith).toBeNull();
+    against(three, 0);
+    expect(pest.closedWith).toBe(CloseCode.votedOut);
+    expect(join(room, "Pest").closedWith).toBe(CloseCode.votedOut);
+    expect(room.playerCount).toBe(3);
   });
 
   it("turns away whoever sends commands before saying hello or out of order", () => {

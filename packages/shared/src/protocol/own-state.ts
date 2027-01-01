@@ -17,7 +17,7 @@ import type { ByteWriter } from "./byte-writer.ts";
 import { memberAt, readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 140;
+export const MOST_ACTOR_BYTES = 141;
 
 const Flag = {
   grounded: 1,
@@ -28,6 +28,7 @@ const Flag = {
   parachute: 32,
   down: 64,
   rationed: 128,
+  prone: 256,
 } as const;
 /** Beside the ticks for which a soldier is slow, which never reach it. */
 const PINNED = 0x80;
@@ -113,9 +114,10 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, isPinne
   writeExact(writer, body.feet);
   writeExact(writer, body.velocity);
   writer
-    .uint8(
+    .uint16(
       (body.isGrounded ? Flag.grounded : 0) |
         (body.isCrouched ? Flag.crouched : 0) |
+        (body.isProne ? Flag.prone : 0) |
         (isAlive ? Flag.alive : 0) |
         (arms.isBraced ? Flag.braced : 0) |
         (body.isParachuting ? Flag.parachuting : 0) |
@@ -148,7 +150,7 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, isPinne
 
 function readSoldier(reader: ByteReader): Soldier {
   const [feet, velocity] = [readExact(reader), readExact(reader)];
-  const flags = reader.uint8();
+  const flags = reader.uint16();
   const isSet = (flag: number): boolean => (flags & flag) !== 0;
   const slowness = reader.uint8();
   return {
@@ -160,6 +162,7 @@ function readSoldier(reader: ByteReader): Soldier {
       velocity,
       isGrounded: isSet(Flag.grounded),
       isCrouched: isSet(Flag.crouched),
+      isProne: isSet(Flag.prone),
       isParachuting: isSet(Flag.parachuting),
       hasParachute: isSet(Flag.parachute),
       lean: [reader.float32(), reader.float32()],

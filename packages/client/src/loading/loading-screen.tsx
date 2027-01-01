@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { useKeyNames } from "../controls/key-names.ts";
 import { anyTip } from "./tips.ts";
 
 type LoadingScreenProps = {
@@ -13,7 +14,8 @@ type LoadingScreenProps = {
 
 /** Hides everything until it can be played. `index.html` shows the same before there is any script. */
 export function LoadingScreen({ title, about, share }: LoadingScreenProps): JSX.Element {
-  const [tip] = useState(anyTip);
+  const key = useKeyNames();
+  const [tip] = useState(() => anyTip());
   const percent = Math.round(share * 100);
   return (
     <main class="loading-screen" style={{ "--share": `${percent}%` }}>
@@ -25,7 +27,7 @@ export function LoadingScreen({ title, about, share }: LoadingScreenProps): JSX.
       <p class="word">
         <span>Loading</span> <span>{percent}%</span>
       </p>
-      <p class="tip">{tip}</p>
+      <p class="tip">{tip(key)}</p>
     </main>
   );
 }

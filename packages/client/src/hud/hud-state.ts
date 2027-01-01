@@ -1,6 +1,7 @@
 import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
 import { heldFirearm, heldWeapon, loadingTicks } from "@rookmarch/shared/combat/soldier";
+import type { Medal } from "@rookmarch/shared/honours";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import { isDiving, isSwimming, MOST_AIR_TICKS } from "@rookmarch/shared/movement/swimming";
@@ -21,6 +22,7 @@ import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehi
 import { MathUtils } from "three";
 
 import type { Lamp } from "../controls/controls.ts";
+import type { HudOrder } from "../orders/first-orders.ts";
 import type { Holder } from "../scene/zones/holder.ts";
 import type { HudPrompt } from "./hud-prompt.ts";
 import type { HudNight } from "./night-hud-state.ts";
@@ -112,8 +114,9 @@ export type HudChoice = {
 export type HudPoint = {
   number: number;
   name: string;
-  /** Null for the base and for a zone. */
+  /** Null for the base, for a zone and for the front. */
   kind: StrongholdKind | null;
+  isFront: boolean;
   isChosen: boolean;
   /** Not while others hold it or are after it. */
   isOpen: boolean;
@@ -151,12 +154,18 @@ export type HudState = {
   isInScope: boolean;
   /** The weapon shoots well only for someone who crouches, and the player stands. */
   mustCrouch: boolean;
+  /** Lies on the ground. */
+  isProne: boolean;
   /** Null in a vehicle. */
   gear: HudGear | null;
   /** Null on foot. */
   vehicle: HudVehicle | null;
   /** Null while the player does not fly. */
   flight: HudFlight | null;
+  /** What a newcomer is to do now, null for everybody else. */
+  order: HudOrder | null;
+  /** What the player has earned in this match, the first one first. */
+  medals: readonly Medal[];
   /** What the key to use something does with the seat or the weapon that the player could take now. */
   offer: HudPrompt | null;
   /** Seconds until the player may be back in the match, null while they live. */
@@ -235,6 +244,16 @@ export function hudGear({ soldier: { arms, body }, ride }: Actor, plates: number
     isBraced,
     isAfloat: isInWater && !isDiving(body),
     breath: isInWater || breath < 1 ? breath : null,
+  };
+}
+
+/** What the keys to crouch and to lie would do for a soldier on foot. */
+export function hudPosture(actor: Actor, isAiming: boolean): Pick<HudState, "mustCrouch" | "isProne"> {
+  const { body } = actor.soldier;
+  const isOnFoot = actor.ride === null;
+  return {
+    mustCrouch: isOnFoot && isAiming && !body.isCrouched && ARSENAL[weaponOf(actor).weapon].needsRest,
+    isProne: isOnFoot && body.isProne,
   };
 }
 

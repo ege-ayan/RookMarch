@@ -47,6 +47,13 @@ describe("a soldier who comes back", () => {
     expect(spawns.beside(flag, spawn === null ? [] : [spawn.feet], [enemy])?.feet).not.toEqual(spawn?.feet);
   });
 
+  it("comes in at the front only out of danger, looking towards the next zone", () => {
+    const front = { at: [215, 160], zone: [215, 90] } as const;
+    const spawn = spawns.atFront(front, [], []);
+    expect(Math.abs(spawn?.yaw ?? Math.PI)).toBeLessThan(0.5);
+    expect(spawns.atFront(front, [], [[215, 14, 160]])).toBeNull();
+  });
+
   it("starts where there is room, and away from the crowd", () => {
     const [first] = everyPlace;
     expect(startOf([], [])).toEqual(first);

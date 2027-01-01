@@ -1,7 +1,7 @@
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { CROUCHED, STANDING } from "@rookmarch/shared/movement/player";
+import { sizeOf } from "@rookmarch/shared/movement/player";
 import type { PlanePose, PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -103,8 +103,8 @@ export function cockpitLamp(plane: Pick<PlanePose, "kind" | "make" | "place" | "
   return { place: plus(plane.place, turnedOut(plane, at)), metres, color };
 }
 
-function heldBy({ feet: [x, y, z], yaw, pitch, isCrouched }: PlayerPose, torch: Position | null): HeldTorch {
-  const eyes: Position = [x, y + (isCrouched ? CROUCHED : STANDING).eyes, z];
+function heldBy({ feet: [x, y, z], yaw, pitch, ...posture }: PlayerPose, torch: Position | null): HeldTorch {
+  const eyes: Position = [x, y + sizeOf(posture).eyes, z];
   const { below, ahead } = CHEST;
   const lamp =
     torch === null ? plus(eyes, turnedOut({ yaw, pitch: 0, roll: 0 }, [0, -below, -ahead])) : plus([x, y, z], torch);

@@ -58,6 +58,7 @@ describe("choosing how to go into battle", () => {
       { name: "Base", isOpen: true, isChosen: true },
       { name: "A", isOpen: true, isChosen: false },
       { name: "B", isOpen: false, isChosen: false },
+      { name: "Front", isOpen: true, isChosen: false },
     ]);
     deployment.offer(depotWith({ isWaiting: false }));
     expect(deployment.hud(() => 0)?.points).toEqual([]);

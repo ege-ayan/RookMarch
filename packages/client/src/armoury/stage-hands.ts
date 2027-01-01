@@ -59,6 +59,7 @@ export function soldierHand(haze: Haze): StageHand<{ team: Team; weapon: HandWea
     show: ({ team, weapon }, seconds) => {
       const flags = {
         isCrouched: false,
+        isProne: false,
         isAiming: false,
         isAlive: true,
         isReloading: false,

@@ -31,4 +31,4 @@ Test on your own computer: `pnpm install` and `pnpm dev` give you the whole game
 
 ## What there is to protect
 
-Rookmarch has no accounts, no passwords and no database of players. A name is remembered only by the browser it was typed into.
+Rookmarch has no accounts, no passwords and no database of players. A name is remembered only by the browser it was typed into. The server counts visits to rooms and how long they last, without names, addresses or anything that tells one visitor from another.

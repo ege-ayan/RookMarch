@@ -32,10 +32,10 @@ Last updated: 30 December 2026
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
 3. They pick one of their five loadouts (2.4). Then the map of the battlefield opens, and beside it everything they can go into battle in: on foot, or in any tank or aircraft that their team has ready. Each has a picture, its strengths, and how many there are or how long until the next. On foot, the loadout can still be changed there. A pointer chooses; the number keys do the same for the vehicles. "Go into battle" lets the player in, and nothing else does.
 4. The first team to 150 points wins, or the leading team after 15 minutes. A host may set 50 to 600 points and 5 to 45 minutes instead. With so many points each the fight goes on until one team leads; when the time is up, equal points are a draw.
-5. The result and the scoreboard show for 15 seconds, in which nobody can be hurt. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
+5. The result, the scoreboard and a summary show for 15 seconds, in which nobody can be hurt. The summary names the player of the match, the place and the deeds of the player at this computer, and the rarest of their medals. Then the next match starts with everyone at their base; a room with several maps takes them in turns, and everyone loads the next one while the result shows.
 6. When the last person leaves, the match starts over for whoever comes next.
 
-**The menu** has four buttons: Quick match, Custom lobby, Armoury and Settings. Below them there is only the field for a room code. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a flag for the custom lobby. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
+**The menu** has four buttons: Quick match, Custom lobby, Armoury and Settings. Below them there is only the field for a room code, and above it how many people are playing now, in all rooms together. It says so only while there is somebody, and asks again every 30 seconds. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a flag for the custom lobby. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
 
 **A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, what everyone fights as and the player's own soldier in 3D. There
 
@@ -49,9 +49,17 @@ The lobby is also what everyone sees during a match while their mouse is free, s
 
 Every weapon and vehicle of a battle is available to everyone from the start. The **armoury** in the menu shows all of them in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
+**First orders:** somebody who has never played gets four orders, one after the other, in a card below the map: go to the nearest zone, hold it until the flag is up, hit an enemy, and come back near the fight (`packages/client/src/orders`). Together they are the whole game. Each is carried out once and never again; the browser remembers how many, and the settings bring them back or switch them off.
+
+**Who stays away:** in a room that strangers can join, whoever touches neither mouse nor keyboard for 150 seconds is asked whether they are still there, and leaves the room 30 seconds later, so that a bot takes the place (`packages/client/src/room/absence.tsx`). A computer that sends nothing at all for 90 seconds is dismissed by the server. Nobody waits longer than 25 seconds at the start of a match for people to choose a vehicle before bots do.
+
+**A lost connection** does not end the visit: the page says so, tries again by itself, and puts the player back into the same room, on the side they had if there is a place.
+
+**Sending somebody away:** in a room with a host the host does it. In a quick match, which has none, everybody has one vote, in the list that shows while the mouse is free. Somebody leaves once more than half of the others want it, and at least two of them, and cannot come back to that room under the same name.
+
 **Choosing from a list:** maps and weapons are chosen from a list of our own, with a picture of each and a few words about it (`packages/client/src/picker`). The browser's own lists look foreign and show no pictures. The pictures are drawn from the models of the game by the studio of the website.
 
-**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. Alt+Enter or the settings fill the whole screen. The view follows the movement of the mouse itself, without the acceleration of the system: while the pointer is locked, browsers on Windows now and then report a jump of the pointer that nobody has made.
+**On the screen:** the frame rate and the ping stand in a corner, and each can be switched off in the settings, like the shadows. The settings also hold the field of view, the key of every action, and the speed of the mouse, with one of its own for aiming. Alt+Enter or the settings fill the whole screen. The view follows the movement of the mouse itself, without the acceleration of the system: while the pointer is locked, browsers on Windows now and then report a jump of the pointer that nobody has made. Without it a mouse of 1600 dots or more turns several times as fast as the pointer of the system suggests. So the speed goes from 0.01 to 3 on a scale on which every step is the same share, and begins at 0.35 on Windows (`packages/client/src/settings/sensitivity.ts`).
 
 **Loading:** at first a screen with a bar covers everything until the font, the pictures, the first map and the shaders are there (`packages/client/src/loading`). `index.html` shows the same screen before the script has arrived. A match whose map is not there yet waits behind the same screen, with the name of that map. The screen waits for the picture of the map on paper too, which the worker draws right after the map. In a lobby nobody has to wait: the map is built while people choose, so that the match begins at once.
 
@@ -93,6 +101,8 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 **Respawn:** whoever has died comes back when they press the button, 8 seconds after their death at the earliest, which the button itself counts down, and nobody comes into a match before they ask for it either. There is no setting for it. Only bots come back by themselves. In a night the same holds once the wave is over. So everybody can study the map for as long as they like. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 **Spawn points:** whoever goes in on foot may also begin at any zone or stronghold that their side holds (`shared/src/spawn-points.ts`), chosen on the map. They come in on a ring 13 to 25 m around the flag, on open ground and out of sight of enemies if there is such a place. The point is closed while an enemy stands in it or its flag is on the way down. Vehicles always come from the base. Bots use these points for about half of their lives, as vehicles need crews.
+
+**The front** is one more such point, 70 m before the nearest zone that the team does not hold, on the way from its base. Only a side that holds no more zones than the other may begin there, so it shortens the way for whoever is behind and for both while it is even, and never for whoever leads. It is closed while an enemy would see everybody who comes in there; then they start at the base. Where the zone is less than 110 m from the base there is none.
 
 ### 2.2 Matchups and maps
 
@@ -154,7 +164,7 @@ There are no classes. Everybody has five slots, each with a name of up to 18 let
 - **Ammunition is limited** to a few magazines, by weapon: six clips for a Garand, two drums for a PPSh-41, three rockets for a bazooka. Boxes stand on every map and serve everybody without end, every 12 seconds. They show on the map and, when one is near, as a sign on the screen. An ammo box that somebody sets down stands for 90 seconds and serves its team 10 times. No box gives back boxes or signal smoke, or there would be no end to them.
 - **Weapons of the fallen:** what somebody had in their hands when they fell lies there for 30 seconds, with the rounds that were left. F takes it, whichever side it is from, and leaves the player's own primary or secondary in its place. The loadout has its say again with the next life. Bots leave them where they are, and in a night weapons are bought (`shared/src/combat/dropped-weapons.ts`).
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
-- **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches.
+- **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches or lies.
 - **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Nobody strikes with the butt any more. Bots strike whoever is within reach.
 - **Reloading** shows a bar with the seconds left, and a ring that fills around the mark for the guns of tanks and aircraft. Every weapon is loaded the way it was: clips, loose rounds, magazines, drums, belts, shells, rockets.
 - **Sandbags:** a wall is 1.5 m wide and 1 m high: whoever crouches behind one shoots over it. Everybody within about 2 m of one spreads their shots half as much, also at those that belong to the map. Explosions break them. Nobody builds where vehicles and soldiers start. Four walls of one soldier stand at a time.
@@ -317,6 +327,7 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 - **Vaulting:** a jump clears 1 m. In front of something up to 1.5 m high, or a tank, the same key jumps higher. So a wall of 3 blocks means "over here", and one of 4 means "not here".
 - **Climbing:** Shift and Space pull the player onto or over whatever is up to 2.6 m high, with both hands, on foot or at the end of a jump. The weapon is down meanwhile.
 - **Leaning:** Q and E lean to the left and right, past the corner of a wall. The head can be hit where it shows. Nobody leans while sprinting or in the air.
+- **Lying down:** Z lies down, and Z, a jump, crouching or sprinting gets up again. Whoever lies is 0.7 m high, crawls at 1.1 m/s, neither jumps nor climbs ladders, and spreads their shots half as much, as if behind sandbags. Going down or getting up takes half a second in which nobody fires, so nobody throws themselves to the ground in the middle of a duel. They show on the map from 80 m instead of 130.
 - **Falling** costs nothing up to 3.2 m. From there the damage follows a logarithm: 25 at 5 m, 49 at 8 m, 64 at 11 m. Up to 12 m a fall leaves even the weakest with 1 health; beyond that nobody survives. Ladders, parachutes and deep water break a fall.
 - **Swimming:** water deeper than a person carries them (`movement/swimming.ts`). They swim at 2.3 m/s and with Shift at 3.3, and C dives for up to 10 seconds of air. Space climbs out where the bank is low. Both hands are busy: nobody fires, reloads or throws there. Bots swim where the way around is three times as long, and do not fight meanwhile.
 - **Tanks** can be stood on, and carry whoever does. The player at a computer sees the tank under them where it is for them, a little ahead of what others see.
@@ -451,6 +462,7 @@ Bots run on the server and give the same commands as players, so no rule is diff
 - **Finding the way:** a grid of square metres holds the lowest floor of the map, so bots do not go upstairs. For each of the 17 to 19 places worth holding and each flak gun, one search finds the distance of every cell, and any number of bots follow it for free. The first ways come with the map, as section 5 says under Maps; once something has been blown up, a goal is searched for again. A search is spread over several ticks.
 - **What changes:** a blast updates the cells it touched, and cells under vehicles are closed. The ways are found again at most every 2 seconds.
 - **Fighting:** they see what is in front of them and not behind walls, and hear shots within 40 m. They need time to react, their hands sway, more so at first, and they fire in bursts. Each has a skill of its own. They fire rockets at crewed tanks and throw grenades after enemies who hide and at several who stand together. Badly hurt or with an empty magazine they get behind cover, and they go after whoever gets out of sight. Teams spread out over the places worth holding, most of them around **the front**: one of the three zones, another one every 70 seconds. Without it 24 people hardly ever meet on maps of this size.
+- **Lying down:** with an enemy further away than 28 m, bots with a machine gun or the like fire from the ground, and so does every third one with any weapon, if they can see the enemy from there. They notice whoever lies from 65 % of the usual distance.
 - **Driving:** tanks have a grid of their own, of ground wide and flat enough for them. A driver goes from one post to the next, stops to fire for at most 7 seconds, and backs out of wherever it gets stuck. It passes others on the right, and keeps clear for a while of the place where it got stuck (`bots/traffic.ts`). Where zones count, it uses only the three posts nearest to each. After five attempts in a row the crew gets out. Flak tanks look for aircraft first and leave other tanks alone.
 - **Riding along:** a bot at the base gets into the hatch of each tank that has just come. If there are other people in the team, that seat is left to them.
 - **Fixed guns:** someone near is sent to a flak gun when enemy aircraft are up, to a machine gun when enemies come in front of it, and to a heavy gun when it can reach a tank. They leave after a while without a target.
@@ -464,7 +476,7 @@ Bots run on the server and give the same commands as players, so no rule is diff
 
 - Movement, ammunition, fire rate and damage are computed on the server. That rules out speed, infinite ammo and teleport cheats.
 - The position of a distant enemy behind walls is not sent, which makes wallhacks less useful.
-- Aimbots cannot be fully prevented in a browser. We use statistical flags and vote-kick.
+- Aimbots cannot be fully prevented in a browser. People can vote somebody out of a quick match (2.1). Statistical flags are not built yet.
 
 ### 4.8 Performance budget
 
@@ -505,6 +517,7 @@ Measured on 29 December 2026 on the owner's Mac by day with 24 soldiers, at 60 f
 - **Releases:** a tag such as `v1.0.7` on `main` puts the game and the website online and makes a release on GitHub (`.github/workflows/release.yml`). All of CI runs first. Its browser tests run on macOS, as of GitHub's free computers only those have a graphics card: without one a frame takes over a second. GitHub sometimes finds no such computer within 15 minutes and calls that a failure, so `.github/workflows/retry.yml` asks again, up to four times. A test that failed stays red.
 - **Known drawback:** deploying a new version disconnects running matches, so we tag a release when nobody is playing.
 - **Database:** none. Without accounts or progression there is nothing to store.
+- **Counting visits:** when somebody leaves a room, one row goes to Cloudflare's Analytics Engine (`rookmarch_visits`): quick match or own room, how long they stayed, how long until they were in the battle, how many matches they saw the end of, and how many people were there. No name, no address, and nothing that leads from one visit to another. It answers whether newcomers find their way into the first match, and whether they stay for a second.
 
 **Measured on Cloudflare itself** on 27 December 2026, with 24 fake players for 30 seconds on play.rookmarch.party. Cloudflare stays. Should one of these fail later, we move to a Hetzner VPS with Cloudflare in front:
 
@@ -606,7 +619,32 @@ Built on the same day, before anything else. The rules are in the sections above
 | Swimming | 2.8 |
 | Blood and heartbeat, shots from the very muzzle, a ring for reloading | 3 |
 
-### 6.4 Playing alone without a server
+### 6.4 The owner's notes of 31 December 2026
+
+Built by 1 January 2027. The rules are in the sections above:
+
+| What | Where |
+|---|---|
+| A slower mouse on Windows, field of view, keys of one's own | 2.1 |
+| First orders, a summary of the match, how many people play, votes, absent players, lost connections | 2.1 |
+| The front | 2.1 |
+| Lying down | 2.8, 4.6 |
+| Counting visits | 4.9 |
+
+Zones moved on three maps, as one side had a shorter way from its own zone to the middle: A in Stalingrad, A and C in Berlin, C in Mortain. Measured with 36 matches of 24 bots each, six on every map, before and after all of this:
+
+| Measure | Before | After |
+|---|---|---|
+| Points, west and east | 139 and 127 | 140 and 136 |
+| Points between winner and loser, median | 41 | 19 |
+| From the start of a life to the first shot | 25.6 s | 21.8 s |
+| Time on foot with an enemy within 60 m | 29 % | 33 % |
+| Length of a match | 8.2 min | 8.5 min |
+| Wins of the west | 22 of 36 | 23 of 36 |
+
+Berlin still leans to the west, which won 17 of 26 matches with the new zones (16 of 18 with the old ones). In Stalingrad it was 9 of 16, in Mortain 8 of 16.
+
+### 6.5 Playing alone without a server
 
 Planned on 30 December 2026, not built yet.
 

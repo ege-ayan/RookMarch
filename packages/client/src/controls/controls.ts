@@ -1,36 +1,14 @@
 import { type PlayerInput, Slot } from "@rookmarch/shared/movement/player";
 
+import { RADIANS_PER_STEP } from "../settings/sensitivity.ts";
+import type { Settings } from "../settings/settings.ts";
+import { Action, buttonCode, type KeyBindings } from "./key-bindings.ts";
 import type { Pointer } from "./pointer.ts";
 
-/** Physical keys, so that they stay in place on every keyboard layout. */
-const Key = {
-  forward: "KeyW",
-  back: "KeyS",
-  left: "KeyA",
-  right: "KeyD",
-  jump: "Space",
-  sprint: "ShiftLeft",
-  // Not Control, as Control and W together close the tab.
-  crouch: "KeyC",
-  reload: "KeyR",
-  use: "KeyF",
-  utility: "KeyG",
-  melee: "KeyV",
-  leanLeft: "KeyQ",
-  leanRight: "KeyE",
-  firstSlot: "Digit1",
-  secondSlot: "Digit2",
-  bladeSlot: "Digit3",
-  scores: "Tab",
-  map: "KeyM",
-  pointOut: "KeyT",
-  light: "KeyL",
-} as const;
-
 const SLOT_KEYS = [
-  [Key.firstSlot, Slot.first],
-  [Key.secondSlot, Slot.second],
-  [Key.bladeSlot, Slot.blade],
+  ["Digit1", Slot.first],
+  ["Digit2", Slot.second],
+  ["Digit3", Slot.blade],
 ] as const;
 
 /** What a player could light now. */
@@ -44,14 +22,12 @@ export const Lamp = {
 } as const;
 export type Lamp = (typeof Lamp)[keyof typeof Lamp];
 
-/** Named like keys, so that both are held in one set. */
-const Button = { fire: "Mouse0", pointOut: "Mouse1", aim: "Mouse2" } as const;
-
-const GAME_KEYS: ReadonlySet<string> = new Set(Object.values(Key));
+const LEFT_BUTTON = 0;
+/** Shows the team something too, unless the player has another use for it. */
+const SPARE_BUTTON = buttonCode(1);
 
 const DIGIT = /^Digit([1-9])$/;
 
-const RADIANS_PER_PIXEL = 0.0022;
 /** A shot throws the view up. This share of it comes back down by itself. */
 const RECOVERED_SHARE = 0.65;
 /** This share of what is to come back is left after a second. */
@@ -67,6 +43,8 @@ const NOT_SUPPORTED = "NotSupportedError";
 /** Says that the page is being played on, so that the pointer of the browser is not to be seen. */
 const STEERING = "data-steering";
 
+export type Handling = Pick<Settings, "sensitivity" | "aimSensitivity" | "keys">;
+
 /**
  * Keyboard and mouse. They steer from `steer` on until the lock of the pointer ends. For about a second after that no
  * browser grants another lock. Whoever is back sooner steers without one until they press something.
@@ -74,8 +52,6 @@ const STEERING = "data-steering";
 export class Controls {
   yaw = 0;
   pitch = 0;
-  /** Multiplies how far the view turns with the mouse. */
-  sensitivity: number;
   /** How much the view is magnified. The mouse turns it that much slower. */
   zoom = 1;
   /** The number keys mean something else than weapons. */
@@ -88,6 +64,7 @@ export class Controls {
     [Lamp.nightTorch]: true,
     [Lamp.headlamps]: true,
   };
+  #handling: Handling;
   readonly #pointer: Pointer;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
@@ -97,6 +74,7 @@ export class Controls {
   #number: number | null = null;
   /** Keys that were pressed since they were last asked for, however long ago. */
   readonly #tapped = new Set<string>();
+  #isLying = false;
   /** Radians that the view still sinks after shots. */
   #recovery = 0;
   readonly #onSteering: (isSteering: boolean) => void;
@@ -105,12 +83,13 @@ export class Controls {
 
   constructor(
     { canvas, pointer }: { canvas: HTMLCanvasElement; pointer: Pointer },
-    sensitivity: number,
+    handling: Handling,
     onSteering: (isSteering: boolean) => void,
   ) {
     this.#canvas = canvas;
     this.#pointer = pointer;
-    this.sensitivity = sensitivity;
+    this.#handling = handling;
+    pointer.haste = Math.min(1, handling.sensitivity);
     this.#onSteering = onSteering;
     const { signal } = this.#ended;
     document.addEventListener(
@@ -138,25 +117,21 @@ export class Controls {
     );
     document.addEventListener(
       "mousedown",
-      ({ button }) => {
-        if (!this.#isSteering) {
-          return;
-        }
-        this.#regainLock();
-        if (`Mouse${button}` === Button.pointOut) {
-          this.#tapped.add(Key.pointOut);
-        } else if (this.#pointer.isShown) {
-          this.#click(button);
-        } else {
-          this.#press(`Mouse${button}`);
+      (event) => {
+        if (this.#isSteering) {
+          this.#hearButton(event);
         }
       },
       { signal },
     );
     document.addEventListener(
       "mouseup",
-      ({ button }) => {
-        this.#held.delete(`Mouse${button}`);
+      (event) => {
+        this.#held.delete(buttonCode(event.button));
+        if (this.#isSteering) {
+          // Some browsers go back a page with one of the buttons at the side.
+          event.preventDefault();
+        }
       },
       { signal },
     );
@@ -198,6 +173,16 @@ export class Controls {
     );
   }
 
+  /** Goes by these settings from now on. */
+  apply(handling: Handling): void {
+    this.#handling = handling;
+    this.#pointer.haste = Math.min(1, handling.sensitivity);
+  }
+
+  get #keys(): KeyBindings {
+    return this.#handling.keys;
+  }
+
   get isSteering(): boolean {
     return this.#isSteering;
   }
@@ -213,7 +198,7 @@ export class Controls {
   }
 
   get wantsScores(): boolean {
-    return this.#held.has(Key.scores);
+    return this.#held.has(this.#keys.scores);
   }
 
   steer(): void {
@@ -242,27 +227,32 @@ export class Controls {
 
   /** Whether the key to use something was pressed since this was last asked. */
   takeUse(): boolean {
-    return this.#tapped.delete(Key.use);
+    return this.#tapped.delete(this.#keys.use);
   }
 
   /** Whether the key for the map was pressed since this was last asked. */
   takeMap(): boolean {
-    return this.#tapped.delete(Key.map);
+    return this.#tapped.delete(this.#keys.map);
   }
 
   /** Whether a pilot wanted to look out of their cockpit, or to leave it again, since this was last asked. */
   takeViewChange(): boolean {
-    return this.#tapped.delete(Key.melee);
+    return this.#tapped.delete(this.#keys.melee);
   }
 
   /** Whether the player wanted to show their team something since this was last asked. */
   takePointingOut(): boolean {
-    return this.#tapped.delete(Key.pointOut);
+    return this.#tapped.delete(this.#keys.pointOut);
   }
 
   /** Whether the key to come back at night was pressed since this was last asked. */
   takeRespawn(): boolean {
-    return this.#tapped.delete(Key.jump);
+    return this.#tapped.delete(this.#keys.jump);
+  }
+
+  /** Stands from now on, until the player wants to lie down again. */
+  getUp(): void {
+    this.#isLying = false;
   }
 
   /** Looks that way from now on. */
@@ -294,20 +284,21 @@ export class Controls {
 
   read(): PlayerInput {
     return {
-      forward: this.#axis(Key.forward, Key.back),
-      right: this.#axis(Key.right, Key.left),
+      forward: this.#axis(Action.forward, Action.back),
+      right: this.#axis(Action.right, Action.left),
       yaw: this.yaw,
       pitch: this.pitch,
-      jump: this.#isAsked(Key.jump),
-      sprint: this.#held.has(Key.sprint),
-      crouch: this.#held.has(Key.crouch),
-      fire: this.#isAsked(Button.fire),
-      aim: this.#held.has(Button.aim),
-      reload: this.#isAsked(Key.reload),
-      use: this.#isAsked(Key.use),
-      utility: this.#isAsked(Key.utility),
-      melee: this.#isAsked(Key.melee),
-      lean: this.#axis(Key.leanRight, Key.leanLeft),
+      jump: this.#isAsked(Action.jump),
+      sprint: this.#isHeld(Action.sprint),
+      crouch: this.#isHeld(Action.crouch),
+      prone: this.#isLying,
+      fire: this.#isAsked(Action.fire),
+      aim: this.#isHeld(Action.aim),
+      reload: this.#isAsked(Action.reload),
+      use: this.#isAsked(Action.use),
+      utility: this.#isAsked(Action.utility),
+      melee: this.#isAsked(Action.melee),
+      lean: this.#axis(Action.leanRight, Action.leanLeft),
       slot: this.#slot(),
       light: this.isLit,
     };
@@ -322,7 +313,7 @@ export class Controls {
     if (this.isChoosing) {
       return Slot.none;
     }
-    return SLOT_KEYS.find(([key]) => this.#isAsked(key))?.[1] ?? Slot.none;
+    return SLOT_KEYS.find(([code]) => this.#held.has(code) || this.#pressed.has(code))?.[1] ?? Slot.none;
   }
 
   get #isLocked(): boolean {
@@ -370,7 +361,9 @@ export class Controls {
       this.#pointer.follow({ right: movementX, down: movementY, at: timeStamp });
       return;
     }
-    const scale = (RADIANS_PER_PIXEL * this.sensitivity) / this.zoom;
+    const { sensitivity, aimSensitivity } = this.#handling;
+    const share = this.#isHeld(Action.aim) ? aimSensitivity : 1;
+    const scale = (RADIANS_PER_STEP * sensitivity * share) / this.zoom;
     this.yaw -= movementX * scale;
     this.pitch = withinReach(this.pitch - movementY * scale);
   }
@@ -386,28 +379,63 @@ export class Controls {
     if (digit !== undefined) {
       this.#number = Number(digit);
     }
-    if (!GAME_KEYS.has(code)) {
+    const isOfGame = digit !== undefined || Object.values(this.#keys).includes(code);
+    if (!isOfGame) {
       return;
     }
     event.preventDefault();
     if (!repeat) {
       this.#tapped.add(code);
-    }
-    if (code === Key.light && !repeat && this.lamp !== Lamp.none) {
-      this.#lit[this.lamp] = !this.isLit;
+      this.#light(code);
     }
     // A number that has chosen a vehicle is still held once its driver sits in it, and must not move them.
     const isSpent = digit !== undefined && (this.isChoosing || repeat);
-    if (!isSpent) {
+    if (!(isSpent || this.#changesPosture(code, repeat))) {
       this.#press(code);
     }
   }
 
-  #click(button: number): void {
-    // On the map itself there is nothing else that a click could mean.
-    if (`Mouse${button}` === Button.fire && !this.#pointer.click()) {
-      this.#tapped.add(Key.pointOut);
+  #hearButton(event: MouseEvent): void {
+    const code = buttonCode(event.button);
+    event.preventDefault();
+    this.#regainLock();
+    const isSpare = code === SPARE_BUTTON && !Object.values(this.#keys).includes(code);
+    if (this.#pointer.isShown && event.button === LEFT_BUTTON) {
+      this.#click();
+      return;
     }
+    this.#tapped.add(isSpare ? this.#keys.pointOut : code);
+    if (!this.#pointer.isShown) {
+      this.#light(code);
+      if (!this.#changesPosture(code, false)) {
+        this.#press(code);
+      }
+    }
+  }
+
+  #click(): void {
+    // On the map itself there is nothing else that a click could mean.
+    if (!this.#pointer.click()) {
+      this.#tapped.add(this.#keys.pointOut);
+    }
+  }
+
+  #light(code: string): void {
+    if (code === this.#keys.light && this.lamp !== Lamp.none) {
+      this.#lit[this.lamp] = !this.isLit;
+    }
+  }
+
+  /** Whoever lies gets up by any key that only makes sense on their feet. A jump means nothing else until it is let go. */
+  #changesPosture(code: string, isRepeated: boolean): boolean {
+    const { prone, jump, crouch, sprint } = this.#keys;
+    if (code === prone) {
+      this.#isLying = isRepeated ? this.#isLying : !this.#isLying;
+      return true;
+    }
+    const wasLying = this.#isLying;
+    this.#isLying &&= ![jump, crouch, sprint].includes(code);
+    return code === jump && (wasLying || (isRepeated && !this.#held.has(code)));
   }
 
   #press(key: string): void {
@@ -420,12 +448,18 @@ export class Controls {
     this.#pressed.clear();
   }
 
-  #isAsked(key: string): boolean {
-    return this.#held.has(key) || this.#pressed.has(key);
+  /** Whether it is done for as long as the key is down. */
+  #isHeld(action: Action): boolean {
+    return this.#held.has(this.#keys[action]);
   }
 
-  #axis(positive: string, negative: string): number {
-    return Number(this.#held.has(positive)) - Number(this.#held.has(negative));
+  /** The same, or whether the key was pressed for a moment. */
+  #isAsked(action: Action): boolean {
+    return this.#isHeld(action) || this.#pressed.has(this.#keys[action]);
+  }
+
+  #axis(positive: Action, negative: Action): number {
+    return Number(this.#isHeld(positive)) - Number(this.#isHeld(negative));
   }
 }
 

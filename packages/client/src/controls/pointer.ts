@@ -26,6 +26,8 @@ export class Pointer {
   #tip: { x: number; y: number } | null = null;
   #target: HTMLElement | null = null;
   #movedAt = 0;
+  /** Multiplies how far it goes: less for a mouse that tells of many steps an inch. */
+  haste = 1;
 
   constructor(element: HTMLElement) {
     this.#element = element;
@@ -51,7 +53,7 @@ export class Pointer {
     const pause = Math.min(PAUSE.longest, Math.max(PAUSE.shortest, at - this.#movedAt));
     this.#movedAt = at;
     const share = Math.min(1, Math.hypot(right, down) / pause / HASTE.fullSpeed);
-    const haste = HASTE.least + (HASTE.most - HASTE.least) * share;
+    const haste = this.haste * (HASTE.least + (HASTE.most - HASTE.least) * share);
     this.#move(right * haste, down * haste);
   }
 

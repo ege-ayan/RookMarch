@@ -3,9 +3,12 @@ import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
+import { chevrons } from "../icons/medal-icons.ts";
 import { HOLDER_COLORS } from "../scene/zones/holder.ts";
 import type { HudPoint } from "./hud-state.ts";
 import { STRONGHOLDS } from "./stronghold-looks.ts";
+
+const FRONT_SIGN = chevrons(2);
 
 type SpawnPointsProps = { points: readonly HudPoint[]; team: Team; onChoose: (point: number) => void };
 
@@ -32,9 +35,12 @@ export function SpawnPoints({ points, team, onChoose }: SpawnPointsProps): JSX.E
   );
 }
 
-function PointSign({ point: { number, kind, name }, team }: { point: HudPoint; team: Team }): JSX.Element {
+function PointSign({ point: { number, kind, name, isFront }, team }: { point: HudPoint; team: Team }): JSX.Element {
   if (number === BASE_POINT) {
     return <EmblemIcon team={team} />;
+  }
+  if (isFront) {
+    return <Icon outline={FRONT_SIGN} name="" />;
   }
   return kind === null ? <span>{name}</span> : <Icon outline={STRONGHOLDS[kind].icon} name="" />;
 }

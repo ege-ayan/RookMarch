@@ -3,6 +3,7 @@ import { type SpawnSite, type Stage, spawnSites, teamsOf } from "@rookmarch/shar
 import { lookAlong } from "@rookmarch/shared/movement/angles";
 import { isFree, type Position } from "@rookmarch/shared/movement/collision";
 import { PLAYER_HALF_WIDTH, STANDING } from "@rookmarch/shared/movement/player";
+import type { Front } from "@rookmarch/shared/spawn-points";
 import type { Team } from "@rookmarch/shared/team";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { firstBlock } from "@rookmarch/shared/world/raycast";
@@ -64,8 +65,16 @@ export class Spawns {
       safe.length > 0
         ? leastBy(safe, (place) => crowdAt(place, friends))
         : leastBy(free, (place) => -distanceToNearest(place, enemies));
-    const [x, z] = middle;
-    return feet === null ? null : { feet, yaw: lookAlong([x - feet[0], 0, z - feet[2]]).yaw };
+    return feet === null ? null : facing(feet, middle);
+  }
+
+  /** A place at the front, looking towards the zone before it. Null while no place there is out of danger. */
+  atFront({ at, zone }: Front, friends: readonly Position[], enemies: readonly Position[]): Spawn | null {
+    const safe = this.placesAround(at).filter(
+      (place) => distanceToNearest(place, friends) >= OCCUPIED_METRES && !this.#isInDanger(place, enemies),
+    );
+    const feet = leastBy(safe, (place) => crowdAt(place, friends));
+    return feet === null ? null : facing(feet, zone);
   }
 
   /** Everywhere around a flag that somebody could come in, on the ground as it is now. */
@@ -101,6 +110,10 @@ export class Spawns {
       );
     });
   }
+}
+
+function facing(feet: Position, [x, z]: FlatPlace): Spawn {
+  return { feet, yaw: lookAlong([x - feet[0], 0, z - feet[2]]).yaw };
 }
 
 /** All places are as good as each other while there is no enemy. */

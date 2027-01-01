@@ -35,6 +35,8 @@ export type PlayerPose = {
 
 type PoseFlags = {
   isCrouched: boolean;
+  /** Lies flat on the ground to fight from there. */
+  isProne: boolean;
   isAiming: boolean;
   isAlive: boolean;
   isReloading: boolean;
@@ -125,7 +127,7 @@ const Flag = {
   reloading: 64,
   climbing: 128,
 } as const;
-const MoreFlag = { lit: 1, swimming: 2 } as const;
+const MoreFlag = { lit: 1, swimming: 2, prone: 4 } as const;
 /** A lean is told in centimetres, from this far to the left on. */
 const LEAN = { steps: 100, zero: 128 } as const;
 const NOBODY = 0xff;
@@ -151,7 +153,9 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isClimbing ? Flag.climbing : 0),
   );
   writer.uint8(HAND_WEAPONS.indexOf(pose.weapon)).uint8(Math.round(pose.lean * LEAN.steps) + LEAN.zero);
-  writer.uint8((pose.isLit ? MoreFlag.lit : 0) | (pose.isSwimming ? MoreFlag.swimming : 0));
+  writer.uint8(
+    (pose.isLit ? MoreFlag.lit : 0) | (pose.isSwimming ? MoreFlag.swimming : 0) | (pose.isProne ? MoreFlag.prone : 0),
+  );
 }
 
 export function readPlayerPose(reader: ByteReader): PlayerPose {
@@ -166,6 +170,7 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
     lean,
     isLit: (more & MoreFlag.lit) !== 0,
     isSwimming: (more & MoreFlag.swimming) !== 0,
+    isProne: (more & MoreFlag.prone) !== 0,
     isCrouched: (flags & Flag.crouched) !== 0,
     isAiming: (flags & Flag.aiming) !== 0,
     isAlive: (flags & Flag.alive) !== 0,

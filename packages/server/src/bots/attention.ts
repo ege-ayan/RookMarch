@@ -14,6 +14,8 @@ const TANK_SIGHT = 70;
 const PRESENCE = 5;
 /** Radians to either side of where a bot looks. */
 const FIELD_OF_VIEW = 1.05;
+/** From how far whoever lies on the ground is noticed, as a share of the usual distance. */
+const LYING_SHARE = 0.65;
 const ALERT_TICKS = TICKS_PER_SECOND * 1.5;
 /** How long a bot remembers where it lost sight of someone. */
 const MEMORY_TICKS = TICKS_PER_SECOND * 2.5;
@@ -111,12 +113,19 @@ export class Attention {
         .filter((person) => person.team !== team)
         .map((person) => ({ person, metres: metresBetween(eyes, person.feet) }))
         .filter(
-          ({ person, metres }) => metres < this.#sight * clarityOf(scene, person.isLit) && isNoticed(person, metres),
+          ({ person, metres }) =>
+            metres < this.#sight * clarityOf(scene, person.isLit) * (this.#isLow(person) ? LYING_SHARE : 1) &&
+            isNoticed(person, metres),
         )
         .toSorted((one, other) => one.metres - other.metres)
         // The walls are looked at last, as that costs the most.
         .find(({ person }) => isInSight(scene, eyes, chestOf(person)))?.person ?? null
     );
+  }
+
+  /** Nobody loses sight of somebody because they lie down. */
+  #isLow({ id, isProne }: Person): boolean {
+    return isProne && this.#target?.id !== id;
   }
 
   #nearestTank(scene: Surroundings, { team, eyes }: Viewer): TankPose | null {

@@ -4,10 +4,12 @@ import { Mode } from "@rookmarch/shared/rules";
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { useKeyNames } from "../controls/key-names.ts";
 import { anyTip } from "../loading/tips.ts";
 import { rememberedName, rememberName } from "../remembered-name.ts";
 import { WEBSITE } from "../website.ts";
 import { Backdrop } from "./backdrop.tsx";
+import { Company } from "./company.tsx";
 import { Figure } from "./figures.ts";
 
 export const DestinationKind = { quickPlay: "quick-play", newRoom: "new-room", room: "room" } as const;
@@ -46,7 +48,8 @@ export function Menu(props: MenuProps): JSX.Element {
   const [name, setName] = useState(rememberedName);
   const [problem, setProblem] = useState<string | null>(null);
   const [pointed, setPointed] = useState<Way | null>(null);
-  const [tip] = useState(anyTip);
+  const key = useKeyNames();
+  const [tip] = useState(() => anyTip());
 
   const play = (destination: Destination): void => {
     const shown = parsePlayerName(name);
@@ -116,6 +119,7 @@ export function Menu(props: MenuProps): JSX.Element {
             </WayButton>
           </div>
         </form>
+        <Company />
         <footer>
           {invitedTo === null ? (
             <CodeForm busy={busy} play={play} setProblem={setProblem} />
@@ -125,8 +129,8 @@ export function Menu(props: MenuProps): JSX.Element {
           <a href={WEBSITE}>rookmarch.party</a>
         </footer>
       </section>
-      <p class="briefing" aria-hidden="true" key={pointed?.about ?? tip}>
-        {pointed?.about ?? tip}
+      <p class="briefing" aria-hidden="true" key={pointed?.about ?? tip(key)}>
+        {pointed?.about ?? tip(key)}
       </p>
     </main>
   );

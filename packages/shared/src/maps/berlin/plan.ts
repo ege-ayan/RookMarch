@@ -139,11 +139,14 @@ export const HOTSPOTS: readonly FlatPlace[] = [
   [718, 446],
   [420, 440],
 ];
-/** The column in the park, the square before the parliament, and the one behind the gate. */
+/**
+ * The park south of the column, the square before the parliament, and a courtyard behind it. The parliament stands in the
+ * way of whoever comes from the east, so their zone is nearer to the middle than the one in the west.
+ */
 export const ZONES: readonly FlatPlace[] = [
-  [408, 382],
+  [420, 440],
   [512, 324],
-  [648, 396],
+  [646, 306],
 ];
 export const TANK_POSTS: readonly FlatPlace[] = [
   [320, 404],

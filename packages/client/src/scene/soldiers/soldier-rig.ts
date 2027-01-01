@@ -2,7 +2,7 @@ import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import { STANDING } from "@rookmarch/shared/movement/player";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
-import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
+import { MathUtils, Matrix4, Object3D, Quaternion, Vector3 } from "three";
 
 import { gripsOf } from "../weapons/holds.ts";
 import { TORCH_GRIP, torchSpot } from "../weapons/torch.ts";
@@ -50,6 +50,8 @@ const ELBOWS = { left: new Vector3(-0.5, -1, 0.15), right: new Vector3(0.85, -1,
 
 /** How far somebody leans ahead, in radians: when they crouch, run, sprint, land, and get up from being hit. */
 const LEAN = { crouch: 0.5, run: 0.12, sprint: 0.16, landing: 0.3, flinch: 0.22, recoil: -0.07, down: -0.3 } as const;
+/** How far whoever lies is tipped ahead: their back on the elbows, their back once they are dead, and their hips. */
+const LYING = { propped: 1.23, dead: 1.5, hips: 1.45 } as const;
 /** How far the whole body goes along with a head that leans out, and how far the back bends for each metre of that. */
 const PEEK = { along: 0.35, bend: 0.95 } as const;
 /** On the back of whoever needs both hands to climb or to swim. */
@@ -92,6 +94,8 @@ export class SoldierRig {
     this.#lay(pose, motion);
     this.#body.position.y = seat === null ? this.#legs.pose(motion, pose.isDown) : seatHeight(seat);
     this.#body.position.x = ((pose.lean * PEEK.along) / SOLDIER_VOXEL_METRES) * (1 - motion.fall);
+    // The head stays where it is, and the legs go back.
+    this.#body.position.z = TORSO_LENGTH * Math.sin(LYING.propped) * motion.prone;
     this.#poseTorso(pose, weapon, motion);
     if (seat !== null) {
       this.#torso.rotation.x -= seat.lean;
@@ -113,25 +117,31 @@ export class SoldierRig {
   }
 
   /** Puts the soldier on their feet, or on the ground once they have died. */
-  #lay({ feet: [x, y, z], yaw }: PlayerPose, { fall, luck }: Motion): void {
+  #lay({ feet: [x, y, z], yaw }: PlayerPose, { fall, luck, prone }: Motion): void {
     const { back, left, thick, turned } = fallOf(luck);
-    const tipped = tippedAt(fall);
+    // Whoever lies already has nowhere to fall to.
+    const tipped = tippedAt(fall) * (1 - prone);
     this.#root.position.set(x, y + tipped * thick * SOLDIER_VOXEL_METRES, z);
     this.#root.rotation.set(back * tipped, yaw + turned * tipped, left * tipped);
   }
 
   #poseTorso({ isDown, lean: peek }: PlayerPose, weapon: HandWeapon | null, motion: Motion): void {
-    const { stride, effort, sprint, ahead, aside, crouch, landing, flinch, recoil, heading, fall } = motion;
+    const { stride, effort, sprint, ahead, aside, crouch, landing, flinch, recoil, heading, fall, prone } = motion;
     const upright = 1 - fall;
     const running = effort * (LEAN.run + sprint * LEAN.sprint) * ahead;
     const bent = crouch * LEAN.crouch + landing * LEAN.landing + flinch * LEAN.flinch + recoil * LEAN.recoil;
-    const lean = (isDown ? LEAN.down : 0) + (running + bent) * upright;
-    const twist = twistOf(weapon) * (1 - sprint * 0.6) * upright;
+    const onFoot = (isDown ? LEAN.down : 0) + (running + bent) * upright;
+    const lean = MathUtils.lerp(onFoot, MathUtils.lerp(LYING.propped, LYING.dead, fall), prone);
+    const twist = twistOf(weapon) * (1 - sprint * 0.6) * upright * (1 - prone * 0.6);
     // The shoulders turn against the hips with every step.
     const swing = Math.sin(stride) * effort * upright;
     this.#torso.rotation.set(-lean, twist + heading * 0.25 * effort - swing * 0.17, 0);
     this.#torso.rotation.z = -aside * effort * 0.09 - peek * PEEK.bend * upright;
-    this.#legs.hips.rotation.set(0, heading + twist * 0.4 * (1 - effort) + swing * 0.12, 0);
+    this.#legs.hips.rotation.set(
+      -LYING.hips * prone,
+      heading * (1 - prone) + twist * 0.4 * (1 - effort) + swing * 0.12,
+      0,
+    );
     this.#torso.updateMatrix();
   }
 
@@ -148,10 +158,14 @@ export class SoldierRig {
 
   /** Puts the weapon where its bearer has it now, and lets both arms reach for it. */
   #poseArms(weapon: HandWeapon | null, motion: Motion): void {
-    const { age, effort, stride, recoil, fall, blow, load, loading, luck, climb, swim } = motion;
+    const { age, effort, stride, recoil, fall, prone, blow, load, loading, luck, climb, swim } = motion;
     const lying = fallOf(luck);
     this.#aim.position.set(0, SHOULDER.up, 0).applyMatrix4(this.#torso.matrix);
-    const stand = blended(blended(standOf(weapon, motion), SLUNG, Math.max(climb, swim)), lying.weapon, fall);
+    const stand = blended(
+      blended(standOf(weapon, motion), SLUNG, Math.max(climb, swim)),
+      lying.weapon,
+      fall * (1 - prone),
+    );
     const breath = Math.sin(age * BREATHS_PER_SECOND * Math.PI * 2) * 0.14 * (1 - effort);
     const [sway, bounce] = [Math.sin(stride) * effort, Math.cos(stride) ** 2 * effort];
     this.#weapon.position.set(...stand.at);

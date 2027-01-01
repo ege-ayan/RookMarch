@@ -129,13 +129,14 @@ const settings = {
 const bot = { side: Side.east, trade: null, difficulty: Difficulty.ace };
 const plan: PlanNews = {
   selfId: 0,
+  votedId: null,
   hostId: 0,
   isPlaying: false,
   settings,
   firstMap: MapId.stalingrad,
   firstHour: Hour.night,
   members: [
-    { id: 0, side: Side.west, trade: Trade.marksman, name: "Şükrü", difficulty: null },
+    { id: 0, side: Side.west, trade: Trade.marksman, name: "Şükrü", difficulty: null, votes: 2 },
     { id: 7, ...bot, name: null },
     { id: 8, ...bot, trade: Trade.gunner, difficulty: Difficulty.recruit, name: null },
   ],
@@ -149,6 +150,7 @@ const input: PlayerInput = {
   jump: true,
   sprint: false,
   crouch: true,
+  prone: true,
   fire: true,
   aim: false,
   reload: true,
@@ -165,7 +167,8 @@ const self: Soldier = {
     feet: [Math.fround(12.34), 14, Math.fround(200.7)],
     velocity: [Math.fround(-4.5), Math.fround(0.1), 0],
     isGrounded: true,
-    isCrouched: false,
+    isCrouched: true,
+    isProne: true,
     isParachuting: false,
     hasParachute: true,
     lean: [Math.fround(0.3), Math.fround(-0.2)],
@@ -199,6 +202,7 @@ const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299
 const crates = [{ id: 7, kind: CrateKind.medicine, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
 const stance = {
   isCrouched: true,
+  isProne: true,
   isAiming: true,
   isAlive: false,
   weapon: Weapon.mg42,
@@ -287,7 +291,7 @@ describe("messages arrive as they were sent", () => {
   it("about what people plan in a room", () => {
     const type = ServerMessageType.plan;
     const others = [Mode.night, Mode.zones].map((mode) => ({ ...plan, settings: { ...settings, mode, map: null } }));
-    for (const news of [plan, { ...plan, hostId: null }, ...others]) {
+    for (const news of [plan, { ...plan, hostId: null, votedId: 7 }, ...others]) {
       expect(decodeServerMessage(encodePlan(news))).toEqual({ type, ...news });
     }
     const orders: RoomOrder[] = [
@@ -307,6 +311,8 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.move, side: Side.east },
       { order: OrderType.start },
       { order: OrderType.gather },
+      { order: OrderType.vote, id: 7 },
+      { order: OrderType.vote, id: null },
     ];
     for (const order of orders) {
       expect(decodeClientMessage(encodeOrder(order))).toEqual({ type: ClientMessageType.order, ...order });

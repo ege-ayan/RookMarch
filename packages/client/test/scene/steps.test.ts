@@ -10,6 +10,7 @@ const POSE: PlayerPose = {
   yaw: 0,
   pitch: 0,
   isCrouched: false,
+  isProne: false,
   isAiming: false,
   isAlive: true,
   weapon: Weapon.garand,

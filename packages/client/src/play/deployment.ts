@@ -39,6 +39,11 @@ export class Deployment {
     return this.#wish === null;
   }
 
+  /** Whether the player comes in at a flag or at the front, and not at their base. */
+  get isAhead(): boolean {
+    return this.#wish === null && this.#point !== BASE_POINT;
+  }
+
   /** The player has pressed a number. True when it stands for something. */
   choose(number: number): boolean {
     const chosen = this.#depot?.stocks[number - 2];

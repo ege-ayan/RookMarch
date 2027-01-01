@@ -18,6 +18,8 @@
     "bindings": [{ "name": "LOBBY", "class_name": "LobbyObject" }, { "name": "ROOMS", "class_name": "RoomObject" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LobbyObject", "RoomObject"] }],
+  // One row for each visit to a room, and nothing in it about who that was.
+  "analytics_engine_datasets": [{ "binding": "VISITS", "dataset": "rookmarch_visits" }],
   "routes": [{ "pattern": "play.rookmarch.party", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,

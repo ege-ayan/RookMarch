@@ -116,7 +116,7 @@ function planeOf({ kind, make }: Pick<PlanePose, "kind" | "make">): PlanePose {
 function litPose(id: number): PlayerPose {
   return {
     ...{ id, feet: HERE, yaw: 0, pitch: 0, lean: 0, weapon: Weapon.garand },
-    ...{ isCrouched: false, isAiming: false, isAlive: true, isReloading: false, isParachuting: false },
+    ...{ isCrouched: false, isProne: false, isAiming: false, isAlive: true, isReloading: false, isParachuting: false },
     ...{ isMarked: false, isDown: false, isClimbing: false, isLit: true, isSwimming: false },
   };
 }

@@ -10,6 +10,7 @@ import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
 import { useAssets } from "../loading/assets.ts";
 import { LoadingScreen } from "../loading/loading-screen.tsx";
+import { AbsenceWatch } from "../room/absence.tsx";
 import { MODE_NAMES } from "../room/plan-names.ts";
 import { RoomScreen } from "../room/room-screen.tsx";
 import type { Settings } from "../settings/settings.ts";
@@ -35,7 +36,9 @@ type GameScreenProps = {
   onOpenSettings: () => void;
   onLeave: () => void;
   /** The connection to the room was lost or refused. */
-  onClosed: (closeCode: number) => void;
+  onClosed: (closeCode: number, visit: Visit) => void;
+  /** Nobody has touched the computer for a long time. */
+  onAway: () => void;
   /** Everything is there that the first screens need. */
   onOpen: () => void;
 };
@@ -56,11 +59,19 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   const game = useRef<Game | null>(null);
   const firstSettings = useRef(settings);
   // The game lasts longer than any of these.
-  const whenClosed = useRef(onClosed);
-  whenClosed.current = onClosed;
+  const whenClosed = useRef((_closeCode: number): void => undefined);
   /** Whoever starts a match goes right into it. */
   const isEager = useRef(false);
+  const whenOrderDone = useRef((_done: number): void => undefined);
+  whenOrderDone.current = (ordersDone) => {
+    onSettingsChange({ ...settings, ordersDone });
+  };
   const [isSteering, setIsSteering] = useState(false);
+  whenClosed.current = (closeCode) => {
+    if (visit !== null) {
+      onClosed(closeCode, { ...visit, isEager: isSteering });
+    }
+  };
   const [loading, setLoading] = useState<Loading | null>(FIRST_LOADING);
   const assets = useAssets();
   const [isOpen, setIsOpen] = useState(false);
@@ -95,6 +106,9 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       roomChanged: setRoom,
       hudChanged: setHud,
       newsArrived: tellNews,
+      orderDone: (done) => {
+        whenOrderDone.current(done);
+      },
       standingsChanged: setStandings,
       closed: (closeCode) => {
         whenClosed.current(closeCode);
@@ -116,6 +130,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
     if (visit === null) {
       return;
     }
+    isEager.current = visit.isEager;
     game.current?.enter(visit);
     return () => {
       game.current?.leave();
@@ -167,6 +182,8 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       window.removeEventListener("keydown", goBack);
     };
   }, [isPaused]);
+
+  const isShared = room !== null && isOpenToStrangers(room.plan);
 
   const order = useCallback((wanted: RoomOrder) => {
     game.current?.order(wanted);
@@ -233,9 +250,15 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           onLeave={props.onLeave}
         />
       )}
+      {isShared && <AbsenceWatch onAway={props.onAway} />}
       <Waiting isOpen={isOpen} assets={assets} loading={loading} room={room} />
     </>
   );
+}
+
+/** Whether somebody else could have the place of whoever does nothing with it. */
+function isOpenToStrangers({ hostId, isPlaying, settings }: RoomState["plan"]): boolean {
+  return hostId === null || (isPlaying && settings.isOpen);
 }
 
 type WaitingProps = { isOpen: boolean; assets: number; loading: Loading | null; room: RoomState | null };

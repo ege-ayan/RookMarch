@@ -34,6 +34,7 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["Shift and Space", "Climb up whatever is in front of you", "-", "-"],
   ["Q and E", "Lean around a corner", "-", "-"],
   ["C", "Crouch, or dive while you swim", "-", "-"],
+  ["Z", "Lie down, and get up again", "-", "-"],
   ["F", "Get in, take a gun, swap weapons, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
   ["R", "Reload", "Reload", "Reload the guns"],
   ["V", "Strike with the blade", "-", "Into the cockpit and out again"],
@@ -164,7 +165,7 @@ function start(): Html {
       <div><dt>Armoury</dt><dd>Everything there is, to turn around and look into, and the place where you fill your <a href="/loadouts/">loadouts</a>.</dd></div>
       <div><dt>Room code</dt><dd>Five letters and digits from a friend. An invite link does the same without typing.</dd></div>
     </dl>
-    <p>There is no account and nothing to download. After a match nothing is kept, so nobody is ahead of you.</p>`;
+    <p>There is no account and nothing to download. After a match nothing of what you did is kept, so nobody is ahead of you.</p>`;
 }
 
 function choice(): Html {
@@ -174,6 +175,7 @@ function choice(): Html {
       <li>There are only a few of each. When one is lost, the list says how long until the next. Shermans come back quickly, Tigers do not.</li>
       <li>Nobody is sent in before they ask for it. Study the map for as long as you like, and press the button when you are ready.</li>
       <li>A zone or a <a href="#strongholds">stronghold</a> that your side holds is a way in, too. Click on its flag on the map, and you begin right beside it, on foot. While an enemy is at the flag, that way is closed.</li>
+      <li>While your side holds no more zones than the other, the two arrows on the map are a way in as well: the front, a short run from the next zone.</li>
       <li>After a death you see who it was, with what and from how far, and then the camera shows them to you.</li>
       <li>The button counts the last seconds, and then you come back when you press it. Never before.</li>
       <li>Changed your mind? Press M while you are still at your base.</li>
@@ -182,6 +184,7 @@ function choice(): Html {
 
 function controls(): Html {
   return html`${table(["Key", "On foot", "In a tank", "In the air"], KEYS)}
+    <p>These are the keys as they come. The settings let you give every action another one, and there you also set how fast the mouse turns.</p>
     <p>Esc frees the mouse and shows the room. From there you change your loadout or your side, even in the middle of a match. Press it again to go on.</p>`;
 }
 
@@ -190,6 +193,7 @@ function moving(): Html {
       <li>A jump clears a metre. In front of something higher, up to a metre and a half, the same key climbs over it.</li>
       <li>Hold Shift and press Space to climb what is higher, up to a good two and a half metres. In the middle of a jump you still get hold of an edge.</li>
       <li>Q and E lean to the left and to the right. Your enemy sees half a head, and you see all of them.</li>
+      <li>Z puts you on the ground. You are hard to see and to hit there, and your aim is steady, but you only crawl. Getting down and up takes half a second in which you cannot fire.</li>
       <li>Walk into a ladder to go up, and away from it to come down. Jump to let go.</li>
       <li>You can fall three metres for free. The next few cost the most, but a fall from less than twelve always leaves you alive, if only just. From twelve on, nobody gets up.</li>
       <li>Tanks can be stood on, and they take you along. Your enemy's tank too, until somebody notices.</li>
@@ -203,7 +207,7 @@ function shooting(): Html {
     <ul class="advice">
       <li>A head counts double. Arms and legs count three quarters.</li>
       <li>Bullets take time to arrive. Aim ahead of whoever runs, and further ahead of whatever flies.</li>
-      <li>Machine guns hit hard. They are at their best when you crouch and aim.</li>
+      <li>Machine guns hit hard. They are at their best when you aim from the ground, or at least crouch.</li>
       <li>Sniper rifles, machine guns and everything larger shoot through people. Two enemies in one line are one bullet's work.</li>
       <li>A ring around your cross hairs shows how long a reload still takes. It cannot be hurried, but sprinting or a blow breaks it off.</li>
       <li>Sandbags steady the hands of everybody near them, whoever has put them there. A line on the screen tells you when.</li>

@@ -197,9 +197,9 @@ export const HOTSPOTS: readonly FlatPlace[] = [
   [560, 340],
   [380, 420],
 ];
-/** The goods yard, the fountain and the square before Pavlov's house. */
+/** Where the goods yard ends and the ravine begins, the fountain, and the square before Pavlov's house. */
 export const ZONES: readonly FlatPlace[] = [
-  [426, 398],
+  [380, 420],
   [512, 326],
   [606, 204],
 ];

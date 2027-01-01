@@ -8,15 +8,16 @@ import { Attention, type Surroundings } from "#/bots/attention.ts";
 import type { Person } from "#/bots/scene.ts";
 
 const SIGHT = 60;
-const STILL: Pick<Person, "velocity" | "isCrouched" | "isSwimming"> = {
+const STILL: Pick<Person, "velocity" | "isCrouched" | "isProne" | "isSwimming"> = {
   velocity: [0, 0, 0],
   isCrouched: false,
+  isProne: false,
   isSwimming: false,
 };
 
 /** Whether a bot notices an enemy so far in front of it. */
-function notices(metres: number, hour: Hour, isLit: boolean): boolean {
-  const enemy: Person = { id: 2, team: Team.axis, feet: [100, 5, 200 - metres], isLit, ...STILL };
+function notices(metres: number, hour: Hour, isLit: boolean, isProne = false): boolean {
+  const enemy: Person = { id: 2, team: Team.axis, feet: [100, 5, 200 - metres], ...STILL, isLit, isProne };
   const scene: Surroundings = {
     ...{ tick: 0, world: new VoxelWorld(), people: [enemy], vehicles: NO_VEHICLES, clarity: CLARITY[hour] },
     ...{ lit: new Set(), isSmokeBetween: () => false },
@@ -36,5 +37,10 @@ describe("the eyes of a bot", () => {
     expect(notices(15, Hour.night, false)).toBe(true);
     expect(notices(50, Hour.night, false)).toBe(false);
     expect(notices(70, Hour.night, true)).toBe(true);
+  });
+
+  it("pass over whoever lies on the ground, unless they are near", () => {
+    expect(notices(50, Hour.day, false, true)).toBe(false);
+    expect(notices(30, Hour.day, false, true)).toBe(true);
   });
 });

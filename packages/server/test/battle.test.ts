@@ -5,6 +5,7 @@ import { SMOKE } from "@rookmarch/shared/combat/smoke";
 import { FULL_HEALTH, idle } from "@rookmarch/shared/combat/soldier";
 import { shatter } from "@rookmarch/shared/destruction/shatter";
 import { Medal } from "@rookmarch/shared/honours";
+import type { GameMap } from "@rookmarch/shared/maps/game-map";
 import { gunSites, planeSites, strongholdSites, supplySites, tankSites, zoneSites } from "@rookmarch/shared/maps/stage";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -21,6 +22,7 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { frontPoint } from "@rookmarch/shared/spawn-points";
 import { INTERMISSION_TICKS, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { BANDAGED_HEALTH, PLATES } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
@@ -101,9 +103,9 @@ class Stage {
   readonly battle: Battle;
   #count = 0;
 
-  constructor(cars: typeof VILLAGE.cars = []) {
+  constructor(changes: Partial<Pick<GameMap, "cars" | "zones">> = {}) {
     this.battle = new Battle(
-      { map: { ...map, cars }, world: repaired() },
+      { map: { ...map, ...changes }, world: repaired() },
       {
         fired: () => undefined,
         hit: (_, { part }) => this.hits.push(part),
@@ -863,7 +865,7 @@ describe("a repair kit", () => {
 
 describe("light vehicles", () => {
   it("wait for whoever comes by, and are back where they were some time after they were left or lost", () => {
-    const stage = new Stage(VILLAGE.cars);
+    const stage = new Stage({ cars: VILLAGE.cars });
     const [jeep] = stage.battle.vehicles.tanks;
     expect(stage.battle.vehicles.tanks.map(({ kind }) => kind)).toEqual([TankKind.car, TankKind.car]);
     expect(stage.battle.stocksOf(Team.allies).some(({ model }) => model.kind === TankKind.car)).toBe(false);
@@ -880,7 +882,7 @@ describe("light vehicles", () => {
   });
 
   it("are no shelter: whoever drives one can be shot", () => {
-    const stage = new Stage(VILLAGE.cars);
+    const stage = new Stage({ cars: VILLAGE.cars });
     const [jeep] = stage.battle.vehicles.tanks;
     const [x, y, z] = jeep?.place ?? [0, 0, 0];
     const driver = stage.join([x, y, z + 2.2]);
@@ -1089,8 +1091,8 @@ describe("a battle for zones", () => {
   /** Longer than one person needs for a flag. */
   const CaptureTicks = 400;
 
-  function contested(): Stage {
-    const stage = new Stage();
+  function contested(changes: Partial<Pick<GameMap, "zones">> = {}): Stage {
+    const stage = new Stage(changes);
     stage.battle.contestZones();
     return stage;
   }
@@ -1129,6 +1131,27 @@ describe("a battle for zones", () => {
     stage.play(RESPAWN_TICKS + 1);
     expect(stage.battle.openPoints(Team.allies)).toEqual([0]);
     expect(metres()).toBeGreaterThan(40);
+  });
+
+  it("lets whoever is not ahead come back at the front, before the next zone", () => {
+    // Both far to the south of the bases, and the first one nearer.
+    const [near, far] = [
+      [252, 300],
+      [252, 380],
+    ] as const;
+    const stage = contested({ zones: [near, far] });
+    const holder = stage.join([near[0], 14, near[1]]);
+    const fallen = stage.join();
+    stage.play(CaptureTicks);
+    // Nobody comes in where an enemy sees them at once.
+    stage.battle.discharge(holder);
+    fallen.die();
+    fallen.spawnPoint = frontPoint(stage.battle.stage.map);
+    stage.play(RESPAWN_TICKS + 1);
+    expect(stage.battle.openPoints(Team.axis)).toContain(fallen.spawnPoint);
+    expect(stage.battle.openPoints(Team.allies)).not.toContain(fallen.spawnPoint);
+    const [x, , z] = fallen.soldier.body.feet;
+    expect(Math.abs(Math.hypot(x - near[0], z - near[1]) - 70)).toBeLessThan(26);
   });
 
   it("gives a team nothing for a kill", () => {

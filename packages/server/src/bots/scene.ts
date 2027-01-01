@@ -20,6 +20,7 @@ export type Person = {
   feet: Position;
   velocity: Position;
   isCrouched: boolean;
+  isProne: boolean;
   isSwimming: boolean;
   isLit: boolean;
 };

@@ -26,6 +26,7 @@ export const OrderType = {
   move: 4,
   start: 5,
   gather: 6,
+  vote: 7,
 } as const;
 export type OrderType = (typeof OrderType)[keyof typeof OrderType];
 const ORDER_TYPES: readonly OrderType[] = Object.values(OrderType);
@@ -44,7 +45,9 @@ export type RoomOrder =
   | { order: typeof OrderType.move; side: Side }
   | { order: typeof OrderType.start }
   /** Ends the match, and brings everyone back to where it was prepared. */
-  | { order: typeof OrderType.gather };
+  | { order: typeof OrderType.gather }
+  /** Where there is no host: wants a person gone, and nobody else any more. Null takes that back. */
+  | { order: typeof OrderType.vote; id: number | null };
 
 export const MOST_ORDER_BYTES = 11;
 
@@ -55,8 +58,8 @@ const GOALS: readonly number[] = WINNING_POINTS;
 /** Stands for whatever a change leaves as it is. */
 const SAME = 0xfe;
 
-const PLAN_BYTES = 15;
-const MEMBER_BYTES = 5;
+const PLAN_BYTES = 16;
+const MEMBER_BYTES = 6;
 
 export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
   writer.uint8(order.order);
@@ -75,6 +78,9 @@ export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
       break;
     case OrderType.move:
       writer.uint8(order.side);
+      break;
+    case OrderType.vote:
+      writer.uint8(order.id ?? NONE);
       break;
     case OrderType.start:
     case OrderType.gather:
@@ -95,6 +101,10 @@ export function readOrder(reader: ByteReader): RoomOrder {
       return { order, id: reader.uint8() };
     case OrderType.move:
       return { order, side: readMember(reader, SIDES) };
+    case OrderType.vote: {
+      const id = reader.uint8();
+      return { order, id: id === NONE ? null : id };
+    }
     case OrderType.start:
     case OrderType.gather:
       return { order };
@@ -105,6 +115,8 @@ export function readOrder(reader: ByteReader): RoomOrder {
 export type PlanNews = RoomPlan & {
   /** Which of the members the receiver is. */
   selfId: number;
+  /** Whom the receiver wants gone. */
+  votedId: number | null;
 };
 
 /** Together with the type of the message. */
@@ -113,27 +125,30 @@ export function planBytes({ members }: RoomPlan): number {
 }
 
 export function writePlan(writer: ByteWriter, news: PlanNews): void {
-  const { selfId, hostId, isPlaying, settings, firstMap, firstHour, members } = news;
+  const { selfId, votedId, hostId, isPlaying, settings, firstMap, firstHour, members } = news;
   writer
     .uint8(selfId)
+    .uint8(votedId ?? NONE)
     .uint8(hostId ?? NONE)
     .uint8(isPlaying ? 1 : 0);
   writeSettings(writer, settings);
   writer.uint8(firstMap).uint8(firstHour).uint8(members.length);
-  for (const { id, side, trade, name, difficulty } of members) {
+  for (const member of members) {
     writer
-      .uint8(id)
-      .uint8(side)
-      .uint8(trade ?? NONE)
-      .uint8(difficulty ?? NONE)
-      .text(name ?? "");
+      .uint8(member.id)
+      .uint8(member.side)
+      .uint8(member.trade ?? NONE)
+      .uint8(member.difficulty ?? NONE)
+      .uint8(member.name === null ? 0 : member.votes)
+      .text(member.name ?? "");
   }
 }
 
 export function readPlan(reader: ByteReader): PlanNews {
-  const [selfId, hostId] = [reader.uint8(), reader.uint8()];
+  const [selfId, votedId, hostId] = [reader.uint8(), reader.uint8(), reader.uint8()];
   return {
     selfId,
+    votedId: votedId === NONE ? null : votedId,
     hostId: hostId === NONE ? null : hostId,
     isPlaying: reader.uint8() === 1,
     settings: readSettings(reader),
@@ -213,9 +228,10 @@ function readRoomMember(reader: ByteReader): RoomMember {
   const [id, side] = [reader.uint8(), readMember(reader, SIDES)];
   const trade = reader.uint8();
   const difficulty = readOptional(reader, DIFFICULTIES);
+  const votes = reader.uint8();
   const name = reader.text();
   return difficulty === null
-    ? { id, side, trade: memberAt(TRADES, trade), name, difficulty }
+    ? { id, side, trade: memberAt(TRADES, trade), name, difficulty, votes }
     : { id, side, trade: optional(TRADES, trade), name: null, difficulty };
 }
 

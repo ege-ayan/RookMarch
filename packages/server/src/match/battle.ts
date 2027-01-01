@@ -26,7 +26,7 @@ import {
   type StrikeNews,
   type WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
-import { BASE_POINT, middleOfPoint, openPoints } from "@rookmarch/shared/spawn-points";
+import { BASE_POINT, flagOfPoint, frontOf, openPoints } from "@rookmarch/shared/spawn-points";
 import { type Standings, WRECK_POINTS } from "@rookmarch/shared/standings";
 import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
@@ -913,7 +913,11 @@ export class Battle {
       }
       const { yaw, lean } = pose;
       const isOnFoot = berth === null;
-      const stance = { isCrouched: isOnFoot && pose.isCrouched, isSwimming: isOnFoot && pose.isSwimming };
+      const stance = {
+        isCrouched: isOnFoot && pose.isCrouched,
+        isProne: isOnFoot && pose.isProne,
+        isSwimming: isOnFoot && pose.isSwimming,
+      };
       return [{ id, team, feet: this.#bodyOf(fighter), yaw, lean, ...stance, isSheltered: !isInTheOpen }];
     });
   }
@@ -922,13 +926,19 @@ export class Battle {
     return this.#spawns.next(team, this.#placesOf(team, true), this.#placesOf(team, false));
   }
 
-  /** Beside the flag that somebody wants to come back at. Null for the base, from where all vehicles come. */
+  /** Where somebody wants to come back ahead of their base. Null for the base, from where all vehicles come. */
   #spawnAt({ team, arrival, spawnPoint }: Fighter): Spawn | null {
-    const middle = middleOfPoint(this.#stage.map, spawnPoint);
-    if (middle === null || arrival !== null || !this.openPoints(team).includes(spawnPoint)) {
+    if (spawnPoint === BASE_POINT || arrival !== null || !this.openPoints(team).includes(spawnPoint)) {
       return null;
     }
-    return this.#spawns.beside(middle, this.#placesOf(team, true), this.#placesOf(team, false));
+    const { map } = this.#stage;
+    const [friends, enemies] = [this.#placesOf(team, true), this.#placesOf(team, false)];
+    const flag = flagOfPoint(map, spawnPoint);
+    if (flag !== null) {
+      return this.#spawns.beside(flag, friends, enemies);
+    }
+    const front = frontOf(map, this, team);
+    return front === null ? null : this.#spawns.atFront(front, friends, enemies);
   }
 
   /** Where everybody of a team is who lives, or everybody else. */

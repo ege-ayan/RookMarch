@@ -77,6 +77,7 @@ function isSameSoldier({ body, arms, isAlive, isDown, slowTicks, drinks }: Soldi
     drinks === other.drinks &&
     body.isGrounded === other.body.isGrounded &&
     body.isCrouched === other.body.isCrouched &&
+    body.isProne === other.body.isProne &&
     body.isParachuting === other.body.isParachuting &&
     body.hasParachute === other.body.hasParachute &&
     body.climbTicks === other.body.climbTicks &&

@@ -1,10 +1,13 @@
 import type { JSX } from "preact";
 
+import { Action } from "../controls/key-bindings.ts";
+import { useKeyNames } from "../controls/key-names.ts";
 import type { HudOffer, HudStore } from "../night/shopper.ts";
 import { Prompt } from "./prompt.tsx";
 
 /** A store that somebody stands in front of, with all that it has once it is open. */
 export function StorePanel({ store: { name, offers, deal } }: { store: HudStore }): JSX.Element {
+  const key = useKeyNames();
   if (deal !== null) {
     return <DealHint name={name} deal={deal} />;
   }
@@ -20,7 +23,7 @@ export function StorePanel({ store: { name, offers, deal } }: { store: HudStore 
         ))}
       </ol>
       <p>
-        <kbd>F</kbd> Close
+        <kbd>{key(Action.use)}</kbd> Close
       </p>
     </section>
   );

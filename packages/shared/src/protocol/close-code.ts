@@ -7,5 +7,9 @@ export const CloseCode = {
   nameRefused: 4003,
   /** The host of the room wants to play without them. */
   sentAway: 4004,
+  /** Nothing was heard of them for so long that their computer must be asleep or gone. */
+  silent: 4005,
+  /** The people of a room without a host want to play without them. */
+  votedOut: 4006,
 } as const;
 export type CloseCode = (typeof CloseCode)[keyof typeof CloseCode];

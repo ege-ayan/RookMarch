@@ -1,4 +1,4 @@
-import { type RoomAvailability, roomAvailabilityAnswer, roomTicket } from "@rookmarch/shared/lobby";
+import { playersAnswer, type RoomAvailability, roomAvailabilityAnswer, roomTicket } from "@rookmarch/shared/lobby";
 import type { Mode } from "@rookmarch/shared/rules";
 
 /** The code of an open room of a mode with a free place. */
@@ -14,6 +14,11 @@ export async function openRoom(mode: Mode): Promise<string> {
 
 export async function roomAvailability(code: string): Promise<RoomAvailability> {
   return roomAvailabilityAnswer.parse(await answer(`/api/rooms/${code}`)).availability;
+}
+
+/** How many people are playing now, in all rooms together. */
+export async function playersNow(): Promise<number> {
+  return playersAnswer.parse(await answer("/api/players")).players;
 }
 
 function posted(request: object): RequestInit {

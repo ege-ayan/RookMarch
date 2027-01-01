@@ -1,4 +1,4 @@
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test, type WebSocketRoute } from "@playwright/test";
 
 // Whoever stays goes on playing, and takes the time that the next test needs.
 test.afterEach(async ({ browser }) => {
@@ -70,6 +70,7 @@ test("a quick match brings strangers together", async ({ browser }) => {
   await first.getByRole("button", { name: "Quick match" }).click();
   const code = await roomCode(first);
   const second = await visitor(browser, "/", "Ada");
+  await expect(second.getByText(/^\d+ (person is|people are) playing now$/)).toBeVisible();
   await second.getByRole("button", { name: "Quick match" }).click();
   expect(await roomCode(second)).toBe(code);
 });
@@ -258,6 +259,41 @@ test("a player fires and reloads, for as long as there are rounds", async ({ bro
   await tap(page, "KeyR");
   await expect(rounds).toHaveText("Reloading");
   await expect(rounds).toHaveText("8/47");
+});
+
+test("a player lies down with a key of their own choice", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Lie down/ }).click();
+  await tap(page, "KeyX");
+  await expect(page.getByRole("button", { name: "Lie down, and get up again: X" })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await createRoom(page);
+  await takeControl(page);
+  const hint = page.getByText("Get up");
+  await tap(page, "KeyX");
+  await expect(hint).toBeVisible();
+  await tap(page, "Space");
+  await expect(hint).toBeHidden();
+});
+
+test("whoever loses the connection comes back into the match", async ({ browser }) => {
+  const host = await visitor(browser, "/", "Ege");
+  await createRoom(host);
+  const code = await roomCode(host);
+  await takeControl(host);
+  const friend = await visitor(browser, `/r/${code}`, "Ada");
+  const lines: WebSocketRoute[] = [];
+  await friend.routeWebSocket(/\/socket$/, (line) => {
+    line.connectToServer();
+    lines.push(line);
+  });
+  await friend.getByRole("button", { name: `Join room ${code}` }).click();
+  await takeControl(friend);
+  await lines[0]?.close({ code: 1011 });
+  await expect(friend.getByText(`Going back to room ${code}`)).toBeVisible();
+  await expect.poll(() => lines.length).toBe(2);
+  await expect(friend.getByRole("list", { name: "Go into battle" })).toBeVisible();
 });
 
 test("Escape leads out of the game and back into it", async ({ browser }) => {
@@ -478,6 +514,28 @@ test("a player sees who holds the zones and the strongholds", async ({ browser }
   const zones = page.getByRole("list", { name: "Zones and strongholds" }).getByRole("listitem");
   await expect(zones).toHaveText(["A", "B", "C", "", ""]);
   await expect(page.getByRole("listitem", { name: "A, nobody's" })).toBeVisible();
+});
+
+test("a newcomer begins at the front, and is told where to go from there", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await createRoom(page);
+  await page.getByRole("button", { name: "Start the match" }).click();
+  const front = page.getByRole("list", { name: "Where to come in" }).getByRole("button", { name: "Front" });
+  await expect(front).toBeVisible();
+  await point(page, front);
+  await expect(front).toHaveAttribute("aria-pressed", "true");
+  await point(page, page.getByRole("button", { name: "Go into battle" }));
+  const orders = page.getByRole("region", { name: "Orders" });
+  // From the base it is twice as far.
+  await expect(orders).toHaveText(/^Order 1 of 4Go to A\d\d m/);
+
+  await freeMouse(page);
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByLabel("Orders for newcomers").uncheck();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByLabel("Health")).toBeVisible();
+  await expect(orders).toBeHidden();
 });
 
 test("a host says how long a match is and how many points win it", async ({ browser }) => {

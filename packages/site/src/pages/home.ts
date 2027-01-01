@@ -113,7 +113,7 @@ export function homePage(): Page {
     </section>
     <section class="ledger">
       <h2>Before your first match</h2>
-      <p>Rookmarch is a multiplayer first-person shooter that runs in Chrome, Edge, Firefox or Safari. It costs nothing, sells nothing and keeps nothing: no levels, no unlocks, no account. Everybody has the same weapons, and an old laptop is enough.</p>
+      <p>Rookmarch is a multiplayer first-person shooter that runs in Chrome, Edge, Firefox or Safari. It costs nothing, sells nothing and keeps nothing of what you do: no levels, no unlocks, no account. Everybody has the same weapons, and an old laptop is enough.</p>
       <p>You can start a battle right away, alone against bots or with strangers. If you would rather know what you are doing:</p>
       <ul class="plain">${GUIDE_LINKS.map(({ name, path }) => html`<li><a href="${path}">${name}</a></li>`)}<li><a href="/manual/#questions">Questions and answers</a></li></ul>
     </section>`,

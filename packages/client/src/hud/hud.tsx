@@ -4,10 +4,13 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { JSX } from "preact";
 
+import { Action } from "../controls/key-bindings.ts";
+import { useKeyNames } from "../controls/key-names.ts";
 import { Tags } from "../honours/tags.tsx";
 import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
+import { OrderCard } from "../orders/order-card.tsx";
 import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
@@ -21,6 +24,7 @@ import { polishedName } from "./polished-names.ts";
 import { Prompt } from "./prompt.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
+import { Summary } from "./summary.tsx";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
 import { ZoneBar } from "./zone-bar.tsx";
@@ -63,7 +67,11 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
         <>
           <Vitals state={state} />
           <Hint state={state} />
+          {state.order !== null && state.deployment === null && !state.wantsScores && <OrderCard order={state.order} />}
         </>
+      )}
+      {isOver && night === null && (
+        <Summary standings={standings} players={players} playerId={playerId} medals={state.medals} />
       )}
       {isOver ? <Outcome state={state} standings={standings} /> : <Waiting state={state} news={news} desk={desk} />}
       {standings !== null && (isOver || state.wantsScores) && (
@@ -130,13 +138,13 @@ type WaitingProps = Pick<HudProps, "state" | "news" | "desk">;
 
 /** For whoever is dead, or chooses how to come into the battle. */
 function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | null {
-  const { aftermath, deployment, respawnSeconds, hasAsked, team } = state;
+  const { aftermath, deployment, respawnSeconds, hasAsked, team, order } = state;
   if (aftermath !== null) {
     return fate === null || state.wantsScores ? null : <DeathCard kill={fate} aftermath={aftermath} />;
   }
   if (deployment !== null) {
     return state.wantsScores ? null : (
-      <DeploymentScreen deployment={deployment} desk={desk} team={team} seconds={respawnSeconds} fate={fate} />
+      <DeploymentScreen {...{ deployment, desk, team, fate, order }} seconds={respawnSeconds} />
     );
   }
   return respawnSeconds === null ? null : <Fallen hasAsked={hasAsked} fate={fate} />;
@@ -182,13 +190,14 @@ function Breath({ share }: { share: number }): JSX.Element {
 }
 
 function Gear({ gear: { utility, plates, isBraced } }: { gear: HudGear }): JSX.Element {
+  const key = useKeyNames();
   return (
     <>
       {isBraced && <span class="braced">Steadied by sandbags</span>}
       {plates > 0 && <output aria-label="Plates">Plates {plates}</output>}
       {utility !== null && (
         <output class={utility.left === 0 ? "none" : ""} aria-label={WEAPON_NAMES[utility.weapon]}>
-          <kbd>G</kbd> {`${WEAPON_NAMES[utility.weapon]} ${utility.left}`}{" "}
+          <kbd>{key(Action.utility)}</kbd> {`${WEAPON_NAMES[utility.weapon]} ${utility.left}`}{" "}
           <Icon outline={weaponOutline(utility.weapon)} name="" />
         </output>
       )}
@@ -257,7 +266,7 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
 }
 
 function WalkersHint({
-  state: { offer, mustCrouch, isAtBase, isMapOpen, unlit, gear },
+  state: { offer, mustCrouch, isProne, isAtBase, isMapOpen, unlit, gear },
 }: {
   state: HudState;
 }): JSX.Element {
@@ -266,13 +275,14 @@ function WalkersHint({
   return (
     <>
       {offer !== null && <Prompt prompt={offer} />}
-      {(mustCrouch || canTakeVehicle || isInWater || unlit !== null) && (
+      {(mustCrouch || isProne || canTakeVehicle || isInWater || unlit !== null) && (
         <p class="hint">
-          {canTakeVehicle && <Key name="M" does="Map and vehicles" />}
-          {isInWater && <Key name="C" does="Dive" />}
-          {isInWater && <Key name="Space" does="Climb out at a bank" />}
-          {mustCrouch && !isInWater && <Key name="C" does="Crouch to steady the gun" />}
-          {unlit !== null && <Key name="L" does="Light your torch" />}
+          {canTakeVehicle && <Key action={Action.map} does="Map and vehicles" />}
+          {isInWater && <Key action={Action.crouch} does="Dive" />}
+          {isInWater && <Key action={Action.jump} does="Climb out at a bank" />}
+          {mustCrouch && !isInWater && <Key action={Action.crouch} does="Crouch to steady the gun" />}
+          {isProne && <Key action={Action.prone} does="Get up" />}
+          {unlit !== null && <Key action={Action.light} does="Light your torch" />}
         </p>
       )}
     </>
@@ -285,7 +295,7 @@ function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Ele
       <progress value={revival} aria-label={`Helping ${name} up`} />
     </p>
   ) : (
-    <Prompt press="Hold F" prompt={{ before: "Help", name, after: "up" }} />
+    <Prompt isHeld prompt={{ before: "Help", name, after: "up" }} />
   );
 }
 
@@ -303,14 +313,14 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
   switch (vehicle.seat) {
     case Seat.driver:
     case Seat.gunner: {
-      const [key, does] = vehicle.seat === Seat.driver ? ["2", "Machine gun"] : ["1", "Drive"];
+      const [number, does] = vehicle.seat === Seat.driver ? [2, "Machine gun"] : [1, "Drive"];
       return (
         <p class="hint">
-          <Key name="F" does="Get out" />
+          <Key action={Action.use} does="Get out" />
           {!vehicle.hasCompany && (
             <>
-              <Key name={key} does={does} />
-              <Key name="Hold F" does="Get out and blow it up" />
+              <NumberKey number={number} does={does} />
+              <Key action={Action.use} isHeld does="Get out and blow it up" />
             </>
           )}
         </p>
@@ -319,25 +329,37 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
     case Seat.pilot:
       return (
         <p class="hint">
-          {flight !== null && flight.bombs !== null && <Key name="Space" does="Drop a bomb" />}
-          <Key name="W S" does="Faster, slower" />
-          <Key name="V" does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
-          {flight?.canBailOut === true && <Key name="F" does="Bail out" />}
+          {flight !== null && flight.bombs !== null && <Key action={Action.jump} does="Drop a bomb" />}
+          <Key action={Action.forward} does="Faster" />
+          <Key action={Action.back} does="Slower" />
+          <Key action={Action.melee} does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
+          {flight?.canBailOut === true && <Key action={Action.use} does="Bail out" />}
         </p>
       );
     case Seat.gun:
       return (
         <p class="hint">
-          <Key name="F" does="Leave the gun" />
+          <Key action={Action.use} does="Leave the gun" />
         </p>
       );
   }
 }
 
-function Key({ name, does }: { name: string; does: string }): JSX.Element {
+type KeyProps = { action: Action; isHeld?: boolean; does: string };
+
+function Key({ action, isHeld = false, does }: KeyProps): JSX.Element {
+  const key = useKeyNames();
   return (
     <span>
-      <kbd>{name}</kbd> {does}
+      <kbd>{isHeld ? `Hold ${key(action)}` : key(action)}</kbd> {does}
+    </span>
+  );
+}
+
+function NumberKey({ number, does }: { number: number; does: string }): JSX.Element {
+  return (
+    <span>
+      <kbd>{number}</kbd> {does}
     </span>
   );
 }
@@ -348,7 +370,7 @@ function Fallen({ hasAsked, fate }: { hasAsked: boolean; fate: Kill | null }): J
     <div class="fallen">
       <p>{fate === null ? "You fell" : <Fate kill={fate} />}</p>
       <p class={hasAsked ? "countdown" : undefined}>
-        {hasAsked ? "Back when the wave is over" : <Key name="Space" does="Respawn when the wave is over" />}
+        {hasAsked ? "Back when the wave is over" : <Key action={Action.jump} does="Respawn when the wave is over" />}
       </p>
     </div>
   );

@@ -17,7 +17,15 @@ const KILLER = 7;
 function killerAt(feet: Position, isAlive = true): Scenery {
   const pose: PlayerPose = {
     ...{ id: KILLER, feet, yaw: 0, pitch: 0, weapon: Weapon.garand, isAlive },
-    ...{ isCrouched: false, isAiming: false, isReloading: false, isParachuting: false, isMarked: false, isDown: false },
+    ...{
+      isCrouched: false,
+      isProne: false,
+      isAiming: false,
+      isReloading: false,
+      isParachuting: false,
+      isMarked: false,
+      isDown: false,
+    },
     ...{ lean: 0, isClimbing: false, isLit: false, isSwimming: false },
   };
   return { ...NOTHING_SHOWN, poses: [pose] };

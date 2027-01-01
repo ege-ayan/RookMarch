@@ -88,6 +88,7 @@ beforeEach(() => {
     bots: FULL_TEAMS,
     arenaOf: () => arena,
     random: seeded(44),
+    visited: () => undefined,
   });
 });
 
@@ -246,7 +247,7 @@ describe("bots", () => {
     const [west] = TEAMS;
     const kindsWith = (hasPerson: boolean): Set<PlaneKind> => {
       const battle = new Battle(arena.open(), DEAF);
-      const squad = new Squad(battle, arena, seeded(44));
+      const squad = new Squad(battle, arena, seeded(48));
       for (let id = 0; id < TEAM_SIZE; id += 1) {
         squad.recruit(id, west, plan(Side.west));
       }

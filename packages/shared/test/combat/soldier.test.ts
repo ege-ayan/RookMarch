@@ -94,3 +94,19 @@ describe("sandbags", () => {
     expect(spreadOn(fortified)).toBeLessThan(spreadOn(world) * 0.7);
   });
 });
+
+describe("somebody who lies down", () => {
+  it("cannot fire until they lie, and is steadier then than on their knees", () => {
+    const { soldier, fired } = play(rifleman, 60, (tick) => ({ fire: tick > 1, prone: true }));
+    expect(fired[0]?.tick).toBeGreaterThan(20);
+    const spread = ({ isProne }: { isProne: boolean }): number =>
+      spreadOf({ ...soldier, body: { ...soldier.body, isProne }, arms: { ...soldier.arms, unrest: 0 } }, { aim: true });
+    expect(spread({ isProne: true })).toBeLessThan(spread({ isProne: false }));
+  });
+
+  it("needs their hands to get up again", () => {
+    const lying = play(rifleman, 60, () => ({ prone: true })).soldier;
+    const { fired } = play(lying, 60, (tick) => ({ fire: tick > 1 }));
+    expect(fired[0]?.tick).toBeGreaterThan(20);
+  });
+});

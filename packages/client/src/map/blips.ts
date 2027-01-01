@@ -34,24 +34,27 @@ const NOBODY: Pick<Blip, "side" | "name"> = { side: Side.nobody, name: null };
 const HEIGHT = {
   eyes: 1.6,
   crouchedEyes: 1.1,
+  proneEyes: 0.55,
   chest: 1.3,
   crouchedChest: 0.8,
+  proneChest: 0.4,
   hatch: 3,
   tank: 1.6,
   beast: 1.2,
 } as const;
 
 /** From how far each of them is noticed by day, in metres. The dead only come by night. */
-const REACH = { soldier: 130, tank: 260, plane: 450, beast: 42 } as const;
+const REACH = { soldier: 130, prone: 80, tank: 260, plane: 450, beast: 42 } as const;
 
 /** Friends and the player, each with their own eyes. */
 export function watchersOf({ poses, tanks }: Scenery, roster: Roster, self: Self): Watcher[] {
   const friends = poses
     .filter((pose) => pose.isAlive && !pose.isDown && roster.get(pose.id)?.team === self.team)
-    .map(({ id, feet, yaw, pitch, isCrouched }): Watcher => {
+    .map(({ id, feet, yaw, pitch, isCrouched, isProne }): Watcher => {
       const tank = tankOf(id, tanks);
       const [x, y, z] = tank?.place ?? feet;
-      const onFoot = isCrouched ? HEIGHT.crouchedEyes : HEIGHT.eyes;
+      const low = isProne ? HEIGHT.proneEyes : HEIGHT.crouchedEyes;
+      const onFoot = isCrouched ? low : HEIGHT.eyes;
       return { eyes: [x, y + (tank === null ? onFoot : HEIGHT.hatch), z], yaw, pitch };
     });
   return self.isAlive ? [self, ...friends] : friends;
@@ -68,9 +71,11 @@ export function enemiesOf(scenery: Scenery, roster: Roster, { team, hour }: { te
   return [
     ...poses
       .filter((pose) => pose.isAlive && isOnFoot(pose, scenery) && (roster.get(pose.id)?.team ?? team) !== team)
-      .map(({ id, feet, yaw, isCrouched }): Enemy => {
-        const middle = above(feet, isCrouched ? HEIGHT.crouchedChest : HEIGHT.chest);
-        const quarry = { key: `soldier ${id}`, middle, reach: REACH.soldier * clarity(id) };
+      .map(({ id, feet, yaw, isCrouched, isProne }): Enemy => {
+        const low = isProne ? HEIGHT.proneChest : HEIGHT.crouchedChest;
+        const middle = above(feet, isCrouched ? low : HEIGHT.chest);
+        const reach = (isProne ? REACH.prone : REACH.soldier) * clarity(id);
+        const quarry = { key: `soldier ${id}`, middle, reach };
         return { quarry, yaw, model: null, isBeast: false };
       }),
     ...tanks

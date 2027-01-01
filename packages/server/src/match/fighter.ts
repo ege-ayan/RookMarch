@@ -166,6 +166,7 @@ export class Fighter {
       yaw,
       pitch,
       isCrouched: body.isCrouched,
+      isProne: body.isProne,
       isAiming: aim,
       isAlive: this.isAlive,
       isReloading: heldFirearm(arms).reloadTicks > 0,

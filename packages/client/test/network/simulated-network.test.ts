@@ -59,6 +59,7 @@ function openRoom(): Room {
     bots: [],
     arenaOf: () => arena,
     random: Math.random,
+    visited: () => undefined,
   });
 }
 
@@ -239,6 +240,7 @@ function restless(now: number): PlayerInput {
     jump: seconds % 3 < 0.2,
     sprint: seconds % 5 < 3,
     crouch: seconds % 11 > 10,
+    prone: seconds % 19 > 16,
     fire: seconds % 0.5 < 0.2,
     aim: seconds % 13 > 10,
     reload: seconds % 17 < 0.1,

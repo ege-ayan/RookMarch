@@ -10,7 +10,7 @@ import { asSent } from "@rookmarch/shared/protocol/quantities";
 import type { ShotNews } from "@rookmarch/shared/protocol/server-message";
 import type { BotPlan } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
-import { BASE_POINT } from "@rookmarch/shared/spawn-points";
+import { BASE_POINT, frontPoint } from "@rookmarch/shared/spawn-points";
 import type { Team } from "@rookmarch/shared/team";
 import { arrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
@@ -236,10 +236,11 @@ export class Squad {
     const { map } = this.#terrain.stage;
     for (const { fighter } of this.bots.filter((bot) => !bot.fighter.isAlive)) {
       if (fighter.respawnTicks === CHOOSING_TICKS) {
-        const ahead = this.#battle.openPoints(fighter.team).filter((point) => point !== BASE_POINT);
         // Zones are where a match is decided. The outskirts are far from everything.
-        const zones = ahead.filter((point) => point <= map.zones.length);
-        const among = this.#random() < FORWARD_CHANCE ? zones : [];
+        const ahead = this.#battle
+          .openPoints(fighter.team)
+          .filter((point) => point !== BASE_POINT && (point <= map.zones.length || point === frontPoint(map)));
+        const among = this.#random() < FORWARD_CHANCE ? ahead : [];
         fighter.spawnPoint = among[Math.floor(this.#random() * among.length)] ?? BASE_POINT;
       }
     }
@@ -319,7 +320,7 @@ export class Squad {
     const cars = new Set(vehicles.tanks.filter(({ kind }) => kind === TankKind.car).map(({ id }) => id));
     const people = fighters.flatMap(({ id, team, isAlive, berth, soldier }): Person[] => {
       const isHidden = berth?.seat === Seat.pilot || (berth?.seat === Seat.driver && !cars.has(berth.tankId));
-      const { feet, velocity, isCrouched } = soldier.body;
+      const { feet, velocity, isCrouched, isProne } = soldier.body;
       const isWalking = berth === null;
       return isAlive && !isHidden
         ? [
@@ -329,6 +330,7 @@ export class Squad {
               feet: places.get(id) ?? feet,
               velocity: isWalking ? velocity : [0, 0, 0],
               isCrouched: isWalking && isCrouched,
+              isProne: isWalking && isProne,
               isSwimming: isWalking && isSwimming(soldier.body),
               isLit: lit.has(id),
             },

@@ -18,7 +18,14 @@ const ROSTER: Roster = new Map(
 function pose(id: number, isLit: boolean): PlayerPose {
   return {
     ...{ id, feet: [50 + id, 20, 50], yaw: 0, pitch: 0, lean: 0, weapon: Weapon.gewehr43, isLit, isAlive: true },
-    ...{ isCrouched: false, isAiming: false, isParachuting: false, isReloading: false, isMarked: false },
+    ...{
+      isCrouched: false,
+      isProne: false,
+      isAiming: false,
+      isParachuting: false,
+      isReloading: false,
+      isMarked: false,
+    },
     ...{ isDown: false, isClimbing: false, isSwimming: false },
   };
 }

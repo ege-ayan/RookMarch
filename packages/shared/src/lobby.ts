@@ -20,6 +20,10 @@ export type RoomTicket = z.infer<typeof roomTicket>;
 
 export const roomAvailabilityAnswer = z.object({ availability: z.enum(RoomAvailability) });
 
+/** How many people are in the game now, in all rooms together. */
+export const playersAnswer = z.object({ players: z.number().int().nonnegative() });
+export type PlayersAnswer = z.infer<typeof playersAnswer>;
+
 /** How well a room keeps time, over up to its last ten seconds. Times are in milliseconds. */
 export const roomStatistics = z.object({
   players: z.number().int(),

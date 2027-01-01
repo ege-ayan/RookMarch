@@ -6,7 +6,10 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { MathUtils } from "three";
 
 /** Somebody on foot. */
-export type Walker = Pick<PlayerPose, "id" | "feet" | "isAlive" | "isCrouched" | "isSwimming" | "isParachuting">;
+export type Walker = Pick<
+  PlayerPose,
+  "id" | "feet" | "isAlive" | "isCrouched" | "isProne" | "isSwimming" | "isParachuting"
+>;
 
 /** A foot that comes down. `strength` is from 0 to 1. */
 export type Footfall = { id: number; place: Position; ground: Material; strength: number };
@@ -17,7 +20,7 @@ type Heard = { steps: readonly Footfall[]; falls: readonly { id: number; place: 
 /** Whoever goes at a walk and whoever runs, in metres per second, and how far each comes with a step, in metres. */
 const PACE = { walk: 3, run: 6.5 } as const;
 const STRIDE = { walk: 1.35, run: 2 } as const;
-const STRENGTH = { walk: 0.55, run: 1, crouched: 0.22 } as const;
+const STRENGTH = { walk: 0.55, run: 1, crouched: 0.22, prone: 0.14 } as const;
 /** Slower than this nobody takes a step, and faster than this nobody runs. */
 const SPEED = { least: 0.7, most: 12 } as const;
 /** The ground is looked for this far under the feet, in metres. */
@@ -46,7 +49,7 @@ export class Footfalls {
 
   /** Their step, if they have just taken one. */
   #follow(walker: Walker, before: Seen | undefined, seconds: number): Footfall | null {
-    const { id, feet, isAlive, isCrouched, isSwimming, isParachuting } = walker;
+    const { id, feet, isAlive, isCrouched, isProne, isSwimming, isParachuting } = walker;
     const seen = { feet, isAlive, share: before?.share ?? 0 };
     this.#seen.set(id, seen);
     if (before === undefined || !isAlive || isSwimming || isParachuting || seconds <= 0) {
@@ -64,7 +67,8 @@ export class Footfalls {
       return null;
     }
     seen.share %= 1;
-    const strength = isCrouched ? STRENGTH.crouched : MathUtils.lerp(STRENGTH.walk, STRENGTH.run, haste);
+    const low = isProne ? STRENGTH.prone : STRENGTH.crouched;
+    const strength = isCrouched ? low : MathUtils.lerp(STRENGTH.walk, STRENGTH.run, haste);
     return { id, place: feet, ground, strength };
   }
 

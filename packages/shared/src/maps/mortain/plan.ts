@@ -166,11 +166,11 @@ export const HOTSPOTS: readonly FlatPlace[] = [
   [616, 246],
   [545, 252],
 ];
-/** The station, the square before the church, and the chapel on the hill. */
+/** The station, the square before the church, and the slope below the chapel, from where the climb does not count. */
 export const ZONES: readonly FlatPlace[] = [
   [402, 418],
   [512, 322],
-  [632, 212],
+  [616, 246],
 ];
 export const TANK_POSTS: readonly FlatPlace[] = [
   [330, 336],

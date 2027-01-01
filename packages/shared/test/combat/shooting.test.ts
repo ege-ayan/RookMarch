@@ -324,4 +324,17 @@ describe("a body", () => {
     expect(partAt(1.6, 10, true)).toBeNull();
     expect(partAt(1.1, 10, true)?.part).toBe(BodyPart.head);
   });
+
+  it("is stretched out behind its head when it lies", () => {
+    const lying = { ...target, isCrouched: true, isProne: true };
+    const fromAbove = (x: number) => firstBodyPart(lying, [x, 5, 10], [x, 0, 10])?.part;
+    expect(firstBodyPart(lying, [0, 0.9, 10], [20, 0.9, 10])).toBeNull();
+    expect(firstBodyPart(lying, [0, 0.6, 10], [20, 0.6, 10])?.part).toBe(BodyPart.head);
+    expect([10, 10.35, 10.7, 11.3].map(fromAbove)).toEqual([
+      BodyPart.head,
+      BodyPart.chest,
+      BodyPart.stomach,
+      BodyPart.leg,
+    ]);
+  });
 });

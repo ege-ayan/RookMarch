@@ -11,7 +11,16 @@ world.fill({ from: [0, 0, 0], to: [40, 10, 100] }, Material.snow);
 world.fill({ from: [40, 0, 0], to: [100, 10, 100] }, Material.wood);
 
 function walker(feet: Position, change: Partial<Walker> = {}): Walker {
-  return { id: 1, feet, isAlive: true, isCrouched: false, isSwimming: false, isParachuting: false, ...change };
+  return {
+    id: 1,
+    feet,
+    isAlive: true,
+    isCrouched: false,
+    isProne: false,
+    isSwimming: false,
+    isParachuting: false,
+    ...change,
+  };
 }
 
 /** Goes east from there for two seconds. */
@@ -38,7 +47,9 @@ describe("footfalls", () => {
   });
 
   it("are quieter when somebody crouches, and none are heard in the air", () => {
-    expect(stepsAt(2, [5, 5, 20], { isCrouched: true })[0]?.strength).toBeLessThan(0.3);
+    const crouched = stepsAt(2, [5, 5, 20], { isCrouched: true })[0]?.strength ?? 1;
+    expect(crouched).toBeLessThan(0.3);
+    expect(stepsAt(1.1, [5, 5, 20], { isCrouched: true, isProne: true })[0]?.strength).toBeLessThan(crouched);
     expect(stepsAt(3, [5, 8, 20])).toEqual([]);
     expect(stepsAt(3, [5, 5, 20], { isSwimming: true })).toEqual([]);
   });

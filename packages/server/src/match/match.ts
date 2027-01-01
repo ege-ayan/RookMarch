@@ -216,6 +216,11 @@ export class Match {
     return this.#battle.tick;
   }
 
+  /** Whether the result is shown. */
+  get isOver(): boolean {
+    return this.#battle.standings.isOver;
+  }
+
   /** That of the match which is played now. */
   get world(): VoxelWorld {
     return this.#battle.stage.world;

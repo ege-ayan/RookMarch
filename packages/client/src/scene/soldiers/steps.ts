@@ -20,6 +20,8 @@ export type Motion = {
   aside: number;
   /** How crouched they are, from 0 to 1. */
   crouch: number;
+  /** 0 is on their feet or knees and 1 is flat on the ground. */
+  prone: number;
   /** 0 is on the ground and 1 is in the air. */
   air: number;
   /** How much a landing still bends their knees, from 0 to 1. */
@@ -60,6 +62,7 @@ const LEFT_PER_SECOND = {
   gait: 1e-4,
   heading: 1e-4,
   crouch: 1e-5,
+  prone: 2e-4,
   landing: 2e-4,
   recoil: 1e-5,
   flinch: 1e-3,
@@ -89,6 +92,7 @@ export const AT_REST: Motion = {
   ahead: 0,
   aside: 0,
   crouch: 0,
+  prone: 0,
   air: 0,
   landing: 0,
   fall: 0,
@@ -112,11 +116,11 @@ export function nextMotion(
   if (seconds <= 0) {
     return motion;
   }
-  const { feet, isAlive, isReloading, isParachuting, isAiming, isLit } = pose;
+  const { feet, isAlive, isReloading, isParachuting, isAiming, isLit, isProne } = pose;
   const isWalking = isAlive && !isCarried && !isParachuting;
   const way = isWalking ? ([feet[0] - from[0], feet[2] - from[2]] as const) : ([0, 0] as const);
   // A torch under a barrel only shows the way while the weapon points there.
-  const isReady = isAiming || isLit || motion.recoil > READY_RECOIL;
+  const isReady = isAiming || isLit || isProne || motion.recoil > READY_RECOIL;
   const recoil = motion.recoil * LEFT_PER_SECOND.recoil ** seconds;
   return {
     ...gaitOf(motion, way, pose.yaw, seconds),
@@ -124,6 +128,8 @@ export function nextMotion(
     age: motion.age + seconds,
     luck: isAlive ? (motion.luck + seconds * 7.3) % 1 : motion.luck,
     crouch: eased(motion.crouch, pose.isCrouched ? 1 : 0, LEFT_PER_SECOND.crouch, seconds),
+    // Whoever dies on the ground stays there.
+    prone: isAlive ? eased(motion.prone, isProne ? 1 : 0, LEFT_PER_SECOND.prone, seconds) : motion.prone,
     fall: isAlive ? 0 : Math.min(1, motion.fall + seconds / FALL_SECONDS),
     blow: Math.min(1, motion.blow + seconds / BLOW_SECONDS),
     load: MathUtils.clamp(motion.load + ((isReloading ? 1 : -1) * seconds) / LOAD_SECONDS, 0, 1),

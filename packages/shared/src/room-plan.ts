@@ -43,11 +43,19 @@ export type RoomSettings = {
 /** A bot that somebody has put on a side. Without a trade it takes one that its team lacks. */
 export type BotPlan = { side: Side; trade: Trade | null; difficulty: Difficulty };
 
-/** Someone who has a place in a room: a person by their name, or a bot by how well it plays. */
+/** Someone who has a place in a room: a person by their name, or a bot by how well it plays. `votes` want them gone. */
 export type RoomMember = { id: number } & (
-  | { side: Side; trade: Trade; name: string; difficulty: null }
+  | { side: Side; trade: Trade; name: string; difficulty: null; votes: number }
   | (BotPlan & { name: null })
 );
+
+/** One person alone never decides about another. */
+const FEWEST_VOTES = 2;
+
+/** How many votes send somebody away from among so many people: more than half of the others. */
+export function votesNeeded(people: number): number {
+  return Math.max(FEWEST_VOTES, Math.floor((people - 1) / 2) + 1);
+}
 
 /** Who plays on which side of a room, and by which rules. */
 export type RoomPlan = {

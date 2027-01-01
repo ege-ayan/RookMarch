@@ -6,15 +6,18 @@ import { type BotPlan, Difficulty, SIDES, USUAL_LENGTH } from "@rookmarch/shared
 import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
-import { Room } from "../match/room.ts";
+import { Room, type Visit } from "../match/room.ts";
 import { TickSchedule } from "../match/tick-schedule.ts";
 import { arenaOf, loadArenas } from "./arenas.ts";
-import type { OpenRoom } from "./lobby-object.ts";
+import type { KnownRoom } from "./lobby-object.ts";
 import { lobbyStub } from "./stubs.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
 /** How long an empty room waits for someone to come, or come back, before it closes. */
 const EMPTY_ROOM_LIFETIME_MS = 2 * 60 * 1000;
+
+/** Stands for somebody who left without having been in the battle. */
+const NEVER = -1;
 
 const RECORD_KEY = "room";
 const roomRecord = z.object({
@@ -102,7 +105,9 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   #serve(socket: WebSocket, record: RoomRecord): void {
-    this.#room ??= roomFor(record);
+    this.#room ??= roomFor(record, (visit) => {
+      this.#count(record, visit);
+    });
     const room = this.#room;
     const connection = new WebSocketConnection(socket);
     socket.binaryType = "arraybuffer";
@@ -129,15 +134,15 @@ export class RoomObject extends DurableObject<Env> {
 
   /** Runs a change to the room, which lives while somebody is there, and tells quick play what it has to know. */
   #tracked(record: RoomRecord, change: () => void): void {
-    const before = this.#entry;
+    const before = this.#entryOf(record);
     change();
     if (this.#playerCount === 0) {
       this.#stopLoop();
     } else {
       this.#startLoop();
     }
-    const after = this.#entry;
-    if (after?.players !== before?.players || after?.mode !== before?.mode) {
+    const after = this.#entryOf(record);
+    if (after.players !== before.players || after.mode !== before.mode || after.isOpen !== before.isOpen) {
       this.ctx.waitUntil(this.#report(record));
     }
   }
@@ -175,15 +180,22 @@ export class RoomObject extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + EMPTY_ROOM_LIFETIME_MS);
   }
 
-  /** What quick play has to know of this room, null while it sends nobody here. */
-  get #entry(): OpenRoom | null {
+  /** What the lobby has to know of this room. */
+  #entryOf({ mode, hasHost }: RoomRecord): KnownRoom {
     const room = this.#room;
-    return room?.isOpen === true ? { mode: room.mode, players: room.playerCount } : null;
+    return { mode: room?.mode ?? mode, players: this.#playerCount, isOpen: room?.isOpen ?? !hasHost };
   }
 
-  async #report({ code }: RoomRecord): Promise<void> {
-    const entry = this.#entry;
-    await (entry === null ? this.#lobby.forget(code) : this.#lobby.report(code, entry));
+  async #report(record: RoomRecord): Promise<void> {
+    await this.#lobby.report(record.code, this.#entryOf(record));
+  }
+
+  /** Writes down that somebody was here, but not who. */
+  #count({ hasHost }: RoomRecord, { seconds, secondsToBattle, matches }: Visit): void {
+    this.env.VISITS.writeDataPoint({
+      indexes: [hasHost ? "own room" : "quick match"],
+      doubles: [seconds, secondsToBattle ?? NEVER, matches, this.#playerCount],
+    });
   }
 
   async #record(): Promise<RoomRecord | null> {
@@ -191,7 +203,7 @@ export class RoomObject extends DurableObject<Env> {
   }
 }
 
-function roomFor({ mode, hasHost }: RoomRecord): Room {
+function roomFor({ mode, hasHost }: RoomRecord, visited: (visit: Visit) => void): Room {
   return new Room({
     hasHost,
     settings: {
@@ -206,5 +218,6 @@ function roomFor({ mode, hasHost }: RoomRecord): Room {
     bots: hasHost ? [] : REGULARS,
     arenaOf,
     random: Math.random,
+    visited,
   });
 }

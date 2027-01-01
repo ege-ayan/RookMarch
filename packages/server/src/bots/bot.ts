@@ -22,7 +22,7 @@ import { coverFrom } from "./cover.ts";
 import { FlakDuty } from "./flak-duty.ts";
 import { GunDuty } from "./gun-duty.ts";
 import { PlaneDuty } from "./plane-duty.ts";
-import { flatMetres, isFriendInTheWay, metresBetween, type Person, type Scene } from "./scene.ts";
+import { flatMetres, isFriendInTheWay, isInSight, metresBetween, type Person, type Scene } from "./scene.ts";
 import { between, SKILLS, type Skill } from "./skill.ts";
 import { TankDuty } from "./tank-duty.ts";
 import { Thrower } from "./thrower.ts";
@@ -44,6 +44,10 @@ const REACH: Readonly<Record<Trade, number>> = {
 };
 /** From here on a bot looks through its sights. */
 const SIGHTS_METRES = 12;
+/** Nobody lies down with an enemy nearer than this, in metres. */
+const LYING_METRES = 28;
+/** How many of them fire from the ground with weapons that do not need it. */
+const CAUTIOUS_CHANCE = 0.35;
 /** A shot is worth it within this many metres of the target. */
 const MISS_METRES = 0.55;
 /** Nobody waits for a better aim than this, in radians. */
@@ -134,6 +138,9 @@ export class Bot {
   #restsUntil = 0;
   /** Whether it rests on one knee, for a steadier hand and to be harder to see. */
   #crouches = false;
+  /** Whether it fires from the ground now, and whether it does so with any weapon. */
+  #lies = false;
+  readonly #isCautious: boolean;
   #glance: Look = { yaw: 0, pitch: 0 };
   #strafe: { side: -1 | 1; until: number } = { side: 1, until: 0 };
   #hiding: Hiding | null = null;
@@ -159,6 +166,7 @@ export class Bot {
     this.#thrower = new Thrower(skill.throwChance, random);
     this.#shakenHealth = SHAKEN_HEALTH.least + random() * SHAKEN_HEALTH.spread;
     this.#isCareless = random() < CARELESS_CHANCE;
+    this.#isCautious = random() < CAUTIOUS_CHANCE;
   }
 
   /** Whether it could man something: it is on foot, and nobody is near whom it has to fight. */
@@ -330,6 +338,13 @@ export class Bot {
     return mustRest ? { ...keys, crouch: true } : { ...keys, ...this.#sidestep(scene) };
   }
 
+  /** Far from an enemy the ground is the best place to fire from, if it can be seen from there. */
+  #canLie(weapon: Weapon, person: Person, metres: number, scene: Scene): boolean {
+    const wantsTo = metres > LYING_METRES && (ARSENAL[weapon].needsRest || this.#isCautious);
+    const { feet } = this.fighter.soldier.body;
+    return wantsTo && isInSight(scene, eyesOf({ feet, isCrouched: true, isProne: true }), chestOf(person));
+  }
+
   #fight({ person, since }: Target, eyes: Position, scene: Scene): Keys {
     const { arms } = this.fighter.soldier;
     const chest = chestOf(person);
@@ -349,9 +364,15 @@ export class Bot {
     const fire = isReady && isOnTarget && this.#trigger.pull(weapon, metres, scene.tick);
     const melee = metres < BLOW_METRES && isOnTarget;
     const keys: Keys = { slot, aim, crouch: aim && ARSENAL[weapon].needsRest, fire, melee };
+    if ((scene.tick + this.fighter.id) % LOOK_TICKS === 0) {
+      this.#lies = aim && this.#canLie(weapon, person, metres, scene);
+    }
     const closesIn = metres > REACH[this.fighter.trade] ? this.#approach(person.feet, scene) : null;
     if (closesIn !== null) {
       return { ...keys, ...closesIn };
+    }
+    if (this.#lies) {
+      return { ...keys, prone: true };
     }
     // Whoever walks hits nothing far away, so it moves only between two bursts.
     const mustStand = aim && !this.#trigger.isResting(scene.tick);

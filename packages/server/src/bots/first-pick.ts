@@ -3,7 +3,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Fighter } from "../match/fighter.ts";
 
 /** Nobody waits longer than this for people who do not make up their minds, or who have left their computer. */
-const MOST_TICKS = TICKS_PER_SECOND * 60;
+const MOST_TICKS = TICKS_PER_SECOND * 25;
 
 /** As a match begins, people choose what to come in before bots get any of it. */
 export class FirstPick {

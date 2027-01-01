@@ -154,6 +154,11 @@
   box-shadow: 0 0 2.6rem rgb(216 102 47 / 0.6);
 }
 
+.orders .company {
+  color: var(--allies);
+  font-size: 1.35rem;
+}
+
 .orders footer {
   display: flex;
   gap: 1.5rem;

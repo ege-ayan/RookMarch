@@ -1,5 +1,5 @@
 import type { Position } from "../movement/collision.ts";
-import { CROUCHED, STANDING } from "../movement/player.ts";
+import { type Posture, sizeOf } from "../movement/player.ts";
 import { entryInto, grown, type HitBox } from "./boxes.ts";
 
 export const BodyPart = {
@@ -31,6 +31,8 @@ export type Target = {
   feet: Position;
   yaw: number;
   isCrouched: boolean;
+  /** Lies flat on the ground, with the legs behind them. False by default. */
+  isProne?: boolean;
   /** Has nothing but their head above the water. False by default. */
   isSwimming?: boolean;
   /** How far their head is out to their right, in metres, 0 by default. */
@@ -45,10 +47,12 @@ export type Target = {
 export function chestOf({
   feet: [x, y, z],
   isCrouched,
+  isProne = false,
   isSwimming = false,
-}: Pick<Target, "feet" | "isCrouched" | "isSwimming">): Position {
-  const { height, eyes } = isCrouched ? CROUCHED : STANDING;
-  return [x, y + (isSwimming ? eyes : height * 0.6), z];
+}: Pick<Target, "feet" | "isCrouched" | "isProne" | "isSwimming">): Position {
+  const { height, eyes } = sizeOf({ isCrouched, isProne });
+  // Somebody who lies has their chest right under their chin.
+  return [x, y + (isSwimming ? eyes : height * (isProne ? 0.5 : 0.6)), z];
 }
 
 /** `share` is how much of the line lies before the hit, from 0 to 1. */
@@ -75,6 +79,23 @@ const CROUCHED_BOXES: readonly PartBox[] = [
   { part: BodyPart.leg, from: [-0.2, 0, -0.5], to: [0.2, 0.4, 0.2] },
 ];
 
+/** The head is where it is above the feet of others, and everything else lies behind it. */
+const PRONE_BOXES: readonly PartBox[] = [
+  { part: BodyPart.head, from: [-0.16, 0.4, -0.2], to: [0.16, 0.76, 0.16] },
+  { part: BodyPart.chest, from: [-0.2, 0.08, 0], to: [0.2, 0.4, 0.5] },
+  { part: BodyPart.stomach, from: [-0.2, 0.02, 0.5], to: [0.2, 0.32, 0.85] },
+  { part: BodyPart.arm, from: [-0.38, 0, -0.4], to: [-0.2, 0.42, 0.2] },
+  { part: BodyPart.arm, from: [0.2, 0, -0.4], to: [0.38, 0.42, 0.2] },
+  { part: BodyPart.leg, from: [-0.26, 0, 0.85], to: [0.26, 0.26, 1.65] },
+];
+
+function boxesOf({ isCrouched, isProne = false }: Posture): readonly PartBox[] {
+  if (isProne) {
+    return PRONE_BOXES;
+  }
+  return isCrouched ? CROUCHED_BOXES : STANDING_BOXES;
+}
+
 /** How far each part of a body goes along with a head that leans out. */
 const LEANING_SHARE: Readonly<Partial<Record<BodyPart, number>>> = {
   [BodyPart.head]: 1,
@@ -90,8 +111,8 @@ function leaning({ part, from, to }: PartBox, metres: number): PartBox {
 
 /** The first part of a body on the straight line between two places, or within `margin` metres of it, or null. */
 export function firstBodyPart(target: Target, from: Position, to: Position, margin = 0): BodyHit | null {
-  const { size = 1, extras = [], isCrouched, lean = 0 } = target;
-  const boxes = isCrouched ? CROUCHED_BOXES : STANDING_BOXES;
+  const { size = 1, extras = [], lean = 0 } = target;
+  const boxes = boxesOf(target);
   const [start, end] = [seenFrom(target, from, size), seenFrom(target, to, size)];
   let first: BodyHit | null = null;
   for (const { part, ...box } of [

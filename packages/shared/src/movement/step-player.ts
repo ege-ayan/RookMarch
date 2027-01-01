@@ -5,7 +5,15 @@ import { type Body, isFree, moved, type Position, sweep } from "./collision.ts";
 import { deckUnder, type Hull, isInHull, motionAt } from "./hulls.ts";
 import { type Ladder, ladderAt, topOf } from "./ladders.ts";
 import { leanAfter } from "./leaning.ts";
-import { CROUCHED, PLAYER_HALF_WIDTH, type PlayerInput, type PlayerState, STANDING } from "./player.ts";
+import {
+  CROUCHED,
+  PLAYER_HALF_WIDTH,
+  type PlayerInput,
+  type PlayerState,
+  type Posture,
+  STANDING,
+  sizeOf,
+} from "./player.ts";
 import { afloatAfter, canDive, isDiving, isSwimming, swimSpeed } from "./swimming.ts";
 import { paceAt } from "./wading.ts";
 
@@ -15,6 +23,7 @@ const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 const WALK_SPEED = 4.5;
 const SPRINT_SPEED = 6.8;
 const CROUCH_SPEED = 2.2;
+const CRAWL_SPEED = 1.1;
 const AIM_SPEED = 2.8;
 /** Clears two blocks, but not three. */
 const JUMP_SPEED = 6.9;
@@ -91,25 +100,37 @@ function stepBody(
   pace: number,
 ): Stepped {
   const isAfloat = isSwimming(state);
-  const isCrouched = (input.crouch && (!isAfloat || canDive(state))) || !hasRoomToStand(world, state);
-  const body: Body = {
-    feet: state.feet,
-    halfWidth: PLAYER_HALF_WIDTH,
-    height: (isCrouched ? CROUCHED : STANDING).height,
-  };
+  const posture = postureAfter(world, state, input);
+  const body: Body = { feet: state.feet, halfWidth: PLAYER_HALF_WIDTH, height: sizeOf(posture).height };
   if (state.climbTicks > 0) {
-    return pulledUp(world, body, { ...state, isCrouched }, input, hulls);
+    return pulledUp(world, body, { ...state, ...posture }, input, hulls);
   }
-  const speed = isAfloat ? swimSpeed(input, isDiving(state)) : speedOf(input, isCrouched) * groundPace(world, state);
+  const speed = isAfloat ? swimSpeed(input, isDiving(state)) : speedOf(input, posture) * groundPace(world, state);
   const wish = wantedVelocity(input, speed * pace);
-  const ladder = input.jump || state.isParachuting || state.hasParachute ? null : ladderAt(world, state.feet);
+  const letsGo = input.jump || posture.isProne || state.isParachuting || state.hasParachute;
+  const ladder = letsGo ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {
-    return climbed(world, body, ladder, wish, { ...state, isCrouched });
+    return climbed(world, body, ladder, wish, { ...state, ...posture });
   }
-  const next = { ...state, isCrouched };
+  const next = { ...state, ...posture };
+  // From the ground somebody has to get up before they can jump.
+  const wanted = state.isProne ? { ...input, jump: false } : input;
   return state.isGrounded
-    ? fromTheGround(world, body, next, input, { wish, hulls })
-    : flying(world, body, next, input, { wish, hulls });
+    ? fromTheGround(world, body, next, wanted, { wish, hulls })
+    : flying(world, body, next, wanted, { wish, hulls });
+}
+
+/** Nobody lies down in the air or in deep water, and nobody gets up where there is no room to. */
+function postureAfter(
+  world: VoxelWorld,
+  state: PlayerState,
+  input: PlayerInput,
+): Pick<PlayerState, "isCrouched" | "isProne"> {
+  const isAfloat = isSwimming(state);
+  const canLie = !isAfloat && state.climbTicks === 0 && (state.isGrounded || state.isProne);
+  const isProne = (input.prone && canLie) || (state.isProne && !hasRoomFor(world, state.feet, CROUCHED));
+  const mustCrouch = state.isCrouched && !hasRoomFor(world, state.feet, STANDING);
+  return { isProne, isCrouched: isProne || (input.crouch && (!isAfloat || canDive(state))) || mustCrouch };
 }
 
 function flying(
@@ -190,8 +211,8 @@ function onTheGround(
   hulls: readonly Hull[],
 ): Stepped {
   const walk = walkAlong(world, body, accelerate(state, wish));
-  const { isCrouched, lean } = state;
-  const stance = { ...ON_LADDER, isGrounded: true, isCrouched, lean };
+  const { isCrouched, isProne, lean } = state;
+  const stance = { ...ON_LADDER, isGrounded: true, isCrouched, isProne, lean };
   const settled = fallen(world, walk.body, -STEP_DOWN, hulls, STEP_METRES);
   if (settled.isStopped) {
     return stateOf(settled.body, walk.velocity, 0, stance);
@@ -209,8 +230,8 @@ function inTheAir(world: VoxelWorld, body: Body, state: PlayerState, { wish, ris
   const isGrounded = isStopped && rise <= 0;
   const isParachuting = state.isParachuting && !isGrounded;
   const hasParachute = state.hasParachute && !isGrounded;
-  const { isCrouched, lean } = state;
-  const stance = { isGrounded, isCrouched, isParachuting, hasParachute, lean, climbTicks: 0 };
+  const { isCrouched, isProne, lean } = state;
+  const stance = { isGrounded, isCrouched, isProne, isParachuting, hasParachute, lean, climbTicks: 0 };
   return stateOf(landed, walk.velocity, isStopped ? 0 : rise, stance);
 }
 
@@ -291,7 +312,8 @@ function pulledUp(
   const ahead = bodyAhead(body, across, CLIMB_REACH);
   const isOver = ahead === null || hasRoomAt(world, ahead, 0, hulls);
   const climbTicks = Math.min(state.climbTicks, isOver ? CLIMB.overTicks : CLIMB.mostTicks) - 1;
-  const stance = { ...ON_LADDER, isGrounded: false, isCrouched: state.isCrouched, lean: state.lean, climbTicks };
+  const { isCrouched, isProne, lean } = state;
+  const stance = { ...ON_LADDER, isGrounded: false, isCrouched, isProne, lean, climbTicks };
   if (isOver) {
     const walk = slide(world, body, across);
     return stateOf(walk.body, walk.velocity, 0, stance);
@@ -307,7 +329,7 @@ function climbed(
   body: Body,
   ladder: Ladder,
   wish: Horizontal,
-  { isCrouched, lean }: PlayerState,
+  { isCrouched, isProne, lean }: PlayerState,
 ): Stepped {
   const inwards = towards(ladder, wish);
   const left = topOf(ladder) - body.feet[1];
@@ -323,7 +345,13 @@ function climbed(
   const walk = slide(world, body, velocity);
   const free = sweep(world, walk.body, 1, rise * TICK_SECONDS);
   const isGrounded = rise < 0 && free !== rise * TICK_SECONDS;
-  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, { ...ON_LADDER, isGrounded, isCrouched, lean });
+  return stateOf(moved(walk.body, 1, free), walk.velocity, 0, {
+    ...ON_LADDER,
+    isGrounded,
+    isCrouched,
+    isProne,
+    lean,
+  });
 }
 
 /** The part of a velocity that leads to the wall of a ladder. */
@@ -339,8 +367,8 @@ function rounded([x, y, z]: Position): Position {
   return [Math.fround(x), Math.fround(y), Math.fround(z)];
 }
 
-function hasRoomToStand(world: VoxelWorld, { feet, isCrouched }: PlayerState): boolean {
-  return !isCrouched || isFree(world, { feet, halfWidth: PLAYER_HALF_WIDTH, height: STANDING.height });
+function hasRoomFor(world: VoxelWorld, feet: Position, { height }: { height: number }): boolean {
+  return isFree(world, { feet, halfWidth: PLAYER_HALF_WIDTH, height });
 }
 
 function wantedVelocity(input: PlayerInput, metresPerSecond: number): Horizontal {
@@ -355,7 +383,10 @@ function wantedVelocity(input: PlayerInput, metresPerSecond: number): Horizontal
   return [(input.right * cos - input.forward * sin) * speed, (-input.right * sin - input.forward * cos) * speed];
 }
 
-function speedOf(input: PlayerInput, isCrouched: boolean): number {
+function speedOf(input: PlayerInput, { isCrouched, isProne = false }: Posture): number {
+  if (isProne) {
+    return CRAWL_SPEED;
+  }
   if (isCrouched) {
     return CROUCH_SPEED;
   }

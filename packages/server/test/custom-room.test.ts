@@ -79,7 +79,14 @@ let room: Room;
 let host: Member;
 
 beforeEach(() => {
-  room = new Room({ hasHost: true, settings, bots: [], arenaOf: () => arena, random: () => 0.5 });
+  room = new Room({
+    hasHost: true,
+    settings,
+    bots: [],
+    arenaOf: () => arena,
+    random: () => 0.5,
+    visited: () => undefined,
+  });
   host = new Member(room, "Ege");
 });
 

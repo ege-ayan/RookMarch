@@ -16,6 +16,7 @@ function pose(x: number, yaw = 0): PlayerPose {
     yaw,
     pitch: 0,
     isCrouched: false,
+    isProne: false,
     isAiming: false,
     isAlive: true,
     weapon: Weapon.garand,

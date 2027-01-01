@@ -54,7 +54,7 @@ export function spreadOf({ body, arms }: Soldier, input: Pick<PlayerInput, "aim"
   const { isBlade, spread } = ARSENAL[weapon];
   const unsteady = input.aim ? spread.hip * AIMED_STANDING_SHARE : spread.hip;
   const steady = isSteady(weapon, { body, arms }, input) ? spread.aimed : unsteady;
-  const share = arms.isBraced ? BRACED_SHARE : 1;
+  const share = arms.isBraced || body.isProne ? BRACED_SHARE : 1;
   return isBlade ? 0 : (steady + (arms.unrest / MOST_UNREST) * UNREST_RADIANS) * share;
 }
 

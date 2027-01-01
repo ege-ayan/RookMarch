@@ -15,8 +15,9 @@ import {
   type RoomSettings,
   SIDES,
   Side,
+  votesNeeded,
 } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 
 import type { Random } from "../bots/aim.ts";
@@ -32,7 +33,30 @@ type Person = {
   loadouts: LoadoutSet;
   /** Whether what they send may still be meant for a match that has ended. */
   isSettling: boolean;
+  /** For how many ticks nothing has come from them. */
+  silentTicks: number;
+  /** The one whom they want gone, in a room without a host. */
+  votedId: number | null;
+  visit: Visit;
 };
+
+/** What is counted of somebody's time in a room. It says nothing about who they are. */
+export type Visit = {
+  seconds: number;
+  /** How long it took until they asked to go into battle, null if they never did. */
+  secondsToBattle: number | null;
+  /** How many matches ended while they were there. */
+  matches: number;
+};
+
+/**
+ * Even a page that nobody sees says something once a minute. A computer that has gone to sleep does not, and its
+ * connection may last for many minutes more.
+ */
+const MOST_SILENT_TICKS = TICKS_PER_SECOND * 90;
+
+/** What only the host of a room may ask for. */
+type HostOrder = Exclude<RoomOrder, { order: typeof OrderType.move | typeof OrderType.vote }>;
 
 export type RoomSetup = {
   /** Whether a host prepares each match. Else one begins as soon as somebody comes. */
@@ -42,6 +66,8 @@ export type RoomSetup = {
   bots: readonly BotPlan[];
   arenaOf: (map: MapId) => Arena;
   random: Random;
+  /** Hears of everybody who leaves. */
+  visited: (visit: Visit) => void;
 };
 
 /** The people in a room, what they plan, and their match. Knows nothing of the platform it runs on. */
@@ -54,6 +80,10 @@ export class Room {
   /** In the order in which they came. */
   readonly #people = new Map<Connection, Person>();
   readonly #bots = new Map<number, BotPlan>();
+  /** On which side those were who have left, by their names. Whoever was cut off comes back to their friends. */
+  readonly #formerSides = new Map<string, Side>();
+  /** The names of those whom the others have sent away. */
+  readonly #unwanted = new Set<string>();
   /** Null while the host prepares one, and while nobody is here. */
   #match: Match | null = null;
 
@@ -86,11 +116,28 @@ export class Room {
 
   /** Runs one tick. Call it `TICKS_PER_SECOND` times a second. */
   step(): void {
+    for (const [connection, person] of this.#people) {
+      person.silentTicks += 1;
+      person.visit.seconds += 1 / TICKS_PER_SECOND;
+      if (person.silentTicks > MOST_SILENT_TICKS) {
+        this.#dismiss(connection, CloseCode.silent);
+      }
+    }
+    const wasOver = this.#match?.isOver === true;
     this.#match?.step();
+    if (this.#match?.isOver === true && !wasOver) {
+      for (const { visit } of this.#people.values()) {
+        visit.matches += 1;
+      }
+    }
   }
 
   /** A packet that breaks the protocol ends its sender's connection and touches nobody else. */
   receive(connection: Connection, packet: Uint8Array): void {
+    const person = this.#people.get(connection);
+    if (person !== undefined) {
+      person.silentTicks = 0;
+    }
     try {
       this.#handle(connection, decodeClientMessage(packet));
     } catch (error) {
@@ -103,7 +150,15 @@ export class Room {
 
   /** Safe to call for a connection that never joined or has already left. */
   leave(connection: Connection): void {
-    if (this.#people.delete(connection)) {
+    const person = this.#people.get(connection);
+    if (person !== undefined) {
+      this.#people.delete(connection);
+      this.#formerSides.set(person.name, person.side);
+      for (const other of this.#people.values()) {
+        // Somebody else may get the number.
+        other.votedId = other.votedId === person.id ? null : other.votedId;
+      }
+      this.#setup.visited(person.visit);
       this.#match?.leave(connection);
       if (this.#people.size === 0) {
         // Whoever comes next begins a match of their own.
@@ -156,8 +211,15 @@ export class Room {
       this.#dismiss(connection, CloseCode.roomFull);
       return;
     }
-    const side = this.#emptierSide();
-    const person = { id: this.#freeId(), name, side, loadouts: issued(wanted), isSettling: false };
+    if (this.#unwanted.has(name)) {
+      this.#dismiss(connection, CloseCode.votedOut);
+      return;
+    }
+    const person = {
+      ...{ id: this.#freeId(), name, side: this.#sideFor(name), loadouts: issued(wanted) },
+      ...{ isSettling: false, silentTicks: 0, votedId: null },
+      visit: { seconds: 0, secondsToBattle: null, matches: 0 },
+    };
     this.#people.set(connection, person);
     if (!this.#setup.hasHost) {
       this.#match ??= this.#newMatch();
@@ -175,6 +237,9 @@ export class Room {
     const isCommand = message.type === ClientMessageType.commands;
     if (person.isSettling && isCommand && message.commands[0]?.sequence === 1) {
       person.isSettling = false;
+    }
+    if (message.type === ClientMessageType.respawn) {
+      person.visit.secondsToBattle ??= person.visit.seconds;
     }
     const isLate = this.#match === null || person.isSettling;
     if (!isLate && this.#match?.handle(connection, message) === false) {
@@ -200,13 +265,15 @@ export class Room {
     }
     if (order.order === OrderType.move) {
       this.#move(connection, person, order.side);
+    } else if (order.order === OrderType.vote) {
+      this.#vote(person, order.id);
     } else if (person.id === this.#hostId) {
       this.#obeyHost(person, order);
     }
     this.#announce();
   }
 
-  #obeyHost(host: Person, order: Exclude<RoomOrder, { order: typeof OrderType.move }>): void {
+  #obeyHost(host: Person, order: HostOrder): void {
     switch (order.order) {
       case OrderType.settle:
         this.#settle(order.settings);
@@ -267,6 +334,24 @@ export class Room {
         this.#dismiss(connection, CloseCode.sentAway);
       }
     }
+  }
+
+  /** Only strangers vote. Friends have a host. */
+  #vote(voter: Person, id: number | null): void {
+    if (this.#setup.hasHost || voter.id === id) {
+      return;
+    }
+    voter.votedId = id;
+    for (const [connection, person] of this.#people) {
+      if (person.id === id && this.#votesAgainst(person) >= votesNeeded(this.#people.size)) {
+        this.#unwanted.add(person.name);
+        this.#dismiss(connection, CloseCode.votedOut);
+      }
+    }
+  }
+
+  #votesAgainst({ id }: Person): number {
+    return Array.from(this.#people.values()).filter(({ votedId }) => votedId === id).length;
   }
 
   #start(): void {
@@ -333,6 +418,17 @@ export class Room {
     return this.mode !== Mode.night && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
   }
 
+  /** Where somebody was before, as long as that is fair, and else where they are needed most. */
+  #sideFor(name: string): Side {
+    const former = this.#formerSides.get(name);
+    return former !== undefined && this.#mayComeBackTo(former) ? former : this.#emptierSide();
+  }
+
+  #mayComeBackTo(side: Side): boolean {
+    const [here, there] = [this.#peopleOn(side), this.#peopleOn(side === Side.west ? Side.east : Side.west)];
+    return here.length < TEAM_SIZE && (this.#setup.hasHost || here.length <= there.length);
+  }
+
   /** Where whoever comes next is needed most. */
   #emptierSide(): Side {
     const [west, east] = SIDES.map((side) => {
@@ -360,8 +456,10 @@ export class Room {
   /** The people of a side, and what each is for the country that the first match gives it. */
   #membersOn(side: Side): RoomMember[] {
     const team = teamsOf(mapOf(this.#maps[0]))[side];
-    return this.#peopleOn(side).map(({ id, name, loadouts }) => {
-      return { id, side, trade: tradeOf(loadouts[team]), name, difficulty: null };
+    return this.#peopleOn(side).map((person) => {
+      const { id, name, loadouts } = person;
+      const votes = this.#votesAgainst(person);
+      return { id, side, trade: tradeOf(loadouts[team]), name, difficulty: null, votes };
     });
   }
 
@@ -382,8 +480,8 @@ export class Room {
 
   #announce(): void {
     const plan = this.#plan;
-    for (const [connection, { id }] of this.#people) {
-      connection.send(encodePlan({ ...plan, selfId: id }));
+    for (const [connection, { id, votedId }] of this.#people) {
+      connection.send(encodePlan({ ...plan, selfId: id, votedId }));
     }
   }
 }

@@ -95,7 +95,7 @@ Built on 28 December 2026. The four maps that this document first described (Sai
 - The middle is at about (512, 320), and x grows to the east. The fight on foot is between x 330 and x 720, from z 100 to z 540.
 - Depots with four tanks a side stand at x 190 and x 840, airfields with four aircraft at x 75 and x 950 (`kit/bases.ts`). Every kind of vehicle is on every map.
 - Three starts a side, 160-190 m from the middle on foot. No start sees one of the other side. Neither team has a way to the middle that is more than 15 % longer than that of the other.
-- 18-19 places worth holding. The first is the middle. Three of them are the zones A, B and C, from the west to the east, more than 100 m apart.
+- 18-19 places worth holding. The first is the middle. Three of them are the zones A, B and C, from the west to the east, more than 100 m apart. What decides a match is the way from a side's own zone to the middle one: 50 m more of it made one side win five matches out of six. Where bots win more than two thirds of 20 matches from one side, move a zone.
 - 11-13 posts for tanks, each of which every tank can reach.
 - One landmark for each third of the map, in a different silhouette, so that people know where they are.
 - Everything is laid out in `plan.ts` as streets, lots and lists of places. A `SitePlan` knows which ground is taken, so that trees, wrecks and litter never stand in a door, on a post or in a way.

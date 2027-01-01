@@ -10,6 +10,7 @@ import "./hud/kill-feed.css";
 import "./hud/strike-report.css";
 import "./hud/deployment-screen.css";
 import "./hud/spawn-points.css";
+import "./orders/orders.css";
 import "./hud/capture-badge.css";
 import "./hud/zones.css";
 import "./play/marks.css";

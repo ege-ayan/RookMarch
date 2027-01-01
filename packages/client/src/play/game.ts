@@ -1,8 +1,8 @@
-import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
-import { heldWeapon, shownWeapon } from "@rookmarch/shared/combat/soldier";
-import type { Title } from "@rookmarch/shared/honours";
+import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
+import type { Medal, Title } from "@rookmarch/shared/honours";
 import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
@@ -55,6 +55,7 @@ import {
   hasTrigger,
   hudFlight,
   hudGear,
+  hudPosture,
   hudVehicle,
   hudWeapon,
   secondsLeft,
@@ -74,6 +75,7 @@ import { type Bearers, beamsOf, cockpitLamp, planeMarkers, spillOf } from "../ni
 import { rememberAct } from "../night/furthest-act.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
+import { FirstOrders, type Situation } from "../orders/first-orders.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Flight } from "../scene/cockpits/flight-readings.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
@@ -152,6 +154,8 @@ export type GameEvents = {
   /** Null while nobody plays. */
   hudChanged: (state: HudState | null) => void;
   newsArrived: (news: HudNews) => void;
+  /** The player has carried out one more of their first orders, and so many in all. */
+  orderDone: (done: number) => void;
   /** Null once the player has left. */
   standingsChanged: (standings: Standings | null) => void;
   /** The connection to the room ended without `leave`. */
@@ -275,6 +279,9 @@ export class Game {
   readonly #beacons = new Beacons();
   /** Those of a match that is about them, as the last frame showed them. */
   #zones: readonly ShownZone[] = [];
+  readonly #orders: FirstOrders;
+  /** All that the player has earned in this match. */
+  #medals: Medal[] = [];
   /** The store in front of the player. */
   #store: HudStore | null = null;
   /** The match as the last frame showed it. */
@@ -307,6 +314,7 @@ export class Game {
     this.#events = events;
     this.#loadouts = chosenLoadouts(settings);
     this.#volume = settings.volume;
+    this.#orders = new FirstOrders(settings.ordersDone);
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#battlefield.stage, settings);
     this.#footfalls = new Footfalls(this.#world);
@@ -322,7 +330,7 @@ export class Game {
     this.#strikePicture = surface.strikePicture;
     this.#map = new BattleMap(surface.map, this.#world);
     this.#pointer = new Pointer(surface.pointer);
-    this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings.sensitivity, events.steeringChanged);
+    this.#controls = new Controls({ canvas, pointer: this.#pointer }, settings, events.steeringChanged);
     this.#nextFrame = requestAnimationFrame(this.#frame);
     void this.#warmUp();
     void this.#drawMap();
@@ -365,12 +373,13 @@ export class Game {
   }
 
   apply(settings: Settings): void {
-    const { sensitivity, volume } = settings;
+    const { volume } = settings;
     const loadouts = chosenLoadouts(settings);
     this.#volume = volume;
     this.#sounds?.setVolume(volume);
     this.#view.setQuality(settings);
-    this.#controls.sensitivity = sensitivity;
+    this.#controls.apply(settings);
+    this.#orders.done = settings.ordersDone;
     if (loadouts !== this.#loadouts) {
       this.#loadouts = loadouts;
       this.#match?.choose(loadouts);
@@ -380,107 +389,116 @@ export class Game {
   /** Joins the match in a room. */
   enter(visit: Visit): void {
     this.#hasAsked = false;
-    this.#match = new Match(this.#world, { ...visit, loadouts: this.#loadouts }, this.#conditions, {
-      roomChanged: this.#events.roomChanged,
-      standingsChanged: (standings) => {
-        this.#tellTitles(standings);
-        this.#events.standingsChanged(standings);
+    this.#match = new Match(
+      this.#world,
+      { code: visit.code, name: visit.name, loadouts: this.#loadouts },
+      this.#conditions,
+      {
+        roomChanged: this.#events.roomChanged,
+        standingsChanged: (standings) => {
+          this.#tellTitles(standings);
+          this.#events.standingsChanged(standings);
+        },
+        closed: this.#events.closed,
+        mapEntered: async (map, hour) => {
+          const { id: former } = this.#battlefield.map;
+          const arrival = this.#battlefield.enter(map, this.#view);
+          this.#tellLoading();
+          await arrival;
+          if (map !== former) {
+            void this.#drawMap();
+          }
+          this.#battleNight = hour === Hour.night ? new BattleNight(this.#battlefield.stage) : null;
+        },
+        gathered: () => {
+          this.#forget();
+        },
+        nightChanged: (state, before) => {
+          this.#beginNight();
+          this.#tellNight(state, before);
+        },
+        zonesChanged: (zones, before) => {
+          const flags = ZONE_LETTERS.map((name) => ({ name, stronghold: null }));
+          this.#tellFlags(zones, before, flags);
+        },
+        strongholdsChanged: (strongholds, before) => {
+          const flags = this.#battlefield.map.strongholds.map(({ kind }) => {
+            return { name: STRONGHOLDS[kind].name, stronghold: kind };
+          });
+          this.#tellFlags(strongholds, before, flags);
+        },
+        restarted: () => {
+          this.#night?.forget();
+          this.#zoneScene.forget();
+          this.#beacons.forget();
+          this.#deployment.reset();
+          this.#titles.clear();
+          this.#praises.forget();
+          this.#medals = [];
+        },
+        pointedOut: (beacon) => {
+          this.#beacons.hear(beacon, performance.now());
+          this.#sounds?.beacon();
+        },
+        nextMapKnown: (map) => {
+          this.#battlefield.expect(map, this.#view);
+        },
+        spawned: (yaw) => {
+          this.#hasAsked = false;
+          this.#orders.comeIn(this.#deployment.isAhead);
+          this.#deployment.forget();
+          this.#aftermath.forget();
+          this.#isMapOpen = false;
+          this.#controls.face(yaw, 0);
+        },
+        fired: (shooterId, bullets) => {
+          this.#showShot(shooterId, bullets);
+        },
+        hit: (news) => {
+          this.#sounds?.hit(news.part === HitPart.head);
+          this.#orders.hit();
+          if (news.isKill) {
+            this.#sounds?.kill();
+          }
+          this.#events.newsArrived({ kind: HudNewsKind.hit, ...news });
+        },
+        hurt: (from) => {
+          this.#sounds?.hurt();
+          this.#events.newsArrived({ kind: HudNewsKind.hurt, angle: this.#angleTo(from) });
+        },
+        killed: (news) => {
+          this.#tellKill(news);
+        },
+        wrecked: (news) => {
+          this.#tellWreck(news);
+        },
+        burst: (ending) => {
+          this.#spectacle.burst(ending, this.#hearing());
+        },
+        crushed: (breach) => {
+          this.#spectacle.crush(breach, this.#hearing());
+        },
+        restored: (blocks) => {
+          this.#spoil(chunksShowing(blocks));
+        },
+        struck: (news) => {
+          this.#tellStrike(news);
+        },
+        honoured: (medals) => {
+          this.#medals.push(...medals);
+          this.#praises.add(
+            medals.map((medal) => ({ medal })),
+            performance.now(),
+          );
+        },
+        built: (blocks) => {
+          this.#spectacle.build(blocks, this.#hearing());
+        },
+        chunksReplaced: (chunks) => {
+          this.#spoil(chunksAround(chunks));
+        },
       },
-      closed: this.#events.closed,
-      mapEntered: async (map, hour) => {
-        const { id: former } = this.#battlefield.map;
-        const arrival = this.#battlefield.enter(map, this.#view);
-        this.#tellLoading();
-        await arrival;
-        if (map !== former) {
-          void this.#drawMap();
-        }
-        this.#battleNight = hour === Hour.night ? new BattleNight(this.#battlefield.stage) : null;
-      },
-      gathered: () => {
-        this.#forget();
-      },
-      nightChanged: (state, before) => {
-        this.#beginNight();
-        this.#tellNight(state, before);
-      },
-      zonesChanged: (zones, before) => {
-        const flags = ZONE_LETTERS.map((name) => ({ name, stronghold: null }));
-        this.#tellFlags(zones, before, flags);
-      },
-      strongholdsChanged: (strongholds, before) => {
-        const flags = this.#battlefield.map.strongholds.map(({ kind }) => {
-          return { name: STRONGHOLDS[kind].name, stronghold: kind };
-        });
-        this.#tellFlags(strongholds, before, flags);
-      },
-      restarted: () => {
-        this.#night?.forget();
-        this.#zoneScene.forget();
-        this.#beacons.forget();
-        this.#deployment.reset();
-        this.#titles.clear();
-        this.#praises.forget();
-      },
-      pointedOut: (beacon) => {
-        this.#beacons.hear(beacon, performance.now());
-        this.#sounds?.beacon();
-      },
-      nextMapKnown: (map) => {
-        this.#battlefield.expect(map, this.#view);
-      },
-      spawned: (yaw) => {
-        this.#hasAsked = false;
-        this.#deployment.forget();
-        this.#aftermath.forget();
-        this.#isMapOpen = false;
-        this.#controls.face(yaw, 0);
-      },
-      fired: (shooterId, bullets) => {
-        this.#showShot(shooterId, bullets);
-      },
-      hit: (news) => {
-        this.#sounds?.hit(news.part === HitPart.head);
-        if (news.isKill) {
-          this.#sounds?.kill();
-        }
-        this.#events.newsArrived({ kind: HudNewsKind.hit, ...news });
-      },
-      hurt: (from) => {
-        this.#sounds?.hurt();
-        this.#events.newsArrived({ kind: HudNewsKind.hurt, angle: this.#angleTo(from) });
-      },
-      killed: (news) => {
-        this.#tellKill(news);
-      },
-      wrecked: (news) => {
-        this.#tellWreck(news);
-      },
-      burst: (ending) => {
-        this.#spectacle.burst(ending, this.#hearing());
-      },
-      crushed: (breach) => {
-        this.#spectacle.crush(breach, this.#hearing());
-      },
-      restored: (blocks) => {
-        this.#spoil(chunksShowing(blocks));
-      },
-      struck: (news) => {
-        this.#tellStrike(news);
-      },
-      honoured: (medals) => {
-        this.#praises.add(
-          medals.map((medal) => ({ medal })),
-          performance.now(),
-        );
-      },
-      built: (blocks) => {
-        this.#spectacle.build(blocks, this.#hearing());
-      },
-      chunksReplaced: (chunks) => {
-        this.#spoil(chunksAround(chunks));
-      },
-    });
+    );
   }
 
   leave(): void {
@@ -533,6 +551,7 @@ export class Game {
     this.#aftermath.forget();
     this.#titles.clear();
     this.#praises.forget();
+    this.#medals = [];
     this.#view.hideStrike();
     this.#isMapOpen = false;
     this.#events.newsArrived({ kind: HudNewsKind.left });
@@ -585,6 +604,10 @@ export class Game {
     this.#listen(viewer, viewpoint.eyes, seconds);
     const zones = this.#shownZones(seconds);
     this.#zones = zones;
+    if (this.#orders.advance(this.#situation())) {
+      this.#sounds?.beacon();
+      this.#events.orderDone(this.#orders.done);
+    }
     const cost = this.isHidden
       ? NOTHING_DRAWN
       : this.#view.draw({
@@ -689,6 +712,10 @@ export class Game {
 
   /** What the player asks for. At the wheel, that is where the gun must point and not where they look. */
   #input(): PlayerInput {
+    const soldier = this.#walkingPlayer()?.soldier;
+    if (soldier === undefined || soldier.isDown || isSwimming(soldier.body)) {
+      this.#controls.getUp();
+    }
     const input = this.#controls.read();
     const player = this.#match?.player ?? null;
     const tank = this.#ownTank();
@@ -804,7 +831,8 @@ export class Game {
       speed: body.isGrounded ? speed : 0,
       aside: body.velocity[0] * Math.cos(this.#look.yaw) - body.velocity[2] * Math.sin(this.#look.yaw),
       climb: body.isGrounded ? 0 : body.velocity[1],
-      isSprinting: arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND,
+      // Whoever lies down or gets up needs their hands for that, too.
+      isSprinting: arms.raiseTicks > RAISE_TICKS || (arms.raiseTicks > 0 && speed > SPRINT_METRES_PER_SECOND),
       isClimbing: body.climbTicks > 0,
       isSwimming: isSwimming(body),
       isLit: this.#controls.isLit && isTorch(this.#controls.lamp),
@@ -1110,17 +1138,18 @@ export class Game {
       match === null ||
       match.player === null ||
       !controls.isSteering ||
+      // The standings take the place of any map.
+      controls.wantsScores ||
       match.isOver ||
       match.night !== null ||
       this.#aftermath.isPlaying(now)
     ) {
       return null;
     }
-    if (this.#deployment.isOffered || this.#isMapOpen) {
-      const large = this.#deployment.isOffered ? MapMode.deployment : MapMode.whole;
-      return controls.wantsScores ? null : large;
+    if (this.#deployment.isOffered) {
+      return MapMode.deployment;
     }
-    return MapMode.corner;
+    return this.#isMapOpen ? MapMode.whole : MapMode.corner;
   }
 
   #showMap(now: number, seconds: number, eyes: Position): void {
@@ -1462,7 +1491,7 @@ export class Game {
       weapon: hasTrigger(ride) ? weapon : null,
       isAiming,
       isInScope: ride === null && this.#view.isInScope,
-      mustCrouch: ride === null && isAiming && !soldier.body.isCrouched && ARSENAL[weapon.weapon].needsRest,
+      ...hudPosture(actor, isAiming),
       gear: hudGear(actor, plates),
       vehicle: ride === null ? null : hudVehicle(ride, match.vehicles),
       flight: ride?.seat === Seat.pilot ? this.#hudFlight(ride.plane) : null,
@@ -1480,7 +1509,19 @@ export class Game {
         team: match.team,
         feet: soldier.isAlive && (ride === null || ride.seat === Seat.gun) ? soldier.body.feet : null,
       }),
+      order: match.isOver ? null : this.#orders.hud(this.#situation()),
+      medals: this.#medals,
       wantsScores: this.#controls.wantsScores,
+    };
+  }
+
+  /** What the first orders go by. */
+  #situation(): Situation {
+    const { isAlive = false } = this.#match?.player?.soldier ?? {};
+    return {
+      zones: this.#zones.filter(({ kind }) => kind === null),
+      feet: isAlive ? (this.#walkingPlayer()?.soldier.body.feet ?? null) : null,
+      isChoosing: this.#deployment.isOffered,
     };
   }
 

@@ -41,8 +41,8 @@ import { Others } from "./others.ts";
 import { Ruins } from "./ruins.ts";
 import type { Scenery } from "./scenery.ts";
 
-/** A room and the name to play under in it. */
-export type Visit = { code: string; name: string };
+/** A room and the name to play under in it. `isEager` is whoever goes right on with a match that they were in. */
+export type Visit = { code: string; name: string; isEager: boolean };
 
 /** Who takes part in a match, and where. */
 export type Lineup = {
@@ -142,7 +142,7 @@ export class Match {
 
   constructor(
     world: VoxelWorld,
-    { code, ...entrant }: Visit & Entrant,
+    { code, ...entrant }: Pick<Visit, "code"> & Entrant,
     conditions: NetworkConditions | null,
     events: MatchEvents,
   ) {

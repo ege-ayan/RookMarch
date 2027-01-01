@@ -2,7 +2,13 @@ import { reset, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
-import { RoomAvailability, roomAvailabilityAnswer, roomStatistics, roomTicket } from "@rookmarch/shared/lobby";
+import {
+  playersAnswer,
+  RoomAvailability,
+  roomAvailabilityAnswer,
+  roomStatistics,
+  roomTicket,
+} from "@rookmarch/shared/lobby";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { encodeHello, encodeOrder, encodePing } from "@rookmarch/shared/protocol/client-message";
@@ -149,6 +155,23 @@ describe("finding a room", () => {
       expect(player.received.some(({ type }) => type === ServerMessageType.night)).toBe(true);
     }, PATIENCE);
     expect(await player.roster()).toMatchObject([{ name: "Ege" }]);
+  });
+
+  it("knows how many people are in all rooms together, but not where", async () => {
+    const hidden = await openRoom();
+    await TestPlayer.join(hidden, "Ege");
+    const friend = await TestPlayer.join(await quickPlay(), "Ada");
+    const count = async (): Promise<number> => {
+      const response = await exports.default.fetch(`${ORIGIN}/api/players`);
+      return playersAnswer.parse(await response.json()).players;
+    };
+    await vi.waitFor(async () => {
+      expect(await count()).toBe(2);
+    }, PATIENCE);
+    friend.leave();
+    await vi.waitFor(async () => {
+      expect(await count()).toBe(1);
+    }, PATIENCE);
   });
 
   it("says when a room does not exist", async () => {

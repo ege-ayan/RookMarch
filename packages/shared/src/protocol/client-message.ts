@@ -81,6 +81,7 @@ const Button = {
   leanRight: 65_536,
   leanLeft: 131_072,
   light: 262_144,
+  prone: 524_288,
 } as const;
 
 const SLOT_BUTTONS: Readonly<Record<Slot, number>> = {
@@ -267,6 +268,7 @@ function buttonsOf(input: PlayerInput): number {
     (input.jump ? Button.jump : 0) |
     (input.sprint ? Button.sprint : 0) |
     (input.crouch ? Button.crouch : 0) |
+    (input.prone ? Button.prone : 0) |
     (input.fire ? Button.fire : 0) |
     (input.aim ? Button.aim : 0) |
     (input.reload ? Button.reload : 0) |
@@ -295,6 +297,7 @@ function readInput(reader: ByteReader): PlayerInput {
     jump: isDown(Button.jump),
     sprint: isDown(Button.sprint),
     crouch: isDown(Button.crouch),
+    prone: isDown(Button.prone),
     fire: isDown(Button.fire),
     aim: isDown(Button.aim),
     reload: isDown(Button.reload),

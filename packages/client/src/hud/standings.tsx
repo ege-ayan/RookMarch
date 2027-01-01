@@ -61,12 +61,13 @@ export function Scoreboard({ standings, teams, players, playerId }: ScoreboardPr
   );
 }
 
-type Deeds = Omit<Score, "playerId">;
+export type Deeds = Omit<Score, "playerId">;
 type Row = { player: RosterEntry; score: Deeds };
 
-const NOTHING_YET: Deeds = { points: 0, kills: 0, deaths: 0, title: null };
+export const NOTHING_YET: Deeds = { points: 0, kills: 0, deaths: 0, title: null };
 
-function byDeeds(one: Deeds, other: Deeds): number {
+/** The best first. */
+export function byDeeds(one: Deeds, other: Deeds): number {
   return other.points - one.points || other.kills - one.kills || one.deaths - other.deaths;
 }
 

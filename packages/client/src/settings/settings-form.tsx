@@ -2,9 +2,11 @@ import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
 import { useFullscreen } from "../fullscreen.ts";
+import { ORDERS } from "../orders/first-orders.ts";
 import { ungrouped } from "../picker/choices.ts";
 import { Picker } from "../picker/picker.tsx";
-import { RENDER_HEIGHTS, SENSITIVITY, type Settings, VOLUME } from "./settings.ts";
+import { AIM_SENSITIVITY, asInCounterStrike, SLIDER, sensitivityAt, sliderOf } from "./sensitivity.ts";
+import { FIELD_OF_VIEW, RENDER_HEIGHTS, type Settings, VOLUME } from "./settings.ts";
 
 const HEIGHT_CHOICES = ungrouped(RENDER_HEIGHTS.map((height) => ({ value: height, name: `${height}p` })));
 
@@ -14,20 +16,35 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
   const { isFull, isPossible, toggle } = useFullscreen();
   return (
     <form class="settings">
-      <label>
-        Mouse sensitivity {settings.sensitivity.toFixed(1)}
-        <input
-          type="range"
-          {...SENSITIVITY}
-          value={settings.sensitivity}
-          onInput={(event) => {
-            onChange({ ...settings, sensitivity: event.currentTarget.valueAsNumber });
-          }}
-        />
-      </label>
-      <VolumeRange
-        name="Volume"
-        volume={settings.volume}
+      <Range
+        name={`Mouse sensitivity ${settings.sensitivity}`}
+        about={`As ${asInCounterStrike(settings.sensitivity).toFixed(2)} in Counter-Strike`}
+        limits={SLIDER}
+        value={sliderOf(settings.sensitivity)}
+        onChange={(slider) => {
+          onChange({ ...settings, sensitivity: sensitivityAt(slider) });
+        }}
+      />
+      <Range
+        name={`While you aim ${percent(settings.aimSensitivity)}`}
+        limits={AIM_SENSITIVITY}
+        value={settings.aimSensitivity}
+        onChange={(aimSensitivity) => {
+          onChange({ ...settings, aimSensitivity });
+        }}
+      />
+      <Range
+        name={`Field of view ${settings.fieldOfView}°`}
+        limits={FIELD_OF_VIEW}
+        value={settings.fieldOfView}
+        onChange={(fieldOfView) => {
+          onChange({ ...settings, fieldOfView });
+        }}
+      />
+      <Range
+        name={`Volume ${settings.volume === VOLUME.min ? "off" : percent(settings.volume)}`}
+        limits={VOLUME}
+        value={settings.volume}
         onChange={(volume) => {
           onChange({ ...settings, volume });
         }}
@@ -67,6 +84,14 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
       >
         Show the ping
       </Check>
+      <Check
+        isOn={settings.ordersDone < ORDERS.length}
+        onChange={(showsOrders) => {
+          onChange({ ...settings, ordersDone: showsOrders ? 0 : ORDERS.length });
+        }}
+      >
+        Orders for newcomers
+      </Check>
       {isPossible && (
         <Check isOn={isFull} onChange={toggle}>
           Full screen <kbd>Alt Enter</kbd>
@@ -76,20 +101,31 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
   );
 }
 
-type VolumeRangeProps = { name: string; volume: number; onChange: (volume: number) => void };
+type RangeProps = {
+  /** What is set, and to how much. */
+  name: string;
+  about?: string;
+  limits: { min: number; max: number; step: number };
+  value: number;
+  onChange: (value: number) => void;
+};
 
-function VolumeRange({ name, volume, onChange }: VolumeRangeProps): JSX.Element {
+function Range({ name, about, limits, value, onChange }: RangeProps): JSX.Element {
   return (
     <label>
-      {name} {volume === VOLUME.min ? "off" : `${Math.round(volume * 100)}%`}
+      {name} {about !== undefined && <small>{about}</small>}
       <input
         type="range"
-        {...VOLUME}
-        value={volume}
+        {...limits}
+        value={value}
         onInput={(event) => {
           onChange(event.currentTarget.valueAsNumber);
         }}
       />
     </label>
   );
+}
+
+function percent(share: number): string {
+  return `${Math.round(share * 100)}%`;
 }
