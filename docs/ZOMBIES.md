@@ -19,11 +19,31 @@ The battle is over, and everybody who fell in it gets up again. Up to ten people
 ### The night
 
 - **30 seconds to prepare.** Everybody is at the position, next to a box of ammunition.
-- **Five pushes.** In each the dead come for a minute and a half, without a break and from a side that is announced before. The later ones come from two and three sides at once.
-- **A breather of 25 seconds** after each. No more of them get up, whoever was killed comes back, whoever is down gets up, and everybody finds ammunition.
+- **Five pushes** of a minute and a half. Each has a name and an idea of its own.
+- **Rushes.** A push has three of them, and the last one four. Each comes from another side, which is announced with a countdown and can be heard as it begins. In between only stragglers come, one by one and from everywhere, so nobody's back is ever safe.
+- **A breather of 25 seconds** after each push. Whoever was killed comes back, whoever is down gets up, and everybody gets some ammunition.
+- **Supplies** come down in each breather, 24 to 36 m outside of the position. The noise draws a few of the dead. Whoever gets there opens the box for all: full ammunition, the sandbags stand again, and a heavy weapon for every four people lies there. What nobody has fetched by the next box is gone.
 - **Dawn** comes after about ten minutes, whatever is still standing. Whoever holds a position by then has won.
 
 The clock decides and not a count, so nobody ever looks for the last one.
+
+| Push | Name | Idea | In the box after it |
+|---|---|---|---|
+| 1 | They get up | Walkers only, from one side at a time | MG 42 |
+| 2 | The pack | Packs of runners, which come around by the flanks | Flamethrower |
+| 3 | The ox | Two oxen and the first howler, from two sides | Bren |
+| 4 | Voices on the radio | Three howlers, who call squads to where they stand | Flamethrower |
+| 5 | Everybody | All of it, from three sides | |
+
+### How they move
+
+The first version sent all of them one by one along the same shortest way, and they arrived in single file. So now:
+
+- They get up in squads of three to six, in streets, in gardens and inside of houses.
+- **Each side has its own way** to the position, which avoids the streets of the others. Some of a squad go around by the next side.
+- Each keeps to a lane of its own and leaves room for others while it walks.
+- From 13 m on they walk straight at somebody, spread out so that they close in from both sides, and walkers lunge over the last metres.
+- They share people among them instead of all going for the nearest. Noise draws them.
 
 ### Positions
 
@@ -47,7 +67,7 @@ The clock decides and not a count, so nobody ever looks for the last one.
 | 4 | 43 |
 | 10 | 100 |
 
-The first push brings six tenths of that, and the last all of it. These numbers are where we start, and playing decides.
+A rush of the first push brings up to six tenths of that, and one of the last all of it. Between rushes it is about four tenths of a rush. Howlers and supplies bring some on top, but never more than 120 are up. These numbers are where we start, and playing decides.
 
 ## 2. The dead
 
@@ -71,9 +91,9 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 
 ## 3. Technical facts
 
-- **They need no map of their own.** The ways of the dead are worked out in 200 x 200 m around the position, on any battle map, within a tenth of a second.
-- **They get up out of sight:** 30 to 60 m from the position, under the open sky, on the side that the push comes from, and where nobody can see them or far enough away.
-- A hundred of them cost the server about 1.2 ms of the 16.6 ms of a tick on a fast computer. Cloudflare is several times slower and has not been measured.
+- **They need no map of their own.** The ways of the dead are worked out in 150 x 150 m around the position, on any battle map, within a tenth of a second.
+- **They get up out of sight:** 20 to 55 m from the position, never within 15 m of anybody, and where nobody can see them or as far away as possible.
+- Ten people and a full horde cost the server about 0.7 ms of the 16.6 ms of a tick on a fast computer. Cloudflare is several times slower and has not been measured.
 - A hundred of them in sight take about 2 ms of a frame on a fast computer (Apple M5, 1080p, shadows on), which is then drawn in 5 ms. Slow computers have not been measured.
 - A hundred take 16 KB/s for each player. All traffic together should stay below 25 KB/s.
 - The rules are in `packages/shared/src/last-stand` and `packages/server/src/last-stand`. Ways, blows and tricks of the dead are those of `packages/server/src/night`.
