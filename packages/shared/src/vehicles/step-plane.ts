@@ -4,7 +4,7 @@ import { directionOf, shortestTurn, wrapped } from "../movement/angles.ts";
 import type { Hull } from "../movement/hulls.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { allowedHeading, type Heading } from "./airspace.ts";
+import { allowedHeading, type Heading, isBeyondBorder } from "./airspace.ts";
 import { plus } from "./attitude.ts";
 import { NO_PILOT, type PlaneOrders, type PlaneState } from "./plane.ts";
 import { broken, type PlaneFault, PlanePart, powerShare, pullOf } from "./plane-faults.ts";
@@ -105,8 +105,7 @@ function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): Plan
   const pull = pullOf(plane);
   const wingGrip = pull === 0 ? 1 : GRIP.wing;
   const most = turnRate(plane.speed) * agility * wingGrip * (plane.faults[PlanePart.tail] ? GRIP.tail : 1);
-  // A steep aircraft needs less of a turn to point another way.
-  const mostTurn = most / Math.max(0.35, Math.cos(plane.pitch));
+  const mostTurn = sideways(most, plane.pitch);
   const steering = within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn);
   const turn = approach(plane.turn, steering + pull * WING_PULL.turn, TURN_ACCELERATION);
   const climb = approach(plane.climb, within((pitch - plane.pitch) * EAGERNESS, most), TURN_ACCELERATION);
@@ -126,14 +125,30 @@ function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): Plan
   };
 }
 
-/** It goes on rolling the way that it rolls already. */
+/** How quickly an aircraft points another way that turns so quickly. A steep one needs less of a turn for that. */
+function sideways(turn: number, pitch: number): number {
+  return turn / Math.max(0.35, Math.cos(pitch));
+}
+
+/**
+ * It goes on rolling the way that it rolls already. Nobody steers it, but beyond the border it turns back as every
+ * aircraft does, or it would get further than places can be sent.
+ */
 function fallen(
   plane: PlaneState,
   { pitch: steepest, climb: rate, roll }: typeof FALLING | typeof SINKING,
 ): PlaneState {
   const pitch = approach(plane.pitch, steepest, rate);
   const spin = approach(plane.spin, plane.spin < 0 ? -roll : roll, SPIN_UP);
-  return { ...plane, turn: 0, climb: 0, spin, pitch, roll: wrapped(plane.roll + spin * TICK_SECONDS) };
+  const turn = isBeyondBorder(plane.place) ? turnHome(plane) : 0;
+  const yaw = wrapped(plane.yaw + turn * TICK_SECONDS);
+  return { ...plane, turn, climb: 0, spin, pitch, yaw, roll: wrapped(plane.roll + spin * TICK_SECONDS) };
+}
+
+function turnHome(plane: PlaneState): number {
+  const { yaw } = allowedHeading(plane, plane);
+  const most = sideways(turnRate(plane.speed) * planeTraits(plane).agility, plane.pitch);
+  return approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, most), TURN_ACCELERATION);
 }
 
 function speedAfter(plane: PlaneState, throttle: number): number {

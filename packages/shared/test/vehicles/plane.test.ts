@@ -162,6 +162,17 @@ describe("a pilot", () => {
     expect(gliding.speed).toBeGreaterThanOrEqual(limits.least);
   });
 
+  it.each(PLANES)("is turned back at the border in a lost one too, stays aboard or not ($make, $kind)", (type) => {
+    const westward = { ...launchedPlane(home, Math.PI / 2, type), isLost: true };
+    const { speed } = planeTraits(type);
+    const leaving = { ...westward, speed: speed.fast, place: [1 - BORDER_METRES, CEILING_METRES, home[2]] as const };
+    for (const orders of [straightOn(leaving), NO_PILOT]) {
+      const { hasCrashed, furthest } = fly(() => orders, TICKS_PER_SECOND * 20, leaving);
+      expect(hasCrashed).toBe(true);
+      expect(furthest).toBeLessThan(BORDER_METRES + 150);
+    }
+  });
+
   it.each(PLANES)("can do nothing with a lost one but get out, and has seconds for it ($make, $kind)", (type) => {
     const lost = { ...launchedPlane(home, eastward, type), isLost: true };
     const trigger = { fire: true, reload: false };

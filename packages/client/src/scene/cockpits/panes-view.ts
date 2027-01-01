@@ -61,7 +61,7 @@ const GLASS_SHADER = /* glsl */ `
 
   // Streaks that the wind draws along y, and a film where they come from. Both grow with more oil.
   float oilAt(vec2 at, float seed) {
-    float film = smoothstep(1.3, -0.3, at.y + sin(at.x * 4.0 + seed) * 0.25 + sin(at.x * 9.0) * 0.12);
+    float film = 1.0 - smoothstep(-0.3, 1.3, at.y + sin(at.x * 4.0 + seed) * 0.25 + sin(at.x * 9.0) * 0.12);
     float shown = film * oil * 0.5;
     for (int layer = 0; layer < 3; layer += 1) {
       float wide = 0.36 / (1.0 + float(layer) * 0.8);

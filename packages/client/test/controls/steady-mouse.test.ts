@@ -29,6 +29,15 @@ describe("a steady mouse", () => {
     expect(followed([10, 400, 300], 200)).toEqual([10, 0, 0]);
   });
 
+  it("does not add to the view what it held back of the map", () => {
+    const mouse = new SteadyMouse();
+    mouse.lose();
+    mouse.follow({ right: 0, down: 0, at: 0 });
+    expect(mouse.follow({ right: 400, down: 0, at: FRAME })).toBeNull();
+    mouse.turnToAnother();
+    expect(mouse.follow({ right: 120, down: 0, at: 2 * FRAME })).toMatchObject({ right: 120 });
+  });
+
   it("does not count the way to where it comes back", () => {
     const mouse = new SteadyMouse();
     mouse.follow({ right: 0, down: 0, at: 0 });

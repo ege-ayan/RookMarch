@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { HULL, type Hull } from "#/movement/hulls.ts";
 import { TEAMS } from "#/team.ts";
 import { launchedPlane, NO_PILOT, type PlaneState, straightOn } from "#/vehicles/plane.ts";
 import { ALL_SOUND, PlanePart } from "#/vehicles/plane-faults.ts";
@@ -22,11 +23,15 @@ function houseAt(from: number, to: number, deep = 10): VoxelWorld {
   return world;
 }
 
-/** Flies straight past the house, or into it. */
-function flyPast(world: VoxelWorld, from: PlaneState): { plane: PlaneState; hasCrashed: boolean } {
+/** Flies straight past the house or what else stands there, or into it. */
+function flyPast(
+  world: VoxelWorld,
+  from: PlaneState,
+  hulls: readonly Hull[] = [],
+): { plane: PlaneState; hasCrashed: boolean } {
   let flight = { plane: from, hasCrashed: false };
   for (let tick = 0; tick < 35 && !flight.hasCrashed; tick += 1) {
-    flight = stepPlane(world, flight.plane, straightOn(flight.plane));
+    flight = stepPlane(world, flight.plane, straightOn(flight.plane), hulls);
   }
   return flight;
 }
@@ -50,6 +55,17 @@ describe.each(TYPES)("an aircraft $kind of team $make", (type) => {
     expect(touched.plane.faults[PlanePart.rightWing]).toBe(true);
     const missed = flyPast(houseAt(Math.ceil(wingMetres * 2) / 2 + 0.5, 20), plane);
     expect(missed.plane.faults).toEqual(ALL_SOUND);
+  });
+
+  it("loses the wing that a narrow car stands under, between the body and the tip", () => {
+    const deck = { halfWidth: 0.75, halfLength: 1.1, height: 0.75 };
+    const still = { yaw: 0, pitch: 0, roll: 0, speed: 0, turn: 0 };
+    const place = [HERE[0] + 3.8, HERE[1] - 0.5, HERE[2] - 15] as const;
+    const { plane: after, hasCrashed } = flyPast(new VoxelWorld(() => 28), plane, [
+      { tankId: 0, place, ...still, size: HULL, decks: [deck] },
+    ]);
+    expect(hasCrashed).toBe(false);
+    expect(after.faults).toEqual({ ...ALL_SOUND, [PlanePart.rightWing]: true });
   });
 
   it("is in pieces once its body hits the house", () => {

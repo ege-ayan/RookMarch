@@ -62,9 +62,11 @@ export class Hangar {
 
   /**
    * Lets one tick pass for every aircraft. Those that `isFlown` have already moved by their pilot's
-   * commands. Returns those that hit the ground, a vehicle, or each other. Where only wings touch, they come off.
+   * commands. Where only wings touch, they come off. Tells which aircraft lost their last wing by that, and which
+   * have crashed into the ground, a vehicle, or each other.
    */
-  step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): Plane[] {
+  step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): { downed: Plane[]; crashed: Plane[] } {
+    const whole = this.#planes.filter(({ isWhole }) => isWhole);
     const before = new Map(this.#planes.map(({ id, state }) => [id, state.place]));
     const fallen = this.#planes.filter((plane) => this.#stepOne(plane, isFlown, hulls));
     const flying = this.#planes.filter((plane) => plane.isThere && !fallen.includes(plane));
@@ -78,7 +80,10 @@ export class Hangar {
         plane.tearOff(wing);
       }
     }
-    return [...fallen, ...blows.filter(({ wing }) => wing === null).map(({ plane }) => plane)];
+    return {
+      downed: whole.filter(({ isWhole }) => !isWhole),
+      crashed: [...fallen, ...blows.filter(({ wing }) => wing === null).map(({ plane }) => plane)],
+    };
   }
 
   /** True when that aircraft hits something. */

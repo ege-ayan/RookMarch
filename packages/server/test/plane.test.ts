@@ -4,7 +4,7 @@ import { buildStage, planeSites } from "@rookmarch/shared/maps/stage";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
-import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
+import { ALL_SOUND, type PlaneFault, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
@@ -88,16 +88,24 @@ describe("an aircraft", () => {
     const plane = new Plane(0, site);
     plane.launch(7);
     plane.suffer({ damage: health * 0.3, part: PlanePart.engine }, by);
+    const other = { shooterId: 4, weapon: Weapon.garand };
+    plane.suffer({ damage: 1, part: PlanePart.engine }, other);
+    expect(plane.lastHit).toMatchObject(other);
     for (let tick = 0; tick < TICKS_PER_SECOND * 20; tick += 1) {
       plane.age();
     }
     expect(plane.lastHit).toMatchObject(by);
+    plane.launch(7);
+    expect(plane.lastHit).toBeNull();
   });
 });
 
 describe("two aircraft that touch", () => {
-  /** What is broken of both, and how many are in pieces, when they fly side by side with so many metres between them. */
-  function sideBySide(metres: number) {
+  /**
+   * What is broken of both, and how many are lost or in pieces, when they fly side by side with so many metres between
+   * them. The one on the left comes without the torn wings.
+   */
+  function sideBySide(metres: number, torn: readonly PlaneFault[] = []) {
     const stage = buildStage(VILLAGE);
     const hangar = new Hangar(stage);
     const [one, other] = [Team.allies, Team.axis].map((team, id) => {
@@ -110,8 +118,11 @@ describe("two aircraft that touch", () => {
     }
     one.become({ ...one.state, place: [200, 90, 200], yaw: 0 });
     other.become({ ...other.state, place: [200 + metres, 90, 200], yaw: 0 });
-    const lost = hangar.step(() => true, []);
-    return { lost: lost.length, one: one.state, other: other.state };
+    for (const wing of torn) {
+      one.tearOff(wing);
+    }
+    const { downed, crashed } = hangar.step(() => true, []);
+    return { lost: crashed.length, downed: downed.length, one: one.state, other: other.state };
   }
 
   it("lose only the wings between them, and fly on", () => {
@@ -124,6 +135,12 @@ describe("two aircraft that touch", () => {
   it("lose nothing further apart, and are both in pieces when their bodies meet", () => {
     expect(sideBySide(12)).toMatchObject({ lost: 0, one: { faults: ALL_SOUND }, other: { faults: ALL_SOUND } });
     expect(sideBySide(0.5).lost).toBe(2);
+  });
+
+  it("are told of once, when that takes the last wing", () => {
+    expect(sideBySide(6)).toMatchObject({ downed: 0 });
+    expect(sideBySide(6, [PlanePart.leftWing])).toMatchObject({ downed: 1, lost: 0, one: { isLost: true } });
+    expect(sideBySide(6, [PlanePart.leftWing, PlanePart.rightWing])).toMatchObject({ downed: 0 });
   });
 
   it("go down without health once both wings are gone", () => {

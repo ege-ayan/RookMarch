@@ -35,9 +35,12 @@ export function headlampsOf(tank: TankPose, sway: Sway): Headlamps {
   return { lamps: lamps.map((lamp) => hull.localToWorld(new Vector3(...lamp)).toArray()), towards: towards.toArray() };
 }
 
-/** The landing light of an aircraft. */
-export function landingLightOf(plane: PlanePose): Headlamps {
+/** The landing light of an aircraft, or null once it is gone with its wing. */
+export function landingLightOf(plane: PlanePose): Headlamps | null {
   const { landing } = PLANE_MODELS[plane.kind][plane.make].lights;
+  if (!isStillOn(plane, landing[0] * PLANE_VOXEL_METRES)) {
+    return null;
+  }
   return {
     lamps: [onPlane(plane, landing)],
     towards: turnedOut(plane, [0, -Math.sin(DIPPED.plane), -Math.cos(DIPPED.plane)]),

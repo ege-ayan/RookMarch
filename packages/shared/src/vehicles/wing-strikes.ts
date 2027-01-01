@@ -20,6 +20,10 @@ const WINGS = [
 const CHORDS = [-0.9, -0.4, 0.1] as const;
 /** So thin is the edge of an aircraft that runs into a vehicle, in metres. */
 const EDGE_BODY = { halfWidth: 0, height: 0.1 } as const;
+/** A wing is held against vehicles at places no further apart than this, in metres. None is as narrow. */
+const HULL_STEP = 0.8;
+/** No part of an aircraft reaches a vehicle whose middle is further away than this, in metres. */
+const NEAR_METRES = 14;
 
 /** What of an aircraft runs into something: all of it, or only the outer part of a wing. */
 export type Strike = { isFatal: boolean; wings: readonly PlaneFault[] };
@@ -30,12 +34,17 @@ export function strikeOf(
   before: PlaneState,
   after: PlaneState,
 ): Strike {
-  const isStopped = (from: Position, to: Position): boolean => {
-    return firstObstacle(world, from, to) !== null || isInHull(hulls, { feet: to, ...EDGE_BODY });
+  const near = hulls.filter(({ place: [x, , z] }) => Math.hypot(x - after.place[0], z - after.place[2]) < NEAR_METRES);
+  const isInVehicle = (edge: Position): boolean => isInHull(near, { feet: placeOn(after, edge), ...EDGE_BODY });
+  const flies = (edge: Position): boolean => {
+    return firstObstacle(world, placeOn(before, edge), placeOn(after, edge)) !== null || isInVehicle(edge);
   };
-  const flies = (edge: Position): boolean => isStopped(placeOn(before, edge), placeOn(after, edge));
   const reaches = (from: number, to: number): boolean => {
-    return CHORDS.some((z) => isStopped(placeOn(after, [from, 0, z]), placeOn(after, [to, 0, z])));
+    const places = near.length === 0 ? [] : placesBetween(from, to);
+    return CHORDS.some((z) => {
+      const isBlocked = firstObstacle(world, placeOn(after, [from, 0, z]), placeOn(after, [to, 0, z])) !== null;
+      return isBlocked || places.some((x) => isInVehicle([x, 0, z]));
+    });
   };
   if (BODY.some(flies) || WINGS.some(({ side }) => reaches(0, side * STUB_METRES))) {
     return { isFatal: true, wings: [] };
@@ -46,6 +55,12 @@ export function strikeOf(
     return !after.faults[wing] && (flies([tip, 0, CHORDS[0]]) || reaches(side * STUB_METRES, tip));
   });
   return { isFatal: false, wings: struck.map(({ wing }) => wing) };
+}
+
+/** So far out a wing is held against vehicles, from one place on it to another, which is the last of them. */
+function placesBetween(from: number, to: number): number[] {
+  const steps = Math.ceil(Math.abs(to - from) / HULL_STEP);
+  return Array.from({ length: steps }, (_, step) => from + ((to - from) * (step + 1)) / steps);
 }
 
 function placeOn(plane: PlaneState, edge: Position): Position {

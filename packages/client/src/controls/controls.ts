@@ -68,6 +68,8 @@ export class Controls {
   #handling: Handling;
   readonly #pointer: Pointer;
   readonly #mouse = new SteadyMouse();
+  /** Whether the mouse last moved the pointer, and not the view. */
+  #movesPointer = false;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
   /** What was pressed since `taken`, even if it was let go at once. */
@@ -368,11 +370,16 @@ export class Controls {
     if (!this.#isSteering) {
       return;
     }
+    const { isShown } = this.#pointer;
+    if (isShown !== this.#movesPointer) {
+      this.#movesPointer = isShown;
+      this.#mouse.turnToAnother();
+    }
     const movement = this.#mouse.follow({ right: movementX, down: movementY, at: timeStamp });
     if (movement === null) {
       return;
     }
-    if (this.#pointer.isShown) {
+    if (isShown) {
       this.#pointer.follow(movement);
       return;
     }

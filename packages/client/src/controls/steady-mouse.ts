@@ -23,6 +23,11 @@ export class SteadyMouse {
     this.#isLost = true;
   }
 
+  /** Whatever moved with the mouse until now does so no more, and what comes next must not make up for its leap. */
+  turnToAnother(): void {
+    this.#doubted = null;
+  }
+
   /** What to go by after this movement. Null for nothing. */
   follow(movement: Movement): Movement | null {
     if (this.#isLost) {

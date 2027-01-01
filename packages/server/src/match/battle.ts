@@ -378,7 +378,11 @@ export class Battle {
     for (const tank of this.#vehicles.garage.step(isHeard)) {
       this.#blowUp(tank);
     }
-    for (const plane of this.#vehicles.hangar.step(isHeard, hulls)) {
+    const { downed, crashed } = this.#vehicles.hangar.step(isHeard, hulls);
+    for (const plane of downed) {
+      this.#countLost(plane, this.#fighters.get(plane.pilotId ?? -1));
+    }
+    for (const plane of crashed) {
       this.#crash(plane);
     }
     this.#breakThrough();
@@ -519,7 +523,7 @@ export class Battle {
       const { berth } = fighter;
       if (!this.#vehicles.enterOrLeave(fighter)) {
         this.#fieldWork.dropped.swap(fighter, this.#tick);
-      } else if (berth?.seat === Seat.pilot) {
+      } else if (berth?.seat === Seat.pilot && fighter.berth === null) {
         this.#giveUp(this.#vehicles.hangar.planeOf(berth.planeId), fighter);
       }
     } else if (fighter.wantsScuttling) {
@@ -723,13 +727,19 @@ export class Battle {
 
   #pierce({ shooter, weapon, planeId, part, damage, pilotDamage }: Hole): void {
     const plane = this.#vehicles.hangar.planeOf(planeId);
-    if (!plane.isWhole || this.standings.isOver) {
+    if (this.standings.isOver) {
+      return;
+    }
+    const pilot = this.#fighters.get(plane.pilotId ?? -1);
+    const from = this.#placeOf(shooter.id) ?? plane.state.place;
+    const wound = { shooter, weapon, from, damage: pilotDamage, means: KillMeans.shot, part: null };
+    if (!plane.isWhole) {
+      // Nothing more can happen to it, but its pilot may still jump.
+      this.#hitPilot(pilot, wound);
       return;
     }
     const { isShotDown, isTornApart } = plane.suffer({ damage, part }, { shooterId: shooter.id, weapon });
     this.#events.hit(shooter.id, { part: HitPart.armour, isKill: isShotDown });
-    const pilot = this.#fighters.get(plane.pilotId ?? -1);
-    const from = this.#placeOf(shooter.id) ?? plane.state.place;
     if (pilot !== undefined) {
       this.#events.hurt(pilot.id, from);
     }
@@ -739,29 +749,34 @@ export class Battle {
     }
     if (isTornApart) {
       this.#lose(pilot, { killerId: shooter.id, means: KillMeans.downed, weapon });
-    } else if (pilot !== undefined && pilotDamage > 0) {
-      this.injure({
-        shooter,
-        weapon,
-        from,
-        victimId: pilot.id,
-        damage: pilotDamage,
-        means: KillMeans.shot,
-        part: null,
-      });
-      if (!pilot.isAlive) {
+    } else {
+      this.#hitPilot(pilot, wound);
+      if (pilot?.isAlive === false) {
         this.#giveUp(plane, pilot);
       }
     }
   }
 
+  /** What gets into the cockpit, if it does. */
+  #hitPilot(pilot: Fighter | undefined, wound: Omit<Injury, "victimId">): void {
+    if (pilot !== undefined && wound.damage > 0) {
+      this.injure({ ...wound, victimId: pilot.id });
+    }
+  }
+
   /** Whoever made a pilot jump, or has shot them at the stick, has shot them down. */
   #giveUp(plane: Plane, pilot: Fighter): void {
-    const { isWhole, lastHit, id } = plane;
-    if (isWhole && lastHit !== null) {
-      const { shooterId: killerId, weapon } = lastHit;
+    if (plane.isWhole && plane.lastHit !== null) {
       plane.giveUp();
-      this.#events.wrecked({ killerId, vehicleId: id, vehicle: planeModel(plane.site), weapon });
+      this.#countLost(plane, pilot);
+    }
+  }
+
+  /** Whoever is to blame for the end of an aircraft gets it. */
+  #countLost({ lastHit, id, site }: Plane, pilot: Fighter | undefined): void {
+    if (lastHit !== null) {
+      const { shooterId: killerId, weapon } = lastHit;
+      this.#events.wrecked({ killerId, vehicleId: id, vehicle: planeModel(site), weapon });
       this.#awardPlane(killerId, pilot, weapon);
     }
   }
@@ -802,7 +817,7 @@ export class Battle {
    * takes everything around with it.
    */
   #crash(plane: Plane): void {
-    const { pilotId, isWhole, lastHit, id } = plane;
+    const { pilotId, isWhole, lastHit } = plane;
     if (!plane.isThere) {
       return;
     }
@@ -817,8 +832,7 @@ export class Battle {
     }
     const { shooterId: killerId, weapon } = lastHit;
     if (isWhole) {
-      this.#events.wrecked({ killerId, vehicleId: id, vehicle: planeModel(plane.site), weapon });
-      this.#awardPlane(killerId, pilot, weapon);
+      this.#countLost(plane, pilot);
     }
     this.#lose(pilot, { killerId, means: KillMeans.downed, weapon });
   }
