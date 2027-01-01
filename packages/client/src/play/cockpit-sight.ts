@@ -14,7 +14,7 @@ import type { Look } from "./follow-view.ts";
 const DEGREES = { free: 64, aiming: 30 } as const;
 /** How far a pilot can turn their head, in radians. */
 const NECK = { aside: 2.7, up: 1.35, down: -1.05 } as const;
-/** A pilot holds their head against the lean of the aircraft, by this share of it. */
+/** A pilot holds their head against the lean of the aircraft, by so many radians at most. */
 const LEVELLED = 0.3;
 /** Whoever looks back leans over to see past the armour, in metres. */
 const LOOKING_BACK = { from: 1.2, aside: 0.13, up: 0.03 } as const;
@@ -59,7 +59,9 @@ export class PilotHead {
     const up = MathUtils.clamp(Math.asin(MathUtils.clamp(y, -1, 1)), NECK.down, NECK.up);
     const head = new Quaternion()
       .setFromEuler(new Euler(plane.pitch, plane.yaw, plane.roll, "YXZ"))
-      .multiply(new Quaternion().setFromEuler(new Euler(up, aside, -plane.roll * LEVELLED * Math.cos(aside), "YXZ")));
+      .multiply(
+        new Quaternion().setFromEuler(new Euler(up, aside, -Math.sin(plane.roll) * LEVELLED * Math.cos(aside), "YXZ")),
+      );
     const turned = new Euler().setFromQuaternion(head, "YXZ");
     return {
       eyes: plus(plane.place, turnedOut(plane, this.#eyes(plane, aside))),

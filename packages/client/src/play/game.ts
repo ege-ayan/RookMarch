@@ -227,8 +227,6 @@ const WEATHER = { mild: 5, cold: 13 } as const;
 /** How far apart the lines are for the guns of a vehicle, in radians. */
 const MOUNTED_SPREAD = 0.008;
 
-/** Radians per second that the keys for left and right turn an aircraft. */
-const RUDDER = 1.1;
 /** A pilot is warned so long before they would hit something. */
 const PULL_UP_SECONDS = 1.7;
 /** This share of the way to where their aircraft points a pilot is turned each second while it turns back. */
@@ -690,9 +688,8 @@ export class Game {
     }
   }
 
-  /** Turns a pilot's view with the keys, and with their aircraft while it turns back by itself. */
+  /** Turns a pilot's view with their aircraft while it turns back by itself. */
   #steer(plane: PlaneState, seconds: number): void {
-    this.#controls.yaw -= this.#controls.read().right * RUDDER * seconds;
     if (isBeyondBorder(plane.place)) {
       this.#controls.yaw += shortestTurn(this.#controls.yaw, plane.yaw) * Math.min(1, seconds * TURNING_BACK);
     }
@@ -1562,7 +1559,8 @@ export class Game {
     }
     const { speed, turn, climb, fuel, bombs } = ride.plane;
     const bombsReady = bombs.reloadTicks > 0 ? 0 : bombs.rounds;
-    const flight = { ...plane, speed, turn, climb, fuel, bombsReady, throttle: this.#controls.read().forward };
+    const { forward: throttle, right: rolls } = this.#controls.read();
+    const flight = { ...plane, speed, turn, climb, fuel, bombsReady, throttle, rolls };
     this.#pilotHead.advance(flight, seconds);
     return flight;
   }

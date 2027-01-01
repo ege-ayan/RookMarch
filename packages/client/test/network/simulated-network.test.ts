@@ -266,7 +266,7 @@ function driver(now: number): PlayerInput {
   };
 }
 
-/** Throws an aircraft about high up, shooting and bombing. */
+/** Throws an aircraft about high up, rolling, shooting and bombing. */
 function pilot(player: RemotePlayer, now: number): PlayerInput {
   const { actor } = player.local ?? { actor: null };
   const seconds = now / 1000;
@@ -274,6 +274,7 @@ function pilot(player: RemotePlayer, now: number): PlayerInput {
   return {
     ...still,
     forward: Math.round(Math.sin(seconds * 0.4)),
+    right: Math.round(Math.sin(seconds * 1.3)),
     yaw: Math.sin(seconds * 0.23) * 3,
     pitch: isLow ? 0.6 : Math.sin(seconds * 0.7) * 0.8,
     fire: seconds % 3 < 1,

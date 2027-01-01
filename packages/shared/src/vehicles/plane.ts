@@ -21,6 +21,8 @@ export type PlaneState = Attitude &
     turn: number;
     /** Radians per second, upwards. */
     climb: number;
+    /** Radians per second that it rolls, to the left. */
+    spin: number;
     guns: FirearmState;
     /** Stays empty in an aircraft without any. */
     bombs: FirearmState;
@@ -32,6 +34,8 @@ export type PlaneState = Attitude &
 export type PlaneOrders = {
   /** 1 is faster, -1 slower. */
   throttle: number;
+  /** 1 rolls to the right, -1 to the left. At 0 the wings lean into the turn by themselves. */
+  roll: number;
   aim: Pick<PlayerInput, "yaw" | "pitch"> | null;
   guns: Trigger;
   bombs: Trigger;
@@ -40,7 +44,7 @@ export type PlaneOrders = {
 const NO_TRIGGER: Trigger = { fire: false, reload: false };
 
 /** What happens to an aircraft without a pilot. */
-export const NO_PILOT: PlaneOrders = { throttle: 0, aim: null, guns: NO_TRIGGER, bombs: NO_TRIGGER };
+export const NO_PILOT: PlaneOrders = { throttle: 0, roll: 0, aim: null, guns: NO_TRIGGER, bombs: NO_TRIGGER };
 
 /** Keeps flying the way it does. */
 export function straightOn({ yaw }: PlaneState): PlaneOrders {
@@ -62,6 +66,7 @@ export function launchedPlane([x, y, z]: Position, yaw: number, { kind, make }: 
     speed: speed.cruise,
     turn: 0,
     climb: 0,
+    spin: 0,
     guns: loaded(ARSENAL[guns]),
     bombs: bombs === null ? NO_FIREARM : loaded(ARSENAL[bombs]),
     fuel: flightTicks,

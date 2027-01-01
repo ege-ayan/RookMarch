@@ -58,6 +58,7 @@ function stepRide(world: VoxelWorld, soldier: Soldier, ride: Ride, input: Player
     case Seat.pilot: {
       const orders = {
         throttle: input.forward,
+        roll: input.right,
         aim: input,
         guns: input,
         bombs: { fire: input.jump, reload: false },

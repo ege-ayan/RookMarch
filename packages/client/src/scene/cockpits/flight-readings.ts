@@ -12,6 +12,8 @@ export type Flight = PlaneType &
     health: number;
     /** 1 is faster, -1 slower. */
     throttle: number;
+    /** 1 rolls to the right, -1 to the left. */
+    rolls: number;
     /** How many bombs could be dropped now. */
     bombsReady: number;
   };

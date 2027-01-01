@@ -131,9 +131,9 @@ export class CockpitView {
 
   /** Moves the stick and the throttle, and the hands on them. */
   #moveControls(flight: Flight, seconds: number): void {
-    const { turn, climb, throttle, make } = flight;
+    const { turn, climb, throttle, rolls, make } = flight;
     const back = this.#pull.back.advance(MathUtils.clamp(climb / FULL_STICK.climb, -1, 1), seconds);
-    const aside = this.#pull.aside.advance(MathUtils.clamp(turn / FULL_STICK.turn, -1, 1), seconds);
+    const aside = this.#pull.aside.advance(MathUtils.clamp(turn / FULL_STICK.turn - rolls, -1, 1), seconds);
     this.#stick.rotation.set(back * STICK_REACH.back, 0, aside * STICK_REACH.aside);
     this.#lever.rotation.set(-this.#pull.throttle.advance(throttle, seconds) * LEVER_REACH, 0, 0);
     this.#stick.updateMatrix();

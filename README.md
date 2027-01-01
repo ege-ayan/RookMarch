@@ -48,7 +48,7 @@ It runs in Chrome, Edge, Firefox and Safari on a desktop with a keyboard and a m
 
 | Key | On foot | In a tank | In a plane |
 |---|---|---|---|
-| W A S D | Walk, climb a ladder | Drive and turn | Faster, slower, turn the view |
+| W A S D | Walk, climb a ladder | Drive and turn | Faster, slower, roll |
 | Mouse, left button | Aim, fire | Aim, fire | Fly there, fire |
 | Right button | Look along the sights | Gun sight | Look closer |
 | 1, 2, 3 | Primary, secondary, blade | Driver's seat, machine gun | |

@@ -247,17 +247,17 @@ Every kind has a use and a counter, and every nation builds it in its own way.
 
 Medium tanks can do everything, heavy ones hold a place against tanks, and flak tanks are for aircraft and people. Rockets from behind and dive bombers beat them all.
 
-| Aircraft | Health | Full speed | Turning | Fuel | Guns: damage to aircraft each second | Bombs | Back after |
-|---|---|---|---|---|---|---|---|
-| Mustang | 390 | 66 m/s | 1 | 440 s | 240 | 2 x 500 lb | 55 s |
-| Messerschmitt | 360 | 63 m/s | 1.08 | 210 s | 253 | 1 x 250 kg | 60 s |
-| Yak-9 | 330 | 60 m/s | 1.24 | 260 s | 228 | 2 x 100 kg | 50 s |
-| Lightning | 480 | 72 m/s | 0.92 | 520 s | 285 | - | 65 s |
-| Focke-Wulf | 410 | 71 m/s | 1 | 300 s | 360 | - | 65 s |
-| La-5 | 370 | 68 m/s | 1.16 | 240 s | 291 | - | 55 s |
-| Dauntless | 480 | 52 m/s | 1.04 | 380 s | 168 | 1 x 1000 lb | 60 s |
-| Stuka | 440 | 47 m/s | 0.98 | 240 s | 120 | 1 x 500 kg, breaks any tank | 65 s |
-| Il-2 | 780 | 50 m/s | 0.84 | 240 s | 257 | 4 x 100 kg | 60 s |
+| Aircraft | Health | Full speed | Turning | Full roll | Fuel | Guns: damage to aircraft each second | Bombs | Back after |
+|---|---|---|---|---|---|---|---|---|
+| Mustang | 390 | 66 m/s | 1 | 1.6 s | 440 s | 240 | 2 x 500 lb | 55 s |
+| Messerschmitt | 360 | 63 m/s | 1.08 | 1.8 s | 210 s | 253 | 1 x 250 kg | 60 s |
+| Yak-9 | 330 | 60 m/s | 1.24 | 1.5 s | 260 s | 228 | 2 x 100 kg | 50 s |
+| Lightning | 480 | 72 m/s | 0.92 | 2.2 s | 520 s | 285 | - | 65 s |
+| Focke-Wulf | 410 | 71 m/s | 1 | 1.3 s | 300 s | 360 | - | 65 s |
+| La-5 | 370 | 68 m/s | 1.16 | 1.5 s | 240 s | 291 | - | 55 s |
+| Dauntless | 480 | 52 m/s | 1.04 | 2.4 s | 380 s | 168 | 1 x 1000 lb | 60 s |
+| Stuka | 440 | 47 m/s | 0.98 | 2.7 s | 240 s | 120 | 1 x 500 kg, breaks any tank | 65 s |
+| Il-2 | 780 | 50 m/s | 0.84 | 2.9 s | 240 s | 257 | 4 x 100 kg | 60 s |
 
 Fighters strafe and bomb, interceptors hunt aircraft, and dive bombers break tanks from above. The numbers are in `vehicles/tank-traits.ts`, `vehicles/plane-traits.ts` and the arms beside them.
 
@@ -293,7 +293,8 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **People choose first:** as a match begins, bots take no vehicle until everybody who was asked has chosen, or a minute has passed (`bots/first-pick.ts`).
 
 **Aircraft**
-- **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle, A and D turn the view. A round mark shows where the guns point and a square one where a bomb would fall.
+- **Flying:** the pilot sees the aircraft from behind. They look where they want to go with the mouse, and the aircraft turns there and leans into the turn by itself. W and S are the throttle. A and D roll it. A round mark shows where the guns point and a square one where a bomb would fall.
+- **Rolling:** an aircraft rolls to the left or right for as long as A or D is held, while the mouse goes on steering. Every type rolls at a pace of its own, which has nothing to do with how tightly it turns: a Focke-Wulf is round in half the time of a Stuka. It takes a quarter of a second to get going, and once the key is let go the wings level out the short way round. A roll changes where the wings are, and so what can be hit, but not the way that the aircraft flies.
 - **Cockpit:** V changes between that view and the seat of the pilot. Each of the nine aircraft has its own cockpit after the original, with a canopy, a gun sight and instruments that work: speed, height, horizon, compass, climb, throttle and fuel (`client/src/scene/cockpits`). From outside, dials in the corner of the screen show speed, height, fuel and bombs. In the cockpit they are gone, as the panel shows all of it. Tanks have dials for speed and for where the turret points, cars one for speed. The mouse still says where to fly, and the head turns that way, back over the shoulder too. The head is pressed down in a tight turn and shaken by the guns.
 - **Nothing keeps an aircraft from the ground.** Strafing, diving and ramming are up to the pilot, who is told "Pull up!" when it gets close. A dive gains speed and a climb costs it.
 - **Ramming:** an aircraft that hits something goes off like a bomb. That destroys any tank but a heavy one, and the pilot dies with it.

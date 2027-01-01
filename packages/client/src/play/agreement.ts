@@ -130,6 +130,7 @@ function isSamePlane(one: PlaneState, other: PlaneState): boolean {
     isSameFirearm(one.bombs, other.bombs) &&
     isNear(one.place, other.place) &&
     isNear([one.speed, one.turn, one.climb], [other.speed, other.turn, other.climb]) &&
+    Math.abs(one.spin - other.spin) < TOLERANCE &&
     isTurnedAlike([one.yaw, one.pitch, one.roll], [other.yaw, other.pitch, other.roll])
   );
 }

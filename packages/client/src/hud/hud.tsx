@@ -330,6 +330,8 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
           {flight !== null && flight.bombs !== null && <Key action={Action.jump} does="Drop a bomb" />}
           <Key action={Action.forward} does="Faster" />
           <Key action={Action.back} does="Slower" />
+          <Key action={Action.left} does="Roll left" />
+          <Key action={Action.right} does="Roll right" />
           <Key action={Action.melee} does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
           {flight?.canBailOut === true && <Key action={Action.use} does="Bail out" />}
         </p>

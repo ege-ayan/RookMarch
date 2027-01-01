@@ -538,7 +538,7 @@ describe("snapshots", () => {
       {
         seat: Seat.pilot,
         planeId: 1,
-        plane: launchedPlane([86, 14, 139], 1, { kind: PlaneKind.interceptor, make: Team.allies }),
+        plane: { ...launchedPlane([86, 14, 139], 1, { kind: PlaneKind.interceptor, make: Team.allies }), spin: -1.5 },
       },
       { seat: Seat.gun, gunId: 3, kind: GunKind.machineGun, place: [81, 14, 126], yaw: Math.fround(-1.5), gun },
     ] as const;
