@@ -11,6 +11,7 @@ import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { turnRate } from "@rookmarch/shared/vehicles/turn-rate";
+import { BOMB_PUSH } from "@rookmarch/shared/vehicles/vehicle-fire";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import { Aim, type Hand, type Look, lookToHit, type Random } from "./aim.ts";
@@ -253,7 +254,7 @@ function towards(from: Position, to: Position): Look {
 /** Where to point so that a bomb falls onto something, which it does in a bow under the way that the aircraft flies. */
 function lookToBomb(state: PlaneState, { place: [x, y, z], velocity }: Prey): Look {
   const seconds = metresBetween(state.place, [x, y, z]) / state.speed;
-  const drop = (GRAVITY * seconds ** 2) / 2;
+  const drop = BOMB_PUSH * seconds + (GRAVITY * seconds ** 2) / 2;
   return towards(state.place, [x + velocity[0] * seconds, y + drop, z + velocity[2] * seconds]);
 }
 

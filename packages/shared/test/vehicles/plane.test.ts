@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Weapon } from "#/combat/arsenal.ts";
-import { flown } from "#/combat/bullet.ts";
+import { type Bullet, flown } from "#/combat/bullet.ts";
 import { firstObstacle, isOverGround, surfaceAt } from "#/maps/landscape.ts";
 import { buildStage, planeSites } from "#/maps/stage.ts";
 import { shortestTurn } from "#/movement/angles.ts";
@@ -261,6 +261,29 @@ describe("a bomb", () => {
     const ahead = Math.hypot(east - x, south - z);
     expect(ahead).toBeGreaterThan(20);
     expect(ahead).toBeLessThan((90 - (strike?.[1] ?? 0)) / Math.tan(0.3));
+  });
+
+  it("leaves the belly, wherever that points", () => {
+    const high: PlaneState = { ...launched, place: [x, 90, z], yaw: 0, pitch: 0 };
+    const dropped = (roll: number): Bullet => droppedBomb({ ...high, roll }, Weapon.mustangBomb);
+    const [level, inverted, leaningLeft] = [dropped(0), dropped(Math.PI), dropped(Math.PI / 2)];
+    expect(level.velocity[1]).toBeLessThan(0);
+    expect(inverted.position[1]).toBeGreaterThan(high.place[1]);
+    expect(inverted.velocity[1]).toBeCloseTo(-level.velocity[1]);
+    expect(leaningLeft.velocity[0]).toBeCloseTo(-level.velocity[1]);
+    for (const { velocity } of [level, inverted, leaningLeft]) {
+      expect(velocity[2]).toBeCloseTo(-high.speed);
+    }
+  });
+
+  it("flies further when it is let go upside down, and the pilot is told so", () => {
+    const high: PlaneState = { ...launched, place: [x, 90, z], pitch: 0 };
+    const reach = (roll: number): number => {
+      const strike = bombStrike(world, { ...high, roll });
+      return strike === null ? 0 : Math.hypot(strike[0] - x, strike[2] - z);
+    };
+    expect(reach(0)).toBeGreaterThan(0);
+    expect(reach(Math.PI)).toBeGreaterThan(reach(0) + 30);
   });
 
   it("is not what every aircraft carries", () => {

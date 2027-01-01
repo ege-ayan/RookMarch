@@ -5,7 +5,7 @@ import { eyesOf } from "../combat/soldier.ts";
 import { directionOf } from "../movement/angles.ts";
 import type { PlayerCommand } from "../movement/player.ts";
 import type { Actor } from "./actor.ts";
-import { plus } from "./attitude.ts";
+import { plus, turnedOut } from "./attitude.ts";
 import { gunLook, gunnerEyes } from "./fixed-gun.ts";
 import type { PlaneState } from "./plane.ts";
 import { type PlaneBombs, planeTraits } from "./plane-traits.ts";
@@ -15,6 +15,8 @@ import { type Aimed, gunDirection, gunMount, gunnerFeet } from "./turret.ts";
 
 /** How far below its middle an aircraft carries bombs, in metres. */
 const BOMB_RACK = 1.1;
+/** Metres per second at which the rack pushes a bomb away from the belly. */
+export const BOMB_PUSH = 6;
 
 const BOMBS: ReadonlySet<Weapon> = new Set<PlaneBombs>([
   Weapon.mustangBomb,
@@ -71,9 +73,10 @@ export function firedShell(tank: Aimed): Bullet[] {
   return gun === null ? [] : [bulletAlong(gun, gunMount(tank), gunDirection(tank))];
 }
 
-/** What an aircraft drops. It goes on as fast as the aircraft did, and falls. */
-export function droppedBomb({ place: [x, y, z], yaw, pitch, speed }: PlaneState, weapon: PlaneBombs): Bullet {
-  return bulletAlong(weapon, [x, y - BOMB_RACK, z], directionOf(yaw, pitch), speed);
+/** What an aircraft drops. It goes on as fast as the aircraft did, away from its belly wherever that points. */
+export function droppedBomb(plane: PlaneState, weapon: PlaneBombs): Bullet {
+  const position = plus(plane.place, turnedOut(plane, [0, -BOMB_RACK, 0]));
+  return { weapon, position, velocity: turnedOut(plane, [0, -BOMB_PUSH, -plane.speed]) };
 }
 
 function firedByGunner(shooterId: number, tank: Aimed, weapon: TankMachineGun, command: PlayerCommand): Bullet {
