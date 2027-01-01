@@ -1,5 +1,5 @@
 import { BEARINGS, type Bearing } from "@rookmarch/shared/last-stand/bearing";
-import { LAST_PUSH } from "@rookmarch/shared/last-stand/pushes";
+import { pushAt } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate } from "@rookmarch/shared/night/night-state";
@@ -36,6 +36,9 @@ export type HudStand = {
   push: number;
   position: string;
   herald: Herald;
+  rushes: number;
+  /** Until the next rush, null when none follows in this push. */
+  secondsToRush: number | null;
   /** Until the phase ends, and until the sun rises. */
   secondsLeft: number;
   secondsToDawn: number;
@@ -61,7 +64,7 @@ type Surroundings = {
 };
 
 export function hudStand(state: StandState, surroundings: Surroundings): HudStand {
-  const { phase, push, endsAt, dawnAt, bearings, overrun, defenders } = state;
+  const { phase, push, endsAt, dawnAt, bearings, rushes, rushAt, overrun, defenders } = state;
   const { playerId, position, feet, yaw, poses, roster, secondsUntil } = surroundings;
   const shown = (one: Defender): HudDefender => ({
     name: roster.get(one.playerId)?.name ?? "Someone",
@@ -77,7 +80,8 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     return isOther && pose !== undefined && feet !== null && distance(pose.feet, feet) < HELPING_METRES;
   });
   return {
-    ...{ phase, push, position, overrun },
+    ...{ phase, push, position, overrun, rushes },
+    secondsToRush: rushAt === 0 ? null : secondsUntil(rushAt),
     herald: heraldOf(state, position),
     secondsLeft: secondsUntil(endsAt),
     secondsToDawn: secondsUntil(dawnAt),
@@ -87,16 +91,19 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
   };
 }
 
-/** What is to be known before a push, or as it comes. */
-function heraldOf({ phase, push, bearings }: StandState, position: string): Herald {
+/** What is to be known before a push, or as a rush comes. */
+function heraldOf({ phase, push, bearings, rushes, drop }: StandState, position: string): Herald {
   const from = `from ${listed(bearings.map((bearing) => `the ${nameOf(bearing)}`))}`;
   switch (phase) {
     case StandPhase.preparation:
       return { title: `Hold the ${position}`, text: `They will come ${from}` };
     case StandPhase.push:
-      return { title: push === LAST_PUSH ? "The last push" : `Push ${push}`, text: `They come ${from}` };
+      return { title: rushes > 1 ? "Another rush" : pushAt(push).name, text: `They come ${from}` };
     case StandPhase.breather:
-      return { title: "A breather", text: `There is ammunition for everybody. Next they come ${from}` };
+      return {
+        title: "A breather",
+        text: `${drop === null ? "" : "Supplies are coming down. Go and get them. "}Next they come ${from}`,
+      };
     case StandPhase.lost:
     case StandPhase.dawn:
       return { title: "", text: null };

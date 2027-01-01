@@ -1,6 +1,6 @@
 import { Trade } from "@rookmarch/shared/combat/loadouts";
 import { Bearing } from "@rookmarch/shared/last-stand/bearing";
-import { LAST_PUSH } from "@rookmarch/shared/last-stand/pushes";
+import { pushAt } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate } from "@rookmarch/shared/night/night-state";
@@ -15,21 +15,26 @@ const FRIEND = 2;
 const QUARTER = Math.PI / 2;
 
 const QUIET: StandState = {
-  ...{ phase: StandPhase.push, push: 2, endsAt: 100, dawnAt: 500, overrun: 0 },
+  ...{ phase: StandPhase.push, push: 2, endsAt: 100, dawnAt: 500, overrun: 0, rushes: 1, rushAt: 40, drop: null },
   bearings: [Bearing.north],
   defenders: [defender(SELF), defender(FRIEND)],
 };
 
 test("the announcement of a push tells every side that the dead come from", () => {
   const { herald } = seen({ bearings: [Bearing.northEast, Bearing.south, Bearing.west] });
-  expect(herald).toEqual({ title: "Push 2", text: "They come from the north-east, the south and the west" });
-  expect(seen({ push: LAST_PUSH }).herald.title).toBe("The last push");
+  expect(herald).toEqual({ title: pushAt(2).name, text: "They come from the north-east, the south and the west" });
+  expect(seen({ rushes: 2 }).herald.title).toBe("Another rush");
 });
 
 test("the sign of a side points there from where the player looks", () => {
   expect(seen({ bearings: [Bearing.east] }).sides[0]?.turn).toBeCloseTo(QUARTER);
   // Somebody who looks to the west has the north on their right.
   expect(seen({ bearings: [Bearing.north] }, { yaw: QUARTER }).sides[0]?.turn).toBeCloseTo(QUARTER);
+});
+
+test("it is told how long the quiet lasts, as long as another rush follows", () => {
+  expect(seen({ rushAt: 40 }).secondsToRush).toBe(40);
+  expect(seen({ rushAt: 0 }).secondsToRush).toBeNull();
 });
 
 test("only a friend who is down and near can be helped up", () => {

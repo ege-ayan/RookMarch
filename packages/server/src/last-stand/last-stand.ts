@@ -4,6 +4,7 @@ import { groundsOf, isAtPosition, positionOn, type StandPosition } from "@rookma
 import { LAST_PUSH, NIGHT_TICKS, pushAt, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
+import { effectOf } from "@rookmarch/shared/night/afflictions";
 import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { type HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
@@ -22,8 +23,10 @@ import { Senses } from "../night/senses.ts";
 import { type Deed, DeedKind } from "../night/tricks/trick.ts";
 import type { Zombie } from "../night/zombie.ts";
 import { Aid } from "./aid.ts";
+import { Approaches } from "./approaches.ts";
 import { Arrivals } from "./arrivals.ts";
 import { Muster } from "./muster.ts";
+import { Supplies } from "./supplies.ts";
 
 export type StandEvents = { fell: (news: FallNews) => void };
 export type StandSetup = { battle: Battle; random: Random; events: StandEvents };
@@ -32,6 +35,9 @@ export type StandSetup = { battle: Battle; random: Random; events: StandEvents }
 const OVERRUN_STEPS = 40;
 /** Whoever is at the position wins back lost time at this share of the speed. */
 const WINS_BACK = 0.5;
+
+/** From so far on the dead walk straight at somebody. */
+const CHASE_METRES = 13;
 
 /** Everything that is new in every match. */
 type Field = {
@@ -42,6 +48,10 @@ type Field = {
   mischief: Mischief;
   aid: Aid;
   senses: Senses;
+  arrivals: Arrivals;
+  supplies: Supplies;
+  /** The sandbags around the position, null before they stand for the first time. */
+  wall: readonly Block[] | null;
 };
 
 /** People hold a position against a horde, push after push, until the sun rises. */
@@ -74,10 +84,12 @@ export class LastStand implements Foes {
   /** The very same object until something changes. */
   get state(): StandState {
     if (this.#state === null || this.#isStale) {
-      const { muster, aid } = this.#field;
+      const { muster, aid, supplies } = this.#field;
+      const { untilRush } = muster;
       this.#state = {
         ...{ phase: this.#phase, push: this.#push, endsAt: this.#endsAt, dawnAt: this.#dawnAt },
-        bearings: muster.bearings,
+        ...{ bearings: muster.bearings, rushes: muster.rushes, drop: supplies.drop },
+        rushAt: untilRush === null ? 0 : this.#setup.battle.tick + untilRush,
         overrun: this.#overrunShare,
         defenders: aid.defenders,
       };
@@ -121,20 +133,25 @@ export class LastStand implements Foes {
     return true;
   }
 
-  injured({ shooter, from, victimId, damage, means, part }: Injury): HitNews | null {
+  injured({ shooter, from, victimId, damage, means, part, weapon }: Injury): HitNews | null {
     const { horde, aid } = this.#field;
     const zombie = horde.find(victimId - FIRST_FOE_ID);
     if (zombie === undefined) {
       return null;
     }
     const { isKill, isBlocked } = horde.strike(zombie, { part, damage });
+    const [wayX, wayZ] = [zombie.feet[0] - from[0], zombie.feet[2] - from[2]];
     if (isKill) {
-      this.#tellFall(zombie, fallMeansOf(means), Math.atan2(from[0] - zombie.feet[0], from[2] - zombie.feet[2]));
+      this.#tellFall(zombie, fallMeansOf(means), Math.atan2(-wayX, -wayZ));
       const killer = this.#setup.battle.fighters.find(({ id }) => id === shooter.id);
       if (killer?.isDown === true) {
         aid.killed(killer);
         this.#isStale = true;
       }
+    } else {
+      const metres = Math.max(0.01, Math.hypot(wayX, wayZ));
+      const towards = [wayX / metres, wayZ / metres] as const;
+      horde.afflict(zombie, effectOf(weapon), { culpritId: shooter.id, commonHealth: horde.commonHealth, towards });
     }
     return { part: isBlocked ? hitPartOf(null) : hitPartOf(part), isKill, damage };
   }
@@ -156,13 +173,27 @@ export class LastStand implements Foes {
     this.#fortify();
     const prey = this.#listen();
     this.#letThemAct(prey);
-    muster.step(prey, battle.fighters.length);
-    this.#isStale = aid.step() || this.#isStale;
+    const isRushing = muster.step(prey, battle.fighters.length);
+    this.#isStale = aid.step() || isRushing || this.#isStale;
+    this.#bringSupplies(prey);
     this.#watchPosition();
     if (!aid.hasHope || this.#overrunTicks >= STAND_TICKS.overrun) {
       this.#end(StandPhase.lost);
     } else if (battle.tick >= this.#endsAt) {
       this.#goOn(prey);
+    }
+  }
+
+  /** Whoever opens the box gets ammunition for everybody, and the wall around the position stands again. */
+  #bringSupplies(prey: readonly Prey[]): void {
+    const { supplies, muster } = this.#field;
+    const { landedAt, isOpened } = supplies.step();
+    if (landedAt !== null) {
+      muster.guard(landedAt, prey, this.#setup.battle.fighters.length);
+    }
+    if (isOpened) {
+      this.#isFortified = false;
+      this.#isStale = true;
     }
   }
 
@@ -174,9 +205,10 @@ export class LastStand implements Foes {
     this.#isFortified = true;
     const { battle } = this.#setup;
     const { world } = battle.stage;
-    for (const { at, yaw } of this.#field.position.sandbags) {
-      battle.change(sandbagWall(world, groundedAt(world, at), yaw));
-    }
+    const { position } = this.#field;
+    // Worked out while the ground is whole, or new bags would be piled upon the old ones.
+    this.#field.wall ??= position.sandbags.flatMap(({ at, yaw }) => sandbagWall(world, groundedAt(world, at), yaw));
+    battle.change(this.#field.wall.filter(({ place: [x, y, z] }) => !world.isSolidAt(x, y, z)));
   }
 
   /** What the dead know of people now. */
@@ -195,7 +227,13 @@ export class LastStand implements Foes {
     const { battle } = this.#setup;
     const { horde, muster, mischief } = this.#field;
     mischief.force = muster.blow / pushAt(1).blow;
-    const { blows, deeds, stuck } = horde.step(prey);
+    const { blows, deeds, stuck, scorched } = horde.step(prey);
+    for (const { zombie, culpritId, damage } of scorched) {
+      const victimId = FIRST_FOE_ID + zombie.id;
+      const shooter = { id: culpritId, team: null, tankId: null };
+      const wound = { from: zombie.feet, means: KillMeans.shot, weapon: null, part: null };
+      battle.injure({ shooter, victimId, damage, ...wound });
+    }
     for (const blow of blows) {
       this.#land(blow);
     }
@@ -229,7 +267,7 @@ export class LastStand implements Foes {
   #commit(deed: Deed): void {
     const { muster, mischief } = this.#field;
     if (deed.kind === DeedKind.summon) {
-      muster.call(this.#setup.battle.fighters.length);
+      muster.call(deed.zombie.feet, this.#setup.battle.fighters.length);
       mischief.excite(deed.zombie);
     } else if (deed.kind !== DeedKind.omen) {
       mischief.commit(deed);
@@ -248,7 +286,7 @@ export class LastStand implements Foes {
   }
 
   #goOn(prey: readonly Prey[]): void {
-    const { horde, muster, aid } = this.#field;
+    const { horde, muster, aid, arrivals, supplies } = this.#field;
     const { tick } = this.#setup.battle;
     if (this.#phase !== StandPhase.push) {
       horde.scout(prey);
@@ -257,6 +295,10 @@ export class LastStand implements Foes {
     } else if (this.#push === LAST_PUSH) {
       this.#end(StandPhase.dawn);
     } else {
+      const place = arrivals.dropPlace();
+      if (place !== null) {
+        supplies.send(place, this.#push);
+      }
       this.#push += 1;
       muster.end();
       muster.plan(this.#push);
@@ -298,10 +340,13 @@ function opened({ battle, random }: StandSetup): Field {
   const { map, world } = battle.stage;
   const position = positionOn(map.id);
   const grid = new HordeGrid(world, groundsOf(position));
-  const horde = new Horde(world, grid, random);
+  const ways = new Approaches(grid, position, random);
+  const horde = new Horde(world, grid, random, { ways, chase: CHASE_METRES, isPack: true });
   const arrivals = new Arrivals(world, grid, horde, position, random);
   return {
-    ...{ position, grid, horde },
+    ...{ position, grid, horde, arrivals },
+    supplies: new Supplies(battle),
+    wall: null,
     muster: new Muster(horde, arrivals, random),
     mischief: new Mischief(battle, horde, random),
     aid: new Aid(battle),

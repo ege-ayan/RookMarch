@@ -1,8 +1,11 @@
+import { type Bearing, wayTowards } from "@rookmarch/shared/last-stand/bearing";
 import type { StandPosition } from "@rookmarch/shared/last-stand/positions";
-import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
+import type { StandDrop, StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import { CrateKind, type CratePose } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
@@ -10,8 +13,11 @@ import { Color } from "three";
 import type { Shelling } from "../night/battle-night.ts";
 import { DeadBodies } from "../night/dead-bodies.ts";
 import { DeadChoir } from "../night/dead-choir.ts";
+import { Cry } from "../night/dead-voices.ts";
 import { hearHappenings } from "../night/death-sounds.ts";
 import type { Stir } from "../night/night-scene.ts";
+import type { Tagged } from "../play/cast.ts";
+import { TagLook } from "../play/name-tags.ts";
 import type { Hearing } from "../play/spectacle.ts";
 import { type Site, siteAt } from "../play/zone-scene.ts";
 import type { Light } from "../scene/night/night-light.ts";
@@ -31,6 +37,13 @@ const CORNERS: readonly FlatPlace[] = [
 const SURVEY_SECONDS = 2;
 /** The lamp of a radio, while somebody calls with it and while nobody does. */
 const LAMP = { metres: 5, calling: 1.1, calm: 0.35, color: new Color("#ff9a3a") } as const;
+
+/** How a box of supplies comes down, in metres, and its lamp. */
+const DROP = { perSecond: 7, sign: 1.4, lamp: { metres: 7, color: new Color("#9fd8ff").multiplyScalar(0.9) } } as const;
+/** Signs have numbers below 0, as no player has. No other uses this one. */
+const DROP_ID = -700;
+/** From where a rush is heard, in metres from the position, and how many voices there are on each side. */
+const ROAR = { metres: 32, voices: [-0.3, 0, 0.3], cries: [Cry.shriek, Cry.bellow, Cry.snarl] } as const;
 
 export function shellingOver({ at: [x, z] }: StandPosition): Shelling {
   const targets = CORNERS.map(([east, south]): FlatPlace => [x + east * FLARES.metres, z + south * FLARES.metres]);
@@ -79,6 +92,18 @@ export class StandScene {
       });
   }
 
+  /** The dead shout as they come, so that one can hear from where. */
+  roar(bearings: readonly Bearing[], { sounds }: Pick<Hearing, "sounds">): void {
+    const [x, y, z] = this.#site.place;
+    for (const bearing of bearings) {
+      for (const [index, aside] of ROAR.voices.entries()) {
+        const [towardsX, towardsZ] = wayTowards(bearing, aside);
+        const place: Position = [x + towardsX * ROAR.metres, y + 1.5, z + towardsZ * ROAR.metres];
+        sounds?.cry(ROAR.cries[index] ?? Cry.bellow, place);
+      }
+    }
+  }
+
   /** The position with the flag of those who hold it, which comes down while nobody does. */
   flagOf({ overrun }: StandState, team: Team): ShownZone {
     return {
@@ -91,4 +116,19 @@ export class StandScene {
       isContested: false,
     };
   }
+}
+
+/** A box of supplies as it hangs in the air or lies there, with its lamp and the sign that shows the way. */
+export function shownDrop(
+  { place: [x, y, z] }: StandDrop,
+  { team, eyes, secondsToGo }: { team: Team; eyes: Position; secondsToGo: number },
+): { crate: CratePose; light: Light; sign: Tagged } {
+  const place: Position = [x, y + secondsToGo * DROP.perSecond, z];
+  const above: Position = [x, place[1] + DROP.sign, z];
+  const metres = Math.round(Math.hypot(x - eyes[0], z - eyes[2]));
+  return {
+    crate: { id: 0, kind: CrateKind.ammunition, team, place },
+    light: { place: above, ...DROP.lamp },
+    sign: { id: DROP_ID, name: `Supplies ${metres} m`, place: above, look: TagLook.beacon },
+  };
 }

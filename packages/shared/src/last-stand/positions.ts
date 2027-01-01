@@ -17,7 +17,7 @@ export type StandPosition = {
 };
 
 /** The ways of the dead are worked out this far around a position, in metres to each side. */
-const REACH = 100;
+const REACH = 75;
 
 /** How far from its middle the sandbags around a position are, and how far each wall is from the middle of its side. */
 const RING = { metres: 7.5, aside: [-6, -4.5, -3, 3, 4.5, 6] } as const;

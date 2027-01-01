@@ -70,7 +70,7 @@ import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
-import { StandScene, shellingOver } from "../last-stand/stand-scene.ts";
+import { StandScene, shellingOver, shownDrop } from "../last-stand/stand-scene.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
@@ -606,6 +606,7 @@ export class Game {
     this.#spectacle.advance(seconds, this.#shown, viewpoint, this.#hearing());
     const night = this.#showNight(now, seconds, viewpoint);
     const fallen = this.#showFallen(now, seconds, viewpoint);
+    const drop = this.#shownDrop(now, viewpoint.eyes);
     const isUnder = this.#isUnderWater(viewpoint.eyes);
     this.#sounds?.submerge(isUnder);
     this.#ripple(viewer, seconds);
@@ -622,7 +623,7 @@ export class Game {
           tanks: shownTanks(this.#shown, viewer, this.#tankInSight()),
           planes: this.#shown.planes,
           guns: shownGuns(this.#shown, viewer),
-          crates: this.#shown.crates,
+          crates: [...this.#shown.crates, ...(drop === null ? [] : [drop.crate])],
           droppedWeapons: this.#match?.droppedWeapons ?? [],
           zones,
           smoke: this.#spectacle.smoke,
@@ -1003,9 +1004,17 @@ export class Game {
   }
 
   /** The bell tolls when a push comes, and when the sun rises. */
-  #tellStand({ phase, overrun }: StandState, before: StandState | null): void {
+  #tellStand({ phase, overrun, rushes, bearings, drop }: StandState, before: StandState | null): void {
     if (before === null) {
       return;
+    }
+    if (rushes > before.rushes) {
+      this.#stand?.roar(bearings, this.#hearing());
+    }
+    if (drop !== null && before.drop === null) {
+      this.#sounds?.night(NightSound.gift);
+    } else if (drop === null && before.drop !== null) {
+      this.#sounds?.night(NightSound.boon);
     }
     if (overrun > 0 && before.overrun === 0) {
       this.#sounds?.night(NightSound.bell);
@@ -1034,6 +1043,7 @@ export class Game {
 
   /** Over the stores, the closed doors and the engines of a night. */
   #signs(eyes: Position, now: number): Tagged[] {
+    const drop = this.#shownDrop(now, eyes);
     const { night } = this.#battlefield.map;
     const missing = this.#match?.night?.doors ?? [];
     const states = this.#match?.night?.engines ?? [];
@@ -1048,6 +1058,7 @@ export class Game {
       ]),
       ...zoneSigns(this.#zones, eyes),
       ...beaconSigns(this.#beacons.shown(now), { roster: this.#match?.roster ?? new Map(), zones: this.#zones, eyes }),
+      ...(drop === null ? [] : [drop.sign]),
       ...supplySigns(this.#shown.crates, this.#match?.team ?? Team.allies, eyes),
       ...droppedSigns(this.#match?.droppedWeapons ?? [], eyes),
     ];
@@ -1264,6 +1275,14 @@ export class Game {
     return this.#stand.shown;
   }
 
+  /** The box of supplies that somebody has to fetch in a last stand. */
+  #shownDrop(now: number, eyes: Position): ReturnType<typeof shownDrop> | null {
+    const [match, drop] = [this.#match, this.#match?.stand?.drop ?? null];
+    return match === null || drop === null
+      ? null
+      : shownDrop(drop, { team: match.team, eyes, secondsToGo: match.timeUntil(drop.landsAt, now) });
+  }
+
   /** Shows what the dead have thrown up, and lets the ground shake. */
   #stir({ bursts, landed }: Stir, eyes: Position): void {
     for (const burst of bursts) {
@@ -1280,6 +1299,7 @@ export class Game {
     seconds: number,
     { viewpoint, cockpit }: { viewpoint: Viewpoint; cockpit: Flight | null },
   ): Darkness | null {
+    const drop = this.#shownDrop(now, viewpoint.eyes);
     const isDawn = this.#match?.stand?.phase === StandPhase.dawn;
     if (this.#battleNight === null || this.#night !== null || isDawn) {
       return null;
@@ -1295,6 +1315,7 @@ export class Game {
         ...(cockpit === null ? [] : [cockpitLamp(cockpit)]),
         ...(torch === null ? [] : [spillOf(torch)]),
         ...this.#battleNight.lights(this.#spectacle.flashes),
+        ...(drop === null ? [] : [drop.light]),
         ...(this.#stand?.lights ?? []),
       ],
       beams: beamsOf(this.#world, eyes, bearers),

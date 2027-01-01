@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { Bearing, wayTowards } from "#/last-stand/bearing.ts";
 import { atLastStand, groundsOf, isAtPosition, positionOn, STAND_MAP_IDS } from "#/last-stand/positions.ts";
-import { crowdOf, LAST_PUSH, NIGHT_TICKS, pushAt } from "#/last-stand/pushes.ts";
+import { crowdOf, dropOf, LAST_PUSH, NIGHT_TICKS, pushAt, STAND_TICKS } from "#/last-stand/pushes.ts";
 import { StandPhase, type StandState } from "#/last-stand/stand-state.ts";
 import { MapId } from "#/maps/game-map.ts";
 import { mapOf } from "#/maps/maps.ts";
 import { buildStage, spawnSites, supplySites, teamsOf } from "#/maps/stage.ts";
 import { Fate } from "#/night/night-state.ts";
+import { asSentPlace } from "#/protocol/quantities.ts";
 import { decodeServerMessage, encodeStand, ServerMessageType } from "#/protocol/server-message.ts";
 import { STAND_PLAYERS, TICKS_PER_SECOND } from "#/rules.ts";
 
@@ -21,6 +22,20 @@ describe("the pushes of a last stand", () => {
       expect(push.health).toBeGreaterThanOrEqual(before?.health ?? 0);
       expect(push.sides).toBeGreaterThanOrEqual(before?.sides ?? 0);
     }
+  });
+
+  it("have names of their own, and rushes that leave time to breathe between them", () => {
+    expect(new Set(PUSHES.map(({ name }) => name)).size).toBe(LAST_PUSH);
+    for (const { rushes } of PUSHES) {
+      const ends = [...rushes.slice(1), STAND_TICKS.push];
+      for (const [index, begin] of rushes.entries()) {
+        expect((ends[index] ?? 0) - begin).toBeGreaterThanOrEqual(20 * TICKS_PER_SECOND);
+      }
+    }
+  });
+
+  it("are followed by supplies, all but the last", () => {
+    expect(PUSHES.map((_, index) => dropOf(index + 1) !== null)).toEqual([true, true, true, true, false]);
   });
 
   it("bring as many as there are people for", () => {
@@ -73,12 +88,16 @@ it("counts the sides of the world clockwise from the north", () => {
 
 it("arrives as it was sent", () => {
   const state: StandState = {
-    ...{ phase: StandPhase.push, push: 3, endsAt: 70_000, dawnAt: 90_000, overrun: 0.2 },
+    ...{ phase: StandPhase.push, push: 3, endsAt: 70_000, dawnAt: 90_000, overrun: 0.2, rushes: 2, rushAt: 68_000 },
     bearings: [Bearing.north, Bearing.southEast, Bearing.northWest],
+    drop: null,
     defenders: [
       { playerId: 4, fate: Fate.down, until: 71_000, revival: 0.4, hasHope: true },
       { playerId: 9, fate: Fate.up, until: 0, revival: 0, hasHope: false },
     ],
   };
-  expect(decodeServerMessage(encodeStand(state))).toEqual({ type: ServerMessageType.stand, ...state });
+  const drop = { place: asSentPlace([520, 24, 300]), landsAt: 69_000 };
+  for (const sent of [state, { ...state, drop }]) {
+    expect(decodeServerMessage(encodeStand(sent))).toEqual({ type: ServerMessageType.stand, ...sent });
+  }
 });

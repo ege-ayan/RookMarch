@@ -1,3 +1,4 @@
+import type { Position } from "../movement/collision.ts";
 import type { Fate } from "../night/night-state.ts";
 import type { Bearing } from "./bearing.ts";
 
@@ -27,6 +28,9 @@ export type Defender = {
   hasHope: boolean;
 };
 
+/** A box of supplies that comes down from the sky, or lies there. */
+export type StandDrop = { place: Position /** A tick. */; landsAt: number };
+
 export type StandState = {
   phase: StandPhase;
   /** The push that goes on, that was last, or that comes first. */
@@ -35,8 +39,13 @@ export type StandState = {
   endsAt: number;
   /** The tick at which the sun rises. */
   dawnAt: number;
-  /** From where the dead come in this push, or in the next one. */
+  /** From where the rush comes that goes on, or else the next one. */
   bearings: readonly Bearing[];
+  /** How many rushes there have been in this push, and the tick at which the next one begins, or 0. */
+  rushes: number;
+  rushAt: number;
+  /** Null while there is none to fetch. */
+  drop: StandDrop | null;
   /** How far the position is overrun, from 0 to 1. */
   overrun: number;
   defenders: readonly Defender[];

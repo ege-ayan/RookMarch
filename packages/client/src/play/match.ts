@@ -348,14 +348,15 @@ export class Match {
 
   /** The same to a fraction of a second, 0 before the first word of it. A last stand goes on until dawn. */
   timeLeft(now: number): number {
-    return this.#timeUntil(this.#stand?.dawnAt ?? this.#standings?.endsAt ?? 0, now);
+    return this.timeUntil(this.#stand?.dawnAt ?? this.#standings?.endsAt ?? 0, now);
   }
 
   secondsUntil(tick: number, now: number): number {
-    return Math.ceil(this.#timeUntil(tick, now));
+    return Math.ceil(this.timeUntil(tick, now));
   }
 
-  #timeUntil(tick: number, now: number): number {
+  /** To a fraction of a second. */
+  timeUntil(tick: number, now: number): number {
     return Math.max(0, (tick - this.#others.tickAt(now)) / TICKS_PER_SECOND);
   }
 

@@ -11,12 +11,13 @@ import type { HudDefender, HudStand } from "./stand-hud-state.ts";
 
 /** How a last stand goes, and how everyone in it is doing. */
 export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
-  const { phase, push, herald, overrun, position, defenders } = stand;
+  const { phase, push, rushes, herald, overrun, position, defenders } = stand;
   const self = defenders.find(({ isSelf }) => isSelf);
   return (
     <>
       <StandBar stand={stand} />
-      <Announcement key={`${phase} ${push}`} herald={herald} />
+      {/* The first rush of a push is the push itself. */}
+      <Announcement key={`${phase} ${push} ${Math.max(1, rushes)}`} herald={herald} />
       {overrun > 0 && (
         <div class="overrun" role="alert">
           <p>Nobody holds the {position}!</p>
@@ -29,14 +30,15 @@ export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
   );
 }
 
-function StandBar({ stand: { phase, push, secondsLeft, secondsToDawn, sides } }: { stand: HudStand }): JSX.Element {
+function StandBar({ stand }: { stand: HudStand }): JSX.Element {
+  const { push, secondsToDawn, sides } = stand;
   return (
     <div class="night-bar">
       <strong>
         Push {push} of {LAST_PUSH}
       </strong>
       <time>Dawn in {clock(secondsToDawn)}</time>
-      {phase !== StandPhase.push && <output aria-label="Until they come">They come in {secondsLeft}</output>}
+      <output aria-label="What comes next">{comingUp(stand)}</output>
       <ul class="sides" aria-label="Where they come from">
         {sides.map(({ name, turn }) => (
           <li key={name}>
@@ -46,6 +48,13 @@ function StandBar({ stand: { phase, push, secondsLeft, secondsToDawn, sides } }:
       </ul>
     </div>
   );
+}
+
+function comingUp({ phase, secondsLeft, secondsToRush }: HudStand): string {
+  if (phase !== StandPhase.push) {
+    return `They come in ${secondsLeft}`;
+  }
+  return secondsToRush === null ? `Hold out for ${secondsLeft}` : `Next rush in ${secondsToRush}`;
 }
 
 function Defenders({ defenders }: Pick<HudStand, "defenders">): JSX.Element {

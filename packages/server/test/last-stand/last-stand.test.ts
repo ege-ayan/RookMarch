@@ -29,7 +29,7 @@ describe("a last stand", () => {
     expect(stand.targets.length).toBeGreaterThan(0);
   });
 
-  it("lets them get up far from people, and brings as many as there are people for", () => {
+  it("lets nobody get up right beside people, and brings at least as many as there are people for", () => {
     const scene = standWith(4);
     const seen = new Set<number>();
     const firstSeen: number[] = [];
@@ -42,8 +42,8 @@ describe("a last stand", () => {
         }
       }
     });
-    expect(Math.min(...firstSeen)).toBeGreaterThan(25);
-    expect(scene.stand.poses).toHaveLength(crowdOf(pushAt(1), 4));
+    expect(Math.min(...firstSeen)).toBeGreaterThan(15);
+    expect(scene.stand.poses.length).toBeGreaterThanOrEqual(crowdOf(pushAt(1), 4));
   });
 
   it("sends them all the way to people who stand still", () => {
@@ -52,7 +52,7 @@ describe("a last stand", () => {
     expect(people[0]?.isDown === true || stand.state.phase === StandPhase.lost).toBe(true);
   });
 
-  it("lets nobody new get up in a breather, and brings back whoever has died", () => {
+  it("lets nobody new get up in a breather but where supplies come down, and brings back whoever has died", () => {
     const scene = standWith(2);
     const { battle, stand, people } = scene;
     pass(battle, 1);
@@ -68,7 +68,7 @@ describe("a last stand", () => {
     expect(stand.state.defenders[1]).toMatchObject({ fate: Fate.up });
     const before = new Set(stand.poses.map(({ id }) => id));
     pass(battle, BREATHER - 2, unharmed(scene));
-    expect(stand.poses.every(({ id }) => before.has(id))).toBe(true);
+    expect(stand.poses.filter(({ id }) => !before.has(id)).length).toBeLessThanOrEqual(3);
   });
 
   it("is lost once nobody is at the position for too long", () => {

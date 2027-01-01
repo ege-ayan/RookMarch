@@ -1,7 +1,7 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
-import { dropped, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
+import { dropped, type FoundWeapon, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
@@ -264,6 +264,11 @@ export class Battle {
   /** The weapons that lie on the ground. The same list until anything changes. */
   get droppedWeapons(): readonly DroppedWeapon[] {
     return this.#fieldWork.dropped.all;
+  }
+
+  /** Lays a weapon on the ground for whoever wants it. */
+  leave(weapon: FoundWeapon, at: { place: Position; yaw: number }): void {
+    this.#fieldWork.leave(weapon, at, this.#tick);
   }
 
   isSmokeBetween(from: Position, to: Position): boolean {
