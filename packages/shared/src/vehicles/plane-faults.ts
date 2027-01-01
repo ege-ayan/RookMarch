@@ -39,6 +39,12 @@ export const BREAKING_SHARE: Readonly<Record<PlaneFault, number>> = {
 /** An engine that has been hit runs for so long until it has lost all of its oil. */
 export const OIL_TICKS = TICKS_PER_SECOND * 20;
 
+/** The same aircraft with that broken as well. Without both of its wings nothing flies. */
+export function broken(plane: PlaneState, part: PlaneFault): PlaneState {
+  const faults = { ...plane.faults, [part]: true };
+  return { ...plane, faults, isLost: plane.isLost || (faults[PlanePart.leftWing] && faults[PlanePart.rightWing]) };
+}
+
 /** What is left of the power of the engines, from 0 to 1. Without any, an aircraft can only glide. */
 export function powerShare(plane: PlaneType & Pick<PlaneState, "fuel" | "oil" | "isLost">): number {
   if (plane.fuel === 0 || plane.isLost) {

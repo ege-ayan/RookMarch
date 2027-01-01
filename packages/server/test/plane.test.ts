@@ -1,12 +1,16 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
+import { buildStage, planeSites } from "@rookmarch/shared/maps/stage";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
+import { VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { describe, expect, it } from "vitest";
 
+import { Hangar } from "#/match/hangar.ts";
 import { Plane } from "#/match/plane.ts";
 
 const site: VehicleSite<PlaneKind> = {
@@ -88,5 +92,46 @@ describe("an aircraft", () => {
       plane.age();
     }
     expect(plane.lastHit).toMatchObject(by);
+  });
+});
+
+describe("two aircraft that touch", () => {
+  /** What is broken of both, and how many are in pieces, when they fly side by side with so many metres between them. */
+  function sideBySide(metres: number) {
+    const stage = buildStage(VILLAGE);
+    const hangar = new Hangar(stage);
+    const [one, other] = [Team.allies, Team.axis].map((team, id) => {
+      const { kind } = planeSites(stage).find(({ make }) => make === team) ?? site;
+      const berth = hangar.deploy({ type: VehicleKind.plane, kind }, { id, team });
+      return hangar.planeOf(berth?.planeId ?? -1);
+    });
+    if (one === undefined || other === undefined) {
+      throw new Error("There are no aircraft.");
+    }
+    one.become({ ...one.state, place: [200, 90, 200], yaw: 0 });
+    other.become({ ...other.state, place: [200 + metres, 90, 200], yaw: 0 });
+    const lost = hangar.step(() => true, []);
+    return { lost: lost.length, one: one.state, other: other.state };
+  }
+
+  it("lose only the wings between them, and fly on", () => {
+    const { lost, one, other } = sideBySide(6);
+    expect(lost).toBe(0);
+    expect(one).toMatchObject({ isLost: false, faults: { ...ALL_SOUND, [PlanePart.rightWing]: true } });
+    expect(other).toMatchObject({ isLost: false, faults: { ...ALL_SOUND, [PlanePart.leftWing]: true } });
+  });
+
+  it("lose nothing further apart, and are both in pieces when their bodies meet", () => {
+    expect(sideBySide(12)).toMatchObject({ lost: 0, one: { faults: ALL_SOUND }, other: { faults: ALL_SOUND } });
+    expect(sideBySide(0.5).lost).toBe(2);
+  });
+
+  it("go down without health once both wings are gone", () => {
+    const plane = new Plane(0, site);
+    plane.launch(7);
+    plane.tearOff(PlanePart.leftWing);
+    expect(plane).toMatchObject({ isWhole: true, lastHit: null });
+    plane.tearOff(PlanePart.rightWing);
+    expect(plane).toMatchObject({ isWhole: false, isThere: true, state: { isLost: true } });
   });
 });

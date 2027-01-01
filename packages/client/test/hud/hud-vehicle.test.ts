@@ -49,7 +49,7 @@ describe("what a pilot is told", () => {
   it("is that they are shot down, rather than to pull up, which they cannot do any more", () => {
     expect(hudFlight(plane, sinking)).toMatchObject({ alarm: Alarm.pullUp, isLost: false });
     expect(hudFlight({ ...plane, isLost: true }, sinking)).toMatchObject({
-      ...{ alarm: Alarm.shotDown, isLost: true, canBailOut: true },
+      ...{ alarm: Alarm.goingDown, isLost: true, canBailOut: true },
     });
   });
 });

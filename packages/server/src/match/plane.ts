@@ -4,7 +4,13 @@ import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import { launchedPlane, type PlaneState } from "@rookmarch/shared/vehicles/plane";
-import { BREAKING_SHARE, PLANE_FAULTS, type PlaneFault, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
+import {
+  BREAKING_SHARE,
+  broken,
+  PLANE_FAULTS,
+  type PlaneFault,
+  PlanePart,
+} from "@rookmarch/shared/vehicles/plane-faults";
 import type { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { type PlaneTraits, planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { planeModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -112,6 +118,14 @@ export class Plane {
 
   become(state: PlaneState): void {
     this.#state = state;
+    if (state.isLost) {
+      this.#health = 0;
+    }
+  }
+
+  /** Something that is no shot tears this part off. */
+  tearOff(part: PlaneFault): void {
+    this.become(broken(this.#state, part));
   }
 
   /** Tells whether that is its end, and whether its pilot dies at once. Without both wings nothing flies. */
@@ -123,9 +137,7 @@ export class Plane {
     if (part !== PlanePart.body) {
       this.#wear(part, damage);
     }
-    const { faults } = this.#state;
-    const isWingless = faults[PlanePart.leftWing] && faults[PlanePart.rightWing];
-    this.#health = isWingless ? 0 : Math.max(0, Math.round(this.#health - damage));
+    this.#health = this.#state.isLost ? 0 : Math.max(0, Math.round(this.#health - damage));
     const isShotDown = this.#health === 0;
     this.#state = { ...this.#state, isLost: isShotDown };
     return { isShotDown, isTornApart: isShotDown && damage >= TEARING_DAMAGE };
@@ -134,7 +146,7 @@ export class Plane {
   #wear(part: PlaneFault, damage: number): void {
     this.#wounds = { ...this.#wounds, [part]: this.#wounds[part] + damage };
     if (this.#wounds[part] >= this.traits.health * BREAKING_SHARE[part]) {
-      this.#state = { ...this.#state, faults: { ...this.#state.faults, [part]: true } };
+      this.#state = broken(this.#state, part);
     }
   }
 

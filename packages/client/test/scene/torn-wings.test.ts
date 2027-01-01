@@ -1,6 +1,7 @@
 import { TEAMS } from "@rookmarch/shared/team";
 import { STUB_METRES } from "@rookmarch/shared/vehicles/plane-faults";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
+import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { describe, expect, it } from "vitest";
 
 import { PLANE_MODELS } from "#/scene/planes/plane-models.ts";
@@ -15,6 +16,11 @@ describe.each(TYPES)("an aircraft $kind of team $make without a wing", ({ kind, 
   const { airframe } = PLANE_MODELS[kind][make];
   const whole = modelGeometry(airframe);
   whole.computeBoundingBox();
+
+  it("is as wide as it is for what it hits", () => {
+    const tip = Math.max(...[whole.boundingBox?.max.x, -(whole.boundingBox?.min.x ?? 0)].map((x) => x ?? 0));
+    expect(Math.abs(tip * PLANE_VOXEL_METRES - planeTraits({ kind, make }).wingMetres)).toBeLessThan(0.1);
+  });
 
   it.each([
     ["left", -1],

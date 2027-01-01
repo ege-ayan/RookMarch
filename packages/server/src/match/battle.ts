@@ -465,6 +465,10 @@ export class Battle {
     fighter.become(actor.soldier, input);
     this.#land(fighter, body);
     if (actor.ride !== null) {
+      if (actor.ride.seat === Seat.pilot && actor.ride.plane.isLost) {
+        // Whoever shot at it has a share in it if it then loses its last wing.
+        this.#giveUp(this.#vehicles.hangar.planeOf(actor.ride.planeId), fighter);
+      }
       this.#vehicles.become(actor.ride);
       if (actor.ride.seat === Seat.driver) {
         // At once, as its driver has foreseen it: the next command may follow in the same tick.

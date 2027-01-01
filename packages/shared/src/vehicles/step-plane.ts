@@ -1,18 +1,17 @@
 import { ARSENAL } from "../combat/arsenal.ts";
 import { stepFirearm } from "../combat/firearm.ts";
-import { firstObstacle } from "../maps/landscape.ts";
 import { directionOf, shortestTurn, wrapped } from "../movement/angles.ts";
-import type { Position } from "../movement/collision.ts";
-import { type Hull, isInHull } from "../movement/hulls.ts";
+import type { Hull } from "../movement/hulls.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { allowedHeading, type Heading } from "./airspace.ts";
-import { plus, turnedOut } from "./attitude.ts";
+import { plus } from "./attitude.ts";
 import { NO_PILOT, type PlaneOrders, type PlaneState } from "./plane.ts";
-import { PlanePart, powerShare, pullOf } from "./plane-faults.ts";
+import { broken, type PlaneFault, PlanePart, powerShare, pullOf } from "./plane-faults.ts";
 import type { PlaneType } from "./plane-kinds.ts";
 import { planeTraits } from "./plane-traits.ts";
 import { turnRate } from "./turn-rate.ts";
+import { strikeOf } from "./wing-strikes.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -46,20 +45,13 @@ const SINKING = { pitch: -0.6, climb: 0.18, roll: 1.2 } as const;
 /** Radians per second, per second, until it rolls like that. */
 const SPIN_UP = 6;
 
-/** What hits something first: the nose, the wing tips, or the belly. Metres from the middle. */
-const EDGES: readonly Position[] = [
-  [0, 0, -4.4],
-  [-5, 0, -0.6],
-  [5, 0, -0.6],
-  [0, -0.9, 0],
-];
-
-/** So thin is the edge of an aircraft that runs into a vehicle, in metres. */
-const EDGE_BODY = { halfWidth: 0, height: 0.1 } as const;
+/** A wing that hits something drags its aircraft back and throws it over to that side, in radians per second. */
+const WING_BLOW = { speedLeft: 0.8, spin: 2.5 } as const;
 
 /**
- * Plays one tick of an aircraft in the air, above the hulls of what stands on the ground. The same arguments always give the same result, rounded to
- * 32 bits so that it stays the same when it is sent.
+ * Plays one tick of an aircraft in the air, above the hulls of what stands on the ground. It has crashed once its body
+ * hits something, while a wing only comes off. The same arguments always give the same result, rounded to 32 bits so
+ * that it stays the same when it is sent.
  */
 export function stepPlane(
   world: VoxelWorld,
@@ -85,19 +77,20 @@ export function stepPlane(
     fuel: Math.max(0, plane.fuel - 1),
     oil: plane.faults[PlanePart.engine] ? Math.max(0, plane.oil - 1) : plane.oil,
   });
+  const { isFatal, wings } = strikeOf({ world, hulls }, plane, next);
   return {
-    plane: next,
+    plane: wings.length === 0 ? next : struck(next, wings),
     hasFired: guns.hasFired,
     hasBombed: bombs.hasFired,
-    hasCrashed: EDGES.some((edge) => {
-      const [from, to] = [edgeOf(plane, edge), edgeOf(next, edge)];
-      return firstObstacle(world, from, to) !== null || isInHull(hulls, { feet: to, ...EDGE_BODY });
-    }),
+    hasCrashed: isFatal,
   };
 }
 
-function edgeOf(plane: PlaneState, edge: Position): Position {
-  return plus(plane.place, turnedOut(plane, edge));
+/** An aircraft whose wings have just been torn off by what they hit. */
+function struck(plane: PlaneState, wings: readonly PlaneFault[]): PlaneState {
+  const torn = wings.reduce(broken, plane);
+  const side = wings.reduce((sum, wing) => sum + (wing === PlanePart.leftWing ? 1 : -1), 0);
+  return rounded({ ...torn, speed: plane.speed * WING_BLOW.speedLeft, spin: plane.spin + side * WING_BLOW.spin });
 }
 
 function turnedBy(plane: PlaneState, { aim, roll }: PlaneOrders): PlaneState {

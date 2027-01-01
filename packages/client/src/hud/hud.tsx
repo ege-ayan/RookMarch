@@ -34,7 +34,7 @@ const ALARMS: Readonly<Record<Alarm, string>> = {
   [Alarm.noFuel]: "No fuel",
   [Alarm.turningBack]: "Turning back to the battle",
   [Alarm.pullUp]: "Pull up!",
-  [Alarm.shotDown]: "Shot down!",
+  [Alarm.goingDown]: "Going down!",
 };
 
 type HudProps = {
