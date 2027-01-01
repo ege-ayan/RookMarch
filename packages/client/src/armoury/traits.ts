@@ -107,7 +107,7 @@ function traitsOfCar({ health, speed, machineGun, replacementTicks }: TankTraits
 
 export function traitsOfPlane(type: PlaneType): Trait[] {
   const traits = planeTraits(type);
-  const { health, guns, bombs, speed, agility, flightTicks, replacementTicks } = traits;
+  const { health, guns, bombs, speed, agility, rollSeconds, flightTicks, replacementTicks } = traits;
   return [
     { label: "Health", value: String(health), share: health / BEST_PLANE.health },
     { label: "Top speed", value: kilometresPerHour(speed.fast), share: speed.fast / BEST_PLANE.speed },
@@ -118,6 +118,7 @@ export function traitsOfPlane(type: PlaneType): Trait[] {
       share: firepowerOf(traits) / BEST_PLANE.firepower,
     },
     { label: "Fuel", value: `${flightTicks / TICKS_PER_SECOND} s`, share: flightTicks / BEST_PLANE.ticks },
+    plain("Full roll", `${rollSeconds} s`),
     plain("Guns", `${WEAPON_NAMES[guns]}, ${roundsPerMinute(ARSENAL[guns])} a minute`),
     plain(
       "Bombs",

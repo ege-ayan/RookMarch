@@ -124,6 +124,63 @@ describe("a pilot", () => {
     expect(Math.abs(plane.roll)).toBeLessThan(0.1);
   });
 
+  it.each([
+    ["right", 1],
+    ["left", -1],
+  ])("rolls to the %s for as long as they hold the key, and still flies where they look", (_, roll) => {
+    let rolled = 0;
+    let before = launched.roll;
+    const { plane } = fly((_tick, state) => {
+      rolled += shortestTurn(before, state.roll);
+      before = state.roll;
+      return { ...towards(eastward + 0.5, 0.1), roll };
+    }, 240);
+    // To the left is more, as with every angle.
+    expect(-roll * rolled).toBeGreaterThan(Math.PI * 4);
+    expect(plane.yaw).toBeCloseTo(eastward + 0.5, 1);
+    expect(plane.pitch).toBeCloseTo(0.1, 1);
+  });
+
+  it.each(PLANES)("rolls all the way round in its own time ($make, $kind)", (type) => {
+    const { rollSeconds } = planeTraits(type);
+    const from = { ...launchedPlane(home, eastward, type), spin: (Math.PI * 2) / rollSeconds };
+    const { plane } = fly(() => ({ ...towards(eastward, 0), roll: -1 }), Math.round(rollSeconds * 60), from);
+    expect(Math.abs(plane.roll)).toBeLessThan(0.1);
+  });
+
+  it("feels the weight of the aircraft as a roll begins and ends", () => {
+    const rolling = (ticks: number, from = launched): PlaneState =>
+      fly(() => ({ ...towards(eastward, 0), roll: -1 }), ticks, from).plane;
+    const [begun, full] = [rolling(3), rolling(30)];
+    expect(begun.spin).toBeGreaterThan(0);
+    expect(begun.spin).toBeLessThan(full.spin / 2);
+    const { plane } = fly(() => towards(eastward, 0), 3, full);
+    expect(plane.spin).toBeGreaterThan(0);
+    expect(plane.spin).toBeLessThan(full.spin);
+  });
+
+  it("is levelled the short way round once they let go, and does not swing past", () => {
+    const rolls = (roll: number): number[] => {
+      const seen: number[] = [];
+      fly(
+        (_, plane) => {
+          seen.push(plane.roll);
+          return towards(eastward, 0);
+        },
+        240,
+        { ...launched, roll },
+      );
+      return seen;
+    };
+    // Rolling to the left, one is not yet on its back and the other already past that.
+    const [back, on] = [rolls(2.9), rolls(-2.9)];
+    expect(Math.min(...back)).toBeGreaterThan(-0.05);
+    expect(Math.max(...on)).toBeLessThan(0.05);
+    for (const seen of [back, on]) {
+      expect(seen.at(-1)).toBeCloseTo(0, 1);
+    }
+  });
+
   it("can dive at the village from high up, and strafe it", () => {
     const high = { ...launched, place: [188, 116, 160] as const };
     let steepest = 0;

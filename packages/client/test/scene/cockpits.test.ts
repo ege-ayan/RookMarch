@@ -14,7 +14,7 @@ const TYPES = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => ({ kind, make })
 
 function flying(type: (typeof TYPES)[number], change: Partial<Flight> = {}): Flight {
   const { health, flightTicks: fuel } = planeTraits(type);
-  const still = { yaw: 0, pitch: 0, roll: 0, turn: 0, climb: 0, throttle: 0, bombsReady: 0 };
+  const still = { yaw: 0, pitch: 0, roll: 0, turn: 0, climb: 0, throttle: 0, rolls: 0, bombsReady: 0 };
   return { ...type, id: 0, place: [100, 60, 100], speed: 50, health, fuel, ...still, ...change };
 }
 
@@ -75,6 +75,13 @@ describe("a pilot in the cockpit", () => {
     const { roll } = new PilotHead().viewpoint({ ...plane, roll: 0.8 }, { yaw: 0, pitch: 0 }, false);
     expect(roll).toBeGreaterThan(0.3);
     expect(roll).toBeLessThan(0.8);
+  });
+
+  it("sees no jerk as the aircraft rolls over its back", () => {
+    const [before, after] = [Math.PI - 0.01, 0.01 - Math.PI].map((roll) => {
+      return new PilotHead().viewpoint({ ...plane, roll }, { yaw: 0, pitch: 0 }, false).roll ?? 0;
+    });
+    expect(Math.cos((before ?? 0) - (after ?? 0))).toBeCloseTo(1, 2);
   });
 
   it("reads speed, height, climb and fuel from the instruments", () => {

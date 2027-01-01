@@ -27,8 +27,11 @@ const TURN_ACCELERATION = 4.5;
 
 /** Radians that the wings lean in the tightest turn. */
 const BANK = 1.15;
-/** How much of the way there they go in one tick. */
-const BANK_SHARE = 0.12;
+/**
+ * Seconds until an aircraft rolls as quickly as it can. It slows down for as long before its wings are where they
+ * belong, or it would swing past.
+ */
+const ROLL_EASE = 0.25;
 
 /** How an aircraft goes down with nobody at the stick. */
 const FALLING = { pitch: -0.95, climb: 0.5, roll: 2.2 } as const;
@@ -55,7 +58,7 @@ export function stepPlane(
   hulls: readonly Hull[] = [],
 ): { plane: PlaneState; hasFired: boolean; hasBombed: boolean; hasCrashed: boolean } {
   const { guns: wing, bombs: rack } = planeTraits(plane);
-  const turned = orders.aim === null ? fallen(plane) : steered(plane, allowedHeading(plane, orders.aim));
+  const turned = orders.aim === null ? fallen(plane) : steered(plane, allowedHeading(plane, orders.aim), orders.roll);
   const speed = speedAfter(turned, orders);
   const [x, y, z] = directionOf(turned.yaw, turned.pitch);
   const metres = speed * TICK_SECONDS;
@@ -85,26 +88,32 @@ function edgeOf(plane: PlaneState, edge: Position): Position {
   return plus(plane.place, turnedOut(plane, edge));
 }
 
-function steered(plane: PlaneState, { yaw, pitch }: Heading): PlaneState {
-  const most = turnRate(plane.speed) * planeTraits(plane).agility;
+function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): PlaneState {
+  const { agility, rollSeconds } = planeTraits(plane);
+  const most = turnRate(plane.speed) * agility;
   // A steep aircraft needs less of a turn to point another way.
   const mostTurn = most / Math.max(0.35, Math.cos(plane.pitch));
   const turn = approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn), TURN_ACCELERATION);
   const climb = approach(plane.climb, within((pitch - plane.pitch) * EAGERNESS, most), TURN_ACCELERATION);
   const bank = (turn / mostTurn) * BANK;
+  const mostSpin = (Math.PI * 2) / rollSeconds;
+  // The short way to where the wings belong also finishes a roll that is more than half done.
+  const wanted = roll === 0 ? within(shortestTurn(plane.roll, bank) / ROLL_EASE, mostSpin) : -roll * mostSpin;
+  const spin = approach(plane.spin, wanted, mostSpin / ROLL_EASE);
   return {
     ...plane,
     turn,
     climb,
+    spin,
     yaw: wrapped(plane.yaw + turn * TICK_SECONDS),
     pitch: plane.pitch + climb * TICK_SECONDS,
-    roll: plane.roll + shortestTurn(plane.roll, bank) * BANK_SHARE,
+    roll: wrapped(plane.roll + spin * TICK_SECONDS),
   };
 }
 
 function fallen(plane: PlaneState): PlaneState {
   const pitch = Math.max(FALLING.pitch, plane.pitch - FALLING.climb * TICK_SECONDS);
-  return { ...plane, turn: 0, climb: 0, pitch, roll: wrapped(plane.roll + FALLING.roll * TICK_SECONDS) };
+  return { ...plane, turn: 0, climb: 0, spin: 0, pitch, roll: wrapped(plane.roll + FALLING.roll * TICK_SECONDS) };
 }
 
 function speedAfter(plane: PlaneState, { throttle }: PlaneOrders): number {
@@ -144,5 +153,6 @@ function rounded(plane: PlaneState): PlaneState {
     speed: Math.fround(plane.speed),
     turn: Math.fround(plane.turn),
     climb: Math.fround(plane.climb),
+    spin: Math.fround(plane.spin),
   };
 }

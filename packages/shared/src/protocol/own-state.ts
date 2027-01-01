@@ -239,7 +239,7 @@ function readTank(reader: ByteReader): TankState {
 function writePlane(writer: ByteWriter, plane: PlaneState): void {
   writer.uint8(plane.kind).uint8(plane.make).uint16(plane.fuel);
   writeExact(writer, plane.place);
-  for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb]) {
+  for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb, plane.spin]) {
     writer.float32(value);
   }
   writeFirearm(writer, plane.guns);
@@ -258,6 +258,7 @@ function readPlane(reader: ByteReader): PlaneState {
     speed: reader.float32(),
     turn: reader.float32(),
     climb: reader.float32(),
+    spin: reader.float32(),
     guns: readFirearm(reader),
     bombs: readFirearm(reader),
   };

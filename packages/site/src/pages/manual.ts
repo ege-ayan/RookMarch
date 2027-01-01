@@ -25,7 +25,7 @@ import { icon } from "../signs.ts";
 import { GUIDE_LINKS } from "./guides.ts";
 
 const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, aircraft: string])[] = [
-  ["W A S D", "Walk, climb a ladder", "Drive and turn", "Throttle, look aside"],
+  ["W A S D", "Walk, climb a ladder", "Drive and turn", "Throttle, roll"],
   ["Mouse", "Aim", "Turn the turret", "Fly there"],
   ["Left button", "Fire", "Fire", "Fire the guns"],
   ["Right button", "Look down the sights", "Look through the gun sight", "-"],
