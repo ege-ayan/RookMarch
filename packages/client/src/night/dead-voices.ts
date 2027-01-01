@@ -202,4 +202,6 @@ export const CALLS: Readonly<Record<ZombieKind, Cry>> = {
   [ZombieKind.soprano]: Cry.aria,
   [ZombieKind.foreman]: Cry.grind,
   [ZombieKind.marshal]: Cry.order,
+  [ZombieKind.walker]: Cry.groan,
+  [ZombieKind.ox]: Cry.bellow,
 };

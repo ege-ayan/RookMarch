@@ -146,6 +146,7 @@ export class FakePlayer {
       case ServerMessageType.horde:
       case ServerMessageType.fall:
       case ServerMessageType.night:
+      case ServerMessageType.stand:
       case ServerMessageType.stock:
       case ServerMessageType.zones:
       case ServerMessageType.beacon:

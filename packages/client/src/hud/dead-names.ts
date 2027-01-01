@@ -8,4 +8,5 @@ export const HEAVY_NAMES: Readonly<Record<Heavy, { name: string; hint: string }>
   [ZombieKind.soprano]: { name: "The Soprano", hint: "She is blind. Be quiet, and wait for her high note" },
   [ZombieKind.foreman]: { name: "The Foreman", hint: "Nobody stays dead near him. Break the clock on his chest" },
   [ZombieKind.marshal]: { name: "The Field Marshal", hint: "Watch which card he plays" },
+  [ZombieKind.ox]: { name: "The Ox", hint: "Step aside when it charges, and shoot the fuel on its back" },
 };

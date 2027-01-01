@@ -16,10 +16,14 @@ const MODE_NOTES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Two sides, and every kill counts",
   [Mode.zones]: "Hold three places for longer than they do",
   [Mode.night]: "All of you against everybody who has died here",
+  [Mode.lastStand]: "Ten of you, one position, and the fallen until dawn",
 };
 
+/** What is still being built can only be chosen where it is being built. */
+const CHOSEN_MODES = import.meta.env.DEV ? [...OFFERED_MODES, Mode.lastStand] : OFFERED_MODES;
+
 export const GAME_CHOICES: readonly ChoiceGroup<Mode>[] = ungrouped(
-  OFFERED_MODES.map((mode) => ({
+  CHOSEN_MODES.map((mode) => ({
     value: mode,
     name: MODE_NAMES[mode],
     note: MODE_NOTES[mode],

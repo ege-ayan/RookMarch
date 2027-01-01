@@ -2,6 +2,7 @@ import type { Beacon } from "@rookmarch/shared/beacons";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -81,6 +82,7 @@ export type RoomEvents = {
   hordeMoved: (news: HordeNews) => void;
   zombieFell: (news: FallNews) => void;
   nightChanged: (state: NightState) => void;
+  standChanged: (state: StandState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
   /** Somebody of the team has pointed something out, the player included. */
@@ -302,6 +304,9 @@ export class RoomConnection {
         break;
       case ServerMessageType.night:
         this.#events.nightChanged(message);
+        break;
+      case ServerMessageType.stand:
+        this.#events.standChanged(message);
         break;
       case ServerMessageType.zones:
         this.#events.zonesChanged(message.zones);

@@ -43,6 +43,10 @@ export const ZombieKind = {
   soprano: 20,
   foreman: 21,
   marshal: 22,
+  /** One of the fallen of a battle, who walks slowly and never alone. */
+  walker: 23,
+  /** A giant that charges through walls. */
+  ox: 24,
 } as const;
 export type ZombieKind = (typeof ZombieKind)[keyof typeof ZombieKind];
 
@@ -77,7 +81,7 @@ export const MINIBOSSES = [ZombieKind.butcher, ZombieKind.stoker] as const;
 export const BOSSES = [ZombieKind.concierge, ZombieKind.soprano, ZombieKind.foreman, ZombieKind.marshal] as const;
 export type Boss = (typeof BOSSES)[number];
 
-export const HEAVIES = [...MINIBOSSES, ...BOSSES] as const;
+export const HEAVIES = [...MINIBOSSES, ...BOSSES, ZombieKind.ox] as const;
 export type Heavy = (typeof HEAVIES)[number];
 
 export function isSpecial(kind: ZombieKind): kind is Special {

@@ -5,6 +5,7 @@ import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dro
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import { directionOf } from "@rookmarch/shared/movement/angles";
@@ -117,6 +118,7 @@ export class Match {
   #others = new Others();
   readonly #horde = new HordePlayback();
   #night: NightState | null = null;
+  #stand: StandState | null = null;
   /** None in a match that is not about them. */
   #zones: readonly ZoneState[] = [];
   /** In the order in which the map names them. */
@@ -236,6 +238,9 @@ export class Match {
         this.#night = state;
         events.nightChanged(state, before);
       },
+      standChanged: (state) => {
+        this.#stand = state;
+      },
       zonesChanged: (zones) => {
         const before = this.#zones;
         this.#zones = zones;
@@ -302,7 +307,17 @@ export class Match {
     return this.#droppedWeapons;
   }
 
-  /** How the night stands, null in a match between two teams. */
+  /** How a last stand goes, null in any other match. */
+  get stand(): StandState | null {
+    return this.#stand;
+  }
+
+  /** Whether everybody fights the dead, and nobody has anything to choose before they come back. */
+  get isAgainstTheDead(): boolean {
+    return this.#night !== null || this.#stand !== null;
+  }
+
+  /** How the night stands, null in any other match. */
   get night(): NightState | null {
     return this.#night;
   }
@@ -425,7 +440,7 @@ export class Match {
 
   /** Whether the player is not in the battle, but on the way into it. */
   get isWaiting(): boolean {
-    return this.#night === null && this.#condition?.health === 0;
+    return !this.isAgainstTheDead && this.#condition?.health === 0;
   }
 
   /** Whether the result is shown, until the next match begins. */
@@ -482,6 +497,7 @@ export class Match {
     this.#ruins.rebuild();
     this.#player = null;
     this.#night = null;
+    this.#stand = null;
     this.#zones = [];
     this.#strongholds = [];
     this.#droppedWeapons = [];

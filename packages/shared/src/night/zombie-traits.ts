@@ -49,6 +49,8 @@ export const ZOMBIE_TRAITS: Readonly<Record<ZombieKind, ZombieTraits>> = {
   [ZombieKind.soprano]: { ...HEAVY, health: 54, speed: 3.4, size: 1.6, force: 2.4 },
   [ZombieKind.foreman]: { ...HEAVY, health: 72, armour: 5, speed: 3.8, size: 1.6, force: 2.2 },
   [ZombieKind.marshal]: { ...HEAVY, health: 115, speed: 4, size: 1.75, force: 2.4 },
+  [ZombieKind.walker]: { ...COMMON, speed: 1.9 },
+  [ZombieKind.ox]: { ...HEAVY, health: 14, speed: 2.6, size: 1.38, force: 2.2 },
 };
 
 /** Without legs they crawl, whatever they were. */
@@ -77,6 +79,7 @@ const EXTRAS: Readonly<Partial<Record<ZombieKind, Extras>>> = {
   [ZombieKind.soprano]: { sore: AT_ITS_THROAT },
   [ZombieKind.foreman]: { shield: ITS_CLOCK, sore: IN_ITS_CHEST },
   [ZombieKind.marshal]: { shield: PLATES, sore: ON_ITS_BACK },
+  [ZombieKind.ox]: { sore: ON_ITS_BACK },
 };
 
 /** `isArmoured` is whether it still has its door or plates. */
