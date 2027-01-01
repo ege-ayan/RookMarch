@@ -437,7 +437,7 @@ describe("planes in a battle", () => {
   });
 
   it("drop bombs on whoever is below", () => {
-    // A bomb from 45 m falls for three seconds and flies about 140 m meanwhile.
+    // A bomb from 45 m falls for two and a half seconds and flies about 120 m meanwhile.
     const crowd = Array.from(
       { length: 12 },
       (_, index): Position => [alliedPlane[0] + 100 + index * 6, 14, alliedPlane[2]],

@@ -124,7 +124,7 @@ const GUIDES: readonly Guide[] = [
           <li>The round mark shows where your guns point. Bullets take time to arrive, so put it ahead of whatever flies across.</li>
           <li>Come from behind and a little below. Then the other pilot has to turn to see you.</li>
           <li>Against people on the ground, start firing early and walk the bullets through them. Pull up before you join them.</li>
-          <li>The square mark shows where a bomb would fall. Space lets it go.</li>
+          <li>The square mark shows where a bomb would fall. Space lets it go, away from the belly: upside down it flies further, and from a steep lean off to the side.</li>
         </ul>
         ${sky()}`,
       ],
