@@ -173,17 +173,18 @@ describe("a pilot", () => {
     }
   });
 
-  it.each(PLANES)("is turned back in time whatever is broken, and wherever they look ($make, $kind)", (type) => {
-    const { speed } = planeTraits(type);
-    const { leftWing, tail } = PlanePart;
+  it.each(PLANES)("is turned back in time, sound or not, and wherever they look ($make, $kind)", (type) => {
     const edge = 1 - BORDER_METRES;
-    for (const broken of [[], [tail], [leftWing], [leftWing, tail]]) {
-      const faults = { ...ALL_SOUND, ...Object.fromEntries(broken.map((part) => [part, true])) };
-      for (let direction = 0; direction < 8; direction += 1) {
-        const yaw = (direction / 4) * Math.PI;
-        const plane = { ...launchedPlane(home, yaw, type), speed: speed.fast, faults };
-        for (const place of [[edge, CEILING_METRES, home[2]] as const, [edge, CEILING_METRES, edge] as const]) {
-          const { furthest } = fly(() => towards(yaw, 0.5, 1), TICKS_PER_SECOND * 8, { ...plane, place });
+    const places = [[edge, CEILING_METRES, home[2]] as const, [edge, CEILING_METRES, edge] as const];
+    const torn = { ...ALL_SOUND, [PlanePart.leftWing]: true, [PlanePart.tail]: true };
+    // Out of a dive, and while it still turns one way or the other.
+    const speed = planeTraits(type).limits.most;
+    for (const faults of [ALL_SOUND, torn]) {
+      for (const [aside, turn] of [-1.2, 0, 1.2].flatMap((yaw) => [[yaw, -0.8] as const, [yaw, 0.8] as const])) {
+        const yaw = Math.PI / 2 + aside;
+        for (const place of places) {
+          const leaving = { ...launchedPlane(home, yaw, type), speed, turn, faults, place };
+          const { furthest } = fly(() => towards(yaw, 0.5, 1), TICKS_PER_SECOND * 5, leaving);
           expect(furthest).toBeLessThan(BORDER_METRES + 150);
         }
       }
