@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit comments on pull requests. CI and a person decide what is merged.
+language: en-US
+
+reviews:
+  profile: chill
+  # An approval of CodeRabbit could stand in for the one that main asks of a person.
+  auto_approvals:
+    enabled: false
+    allow_author_approval: false
+
+  # Comments on the code are what we want from it, not text around them.
+  high_level_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+  pre_merge_checks:
+    title:
+      mode: "off"
+    description:
+      mode: "off"
+
+  # Pictures, sounds, and files that a command writes.
+  path_filters:
+    - "!**/*.{webp,jpg,png,ico,svg,mp3}"
+    - "!pnpm-lock.yaml"
+    - "!packages/server/worker-configuration.d.ts"
+
+  path_instructions:
+    - path: "packages/shared/src/**"
+      instructions: >-
+        Client and server run this code and must reach the same result from the same input. Point out anything that
+        could make them differ, such as Math.random, Date.now, or state that one of them does not have.
+    - path: "packages/shared/src/protocol/**"
+      instructions: >-
+        If what a packet contains has changed, PROTOCOL_VERSION in version.ts must be raised in the same pull request,
+        and reading must match writing field by field.
+    - path: "packages/server/src/**"
+      instructions: >-
+        Everything that a client sends can be forged. Point out where it is trusted without being parsed or checked.
+
+  # CI runs Biome and Oxlint with our own rules already.
+  tools:
+    biome:
+      enabled: false
+    oxc:
+      enabled: false
+    eslint:
+      enabled: false
+    stylelint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - CODING_STANDARDS.md
+      - CONTRIBUTING.md
+
+chat:
+  art: false
