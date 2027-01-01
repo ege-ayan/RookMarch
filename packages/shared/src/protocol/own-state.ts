@@ -237,7 +237,11 @@ function readTank(reader: ByteReader): TankState {
 }
 
 function writePlane(writer: ByteWriter, plane: PlaneState): void {
-  writer.uint8(plane.kind).uint8(plane.make).uint16(plane.fuel);
+  writer
+    .uint8(plane.kind)
+    .uint8(plane.make)
+    .uint16(plane.fuel)
+    .uint8(plane.isLost ? 1 : 0);
   writeExact(writer, plane.place);
   for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb, plane.spin]) {
     writer.float32(value);
@@ -251,6 +255,7 @@ function readPlane(reader: ByteReader): PlaneState {
     kind: readMember(reader, PLANE_KINDS),
     make: readMember(reader, TEAMS),
     fuel: reader.uint16(),
+    isLost: reader.uint8() === 1,
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),

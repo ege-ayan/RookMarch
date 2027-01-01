@@ -33,6 +33,7 @@ const ALARMS: Readonly<Record<Alarm, string>> = {
   [Alarm.noFuel]: "No fuel",
   [Alarm.turningBack]: "Turning back to the battle",
   [Alarm.pullUp]: "Pull up!",
+  [Alarm.shotDown]: "Shot down!",
 };
 
 type HudProps = {
@@ -297,6 +298,23 @@ function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Ele
   );
 }
 
+function PilotsHint({ flight }: { flight: HudFlight | null }): JSX.Element | null {
+  if (flight?.isLost === true) {
+    return flight.canBailOut ? <Prompt prompt={{ before: "Bail", name: "out", after: "" }} /> : null;
+  }
+  return (
+    <p class="hint">
+      {flight !== null && flight.bombs !== null && <Key action={Action.jump} does="Drop a bomb" />}
+      <Key action={Action.forward} does="Faster" />
+      <Key action={Action.back} does="Slower" />
+      <Key action={Action.left} does="Roll left" />
+      <Key action={Action.right} does="Roll right" />
+      <Key action={Action.melee} does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
+      {flight?.canBailOut === true && <Key action={Action.use} does="Bail out" />}
+    </p>
+  );
+}
+
 /** What the player could do now with a key that is easily forgotten. */
 function Hint({ state }: { state: HudState }): JSX.Element | null {
   const { vehicle, flight, night } = state;
@@ -325,17 +343,7 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
       );
     }
     case Seat.pilot:
-      return (
-        <p class="hint">
-          {flight !== null && flight.bombs !== null && <Key action={Action.jump} does="Drop a bomb" />}
-          <Key action={Action.forward} does="Faster" />
-          <Key action={Action.back} does="Slower" />
-          <Key action={Action.left} does="Roll left" />
-          <Key action={Action.right} does="Roll right" />
-          <Key action={Action.melee} does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
-          {flight?.canBailOut === true && <Key action={Action.use} does="Bail out" />}
-        </p>
-      );
+      return <PilotsHint flight={flight} />;
     case Seat.gun:
       return (
         <p class="hint">

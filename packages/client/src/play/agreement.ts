@@ -33,8 +33,11 @@ export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
   );
 }
 
-/** Whether something in the player's tank is broken `later` that worked before. */
+/** Whether something in the player's tank is broken `later` that worked before, or their aircraft is lost. */
 function isBroken(ride: Ride | null, later: Ride | null): boolean {
+  if (ride?.seat === Seat.pilot && later?.seat === Seat.pilot) {
+    return later.plane.isLost && !ride.plane.isLost;
+  }
   if (ride?.seat !== Seat.driver || later?.seat !== Seat.driver) {
     return false;
   }
@@ -126,6 +129,7 @@ function isSamePlane(one: PlaneState, other: PlaneState): boolean {
   return (
     one.kind === other.kind &&
     one.fuel === other.fuel &&
+    one.isLost === other.isLost &&
     isSameFirearm(one.guns, other.guns) &&
     isSameFirearm(one.bombs, other.bombs) &&
     isNear(one.place, other.place) &&

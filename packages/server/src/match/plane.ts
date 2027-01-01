@@ -10,6 +10,8 @@ import { planeModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 import type { Kept } from "./depot.ts";
 
+/** A single hit as heavy as this tears an aircraft apart that it destroys, and its pilot has no time to get out. */
+const TEARING_DAMAGE = 300;
 /** Whoever hit an aircraft within this time before it crashed has shot it down. */
 const BLAME_TICKS = TICKS_PER_SECOND * 8;
 
@@ -101,11 +103,16 @@ export class Plane {
     this.#state = state;
   }
 
-  /** True when it is destroyed by that. */
-  suffer(damage: number, { shooterId, weapon }: Pick<Hit, "shooterId" | "weapon">): boolean {
+  /** Tells whether that is its end, and whether its pilot dies at once. */
+  suffer(
+    damage: number,
+    { shooterId, weapon }: Pick<Hit, "shooterId" | "weapon">,
+  ): { isShotDown: boolean; isTornApart: boolean } {
     this.#lastHit = { shooterId, weapon, ticksAgo: 0 };
     this.#health = Math.max(0, Math.round(this.#health - damage));
-    return this.#health === 0;
+    const isShotDown = this.#health === 0;
+    this.#state = { ...this.#state, isLost: isShotDown };
+    return { isShotDown, isTornApart: isShotDown && damage >= TEARING_DAMAGE };
   }
 
   /** It is in pieces, and nothing is left of it. */
@@ -116,7 +123,8 @@ export class Plane {
 
   /** Lets one tick pass. */
   age(): void {
-    if (this.#lastHit !== null) {
+    // Whoever shot it down is to blame for all that comes of it, however long it falls.
+    if (this.#lastHit !== null && !this.#state.isLost) {
       const ticksAgo = this.#lastHit.ticksAgo + 1;
       this.#lastHit = ticksAgo > BLAME_TICKS ? null : { ...this.#lastHit, ticksAgo };
     }

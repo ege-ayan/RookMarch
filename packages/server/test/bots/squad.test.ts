@@ -2,9 +2,11 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { isIssued, PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { Hour } from "@rookmarch/shared/maps/hour";
+import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import { buildStage, spawnSites, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { encodeHello, encodeRespawn } from "@rookmarch/shared/protocol/client-message";
+import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import {
   decodeServerMessage,
   type RosterEntry,
@@ -18,6 +20,7 @@ import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
+import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { holderOf } from "@rookmarch/shared/zones";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -191,6 +194,32 @@ describe("bots", () => {
     expect(flights.size).toBeGreaterThan(1);
     expect(Math.max(...flights.values())).toBeGreaterThan(TICKS_PER_SECOND * 20);
     expect(fired).toContain(Weapon.flak);
+  });
+
+  it("jump out of an aircraft that has been shot down", () => {
+    const battle = new Battle(arena.open(), DEAF);
+    const squad = new Squad(battle, arena, seeded(44));
+    for (const [id, { side }] of FULL_TEAMS.entries()) {
+      squad.recruit(id, teamsOf(VILLAGE)[side], plan(side));
+    }
+    const isUp = ({ pilotId, place }: PlanePose): boolean => pilotId !== null && place[1] > 60 && isOverGround(place);
+    const play = (ticks: number, isDone: () => boolean): void => {
+      for (let tick = 0; tick < ticks && !isDone(); tick += 1) {
+        squad.think();
+        battle.step();
+      }
+    };
+    play(TICKS_PER_SECOND * 60, () => battle.vehicles.planes.some(isUp));
+    const flown = battle.vehicles.planes.find(isUp);
+    const pilot = battle.fighters.find(({ id }) => id === flown?.pilotId);
+    const shooter = { id: FULL_TEAMS.length, team: null, tankId: null };
+    for (let hits = 0; hits < 20; hits += 1) {
+      battle.explodeFor(shooter, Weapon.grenade, flown?.place ?? [0, 0, 0]);
+    }
+    expect(battle.vehicles.planes.find(({ id }) => id === flown?.id)?.health).toBe(0);
+    expect(pilot?.berth?.seat).toBe(Seat.pilot);
+    play(TICKS_PER_SECOND * 3, () => pilot?.berth === null);
+    expect(pilot).toMatchObject({ isAlive: true, berth: null, soldier: { body: { hasParachute: true } } });
   });
 
   it("take the light vehicles that stand about, and the strongholds", () => {

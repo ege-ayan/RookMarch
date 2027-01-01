@@ -28,6 +28,8 @@ export type PlaneState = Attitude &
     bombs: FirearmState;
     /** Ticks that it can still fly under power. */
     fuel: number;
+    /** It was shot down: it obeys nobody any more, and falls. */
+    isLost: boolean;
   };
 
 /** What a pilot asks for in one tick. Without an `aim` nobody holds the stick, and the aircraft falls. */
@@ -70,5 +72,6 @@ export function launchedPlane([x, y, z]: Position, yaw: number, { kind, make }: 
     guns: loaded(ARSENAL[guns]),
     bombs: bombs === null ? NO_FIREARM : loaded(ARSENAL[bombs]),
     fuel: flightTicks,
+    isLost: false,
   };
 }

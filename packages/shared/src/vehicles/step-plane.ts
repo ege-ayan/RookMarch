@@ -8,7 +8,7 @@ import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { allowedHeading, type Heading } from "./airspace.ts";
 import { plus, turnedOut } from "./attitude.ts";
-import type { PlaneOrders, PlaneState } from "./plane.ts";
+import { NO_PILOT, type PlaneOrders, type PlaneState } from "./plane.ts";
 import type { PlaneType } from "./plane-kinds.ts";
 import { planeTraits } from "./plane-traits.ts";
 import { turnRate } from "./turn-rate.ts";
@@ -35,6 +35,10 @@ const ROLL_EASE = 0.25;
 
 /** How an aircraft goes down with nobody at the stick. */
 const FALLING = { pitch: -0.95, climb: 0.5, roll: 2.2 } as const;
+/** The same while the pilot of a lost one still holds on to it, which leaves them time to jump. */
+const SINKING = { pitch: -0.6, climb: 0.18, roll: 1.2 } as const;
+/** Radians per second, per second, until it rolls like that. */
+const SPIN_UP = 6;
 
 /** What hits something first: the nose, the wing tips, or the belly. Metres from the middle. */
 const EDGES: readonly Position[] = [
@@ -58,13 +62,14 @@ export function stepPlane(
   hulls: readonly Hull[] = [],
 ): { plane: PlaneState; hasFired: boolean; hasBombed: boolean; hasCrashed: boolean } {
   const { guns: wing, bombs: rack } = planeTraits(plane);
-  const turned = orders.aim === null ? fallen(plane) : steered(plane, allowedHeading(plane, orders.aim), orders.roll);
-  const speed = speedAfter(turned, orders);
+  const turned = turnedBy(plane, orders);
+  const { throttle, guns: trigger, bombs: release } = plane.isLost ? NO_PILOT : orders;
+  const speed = speedAfter(turned, throttle);
   const [x, y, z] = directionOf(turned.yaw, turned.pitch);
   const metres = speed * TICK_SECONDS;
-  const guns = stepFirearm(ARSENAL[wing], plane.guns, orders.guns);
+  const guns = stepFirearm(ARSENAL[wing], plane.guns, trigger);
   const bombs =
-    rack === null ? { state: plane.bombs, hasFired: false } : stepFirearm(ARSENAL[rack], plane.bombs, orders.bombs);
+    rack === null ? { state: plane.bombs, hasFired: false } : stepFirearm(ARSENAL[rack], plane.bombs, release);
   const next = rounded({
     ...turned,
     speed,
@@ -86,6 +91,13 @@ export function stepPlane(
 
 function edgeOf(plane: PlaneState, edge: Position): Position {
   return plus(plane.place, turnedOut(plane, edge));
+}
+
+function turnedBy(plane: PlaneState, { aim, roll }: PlaneOrders): PlaneState {
+  if (aim === null) {
+    return fallen(plane, FALLING);
+  }
+  return plane.isLost ? fallen(plane, SINKING) : steered(plane, allowedHeading(plane, aim), roll);
 }
 
 function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): PlaneState {
@@ -111,17 +123,23 @@ function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): Plan
   };
 }
 
-function fallen(plane: PlaneState): PlaneState {
-  const pitch = Math.max(FALLING.pitch, plane.pitch - FALLING.climb * TICK_SECONDS);
-  return { ...plane, turn: 0, climb: 0, spin: 0, pitch, roll: wrapped(plane.roll + FALLING.roll * TICK_SECONDS) };
+/** It goes on rolling the way that it rolls already. */
+function fallen(
+  plane: PlaneState,
+  { pitch: steepest, climb: rate, roll }: typeof FALLING | typeof SINKING,
+): PlaneState {
+  const pitch = approach(plane.pitch, steepest, rate);
+  const spin = approach(plane.spin, plane.spin < 0 ? -roll : roll, SPIN_UP);
+  return { ...plane, turn: 0, climb: 0, spin, pitch, roll: wrapped(plane.roll + spin * TICK_SECONDS) };
 }
 
-function speedAfter(plane: PlaneState, { throttle }: PlaneOrders): number {
-  const { speed, pitch, fuel } = plane;
+function speedAfter(plane: PlaneState, throttle: number): number {
+  const { speed, pitch } = plane;
+  const isPowerless = plane.fuel === 0 || plane.isLost;
   const { limits, enginePower } = planeTraits(plane);
   const pulled = speed - Math.sin(pitch) * PULL_OF_GRAVITY * TICK_SECONDS;
-  const wanted = fuel === 0 ? limits.least : speedAt(plane, throttle);
-  const isGliding = fuel === 0 || (pulled > wanted && throttle >= 0);
+  const wanted = isPowerless ? limits.least : speedAt(plane, throttle);
+  const isGliding = isPowerless || (pulled > wanted && throttle >= 0);
   return Math.min(limits.most, Math.max(limits.least, approach(pulled, wanted, isGliding ? DRAG : enginePower)));
 }
 

@@ -1,10 +1,11 @@
 import { Team } from "@rookmarch/shared/team";
+import { launchedPlane } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { describe, expect, it } from "vitest";
 
-import { hudVehicle } from "#/hud/hud-state.ts";
+import { Alarm, hudFlight, hudVehicle } from "#/hud/hud-state.ts";
 
 function driven(kind: TankKind, change: { speed?: number; turretYaw?: number } = {}): ReturnType<typeof hudVehicle> {
   const tank = { ...parkedTank([0, 0, 0], 0, { kind, make: Team.allies }), ...change };
@@ -25,5 +26,17 @@ describe("the instruments of a driver", () => {
 
   it("have no turret in a car", () => {
     expect(driven(TankKind.car).drive).toEqual({ speed: 0, turret: null });
+  });
+});
+
+describe("what a pilot is told", () => {
+  const plane = launchedPlane([128, 14, 128], 0);
+  const sinking = { isSinking: true, isInCockpit: false };
+
+  it("is that they are shot down, rather than to pull up, which they cannot do any more", () => {
+    expect(hudFlight(plane, sinking)).toMatchObject({ alarm: Alarm.pullUp, isLost: false });
+    expect(hudFlight({ ...plane, isLost: true }, sinking)).toMatchObject({
+      ...{ alarm: Alarm.shotDown, isLost: true, canBailOut: true },
+    });
   });
 });

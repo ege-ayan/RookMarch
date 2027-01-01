@@ -1407,7 +1407,7 @@ export class Game {
     if (ride?.seat === Seat.driver && tank !== null) {
       gun = gunMark(this.#world, this.#shown, tank.driverId ?? -1, tank);
     }
-    if (ride?.seat === Seat.pilot && plane !== null) {
+    if (ride?.seat === Seat.pilot && plane !== null && !ride.plane.isLost) {
       gun = isInCockpit ? null : noseMark(this.#world, this.#shown, plane.pilotId ?? -1, plane);
       bomb = ride.plane.bombs.reloadTicks > 0 ? null : bombStrike(this.#world, { ...ride.plane, ...plane });
     }

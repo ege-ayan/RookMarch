@@ -302,7 +302,8 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **Collisions:** aircraft that touch each other are both lost.
 - **Fuel:** what an aircraft comes with has to last, and without it, it can only glide. There is no landing, and flying over the base brings neither fuel nor repairs: pilots circled there instead of fighting.
 - **Bailing out:** F leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
-- **Shot down:** whoever hit an aircraft in the last 8 seconds before it crashes has shot it down. Small arms do a little and a tank shell destroys it.
+- **Shot down:** an aircraft without health left does not take its pilot with it at once. It obeys nobody any more, its guns fall silent and it goes down, more slowly than one without a pilot, until it hits the ground. The pilot is told so, and can bail out until then: from level flight that is some 3 seconds at the height that it comes in at and about 5 from higher up, and less in a dive. Bots jump too, after a moment of shock. A single hit of 300 or more that ends an aircraft, such as a rocket or a tank shell, tears it apart together with its pilot.
+- **Who gets it:** whoever shot an aircraft down gets its point at once, and the one for the pilot only if that one goes down with it. Whoever hit an aircraft in the last 8 seconds before it crashes has shot it down, too. Small arms do a little.
 
 **Fixed guns**
 - **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 60.

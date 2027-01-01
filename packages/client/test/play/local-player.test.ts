@@ -155,6 +155,21 @@ describe("the player at this computer", () => {
     expect(bomb?.velocity[0]).toBeCloseTo(48, 0);
   });
 
+  it("falls with a plane that is shot down, and does not count that as a mistake", () => {
+    const player = playerAt([10, 5, 80]);
+    const plane = launchedPlane([12, 60, 80], -Math.PI / 2);
+    const rideIn = (isLost: boolean) => ({ seat: Seat.pilot, planeId: 0, plane: { ...plane, isLost } });
+    player.reconcile(0, { soldier: player.soldier, ride: rideIn(false) });
+    player.reconcile(0, { soldier: player.soldier, ride: rideIn(true) });
+    expect(player.corrections).toBe(0);
+    const { shots } = player.advance(0.1, { ...still, pitch: 1, fire: true, jump: true });
+    expect(shots).toEqual([]);
+    for (let frame = 0; frame < 20; frame += 1) {
+      player.advance(0.05, { ...still, pitch: 1 });
+    }
+    expect(player.plane()?.pitch).toBeLessThan(0);
+  });
+
   it("eases a tank to where the server puts it", () => {
     const player = playerAt([10, 5, 80]);
     const tank = parkedTank([12, 5, 80], -Math.PI / 2);

@@ -7,6 +7,7 @@ import { buildStage, planeSites } from "#/maps/stage.ts";
 import { shortestTurn } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, TANK_DECKS } from "#/movement/hulls.ts";
+import { TICKS_PER_SECOND } from "#/rules.ts";
 import { TEAMS } from "#/team.ts";
 import { firstAirframe } from "#/vehicles/airframe.ts";
 import { BORDER_METRES, CEILING_METRES } from "#/vehicles/airspace.ts";
@@ -115,6 +116,20 @@ describe("a pilot", () => {
     expect(gliding.pitch).toBeLessThan(0);
     expect(gliding.speed).toBeLessThan(speed.cruise);
     expect(gliding.speed).toBeGreaterThanOrEqual(limits.least);
+  });
+
+  it.each(PLANES)("can do nothing with a lost one but get out, and has seconds for it ($make, $kind)", (type) => {
+    const lost = { ...launchedPlane(home, eastward, type), isLost: true };
+    const trigger = { fire: true, reload: false };
+    const orders = { ...towards(eastward + 1, 1, 1), roll: 1, guns: trigger, bombs: trigger };
+    const fallFor = (seconds: number): Flight => fly(() => orders, seconds * TICKS_PER_SECOND, lost);
+    const { plane, hasCrashed } = fallFor(2.5);
+    expect(hasCrashed).toBe(false);
+    expect(plane.yaw).toBe(lost.yaw);
+    expect(plane.pitch).toBeLessThan(0);
+    expect(plane.guns.rounds).toBe(lost.guns.rounds);
+    expect(plane.bombs.rounds).toBe(lost.bombs.rounds);
+    expect(fallFor(10).hasCrashed).toBe(true);
   });
 
   it("points where they look within three seconds", () => {

@@ -719,15 +719,17 @@ export class Battle {
     if (!plane.isWhole || this.standings.isOver) {
       return;
     }
-    const isKill = plane.suffer(damage, { shooterId: shooter.id, weapon });
-    this.#events.hit(shooter.id, { part: HitPart.armour, isKill });
+    const { isShotDown, isTornApart } = plane.suffer(damage, { shooterId: shooter.id, weapon });
+    this.#events.hit(shooter.id, { part: HitPart.armour, isKill: isShotDown });
     const pilot = this.#fighters.get(plane.pilotId ?? -1);
     if (pilot !== undefined) {
       this.#events.hurt(pilot.id, this.#placeOf(shooter.id) ?? plane.state.place);
     }
-    if (isKill) {
+    if (isShotDown) {
       this.#events.wrecked({ killerId: shooter.id, vehicleId: planeId, vehicle: planeModel(plane.site), weapon });
       this.#awardPlane(shooter.id, pilot, weapon);
+    }
+    if (isTornApart) {
       this.#lose(pilot, { killerId: shooter.id, means: KillMeans.downed, weapon });
     }
   }
@@ -807,7 +809,7 @@ export class Battle {
     }
   }
 
-  /** The pilot of a lost aircraft dies with it. */
+  /** Whoever is still in an aircraft at its end dies with it. */
   #lose(pilot: Fighter | undefined, news: Omit<KillNews, "victimId">): void {
     if (pilot !== undefined) {
       pilot.die();

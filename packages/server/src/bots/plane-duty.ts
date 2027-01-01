@@ -59,6 +59,8 @@ const CLEARANCE = 11;
 const OUTLOOK = { seconds: 2.4, step: 7, aside: 6 } as const;
 /** It takes them so long to begin with it. */
 const DELAY_SECONDS = 0.5;
+/** Ticks that a pilot takes to see that their aircraft is lost, on top of their usual reaction. */
+const SHOCK_TICKS = TICKS_PER_SECOND / 2;
 const CLIMB = { pulling: 0.75, away: 0.35, most: 0.4, least: -0.35, perMetre: 0.016 } as const;
 
 type Keys = Partial<Pick<PlayerInput, "forward" | "fire" | "jump" | "use">>;
@@ -74,6 +76,8 @@ export class PlaneDuty {
   #beat: number | null = null;
   #isDiving = false;
   #leavesUntil = 0;
+  /** For how long the aircraft has been falling. */
+  #lostTicks = 0;
 
   constructor(look: Look, { hand, reactionTicks }: { hand: Hand; reactionTicks: number }, random: Random) {
     this.#aim = new Aim(look, { ...hand, unsteadiness: hand.unsteadiness * STEADINESS }, random);
@@ -87,8 +91,9 @@ export class PlaneDuty {
 
   /** What the pilot does in this tick. */
   serve(scene: Scene, pilot: Pilot, plane: PlanePose, state: PlaneState): Keys {
-    if (plane.health === 0) {
-      return { use: scene.tick % 10 === 0 };
+    if (state.isLost) {
+      this.#lostTicks += 1;
+      return { use: this.#lostTicks > this.#reactionTicks + SHOCK_TICKS && scene.tick % 10 === 0 };
     }
     this.#watch(scene, pilot, state);
     if (isNearGround(scene.world, state)) {

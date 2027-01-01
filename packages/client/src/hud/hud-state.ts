@@ -55,7 +55,7 @@ export type HudGear = {
 const BREATHS = 50;
 
 /** What a pilot has to do something about, as the HUD words it. */
-export const Alarm = { lowFuel: 0, noFuel: 1, turningBack: 2, pullUp: 3 } as const;
+export const Alarm = { lowFuel: 0, noFuel: 1, turningBack: 2, pullUp: 3, shotDown: 4 } as const;
 export type Alarm = (typeof Alarm)[keyof typeof Alarm];
 
 /** What a driver must know of their drive. */
@@ -95,6 +95,8 @@ export type HudFlight = {
   /** Beyond the map nobody could land. */
   canBailOut: boolean;
   isInCockpit: boolean;
+  /** It falls, and all that is left to its pilot is to get out. */
+  isLost: boolean;
 };
 
 /** On foot, or in one of the vehicles of the team. */
@@ -300,10 +302,11 @@ export function hudFlight(
   plane: PlaneState,
   { isSinking, isInCockpit }: { isSinking: boolean; isInCockpit: boolean },
 ): HudFlight {
-  const { place, speed, bombs, fuel } = plane;
+  const { place, speed, bombs, fuel, isLost } = plane;
   const { bombs: weapon, flightTicks } = planeTraits(plane);
   const seconds = Math.ceil(fuel / TICKS_PER_SECOND);
   const alarms = [
+    { alarm: Alarm.shotDown, isDue: isLost },
     { alarm: Alarm.pullUp, isDue: isSinking },
     { alarm: Alarm.turningBack, isDue: isBeyondBorder(place) },
     { alarm: Alarm.noFuel, isDue: seconds === 0 },
@@ -318,6 +321,7 @@ export function hudFlight(
     alarm: alarms.find(({ isDue }) => isDue)?.alarm ?? null,
     canBailOut: isOverGround(place),
     isInCockpit,
+    isLost,
   };
 }
 
