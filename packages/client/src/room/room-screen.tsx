@@ -2,7 +2,7 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
@@ -31,7 +31,9 @@ type RoomScreenProps = {
 export function RoomScreen(props: RoomScreenProps): JSX.Element {
   const { code, room, settings, order } = props;
   const { plan, lineup, latency } = room;
-  const isNight = plan.settings.mode === Mode.night;
+  const { mode } = plan.settings;
+  const isNight = mode === Mode.night;
+  const isTogether = isAgainstTheDead(mode);
   const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
   const self = plan.members.find(({ id }) => id === plan.selfId);
   const isHost = plan.hostId === plan.selfId;
@@ -40,14 +42,14 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       key={side}
       side={side}
       team={teams[side]}
-      places={isNight ? ROOM_FOR[Mode.night] : TEAM_SIZE}
+      places={isTogether ? ROOM_FOR[mode] : TEAM_SIZE}
       plan={plan}
       players={lineup?.players ?? null}
       order={order}
     />
   );
   return (
-    <main class={isNight ? "room at-night" : "room"}>
+    <main class={roomClass(mode)}>
       <header class="room-bar">
         <h1>Room {code}</h1>
         <p>
@@ -73,7 +75,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
           <Begin {...props} isHost={isHost} />
         </LoadoutStage>
       )}
-      {!isNight && column(Side.east)}
+      {!isTogether && column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm
           settings={plan.settings}
@@ -85,6 +87,14 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       )}
     </main>
   );
+}
+
+/** Everybody is on one side against the dead, and a night has nothing to choose either. */
+function roomClass(mode: Mode): string {
+  if (mode === Mode.night) {
+    return "room at-night";
+  }
+  return isAgainstTheDead(mode) ? "room together" : "room";
 }
 
 /** The way into the match, or whom it waits for. */

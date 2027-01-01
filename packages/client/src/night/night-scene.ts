@@ -20,7 +20,7 @@ import type { ShownNight } from "../scene/world-view.ts";
 import { LOOKS } from "../scene/zombies/zombie-looks.ts";
 import { DeadBodies, type Happenings } from "./dead-bodies.ts";
 import { DeadChoir } from "./dead-choir.ts";
-import { Cry } from "./dead-voices.ts";
+import { hearHappenings } from "./death-sounds.ts";
 import { Dread } from "./dread.ts";
 import { blizzardBurst, giftSpark } from "./engine-looks.ts";
 import { puddleBursts, puddleLight } from "./ground-looks.ts";
@@ -109,7 +109,7 @@ export class NightScene {
     this.#news = news;
     const { zombies, falls, state } = news;
     const happenings = this.#bodies.advance(zombies, falls, seconds);
-    this.#sound(happenings, hearing);
+    hearHappenings(happenings, hearing);
     this.#lightning.strike(happenings.struck);
     this.#lightning.advance(seconds);
     this.#choir.sing(this.#bodies.up, happenings.begun, seconds, hearing);
@@ -130,26 +130,6 @@ export class NightScene {
         .map(({ place }) => blizzardBurst(place)),
     ];
     return { bursts, landed: happenings.landed };
-  }
-
-  #sound({ fallen, clanged, landed, struck, shattered }: Happenings, { sounds }: Hearing): void {
-    for (const place of fallen) {
-      sounds?.cry(Cry.gasp, place);
-    }
-    for (const place of clanged) {
-      sounds?.clang(place);
-    }
-    for (const { place } of landed) {
-      sounds?.night(NightSound.quake, place);
-    }
-    // However many it goes through, it is one flash.
-    const [first] = struck;
-    if (first !== undefined) {
-      sounds?.night(NightSound.zap, first);
-    }
-    for (const place of shattered) {
-      sounds?.night(NightSound.shatter, place);
-    }
   }
 
   /** Lets what people have thrown be heard. */

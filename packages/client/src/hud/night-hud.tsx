@@ -65,7 +65,7 @@ export function NightHud({ night, omen }: NightHudProps): JSX.Element {
   );
 }
 
-function Announcement({ herald, isCovered = false }: { herald: Herald; isCovered?: boolean }): JSX.Element {
+export function Announcement({ herald, isCovered = false }: { herald: Herald; isCovered?: boolean }): JSX.Element {
   const { title, text } = herald;
   return (
     <p class={isCovered ? "announcement covered" : "announcement"}>
@@ -127,7 +127,7 @@ function HeavyBar({ heavy: { name, hint, share } }: { heavy: HudNight["heavies"]
   );
 }
 
-const FATE_CLASSES: Readonly<Record<Fate, string>> = {
+export const FATE_CLASSES: Readonly<Record<Fate, string>> = {
   [Fate.up]: "",
   [Fate.down]: "down",
   [Fate.dead]: "dead",
@@ -149,9 +149,9 @@ function Survivors({ survivors }: { survivors: readonly HudSurvivor[] }): JSX.El
   );
 }
 
-type BleedingProps = { self: HudSurvivor; isRevived: boolean };
+type BleedingProps = { self: Pick<HudSurvivor, "seconds" | "revival" | "hasHope">; isRevived: boolean };
 
-function Bleeding({ self, isRevived }: BleedingProps): JSX.Element {
+export function Bleeding({ self, isRevived }: BleedingProps): JSX.Element {
   const { seconds, revival } = self;
   return (
     <div class="bleeding" role="status">
@@ -167,7 +167,7 @@ function Bleeding({ self, isRevived }: BleedingProps): JSX.Element {
   );
 }
 
-function wayUp({ hasHope }: HudSurvivor, isRevived: boolean): string {
+function wayUp({ hasHope }: BleedingProps["self"], isRevived: boolean): string {
   if (!hasHope) {
     return "Hold out until somebody helps you";
   }

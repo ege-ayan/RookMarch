@@ -17,6 +17,7 @@ import { DroppedView } from "./crates/dropped-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import { EnginesView, type ShownEngine } from "./engines/engines-view.ts";
+import { FallenView } from "./fallen/fallen-view.ts";
 import type { Haze } from "./finish.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
@@ -71,6 +72,9 @@ export type Viewpoint = { eyes: Position; yaw: number; pitch: number; roll?: num
  * seen from left to right on a wide screen.
  */
 export type PictureQuality = { renderHeight: number; hasShadows: boolean; fieldOfView: number };
+
+/** The fallen of a battle who are up again, and what is left of them. */
+export type ShownFallen = { zombies: readonly ShownZombie[]; pieces: readonly ShownPiece[] };
 
 /** What there is only in a night among the dead. */
 export type ShownNight = {
@@ -131,6 +135,8 @@ export type Frame = {
   cockpit: Flight | null;
   /** Null while nobody fights the dead. */
   night: ShownNight | null;
+  /** Null in everything but a last stand. */
+  fallen: ShownFallen | null;
   /** What there is to see by in a battle by night, null by day. */
   darkness: Darkness | null;
   /** Where the inside of a tank goes that the player has hit, null while there is none. */
@@ -183,6 +189,7 @@ export class WorldView {
   /** The player at this computer, of whom only the shadow is seen. */
   readonly #self = new SoldiersView(this.#haze);
   readonly #zombies = new ZombiesView(this.#haze);
+  readonly #fallen = new FallenView(this.#haze);
   readonly #pools = new PoolsView(this.#haze);
   readonly #stores = new StoresView(this.#haze);
   readonly #engines = new EnginesView(this.#haze);
@@ -221,7 +228,7 @@ export class WorldView {
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
     this.#land = new LandView(stage, this.#haze, this.#workers);
-    this.#scene.add(this.#zombies.group, this.#pools.mesh, this.#stores.group);
+    this.#scene.add(this.#zombies.group, this.#fallen.group, this.#pools.mesh, this.#stores.group);
     this.#scene.add(this.#engines.group, this.#trinkets.group);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh, this.#sky.mesh);
     this.#dyeClouds();
@@ -230,7 +237,7 @@ export class WorldView {
     this.#scene.add(this.#glares.group);
     this.#foreground.add(this.#weapon.group, this.#cockpit.group);
     Sun.castFrom(this.#tanks.casters);
-    for (const { group } of [this.#soldiers, this.#planes, this.#guns, this.#crates, this.#zones]) {
+    for (const { group } of [this.#soldiers, this.#fallen, this.#planes, this.#guns, this.#crates, this.#zones]) {
       Sun.castFrom(group);
     }
     this.#scene.add(this.#self.group);
@@ -443,6 +450,7 @@ export class WorldView {
     this.#soldiers.dispose();
     this.#self.dispose();
     this.#zombies.dispose();
+    this.#fallen.dispose();
     this.#pools.dispose();
     this.#stores.dispose();
     this.#engines.dispose();
@@ -472,6 +480,7 @@ export class WorldView {
     weapon,
     cockpit,
     night,
+    fallen,
     seconds,
   }: Frame): void {
     this.#land.refresh(viewpoint.eyes);
@@ -479,6 +488,7 @@ export class WorldView {
     this.#soldiers.show(soldiers, seconds);
     this.#self.show(self === null ? [] : [self], seconds);
     this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
+    this.#fallen.show(fallen?.zombies ?? [], fallen?.pieces ?? []);
     this.#stores.show(night?.stores ?? NO_STORES);
     this.#engines.show(night?.engines ?? [], seconds);
     this.#trinkets.show(night?.gifts ?? [], night?.toys ?? [], seconds);

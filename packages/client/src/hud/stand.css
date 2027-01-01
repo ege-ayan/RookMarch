@@ -1,0 +1,48 @@
+/* Where the dead come from, under the clock. */
+.sides {
+  display: flex;
+  gap: 1.25rem;
+  justify-content: center;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sides li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Points there from where the player looks. */
+.sides .way {
+  width: 0.9rem;
+  height: 1.1rem;
+  background: var(--signal);
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+
+.overrun {
+  position: fixed;
+  inset: 8.5rem 0 auto;
+  display: grid;
+  justify-items: center;
+  color: var(--signal);
+  font-size: 1.75rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.overrun p {
+  margin: 0;
+}
+
+.overrun meter {
+  width: 18rem;
+}
+
+.survivors.defenders {
+  grid-template-columns: auto;
+  padding: 0;
+  list-style: none;
+}

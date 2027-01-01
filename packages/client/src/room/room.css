@@ -9,7 +9,8 @@
 }
 
 /* Everybody is on the same side. */
-.room.at-night {
+.room.at-night,
+.room.together {
   grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
   background: rgb(20 26 38 / 0.72);
 }
@@ -272,7 +273,8 @@ p.begin {
 
 @media (max-width: 1050px) {
   .room,
-  .room.at-night {
+  .room.at-night,
+  .room.together {
     grid-template: none / minmax(0, 1fr);
     /* Or else they shrink until all of them fit, and lie on top of each other. */
     grid-auto-rows: max-content;

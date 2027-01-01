@@ -25,6 +25,7 @@ import type { Lamp } from "../controls/controls.ts";
 import type { Holder } from "../scene/zones/holder.ts";
 import type { HudPrompt } from "./hud-prompt.ts";
 import type { HudNight } from "./night-hud-state.ts";
+import type { HudStand } from "./stand-hud-state.ts";
 import type { HudZones } from "./zone-hud-state.ts";
 
 /** A weapon of the player and what is left in it. */
@@ -180,8 +181,10 @@ export type HudState = {
   unlit: Exclude<Lamp, "none"> | null;
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
-  /** Null in a match between two teams. */
+  /** Null in any other match. */
   night: HudNight | null;
+  /** Null in everything but a last stand. */
+  stand: HudStand | null;
   /** The zones of a match that is about them, and the strongholds of the map. Null without any. */
   zones: HudZones | null;
   /** The player asks for the scoreboard. */

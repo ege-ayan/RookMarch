@@ -21,6 +21,7 @@ import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
 import { polishedName } from "./polished-names.ts";
 import { Prompt } from "./prompt.tsx";
+import { StandHud, StandResult } from "./stand-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
 import { Summary } from "./summary.tsx";
@@ -51,7 +52,7 @@ type HudProps = {
 /** Everything drawn over the picture while playing. */
 export function Hud({ state, news, desk, teams, players, playerId, standings }: HudProps): JSX.Element {
   const isOver = standings?.isOver === true;
-  const { night } = state;
+  const { night, stand } = state;
   return (
     <>
       <Signs state={state} news={news} />
@@ -75,7 +76,7 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {standings !== null && (isOver || state.wantsScores) && (
         <Scoreboard
           standings={standings}
-          teams={night === null ? teams : [teams[0]]}
+          teams={night === null && stand === null ? teams : [teams[0]]}
           players={players}
           playerId={playerId}
         />
@@ -105,7 +106,7 @@ function Signs({ state, news: { hit, hurt, damage, points } }: Pick<HudProps, "s
   );
 }
 
-/** How the match or the night stands. */
+/** How the match stands, whatever it is about. */
 function Progress({
   state,
   news,
@@ -115,6 +116,9 @@ function Progress({
   if (state.night !== null) {
     return <NightHud night={state.night} omen={news.omen} />;
   }
+  if (state.stand !== null) {
+    return <StandHud stand={state.stand} />;
+  }
   return standings === null ? null : (
     <>
       <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
@@ -123,11 +127,14 @@ function Progress({
   );
 }
 
-/** How the match or the night has ended. */
+/** How the match has ended. */
 function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): JSX.Element | null {
   const secondsLeft = state.secondsLeft ?? 0;
   if (state.night !== null) {
     return <NightResult night={state.night} secondsLeft={secondsLeft} />;
+  }
+  if (state.stand !== null) {
+    return <StandResult stand={state.stand} secondsLeft={secondsLeft} />;
   }
   return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
 }
@@ -145,7 +152,10 @@ function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | n
       <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
     );
   }
-  return respawnSeconds === null ? null : <Fallen hasAsked={hasAsked} fate={fate} />;
+  if (respawnSeconds === null) {
+    return null;
+  }
+  return state.stand === null ? <Fallen hasAsked={hasAsked} fate={fate} /> : <Missed fate={fate} />;
 }
 
 function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): string {
@@ -299,8 +309,8 @@ function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Ele
 
 /** What the player could do now with a key that is easily forgotten. */
 function Hint({ state }: { state: HudState }): JSX.Element | null {
-  const { vehicle, flight, night } = state;
-  const patient = night?.patient ?? null;
+  const { vehicle, flight, night, stand } = state;
+  const patient = night?.patient ?? stand?.patient ?? null;
   if (patient !== null) {
     return <HelpHint {...patient} />;
   }
@@ -372,6 +382,16 @@ function Fallen({ hasAsked, fate }: { hasAsked: boolean; fate: Kill | null }): J
       <p class={hasAsked ? "countdown" : undefined}>
         {hasAsked ? "Back when the wave is over" : <Key action={Action.jump} does="Respawn when the wave is over" />}
       </p>
+    </div>
+  );
+}
+
+/** For someone who has died in a last stand. They come back by themselves as soon as it is quiet. */
+function Missed({ fate }: { fate: Kill | null }): JSX.Element {
+  return (
+    <div class="fallen">
+      <p>{fate === null ? "You fell" : <Fate kill={fate} />}</p>
+      <p class="countdown">Back with the next breather</p>
     </div>
   );
 }

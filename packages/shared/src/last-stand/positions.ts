@@ -41,7 +41,7 @@ const MARKET_SQUARE: StandPosition = {
     ],
     yaw: 0,
   },
-  supplies: [[530, 316]],
+  supplies: [[533, 316]],
   sandbags: ringAround([530, 316]),
 };
 

@@ -98,6 +98,8 @@ export type MatchEvents = {
   standingsChanged: (standings: Standings) => void;
   /** `before` is null at first. */
   nightChanged: (state: NightState, before: NightState | null) => void;
+  /** The same. */
+  standChanged: (state: StandState, before: StandState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
   /** Somebody of the team has pointed something out, the player included. */
@@ -239,7 +241,9 @@ export class Match {
         events.nightChanged(state, before);
       },
       standChanged: (state) => {
+        const before = this.#stand;
         this.#stand = state;
+        events.standChanged(state, before);
       },
       zonesChanged: (zones) => {
         const before = this.#zones;
@@ -342,9 +346,9 @@ export class Match {
     return this.#standings === null ? null : this.secondsUntil(this.#standings.endsAt, now);
   }
 
-  /** The same to a fraction of a second, 0 before the first word of it. */
+  /** The same to a fraction of a second, 0 before the first word of it. A last stand goes on until dawn. */
   timeLeft(now: number): number {
-    return this.#standings === null ? 0 : this.#timeUntil(this.#standings.endsAt, now);
+    return this.#timeUntil(this.#stand?.dawnAt ?? this.#standings?.endsAt ?? 0, now);
   }
 
   secondsUntil(tick: number, now: number): number {

@@ -3,6 +3,8 @@ import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
+import { positionOn } from "@rookmarch/shared/last-stand/positions";
+import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
@@ -63,17 +65,19 @@ import {
 } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
 import { ENCORE_HERALD, FUSE_HERALD, OMEN_HERALDS } from "../hud/night-words.ts";
+import { type HudStand, hudStand } from "../hud/stand-hud-state.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
+import { StandScene, shellingOver } from "../last-stand/stand-scene.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
 import { BattleNight } from "../night/battle-night.ts";
 import { type Bearers, beamsOf, cockpitLamp, planeMarkers, spillOf } from "../night/beams.ts";
 import { rememberAct } from "../night/furthest-act.ts";
-import { NightScene } from "../night/night-scene.ts";
+import { NightScene, type Stir } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Flight } from "../scene/cockpits/flight-readings.ts";
@@ -82,7 +86,7 @@ import type { PictureArea } from "../scene/tanks/strike-view.ts";
 import { Countdown } from "../scene/weapons/countdown.ts";
 import type { Handling } from "../scene/weapons/held-weapon.ts";
 import { reloadOf } from "../scene/weapons/reloads.ts";
-import { type Darkness, type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
+import { type Darkness, type ShownFallen, type ShownNight, type Viewpoint, WorldView } from "../scene/world-view.ts";
 import type { ShownZone } from "../scene/zones/zones-view.ts";
 import type { Settings } from "../settings/settings.ts";
 import { Aftermath } from "./aftermath.ts";
@@ -267,6 +271,8 @@ export class Game {
   #match: Match | null = null;
   /** Null until the first word of a night. */
   #night: NightScene | null = null;
+  /** Null until the first word of a last stand. */
+  #stand: StandScene | null = null;
   /** What shines in a battle by night, null by day. */
   #battleNight: BattleNight | null = null;
   #shopper = new Shopper(NO_COUNTERS);
@@ -331,6 +337,11 @@ export class Game {
 
   get #world(): VoxelWorld {
     return this.#battlefield.world;
+  }
+
+  /** Whether this is about the dead and not about another team. */
+  get #isAgainstTheDead(): boolean {
+    return this.#match?.isAgainstTheDead === true;
   }
 
   async #warmUp(): Promise<void> {
@@ -409,6 +420,10 @@ export class Game {
           this.#beginNight();
           this.#tellNight(state, before);
         },
+        standChanged: (state, before) => {
+          this.#beginStand();
+          this.#tellStand(state, before);
+        },
         zonesChanged: (zones, before) => {
           const flags = ZONE_LETTERS.map((name) => ({ name, stronghold: null }));
           this.#tellFlags(zones, before, flags);
@@ -421,6 +436,7 @@ export class Game {
         },
         restarted: () => {
           this.#night?.forget();
+          this.#stand = null;
           this.#zoneScene.forget();
           this.#beacons.forget();
           this.#deployment.reset();
@@ -533,6 +549,7 @@ export class Game {
   #forget(): void {
     this.#controls.letGo();
     this.#night = null;
+    this.#stand = null;
     this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
     this.#zoneScene.forget();
@@ -583,11 +600,12 @@ export class Game {
     const viewer = { id: this.#match?.playerId ?? -1, team: this.#match?.team ?? Team.allies, look: this.#look };
     const springs = this.#view.tankSprings;
     springs.advance(this.#shown.tanks, seconds);
-    const cast = shownSoldiers(this.#shown, roster, { springs, areWeaponsDropped: this.#night === null });
+    const cast = shownSoldiers(this.#shown, roster, { springs, areWeaponsDropped: !this.#isAgainstTheDead });
     const soldiers = [...cast, ...this.#ownDriver(viewer)];
     this.#sounds?.listenFrom(viewpoint.eyes, viewpoint.yaw);
     this.#spectacle.advance(seconds, this.#shown, viewpoint, this.#hearing());
     const night = this.#showNight(now, seconds, viewpoint);
+    const fallen = this.#showFallen(now, seconds, viewpoint);
     const isUnder = this.#isUnderWater(viewpoint.eyes);
     this.#sounds?.submerge(isUnder);
     this.#ripple(viewer, seconds);
@@ -612,6 +630,7 @@ export class Game {
           weapon: this.#handling(),
           cockpit,
           night,
+          fallen,
           darkness: this.#darkness(now, seconds, { viewpoint, cockpit }),
           strikeArea: this.#view.showsStrike ? this.#strikeArea() : null,
           seconds,
@@ -874,7 +893,7 @@ export class Game {
       wind: this.#match === null ? 0 : (plane?.speed ?? WEATHER[isCold ? "cold" : "mild"]),
       isCold,
       isIndoors: plane === null && firstObstacle(this.#world, eyes, roof) !== null,
-      isWar: this.#match !== null && this.#night === null,
+      isWar: this.#match !== null && !this.#isAgainstTheDead,
     };
   }
 
@@ -911,7 +930,7 @@ export class Game {
   }
 
   #tellKill({ killerId, victimId, ...how }: KillNews): void {
-    if (victimId === this.#match?.playerId && this.#match.night === null) {
+    if (victimId === this.#match?.playerId && !this.#match.isAgainstTheDead) {
       const isOwnFault = killerId === victimId || how.means === KillMeans.crash || how.means === KillMeans.fall;
       this.#aftermath.begin(isOwnFault ? null : killerId, performance.now());
     }
@@ -973,6 +992,46 @@ export class Game {
     }
   }
 
+  /** Once at the first word of each last stand. */
+  #beginStand(): void {
+    if (this.#stand === null) {
+      const { stage } = this.#battlefield;
+      const position = positionOn(stage.map.id);
+      this.#stand = new StandScene(this.#world, position);
+      this.#battleNight = new BattleNight(stage, shellingOver(position));
+    }
+  }
+
+  /** The bell tolls when a push comes, and when the sun rises. */
+  #tellStand({ phase, overrun }: StandState, before: StandState | null): void {
+    if (before === null) {
+      return;
+    }
+    if (overrun > 0 && before.overrun === 0) {
+      this.#sounds?.night(NightSound.bell);
+    }
+    if (phase === before.phase) {
+      return;
+    }
+    switch (phase) {
+      case StandPhase.preparation:
+        break;
+      case StandPhase.push:
+        this.#sounds?.toll(1);
+        break;
+      case StandPhase.breather:
+        this.#sounds?.night(NightSound.act);
+        break;
+      case StandPhase.lost:
+        this.#sounds?.night(NightSound.herald);
+        break;
+      case StandPhase.dawn:
+        this.#sounds?.toll(4);
+        this.#sounds?.night(NightSound.cockcrow);
+        break;
+    }
+  }
+
   /** Over the stores, the closed doors and the engines of a night. */
   #signs(eyes: Position, now: number): Tagged[] {
     const { night } = this.#battlefield.map;
@@ -996,7 +1055,12 @@ export class Game {
 
   #shownZones(seconds: number): ShownZone[] {
     const match = this.#match;
-    return match === null ? [] : this.#zoneScene.shown(this.#battlefield.stage, match, match.team, seconds);
+    if (match === null) {
+      return [];
+    }
+    return this.#stand === null || match.stand === null
+      ? this.#zoneScene.shown(this.#battlefield.stage, match, match.team, seconds)
+      : [this.#stand.flagOf(match.stand, match.team)];
   }
 
   /**
@@ -1063,7 +1127,7 @@ export class Game {
     // Among the dead there are no bases, and nobody has a map.
     return (
       match !== null &&
-      match.night === null &&
+      !match.isAgainstTheDead &&
       player !== null &&
       isAtBase(this.#battlefield, match.team, player.soldier.body.feet)
     );
@@ -1180,13 +1244,7 @@ export class Game {
       state: match.night,
       secondsUntil: (tick: number) => match.secondsUntil(tick, now),
     };
-    const { bursts, landed } = this.#night.advance(news, seconds, this.#hearing());
-    for (const burst of bursts) {
-      this.#view.burst(burst);
-    }
-    for (const { place, size } of landed) {
-      this.#spectacle.tremor.feel(QUAKE_POWER * size, Math.hypot(place[0] - eyes[0], place[2] - eyes[2]));
-    }
+    this.#stir(this.#night.advance(news, seconds, this.#hearing()), eyes);
     const bearers = this.#bearers(viewpoint);
     const { torch } = bearers.self;
     return this.#night.shown(eyes, {
@@ -1196,13 +1254,34 @@ export class Game {
     });
   }
 
+  /** The fallen of a last stand, null in any other match. */
+  #showFallen(now: number, seconds: number, { eyes }: Viewpoint): ShownFallen | null {
+    if (this.#stand === null || this.#match === null) {
+      return null;
+    }
+    const falls = this.#match.takeFalls(now);
+    this.#stir(this.#stand.advance(this.#shown.zombies, falls, seconds, this.#hearing()), eyes);
+    return this.#stand.shown;
+  }
+
+  /** Shows what the dead have thrown up, and lets the ground shake. */
+  #stir({ bursts, landed }: Stir, eyes: Position): void {
+    for (const burst of bursts) {
+      this.#view.burst(burst);
+    }
+    for (const { place, size } of landed) {
+      this.#spectacle.tremor.feel(QUAKE_POWER * size, Math.hypot(place[0] - eyes[0], place[2] - eyes[2]));
+    }
+  }
+
   /** What there is to see by in a battle by night, null by day. */
   #darkness(
     now: number,
     seconds: number,
     { viewpoint, cockpit }: { viewpoint: Viewpoint; cockpit: Flight | null },
   ): Darkness | null {
-    if (this.#battleNight === null || this.#night !== null) {
+    const isDawn = this.#match?.stand?.phase === StandPhase.dawn;
+    if (this.#battleNight === null || this.#night !== null || isDawn) {
       return null;
     }
     for (const burst of this.#battleNight.advance(this.#match?.timeLeft(now) ?? 0, seconds)) {
@@ -1216,6 +1295,7 @@ export class Game {
         ...(cockpit === null ? [] : [cockpitLamp(cockpit)]),
         ...(torch === null ? [] : [spillOf(torch)]),
         ...this.#battleNight.lights(this.#spectacle.flashes),
+        ...(this.#stand?.lights ?? []),
       ],
       beams: beamsOf(this.#world, eyes, bearers),
       markers: planeMarkers(bearers),
@@ -1490,6 +1570,7 @@ export class Game {
       unlit: this.#controls.unlit,
       secondsLeft: match.secondsLeft(now),
       night: this.#hudNight(match, now),
+      stand: this.#hudStand(match, now),
       zones: hudZones(this.#zones, {
         team: match.team,
         feet: soldier.isAlive && (ride === null || ride.seat === Seat.gun) ? soldier.body.feet : null,
@@ -1511,6 +1592,21 @@ export class Game {
           area: night.area,
           store: this.#store,
           feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
+          poses: this.#shown.poses,
+          roster: match.roster,
+          secondsUntil: (tick) => match.secondsUntil(tick, now),
+        });
+  }
+
+  #hudStand(match: Match, now: number): HudStand | null {
+    const walker = this.#walkingPlayer();
+    return match.stand === null || this.#stand === null
+      ? null
+      : hudStand(match.stand, {
+          playerId: match.playerId ?? -1,
+          position: this.#stand.position.name,
+          feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
+          yaw: this.#look.yaw,
           poses: this.#shown.poses,
           roster: match.roster,
           secondsUntil: (tick) => match.secondsUntil(tick, now),
