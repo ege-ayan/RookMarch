@@ -27,7 +27,8 @@ export const GAME_CHOICES: readonly ChoiceGroup<Mode>[] = ungrouped(
     value: mode,
     name: MODE_NAMES[mode],
     note: MODE_NOTES[mode],
-    pictures: [gamePicture(mode)],
+    // There is none yet of what is still being built.
+    pictures: [gamePicture(mode)].filter((address) => address.length > 0),
   })),
 );
 

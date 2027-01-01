@@ -4,11 +4,11 @@ Several modes against the dead instead of one. They share the same dead, the sam
 
 | Mode | People | What it is about | State |
 |---|---|---|---|
-| **Last Stand** | 1 to 10 | Hold a position until dawn against a horde | The first version is being built |
+| **Last Stand** | 1 to 10 | Hold a position until dawn against a horde | The first version can be played on the development server |
 | **Supply Run** | 1 to 4 | Fetch three cans of fuel and get away. Noise draws the dead | Later |
 | **Outbreak** | 6 to 24 | Whoever is killed gets up on the other side | Later |
 
-Nobody can choose any of them yet: `OFFERED_MODES` in `packages/shared/src/rules.ts` leaves them out, and only the development server offers Last Stand. The Night Shift in the hotel was closed on 31 December 2026. Part B describes it, and its code goes once Last Stand can be played.
+Nobody can choose any of them yet: `OFFERED_MODES` in `packages/shared/src/rules.ts` leaves them out, and only the development server offers Last Stand. The Night Shift in the hotel was closed on 31 December 2026. Part B describes it, and its code goes once Last Stand has proved itself.
 
 # Part A: the new modes
 
@@ -28,7 +28,7 @@ The clock decides and not a count, so nobody ever looks for the last one.
 ### Positions
 
 - A position is a place that people can see and walk around, and no fortress. Walls that are broken stay broken for the whole night.
-- **It falls when it is overrun:** when nobody has stood in it for 20 seconds. Whoever comes back wins that time back at half the speed.
+- **It falls when it is overrun:** when nobody has been in it for 20 seconds. Somebody who is down there still counts. Whoever comes back wins that time back at half the speed.
 - Three of them lie near each other. When one falls, people fall back to the next, and with the third the night is lost. The first version has one.
 - The night is also lost as soon as nobody is standing any more.
 
@@ -74,6 +74,7 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 - **They need no map of their own.** The ways of the dead are worked out in 200 x 200 m around the position, on any battle map, within a tenth of a second.
 - **They get up out of sight:** 30 to 60 m from the position, under the open sky, on the side that the push comes from, and where nobody can see them or far enough away.
 - A hundred of them cost the server about 1.2 ms of the 16.6 ms of a tick on a fast computer. Cloudflare is several times slower and has not been measured.
+- A hundred of them in sight take about 2 ms of a frame on a fast computer (Apple M5, 1080p, shadows on), which is then drawn in 5 ms. Slow computers have not been measured.
 - A hundred take 16 KB/s for each player. All traffic together should stay below 25 KB/s.
 - The rules are in `packages/shared/src/last-stand` and `packages/server/src/last-stand`. Ways, blows and tricks of the dead are those of `packages/server/src/night`.
 
