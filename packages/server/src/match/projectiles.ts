@@ -16,7 +16,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { GunPose, PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import type { Team } from "@rookmarch/shared/team";
-import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
+import { firstAirframe, reachesPilot } from "@rookmarch/shared/vehicles/airframe";
 import { type ArmourHit, type ArmourWound, firstArmour, pierced, woundOf } from "@rookmarch/shared/vehicles/armour";
 import { firstIron } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type PlanePart, partAt } from "@rookmarch/shared/vehicles/plane-faults";
@@ -71,8 +71,15 @@ export type Dent = {
   damage: number;
   strike: (ArmourHit & ArmourWound) | null;
 };
-/** Damage done to an aircraft. */
-export type Hole = { shooter: Shooter; weapon: Weapon; planeId: number; part: PlanePart; damage: number };
+/** Damage done to an aircraft, and to the pilot in it. */
+export type Hole = {
+  shooter: Shooter;
+  weapon: Weapon;
+  planeId: number;
+  part: PlanePart;
+  damage: number;
+  pilotDamage: number;
+};
 /** Damage done to a gun that stands where it is. */
 export type Scrap = { shooter: Shooter; gunId: number; damage: number };
 /** Something burst there, or came to rest that does not burst. */
@@ -95,6 +102,8 @@ const BODY_REACH = 1;
 /** Half the length of a tank and of an aircraft, more or less: a blast this near counts as a hit on it. */
 const TANK_REACH = 2.5;
 const PLANE_REACH = 3;
+/** What is left of a bullet behind the glass of a cockpit. */
+const COCKPIT_SHARE = 0.8;
 const GUN_REACH = 1.2;
 /** A gun takes this share of what a blast does to people, and it is made of iron. */
 const GUN_SHARE = 0.6;
@@ -255,7 +264,7 @@ export class Projectiles {
     for (const plane of planes.filter(({ team }) => isFairGame(shooter, team, moment))) {
       const damage = ARSENAL[weapon].planeDamage * shareAt(blast, place, plane.place, PLANE_REACH);
       if (damage > 0) {
-        harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage });
+        harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage, pilotDamage: 0 });
       }
     }
     for (const { id: gunId, place: gunPlace, health } of guns) {
@@ -386,9 +395,16 @@ function wound(
   harm: Harm,
 ): void {
   const { weapon } = bullet;
-  const { force, planeDamage } = ARSENAL[weapon];
+  const { force, planeDamage, fuseMetres } = ARSENAL[weapon];
+  const metres = Math.hypot(place[0] - firedFrom[0], place[1] - firedFrom[1], place[2] - firedFrom[2]);
   if (plane !== null && planeDamage > 0) {
-    harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage: planeDamage });
+    // A shell with a fuse bursts outside.
+    const isThrough = force !== null && fuseMetres === 0 && reachesPilot(plane, place, bullet.velocity);
+    const pilotDamage = isThrough ? damageAt(force, metres) * COCKPIT_SHARE : 0;
+    harm.holes.push({
+      ...{ shooter, weapon, planeId: plane.id },
+      ...{ part: partAt(plane, place), damage: planeDamage, pilotDamage },
+    });
   }
   if (armour !== null && force !== null && isFairGame(shooter, armour.tank.team, moment)) {
     const dent = dentOf(armour, force);
@@ -399,7 +415,6 @@ function wound(
   if (body === null || force === null) {
     return;
   }
-  const metres = Math.hypot(place[0] - firedFrom[0], place[1] - firedFrom[1], place[2] - firedFrom[2]);
   const { isBlade } = ARSENAL[weapon];
   const isFromBehind = isBlade && isBehind(bullet, body.victim);
   // A spade does not care where it hits.

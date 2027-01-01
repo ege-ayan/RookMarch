@@ -12,11 +12,24 @@ const BOXES: readonly HitBox[] = [
   { from: [-2.2, -0.2, 3.4], to: [2.2, 1.9, 5] },
 ];
 
+/** Where the pilot sits in every type, from their lap to the top of their head. */
+const PILOT: HitBox = { from: [-0.45, 0.15, -0.7], to: [0.45, 1.1, 0.7] };
+/** Metres that a bullet goes on inside an aircraft. The engine, the floor and the whole tail stop it. */
+const PIERCED_METRES = 1;
+
 /** How much of the straight line between two places lies before an aircraft, or `fuse` metres from it. Null for a miss. */
 export function firstAirframe(plane: Airborne, from: Position, to: Position, fuse = 0): number | null {
   const [start, end] = [seenFrom(plane, from), seenFrom(plane, to)];
   const shares = BOXES.flatMap((box) => entryInto(grown(box, fuse), start, end)?.share ?? []);
   return shares.length === 0 ? null : Math.min(...shares);
+}
+
+/** Whether a bullet that meets an aircraft there, flying that way, comes through to its pilot. */
+export function reachesPilot(plane: Airborne, place: Position, velocity: Position): boolean {
+  const start = seenFrom(plane, place);
+  const [x, y, z] = turnedIn(plane, velocity);
+  const share = PIERCED_METRES / Math.hypot(x, y, z);
+  return entryInto(PILOT, start, [start[0] + x * share, start[1] + y * share, start[2] + z * share]) !== null;
 }
 
 /** A place as measured from the middle of an aircraft, the way that it is turned. */

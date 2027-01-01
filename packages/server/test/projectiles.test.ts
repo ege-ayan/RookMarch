@@ -264,6 +264,14 @@ describe("fire at aircraft", () => {
     expect(partHit(Weapon.flak, planeAt(Team.axis, [60, 32, 104]))).toEqual([PlanePart.engine]);
   });
 
+  it("hurts a pilot through the side of their cockpit, but not with a shell that bursts outside", () => {
+    const hurtBy = (weapon: Weapon, plane: PlanePose) => holesBy(weapon, plane).map(({ pilotDamage }) => pilotDamage);
+    const passing = planeAt(Team.axis, [60, 29.3, 100]);
+    expect(hurtBy(Weapon.garand, passing)).toEqual([GARAND.force.damage * 0.8]);
+    expect(hurtBy(Weapon.garand, planeAt(Team.axis, [60, 29.3, 103]))).toEqual([0]);
+    expect(hurtBy(Weapon.flak, passing)).toEqual([0]);
+  });
+
   it("needs a direct hit, but for flak shells, which burst nearby", () => {
     const passedBelow = planeAt(Team.axis, [60, 32, 100]);
     expect(damageBy(Weapon.garand, passedBelow)).toEqual([]);

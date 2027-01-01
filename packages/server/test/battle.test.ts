@@ -553,6 +553,29 @@ describe("planes in a battle", () => {
     }
   });
 
+  it("go down without their pilot, who can be shot in the cockpit", () => {
+    const { stage, pilot, enemy } = withPilot();
+    const shooter = { id: enemy.id, team: Team.axis, tankId: null };
+    const fireFromAbove = () => {
+      const [x, y, z] = stage.plane(0)?.place ?? [0, 0, 0];
+      const shot = { weapon: Weapon.garand, position: [x, y + 2, z], velocity: [0, -800, 0] } as const;
+      stage.battle.fireFor(shooter, shot);
+      stage.play(1, [pilot, () => ({})]);
+    };
+    fireFromAbove();
+    expect(pilot.isAlive).toBe(true);
+    expect(pilot.health).toBeLessThan(FULL_HEALTH);
+    expect(stage.plane(0)?.health).toBeGreaterThan(0);
+    fireFromAbove();
+    fireFromAbove();
+    expect(pilot.isAlive).toBe(false);
+    const by = { killerId: enemy.id, weapon: Weapon.garand };
+    expect(stage.kills).toEqual([{ ...by, victimId: pilot.id, means: KillMeans.shot }]);
+    expect(stage.wrecks).toMatchObject([{ ...by, vehicleId: 0 }]);
+    expect(stage.plane(0)).toMatchObject({ health: 0, pilotId: null });
+    expect(stage.battle.standings.points[Team.axis]).toBe(1 + WRECK_POINTS.plane);
+  });
+
   it("take a pilot with them who stays aboard, which whoever shot them down gets", () => {
     const { stage, pilot, enemy } = withPilot();
     shootDown(stage, enemy, { planeId: 0, weapon: Weapon.grenade });

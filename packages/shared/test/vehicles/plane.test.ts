@@ -9,8 +9,9 @@ import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, TANK_DECKS } from "#/movement/hulls.ts";
 import { TICKS_PER_SECOND } from "#/rules.ts";
 import { TEAMS, Team } from "#/team.ts";
-import { firstAirframe } from "#/vehicles/airframe.ts";
+import { firstAirframe, reachesPilot } from "#/vehicles/airframe.ts";
 import { BORDER_METRES, CEILING_METRES } from "#/vehicles/airspace.ts";
+import { plus, turnedOut } from "#/vehicles/attitude.ts";
 import { bombStrike } from "#/vehicles/bombing.ts";
 import { launchedPlane, NO_PILOT, type PlaneOrders, type PlaneState, straightOn } from "#/vehicles/plane.ts";
 import { ALL_SOUND, OIL_TICKS, type PlaneFault, PlanePart, powerShare } from "#/vehicles/plane-faults.ts";
@@ -69,6 +70,31 @@ function withBroken(part: PlaneFault | null, type?: PlaneType): PlaneState {
   const faults = part === null ? ALL_SOUND : { ...ALL_SOUND, [part]: true };
   return { ...plane, place: [256, 126, 160], faults };
 }
+
+describe("the way of a bullet to a pilot", () => {
+  const plane = { place: [100, 60, 100], yaw: 0.7, pitch: 0.2, roll: -0.5 } as const;
+  const isHit = (from: Position, to: Position): boolean => {
+    const inTheWorld = (spot: Position): Position => plus(plane.place, turnedOut(plane, spot));
+    const [start, end] = [inTheWorld(from), inTheWorld(to)];
+    const way: Position = [end[0] - start[0], end[1] - start[1], end[2] - start[2]];
+    const share = firstAirframe(plane, start, end);
+    return share !== null && reachesPilot(plane, plus(start, [way[0] * share, way[1] * share, way[2] * share]), way);
+  };
+
+  it("is open from above and from the sides", () => {
+    expect(isHit([0, 30, 0], [0, -30, 0])).toBe(true);
+    expect(isHit([-30, 0.8, 0], [30, 0.8, 0])).toBe(true);
+    expect(isHit([30, 12, 0], [-30, -11, 0])).toBe(true);
+  });
+
+  it("is barred by the engine, the tail and the floor, and misses whoever sits elsewhere", () => {
+    expect(isHit([0, 0.6, -30], [0, 0.6, 30])).toBe(false);
+    expect(isHit([0, 0.6, 30], [0, 0.6, -30])).toBe(false);
+    expect(isHit([0, -30, 0], [0, 30, 0])).toBe(false);
+    expect(isHit([0, 30, -3], [0, -30, -3])).toBe(false);
+    expect(isHit([4, 30, 0], [4, -30, 0])).toBe(false);
+  });
+});
 
 describe("a pilot", () => {
   it("stays in the battle and below the clouds, wherever they look, and may well crash", () => {
