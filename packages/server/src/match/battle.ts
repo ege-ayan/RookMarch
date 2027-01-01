@@ -111,6 +111,8 @@ export type Foes = {
   saves: (victim: Fighter) => boolean;
   /** Whether nobody can be hurt now. */
   readonly areAllSafe: boolean;
+  /** Whether they see to what burns on the ground, instead of the battle. */
+  readonly ownsFires: boolean;
   /** Something has burst, or has come to rest that somebody has thrown. */
   landed: (burst: Burst) => void;
   /** Someone comes into the fight, or back into it. */
@@ -536,20 +538,21 @@ export class Battle {
 
   /** Takes away everything in a box, such as a door that opens. */
   clear(box: BlockBox): void {
-    this.#change(solidIn(this.#world, box).map((place) => ({ place, material: Material.air })));
+    this.change(solidIn(this.#world, box).map((place) => ({ place, material: Material.air })));
   }
 
   /** Puts everything up again that has been destroyed, but for what was in these boxes or would stand in somebody. */
   rebuild(cleared: readonly BlockBox[]): void {
     const bodies = Array.from(this.#fighters.values(), ({ soldier }) => soldier.body.feet);
-    this.#change(
+    this.change(
       this.#world.lostBlocks.filter(({ place }) => {
         return !(cleared.some((box) => isWithin(box, place)) || bodies.some((feet) => isAround(feet, place)));
       }),
     );
   }
 
-  #change(blocks: readonly Block[]): void {
+  /** Puts up what nobody has built, or takes it away. */
+  change(blocks: readonly Block[]): void {
     for (const block of blocks) {
       this.#world.setBlock(block);
     }
@@ -616,8 +619,7 @@ export class Battle {
       this.#fieldWork.settle();
       this.#foes?.groundChanged([...breach.broken, ...breach.fallen]);
       this.#events.burst(news, breach);
-      // A night has fires of its own, which burn the dead as well.
-      if (weapon === Weapon.molotov && this.#foes === null) {
+      if (weapon === Weapon.molotov && this.#foes?.ownsFires !== true) {
         this.#fieldWork.ignite(shooter, place, this.#tick);
       }
     } else if (this.#fieldWork.land(shooter, weapon, place, this.#tick)) {

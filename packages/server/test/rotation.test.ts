@@ -30,6 +30,13 @@ describe("the maps of a room", () => {
   });
 });
 
+describe("the maps of a last stand", () => {
+  it("are those with a position to hold", () => {
+    expect(mapsFor({ mode: Mode.lastStand, map: null }, () => 0)).toEqual([MapId.mortain]);
+    expect(mapsFor({ mode: Mode.lastStand, map: MapId.berlin }, () => 0)).toEqual([MapId.mortain]);
+  });
+});
+
 describe("the times of day of a room", () => {
   it("are the one that was asked for", () => {
     expect(hoursFor({ mode: Mode.zones, hour: Hour.night }, () => 0)).toEqual([Hour.night]);
@@ -45,6 +52,8 @@ describe("the times of day of a room", () => {
   });
 
   it("are always night for the dead", () => {
-    expect(hoursFor({ mode: Mode.night, hour: Hour.day }, () => 0)).toEqual([Hour.night]);
+    for (const mode of [Mode.night, Mode.lastStand]) {
+      expect(hoursFor({ mode, hour: Hour.day }, () => 0)).toEqual([Hour.night]);
+    }
   });
 });
