@@ -153,12 +153,12 @@ export class DeadBodies {
     const { shield } = LOOKS[kind];
     if (shield !== undefined) {
       const chest = above(feet, HEIGHT.chest * size);
-      this.#remains.fling(shield, chest, front, { luck, size });
+      this.#remains.fling(shield, chest, front, { kind, luck, size });
       this.#bursts.push(...doorBursts(chest, front, WOODEN.has(shield)));
       return chest;
     }
     const head = above(feet, HEIGHT.head);
-    this.#remains.fling("helmet", head, back, { luck, size });
+    this.#remains.fling("helmet", head, back, { kind, luck, size });
     return head;
   }
 
@@ -189,7 +189,7 @@ export class DeadBodies {
       this.#bursts.push(...goreBursts(head, push, 1));
       left = { ...zombie, hasHelmet: false, body: { ...zombie.body, hasHead: false } };
       if (zombie.hasHelmet) {
-        this.#remains.fling("helmet", head, push, { luck, size });
+        this.#remains.fling("helmet", head, push, { kind, luck, size });
       }
     }
     if (means === FallMeans.blast) {
@@ -204,7 +204,7 @@ export class DeadBodies {
     const { feet, luck, kind } = zombie.stance;
     const { size } = ZOMBIE_TRAITS[kind];
     const [chest, leg] = [above(feet, HEIGHT.chest * size), above(feet, HEIGHT.leg * size)];
-    const looks = { luck, size };
+    const looks = { kind, luck, size };
     const keeps = (chance: number): boolean => Math.random() > chance;
     const body = {
       hasHead: keeps(0.3),
@@ -231,8 +231,8 @@ export class DeadBodies {
     const { size } = ZOMBIE_TRAITS[kind];
     const [leg, back] = [above(feet, HEIGHT.leg), directionOf(yaw + Math.PI, 0)];
     this.#bursts.push(...goreBursts(leg, back, 0.8));
-    this.#remains.fling("shin", leg, back, { luck, size });
-    this.#remains.fling("shin", leg, back, { luck, size });
+    this.#remains.fling("shin", leg, back, { kind, luck, size });
+    this.#remains.fling("shin", leg, back, { kind, luck, size });
   }
 }
 

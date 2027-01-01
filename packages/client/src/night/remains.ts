@@ -78,13 +78,14 @@ export class Remains {
     part: ShownPiece["part"],
     place: Position,
     push: Position,
-    { luck, size }: { luck: number; size: number },
+    { kind, luck, size }: Pick<ShownPiece, "kind" | "luck" | "size">,
   ): void {
     const stray = (): number => Math.random() - 0.5;
     this.#pieces = [
       ...this.#pieces.slice(1 - MOST_PIECES),
       {
         part,
+        kind,
         place,
         luck,
         size,
