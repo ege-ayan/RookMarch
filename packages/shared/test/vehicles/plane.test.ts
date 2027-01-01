@@ -173,6 +173,23 @@ describe("a pilot", () => {
     }
   });
 
+  it.each(PLANES)("is turned back in time whatever is broken, and wherever they look ($make, $kind)", (type) => {
+    const { speed } = planeTraits(type);
+    const { leftWing, tail } = PlanePart;
+    const edge = 1 - BORDER_METRES;
+    for (const broken of [[], [tail], [leftWing], [leftWing, tail]]) {
+      const faults = { ...ALL_SOUND, ...Object.fromEntries(broken.map((part) => [part, true])) };
+      for (let direction = 0; direction < 8; direction += 1) {
+        const yaw = (direction / 4) * Math.PI;
+        const plane = { ...launchedPlane(home, yaw, type), speed: speed.fast, faults };
+        for (const place of [[edge, CEILING_METRES, home[2]] as const, [edge, CEILING_METRES, edge] as const]) {
+          const { furthest } = fly(() => towards(yaw, 0.5, 1), TICKS_PER_SECOND * 8, { ...plane, place });
+          expect(furthest).toBeLessThan(BORDER_METRES + 150);
+        }
+      }
+    }
+  });
+
   it.each(PLANES)("can do nothing with a lost one but get out, and has seconds for it ($make, $kind)", (type) => {
     const lost = { ...launchedPlane(home, eastward, type), isLost: true };
     const trigger = { fire: true, reload: false };

@@ -70,19 +70,28 @@ export class Hangar {
     const before = new Map(this.#planes.map(({ id, state }) => [id, state.place]));
     const fallen = this.#planes.filter((plane) => this.#stepOne(plane, isFlown, hulls));
     const flying = this.#planes.filter((plane) => plane.isThere && !fallen.includes(plane));
-    const blows = flying.flatMap((plane) =>
+    const reaches = (one: Plane, other: Plane): boolean => {
+      return areTouching(one, other, before.get(other.id) ?? other.state.place);
+    };
+    const meetings = flying.flatMap((one, index) =>
       flying
-        .filter((other) => other !== plane && areTouching(plane, other, before.get(other.id) ?? other.state.place))
-        .map((other) => ({ plane, wing: wingTowards(plane, other) })),
+        .slice(index + 1)
+        .filter((other) => reaches(one, other) || reaches(other, one))
+        .map((other) => [
+          { plane: one, wing: wingTowards(one, other) },
+          { plane: other, wing: wingTowards(other, one) },
+        ]),
     );
-    for (const { plane, wing } of blows) {
+    // Once the body of one is hit, both are in pieces.
+    const isFatal = (meeting: (typeof meetings)[number]): boolean => meeting.some(({ wing }) => wing === null);
+    for (const { plane, wing } of meetings.filter((meeting) => !isFatal(meeting)).flat()) {
       if (wing !== null) {
         plane.tearOff(wing);
       }
     }
     return {
       downed: whole.filter(({ isWhole }) => !isWhole),
-      crashed: [...fallen, ...blows.filter(({ wing }) => wing === null).map(({ plane }) => plane)],
+      crashed: [...fallen, ...meetings.filter(isFatal).flatMap((meeting) => meeting.map(({ plane }) => plane))],
     };
   }
 

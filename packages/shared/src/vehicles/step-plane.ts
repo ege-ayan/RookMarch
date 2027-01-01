@@ -4,7 +4,7 @@ import { directionOf, shortestTurn, wrapped } from "../movement/angles.ts";
 import type { Hull } from "../movement/hulls.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { allowedHeading, type Heading, isBeyondBorder } from "./airspace.ts";
+import { allowedHeading, type Heading, isBeyondBorder, tightness } from "./airspace.ts";
 import { plus } from "./attitude.ts";
 import { NO_PILOT, type PlaneOrders, type PlaneState } from "./plane.ts";
 import { broken, type PlaneFault, PlanePart, powerShare, pullOf } from "./plane-faults.ts";
@@ -102,9 +102,12 @@ function turnedBy(plane: PlaneState, { aim, roll }: PlaneOrders): PlaneState {
 
 function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): PlaneState {
   const { agility, rollSeconds } = planeTraits(plane);
-  const pull = pullOf(plane);
+  // Beyond the border nothing holds it back, or it would get further than places can be sent.
+  const isTurnedBack = isBeyondBorder(plane.place);
+  const pull = isTurnedBack ? 0 : pullOf(plane);
   const wingGrip = pull === 0 ? 1 : GRIP.wing;
-  const most = turnRate(plane.speed) * agility * wingGrip * (plane.faults[PlanePart.tail] ? GRIP.tail : 1);
+  const tailGrip = plane.faults[PlanePart.tail] && !isTurnedBack ? GRIP.tail : 1;
+  const most = turnRate(plane.speed) * agility * wingGrip * tailGrip * tightness(plane.place);
   const mostTurn = sideways(most, plane.pitch);
   const steering = within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn);
   const turn = approach(plane.turn, steering + pull * WING_PULL.turn, TURN_ACCELERATION);
@@ -147,7 +150,8 @@ function fallen(
 
 function turnHome(plane: PlaneState): number {
   const { yaw } = allowedHeading(plane, plane);
-  const most = sideways(turnRate(plane.speed) * planeTraits(plane).agility, plane.pitch);
+  const rate = turnRate(plane.speed) * planeTraits(plane).agility * tightness(plane.place);
+  const most = sideways(rate, plane.pitch);
   return approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, most), TURN_ACCELERATION);
 }
 

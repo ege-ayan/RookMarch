@@ -9,10 +9,12 @@ export type Heading = Pick<PlayerInput, "yaw" | "pitch">;
 /** Aircraft are kept below this height, in metres. */
 export const CEILING_METRES = 140;
 /**
- * So far beyond the edge of the world of blocks they are turned back. The fastest need 150 m more for that, and
- * places are only sent up to 256 m from the edge.
+ * So far beyond the edge of the world of blocks they are turned back. Places are only sent up to 256 m from the edge,
+ * which leaves them 150 m to turn around in.
  */
 export const BORDER_METRES = 100;
+/** So much further out they turn twice as tightly, or the fastest would not get round in time. */
+const TIGHTER_METRES = 60;
 
 /** An aircraft is slow to begin a turn. What it loses to that counts as this many seconds. */
 const DELAY_SECONDS = 0.4;
@@ -34,8 +36,17 @@ export function allowedHeading(plane: PlaneState, wanted: Heading): Heading {
 }
 
 /** Whether an aircraft is being turned back. */
-export function isBeyondBorder([x, , z]: PlaneState["place"]): boolean {
-  return Math.max(-x, x - WORLD_METRES.x, -z, z - WORLD_METRES.z) > BORDER_METRES;
+export function isBeyondBorder(place: PlaneState["place"]): boolean {
+  return metresBeyond(place) > 0;
+}
+
+/** How many times as tightly as elsewhere an aircraft turns at a place. */
+export function tightness(place: PlaneState["place"]): number {
+  return 1 + Math.max(0, metresBeyond(place)) / TIGHTER_METRES;
+}
+
+function metresBeyond([x, , z]: PlaneState["place"]): number {
+  return Math.max(-x, x - WORLD_METRES.x, -z, z - WORLD_METRES.z) - BORDER_METRES;
 }
 
 /** How far a damaged aircraft can still lift its nose. With full power nothing holds it back. */

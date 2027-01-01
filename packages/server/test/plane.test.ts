@@ -102,10 +102,10 @@ describe("an aircraft", () => {
 
 describe("two aircraft that touch", () => {
   /**
-   * What is broken of both, and how many are lost or in pieces, when they fly side by side with so many metres between
-   * them. The one on the left comes without the torn wings.
+   * What is broken of both, and how many are lost or in pieces, when the second is there as measured from the first,
+   * which flies north and comes without the torn wings.
    */
-  function sideBySide(metres: number, torn: readonly PlaneFault[] = []) {
+  function meeting([right, back]: readonly [number, number], yaw: number, torn: readonly PlaneFault[] = []) {
     const stage = buildStage(VILLAGE);
     const hangar = new Hangar(stage);
     const [one, other] = [Team.allies, Team.axis].map((team, id) => {
@@ -117,13 +117,15 @@ describe("two aircraft that touch", () => {
       throw new Error("There are no aircraft.");
     }
     one.become({ ...one.state, place: [200, 90, 200], yaw: 0 });
-    other.become({ ...other.state, place: [200 + metres, 90, 200], yaw: 0 });
+    other.become({ ...other.state, place: [200 + right, 90, 200 + back], yaw });
     for (const wing of torn) {
       one.tearOff(wing);
     }
     const { downed, crashed } = hangar.step(() => true, []);
     return { lost: crashed.length, downed: downed.length, one: one.state, other: other.state };
   }
+
+  const sideBySide = (metres: number, torn: readonly PlaneFault[] = []) => meeting([metres, 0], 0, torn);
 
   it("lose only the wings between them, and fly on", () => {
     const { lost, one, other } = sideBySide(6);
@@ -135,6 +137,10 @@ describe("two aircraft that touch", () => {
   it("lose nothing further apart, and are both in pieces when their bodies meet", () => {
     expect(sideBySide(12)).toMatchObject({ lost: 0, one: { faults: ALL_SOUND }, other: { faults: ALL_SOUND } });
     expect(sideBySide(0.5).lost).toBe(2);
+  });
+
+  it("are both in pieces when one puts its nose into the body of the other, past its wing", () => {
+    expect(meeting([4, -3], Math.PI / 2)).toMatchObject({ lost: 2, one: { faults: ALL_SOUND } });
   });
 
   it("are told of once, when that takes the last wing", () => {
