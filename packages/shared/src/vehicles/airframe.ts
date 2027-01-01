@@ -19,6 +19,7 @@ export function firstAirframe(plane: Airborne, from: Position, to: Position, fus
   return shares.length === 0 ? null : Math.min(...shares);
 }
 
-function seenFrom(plane: Airborne, [x, y, z]: Position): Position {
+/** A place as measured from the middle of an aircraft, the way that it is turned. */
+export function seenFrom(plane: Airborne, [x, y, z]: Position): Position {
   return turnedIn(plane, [x - plane.place[0], y - plane.place[1], z - plane.place[2]]);
 }

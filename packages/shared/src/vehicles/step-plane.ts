@@ -9,6 +9,7 @@ import type { VoxelWorld } from "../world/voxel-world.ts";
 import { allowedHeading, type Heading } from "./airspace.ts";
 import { plus, turnedOut } from "./attitude.ts";
 import { NO_PILOT, type PlaneOrders, type PlaneState } from "./plane.ts";
+import { PlanePart, powerShare, pullOf } from "./plane-faults.ts";
 import type { PlaneType } from "./plane-kinds.ts";
 import { planeTraits } from "./plane-traits.ts";
 import { turnRate } from "./turn-rate.ts";
@@ -32,6 +33,11 @@ const BANK = 1.15;
  * belong, or it would swing past.
  */
 const ROLL_EASE = 0.25;
+
+/** What is left of the turning of an aircraft with a broken wing, or without its tail. */
+const GRIP = { wing: 0.5, tail: 0.4 } as const;
+/** What a broken wing does by itself: radians per second that it turns, and radians that it leans. */
+const WING_PULL = { turn: 0.28, lean: 0.55 } as const;
 
 /** How an aircraft goes down with nobody at the stick. */
 const FALLING = { pitch: -0.95, climb: 0.5, roll: 2.2 } as const;
@@ -77,6 +83,7 @@ export function stepPlane(
     guns: guns.state,
     bombs: bombs.state,
     fuel: Math.max(0, plane.fuel - 1),
+    oil: plane.faults[PlanePart.engine] ? Math.max(0, plane.oil - 1) : plane.oil,
   });
   return {
     plane: next,
@@ -102,13 +109,16 @@ function turnedBy(plane: PlaneState, { aim, roll }: PlaneOrders): PlaneState {
 
 function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): PlaneState {
   const { agility, rollSeconds } = planeTraits(plane);
-  const most = turnRate(plane.speed) * agility;
+  const pull = pullOf(plane);
+  const wingGrip = pull === 0 ? 1 : GRIP.wing;
+  const most = turnRate(plane.speed) * agility * wingGrip * (plane.faults[PlanePart.tail] ? GRIP.tail : 1);
   // A steep aircraft needs less of a turn to point another way.
   const mostTurn = most / Math.max(0.35, Math.cos(plane.pitch));
-  const turn = approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn), TURN_ACCELERATION);
+  const steering = within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn);
+  const turn = approach(plane.turn, steering + pull * WING_PULL.turn, TURN_ACCELERATION);
   const climb = approach(plane.climb, within((pitch - plane.pitch) * EAGERNESS, most), TURN_ACCELERATION);
-  const bank = (turn / mostTurn) * BANK;
-  const mostSpin = (Math.PI * 2) / rollSeconds;
+  const bank = within(turn / mostTurn, 1) * BANK + pull * WING_PULL.lean;
+  const mostSpin = ((Math.PI * 2) / rollSeconds) * wingGrip;
   // The short way to where the wings belong also finishes a roll that is more than half done.
   const wanted = roll === 0 ? within(shortestTurn(plane.roll, bank) / ROLL_EASE, mostSpin) : -roll * mostSpin;
   const spin = approach(plane.spin, wanted, mostSpin / ROLL_EASE);
@@ -135,12 +145,15 @@ function fallen(
 
 function speedAfter(plane: PlaneState, throttle: number): number {
   const { speed, pitch } = plane;
-  const isPowerless = plane.fuel === 0 || plane.isLost;
+  const power = powerShare(plane);
   const { limits, enginePower } = planeTraits(plane);
   const pulled = speed - Math.sin(pitch) * PULL_OF_GRAVITY * TICK_SECONDS;
-  const wanted = isPowerless ? limits.least : speedAt(plane, throttle);
-  const isGliding = isPowerless || (pulled > wanted && throttle >= 0);
-  return Math.min(limits.most, Math.max(limits.least, approach(pulled, wanted, isGliding ? DRAG : enginePower)));
+  const wanted = limits.least + (speedAt(plane, throttle) - limits.least) * power;
+  const isGliding = power === 0 || (pulled > wanted && throttle >= 0);
+  return Math.min(
+    limits.most,
+    Math.max(limits.least, approach(pulled, wanted, isGliding ? DRAG : Math.max(DRAG, enginePower * power))),
+  );
 }
 
 function speedAt(type: PlaneType, throttle: number): number {

@@ -1,4 +1,5 @@
 import { TEAMS } from "@rookmarch/shared/team";
+import { OIL_TICKS } from "@rookmarch/shared/vehicles/plane-faults";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
@@ -15,7 +16,18 @@ const TYPES = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => ({ kind, make })
 function flying(type: (typeof TYPES)[number], change: Partial<Flight> = {}): Flight {
   const { health, flightTicks: fuel } = planeTraits(type);
   const still = { yaw: 0, pitch: 0, roll: 0, turn: 0, climb: 0, throttle: 0, rolls: 0, bombsReady: 0 };
-  return { ...type, id: 0, place: [100, 60, 100], speed: 50, health, fuel, ...still, ...change };
+  return {
+    ...type,
+    id: 0,
+    place: [100, 60, 100],
+    speed: 50,
+    health,
+    fuel,
+    oil: OIL_TICKS,
+    isLost: false,
+    ...still,
+    ...change,
+  };
 }
 
 describe.each(TYPES)("the cockpit of aircraft $kind of team $make", (type) => {
@@ -92,5 +104,8 @@ describe("a pilot in the cockpit", () => {
     expect(readingsOf({ ...plane, pitch: 0.5 })[Dial.climb]).toBeGreaterThan(0.6);
     expect(level[Dial.fuel]).toBe(1);
     expect(readingsOf({ ...plane, fuel: 0 })[Dial.revolutions]).toBeLessThan(level[Dial.revolutions] / 2);
+    const dry = readingsOf({ ...plane, oil: 0 });
+    expect(dry[Dial.revolutions]).toBeLessThan(level[Dial.revolutions]);
+    expect(dry[Dial.oil]).toBeGreaterThan(level[Dial.oil]);
   });
 });

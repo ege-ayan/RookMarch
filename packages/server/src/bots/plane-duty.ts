@@ -8,6 +8,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import { bombStrike } from "@rookmarch/shared/vehicles/bombing";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { isGoingDown } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { turnRate } from "@rookmarch/shared/vehicles/turn-rate";
@@ -59,7 +60,7 @@ const CLEARANCE = 11;
 const OUTLOOK = { seconds: 2.4, step: 7, aside: 6 } as const;
 /** It takes them so long to begin with it. */
 const DELAY_SECONDS = 0.5;
-/** Ticks that a pilot takes to see that their aircraft is lost, on top of their usual reaction. */
+/** Ticks that a pilot takes to see that their aircraft cannot be saved, on top of their usual reaction. */
 const SHOCK_TICKS = TICKS_PER_SECOND / 2;
 const CLIMB = { pulling: 0.75, away: 0.35, most: 0.4, least: -0.35, perMetre: 0.016 } as const;
 
@@ -76,8 +77,8 @@ export class PlaneDuty {
   #beat: number | null = null;
   #isDiving = false;
   #leavesUntil = 0;
-  /** For how long the aircraft has been falling. */
-  #lostTicks = 0;
+  /** For how long the aircraft has been going down. */
+  #doomedTicks = 0;
 
   constructor(look: Look, { hand, reactionTicks }: { hand: Hand; reactionTicks: number }, random: Random) {
     this.#aim = new Aim(look, { ...hand, unsteadiness: hand.unsteadiness * STEADINESS }, random);
@@ -91,9 +92,11 @@ export class PlaneDuty {
 
   /** What the pilot does in this tick. */
   serve(scene: Scene, pilot: Pilot, plane: PlanePose, state: PlaneState): Keys {
-    if (state.isLost) {
-      this.#lostTicks += 1;
-      return { use: this.#lostTicks > this.#reactionTicks + SHOCK_TICKS && scene.tick % 10 === 0 };
+    if (isGoingDown(state)) {
+      this.#doomedTicks += 1;
+      const use = this.#doomedTicks > this.#reactionTicks + SHOCK_TICKS && scene.tick % 10 === 0;
+      // Out of fuel, nothing is left to do up here, but the battle goes on for whoever jumps into it.
+      return { ...(isNearGround(scene.world, state) ? this.#pullUp(scene, state) : this.#patrol(scene, state)), use };
     }
     this.#watch(scene, pilot, state);
     if (isNearGround(scene.world, state)) {
@@ -102,10 +105,6 @@ export class PlaneDuty {
     const other = tooNear(scene, plane, state.speed);
     if (other !== null) {
       return this.#turnAside(state, other);
-    }
-    if (state.fuel === 0) {
-      // Nothing is left to do up here, but the battle goes on for whoever jumps into it.
-      return { ...this.#patrol(scene, state), use: scene.tick % 10 === 0 };
     }
     if (scene.tick < this.#leavesUntil) {
       return this.#steer({ yaw: state.yaw + weave(scene.tick), pitch: CLIMB.away }, 1);

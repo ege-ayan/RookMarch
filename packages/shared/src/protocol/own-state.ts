@@ -6,6 +6,7 @@ import { TEAMS } from "../team.ts";
 import type { Actor, Ride } from "../vehicles/actor.ts";
 import { GUN_KINDS } from "../vehicles/fixed-gun.ts";
 import type { PlaneState } from "../vehicles/plane.ts";
+import { PLANE_FAULTS, type PlaneFault, type PlaneFaults, PlanePart } from "../vehicles/plane-faults.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { type Berth, Seat } from "../vehicles/seats.ts";
 import type { TankState } from "../vehicles/tank.ts";
@@ -241,7 +242,9 @@ function writePlane(writer: ByteWriter, plane: PlaneState): void {
     .uint8(plane.kind)
     .uint8(plane.make)
     .uint16(plane.fuel)
-    .uint8(plane.isLost ? 1 : 0);
+    .uint16(plane.oil)
+    .uint8(plane.isLost ? 1 : 0)
+    .uint8(PLANE_FAULTS.reduce((bits, fault) => (plane.faults[fault] ? bits | (1 << fault) : bits), 0));
   writeExact(writer, plane.place);
   for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb, plane.spin]) {
     writer.float32(value);
@@ -250,12 +253,24 @@ function writePlane(writer: ByteWriter, plane: PlaneState): void {
   writeFirearm(writer, plane.bombs);
 }
 
+function readPlaneFaults(bits: number): PlaneFaults {
+  const isBroken = (fault: PlaneFault): boolean => (bits & (1 << fault)) !== 0;
+  return {
+    [PlanePart.leftWing]: isBroken(PlanePart.leftWing),
+    [PlanePart.rightWing]: isBroken(PlanePart.rightWing),
+    [PlanePart.engine]: isBroken(PlanePart.engine),
+    [PlanePart.tail]: isBroken(PlanePart.tail),
+  };
+}
+
 function readPlane(reader: ByteReader): PlaneState {
   return {
     kind: readMember(reader, PLANE_KINDS),
     make: readMember(reader, TEAMS),
     fuel: reader.uint16(),
+    oil: reader.uint16(),
     isLost: reader.uint8() === 1,
+    faults: readPlaneFaults(reader.uint8()),
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),

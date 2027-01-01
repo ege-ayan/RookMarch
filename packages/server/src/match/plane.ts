@@ -4,6 +4,7 @@ import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import { launchedPlane, type PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { BREAKING_SHARE, PLANE_FAULTS, type PlaneFault, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import type { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { type PlaneTraits, planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { planeModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -15,6 +16,13 @@ const TEARING_DAMAGE = 300;
 /** Whoever hit an aircraft within this time before it crashed has shot it down. */
 const BLAME_TICKS = TICKS_PER_SECOND * 8;
 
+const NO_WOUNDS: Readonly<Record<PlaneFault, number>> = {
+  [PlanePart.leftWing]: 0,
+  [PlanePart.rightWing]: 0,
+  [PlanePart.engine]: 0,
+  [PlanePart.tail]: 0,
+};
+
 type Hit = { shooterId: number; weapon: Weapon; ticksAgo: number };
 
 /** One of the aircraft of a match. It comes with a pilot, and is replaced a while after it was lost. */
@@ -24,6 +32,8 @@ export class Plane {
   #state: PlaneState;
   #isAirborne = false;
   #health: number;
+  /** The damage that each part has taken. */
+  #wounds = NO_WOUNDS;
   #pilotId: number | null = null;
   /** Until its team has it again. */
   #waitTicks = 0;
@@ -90,6 +100,7 @@ export class Plane {
     this.#pilotId = pilotId;
     this.#state = launchedPlane(place, yaw, this.site);
     this.#health = this.traits.health;
+    this.#wounds = NO_WOUNDS;
     this.#lastHit = null;
     this.#isAirborne = true;
   }
@@ -103,16 +114,34 @@ export class Plane {
     this.#state = state;
   }
 
-  /** Tells whether that is its end, and whether its pilot dies at once. */
+  /** Tells whether that is its end, and whether its pilot dies at once. Without both wings nothing flies. */
   suffer(
-    damage: number,
+    { damage, part }: { damage: number; part: PlanePart },
     { shooterId, weapon }: Pick<Hit, "shooterId" | "weapon">,
   ): { isShotDown: boolean; isTornApart: boolean } {
     this.#lastHit = { shooterId, weapon, ticksAgo: 0 };
-    this.#health = Math.max(0, Math.round(this.#health - damage));
+    if (part !== PlanePart.body) {
+      this.#wear(part, damage);
+    }
+    const { faults } = this.#state;
+    const isWingless = faults[PlanePart.leftWing] && faults[PlanePart.rightWing];
+    this.#health = isWingless ? 0 : Math.max(0, Math.round(this.#health - damage));
     const isShotDown = this.#health === 0;
     this.#state = { ...this.#state, isLost: isShotDown };
     return { isShotDown, isTornApart: isShotDown && damage >= TEARING_DAMAGE };
+  }
+
+  #wear(part: PlaneFault, damage: number): void {
+    this.#wounds = { ...this.#wounds, [part]: this.#wounds[part] + damage };
+    if (this.#wounds[part] >= this.traits.health * BREAKING_SHARE[part]) {
+      this.#state = { ...this.#state, faults: { ...this.#state.faults, [part]: true } };
+    }
+  }
+
+  /** Nobody can save it any more. */
+  giveUp(): void {
+    this.#health = 0;
+    this.#state = { ...this.#state, isLost: true };
   }
 
   /** It is in pieces, and nothing is left of it. */
@@ -123,8 +152,9 @@ export class Plane {
 
   /** Lets one tick pass. */
   age(): void {
-    // Whoever shot it down is to blame for all that comes of it, however long it falls.
-    if (this.#lastHit !== null && !this.#state.isLost) {
+    // Whoever broke something is to blame for all that comes of it, however long it stays up.
+    const { isLost, faults } = this.#state;
+    if (this.#lastHit !== null && !isLost && !PLANE_FAULTS.some((fault) => faults[fault])) {
       const ticksAgo = this.#lastHit.ticksAgo + 1;
       this.#lastHit = ticksAgo > BLAME_TICKS ? null : { ...this.#lastHit, ticksAgo };
     }

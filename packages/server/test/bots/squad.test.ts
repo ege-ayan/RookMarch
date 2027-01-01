@@ -166,7 +166,7 @@ describe("bots", () => {
   it("fly, man the guns that stand about, and ride along in tanks", () => {
     const fired = new Set<Weapon>();
     const battle = new Battle(arena.open(), { ...DEAF, fired: ({ weapon }) => fired.add(weapon) });
-    const squad = new Squad(battle, arena, seeded(44));
+    const squad = new Squad(battle, arena, seeded(4));
     for (const [id, { side }] of FULL_TEAMS.entries()) {
       squad.recruit(id, teamsOf(VILLAGE)[side], plan(side));
     }

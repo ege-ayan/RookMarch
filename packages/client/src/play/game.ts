@@ -1557,10 +1557,10 @@ export class Game {
     if (!this.#prefersCockpit || plane === null) {
       return null;
     }
-    const { speed, turn, climb, fuel, bombs } = ride.plane;
+    const { speed, turn, climb, fuel, oil, isLost, bombs } = ride.plane;
     const bombsReady = bombs.reloadTicks > 0 ? 0 : bombs.rounds;
     const { forward: throttle, right: rolls } = this.#controls.read();
-    const flight = { ...plane, speed, turn, climb, fuel, bombsReady, throttle, rolls };
+    const flight = { ...plane, speed, turn, climb, fuel, oil, isLost, bombsReady, throttle, rolls };
     this.#pilotHead.advance(flight, seconds);
     return flight;
   }

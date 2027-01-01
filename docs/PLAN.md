@@ -302,8 +302,13 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **Collisions:** aircraft that touch each other are both lost.
 - **Fuel:** what an aircraft comes with has to last, and without it, it can only glide. There is no landing, and flying over the base brings neither fuel nor repairs: pilots circled there instead of fighting.
 - **Bailing out:** F leaves the aircraft, but only over the ground area. The parachute opens with Space, or by itself 26 m above the ground. The aircraft crashes.
+- **Parts:** wings, engine and tail take damage of their own besides that of the whole aircraft, and break after a quarter to a third of its health (`shared/vehicles/plane-faults.ts`). Nobody mends them in the air.
+  - Without a wing it leans and turns to that side, can be held against it with half of its turning, and sinks whatever the pilot does. Without both it is lost at once.
+  - An engine that has been hit loses its oil, and its power bit by bit within 20 seconds. After that the aircraft glides as it does without fuel. The Lightning keeps half of its power, as only one of its engines is ever hit.
+  - Without a tail it turns at two fifths of its pace.
+  - Signs above the pilot's health say what is broken and how long the engine lasts. Bots jump once a wing or all power is gone.
 - **Shot down:** an aircraft without health left does not take its pilot with it at once. It obeys nobody any more, its guns fall silent and it goes down, more slowly than one without a pilot, until it hits the ground. The pilot is told so, and can bail out until then: from level flight that is some 3 seconds at the height that it comes in at and about 5 from higher up, and less in a dive. Bots jump too, after a moment of shock. A single hit of 300 or more that ends an aircraft, such as a rocket or a tank shell, tears it apart together with its pilot.
-- **Who gets it:** whoever shot an aircraft down gets its point at once, and the one for the pilot only if that one goes down with it. Whoever hit an aircraft in the last 8 seconds before it crashes has shot it down, too. Small arms do a little.
+- **Who gets it:** whoever shot an aircraft down gets its point at once, and the one for the pilot only if that one goes down with it. Whoever hit an aircraft in the last 8 seconds before it crashes has shot it down, too, and so has whoever hit one that its pilot then jumps out of. A broken part is never forgotten. Small arms do a little.
 
 **Fixed guns**
 - **Flak gun:** turns all the way around. Its shells burst within 1.5 m of an aircraft and do 60.

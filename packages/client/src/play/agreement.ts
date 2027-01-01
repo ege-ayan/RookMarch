@@ -4,6 +4,7 @@ import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_FAULTS } from "@rookmarch/shared/vehicles/plane-faults";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
 import { TANK_FAULTS } from "@rookmarch/shared/vehicles/tank-faults";
@@ -33,10 +34,11 @@ export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
   );
 }
 
-/** Whether something in the player's tank is broken `later` that worked before, or their aircraft is lost. */
+/** Whether something in the player's vehicle is broken `later` that worked before. */
 function isBroken(ride: Ride | null, later: Ride | null): boolean {
   if (ride?.seat === Seat.pilot && later?.seat === Seat.pilot) {
-    return later.plane.isLost && !ride.plane.isLost;
+    const { faults, isLost } = ride.plane;
+    return (later.plane.isLost && !isLost) || PLANE_FAULTS.some((fault) => later.plane.faults[fault] && !faults[fault]);
   }
   if (ride?.seat !== Seat.driver || later?.seat !== Seat.driver) {
     return false;
@@ -129,7 +131,9 @@ function isSamePlane(one: PlaneState, other: PlaneState): boolean {
   return (
     one.kind === other.kind &&
     one.fuel === other.fuel &&
+    one.oil === other.oil &&
     one.isLost === other.isLost &&
+    PLANE_FAULTS.every((fault) => one.faults[fault] === other.faults[fault]) &&
     isSameFirearm(one.guns, other.guns) &&
     isSameFirearm(one.bombs, other.bombs) &&
     isNear(one.place, other.place) &&

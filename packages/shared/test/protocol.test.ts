@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Hour } from "#/maps/hour.ts";
+import { ALL_SOUND, PlanePart } from "#/vehicles/plane-faults.ts";
 
 import { Weapon } from "../src/combat/arsenal.ts";
 import { PRESETS, Trade } from "../src/combat/loadouts.ts";
@@ -540,7 +541,8 @@ describe("snapshots", () => {
         planeId: 1,
         plane: {
           ...launchedPlane([86, 14, 139], 1, { kind: PlaneKind.interceptor, make: Team.allies }),
-          ...{ spin: -1.5, isLost: true },
+          ...{ spin: -1.5, isLost: true, oil: 77 },
+          faults: { ...ALL_SOUND, [PlanePart.rightWing]: true, [PlanePart.tail]: true },
         },
       },
       { seat: Seat.gun, gunId: 3, kind: GunKind.machineGun, place: [81, 14, 126], yaw: Math.fround(-1.5), gun },

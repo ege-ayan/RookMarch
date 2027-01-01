@@ -13,6 +13,7 @@ import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
 import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_FAULTS, type PlaneFault, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
@@ -95,6 +96,8 @@ export type HudFlight = {
   /** Beyond the map nobody could land. */
   canBailOut: boolean;
   isInCockpit: boolean;
+  /** What is broken, and for how many seconds more an engine without oil runs. Null where nothing counts down. */
+  faults: readonly { fault: PlaneFault; seconds: number | null }[];
   /** It falls, and all that is left to its pilot is to get out. */
   isLost: boolean;
 };
@@ -302,7 +305,7 @@ export function hudFlight(
   plane: PlaneState,
   { isSinking, isInCockpit }: { isSinking: boolean; isInCockpit: boolean },
 ): HudFlight {
-  const { place, speed, bombs, fuel, isLost } = plane;
+  const { place, speed, bombs, fuel, faults, oil, isLost } = plane;
   const { bombs: weapon, flightTicks } = planeTraits(plane);
   const seconds = Math.ceil(fuel / TICKS_PER_SECOND);
   const alarms = [
@@ -321,6 +324,9 @@ export function hudFlight(
     alarm: alarms.find(({ isDue }) => isDue)?.alarm ?? null,
     canBailOut: isOverGround(place),
     isInCockpit,
+    faults: PLANE_FAULTS.filter((fault) => faults[fault]).map((fault) => {
+      return { fault, seconds: fault === PlanePart.engine ? secondsLeft(oil) : null };
+    }),
     isLost,
   };
 }

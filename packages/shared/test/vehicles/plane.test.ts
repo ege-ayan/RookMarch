@@ -8,11 +8,12 @@ import { shortestTurn } from "#/movement/angles.ts";
 import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, TANK_DECKS } from "#/movement/hulls.ts";
 import { TICKS_PER_SECOND } from "#/rules.ts";
-import { TEAMS } from "#/team.ts";
+import { TEAMS, Team } from "#/team.ts";
 import { firstAirframe } from "#/vehicles/airframe.ts";
 import { BORDER_METRES, CEILING_METRES } from "#/vehicles/airspace.ts";
 import { bombStrike } from "#/vehicles/bombing.ts";
 import { launchedPlane, NO_PILOT, type PlaneOrders, type PlaneState, straightOn } from "#/vehicles/plane.ts";
+import { ALL_SOUND, OIL_TICKS, type PlaneFault, PlanePart, powerShare } from "#/vehicles/plane-faults.ts";
 import { PLANE_KINDS, PlaneKind, type PlaneType } from "#/vehicles/plane-kinds.ts";
 import { planeTraits } from "#/vehicles/plane-traits.ts";
 import { stepPlane } from "#/vehicles/step-plane.ts";
@@ -60,6 +61,13 @@ function fly(ordersAt: (tick: number, plane: PlaneState) => PlaneOrders, ticks: 
 
 function towards(yaw: number, pitch: number, throttle = 0): PlaneOrders {
   return { ...NO_PILOT, throttle, aim: { yaw, pitch } };
+}
+
+/** High above the middle of the map, with room for whatever it does. */
+function withBroken(part: PlaneFault | null, type?: PlaneType): PlaneState {
+  const plane = launchedPlane(home, eastward, type);
+  const faults = part === null ? ALL_SOUND : { ...ALL_SOUND, [part]: true };
+  return { ...plane, place: [256, 126, 160], faults };
 }
 
 describe("a pilot", () => {
@@ -130,6 +138,41 @@ describe("a pilot", () => {
     expect(plane.guns.rounds).toBe(lost.guns.rounds);
     expect(plane.bombs.rounds).toBe(lost.bombs.rounds);
     expect(fallFor(10).hasCrashed).toBe(true);
+  });
+
+  it.each([
+    ["left", PlanePart.leftWing, 1],
+    ["right", PlanePart.rightWing, -1],
+  ])("is pulled to the %s without that wing, can steer against it, and sinks", (_, wing, side) => {
+    const high = withBroken(wing);
+    const aimless = fly((_tick, { yaw }) => towards(yaw, 1, 1), 120, high).plane;
+    expect(shortestTurn(high.yaw, aimless.yaw) * side).toBeGreaterThan(0.2);
+    expect(aimless.roll * side).toBeGreaterThan(0.2);
+    expect(aimless.place[1]).toBeLessThan(high.place[1]);
+    const against = fly((_tick, { yaw }) => towards(yaw - side, 1, 1), 180, high);
+    expect(shortestTurn(high.yaw, against.plane.yaw) * side).toBeLessThan(-0.2);
+    // Long enough to look for a place to jump.
+    expect(fly((_tick, { yaw }) => towards(yaw, 1, 1), 60 * 8, high).hasCrashed).toBe(false);
+  });
+
+  it("turns far more slowly without a tail", () => {
+    const turned = (from: PlaneState) => {
+      return Math.abs(shortestTurn(from.yaw, fly((_, { yaw }) => towards(yaw + 1, 0), 90, from).plane.yaw));
+    };
+    expect(turned(withBroken(PlanePart.tail))).toBeLessThan(turned(withBroken(null)) * 0.55);
+  });
+
+  it("loses the power of an engine that was hit bit by bit, and has one left in a Lightning", () => {
+    const speedAfter = (ticks: number, type?: PlaneType) => {
+      const flight = fly((_, { yaw }) => towards(yaw + 0.5, 0, 1), ticks, withBroken(PlanePart.engine, type));
+      expect(flight.hasCrashed).toBe(false);
+      return { speed: flight.plane.speed, power: powerShare(flight.plane) };
+    };
+    const [soon, later] = [speedAfter(OIL_TICKS / 4), speedAfter((OIL_TICKS * 3) / 4)];
+    expect(soon.speed).toBeGreaterThan(later.speed + 5);
+    expect(powerShare({ ...withBroken(PlanePart.engine), oil: 0 })).toBe(0);
+    const lightning = { kind: PlaneKind.interceptor, make: Team.allies };
+    expect(speedAfter(OIL_TICKS * 2, lightning).power).toBe(0.5);
   });
 
   it("points where they look within three seconds", () => {

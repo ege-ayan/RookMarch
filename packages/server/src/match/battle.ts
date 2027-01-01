@@ -512,8 +512,11 @@ export class Battle {
 
   #changePlaces(fighter: Fighter, input: PlayerInput): void {
     if (fighter.hasPressedUse(input)) {
+      const { berth } = fighter;
       if (!this.#vehicles.enterOrLeave(fighter)) {
         this.#fieldWork.dropped.swap(fighter, this.#tick);
+      } else if (berth?.seat === Seat.pilot) {
+        this.#giveUp(this.#vehicles.hangar.planeOf(berth.planeId), fighter);
       }
     } else if (fighter.wantsScuttling) {
       this.#vehicles.scuttle(fighter);
@@ -714,12 +717,12 @@ export class Battle {
     }
   }
 
-  #pierce({ shooter, weapon, planeId, damage }: Hole): void {
+  #pierce({ shooter, weapon, planeId, part, damage }: Hole): void {
     const plane = this.#vehicles.hangar.planeOf(planeId);
     if (!plane.isWhole || this.standings.isOver) {
       return;
     }
-    const { isShotDown, isTornApart } = plane.suffer(damage, { shooterId: shooter.id, weapon });
+    const { isShotDown, isTornApart } = plane.suffer({ damage, part }, { shooterId: shooter.id, weapon });
     this.#events.hit(shooter.id, { part: HitPart.armour, isKill: isShotDown });
     const pilot = this.#fighters.get(plane.pilotId ?? -1);
     if (pilot !== undefined) {
@@ -731,6 +734,17 @@ export class Battle {
     }
     if (isTornApart) {
       this.#lose(pilot, { killerId: shooter.id, means: KillMeans.downed, weapon });
+    }
+  }
+
+  /** Whoever made a pilot jump has shot them down. */
+  #giveUp(plane: Plane, pilot: Fighter): void {
+    const { isWhole, lastHit, id } = plane;
+    if (isWhole && lastHit !== null) {
+      const { shooterId: killerId, weapon } = lastHit;
+      plane.giveUp();
+      this.#events.wrecked({ killerId, vehicleId: id, vehicle: planeModel(plane.site), weapon });
+      this.#awardPlane(killerId, pilot, weapon);
     }
   }
 

@@ -536,6 +536,23 @@ describe("planes in a battle", () => {
     expect(stage.battle.standings.points[Team.axis]).toBe(WRECK_POINTS.plane);
   });
 
+  it("count as shot down once their pilot jumps out after a hit, but not if nobody hit them", () => {
+    for (const wasHit of [true, false]) {
+      const { stage, pilot, enemy } = withPilot();
+      if (wasHit) {
+        const shooter = { id: enemy.id, team: Team.axis, tankId: null };
+        stage.battle.explodeFor(shooter, Weapon.grenade, stage.plane(0)?.place ?? [0, 0, 0]);
+      }
+      stage.play(10, [pilot, use]);
+      expect(pilot.berth).toBeNull();
+      stage.play(60 * 12, [pilot, () => ({})]);
+      expect(stage.plane(0)).toBeNull();
+      expect(stage.wrecks.length).toBe(wasHit ? 1 : 0);
+      expect(stage.battle.standings.points[Team.axis]).toBe(wasHit ? WRECK_POINTS.plane : 0);
+      expect(stage.kills).toEqual([]);
+    }
+  });
+
   it("take a pilot with them who stays aboard, which whoever shot them down gets", () => {
     const { stage, pilot, enemy } = withPilot();
     shootDown(stage, enemy, { planeId: 0, weapon: Weapon.grenade });

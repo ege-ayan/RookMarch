@@ -19,6 +19,7 @@ import type { Team } from "@rookmarch/shared/team";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { type ArmourHit, type ArmourWound, firstArmour, pierced, woundOf } from "@rookmarch/shared/vehicles/armour";
 import { firstIron } from "@rookmarch/shared/vehicles/fixed-gun";
+import { type PlanePart, partAt } from "@rookmarch/shared/vehicles/plane-faults";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -71,7 +72,7 @@ export type Dent = {
   strike: (ArmourHit & ArmourWound) | null;
 };
 /** Damage done to an aircraft. */
-export type Hole = { shooter: Shooter; weapon: Weapon; planeId: number; damage: number };
+export type Hole = { shooter: Shooter; weapon: Weapon; planeId: number; part: PlanePart; damage: number };
 /** Damage done to a gun that stands where it is. */
 export type Scrap = { shooter: Shooter; gunId: number; damage: number };
 /** Something burst there, or came to rest that does not burst. */
@@ -86,7 +87,7 @@ type Meeting = {
   share: number;
   body: { victim: Combatant; part: BodyPart } | null;
   armour: { tank: TankPose; hit: ArmourHit } | null;
-  planeId: number | null;
+  plane: PlanePose | null;
 };
 
 /** No part of a body is further from its feet than this to the side, and than twice this upwards, in metres. */
@@ -251,10 +252,10 @@ export class Projectiles {
         tanks.filter(({ team }) => isFairGame(shooter, team, moment)),
       ),
     );
-    for (const { id: planeId, place: planePlace } of planes.filter(({ team }) => isFairGame(shooter, team, moment))) {
-      const damage = ARSENAL[weapon].planeDamage * shareAt(blast, place, planePlace, PLANE_REACH);
+    for (const plane of planes.filter(({ team }) => isFairGame(shooter, team, moment))) {
+      const damage = ARSENAL[weapon].planeDamage * shareAt(blast, place, plane.place, PLANE_REACH);
       if (damage > 0) {
-        harm.holes.push({ shooter, weapon, planeId, damage });
+        harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage });
       }
     }
     for (const { id: gunId, place: gunPlace, health } of guns) {
@@ -316,7 +317,7 @@ function isFairGame(
   return hasFriendlyFire || other !== team;
 }
 
-const NOTHING_MET = { body: null, armour: null, planeId: null } as const;
+const NOTHING_MET = { body: null, armour: null, plane: null } as const;
 
 function metOnFoot(
   { shooter, bullet, struck }: Pick<Flying, "shooter" | "bullet" | "struck">,
@@ -346,7 +347,7 @@ function metInTheAir(
   );
   return targets.flatMap((plane) => {
     const share = firstAirframe(plane, from, to, fuseMetres);
-    return share === null ? [] : [{ ...NOTHING_MET, share, planeId: plane.id }];
+    return share === null ? [] : [{ ...NOTHING_MET, share, plane }];
   });
 }
 
@@ -380,14 +381,14 @@ function shareAt({ metres }: Blast, from: Position, to: Position, reach: number)
 function wound(
   { bullet, shooter, firedFrom, struck }: Flying,
   place: Position,
-  { body, armour, planeId }: Meeting,
+  { body, armour, plane }: Meeting,
   moment: Moment,
   harm: Harm,
 ): void {
   const { weapon } = bullet;
   const { force, planeDamage } = ARSENAL[weapon];
-  if (planeId !== null && planeDamage > 0) {
-    harm.holes.push({ shooter, weapon, planeId, damage: planeDamage });
+  if (plane !== null && planeDamage > 0) {
+    harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage: planeDamage });
   }
   if (armour !== null && force !== null && isFairGame(shooter, armour.tank.team, moment)) {
     const dent = dentOf(armour, force);

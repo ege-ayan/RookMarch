@@ -1,11 +1,13 @@
 import { Team } from "@rookmarch/shared/team";
 import { launchedPlane } from "@rookmarch/shared/vehicles/plane";
+import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { describe, expect, it } from "vitest";
 
 import { Alarm, hudFlight, hudVehicle } from "#/hud/hud-state.ts";
+import { planeFaultText } from "#/hud/plane-fault-text.ts";
 
 function driven(kind: TankKind, change: { speed?: number; turretYaw?: number } = {}): ReturnType<typeof hudVehicle> {
   const tank = { ...parkedTank([0, 0, 0], 0, { kind, make: Team.allies }), ...change };
@@ -30,6 +32,17 @@ describe("the instruments of a driver", () => {
 });
 
 describe("what a pilot is told", () => {
+  it("is what is broken, and how long an engine without oil still runs", () => {
+    const broken = { ...ALL_SOUND, [PlanePart.leftWing]: true, [PlanePart.engine]: true };
+    const level = { isSinking: false, isInCockpit: false };
+    const { faults } = hudFlight({ ...plane, faults: broken, oil: 90 }, level);
+    expect(faults.map(({ fault, seconds }) => planeFaultText(fault, seconds))).toEqual([
+      "Left wing gone",
+      "Losing oil 2",
+    ]);
+    expect(planeFaultText(PlanePart.engine, 0)).toBe("Engine dead");
+  });
+
   const plane = launchedPlane([128, 14, 128], 0);
   const sinking = { isSinking: true, isInCockpit: false };
 
