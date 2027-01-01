@@ -2,6 +2,7 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { TEAMS } from "@rookmarch/shared/team";
+import { ALL_SOUND } from "@rookmarch/shared/vehicles/plane-faults";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TANK_KINDS } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -110,7 +111,7 @@ describe("a torch", () => {
 
 function planeOf({ kind, make }: Pick<PlanePose, "kind" | "make">): PlanePose {
   const still = { yaw: 0, pitch: 0, roll: 0 };
-  return { id: 0, kind, make, team: make, pilotId: 1, health: 100, place: HERE, ...still };
+  return { id: 0, kind, make, team: make, pilotId: 1, health: 100, faults: ALL_SOUND, place: HERE, ...still };
 }
 
 function litPose(id: number): PlayerPose {

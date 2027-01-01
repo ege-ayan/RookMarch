@@ -1,5 +1,5 @@
 import { TEAMS } from "@rookmarch/shared/team";
-import { OIL_TICKS } from "@rookmarch/shared/vehicles/plane-faults";
+import { ALL_SOUND, OIL_TICKS } from "@rookmarch/shared/vehicles/plane-faults";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
@@ -24,6 +24,7 @@ function flying(type: (typeof TYPES)[number], change: Partial<Flight> = {}): Fli
     health,
     fuel,
     oil: OIL_TICKS,
+    faults: ALL_SOUND,
     isLost: false,
     ...still,
     ...change,

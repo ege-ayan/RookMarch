@@ -1,7 +1,4 @@
-import type { HitBox } from "../combat/boxes.ts";
-import type { Position } from "../movement/collision.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
-import { type Airborne, seenFrom } from "./airframe.ts";
 import type { PlaneState } from "./plane.ts";
 import type { PlaneType } from "./plane-kinds.ts";
 import { planeTraits } from "./plane-traits.ts";
@@ -42,49 +39,6 @@ export const BREAKING_SHARE: Readonly<Record<PlaneFault, number>> = {
 /** An engine that has been hit runs for so long until it has lost all of its oil. */
 export const OIL_TICKS = TICKS_PER_SECOND * 20;
 
-/** Metres from the middle of an aircraft with two engines to each of them. */
-const ENGINE_ASIDE = 2.2;
-
-const TAIL: readonly HitBox[] = [
-  { from: [-0.8, -0.9, 2.6], to: [0.8, 1.1, 5] },
-  { from: [-2.2, -0.2, 3.4], to: [2.2, 1.9, 5] },
-];
-const LEFT_WING: HitBox = { from: [-5.8, -0.6, -1.7], to: [-0.8, 0.4, 1.3] };
-const RIGHT_WING: HitBox = { from: [0.8, -0.6, -1.7], to: [5.8, 0.4, 1.3] };
-
-/** Together these fill the boxes of an airframe. Where two of them meet, the first one counts. */
-const WITH_ONE_ENGINE: readonly (readonly [PlanePart, readonly HitBox[]])[] = [
-  [PlanePart.engine, [{ from: [-0.8, -0.9, -4.8], to: [0.8, 1.1, -1.8] }]],
-  [PlanePart.body, [{ from: [-0.8, -0.9, -1.8], to: [0.8, 1.1, 2.6] }]],
-  [PlanePart.tail, TAIL],
-  [PlanePart.leftWing, [LEFT_WING]],
-  [PlanePart.rightWing, [RIGHT_WING]],
-];
-const WITH_TWO_ENGINES: typeof WITH_ONE_ENGINE = [
-  [
-    PlanePart.engine,
-    [-ENGINE_ASIDE, ENGINE_ASIDE].map((x) => ({ from: [x - 0.5, -0.7, -4.6], to: [x + 0.5, 0.5, -0.9] })),
-  ],
-  [PlanePart.body, [{ from: [-0.8, -0.9, -4.8], to: [0.8, 1.1, 2.6] }]],
-  [PlanePart.tail, TAIL],
-  [PlanePart.leftWing, [LEFT_WING]],
-  [PlanePart.rightWing, [RIGHT_WING]],
-];
-
-/** The part of an aircraft that is closest to a place, such as the one where a shell bursts beside it. */
-export function partAt(plane: Airborne & PlaneType, place: Position): PlanePart {
-  const spot = seenFrom(plane, place);
-  const parts = planeTraits(plane).engines === 1 ? WITH_ONE_ENGINE : WITH_TWO_ENGINES;
-  let [closest, least]: [PlanePart, number] = [PlanePart.body, Number.POSITIVE_INFINITY];
-  for (const [part, boxes] of parts) {
-    const metres = Math.min(...boxes.map((box) => metresTo(box, spot)));
-    if (metres < least) {
-      [closest, least] = [part, metres];
-    }
-  }
-  return closest;
-}
-
 /** What is left of the power of the engines, from 0 to 1. Without any, an aircraft can only glide. */
 export function powerShare(plane: PlaneType & Pick<PlaneState, "fuel" | "oil" | "isLost">): number {
   if (plane.fuel === 0 || plane.isLost) {
@@ -100,12 +54,15 @@ export function pullOf({ faults }: Pick<PlaneState, "faults">): number {
   return Number(faults[PlanePart.leftWing]) - Number(faults[PlanePart.rightWing]);
 }
 
+/** A broken wing ends so far from the middle of its aircraft, in metres. */
+export const STUB_METRES = 2.6;
+
+/** Whether what lies so far to the right of the middle of an aircraft is still on it. */
+export function isStillOn({ faults }: Pick<PlaneState, "faults">, x: number): boolean {
+  return Math.abs(x) <= STUB_METRES || !faults[x < 0 ? PlanePart.leftWing : PlanePart.rightWing];
+}
+
 /** Whether an aircraft cannot stay in the air for long, whatever its pilot does. */
 export function isGoingDown(plane: PlaneState): boolean {
   return powerShare(plane) === 0 || pullOf(plane) !== 0;
-}
-
-function metresTo({ from, to }: HitBox, spot: Position): number {
-  const away = ([0, 1, 2] as const).map((axis) => Math.max(from[axis] - spot[axis], 0, spot[axis] - to[axis]));
-  return Math.hypot(...away);
 }

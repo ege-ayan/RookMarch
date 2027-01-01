@@ -1,5 +1,5 @@
 import { TEAMS, type Team } from "@rookmarch/shared/team";
-import { Color, Group, InstancedMesh, type Material, type Matrix4 } from "three";
+import { type BufferGeometry, Color, Group, InstancedMesh, type Material, type Matrix4 } from "three";
 
 import { modelGeometry, type Solid } from "./box-model.ts";
 
@@ -22,11 +22,17 @@ export class Fleet<Part extends string> {
   readonly group = new Group();
   readonly #meshes = new Map<string, InstancedMesh>();
 
-  constructor(models: VehicleModels<number, Model<Part>>, parts: readonly FleetPart<Part>[], material: Material) {
+  /** `geometryOf` is for models that are not drawn as they were built. */
+  constructor(
+    models: VehicleModels<number, Model<Part>>,
+    parts: readonly FleetPart<Part>[],
+    material: Material,
+    geometryOf: (solids: readonly Solid[]) => BufferGeometry = modelGeometry,
+  ) {
     for (const [kind, makes] of Object.entries(models)) {
       for (const make of TEAMS) {
         for (const { part, capacity } of parts.filter((one) => makes[make][one.part].length > 0)) {
-          const mesh = new InstancedMesh(modelGeometry(makes[make][part]), material, capacity);
+          const mesh = new InstancedMesh(geometryOf(makes[make][part]), material, capacity);
           // Its bounds would have to be worked out anew every frame.
           mesh.frustumCulled = false;
           mesh.setColorAt(0, WHOLE);

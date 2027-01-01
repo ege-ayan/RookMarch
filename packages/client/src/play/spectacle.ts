@@ -9,6 +9,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { TEAMS, Team } from "@rookmarch/shared/team";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import { gunLook } from "@rookmarch/shared/vehicles/fixed-gun";
+import { PlanePart, STUB_METRES } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind, type PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { TANK_KINDS, TankKind, type TankType } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -39,10 +40,13 @@ import {
   explosionBursts,
   falteringPuffs,
   flakBursts,
+  fuelPuff,
   fuseSparks,
   impactBurst,
   muzzleBurst,
   muzzleSmoke,
+  oilPuff,
+  tornWingBursts,
   trailPuff,
 } from "./burst-looks.ts";
 import { type Met, Surface } from "./first-met.ts";
@@ -84,6 +88,13 @@ const STILL: Position = [0, 0, 0];
 const BREECH: Position = [0.16, -0.12, -0.42];
 /** Where smoke leaves an aircraft, in metres from its middle. */
 const ENGINE: Position = [0, 0.3, -2];
+/** The one of two engines that has been hit. */
+const SIDE_ENGINE: Position = [-1.9, 0.3, -2.4];
+/** Where wings break off. */
+const STUBS = [
+  { wing: PlanePart.leftWing, end: [-STUB_METRES, -0.1, 0] },
+  { wing: PlanePart.rightWing, end: [STUB_METRES, -0.1, 0] },
+] as const;
 
 /** How large the flash of a tank's main gun is, and how far it is thrown back, next to a cannon. */
 const TANK_SHOT = { cannon: { flash: 3.4, recoil: 1 }, automatic: { flash: 1.6, recoil: 0.25 } } as const;
@@ -474,7 +485,9 @@ export class Spectacle {
       if (seconds > 0) {
         const [x, y, z] = plane.place;
         const [lastX, lastY, lastZ] = before.place;
-        this.#flights.set(plane.id, [(x - lastX) / seconds, (y - lastY) / seconds, (z - lastZ) / seconds]);
+        const flight: Position = [(x - lastX) / seconds, (y - lastY) / seconds, (z - lastZ) / seconds];
+        this.#flights.set(plane.id, flight);
+        this.#tearOff(plane, before, flight);
       }
       for (const burst of seconds > 0 ? tipVapour(plane, before, seconds) : []) {
         this.#view.burst(burst);
@@ -482,8 +495,23 @@ export class Spectacle {
     }
   }
 
+  #tearOff(plane: PlanePose, before: PlanePose, flight: Position): void {
+    for (const { end } of STUBS.filter(({ wing: one }) => plane.faults[one] && !before.faults[one])) {
+      for (const burst of tornWingBursts(plus(plane.place, turnedOut(plane, end)), flight)) {
+        this.#view.burst(burst);
+      }
+    }
+  }
+
   #trail(planes: readonly PlanePose[]): void {
     for (const plane of planes) {
+      if (plane.faults[PlanePart.engine] && plane.health > 0) {
+        const engine = planeTraits(plane).engines === 1 ? ENGINE : SIDE_ENGINE;
+        this.#view.burst(oilPuff(plus(plane.place, turnedOut(plane, engine))));
+      }
+      for (const { end } of STUBS.filter(({ wing }) => plane.faults[wing])) {
+        this.#view.burst(fuelPuff(plus(plane.place, turnedOut(plane, end))));
+      }
       if (plane.health < planeTraits(plane).health * SMOKING.plane) {
         for (const burst of falteringPuffs(plus(plane.place, turnedOut(plane, ENGINE)), plane.health === 0)) {
           this.#view.burst(burst);

@@ -71,8 +71,18 @@ function withBroken(part: PlaneFault | null, type?: PlaneType): PlaneState {
   return { ...plane, place: [256, 126, 160], faults };
 }
 
+describe("a wing that is broken", () => {
+  it("is not there any more for what flies through its place", () => {
+    const plane = { place: [100, 60, 100], yaw: 0, pitch: 0, roll: 0, faults: ALL_SOUND } as const;
+    const torn = { ...plane, faults: { ...ALL_SOUND, [PlanePart.leftWing]: true } };
+    const isHit = (one: typeof torn, x: number) => firstAirframe(one, [100 + x, 70, 100], [100 + x, 50, 100]) !== null;
+    expect([-5, -2, 2, 5].map((x) => isHit(plane, x))).toEqual([true, true, true, true]);
+    expect([-5, -2, 2, 5].map((x) => isHit(torn, x))).toEqual([false, true, true, true]);
+  });
+});
+
 describe("the way of a bullet to a pilot", () => {
-  const plane = { place: [100, 60, 100], yaw: 0.7, pitch: 0.2, roll: -0.5 } as const;
+  const plane = { place: [100, 60, 100], yaw: 0.7, pitch: 0.2, roll: -0.5, faults: ALL_SOUND } as const;
   const isHit = (from: Position, to: Position): boolean => {
     const inTheWorld = (spot: Position): Position => plus(plane.place, turnedOut(plane, spot));
     const [start, end] = [inTheWorld(from), inTheWorld(to)];

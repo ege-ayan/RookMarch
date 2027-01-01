@@ -83,10 +83,10 @@ export class Plane {
   }
 
   get pose(): PlanePose {
-    const { place, yaw, pitch, roll } = this.#state;
+    const { place, yaw, pitch, roll, faults } = this.#state;
     const { id, team } = this;
     const { kind, make } = this.site;
-    return { id, kind, make, team, place, yaw, pitch, roll, health: this.#health, pilotId: this.#pilotId };
+    return { id, kind, make, team, place, yaw, pitch, roll, faults, health: this.#health, pilotId: this.#pilotId };
   }
 
   /** Who is to blame if it crashes now, or null. */

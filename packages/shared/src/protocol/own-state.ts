@@ -6,7 +6,6 @@ import { TEAMS } from "../team.ts";
 import type { Actor, Ride } from "../vehicles/actor.ts";
 import { GUN_KINDS } from "../vehicles/fixed-gun.ts";
 import type { PlaneState } from "../vehicles/plane.ts";
-import { PLANE_FAULTS, type PlaneFault, type PlaneFaults, PlanePart } from "../vehicles/plane-faults.ts";
 import { PLANE_KINDS } from "../vehicles/plane-kinds.ts";
 import { type Berth, Seat } from "../vehicles/seats.ts";
 import type { TankState } from "../vehicles/tank.ts";
@@ -15,6 +14,7 @@ import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { TANK_MACHINE_GUNS } from "../vehicles/tank-traits.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
+import { faultBits, faultsFrom } from "./plane-fault-bits.ts";
 import { memberAt, readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
@@ -244,23 +244,13 @@ function writePlane(writer: ByteWriter, plane: PlaneState): void {
     .uint16(plane.fuel)
     .uint16(plane.oil)
     .uint8(plane.isLost ? 1 : 0)
-    .uint8(PLANE_FAULTS.reduce((bits, fault) => (plane.faults[fault] ? bits | (1 << fault) : bits), 0));
+    .uint8(faultBits(plane.faults));
   writeExact(writer, plane.place);
   for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb, plane.spin]) {
     writer.float32(value);
   }
   writeFirearm(writer, plane.guns);
   writeFirearm(writer, plane.bombs);
-}
-
-function readPlaneFaults(bits: number): PlaneFaults {
-  const isBroken = (fault: PlaneFault): boolean => (bits & (1 << fault)) !== 0;
-  return {
-    [PlanePart.leftWing]: isBroken(PlanePart.leftWing),
-    [PlanePart.rightWing]: isBroken(PlanePart.rightWing),
-    [PlanePart.engine]: isBroken(PlanePart.engine),
-    [PlanePart.tail]: isBroken(PlanePart.tail),
-  };
 }
 
 function readPlane(reader: ByteReader): PlaneState {
@@ -270,7 +260,7 @@ function readPlane(reader: ByteReader): PlaneState {
     fuel: reader.uint16(),
     oil: reader.uint16(),
     isLost: reader.uint8() === 1,
-    faults: readPlaneFaults(reader.uint8()),
+    faults: faultsFrom(reader.uint8()),
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),

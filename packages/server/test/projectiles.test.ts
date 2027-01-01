@@ -9,7 +9,7 @@ import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
-import { PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
+import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TankOrgan } from "@rookmarch/shared/vehicles/tank-insides";
@@ -233,7 +233,7 @@ describe("rockets", () => {
 describe("fire at aircraft", () => {
   function planeAt(team: Team, place: PlanePose["place"]): PlanePose {
     const model = { kind: PlaneKind.fighter, make: team, team };
-    return { id: 0, ...model, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null };
+    return { id: 0, ...model, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null, faults: ALL_SOUND };
   }
 
   /** Fires eastwards from the shooter's place and tells all that it does within a second. */

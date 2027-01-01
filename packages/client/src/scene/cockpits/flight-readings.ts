@@ -8,7 +8,10 @@ import { Dial } from "./cockpit-plans.ts";
 
 /** What the instruments of an aircraft tell its pilot. */
 export type Flight = PlaneType &
-  Pick<PlaneState, "place" | "yaw" | "pitch" | "roll" | "speed" | "turn" | "climb" | "fuel" | "oil" | "isLost"> & {
+  Pick<
+    PlaneState,
+    "place" | "yaw" | "pitch" | "roll" | "speed" | "turn" | "climb" | "fuel" | "oil" | "faults" | "isLost"
+  > & {
     id: number;
     health: number;
     /** 1 is faster, -1 slower. */

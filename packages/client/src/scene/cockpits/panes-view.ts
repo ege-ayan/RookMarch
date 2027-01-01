@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, ShaderMaterial, Vector3 } from "three";
 
 import { FINISH_GLSL, finishUniforms, type Haze } from "../finish.ts";
 import { hoopCorners, SIGHT_GLASS, SILL } from "./cockpit-model.ts";
@@ -24,13 +24,19 @@ const VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-/** Clear glass, but for what glints on it, and the holes and cracks of an aircraft that has been hit. */
+/** Over the front pane the wind blows upwards, and along all others backwards. */
+const FRONT_SEED = 1;
+
+/** Clear glass, but for what glints on it, the holes and cracks of an aircraft that has been hit, and its oil. */
 const GLASS_SHADER = /* glsl */ `
   in vec2 vPane;
   flat in float vSeed;
   in vec3 vSeen;
   in vec3 vFacing;
   uniform float damage;
+  uniform float oil;
+
+  const float FRONT = ${FRONT_SEED}.0;
 
   ${FINISH_GLSL}
 
@@ -53,6 +59,27 @@ const GLASS_SHADER = /* glsl */ `
     return max(shown, 1.0 - smoothstep(0.045, 0.06, away));
   }
 
+  // Streaks that the wind draws along y, and a film where they come from. Both grow with more oil.
+  float oilAt(vec2 at, float seed) {
+    float film = smoothstep(1.3, -0.3, at.y + sin(at.x * 4.0 + seed) * 0.25 + sin(at.x * 9.0) * 0.12);
+    float shown = film * oil * 0.5;
+    for (int layer = 0; layer < 3; layer += 1) {
+      float wide = 0.36 / (1.0 + float(layer) * 0.8);
+      float lane = at.x / wide + seed * 3.7;
+      float own = floor(lane) + float(layer) * 31.0 + seed * 57.0;
+      if (random(own) < oil * 0.7) {
+        float from = random(own + 1.0) * 2.8 - 0.5;
+        float reach = (0.35 + 1.5 * random(own + 2.0)) * oil;
+        float along = clamp((at.y - from) / reach, 0.0, 1.0);
+        float aside = (fract(lane) - 0.5 + sin(at.y * 4.0 + own) * 0.12) * wide;
+        float thick = wide * mix(0.06, 0.2 + 0.2 * random(own + 3.0), along * along);
+        float away = length(vec2(aside, at.y - from - along * reach));
+        shown = max(shown, 1.0 - smoothstep(thick * 0.6, thick, away));
+      }
+    }
+    return shown;
+  }
+
   void main() {
     vec3 way = normalize(vSeen);
     vec3 facing = normalize(vFacing);
@@ -72,6 +99,11 @@ const GLASS_SHADER = /* glsl */ `
         color = mix(color, vec3(0.86, 0.92, 0.94) * light, crack);
         alpha = max(alpha, crack * 0.72);
       }
+    }
+    if (oil > 0.0 && vSeed > 0.0) {
+      float drop = oilAt(vSeed == FRONT ? vPane : vPane.yx, vSeed);
+      color = mix(color, (vec3(0.05, 0.035, 0.02) + glint * 0.25) * light, min(1.0, drop * 3.0));
+      alpha = max(alpha, drop * 0.9);
     }
     gl_FragColor = vec4(shaded(color).rgb, alpha);
   }
@@ -120,6 +152,7 @@ export class PanesView {
   readonly #glass: ShaderMaterial;
   readonly #sight: ShaderMaterial;
   readonly #damage = { value: 0 };
+  readonly #oil = { value: 0 };
   readonly #reticle = { value: 0 };
   readonly #axes = {
     ahead: { value: new Vector3() },
@@ -131,8 +164,10 @@ export class PanesView {
     const looks = { vertexShader: VERTEX_SHADER, transparent: true, depthWrite: false } as const;
     this.#glass = new ShaderMaterial({
       ...looks,
+      // The panes on the left turn their backs to the pilot.
+      side: DoubleSide,
       fragmentShader: GLASS_SHADER,
-      uniforms: { ...finishUniforms(haze), damage: this.#damage },
+      uniforms: { ...finishUniforms(haze), damage: this.#damage, oil: this.#oil },
     });
     this.#sight = new ShaderMaterial({
       ...looks,
@@ -162,9 +197,10 @@ export class PanesView {
     this.#reticle.value = reticle;
   }
 
-  /** `damage` goes from 0 to 1. */
-  show(damage: number): void {
+  /** Both go from 0 to 1. */
+  show({ damage, oil }: { damage: number; oil: number }): void {
     this.#damage.value = damage;
+    this.#oil.value = oil;
   }
 
   dispose(): void {
@@ -191,7 +227,7 @@ function panesOf(glass: Glasshouse): Pane[] {
       [pane[1], top, ahead[1]],
       [-pane[1], top, ahead[1]],
     ],
-    seed: 1,
+    seed: FRONT_SEED,
   };
   const sides = [-1, 1].flatMap((side): Pane[] => [
     {
@@ -201,7 +237,7 @@ function panesOf(glass: Glasshouse): Pane[] {
         [side * shoulderHalf, shoulder, first],
         [side * pane[1], top, ahead[1]],
       ],
-      seed: 2 + side,
+      seed: side === 1 ? 3 : 2,
     },
     {
       corners: [
