@@ -208,8 +208,17 @@ export class HordeGrid {
     if (cell === Math.floor(from / LEVELS)) {
       return from;
     }
-    const way = this.waysFrom(from).find(({ to }) => Math.floor(to / LEVELS) === cell && this.isStep(from, to));
-    return way?.to ?? NOWHERE;
+    // This is asked many times for each of the dead in every tick, so nothing is put together for it.
+    const [own, level] = [Math.floor(from / LEVELS), from % LEVELS];
+    for (let direction = 0; cell !== NOWHERE && direction < DIRECTIONS.length; direction += 1) {
+      for (let other = 0; this.#beside(own, direction) === cell && other < LEVELS; other += 1) {
+        const to = cell * LEVELS + other;
+        if ((this.#entries[to * WAYS + (direction ^ 1) * LEVELS + level] ?? 0) > 0 && this.isStep(from, to)) {
+          return to;
+        }
+      }
+    }
+    return NOWHERE;
   }
 
   /** Whether one node is no more than a step higher or lower than another. */

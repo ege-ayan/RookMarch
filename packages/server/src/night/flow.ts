@@ -2,6 +2,8 @@ import { type HordeGrid, MOST_COST, NOWHERE } from "./horde-grid.ts";
 
 /** The distance of a node from which no way leads to any goal. */
 export const CUT_OFF = 0xffff;
+/** The most that a node may cost besides its steps. */
+const MOST_TOLL = 8;
 
 /** A node to get to. A handicap makes it look further away than it is, by so many steps. */
 export type Goal = { node: number; handicap: number };
@@ -12,15 +14,18 @@ export type Goal = { node: number; handicap: number };
  */
 export class Flow {
   readonly #grid: HordeGrid;
+  /** What it costs to leave each node, besides the steps. Null for nothing. */
+  readonly #tolls: Uint8Array | null;
   #shown: Uint16Array;
   #next: Uint16Array;
-  /** The nodes to go on from, by their distance. A few lists take turns, as no way costs more than `MOST_COST`. */
-  readonly #waiting: number[][] = Array.from({ length: MOST_COST + 1 }, () => []);
+  /** The nodes to go on from, by their distance. A few lists take turns, as no way costs more than these. */
+  readonly #waiting: number[][] = Array.from({ length: MOST_COST + MOST_TOLL + 1 }, () => []);
   #distance = 0;
   #left = 0;
 
-  constructor(grid: HordeGrid) {
+  constructor(grid: HordeGrid, tolls: Uint8Array | null = null) {
     this.#grid = grid;
+    this.#tolls = tolls;
     this.#shown = new Uint16Array(grid.nodeCount).fill(CUT_OFF);
     this.#next = new Uint16Array(grid.nodeCount).fill(CUT_OFF);
   }
@@ -75,7 +80,7 @@ export class Flow {
         // A shorter way may have been found since it was put there.
         if (this.#next[node] === this.#distance) {
           this.#grid.eachEntry(node, (from, cost) => {
-            this.#reach(from, this.#distance + cost);
+            this.#reach(from, this.#distance + cost + Math.min(MOST_TOLL, this.#tolls?.[from] ?? 0));
           });
         }
       }
