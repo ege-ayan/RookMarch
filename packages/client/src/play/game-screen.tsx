@@ -62,10 +62,6 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
   const whenClosed = useRef((_closeCode: number): void => undefined);
   /** Whoever starts a match goes right into it. */
   const isEager = useRef(false);
-  const whenOrderDone = useRef((_done: number): void => undefined);
-  whenOrderDone.current = (ordersDone) => {
-    onSettingsChange({ ...settings, ordersDone });
-  };
   const [isSteering, setIsSteering] = useState(false);
   whenClosed.current = (closeCode) => {
     if (visit !== null) {
@@ -106,9 +102,6 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       roomChanged: setRoom,
       hudChanged: setHud,
       newsArrived: tellNews,
-      orderDone: (done) => {
-        whenOrderDone.current(done);
-      },
       standingsChanged: setStandings,
       closed: (closeCode) => {
         whenClosed.current(closeCode);

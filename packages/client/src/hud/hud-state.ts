@@ -22,7 +22,6 @@ import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehi
 import { MathUtils } from "three";
 
 import type { Lamp } from "../controls/controls.ts";
-import type { HudOrder } from "../orders/first-orders.ts";
 import type { Holder } from "../scene/zones/holder.ts";
 import type { HudPrompt } from "./hud-prompt.ts";
 import type { HudNight } from "./night-hud-state.ts";
@@ -162,8 +161,6 @@ export type HudState = {
   vehicle: HudVehicle | null;
   /** Null while the player does not fly. */
   flight: HudFlight | null;
-  /** What a newcomer is to do now, null for everybody else. */
-  order: HudOrder | null;
   /** What the player has earned in this match, the first one first. */
   medals: readonly Medal[];
   /** What the key to use something does with the seat or the weapon that the player could take now. */

@@ -10,7 +10,6 @@ import { Tags } from "../honours/tags.tsx";
 import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
-import { OrderCard } from "../orders/order-card.tsx";
 import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
@@ -67,7 +66,6 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
         <>
           <Vitals state={state} />
           <Hint state={state} />
-          {state.order !== null && state.deployment === null && !state.wantsScores && <OrderCard order={state.order} />}
         </>
       )}
       {isOver && night === null && (
@@ -138,13 +136,13 @@ type WaitingProps = Pick<HudProps, "state" | "news" | "desk">;
 
 /** For whoever is dead, or chooses how to come into the battle. */
 function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | null {
-  const { aftermath, deployment, respawnSeconds, hasAsked, team, order } = state;
+  const { aftermath, deployment, respawnSeconds, hasAsked, team } = state;
   if (aftermath !== null) {
     return fate === null || state.wantsScores ? null : <DeathCard kill={fate} aftermath={aftermath} />;
   }
   if (deployment !== null) {
     return state.wantsScores ? null : (
-      <DeploymentScreen {...{ deployment, desk, team, fate, order }} seconds={respawnSeconds} />
+      <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
     );
   }
   return respawnSeconds === null ? null : <Fallen hasAsked={hasAsked} fate={fate} />;

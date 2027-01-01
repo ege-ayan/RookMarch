@@ -75,7 +75,6 @@ import { type Bearers, beamsOf, cockpitLamp, planeMarkers, spillOf } from "../ni
 import { rememberAct } from "../night/furthest-act.ts";
 import { NightScene } from "../night/night-scene.ts";
 import { type HudStore, Shopper } from "../night/shopper.ts";
-import { FirstOrders, type Situation } from "../orders/first-orders.ts";
 import { chunksAround, chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Flight } from "../scene/cockpits/flight-readings.ts";
 import type { ShownSoldier } from "../scene/soldiers/soldiers-view.ts";
@@ -154,8 +153,6 @@ export type GameEvents = {
   /** Null while nobody plays. */
   hudChanged: (state: HudState | null) => void;
   newsArrived: (news: HudNews) => void;
-  /** The player has carried out one more of their first orders, and so many in all. */
-  orderDone: (done: number) => void;
   /** Null once the player has left. */
   standingsChanged: (standings: Standings | null) => void;
   /** The connection to the room ended without `leave`. */
@@ -279,7 +276,6 @@ export class Game {
   readonly #beacons = new Beacons();
   /** Those of a match that is about them, as the last frame showed them. */
   #zones: readonly ShownZone[] = [];
-  readonly #orders: FirstOrders;
   /** All that the player has earned in this match. */
   #medals: Medal[] = [];
   /** The store in front of the player. */
@@ -314,7 +310,6 @@ export class Game {
     this.#events = events;
     this.#loadouts = chosenLoadouts(settings);
     this.#volume = settings.volume;
-    this.#orders = new FirstOrders(settings.ordersDone);
     this.#conditions = networkConditions(location.search);
     this.#view = new WorldView(canvas, this.#battlefield.stage, settings);
     this.#footfalls = new Footfalls(this.#world);
@@ -379,7 +374,6 @@ export class Game {
     this.#sounds?.setVolume(volume);
     this.#view.setQuality(settings);
     this.#controls.apply(settings);
-    this.#orders.done = settings.ordersDone;
     if (loadouts !== this.#loadouts) {
       this.#loadouts = loadouts;
       this.#match?.choose(loadouts);
@@ -445,7 +439,6 @@ export class Game {
         },
         spawned: (yaw) => {
           this.#hasAsked = false;
-          this.#orders.comeIn(this.#deployment.isAhead);
           this.#deployment.forget();
           this.#aftermath.forget();
           this.#isMapOpen = false;
@@ -456,7 +449,6 @@ export class Game {
         },
         hit: (news) => {
           this.#sounds?.hit(news.part === HitPart.head);
-          this.#orders.hit();
           if (news.isKill) {
             this.#sounds?.kill();
           }
@@ -604,10 +596,6 @@ export class Game {
     this.#listen(viewer, viewpoint.eyes, seconds);
     const zones = this.#shownZones(seconds);
     this.#zones = zones;
-    if (this.#orders.advance(this.#situation())) {
-      this.#sounds?.beacon();
-      this.#events.orderDone(this.#orders.done);
-    }
     const cost = this.isHidden
       ? NOTHING_DRAWN
       : this.#view.draw({
@@ -1509,19 +1497,8 @@ export class Game {
         team: match.team,
         feet: soldier.isAlive && (ride === null || ride.seat === Seat.gun) ? soldier.body.feet : null,
       }),
-      order: match.isOver ? null : this.#orders.hud(this.#situation()),
       medals: this.#medals,
       wantsScores: this.#controls.wantsScores,
-    };
-  }
-
-  /** What the first orders go by. */
-  #situation(): Situation {
-    const { isAlive = false } = this.#match?.player?.soldier ?? {};
-    return {
-      zones: this.#zones.filter(({ kind }) => kind === null),
-      feet: isAlive ? (this.#walkingPlayer()?.soldier.body.feet ?? null) : null,
-      isChoosing: this.#deployment.isOffered,
     };
   }
 

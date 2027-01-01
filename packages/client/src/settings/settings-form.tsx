@@ -2,7 +2,6 @@ import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
 import { useFullscreen } from "../fullscreen.ts";
-import { ORDERS } from "../orders/first-orders.ts";
 import { ungrouped } from "../picker/choices.ts";
 import { Picker } from "../picker/picker.tsx";
 import { AIM_SENSITIVITY, asInCounterStrike, SLIDER, sensitivityAt, sliderOf } from "./sensitivity.ts";
@@ -83,14 +82,6 @@ export function SettingsForm({ settings, onChange }: SettingsFormProps): JSX.Ele
         }}
       >
         Show the ping
-      </Check>
-      <Check
-        isOn={settings.ordersDone < ORDERS.length}
-        onChange={(showsOrders) => {
-          onChange({ ...settings, ordersDone: showsOrders ? 0 : ORDERS.length });
-        }}
-      >
-        Orders for newcomers
       </Check>
       {isPossible && (
         <Check isOn={isFull} onChange={toggle}>

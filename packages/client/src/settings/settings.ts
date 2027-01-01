@@ -2,7 +2,6 @@ import { type LoadoutSlot, parseSlots } from "@rookmarch/shared/combat/loadout-s
 
 import { type KeyBindings, parseKeys } from "../controls/key-bindings.ts";
 import { FIRST_SLOTS } from "../loadouts/slots.ts";
-import { ORDERS } from "../orders/first-orders.ts";
 import { AIM_SENSITIVITY, isSensitivity, usualSensitivity } from "./sensitivity.ts";
 
 /** Pixels the scene is drawn high. The first is for slow computers, the last for sharp eyes. */
@@ -30,8 +29,6 @@ export type Settings = {
   chosenSlot: number;
   showsFrameRate: boolean;
   showsPing: boolean;
-  /** How many of the first orders the player has carried out. */
-  ordersDone: number;
 };
 
 const Key = {
@@ -50,7 +47,6 @@ const Key = {
   chosenSlot: "rookmarch.loadout",
   frameRate: "rookmarch.showsFrameRate",
   ping: "rookmarch.showsPing",
-  ordersDone: "rookmarch.ordersDone",
 } as const;
 
 /** Whatever has never been switched off is on. */
@@ -75,7 +71,6 @@ export function loadSettings(): Settings {
     chosenSlot: chosenSlot in slots ? chosenSlot : 0,
     showsFrameRate: localStorage.getItem(Key.frameRate) !== OFF,
     showsPing: localStorage.getItem(Key.ping) !== OFF,
-    ordersDone: storedWithin(Key.ordersDone, { min: 0, max: ORDERS.length }) ?? 0,
   };
 }
 
@@ -94,7 +89,7 @@ function storedSensitivity(): number | null {
 
 export function saveSettings(settings: Settings): void {
   const { renderHeight, hasShadows, fieldOfView, sensitivity, aimSensitivity, keys, volume } = settings;
-  const { slots, chosenSlot, showsFrameRate, showsPing, ordersDone } = settings;
+  const { slots, chosenSlot, showsFrameRate, showsPing } = settings;
   localStorage.setItem(Key.renderHeight, String(renderHeight));
   localStorage.setItem(Key.shadows, hasShadows ? ON : OFF);
   localStorage.setItem(Key.fieldOfView, String(fieldOfView));
@@ -106,5 +101,4 @@ export function saveSettings(settings: Settings): void {
   localStorage.setItem(Key.chosenSlot, String(chosenSlot));
   localStorage.setItem(Key.frameRate, showsFrameRate ? ON : OFF);
   localStorage.setItem(Key.ping, showsPing ? ON : OFF);
-  localStorage.setItem(Key.ordersDone, String(ordersDone));
 }

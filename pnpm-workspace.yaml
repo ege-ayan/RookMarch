@@ -4,3 +4,6 @@ allowBuilds:
   esbuild: true
   lefthook: true
   workerd: true
+# The server on a developer's computer asks for a version that a few requests can stop.
+overrides:
+  ws@<8.23.4: ^8.23.4

@@ -516,7 +516,7 @@ test("a player sees who holds the zones and the strongholds", async ({ browser }
   await expect(page.getByRole("listitem", { name: "A, nobody's" })).toBeVisible();
 });
 
-test("a newcomer begins at the front, and is told where to go from there", async ({ browser }) => {
+test("a player begins at the front, near the next zone", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await createRoom(page);
   await page.getByRole("button", { name: "Start the match" }).click();
@@ -525,17 +525,8 @@ test("a newcomer begins at the front, and is told where to go from there", async
   await point(page, front);
   await expect(front).toHaveAttribute("aria-pressed", "true");
   await point(page, page.getByRole("button", { name: "Go into battle" }));
-  const orders = page.getByRole("region", { name: "Orders" });
   // From the base it is twice as far.
-  await expect(orders).toHaveText(/^Order 1 of 4Go to A\d\d m/);
-
-  await freeMouse(page);
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByLabel("Orders for newcomers").uncheck();
-  await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByLabel("Health")).toBeVisible();
-  await expect(orders).toBeHidden();
+  await expect(page.getByText(/^A \d\d m$/)).toBeVisible();
 });
 
 test("a host says how long a match is and how many points win it", async ({ browser }) => {

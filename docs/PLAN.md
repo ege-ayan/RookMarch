@@ -49,8 +49,6 @@ The lobby is also what everyone sees during a match while their mouse is free, s
 
 Every weapon and vehicle of a battle is available to everyone from the start. The **armoury** in the menu shows all of them in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
-**First orders:** somebody who has never played gets four orders, one after the other, in a card below the map: go to the nearest zone, hold it until the flag is up, hit an enemy, and come back near the fight (`packages/client/src/orders`). Together they are the whole game. Each is carried out once and never again; the browser remembers how many, and the settings bring them back or switch them off.
-
 **Who stays away:** in a room that strangers can join, whoever touches neither mouse nor keyboard for 150 seconds is asked whether they are still there, and leaves the room 30 seconds later, so that a bot takes the place (`packages/client/src/room/absence.tsx`). A computer that sends nothing at all for 90 seconds is dismissed by the server. Nobody waits longer than 25 seconds at the start of a match for people to choose a vehicle before bots do.
 
 **A lost connection** does not end the visit: the page says so, tries again by itself, and puts the player back into the same room, on the side they had if there is a place.
@@ -626,7 +624,7 @@ Built by 1 January 2027. The rules are in the sections above:
 | What | Where |
 |---|---|
 | A slower mouse on Windows, field of view, keys of one's own | 2.1 |
-| First orders, a summary of the match, how many people play, votes, absent players, lost connections | 2.1 |
+| A summary of the match, how many people play, votes, absent players, lost connections | 2.1 |
 | The front | 2.1 |
 | Lying down | 2.8, 4.6 |
 | Counting visits | 4.9 |
