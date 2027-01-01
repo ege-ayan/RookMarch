@@ -1,7 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { defineConfig, devices } from "@playwright/test";
 
 const ORIGIN = "http://localhost:8799";
@@ -38,9 +34,8 @@ export default defineConfig({
   // The whole browser: the smaller one Playwright prefers without a window cannot lock the pointer.
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } }],
   webServer: {
-    // Its state starts empty, so that no room of an earlier run is found. Wrangler makes the folder: every worker reads
-    // this file too, and would leave one behind.
-    command: `${SERVE} --persist-to "${join(tmpdir(), `rookmarch-${randomUUID()}`)}"`,
+    // Its state starts empty, so that no room of an earlier run is found.
+    command: `${SERVE} --fresh`,
     url: ORIGIN,
     reuseExistingServer: false,
     timeout: 120_000,
