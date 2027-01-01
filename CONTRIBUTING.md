@@ -19,7 +19,7 @@ pnpm --filter @rookmarch/client exec playwright install --no-shell chromium   # 
 pnpm dev
 ```
 
-The game is on <http://localhost:5173>. Git hooks are installed along with the packages: each commit is linted, and `pnpm check` runs before a push.
+The game is on <http://localhost:5173>. Git hooks are installed along with the packages: they lint and check the types before each commit and push. They run no tests, which is up to you and CI.
 
 ## Checking your work
 

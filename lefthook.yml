@@ -1,4 +1,4 @@
-# Cheap static checks on every commit. Tests run before a push.
+# Static checks only, so that nobody waits. CI runs the tests.
 pre-commit:
   parallel: true
   jobs:
@@ -14,6 +14,9 @@ pre-commit:
       run: lint/no-suppressions.sh
 
 pre-push:
+  parallel: true
   jobs:
-    - name: check
-      run: pnpm check
+    - name: lint
+      run: pnpm lint
+    - name: types
+      run: pnpm typecheck
