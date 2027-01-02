@@ -11,15 +11,15 @@ import type { ShownPiece, ShownZombie } from "../zombies/zombies-view.ts";
 import { FALLEN_PARTS, FallenPart, FIGURES, Figure, fallenModel, figureOf } from "./fallen-model.ts";
 import { FallenRig } from "./fallen-rig.ts";
 
-/** Up and lying about, of each figure. */
+/** Up and lying about, of each figure. No more than 120 are ever up, and of great ones there may be many. */
 const CAPACITY: Readonly<Record<Figure, number>> = {
   [Figure.american]: 110,
   [Figure.german]: 110,
   [Figure.soviet]: 110,
   [Figure.runningAmerican]: 80,
   [Figure.runningGerman]: 80,
-  [Figure.operator]: 16,
-  [Figure.ox]: 8,
+  [Figure.operator]: 40,
+  [Figure.ox]: 120,
 };
 /** There are two of these on everybody. */
 const PAIRED: ReadonlySet<FallenPart> = new Set([FallenPart.shin, FallenPart.foot, FallenPart.stump]);

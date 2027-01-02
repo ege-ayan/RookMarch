@@ -145,15 +145,13 @@ type StandResultProps = { stand: HudStand; secondsLeft: number };
 
 /** How a last stand has ended. */
 export function StandResult({ stand, secondsLeft }: StandResultProps): JSX.Element {
-  const { phase, push, night, position } = stand;
+  const { phase, held, position } = stand;
   const isHeld = phase === StandPhase.dawn;
-  // The night in which it was lost does not count, and neither does its last push.
-  const [nights, pushes] = isHeld ? [night, push] : [night - 1, push - 1];
   return (
     <div class="result" role="status">
       <h1>{isHeld ? "Dawn" : "Overrun"}</h1>
       <p>
-        {counted(nights, "night")} and {counted(pushes, "push", "pushes")} held
+        {counted(Math.floor(held / PUSHES_PER_NIGHT), "night")} and {counted(held, "push", "pushes")} held
       </p>
       <p>
         {isHeld ? `The ${position} has held until the sun rose` : `You got no further than the ${position}`}. The next

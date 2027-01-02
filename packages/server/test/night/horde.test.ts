@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { Horde, type Prey } from "#/night/horde.ts";
 import { HordeGrid } from "#/night/horde-grid.ts";
+import { ShortestWay } from "#/night/ways.ts";
 
 const GROUND = 20;
 const AREA: Area = { x: 0, z: 0, width: 40, depth: 40 };
@@ -162,5 +163,55 @@ describe("a crowd", () => {
       places.slice(index + 1).map((other) => Math.hypot(one[0] - other[0], one[2] - other[2])),
     );
     expect(Math.min(...gaps)).toBeGreaterThan(0.3);
+  });
+});
+
+describe("a pack", () => {
+  function packIn(world: VoxelWorld): Horde {
+    const grid = new HordeGrid(world, AREA);
+    return new Horde(world, grid, () => 0.5, { ways: new ShortestWay(grid), chase: 13, isPack: true });
+  }
+
+  it("shares two people between it and sticks to that", () => {
+    const horde = packIn(worldWith());
+    for (let index = 0; index < 20; index += 1) {
+      const feet = placed(18.5 + (index % 4), 15.5 + Math.floor(index / 4));
+      horde.raise({ kind: ZombieKind.walker, feet, yaw: 0, hasHelmet: false }, 100);
+    }
+    const prey = [someoneAt(placed(8.5, 17.5)), { ...someoneAt(placed(31.5, 17.5)), id: 2 }];
+    horde.scout(prey);
+    let changes = 0;
+    let before = new Map<number, number | null>();
+    for (let tick = 0; tick < 5 * TICKS_PER_SECOND; tick += 1) {
+      horde.step(prey);
+      const now = new Map(Array.from(horde.zombies, ({ id, quarryId }) => [id, quarryId]));
+      changes += Array.from(now).filter(([id, quarry]) => before.has(id) && before.get(id) !== quarry).length;
+      before = now;
+    }
+    expect(Array.from(before.values()).filter((quarry) => quarry === 1).length).toBeGreaterThan(5);
+    expect(Array.from(before.values()).filter((quarry) => quarry === 2).length).toBeGreaterThan(5);
+    expect(changes).toBeLessThan(20);
+  });
+
+  it("strikes whoever stands beside one of them, even if it is after somebody behind a wall", () => {
+    const wall = [
+      [30, 0, 0],
+      [32, 14, 80],
+    ] as const;
+    const horde = packIn(worldWith(wall));
+    horde.raise({ kind: ZombieKind.walker, feet: placed(13.5, 15.5), yaw: 0, hasHelmet: false }, 100);
+    const near = someoneAt(placed(12.5, 15.5));
+    const behindWall = { ...someoneAt(placed(17.5, 15.5)), id: 2 };
+    horde.scout([near, behindWall]);
+    horde.step([near, { ...behindWall, noise: 1 }]);
+    const [zombie] = horde.zombies;
+    if (zombie !== undefined) {
+      zombie.quarryId = behindWall.id;
+    }
+    const struck = Array.from({ length: 10 * TICKS_PER_SECOND }, () => {
+      return horde.step([near, { ...behindWall, noise: 1 }]).blows.map(({ preyId }) => preyId);
+    }).flat();
+    expect(zombie?.quarryId).toBe(behindWall.id);
+    expect(struck).toContain(near.id);
   });
 });

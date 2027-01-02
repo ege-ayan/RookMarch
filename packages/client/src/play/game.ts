@@ -448,6 +448,7 @@ export class Game {
         restarted: () => {
           this.#night?.forget();
           this.#stand = null;
+          this.#fog = 0;
           this.#zoneScene.forget();
           this.#beacons.forget();
           this.#deployment.reset();
@@ -561,6 +562,7 @@ export class Game {
     this.#controls.letGo();
     this.#night = null;
     this.#stand = null;
+    this.#fog = 0;
     this.#shopper = new Shopper(NO_COUNTERS);
     this.#shown = NOTHING_SHOWN;
     this.#zoneScene.forget();
@@ -601,6 +603,7 @@ export class Game {
     this.#nextFrame = requestAnimationFrame(this.#frame);
     const seconds = (now - this.#lastFrameAt) / 1000;
     this.#lastFrameAt = now;
+    this.#takeUp();
     this.#play(now, seconds);
     this.#build(now, seconds);
     this.#shown = this.#match?.shownAt(now) ?? NOTHING_SHOWN;
@@ -1171,17 +1174,7 @@ export class Game {
     const { fire, reload } = this.#controls.takeClicks();
     const [match, player] = [this.#match, this.#walkingPlayer()];
     const stand = match?.stand ?? null;
-    if (stand !== null && stand.choices.length > 0) {
-      this.#vote(stand);
-    }
-    if (
-      match === null ||
-      stand === null ||
-      player === null ||
-      player.soldier.isDown ||
-      isSwimming(player.soldier.body)
-    ) {
-      this.#builder.putAway();
+    if (match === null || stand === null || player === null || !this.#hasFreeHands) {
       this.#site = NO_SITE;
     } else {
       const worker = {
@@ -1191,11 +1184,33 @@ export class Game {
         ...this.#look,
       };
       const scene = { stand, world: this.#world, secondsUntil: (tick: number) => match.secondsUntil(tick, now) };
-      const presses = { number: this.#controls.takeNumber(), build: fire, turn: reload };
+      const presses = { build: fire, turn: reload };
       this.#site = this.#builder.advance(worker, scene, presses, seconds);
       if (this.#site.order !== null) {
         match.build(this.#site.order);
       }
+    }
+  }
+
+  /** Whether the player could work with a tool now. */
+  get #hasFreeHands(): boolean {
+    const soldier = this.#walkingPlayer()?.soldier;
+    return soldier !== undefined && !soldier.isDown && !isSwimming(soldier.body);
+  }
+
+  /**
+   * Lets the number keys of a last stand do what they do. That comes before anything else in a frame, as a click is
+   * no shot for somebody who has just taken a tool into their hands.
+   */
+  #takeUp(): void {
+    const stand = this.#match?.stand ?? null;
+    if (stand !== null && stand.choices.length > 0) {
+      this.#vote(stand);
+    }
+    if (stand === null || !this.#hasFreeHands) {
+      this.#builder.putAway();
+    } else {
+      this.#builder.choose(this.#controls.takeNumber(), stand.phase);
     }
     this.#controls.isBuilding = this.#builder.tool !== null;
   }

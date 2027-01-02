@@ -29,6 +29,11 @@ export class Crossroads {
     return true;
   }
 
+  /** Somebody else may come in with the id of whoever has left. */
+  forget(playerId: number): void {
+    this.#votes.delete(playerId);
+  }
+
   voteOf(playerId: number): number | null {
     return this.#votes.get(playerId) ?? null;
   }

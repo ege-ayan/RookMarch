@@ -64,6 +64,8 @@ export type HudStand = {
   /** Counted from the beginning, and within its night. */
   push: number;
   night: number;
+  /** How many pushes have been held altogether. */
+  held: number;
   pushOfNight: number;
   position: string;
   /** What is different there, null if nothing is. */
@@ -110,7 +112,7 @@ type Surroundings = {
 };
 
 export function hudStand(state: StandState, surroundings: Surroundings): HudStand {
-  const { phase, push, endsAt, bearings, rushes, rushAt, overrun, parts, defenders } = state;
+  const { phase, push, held, endsAt, bearings, rushes, rushAt, overrun, parts, defenders } = state;
   const { playerId, map, tools, device, feet, yaw, poses, roster, secondsUntil } = surroundings;
   const position = positionOn(map, state.position).name;
   const shown = (one: Defender): HudDefender => ({
@@ -129,7 +131,7 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     return isOther && pose !== undefined && feet !== null && distance(pose.feet, feet) < HELPING_METRES;
   });
   return {
-    ...{ phase, push, position, overrun, rushes, parts, tools, device },
+    ...{ phase, push, held, position, overrun, rushes, parts, tools, device },
     night: nightOf(push),
     pushOfNight: ((push - 1) % PUSHES_PER_NIGHT) + 1,
     condition: CONDITION_WORDS[state.condition]?.name ?? null,

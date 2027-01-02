@@ -18,7 +18,7 @@ const FRIEND = 2;
 const QUARTER = Math.PI / 2;
 
 const QUIET: StandState = {
-  ...{ phase: StandPhase.push, push: 2, endsAt: 100, overrun: 0, rushes: 1, rushAt: 40, drop: null },
+  ...{ phase: StandPhase.push, push: 2, held: 1, endsAt: 100, overrun: 0, rushes: 1, rushAt: 40, drop: null },
   ...{ position: 0, condition: Condition.none, choices: [], rush: RushKind.radio },
   ...{ parts: 4, caches: [], devices: [] },
   bearings: [Bearing.north],

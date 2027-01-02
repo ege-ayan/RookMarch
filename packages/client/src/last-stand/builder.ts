@@ -36,6 +36,8 @@ const HINDRANCE_WORDS: Readonly<Record<Hindrance, string>> = {
 };
 const TOO_DEAR = "Not enough parts";
 
+const BUILDING_PHASES: ReadonlySet<StandPhase> = new Set([StandPhase.preparation, StandPhase.push, StandPhase.march]);
+
 /** The number keys below this one are for weapons. */
 const FIRST_KEY = 4;
 /** A key turns what is about to be set up by so much, in radians. */
@@ -70,7 +72,7 @@ export type Site = { tools: HudTools | null; device: HudDevice | null; draft: Dr
 export type Worker = { finds: Finds; soldier: Soldier; eyes: Position; yaw: number; pitch: number };
 type Scene = { stand: StandState; world: VoxelWorld; secondsUntil: (tick: number) => number };
 /** Which keys were pressed since the last frame. */
-export type BuilderPresses = { number: number | null; build: boolean; turn: boolean };
+export type BuilderPresses = { build: boolean; turn: boolean };
 
 export const NO_SITE: Site = { tools: null, device: null, draft: null, order: null };
 
@@ -94,19 +96,16 @@ export class Builder {
   /** Goes on by a frame. */
   advance(worker: Worker, { stand, world, secondsUntil }: Scene, presses: BuilderPresses, seconds: number): Site {
     if (stand.phase === StandPhase.lost || stand.phase === StandPhase.dawn) {
-      this.putAway();
       return NO_SITE;
     }
     const near = deviceInReach(stand.devices, worker.soldier.body.feet);
     const device = near === null ? null : shownDevice(near, worker.finds, secondsUntil);
     if (stand.phase === StandPhase.crossroads) {
-      // The keys are for where to go, but what stands here can still be taken down.
-      this.putAway();
+      // What stands here can still be taken down.
       return { ...NO_SITE, device };
     }
     this.#drawTicks = Math.max(0, this.#drawTicks - seconds * TICKS_PER_SECOND);
     this.#waitTicks = Math.max(0, this.#waitTicks - seconds * TICKS_PER_SECOND);
-    this.#choose(presses.number);
     this.#turns += presses.turn ? 1 : 0;
     const site = { ...NO_SITE, device };
     const kind = this.#kind;
@@ -126,8 +125,15 @@ export class Builder {
     };
   }
 
-  /** The key of what they hold puts it away again, and so does one for a weapon. */
-  #choose(number: number | null): void {
+  /**
+   * Takes up what a number key stands for. The key of what they hold puts it away again, and so does one for a weapon.
+   * The tools are only for where people hold out or are on their way to.
+   */
+  choose(number: number | null, phase: StandPhase): void {
+    if (!BUILDING_PHASES.has(phase)) {
+      this.putAway();
+      return;
+    }
     if (number === null) {
       return;
     }

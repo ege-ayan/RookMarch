@@ -17,10 +17,14 @@ export type FixedGun = Omit<VehicleSite<GunKind>, "place" | "team"> & {
   health: number;
 };
 
+/** Their ids are sent as a byte. */
+const MOST_GUNS = 0x1_00;
+
 /** All fixed guns of a match. */
 export class Battery {
   readonly #stage: Stage;
   readonly #guns: Map<number, FixedGun>;
+  #lastId = MOST_GUNS;
 
   constructor(stage: Stage) {
     this.#stage = stage;
@@ -33,12 +37,18 @@ export class Battery {
 
   /** Puts up one that does not belong to the map. Returns its id. */
   setUp(kind: GunKind, make: Team, { place, yaw }: { place: Position; yaw: number }): number {
-    let id = this.#stage.map.guns.length;
-    while (this.#guns.has(id)) {
-      id += 1;
-    }
+    const first = this.#stage.map.guns.length;
+    // Each time the next one. A shot at what the shooter saw would otherwise hit this gun for one taken down just now.
+    do {
+      this.#lastId = this.#lastId + 1 < MOST_GUNS ? this.#lastId + 1 : first;
+    } while (this.#guns.has(this.#lastId));
+    const id = this.#lastId;
     this.#guns.set(id, newGun(id, { kind, make, yaw, place }));
     return id;
+  }
+
+  has(gunId: number): boolean {
+    return this.#guns.has(gunId);
   }
 
   takeDown(gunId: number): void {

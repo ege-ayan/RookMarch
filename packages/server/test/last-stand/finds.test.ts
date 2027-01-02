@@ -1,9 +1,11 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { DeviceKind } from "@rookmarch/shared/last-stand/devices";
 import { Find, type Finds, hasFind, listFinds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { STAND_PLAYERS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { Team } from "@rookmarch/shared/team";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { Rucksacks } from "#/last-stand/rucksacks.ts";
@@ -72,14 +74,18 @@ it("make somebody stronger at once, and again when they come back", () => {
   expect(fighter?.health).toBeGreaterThan(FULL_HEALTH);
 });
 
-it("are forgotten once somebody has left", () => {
-  const scene = standWith(1);
-  const rucksacks = new Rucksacks();
-  given(rucksacks, scene, Find.flask);
-  rucksacks.forgetAllBut(scene.people);
-  expect(rucksacks.findsOf(0)).not.toBe(NO_FINDS);
-  rucksacks.forgetAllBut([]);
-  expect(rucksacks.findsOf(0)).toBe(NO_FINDS);
+it("are forgotten once somebody has left, even if somebody else gets their id at once", () => {
+  const scene = withOffers(2);
+  const { battle, stand, people } = scene;
+  choose(scene);
+  expect(stand.state.defenders[0]?.finds).not.toBe(NO_FINDS);
+  const [first] = people;
+  if (first !== undefined) {
+    battle.discharge(first);
+  }
+  expect(stand.state.defenders).toHaveLength(1);
+  battle.enlist(0, { team: Team.allies, loadouts: PRESETS[Trade.rifleman] });
+  expect(stand.state.defenders.find(({ playerId }) => playerId === 0)?.finds).toBe(NO_FINDS);
 });
 
 describe("among many people, of whom each has found something else", () => {

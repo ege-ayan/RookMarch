@@ -52,6 +52,8 @@ export type StandState = {
   condition: Condition;
   /** The push that goes on, or that comes next, or that was the last one, from 1 on. */
   push: number;
+  /** How many have been held. */
+  held: number;
   /** The tick at which the phase ends. */
   endsAt: number;
   /** What can be chosen from at the crossroads, and nothing at any other time. */

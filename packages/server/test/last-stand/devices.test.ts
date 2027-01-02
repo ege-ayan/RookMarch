@@ -1,5 +1,7 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BELL_TICKS, DeviceKind } from "@rookmarch/shared/last-stand/devices";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
+import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -140,4 +142,42 @@ it("fall down when the ground below them is gone", () => {
   battle.change(blocks);
   pass(battle, 0.1);
   expect(stand.state.devices[0]?.place[1]).toBeCloseTo(y - 0.5);
+});
+
+it("fall all the way where the next floor is far below", () => {
+  const scene = standWith(1);
+  const { battle, stand, people } = scene;
+  const [fighter] = people;
+  const [x, y, z] = groundedAt(battle.stage.world, [X, Z - 6]);
+  const roofAt = (material: Material): { place: Position; material: Material }[] => {
+    return [-4, -3, -2, -1, 0, 1, 2, 3].flatMap((aside) =>
+      [-4, -3, -2, -1, 0, 1, 2, 3].map((ahead) => {
+        const place = [Math.floor(x * 2) + aside, Math.round(y * 2) + 11, Math.floor(z * 2) + ahead] as const;
+        return { place, material };
+      }),
+    );
+  };
+  battle.change(roofAt(Material.brick));
+  fighter?.place({ ...fighter.soldier.body, feet: [x, y + 6, z + 1.5] });
+  if (fighter !== undefined) {
+    stand.build(fighter, { kind: DeviceKind.machineGun, place: [x, y + 6, z], yaw: 0 });
+  }
+  expect(stand.state.devices[0]?.place[1]).toBeCloseTo(y + 6);
+  battle.change(roofAt(Material.air));
+  expect(stand.state.devices[0]?.place[1]).toBeCloseTo(y);
+  expect(battle.vehicles.guns.at(-1)?.place[1]).toBeCloseTo(y);
+});
+
+it("do no harm to anything once they are gone, even if something bursts where they were just now", () => {
+  const scene = standWith(1);
+  const { battle, stand } = scene;
+  build(scene, 0, DeviceKind.machineGun);
+  pass(battle, 0.1);
+  const [gun] = battle.vehicles.guns;
+  const shooter = { id: 0, team: Team.allies, tankId: null };
+  expect(battle.takeDownGun(gun?.id ?? -1, 0)).toBe(true);
+  // Everybody is hit where they were in the last tick, when the gun still stood.
+  battle.explodeFor(shooter, Weapon.panzerfaust, gun?.place ?? [0, 0, 0]);
+  expect(battle.vehicles.guns).toEqual([]);
+  expect(stand.state.phase).toBe(StandPhase.preparation);
 });

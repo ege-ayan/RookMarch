@@ -1,13 +1,13 @@
 import { DeviceKind } from "@rookmarch/shared/last-stand/devices";
-import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
-import { MapId } from "@rookmarch/shared/maps/game-map";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { describe, expect, it } from "vitest";
 
-import { bringToGoal, choose, goalOf, goTo, PREPARATION, PUSH, pass, standWith, unharmed } from "./scene.ts";
+import { bringToGoal, choose, goalOf, goTo, PREPARATION, PUSH, pass, shoot, standWith, unharmed } from "./scene.ts";
 
-const [X, Z] = positionOn(MapId.mortain, 0).at;
+/** How near to the supplies those get up who guard them. */
+const GUARDED_METRES = 16;
 
 describe("the march to the next position", () => {
   it("lets those prepare for longer who are quick to get to the next position", () => {
@@ -38,25 +38,37 @@ describe("the march to the next position", () => {
 
   it("gives chase on the march, from behind more than from ahead", () => {
     const scene = standWith(4);
-    const { battle, stand } = scene;
+    const { battle, stand, people } = scene;
     goTo(scene, 1);
     pass(battle, PUSH, unharmed(scene));
-    choose(scene);
-    const before = new Set(stand.poses.map(({ id }) => id));
-    const [goalX, goalZ] = goalOf(scene).at;
+    const here = goalOf(scene).at;
+    const march = choose(scene);
+    const goal = goalOf(scene).at;
+    const [x, , z] = people[0]?.soldier.body.feet ?? [0, 0, 0];
+    const comesFromBehind = ([toX, , toZ]: Position): boolean => {
+      return (toX - x) * (goal[0] - here[0]) + (toZ - z) * (goal[1] - here[1]) < 0;
+    };
+    // Nobody gives chase while enough of the last push are still up.
+    for (const { id } of stand.targets) {
+      shoot(battle, 0, id);
+    }
     const sides: boolean[] = [];
-    pass(battle, 30, () => {
+    pass(battle, march - 1, () => {
       unharmed(scene)();
-      for (const { id, feet } of stand.poses) {
-        if (!before.has(id)) {
-          before.add(id);
-          sides.push((feet[0] - X) * (goalX - X) + (feet[2] - Z) * (goalZ - Z) < 0);
+      const { drop } = stand.state;
+      for (const { id, feet } of stand.targets) {
+        // Those who guard the supplies lie in wait there, whoever comes.
+        const isGuard = drop !== null && Math.hypot(feet[0] - drop.place[0], feet[2] - drop.place[2]) < GUARDED_METRES;
+        if (!isGuard) {
+          sides.push(comesFromBehind(feet));
         }
+        shoot(battle, 0, id);
       }
     });
-    expect(sides.length).toBeGreaterThan(5);
+    const behind = sides.filter((isBehind) => isBehind).length;
+    expect(sides.length).toBeGreaterThan(30);
+    expect(behind).toBeGreaterThan(sides.length - behind);
     expect(sides).toContain(false);
-    expect(sides).toContain(true);
   });
 
   it("leaves behind what stands at the last position", () => {

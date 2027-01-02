@@ -16,6 +16,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Random } from "../bots/aim.ts";
 import type { Horde, Prey } from "../night/horde.ts";
 import type { Arrivals } from "./arrivals.ts";
+import { APART, drawSides } from "./sides.ts";
 
 /** Between two rushes there are so many of the crowd, who come one by one from all around. */
 const STRAGGLERS = { share: 0.4, fillingTicks: TICKS_PER_SECOND * 14 } as const;
@@ -37,8 +38,6 @@ const CALLED = { share: 0.2, least: 4 } as const;
 const GUARDS = { least: 2, perPerson: 0.5 } as const;
 /** More than these are never up, whoever calls. */
 const MOST = 120;
-/** Two sides of a push lie at least so many steps of the compass apart. */
-const APART = 2;
 /** A walker may go around by the next side. */
 const STRAYS = 0.5;
 /** An ox takes this much more for each person besides the first. */
@@ -319,31 +318,15 @@ export class Muster {
     return free.length === 0 ? beside : free;
   }
 
-  /** Sides that lie apart from each other, and none that was used last if that is possible. */
+  /** Those of the rush after this one, as that is what people have to know. */
   #drawn(last: readonly Bearing[]): readonly Bearing[] {
-    const drawn: Bearing[] = [];
-    // Those of the rush after this one, as that is what people have to know.
     const { sides } = this.#push.rushes[this.#rushes] ?? this.#rush;
-    const shuffled = BEARINGS.map((bearing) => ({ bearing, luck: this.#random() + (last.includes(bearing) ? 1 : 0) }))
-      .toSorted((one, other) => one.luck - other.luck)
-      .map(({ bearing }) => bearing);
-    for (const bearing of shuffled) {
-      const isApart = drawn.every((other) => stepsBetween(bearing, other) >= APART);
-      if (isApart && drawn.length < sides) {
-        drawn.push(bearing);
-      }
-    }
-    return drawn.toSorted((one, other) => one - other);
+    return drawSides(sides, last, this.#random);
   }
 }
 
 function turned(bearing: Bearing, by: number): Bearing {
   return BEARINGS[(bearing + by + BEARINGS.length) % BEARINGS.length] ?? Bearing.north;
-}
-
-function stepsBetween(one: Bearing, other: Bearing): number {
-  const steps = Math.abs(one - other);
-  return Math.min(steps, BEARINGS.length - steps);
 }
 
 function middleOf(prey: readonly Prey[]): FlatPlace {

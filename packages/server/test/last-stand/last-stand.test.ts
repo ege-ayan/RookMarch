@@ -1,20 +1,28 @@
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { crowdOf } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
+import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate } from "@rookmarch/shared/night/night-state";
+import { Team } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
 import { describe, expect, it } from "vitest";
 
-import { goTo, PREPARATION, PUSH, pass, shoot, standWith, strike, unharmed } from "./scene.ts";
+import { CROSSROADS, goTo, PREPARATION, PUSH, pass, type Scene, shoot, standWith, strike, unharmed } from "./scene.ts";
 
 const [X, Z] = positionOn(MapId.mortain, 0).at;
 
 const FIRST_RUSH = { crowd: 0.55 };
 
-function metresAway(place: readonly [number, number, number]): number {
-  return Math.hypot(place[0] - X, place[2] - Z);
+function metresToNearest({ people }: Scene, place: Position): number {
+  return Math.min(
+    ...people.map(({ soldier }) => {
+      const { feet } = soldier.body;
+      return Math.hypot(place[0] - feet[0], place[2] - feet[2]);
+    }),
+  );
 }
 
 describe("a last stand", () => {
@@ -40,7 +48,7 @@ describe("a last stand", () => {
       for (const { id, feet } of scene.stand.poses) {
         if (!seen.has(id)) {
           seen.add(id);
-          firstSeen.push(metresAway(feet));
+          firstSeen.push(metresToNearest(scene, feet));
         }
       }
     });
@@ -97,6 +105,32 @@ describe("a last stand", () => {
     strike(battle, 0, FULL_HEALTH);
     pass(battle, 0.1);
     expect(stand.state.phase).toBe(StandPhase.lost);
+  });
+
+  it("gives that chance to somebody who comes in with the id of whoever has used it", () => {
+    const { battle, stand, people } = standWith(1);
+    pass(battle, PREPARATION + 3);
+    strike(battle, 0, FULL_HEALTH);
+    shoot(battle, 0, stand.targets[0]?.id ?? -1);
+    const [first] = people;
+    if (first !== undefined) {
+      battle.discharge(first);
+    }
+    battle.enlist(0, { team: Team.allies, loadouts: PRESETS[Trade.rifleman] });
+    strike(battle, 0, FULL_HEALTH);
+    expect(stand.state.defenders[0]).toMatchObject({ fate: Fate.down, hasHope: true });
+  });
+
+  it("counts a push that has held, even for people who fall right after it", () => {
+    const scene = standWith(1);
+    const { battle, stand } = scene;
+    goTo(scene, 1);
+    expect(stand.state.held).toBe(0);
+    pass(battle, PUSH, unharmed(scene));
+    expect(stand.state).toMatchObject({ phase: StandPhase.crossroads, held: 1 });
+    strike(battle, 0, FULL_HEALTH * 9);
+    pass(battle, CROSSROADS - 1);
+    expect(stand.state).toMatchObject({ phase: StandPhase.lost, push: 1, held: 1 });
   });
 
   it("lets a friend help somebody up who holds the key beside them", () => {

@@ -369,7 +369,7 @@ export class Controls {
       return;
     }
     const { sensitivity, aimSensitivity } = this.#handling;
-    const share = this.#isHeld(Action.aim) ? aimSensitivity : 1;
+    const share = !this.isBuilding && this.#isHeld(Action.aim) ? aimSensitivity : 1;
     const scale = (RADIANS_PER_STEP * sensitivity * share) / this.zoom;
     this.yaw -= movementX * scale;
     this.pitch = withinReach(this.pitch - movementY * scale);

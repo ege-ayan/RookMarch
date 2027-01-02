@@ -267,7 +267,7 @@ export class Horde {
   }
 
   /** How many of them are after each person. */
-  #huntersOf(prey: readonly Prey[]): ReadonlyMap<number, number> {
+  #huntersOf(prey: readonly Prey[]): Map<number, number> {
     const hunters = new Map(prey.map(({ id }) => [id, 0]));
     for (const { quarryId } of this.#habits.isPack ? this.#zombies.values() : []) {
       if (quarryId !== null) {
@@ -277,10 +277,12 @@ export class Horde {
     return hunters;
   }
 
-  #quarryOf(zombie: Zombie, prey: readonly Prey[], hunters: ReadonlyMap<number, number>): Prey | null {
+  #quarryOf(zombie: Zombie, prey: readonly Prey[], hunters: Map<number, number>): Prey | null {
     if (!this.#habits.isPack) {
       return nearestTo(zombie.feet, prey);
     }
+    // They choose one after the other, or all of them would change their minds at once.
+    count(hunters, zombie.quarryId, -1);
     let [quarry, least]: [Prey | null, number] = [null, Number.POSITIVE_INFINITY];
     for (const one of prey) {
       const habit = one.id === zombie.quarryId ? APPEAL.sameAsBefore : 0;
@@ -291,6 +293,7 @@ export class Horde {
       }
     }
     zombie.quarryId = quarry?.id ?? null;
+    count(hunters, zombie.quarryId, 1);
     return quarry;
   }
 
@@ -515,14 +518,16 @@ export class Horde {
       case ZombieAction.swipe:
         return this.#swipe(zombie, prey);
       case ZombieAction.walk:
-      case ZombieAction.climb:
-        if (nearest !== null && this.#canStrike(zombie, nearest)) {
-          begin(zombie, ZombieAction.swipe);
-          zombie.preyId = nearest.id;
-        } else {
+      case ZombieAction.climb: {
+        const victim = this.#victimOf(zombie, nearest, prey);
+        if (victim === undefined) {
           this.#walk(zombie, nearest);
+        } else {
+          begin(zombie, ZombieAction.swipe);
+          zombie.preyId = victim.id;
         }
         return [];
+      }
       case ZombieAction.howl:
       case ZombieAction.swell:
       case ZombieAction.leap:
@@ -563,6 +568,12 @@ export class Horde {
     const isDue = zombie.actionTicks === ACTION_TICKS.windUp && zombie.action === ZombieAction.swipe;
     const isHit = isDue && victim !== undefined && this.#isInReach(zombie, victim, SWIPE.reaches);
     return isHit ? [{ zombie, preyId: victim.id }] : [];
+  }
+
+  /** In a pack the way leads to whoever is easiest to get at, who need not be the one that it has chosen. */
+  #victimOf(zombie: Zombie, quarry: Prey | null, prey: readonly Prey[]): Prey | undefined {
+    const others = this.#habits.isPack ? prey.filter((one) => one !== quarry) : [];
+    return quarry === null ? undefined : [quarry, ...others].find((one) => this.#canStrike(zombie, one));
   }
 
   #canStrike(zombie: Zombie, victim: Prey): boolean {
@@ -810,4 +821,11 @@ function flatDistance(one: Position, other: Position): number {
 
 function distance(one: Position, other: Position): number {
   return Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2]);
+}
+
+function count(hunters: Map<number, number>, quarryId: number | null, by: number): void {
+  const before = quarryId === null ? undefined : hunters.get(quarryId);
+  if (quarryId !== null && before !== undefined) {
+    hunters.set(quarryId, before + by);
+  }
 }

@@ -9,7 +9,7 @@ import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readAngle, readMember, readPlace, writeAngle, writePlace } from "./quantities.ts";
 
-const STATE_BYTES = 22;
+const STATE_BYTES = 23;
 const DROP_BYTES = 10;
 const CACHE_BYTES = 6;
 const DEVICE_BYTES = 15;
@@ -26,10 +26,10 @@ export function standStateBytes({ defenders, drop, caches, devices, choices }: S
 }
 
 export function writeStandState(writer: ByteWriter, state: StandState): void {
-  const { phase, position, condition, push, endsAt, bearings, rush, rushes, rushAt, overrun, defenders } = state;
+  const { phase, position, condition, push, held, endsAt, bearings, rush, rushes, rushAt, overrun, defenders } = state;
   const { drop, parts, caches, devices, choices } = state;
   const sides = bearings.reduce<number>((bits, bearing) => bits | (1 << bearing), 0);
-  writer.uint8(phase).uint8(position).uint8(condition).uint8(push).uint32(endsAt).uint8(sides);
+  writer.uint8(phase).uint8(position).uint8(condition).uint8(push).uint8(held).uint32(endsAt).uint8(sides);
   writer
     .uint8(Math.round(overrun * SHARE_STEPS))
     .uint8(rush)
@@ -70,6 +70,7 @@ export function writeStandState(writer: ByteWriter, state: StandState): void {
 export function readStandState(reader: ByteReader): StandState {
   const phase = readMember(reader, STAND_PHASES);
   const [position, condition, push] = [reader.uint8(), readMember(reader, CONDITIONS), reader.uint8()];
+  const held = reader.uint8();
   const [endsAt, sides, overrun] = [reader.uint32(), reader.uint8(), reader.uint8() / SHARE_STEPS];
   const [rush, rushes, rushAt] = [readMember(reader, RUSH_KINDS), reader.uint8(), reader.uint32()];
   const [hasDrop, people] = [reader.uint8() === 1, reader.uint8()];
@@ -77,7 +78,7 @@ export function readStandState(reader: ByteReader): StandState {
   const choices = Array.from({ length: roads }, () => readChoice(reader));
   const defenders = Array.from({ length: people }, () => readDefender(reader));
   return {
-    ...{ phase, position, condition, push, parts, endsAt, choices, rush, rushes, rushAt, overrun, defenders },
+    ...{ phase, position, condition, push, held, parts, endsAt, choices, rush, rushes, rushAt, overrun, defenders },
     bearings: BEARINGS.filter((bearing) => (sides & (1 << bearing)) !== 0),
     drop: hasDrop ? readDrop(reader) : null,
     caches: Array.from({ length: boxes }, () => readPlace(reader)),
