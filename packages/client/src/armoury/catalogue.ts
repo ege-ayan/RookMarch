@@ -104,7 +104,6 @@ const WEAPON_ORDER: readonly HandWeapon[] = [
   Weapon.axe,
   Weapon.sabre,
   Weapon.sledgehammer,
-  Weapon.pitchfork,
 ];
 
 /** What goes on the G key, and who hands it out. That of the Allies stands for what everybody has. */
@@ -120,7 +119,7 @@ const EQUIPMENT: readonly (readonly [ThrownWeapon, Team])[] = [
   [Weapon.molotov, Team.comintern],
 ];
 
-/** All that there is of each, without what only the night has. */
+/** All that there is of each. */
 export const CATALOGUE: Readonly<Record<SectionId, readonly Entry[]>> = {
   [SectionId.weapons]: WEAPON_ORDER.map(weaponEntry),
   [SectionId.equipment]: EQUIPMENT.map(([weapon, make]) => equipmentEntry(weapon, make)),

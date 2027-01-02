@@ -1,4 +1,3 @@
-import type { Position } from "@rookmarch/shared/movement/collision";
 import { Object3D } from "three";
 
 /** Lengths between joints, in voxels. */
@@ -7,7 +6,6 @@ const SHIN_LENGTH = 6;
 const TORSO_LENGTH = 10;
 const SHOULDER = { across: 4, up: 9 } as const;
 const HIP_ACROSS = 1.5;
-const JAW: Position = [0, 1.7, 0.6];
 
 type Leg = { side: -1 | 1; hip: Object3D; knee: Object3D };
 
@@ -17,7 +15,6 @@ export class ZombieJoints {
   readonly hips = joint(this.root);
   readonly torso = joint(this.hips);
   readonly head = joint(this.torso, 0, TORSO_LENGTH);
-  readonly jaw = joint(this.head, ...JAW);
   readonly left = joint(this.torso, -SHOULDER.across, SHOULDER.up);
   readonly right = joint(this.torso, SHOULDER.across, SHOULDER.up);
   readonly legs: readonly [Leg, Leg] = [this.#leg(-1), this.#leg(1)];
@@ -38,15 +35,6 @@ export class ZombieJoints {
       height = Math.max(height, THIGH_LENGTH * Math.cos(thigh) + SHIN_LENGTH * Math.cos(thigh - bend));
     }
     this.hips.position.y = height;
-  }
-
-  /** Bends the knees. 1 is as low as it gets. */
-  fold(depth: number): void {
-    for (const { hip, knee } of this.legs) {
-      hip.rotation.x = 1.5 * depth;
-      knee.rotation.x = -2.2 * depth;
-    }
-    this.hips.position.y = THIGH_LENGTH * Math.cos(1.5 * depth) + SHIN_LENGTH * Math.cos(0.7 * depth);
   }
 
   #leg(side: -1 | 1): Leg {

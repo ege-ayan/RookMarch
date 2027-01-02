@@ -16,8 +16,6 @@ export const Lamp = {
   /** By day, and in the seat of a gunner. */
   none: "none",
   torch: "torch",
-  /** The same torch among the dead, who find everybody anyway. */
-  nightTorch: "nightTorch",
   headlamps: "headlamps",
 } as const;
 export type Lamp = (typeof Lamp)[keyof typeof Lamp];
@@ -63,7 +61,6 @@ export class Controls {
   readonly #lit: Record<Lamp, boolean> = {
     [Lamp.none]: false,
     [Lamp.torch]: false,
-    [Lamp.nightTorch]: true,
     [Lamp.headlamps]: true,
   };
   #handling: Handling;
@@ -227,11 +224,6 @@ export class Controls {
     return number;
   }
 
-  /** Whether the key to use something was pressed since this was last asked. */
-  takeUse(): boolean {
-    return this.#tapped.delete(this.#keys.use);
-  }
-
   /** Whether the player wanted to fire, or to load, since this was last asked. */
   takeClicks(): { fire: boolean; reload: boolean } {
     return { fire: this.#tapped.delete(this.#keys.fire), reload: this.#tapped.delete(this.#keys.reload) };
@@ -250,11 +242,6 @@ export class Controls {
   /** Whether the player wanted to show their team something since this was last asked. */
   takePointingOut(): boolean {
     return this.#tapped.delete(this.#keys.pointOut);
-  }
-
-  /** Whether the key to come back at night was pressed since this was last asked. */
-  takeRespawn(): boolean {
-    return this.#tapped.delete(this.#keys.jump);
   }
 
   /** Stands from now on, until the player wants to lie down again. */

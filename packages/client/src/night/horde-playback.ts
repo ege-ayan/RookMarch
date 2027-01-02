@@ -1,6 +1,6 @@
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import { placeBetween } from "@rookmarch/shared/world/raycast";
 
 /** One that is this much further on in the next report came up somewhere else, in metres. */

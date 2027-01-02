@@ -1,7 +1,7 @@
 import { CATALOGUE, type Entry, SECTION_IDS, type SectionId } from "@rookmarch/client/armoury/catalogue";
 import { STRONGHOLDS } from "@rookmarch/client/hud/stronghold-looks";
 import type { GameMap, MapId } from "@rookmarch/shared/maps/game-map";
-import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { WORLD_BLOCKS, WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 
@@ -29,7 +29,7 @@ const MARKS = [
 ] as const;
 
 export function mapPages(): Page[] {
-  return [overview(), ...BATTLE_MAP_IDS.map(mapPage)];
+  return [overview(), ...MAP_IDS.map(mapPage)];
 }
 
 function overview(): Page {
@@ -39,22 +39,22 @@ function overview(): Page {
     parents: [],
     title: titled("Destructible WW2 maps: Stalingrad to Berlin"),
     description: described(
-      `${capitalized(counted(BATTLE_MAP_IDS.length))} WW2 maps made of blocks that break: Stalingrad in the snow, Berlin, a desert town, Normandy, Kursk and more, by day and by night.`,
+      `${capitalized(counted(MAP_IDS.length))} WW2 maps made of blocks that break: Stalingrad in the snow, Berlin, a desert town, Normandy, Kursk and more, by day and by night.`,
       "With a plan of each.",
     ),
     share: {
       picture: scene("berlin-gate"),
       alt: "Soviet infantry and a heavy tank in front of a tall gate with columns.",
-      line: `${BATTLE_MAP_IDS.length} places to break`,
+      line: `${MAP_IDS.length} places to break`,
     },
-    subject: collectionOf(BATTLE_MAP_IDS.map((id) => ({ name: mapOf(id).name, path: mapPath(id) }))),
+    subject: collectionOf(MAP_IDS.map((id) => ({ name: mapOf(id).name, path: mapPath(id) }))),
     body: html`${opening(
       "Maps",
       "The large ones are a kilometre long, and all are made of blocks half a metre wide. Nearly every one of those breaks, by day and by night.",
       "berlin-gate",
       "Soviet infantry and a heavy tank in front of a tall gate with columns.",
     )}
-    ${BATTLE_MAP_IDS.map((id) => {
+    ${MAP_IDS.map((id) => {
       const { setting, text, pictures } = storyOf(id);
       const [[picture, alt] = ["hero", ""]] = pictures;
       const [west, east] = teamsOf(mapOf(id));
@@ -75,7 +75,7 @@ function mapPage(id: MapId): Page {
   const map = mapOf(id);
   const { setting, text, lanes, moment, pictures, real } = storyOf(id);
   const [[first, alt] = ["hero", ""], ...others] = pictures;
-  const next = BATTLE_MAP_IDS[(BATTLE_MAP_IDS.indexOf(id) + 1) % BATTLE_MAP_IDS.length] ?? id;
+  const next = MAP_IDS[(MAP_IDS.indexOf(id) + 1) % MAP_IDS.length] ?? id;
   return {
     path: mapPath(id),
     name: map.name,

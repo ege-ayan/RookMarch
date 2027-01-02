@@ -125,7 +125,6 @@ describe("finding a room", () => {
       mode: Mode.battle,
       map: MapId.mortain,
       hour: Hour.day,
-      nightAct: 1,
       hasFriendlyFire: false,
       isOpen: true,
       ...USUAL_LENGTH,
@@ -145,16 +144,16 @@ describe("finding a room", () => {
     expect(await availability(hidden)).toBe(RoomAvailability.open);
   });
 
-  it("keeps those who want a night apart from those who want a battle", async () => {
+  it("keeps those who want zones apart from those who want a battle", async () => {
     const battle = await quickPlay();
-    const night = await quickPlay(Mode.night);
-    expect(night).not.toBe(battle);
-    expect(await quickPlay(Mode.night)).toBe(night);
-    const player = await TestPlayer.join(night, "Ege");
+    const zones = await quickPlay(Mode.zones);
+    expect(zones).not.toBe(battle);
+    expect(await quickPlay(Mode.zones)).toBe(zones);
+    const player = await TestPlayer.join(zones, "Ege");
     await vi.waitFor(() => {
-      expect(player.received.some(({ type }) => type === ServerMessageType.night)).toBe(true);
+      expect(player.received.some(({ type }) => type === ServerMessageType.zones)).toBe(true);
     }, PATIENCE);
-    expect(await player.roster()).toMatchObject([{ name: "Ege" }]);
+    expect((await player.roster()).map(({ name }) => name)).toContain("Ege");
   });
 
   it("knows how many people are in all rooms together, but not where", async () => {

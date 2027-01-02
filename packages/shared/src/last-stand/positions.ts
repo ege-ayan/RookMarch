@@ -1,6 +1,9 @@
-import { type Area, type FlatPlace, MapId, type SpawnArea } from "../maps/game-map.ts";
+import { type FlatPlace, MapId, type SpawnArea } from "../maps/game-map.ts";
 import type { Stage } from "../maps/stage.ts";
 import { directionOf } from "../movement/angles.ts";
+
+/** A part of the world in whole metres. */
+export type Area = { x: number; z: number; width: number; depth: number };
 
 /** Somebody stood there and looked that way. */
 type Stance = { at: FlatPlace; yaw: number };

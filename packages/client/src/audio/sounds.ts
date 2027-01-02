@@ -10,8 +10,7 @@ import { Crowd } from "./crowd.ts";
 import { Engines, type RunningEngine } from "./engines.ts";
 import { GROUNDS } from "./ground.ts";
 import { mixer } from "./mixer.ts";
-import { mumble, type Utterance } from "./mumble.ts";
-import { type Chord, NIGHT_SOUNDS, type NightSound } from "./night-voices.ts";
+import { NIGHT_SOUNDS, type NightSound } from "./night-voices.ts";
 import { Player, type Playing } from "./player.ts";
 import { Recorded } from "./recorded.ts";
 import { Recordings } from "./recordings.ts";
@@ -301,25 +300,16 @@ export class Sounds {
     this.#record(Recorded.helmet, place, { volume: 0.8 });
   }
 
-  /** Something of the night, heard from a place, or by everybody. */
+  /** Something of a last stand, heard from a place, or by everybody. */
   night(sound: NightSound, place: Position | null = null): void {
-    this.play(NIGHT_SOUNDS[sound], place);
-  }
-
-  /** Several sounds at once, from a place or for everybody. */
-  play({ hisses, tones }: Chord, place: Position | null = null): void {
     const outlet = this.#outletAt(place, NEAR_METRES * 2);
+    const { hisses, tones } = NIGHT_SOUNDS[sound];
     for (const hiss of hisses) {
       this.#synthesizer.hiss(outlet, hiss);
     }
     for (const tone of tones) {
       this.#synthesizer.tone(outlet, tone);
     }
-  }
-
-  /** Somebody says something that only a subtitle explains. */
-  say(utterance: Utterance, place: Position | null): void {
-    mumble(this.#context, { noise: this.#synthesizer.noise, output: this.#outletAt(place).node }, utterance);
   }
 
   /** The church bell tolls, for everyone to hear. */
@@ -362,13 +352,6 @@ export class Sounds {
     this.#synthesizer.hiss(this.#own, { from: 5200, to: 3400, seconds: 0.09, volume: 0.22 });
     this.#synthesizer.hiss(this.#own, { from: 2600, to: 1900, seconds: 0.16, volume: 0.12, delay: 0.09 });
     this.#record(Recorded.clipIn, null, { volume: 0.2, rate: 1.4, delay: 0.24 });
-  }
-
-  /** Coins fall into a till. */
-  till(): void {
-    for (const delay of [0, 0.07, 0.13]) {
-      this.#record(Recorded.case, null, { volume: 0.4, rate: 1.3, delay });
-    }
   }
 
   /** Lets exactly these engines run. */

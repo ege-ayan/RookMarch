@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BATTLE_MAP_IDS, MAP_IDS, mapOf } from "#/maps/maps.ts";
+import { MAP_IDS, mapOf } from "#/maps/maps.ts";
 
 describe("map ids", () => {
   it("leave no number out, as a packet names a map by its place in the list", () => {
@@ -9,8 +9,8 @@ describe("map ids", () => {
 });
 
 describe("strongholds", () => {
-  it("are one or two on every battle map, and never the same ones", () => {
-    const kinds = BATTLE_MAP_IDS.map((id) => mapOf(id).strongholds.map(({ kind }) => kind));
+  it("are one or two on every map, and never the same ones", () => {
+    const kinds = MAP_IDS.map((id) => mapOf(id).strongholds.map(({ kind }) => kind));
     for (const ofMap of kinds) {
       expect(ofMap.length).toBeGreaterThan(0);
       expect(ofMap.length).toBeLessThanOrEqual(2);

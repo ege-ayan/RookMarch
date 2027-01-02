@@ -1,10 +1,10 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import { encodeCommands, encodeHello, encodeLoadout, encodeOrder } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
@@ -15,7 +15,7 @@ import {
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, Difficulty, Side, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { MAX_PLAYERS, Mode, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode, STAND_PLAYERS, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { FREE_ZONE } from "@rookmarch/shared/zones";
@@ -30,7 +30,6 @@ const settings = {
   mode: Mode.battle,
   map: VILLAGE.id,
   hour: Hour.day,
-  nightAct: 1,
   hasFriendlyFire: false,
   isOpen: false,
   ...USUAL_LENGTH,
@@ -161,8 +160,8 @@ describe("a room with a host", () => {
     expect(host.plan.members[1]).toMatchObject({ side: ace.side, trade: null, difficulty: Difficulty.recruit });
   });
 
-  it("forgets the map of a battle for a night", () => {
-    host.order({ order: OrderType.settle, settings: { mode: Mode.night } });
+  it("forgets the map of a battle for a last stand", () => {
+    host.order({ order: OrderType.settle, settings: { mode: Mode.lastStand } });
     expect(host.plan.settings.map).toBeNull();
     host.order({ order: OrderType.settle, settings: { map: MapId.berlin } });
     expect(host.plan.settings.map).toBeNull();
@@ -192,18 +191,18 @@ describe("a room with a host", () => {
     expect(host.plan.members).toHaveLength(1);
   });
 
-  it("brings everybody onto one side for a night, if they are few enough", () => {
+  it("brings everybody onto one side against the dead, if they are few enough", () => {
     host.addBot(ace);
-    const friends = ["Ada", "Can", "Bo", "Eda"].map((name) => new Member(room, name));
-    const night = { ...settings, mode: Mode.night };
-    host.order({ order: OrderType.settle, settings: night });
+    const friends = Array.from({ length: STAND_PLAYERS }, (_, index) => new Member(room, `Friend ${index}`));
+    const stand = { ...settings, mode: Mode.lastStand };
+    host.order({ order: OrderType.settle, settings: stand });
     expect(host.plan.settings.mode).toBe(Mode.battle);
     for (const friend of friends.slice(0, 1)) {
       room.leave(friend);
     }
-    host.order({ order: OrderType.settle, settings: night });
-    expect(host.plan.settings.mode).toBe(Mode.night);
-    expect(host.plan.members.map(({ side }) => side)).toEqual(Array.from({ length: 4 }, () => Side.west));
+    host.order({ order: OrderType.settle, settings: stand });
+    expect(host.plan.settings.mode).toBe(Mode.lastStand);
+    expect(host.plan.members.map(({ side }) => side)).toEqual(Array.from({ length: STAND_PLAYERS }, () => Side.west));
   });
 
   it("puts everybody at the position for a last stand, and tells them how it stands", () => {

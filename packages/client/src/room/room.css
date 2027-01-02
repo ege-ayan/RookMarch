@@ -390,27 +390,6 @@
   background: none;
 }
 
-.outfit > p {
-  align-self: end;
-  text-align: center;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
-}
-
-.night-kit {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.35rem;
-  align-self: start;
-  padding: 0;
-  list-style: none;
-}
-
-.night-kit li {
-  padding: 0.9rem 0.5rem;
-  background: rgb(12 14 9 / 0.66);
-  text-align: center;
-}
-
 .room footer {
   grid-column: 1 / -1;
   display: grid;

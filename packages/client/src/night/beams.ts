@@ -74,7 +74,7 @@ export function beamsOf(world: VoxelWorld, eyes: Position, bearers: Bearers): Be
         return light === null ? [] : [{ ...LANDING_LIGHT, ...light, isOwn: plane.pilotId === self.id }];
       }),
     ...poses
-      .filter(({ id, isDown }) => id !== self.id && isLitBy(id) && !isDown && !seated.has(id))
+      .filter(({ id }) => id !== self.id && isLitBy(id) && !seated.has(id))
       .map((pose) => ({ ...TORCH, ...torchBeam(world, heldBy(pose, torchOf(pose.id))), isOwn: false })),
     ...(self.torch === null ? [] : [{ ...TORCH, ...torchBeam(world, self.torch), isOwn: true }]),
   ];

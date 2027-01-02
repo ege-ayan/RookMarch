@@ -4,6 +4,7 @@ import { BEARINGS, Bearing, bearingOf, wayTowards } from "#/last-stand/bearing.t
 import { decided, drawChoices, WAIT_FOR_DAWN } from "#/last-stand/choices.ts";
 import { Condition } from "#/last-stand/conditions.ts";
 import { DEVICE_KINDS, DEVICE_PRICES, DeviceKind, deviceInReach, partsBackFrom } from "#/last-stand/devices.ts";
+import { Fate } from "#/last-stand/fate.ts";
 import { drawFinds, FINDS, Find, hasFind, listFinds, NO_FINDS, withFind } from "#/last-stand/finds.ts";
 import { Hindrance, hindranceAt, isInArmsReach, MOST_DEVICES, placeAhead } from "#/last-stand/placing.ts";
 import {
@@ -31,7 +32,6 @@ import { MapId } from "#/maps/game-map.ts";
 import { mapOf } from "#/maps/maps.ts";
 import { buildStage, spawnSites, supplySites, teamsOf } from "#/maps/stage.ts";
 import type { Position } from "#/movement/collision.ts";
-import { Fate } from "#/night/night-state.ts";
 import { asSentAngle, asSentPlace } from "#/protocol/quantities.ts";
 import { decodeServerMessage, encodeStand, ServerMessageType } from "#/protocol/server-message.ts";
 import { STAND_PLAYERS, TICKS_PER_SECOND } from "#/rules.ts";
@@ -236,7 +236,7 @@ describe.each(STAND_MAP_IDS)("the positions on map %i", (id) => {
 });
 
 it("knows no position where there is none", () => {
-  expect(() => positionsOn(MapId.hotelMorgenruh)).toThrow(RangeError);
+  expect(() => positionsOn(MapId.berlin)).toThrow(RangeError);
   expect(() => positionOn(MapId.mortain, 99)).toThrow(RangeError);
 });
 

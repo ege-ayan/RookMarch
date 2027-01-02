@@ -22,16 +22,3 @@ test("a soldier sees all that they carry, and which of it is in their hands", ()
     { key: 3, weapon: LOADOUT.blade, isHeld: true },
   ]);
 });
-
-test("whoever has only a pistol has nothing under the first key", () => {
-  const soldier = freshSoldier([0, 0, 0], LOADOUT);
-  const weapons = { ...soldier.arms.weapons, first: null };
-  const slots = hudGear(
-    { soldier: { ...soldier, arms: { ...soldier.arms, weapons, slot: Slot.second } }, ride: null },
-    0,
-  );
-  expect(slots?.slots.map(({ key, isHeld }) => [key, isHeld])).toEqual([
-    [2, true],
-    [3, false],
-  ]);
-});

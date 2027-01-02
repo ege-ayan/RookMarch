@@ -3,7 +3,7 @@ import type { Firearm } from "./firearm.ts";
 import { CARGO } from "./mounted-arms.ts";
 
 /** What all things have in common that are thrown by hand. How many of them a soldier has is in `utilities.ts`. */
-export const THROWN = {
+const THROWN = {
   magazine: 1,
   ticksPerShot: 0,
   reloadTicks: 0,
@@ -30,6 +30,16 @@ export const GRENADE = {
   lifetimeTicks: TICKS_PER_SECOND * 3.5,
   blast: { damage: 220, metres: 9, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 100, power: 2.5 },
   planeDamage: 80,
+} as const satisfies Firearm;
+
+/** Burns where it breaks. */
+export const MOLOTOV = {
+  ...THROWN,
+  bounces: false,
+  muzzleSpeed: 16,
+  lifetimeTicks: TICKS_PER_SECOND * 5,
+  blast: { damage: 40, metres: 3, armour: { front: 20, side: 40, rear: 80 }, nearArmour: 20, power: 0 },
+  planeDamage: 10,
 } as const satisfies Firearm;
 
 /** Hides whoever is behind its cloud. */

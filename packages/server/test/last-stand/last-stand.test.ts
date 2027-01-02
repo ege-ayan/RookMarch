@@ -1,11 +1,11 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { crowdOf } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import { Team } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
 import { describe, expect, it } from "vitest";

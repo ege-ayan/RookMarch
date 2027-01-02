@@ -1,4 +1,3 @@
-import type { DeadVoice } from "../night/dead-voices.ts";
 import type { Crowd } from "./crowd.ts";
 import type { Voice } from "./shot-voices.ts";
 import type { Outlet } from "./space.ts";
@@ -7,10 +6,19 @@ import type { Outlet } from "./space.ts";
 const ATTACK_SECONDS = 0.003;
 /** How long it takes until a cry is at its loudest, as a share of it. */
 const CRY_SWELLS = 0.18;
-/** How often a dead throat rattles, in hertz, and by how much of its pitch. */
+/** How often a hoarse throat rattles, in hertz, and by how much of its pitch. */
 const RATTLE = { hertz: 23, depth: 0.09 } as const;
 /** The whistle of an officer: its pitch, and how the pea in it makes that waver, in hertz. */
 const WHISTLE = { pitches: [2180, 2560], wavers: 31, depth: 95, volume: 0.09, breath: 0.1 } as const;
+
+/** What a throat does: its pitches and the vowels that its mouth makes of them, in hertz, and how hoarse it is. */
+export type Throat = {
+  pitches: readonly number[];
+  vowels: readonly number[];
+  seconds: number;
+  volume: number;
+  rasp: number;
+};
 
 type Heard = Pick<Outlet, "node" | "loudness">;
 
@@ -66,7 +74,7 @@ export class Synthesizer {
   }
 
   /** A buzz and some breath, shaped by a mouth. */
-  throat(outlet: Heard, { pitches, vowels, seconds, volume, rasp }: DeadVoice, delay = 0): void {
+  throat(outlet: Heard, { pitches, vowels, seconds, volume, rasp }: Throat, delay = 0): void {
     if (this.#crowd.hides(outlet.loudness * volume)) {
       return;
     }

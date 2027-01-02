@@ -9,7 +9,6 @@ import { HOURS, type Hour } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
 import { directionOf, lookAlong } from "../movement/angles.ts";
 import type { Position } from "../movement/collision.ts";
-import type { NightState } from "../night/night-state.ts";
 import { MODES, type Mode } from "../rules.ts";
 import type { Standings } from "../standings.ts";
 import { TEAMS, Team } from "../team.ts";
@@ -38,20 +37,17 @@ import {
   writeBlockPlace,
   writeChunkChanges,
 } from "./chunk-changes.ts";
-import { readLoadout, writeLoadout } from "./loadout-bytes.ts";
 import {
   FALL_BYTES,
   type FallNews,
-  nightStateBytes,
   readFall,
-  readNightState,
   readZombiePose,
   writeFall,
-  writeNightState,
   writeZombiePose,
   ZOMBIE_POSE_BYTES,
   type ZombiePose,
-} from "./night-messages.ts";
+} from "./horde-messages.ts";
+import { readLoadout, writeLoadout } from "./loadout-bytes.ts";
 import { MOST_ACTOR_BYTES, readActor, writeActor } from "./own-state.ts";
 import {
   CRATE_POSE_BYTES,
@@ -100,7 +96,6 @@ export const ServerMessageType = {
   nextMap: 17,
   horde: 18,
   fall: 19,
-  night: 20,
   plan: 21,
   stock: 22,
   zones: 23,
@@ -147,15 +142,12 @@ export const HitPart = { body: 0, head: 1, armour: 2 } as const;
 export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 
 /**
- * The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. Only the dead of
- * the night tell how much `damage` it did.
+ * The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. Only the dead
+ * tell how much `damage` it did.
  */
 export type HitNews = { part: HitPart; isKill: boolean; damage?: number };
 
-/**
- * `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. The dead
- * of the night have mauled someone.
- */
+/** `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. The dead have `mauled` someone. */
 export const KillMeans = {
   shot: 0,
   headshot: 1,
@@ -169,8 +161,11 @@ export const KillMeans = {
 } as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 
-/** Stands for all the dead of a night where someone is named who has killed. */
-export const DEAD_OF_THE_NIGHT = 0xff;
+/** Stands in for the shooter of what leaves nobody's hand, as bombs do that somebody has called for. */
+export const NO_SHOOTER = 0xff;
+
+/** Stands for all the dead where someone is named who has killed. */
+export const THE_DEAD = NO_SHOOTER;
 
 /** `weapon` is what they were killed with, null for no weapon at all. */
 export type KillNews = { killerId: number; victimId: number; means: KillMeans; weapon: Weapon | null };
@@ -201,7 +196,7 @@ export type StrikeNews = Breakthrough & {
   organs: readonly TankOrgan[];
 };
 
-/** The dead of a night at one tick. */
+/** The dead of a last stand at one tick. */
 export type HordeNews = { tick: number; zombies: ZombiePose[] };
 
 /** What a chunk's blocks add up to, right after everything that was sent before. */
@@ -254,7 +249,6 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.horde } & HordeNews)
   | ({ type: typeof ServerMessageType.fall } & FallNews)
   /** Sent whenever it changes. */
-  | ({ type: typeof ServerMessageType.night } & NightState)
   | ({ type: typeof ServerMessageType.stand } & StandState)
   /** The vehicles of the receiver's team. Sent whenever they change. */
   | { type: typeof ServerMessageType.stock; stocks: Stock[] }
@@ -280,7 +274,6 @@ const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
 
 /** Speeds are told to a fiftieth of a metre per second. */
 const SPEED_STEPS = 50;
-const MOST_DAMAGE_TOLD = 0xffff;
 
 const ARMOUR_SIDES: readonly ArmourSide[] = ["front", "side", "rear", "top"];
 
@@ -366,6 +359,8 @@ export function encodeShot({ tick, shooterId, weapon, from, yaw, pitch, speed }:
   writeAngle(writer, pitch);
   return writer.uint16(Math.round(speed * SPEED_STEPS)).finish();
 }
+
+const MOST_DAMAGE_TOLD = 0xffff;
 
 export function encodeHit({ part, isKill, damage = 0 }: HitNews): Uint8Array<ArrayBuffer> {
   return new ByteWriter(5)
@@ -543,13 +538,6 @@ export function encodeFall(news: FallNews): Uint8Array<ArrayBuffer> {
   return writer.finish();
 }
 
-export function encodeNight(state: NightState): Uint8Array<ArrayBuffer> {
-  const size = 1 + nightStateBytes(state);
-  const writer = new ByteWriter(size).uint8(ServerMessageType.night);
-  writeNightState(writer, state);
-  return writer.finish();
-}
-
 export function encodeStand(state: StandState): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(1 + standStateBytes(state)).uint8(ServerMessageType.stand);
   writeStandState(writer, state);
@@ -678,8 +666,6 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       };
     case ServerMessageType.fall:
       return { type, ...readFall(reader) };
-    case ServerMessageType.night:
-      return { type, ...readNightState(reader) };
     case ServerMessageType.stand:
       return { type, ...readStandState(reader) };
     case ServerMessageType.stock:

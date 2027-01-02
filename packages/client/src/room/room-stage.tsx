@@ -1,12 +1,10 @@
-import { FIRST_ARMS } from "@rookmarch/shared/night/first-arms";
 import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
-import { type Exhibit, ExhibitType } from "../armoury/exhibit.ts";
+import type { Exhibit } from "../armoury/exhibit.ts";
 import { ShowcaseCanvas } from "../armoury/showcase-canvas.tsx";
 import { TEAM_NAMES } from "../hud/team-names.ts";
-import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 import { exhibitOf } from "../loadouts/about-part.ts";
 import { Armament, type Glance } from "../loadouts/armament.tsx";
 import { SlotTiles } from "../loadouts/slot-tiles.tsx";
@@ -32,26 +30,6 @@ export function RoomStage({ team, settings, onChange }: RoomStageProps): JSX.Ele
       <div class="outfit">
         <SlotTiles team={team} kept={settings} onChange={onChange} />
         <Armament team={team} kept={settings} onChange={onChange} onGlance={setGlance} />
-      </div>
-    </>
-  );
-}
-
-/** The player's soldier as a night begins, when there is nothing to choose. */
-export function NightStage({ team }: { team: Team }): JSX.Element {
-  const pistol = FIRST_ARMS.pistols[team];
-  const exhibit = useMemo((): Exhibit => ({ type: ExhibitType.soldier, team, weapon: pistol }), [team, pistol]);
-  const arms: readonly (keyof typeof WEAPON_NAMES)[] = [pistol, FIRST_ARMS.blade, FIRST_ARMS.thrown];
-  return (
-    <>
-      <Soldier team={team} exhibit={exhibit} weapon={WEAPON_NAMES[pistol]} />
-      <div class="outfit">
-        <p>Everybody starts the night with the same three things</p>
-        <ul class="night-kit">
-          {arms.map((weapon) => (
-            <li key={weapon}>{WEAPON_NAMES[weapon]}</li>
-          ))}
-        </ul>
       </div>
     </>
   );

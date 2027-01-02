@@ -4,9 +4,8 @@ import { atLastStand } from "@rookmarch/shared/last-stand/positions";
 import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
-import { atNight, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
+import { type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { NightState } from "@rookmarch/shared/night/night-state";
 import { type ClientMessage, ClientMessageType } from "@rookmarch/shared/protocol/client-message";
 import type { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import {
@@ -24,7 +23,6 @@ import {
   encodeKill,
   encodeMedals,
   encodeNextMap,
-  encodeNight,
   encodeRestart,
   encodeRoster,
   encodeShot,
@@ -50,9 +48,7 @@ import type { ZoneState } from "@rookmarch/shared/zones";
 
 import type { Random } from "../bots/aim.ts";
 import { Squad } from "../bots/squad.ts";
-import { LastStand } from "../last-stand/last-stand.ts";
-import { Night } from "../night/night.ts";
-import type { NightEvents } from "../night/shift.ts";
+import { LastStand, type StandEvents } from "../last-stand/last-stand.ts";
 import type { Arena } from "./arena.ts";
 import { Battle, type BattleEvents } from "./battle.ts";
 import type { Fighter } from "./fighter.ts";
@@ -80,7 +76,6 @@ export type MatchMessage = Extract<
       | typeof ClientMessageType.commands
       | typeof ClientMessageType.chunkRequest
       | typeof ClientMessageType.arrival
-      | typeof ClientMessageType.purchase
       | typeof ClientMessageType.respawn
       | typeof ClientMessageType.spawnPoint
       | typeof ClientMessageType.beacon
@@ -96,7 +91,7 @@ const TICKS_PER_CHECKSUM = 15;
 const TICKS_PER_STANDINGS = 12;
 /** The dead do not move as suddenly as people do. */
 const TICKS_PER_HORDE = 4;
-const TICKS_PER_NIGHT_NEWS = 6;
+const TICKS_PER_STAND_NEWS = 6;
 const TICKS_PER_STOCK_NEWS = 6;
 const TICKS_PER_ZONE_NEWS = 6;
 
@@ -106,8 +101,6 @@ export type MatchSetup = {
   /** Matches take place on these in turns. */
   maps: readonly MapId[];
   hours: readonly Hour[];
-  /** The act of the night that a match against the dead begins with. */
-  nightAct: number;
   arenaOf: (map: MapId) => Arena;
   /** The bots at first. */
   bots: readonly BotPlan[];
@@ -131,9 +124,7 @@ export class Match {
   #bots: readonly BotPlan[];
   /** Null until there is a bot. */
   #squad: Squad | null = null;
-  /** Each is null in every match that is about something else. */
-  readonly #night: Night | null;
-  #toldNight: NightState | null = null;
+  /** Null in every match that is about something else. */
   readonly #stand: LastStand | null;
   #toldStand: StandState | null = null;
   #toldStandings: Standings | null = null;
@@ -186,7 +177,6 @@ export class Match {
       },
       restarted: () => {
         this.#squad?.restart(this.#arena);
-        this.#night?.restart();
         this.#stand?.restart();
         this.#sendTo(() => true, encodeRestart(this.#battle.stage.map.id, this.#battle.hour));
         this.#sendRoster();
@@ -200,7 +190,6 @@ export class Match {
     if (setup.mode === Mode.zones) {
       this.#battle.contestZones();
     }
-    this.#night = setup.mode === Mode.night ? this.#nightOn(this.#battle) : null;
     this.#stand =
       setup.mode === Mode.lastStand
         ? new LastStand({ battle: this.#battle, random: setup.random, events: this.#hordeEvents })
@@ -213,32 +202,17 @@ export class Match {
       case Mode.zones:
       case Mode.battle:
         return stage;
-      case Mode.night:
-        return atNight(stage);
       case Mode.lastStand:
         return atLastStand(stage);
     }
   }
 
-  get #hordeEvents(): NightEvents {
+  get #hordeEvents(): StandEvents {
     return {
       fell: (news) => {
         this.#sendTo(() => true, encodeFall(news));
       },
     };
-  }
-
-  #nightOn(battle: Battle): Night {
-    const { map } = battle.stage;
-    if (map.night === null) {
-      throw new RangeError(`There is no night on ${map.name}.`);
-    }
-    const { random, nightAct } = this.#setup;
-    return new Night({ battle, plan: map.night, random, events: this.#hordeEvents }, nightAct);
-  }
-
-  get tick(): number {
-    return this.#battle.tick;
   }
 
   /** Whether the result is shown. */
@@ -298,9 +272,7 @@ export class Match {
       this.#sendZones();
       this.#sendDroppedWeapons();
     }
-    if (this.#night !== null) {
-      this.#sendNight(this.#night);
-    } else if (this.#stand !== null) {
+    if (this.#stand !== null) {
       this.#sendStand(this.#stand);
     } else if (this.#battle.tick % TICKS_PER_STOCK_NEWS === 0) {
       this.#sendStocks();
@@ -345,26 +317,19 @@ export class Match {
     }
   }
 
-  #sendNight(night: Night): void {
-    const { tick } = this.#battle;
-    if (tick % TICKS_PER_HORDE === 0) {
-      this.#sendTo(() => true, encodeHorde(tick, night.poses));
-    }
-    if (tick % TICKS_PER_NIGHT_NEWS === 0 && this.#toldNight !== night.state) {
-      this.#toldNight = night.state;
-      this.#sendTo(() => true, encodeNight(night.state));
-    }
-  }
-
   #sendStand(stand: LastStand): void {
     const { tick } = this.#battle;
     if (tick % TICKS_PER_HORDE === 0) {
       this.#sendTo(() => true, encodeHorde(tick, stand.poses));
     }
-    if (tick % TICKS_PER_NIGHT_NEWS === 0 && this.#toldStand !== stand.state) {
+    if (tick % TICKS_PER_STAND_NEWS === 0 && this.#toldStand !== stand.state) {
       this.#toldStand = stand.state;
       this.#sendTo(() => true, encodeStand(stand.state));
     }
+  }
+
+  get tick(): number {
+    return this.#battle.tick;
   }
 
   /** Lets someone in, who starts at the base of their team. */
@@ -394,7 +359,6 @@ export class Match {
     this.#fillUp();
     this.#sendRoster();
     this.#sendStandings();
-    this.#toldNight = null;
     this.#toldStand = null;
     this.#toldZones = null;
     this.#toldStrongholds = null;
@@ -454,9 +418,6 @@ export class Match {
         return true;
       case ClientMessageType.arrival:
         this.#battle.book(fighter, message.arrival);
-        return true;
-      case ClientMessageType.purchase:
-        this.#night?.sell(fighter, message);
         return true;
       case ClientMessageType.respawn:
         fighter.ask();

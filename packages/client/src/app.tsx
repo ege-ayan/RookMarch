@@ -1,13 +1,10 @@
 import { RoomAvailability } from "@rookmarch/shared/lobby";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
-import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
 import { ArmouryScreen } from "./armoury/armoury-screen.tsx";
 import { Keys } from "./controls/key-names.ts";
-import { FilmScreen } from "./film/film-screen.tsx";
-import { hasSeenFilm, rememberFilm } from "./film/seen-film.ts";
 import { toggleFullscreen } from "./fullscreen.ts";
 import { invitedRoom, invitePath } from "./invite.ts";
 import { openRoom, quickPlay, roomAvailability } from "./lobby-api.ts";
@@ -40,16 +37,12 @@ const AVAILABILITY_NOTICES = {
 /** Together with Alt. */
 const FULLSCREEN_KEY = "Enter";
 
-/** Where somebody goes once the film is over. */
-type Showing = { name: string; destination: Destination };
-
 export function App(): JSX.Element {
   const [visit, setVisit] = useState<Visit | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [isSetting, setIsSetting] = useState(false);
   const [isInArmoury, setIsInArmoury] = useState(false);
-  const [showing, setShowing] = useState<Showing | null>(null);
   const [invitedTo, setInvitedTo] = useState(() => invitedRoom(location.pathname));
   /** Where the player goes back to as soon as the server can be reached. */
   const [lost, setLost] = useState<(Visit & { waitMs: number }) | null>(null);
@@ -100,22 +93,6 @@ export function App(): JSX.Element {
       setNotice("Could not reach the server. Try again.");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const play = (name: string, destination: Destination): void => {
-    const isFirstNight = destination.kind !== DestinationKind.room && destination.mode === Mode.night && !hasSeenFilm();
-    if (isFirstNight) {
-      setShowing({ name, destination });
-    } else {
-      void enter(name, destination);
-    }
-  };
-  const endFilm = (): void => {
-    rememberFilm();
-    setShowing(null);
-    if (showing !== null) {
-      void enter(showing.name, showing.destination);
     }
   };
 
@@ -182,12 +159,12 @@ export function App(): JSX.Element {
     };
   }, [lost, backToMenu]);
 
-  const isInMenu = isOpen && visit === null && lost === null && !isInArmoury && showing === null;
+  const isInMenu = isOpen && visit === null && lost === null && !isInArmoury;
   return (
     <Keys.Provider value={settings.keys}>
       <GameScreen
         visit={visit}
-        isHidden={isInMenu || showing !== null}
+        isHidden={isInMenu}
         settings={settings}
         onOpen={open}
         onSettingsChange={change}
@@ -216,7 +193,9 @@ export function App(): JSX.Element {
           invitedTo={invitedTo}
           notice={notice}
           busy={busy}
-          onPlay={play}
+          onPlay={(name, destination) => {
+            void enter(name, destination);
+          }}
           onOpenArmoury={() => {
             setIsInArmoury(true);
           }}
@@ -232,7 +211,6 @@ export function App(): JSX.Element {
           }}
         />
       )}
-      {showing !== null && <FilmScreen settings={settings} onEnd={endFilm} />}
       {isSetting && (
         <SettingsDialog
           settings={settings}

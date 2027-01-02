@@ -1,9 +1,9 @@
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { metresBetween, positionOn } from "@rookmarch/shared/last-stand/positions";
 import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Roster, Tagged } from "../play/cast.ts";

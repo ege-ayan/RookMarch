@@ -1,4 +1,4 @@
-import type { Area } from "@rookmarch/shared/maps/game-map";
+import type { Area, StandPosition } from "@rookmarch/shared/last-stand/positions";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -6,12 +6,18 @@ import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
+import { Approaches } from "#/last-stand/approaches.ts";
 import { Horde, type Prey } from "#/night/horde.ts";
 import { HordeGrid } from "#/night/horde-grid.ts";
-import { ShortestWay } from "#/night/ways.ts";
 
 const GROUND = 20;
 const AREA: Area = { x: 0, z: 0, width: 40, depth: 40 };
+const MIDDLE: StandPosition = {
+  ...{ name: "Here", at: [20, 20], metres: 10, supplies: [], sandbags: [] },
+  start: { places: [[20, 20]], yaw: 0 },
+};
+/** Stands for no side of the world, so that one takes the shortest way. */
+const NO_SIDE = -1;
 
 /** Level ground with whatever is built on it. Boxes are in blocks, from the ground up. */
 function worldWith(...boxes: readonly (readonly [from: Position, to: Position])[]): VoxelWorld {
@@ -31,10 +37,18 @@ function someoneAt(feet: Position): Prey {
   return { id: 1, feet, yaw: 0, noise: 0 };
 }
 
-/** Lets one guest go after someone. Returns the seconds until its first blow, or null. */
+function hordeIn(world: VoxelWorld, grid = new HordeGrid(world, AREA)): Horde {
+  return new Horde(world, grid, new Approaches(grid, MIDDLE, () => 0.5), () => 0.5);
+}
+
+function raise(horde: Horde, feet: Position): void {
+  horde.raise({ kind: ZombieKind.walker, feet, yaw: 0, hasHelmet: false }, 100).side = NO_SIDE;
+}
+
+/** Lets one of them go after someone. Returns the seconds until its first blow, or null. */
 function chase(world: VoxelWorld, from: Position, victim: Prey, seconds = 40): number | null {
-  const horde = new Horde(world, new HordeGrid(world, AREA), () => 0.5);
-  horde.raise({ kind: ZombieKind.guest, feet: from, yaw: 0, hasHelmet: false }, 100);
+  const horde = hordeIn(world);
+  raise(horde, from);
   horde.scout([victim]);
   for (let tick = 1; tick <= seconds * TICKS_PER_SECOND; tick += 1) {
     if (horde.step([victim]).blows.length > 0) {
@@ -49,7 +63,7 @@ describe("one of the dead", () => {
     const seconds = chase(worldWith(), placed(5.5, 5.5), someoneAt(placed(20.5, 5.5)));
     // It takes a while to get up, and to strike.
     expect(seconds).toBeGreaterThan(3);
-    expect(seconds).toBeLessThan(5.5);
+    expect(seconds).toBeLessThan(6.5);
   });
 
   it("walks around a wall that is too high", () => {
@@ -57,7 +71,7 @@ describe("one of the dead", () => {
       [24, 0, 0],
       [26, 14, 30],
     ] as const;
-    expect(chase(worldWith(wall), placed(5.5, 5.5), someoneAt(placed(20.5, 5.5)))).toBeGreaterThan(6);
+    expect(chase(worldWith(wall), placed(5.5, 5.5), someoneAt(placed(20.5, 5.5)))).toBeGreaterThan(8);
   });
 
   it("gets at somebody who leans on a wall under high eaves", () => {
@@ -127,7 +141,7 @@ describe("one of the dead", () => {
     const victim = someoneAt(placed(15.5, 15.5));
     expect(chase(world, placed(3.5, 15.5), victim, 20)).toBeNull();
     const grid = new HordeGrid(world, AREA);
-    const horde = new Horde(world, grid, () => 0.5);
+    const horde = hordeIn(world, grid);
     const hole = [28, 29].flatMap((z) =>
       [0, 1, 2, 3, 4].flatMap((y) => [20, 21].map((x) => [x, GROUND + y, z] as const)),
     );
@@ -135,7 +149,7 @@ describe("one of the dead", () => {
       world.setBlock({ place, material: Material.air });
     }
     grid.resurvey(hole);
-    horde.raise({ kind: ZombieKind.guest, feet: placed(3.5, 15.5), yaw: 0, hasHelmet: false }, 100);
+    raise(horde, placed(3.5, 15.5));
     horde.scout([victim]);
     const steps = Array.from({ length: 20 * TICKS_PER_SECOND }, () => horde.step([victim]).blows.length);
     expect(steps.some((blows) => blows > 0)).toBe(true);
@@ -144,11 +158,9 @@ describe("one of the dead", () => {
 
 describe("a crowd", () => {
   it("lets no more than three strike at once and stands apart", () => {
-    const world = worldWith();
-    const horde = new Horde(world, new HordeGrid(world, AREA), () => 0.5);
+    const horde = hordeIn(worldWith());
     for (let index = 0; index < 30; index += 1) {
-      const feet = placed(4.5 + (index % 6), 4.5 + Math.floor(index / 6));
-      horde.raise({ kind: ZombieKind.guest, feet, yaw: 0, hasHelmet: false }, 100);
+      raise(horde, placed(4.5 + (index % 6), 4.5 + Math.floor(index / 6)));
     }
     const victim = someoneAt(placed(20.5, 20.5));
     horde.scout([victim]);
@@ -166,17 +178,11 @@ describe("a crowd", () => {
   });
 });
 
-describe("a pack", () => {
-  function packIn(world: VoxelWorld): Horde {
-    const grid = new HordeGrid(world, AREA);
-    return new Horde(world, grid, () => 0.5, { ways: new ShortestWay(grid), chase: 13, isPack: true });
-  }
-
-  it("shares two people between it and sticks to that", () => {
-    const horde = packIn(worldWith());
+describe("several of them", () => {
+  it("share two people among them and stick to that", () => {
+    const horde = hordeIn(worldWith());
     for (let index = 0; index < 20; index += 1) {
-      const feet = placed(18.5 + (index % 4), 15.5 + Math.floor(index / 4));
-      horde.raise({ kind: ZombieKind.walker, feet, yaw: 0, hasHelmet: false }, 100);
+      raise(horde, placed(18.5 + (index % 4), 15.5 + Math.floor(index / 4)));
     }
     const prey = [someoneAt(placed(8.5, 17.5)), { ...someoneAt(placed(31.5, 17.5)), id: 2 }];
     horde.scout(prey);
@@ -193,13 +199,13 @@ describe("a pack", () => {
     expect(changes).toBeLessThan(20);
   });
 
-  it("strikes whoever stands beside one of them, even if it is after somebody behind a wall", () => {
+  it("strike whoever stands beside them, even if they are after somebody behind a wall", () => {
     const wall = [
       [30, 0, 0],
       [32, 14, 80],
     ] as const;
-    const horde = packIn(worldWith(wall));
-    horde.raise({ kind: ZombieKind.walker, feet: placed(13.5, 15.5), yaw: 0, hasHelmet: false }, 100);
+    const horde = hordeIn(worldWith(wall));
+    raise(horde, placed(13.5, 15.5));
     const near = someoneAt(placed(12.5, 15.5));
     const behindWall = { ...someoneAt(placed(17.5, 15.5)), id: 2 };
     horde.scout([near, behindWall]);

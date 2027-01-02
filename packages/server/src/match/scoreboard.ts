@@ -66,7 +66,7 @@ export class Scoreboard {
     }
   }
 
-  /** Counts one of the dead of a night. */
+  /** Counts one of the dead. */
   slay(id: number): void {
     this.#change(id, ({ kills, points }) => ({ kills: kills + 1, points: points + 1 }));
   }

@@ -1,12 +1,11 @@
-import { BreachKind } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { isHeavy, ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
+import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
 
 import { NightSound } from "../audio/night-voices.ts";
 import type { Sounds } from "../audio/sounds.ts";
 import type { Hearing } from "../play/spectacle.ts";
-import type { Stance } from "../scene/zombies/zombie-rig.ts";
-import type { ShownZombie } from "../scene/zombies/zombies-view.ts";
+import type { ShownZombie, Stance } from "../scene/zombies/shown-zombie.ts";
 import { CALLS, Cry } from "./dead-voices.ts";
 
 /** So many of the nearest are heard one by one. More would only be noise. */
@@ -15,20 +14,8 @@ const HEARD_METRES = 45;
 /** How long each keeps quiet between two calls, in seconds. */
 const SILENCE = { least: 2.2, most: 6.5 } as const;
 
-/** What is heard where one comes in. */
-const ENTRANCES: Readonly<Record<BreachKind, NightSound>> = {
-  [BreachKind.window]: NightSound.pane,
-  [BreachKind.ground]: NightSound.burrow,
-  [BreachKind.ceiling]: NightSound.plaster,
-  [BreachKind.chimney]: NightSound.soot,
-  [BreachKind.lift]: NightSound.liftBell,
-  [BreachKind.drawer]: NightSound.drawer,
-};
 /** Those that come in at the same time would only drown each other out. */
 const ENTRANCE = { every: 0.3, metres: 28 } as const;
-/** These make no sound until it is too late. */
-const SILENT: ReadonlySet<ZombieAction> = new Set([ZombieAction.freeze, ZombieAction.rise]);
-
 /** Lets the dead be heard. */
 export class DeadChoir {
   /** Seconds until each calls again, by id. */
@@ -52,7 +39,7 @@ export class DeadChoir {
       const left = (this.#silent.get(id) ?? Math.random() * SILENCE.most) - seconds;
       const isStriking = stance.action === ZombieAction.swipe && begun.has(id);
       this.#silent.set(id, left);
-      if (isStriking || (left <= 0 && !SILENT.has(stance.action))) {
+      if (isStriking || (left <= 0 && stance.action !== ZombieAction.rise)) {
         const [x, y, z] = stance.feet;
         sounds?.cry(isStriking ? Cry.snarl : CALLS[stance.kind], [x, y + 1.6, z]);
         this.#silent.set(id, SILENCE.least + Math.random() * (SILENCE.most - SILENCE.least));
@@ -75,24 +62,12 @@ export class DeadChoir {
   }
 
   /** Each of these is heard by everybody, and by nobody mistaken for anything else. */
-  #warn({ action, kind, feet, breach }: Stance, sounds: Sounds, ears: Position): void {
+  #warn({ action, kind, feet }: Stance, sounds: Sounds, ears: Position): void {
     switch (action) {
       case ZombieAction.howl:
-        if (kind === ZombieKind.howler) {
-          sounds.handSiren(feet);
-        } else {
-          sounds.cry(CALLS[kind], feet);
-        }
-        break;
-      case ZombieAction.swell:
-        sounds.cry(Cry.gurgle, feet);
-        break;
-      case ZombieAction.leap:
-      case ZombieAction.pin:
-        sounds.cry(Cry.hiss, feet);
+        sounds.handSiren(feet);
         break;
       case ZombieAction.stamp:
-      case ZombieAction.aim:
       case ZombieAction.stunned:
         sounds.cry(CALLS[kind], feet);
         break;
@@ -100,57 +75,23 @@ export class DeadChoir {
         sounds.stampede(feet);
         break;
       case ZombieAction.rise:
-        this.#enter(ENTRANCES[breach], feet, sounds, ears);
-        if (isHeavy(kind)) {
+        this.#dig(feet, sounds, ears);
+        if (ZOMBIE_TRAITS[kind].isHeavy) {
           sounds.cry(CALLS[kind], feet);
-        }
-        break;
-      case ZombieAction.slam:
-      case ZombieAction.hurl:
-        sounds.cry(CALLS[kind], feet);
-        break;
-      case ZombieAction.breathe:
-        sounds.night(NightSound.breath, feet);
-        break;
-      case ZombieAction.sink:
-        sounds.night(NightSound.burrow, feet);
-        break;
-      case ZombieAction.cast:
-        sounds.night(NightSound.mend, feet);
-        break;
-      case ZombieAction.weep:
-        sounds.cry(Cry.sob, feet);
-        break;
-      case ZombieAction.ring:
-        sounds.night(NightSound.deskBell, feet);
-        break;
-      case ZombieAction.sing:
-        sounds.cry(Cry.highNote, feet);
-        break;
-      case ZombieAction.deal:
-        sounds.night(NightSound.card, feet);
-        break;
-      case ZombieAction.plead:
-        sounds.cry(Cry.plea, feet);
-        break;
-      case ZombieAction.freeze:
-        if (kind === ZombieKind.patient) {
-          sounds.night(NightSound.caught, feet);
         }
         break;
       case ZombieAction.walk:
       case ZombieAction.swipe:
       case ZombieAction.climb:
       case ZombieAction.stagger:
-      case ZombieAction.dance:
         break;
     }
   }
 
-  #enter(sound: NightSound, feet: Position, sounds: Sounds, ears: Position): void {
+  #dig(feet: Position, sounds: Sounds, ears: Position): void {
     if (this.#untilEntrance <= 0 && distance(feet, ears) < ENTRANCE.metres) {
       this.#untilEntrance = ENTRANCE.every;
-      sounds.night(sound, feet);
+      sounds.night(NightSound.burrow, feet);
     }
   }
 }

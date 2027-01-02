@@ -8,7 +8,6 @@ import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
@@ -20,15 +19,13 @@ import {
   encodeLoadout,
   encodeOrder,
   encodePing,
-  encodePurchase,
   encodeRespawn,
   encodeSpawnPoint,
   encodeTake,
   encodeVote,
   type PlayedCommands,
-  type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
-import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
+import type { FallNews } from "@rookmarch/shared/protocol/horde-messages";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import {
   type BurstNews,
@@ -86,7 +83,6 @@ export type RoomEvents = {
   standingsChanged: (standings: Standings) => void;
   hordeMoved: (news: HordeNews) => void;
   zombieFell: (news: FallNews) => void;
-  nightChanged: (state: NightState) => void;
   standChanged: (state: StandState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
@@ -217,10 +213,6 @@ export class RoomConnection {
     this.#send(encodeVote(choice));
   }
 
-  buy(purchase: Purchase): void {
-    this.#send(encodePurchase(purchase));
-  }
-
   leave(): void {
     this.#end();
     this.#socket.close();
@@ -318,9 +310,6 @@ export class RoomConnection {
         break;
       case ServerMessageType.fall:
         this.#events.zombieFell(message);
-        break;
-      case ServerMessageType.night:
-        this.#events.nightChanged(message);
         break;
       case ServerMessageType.stand:
         this.#events.standChanged(message);

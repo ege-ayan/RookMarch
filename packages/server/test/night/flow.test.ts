@@ -1,4 +1,4 @@
-import type { Area } from "@rookmarch/shared/maps/game-map";
+import type { Area } from "@rookmarch/shared/last-stand/positions";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";

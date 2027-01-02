@@ -30,7 +30,7 @@ const MAX_REWIND_TICKS = 15;
 /** Things burst this far in front of what they hit, so that the blast is not inside of it. */
 const BURST_METRES = 0.1;
 
-/** `tankId` is the tank that they sit in, null on foot. The dead of the night have no team. */
+/** `tankId` is the tank that they sit in, null on foot. The dead have no team. */
 export type Shooter = { id: number; team: Team | null; tankId: number | null };
 
 /** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */

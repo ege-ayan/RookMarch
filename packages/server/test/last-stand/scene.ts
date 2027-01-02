@@ -8,7 +8,7 @@ import { MapId } from "@rookmarch/shared/maps/game-map";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage, copyOf, groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
+import type { FallNews } from "@rookmarch/shared/protocol/horde-messages";
 import { type HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";

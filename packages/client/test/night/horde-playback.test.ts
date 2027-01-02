@@ -1,16 +1,16 @@
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import { FallMeans, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import { FallMeans, type ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import { describe, expect, it } from "vitest";
 
 import { HordePlayback } from "#/night/horde-playback.ts";
 
 function zombie(id: number, x: number, yaw = 0): ZombiePose {
   const looks = {
-    kind: ZombieKind.guest,
+    kind: ZombieKind.walker,
     action: ZombieAction.walk,
     hasHelmet: true,
     hasLegs: true,
-    afflictions: 0,
+    isBurning: false,
   };
   return { id, feet: [x, 5, 5], yaw, ...looks };
 }

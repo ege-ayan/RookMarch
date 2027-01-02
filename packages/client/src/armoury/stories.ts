@@ -71,14 +71,6 @@ export const EQUIPMENT_STORIES: Readonly<Record<ThrownWeapon, Story>> = {
     role: "Fire",
     text: "A bottle that somebody has emptied first. The ground burns for a while, and so does whoever stays on it. Only the Comintern mixes it.",
   },
-  [Weapon.alarmClock]: {
-    role: "Night Shift only",
-    text: "Two bells and three sticks. The dead come to look what rings, and then it stops.",
-  },
-  [Weapon.snowGlobe]: {
-    role: "Night Shift only",
-    text: "A souvenir from the desk in the lobby: the hotel, and a blizzard. Everybody near it moves in, and it is a small hotel.",
-  },
 };
 
 export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
@@ -214,6 +206,10 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
     role: "Blade",
     text: "Slow to lift. Whoever is still on their feet after it stands somewhere else.",
   },
+  [Weapon.flamethrower]: {
+    role: "Wonder",
+    text: "A stream of fire that goes through everybody and stays with them. It only falls from the sky in a last stand.",
+  },
   [Weapon.owen]: {
     role: "Submachine gun",
     text: "Its magazine stands on top, so the mud of the jungle falls out of it. It never stops, which is more than can be said of its owners.",
@@ -262,58 +258,6 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
   [Weapon.obrez]: {
     role: "Sawn-off rifle",
     text: "A Mosin with most of it missing. The round is the same, the aim is not. Hold on to it.",
-  },
-  [Weapon.pitchfork]: {
-    role: "Blade",
-    text: "The longest reach that a farm has. Keeps them at the other end of the stick.",
-  },
-  [Weapon.flamethrower]: {
-    role: "Wonder",
-    text: "A stream of fire that goes through everybody and stays with them. Wet ones and burnt ones do not mind.",
-  },
-  [Weapon.arcLamp]: {
-    role: "Wonder",
-    text: "The coil of a tram and a trigger. Its lightning jumps from one of them to the next, and all of them stand still for it.",
-  },
-  [Weapon.icebox]: {
-    role: "Wonder",
-    text: "The heart of a cold store. Whoever stands in its wind walks slower, and slower, and then not at all.",
-  },
-  [Weapon.thunderBell]: {
-    role: "Wonder",
-    text: "A church bell with a trigger. One stroke empties a whole room, and moves the furniture.",
-  },
-  [Weapon.nailer]: {
-    role: "Wonder",
-    text: "Built by carpenters. Its nails hurt, and they fasten feet to the floor.",
-  },
-  [Weapon.turnipGun]: {
-    role: "Wonder",
-    text: "Last year's harvest, filled with this year's powder. It bounces around the corner and goes off there.",
-  },
-  [Weapon.sawmill]: {
-    role: "Wonder",
-    text: "Throws blades of the mill, which do not stop for the first dozen of them. Line them up.",
-  },
-  [Weapon.pocket88]: {
-    role: "Wonder",
-    text: "The gun that everybody was afraid of, sawn down until one person could lift it. Bosses notice.",
-  },
-  [Weapon.scythe]: {
-    role: "Wonder",
-    text: "It was somebody's before. One sweep mows down whatever stands in the row. They will want it back.",
-  },
-  [Weapon.moonbeam]: {
-    role: "Wonder",
-    text: "A searchlight that has been told what it is looking for. It goes through all of them, and never strays.",
-  },
-  [Weapon.champagne]: {
-    role: "Wonder",
-    text: "A magnum from the cellar with a trigger on it. The corks leap from one guest to the next, and nobody complains about the vintage.",
-  },
-  [Weapon.typewriter]: {
-    role: "Wonder",
-    text: "From the Office of Night Work. Six letters are a dismissal, and whoever has been dismissed takes it out on the colleagues.",
   },
 };
 

@@ -2,7 +2,7 @@ import { PRESETS } from "@rookmarch/shared/combat/loadouts";
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { type RoomMember, type Side, votesNeeded } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 
@@ -124,13 +124,8 @@ function PersonRow({ person, team, plan, order }: PersonRowProps): JSX.Element {
     <li class={isSelf ? "self" : undefined}>
       <span class="name">{isSelf ? "You" : name}</span>
       {id === plan.hostId && <small class="host">Host</small>}
-      {/* Everybody has the same in a night. */}
-      {plan.settings.mode !== Mode.night && (
-        <>
-          <small class="trade">{TRADE_NAMES[trade]}</small>
-          <Icon outline={weaponOutline(PRESETS[trade][team].primary)} name="" />
-        </>
-      )}
+      <small class="trade">{TRADE_NAMES[trade]}</small>
+      <Icon outline={weaponOutline(PRESETS[trade][team].primary)} name="" />
       {plan.hostId === null && plan.isPlaying && <VoteButton person={person} plan={plan} order={order} />}
       {isHost && !isSelf && (
         <button

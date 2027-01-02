@@ -1,15 +1,13 @@
-import type { HandWeapon, ThrownWeapon } from "@rookmarch/shared/combat/arsenal";
-import { NO_FIREARM } from "@rookmarch/shared/combat/firearm";
+import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { loaded } from "@rookmarch/shared/combat/firearm";
 import { type Loadout, type LoadoutSet, type Trade, tradeOf } from "@rookmarch/shared/combat/loadouts";
 import {
   type Arms,
-  type Carried,
   DRAW_TICKS,
   enriched,
   exchanged,
   type FoundWeapon,
   FULL_HEALTH,
-  forNight,
   freshSoldier,
   fullHealth,
   heldFirearm,
@@ -19,17 +17,14 @@ import {
   SLOW_TICKS,
   type Soldier,
   shownWeapon,
-  stocked,
-  takenUp,
-  throwing,
   withSpares,
   withThrown,
 } from "@rookmarch/shared/combat/soldier";
+import type { Finds } from "@rookmarch/shared/last-stand/finds";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { leanToRight } from "@rookmarch/shared/movement/leaning";
 import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
 import { isDiving, isSwimming, sunkFeet } from "@rookmarch/shared/movement/swimming";
-import { type Drink, NO_DRINKS } from "@rookmarch/shared/night/drinks";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { BASE_POINT } from "@rookmarch/shared/spawn-points";
@@ -239,11 +234,6 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, body };
   }
 
-  /** Leaves them nothing but these for the night. */
-  strip(weapons: Omit<Carried, "first">, thrown: ThrownWeapon): void {
-    this.#soldier = forNight(this.#soldier, weapons, thrown);
-  }
-
   /** Gives them so many magazines for each weapon, all that they can carry by default. */
   loadUp(magazines?: number): void {
     this.#soldier = withSpares(this.#soldier, magazines);
@@ -253,18 +243,9 @@ export class Fighter {
     this.#soldier = withThrown(this.#soldier);
   }
 
-  /** From now on they throw this. */
-  throwInstead(weapon: ThrownWeapon): void {
-    this.#soldier = throwing(this.#soldier, weapon);
-  }
-
   /** Makes them feel better, by so much or as far as they can. */
   heal(health: number): void {
     this.#health = Math.min(this.#fullHealth, this.#health + health);
-  }
-
-  takeUp(weapon: HandWeapon): void {
-    this.#soldier = takenUp(this.#soldier, weapon);
   }
 
   /** Takes a weapon in exchange for one of theirs. Returns what they leave there, the same thing if they took nothing. */
@@ -274,15 +255,11 @@ export class Fighter {
     return left;
   }
 
-  drink(drink: Drink): void {
+  /** What they have found helps them from now on. */
+  makeUseOf(finds: Finds): void {
     const before = this.#fullHealth;
-    this.#soldier = { ...this.#soldier, drinks: this.#soldier.drinks | drink };
+    this.#soldier = { ...this.#soldier, finds };
     this.#health += this.#fullHealth - before;
-  }
-
-  /** Takes the good of a drink away again. */
-  useUp(drink: Drink): void {
-    this.#soldier = { ...this.#soldier, drinks: this.#soldier.drinks & ~drink };
   }
 
   get #fullHealth(): number {
@@ -293,13 +270,6 @@ export class Fighter {
   /** Lets a blow slow them down. */
   slow(): void {
     this.#soldier = { ...this.#soldier, slowTicks: SLOW_TICKS };
-  }
-
-  /** One of the dead lies on them, or lets go of them. */
-  pin(isPinned: boolean): void {
-    if (this.#soldier.isPinned !== isPinned) {
-      this.#soldier = { ...this.#soldier, isPinned };
-    }
   }
 
   /** Something throws them through the air, in metres per second. */
@@ -315,12 +285,10 @@ export class Fighter {
     this.#soldier = {
       ...this.#soldier,
       isDown: true,
-      isPinned: false,
       arms: {
         ...arms,
-        weapons: { ...arms.weapons, first: null, second: pistol },
-        first: NO_FIREARM,
-        second: { ...stocked(pistol, false, NO_DRINKS), reserve: null },
+        weapons: { ...arms.weapons, second: pistol },
+        second: { ...loaded(ARSENAL[pistol]), reserve: null },
         slot: Slot.second,
         throwTicks: 0,
         blowTicks: 0,
@@ -415,7 +383,7 @@ export class Fighter {
     }
     this.#respawnTicks = RESPAWN_TICKS;
     this.#putAway = null;
-    this.#soldier = { ...this.#soldier, isAlive: false, isDown: false, isPinned: false };
+    this.#soldier = { ...this.#soldier, isAlive: false, isDown: false };
     return true;
   }
 

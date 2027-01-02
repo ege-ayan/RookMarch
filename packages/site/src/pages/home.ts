@@ -1,6 +1,6 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { TEAM_STORIES } from "@rookmarch/client/armoury/stories";
-import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { USUAL_LENGTH } from "@rookmarch/shared/room-plan";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 
@@ -19,7 +19,7 @@ const COUNTS: readonly (readonly [count: number, what: string, path: string])[] 
   [weapons.length, "weapons", "/weapons/"],
   [tanks.length, "tanks and cars", "/vehicles/tanks/"],
   [aircraft.length, "aircraft", "/vehicles/aircraft/"],
-  [BATTLE_MAP_IDS.length, "maps", "/maps/"],
+  [MAP_IDS.length, "maps", "/maps/"],
   [0, "downloads", GAME],
 ];
 
@@ -96,7 +96,7 @@ export function homePage(): Page {
     <section class="atlas">
       <h2>Places to break</h2>
       <p>From a hall in Stalingrad to a canal in Trieste, each a kilometre long. All of them by day, and all of them <a href="/manual/#night">by night</a>.</p>
-      <div>${BATTLE_MAP_IDS.map((id) => {
+      <div>${MAP_IDS.map((id) => {
         const { pictures, setting } = storyOf(id);
         const [[picture, alt] = ["hero", ""]] = pictures;
         return html`<a href="${mapPath(id)}"><img src="${scene(picture)}" width="1280" height="720" loading="lazy" alt="${alt}" /><strong>${mapOf(id).name}</strong><span>${setting}</span></a>`;

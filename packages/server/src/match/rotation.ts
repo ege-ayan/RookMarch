@@ -1,7 +1,7 @@
 import { STAND_MAP_IDS } from "@rookmarch/shared/last-stand/positions";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
-import { BATTLE_MAP_IDS, NIGHT_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { MAP_IDS } from "@rookmarch/shared/maps/maps";
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
 import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 
@@ -20,8 +20,7 @@ const TURNS = [
   MapId.trieste,
 ] as const;
 
-/** Where the dead get up, in each of the modes that are about them. */
-const NIGHTS = [MapId.hotelMorgenruh] as const;
+/** Where the dead get up. */
 const STANDS = [MapId.mortain] as const;
 
 /** One or more times of day that take turns. */
@@ -42,9 +41,7 @@ function mapIdsFor(mode: Mode): readonly MapId[] {
   switch (mode) {
     case Mode.zones:
     case Mode.battle:
-      return BATTLE_MAP_IDS;
-    case Mode.night:
-      return NIGHT_MAP_IDS;
+      return MAP_IDS;
     case Mode.lastStand:
       return STAND_MAP_IDS;
   }
@@ -63,8 +60,6 @@ function turnsOf(mode: Mode): Rotation {
     case Mode.zones:
     case Mode.battle:
       return TURNS;
-    case Mode.night:
-      return NIGHTS;
     case Mode.lastStand:
       return STANDS;
   }

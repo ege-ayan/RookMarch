@@ -4,17 +4,9 @@ import type { RoomSettings } from "@rookmarch/shared/room-plan";
 import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
-import { furthestAct } from "../night/furthest-act.ts";
 import { Picker, type PickerProps } from "../picker/picker.tsx";
 import { mapPicture } from "../pictures/pictures.ts";
-import {
-  GAME_CHOICES,
-  HOUR_CHOICES,
-  LENGTH_CHOICES,
-  MAP_CHOICES,
-  nightActChoices,
-  POINT_CHOICES,
-} from "./rule-choices.ts";
+import { GAME_CHOICES, HOUR_CHOICES, LENGTH_CHOICES, MAP_CHOICES, POINT_CHOICES } from "./rule-choices.ts";
 
 type RulesFormProps = {
   settings: RoomSettings;
@@ -44,7 +36,6 @@ export function RulesForm({ settings, firstMap, isDisabled, onChange }: RulesFor
       />
       {/* The dead come where they can, by night, and until it is over. */}
       {!isAgainstTheDead(mode) && <BattleRules settings={settings} isDisabled={isDisabled} onChange={onChange} />}
-      {mode === Mode.night && <NightRule settings={settings} isDisabled={isDisabled} onChange={onChange} />}
       <Switch
         label="Friendly fire"
         isOn={hasFriendlyFire}
@@ -130,22 +121,6 @@ function BattleRules({ settings, isDisabled, onChange }: SomeRulesProps): JSX.El
         }}
       />
     </>
-  );
-}
-
-function NightRule({ settings: { nightAct }, isDisabled, onChange }: SomeRulesProps): JSX.Element | null {
-  // The host may have got further than whoever looks on.
-  const acts = nightActChoices(Math.max(furthestAct(), nightAct));
-  return (acts[0]?.choices.length ?? 0) < 2 ? null : (
-    <Rule
-      label="Begins with"
-      value={nightAct}
-      groups={acts}
-      isDisabled={isDisabled}
-      onChange={(wanted) => {
-        onChange({ nightAct: wanted });
-      }}
-    />
   );
 }
 

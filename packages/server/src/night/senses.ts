@@ -10,9 +10,9 @@ const NOISE = { shot: 1, sprint: 0.6, step: 0.25, sprintSpeed: 5.2, stepSpeed: 2
 /** So long a shot is still in everybody's ears. */
 const ECHO_TICKS = TICKS_PER_SECOND;
 
-type Known = { weapon: HandWeapon; rounds: number; reloadTicks: number; loudUntil: number };
+type Known = { weapon: HandWeapon; rounds: number; loudUntil: number };
 
-/** What there is to notice about people: how loud they are, and when they load an empty weapon. */
+/** What there is to notice about people: how loud they are. */
 export class Senses {
   readonly #known = new Map<number, Known>();
 
@@ -26,15 +26,13 @@ export class Senses {
     return { id, feet, yaw: look.yaw, noise: isLoud ? NOISE.shot : steps };
   }
 
-  /** Lets a tick pass for somebody. True when they begin to load a weapon that is empty. */
-  listen({ id, soldier: { arms } }: Fighter, tick: number): boolean {
-    const { rounds, reloadTicks } = heldFirearm(arms);
+  /** Lets a tick pass for somebody. */
+  listen({ id, soldier: { arms } }: Fighter, tick: number): void {
+    const { rounds } = heldFirearm(arms);
     const weapon = heldWeapon(arms);
     const before = this.#known.get(id);
-    const isSame = before?.weapon === weapon;
-    const hasFired = isSame && rounds < before.rounds;
+    const hasFired = before?.weapon === weapon && rounds < before.rounds;
     const loudUntil = hasFired ? tick + ECHO_TICKS : (before?.loudUntil ?? 0);
-    this.#known.set(id, { weapon, rounds, reloadTicks, loudUntil });
-    return isSame && before.reloadTicks === 0 && reloadTicks > 0 && rounds === 0;
+    this.#known.set(id, { weapon, rounds, loudUntil });
   }
 }

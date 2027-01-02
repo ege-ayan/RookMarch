@@ -42,7 +42,6 @@ Last updated: 30 December 2026
 - the host picks the game, the map, the time of day, how long a match is, how many points win it, friendly fire, and whether strangers may join by quick match once it runs,
 - the host says how many bots a side has and how good they are (4.6), for all of them at once. Each can also be set up on its own, with a kind of loadout too, and is then left as it is until the host says otherwise,
 - everybody picks and fills their loadouts, and changes sides as long as there is a place,
-- a night takes no map and no time of day: there is one hotel, and it is always night. The host picks the act with which it begins, out of those that they have reached before,
 - the host starts the match, may end it and come back to the lobby, and may send people away.
 
 Only the host sees what only the host can change; everybody else reads the same rules as plain text.
@@ -65,7 +64,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 **Loading:** at first a screen with a bar covers everything until the font, the pictures, the first map and the shaders are there (`packages/client/src/loading`). `index.html` shows the same screen before the script has arrived. A match whose map is not there yet waits behind the same screen, with the name of that map. The screen waits for the picture of the map on paper too, which the worker draws right after the map. In a lobby nobody has to wait: the map is built while people choose, so that the match begins at once.
 
-**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. By night these are 40 % of that for whoever shows no light, and 130 % for whoever does (`CLARITY` in `shared/src/maps/hour.ts`, which bots go by too). Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody. In a night there is no map at all: nobody is to know what is behind the next door.
+**On the map:** a corner of the screen shows the surroundings, and M the whole map, with the land around the world drawn too, so that nothing is black; at the base M also changes the choice of vehicle. Friends always show. An enemy shows while the player or anyone on their side has them in sight: within the view of a living friend, with neither blocks nor smoke between them, and near enough: 130 m for a soldier, 260 m for a tank, 450 m for an aircraft. By night these are 40 % of that for whoever shows no light, and 130 % for whoever does (`CLARITY` in `shared/src/maps/hour.ts`, which bots go by too). Out of sight they fade away within 3 seconds, where they were last seen. Tanks and aircraft show by their own icons. So do the boxes of ammunition, the strongholds and the light vehicles that wait for somebody.
 
 **Pointing out a place:** T or the middle mouse button marks what the player looks at, or the place under the pointer on the open map (`shared/src/beacons.ts`). Their team sees it in the world and on the map for 14 seconds, one place for each person. Bots listen, but not too much: up to three who have nothing better to do and are within 170 m go there, each with a chance of 60 %, and a zone that somebody has pointed out counts as 70 m nearer when they choose one.
 
@@ -89,7 +88,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 - A zone or a stronghold that changes hands is announced to everybody with a badge in the middle of the screen, what it means, and one sound for whoever gained it and another for whoever lost it.
 
-**After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Nothing skips this. Whoever has only themselves to blame sees no killer. A night has none of this: there the dead wait for the end of the wave.
+**After a death** the player first sees for 3 seconds who killed them, with what and from how far, while their head turns that way. Then the camera shows the killer for 3 seconds, live and not as a replay. Only then comes the map with the choice before the next life. Nothing skips this. Whoever has only themselves to blame sees no killer.
 
 **Strongholds** lie on the outskirts of every battle map, two of them, and only one on El Guettar (`shared/src/strongholds.ts`). No two maps have the same ones, which is part of what tells them apart (2.2). They are taken like zones, in every game, and give no points to a team. What they give is an advantage to everybody on the side that holds them, for as long as it does:
 
@@ -100,7 +99,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 | Arms dealer | More ammunition, and one more of whatever is on G |
 | Radio mast | Shows every enemy on the map for a moment, every 15 seconds |
 
-**Respawn:** whoever has died comes back when they press the button, 8 seconds after their death at the earliest, which the button itself counts down, and nobody comes into a match before they ask for it either. There is no setting for it. Only bots come back by themselves. In a night the same holds once the wave is over. So everybody can study the map for as long as they like. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
+**Respawn:** whoever has died comes back when they press the button, 8 seconds after their death at the earliest, which the button itself counts down, and nobody comes into a match before they ask for it either. There is no setting for it. Only bots come back by themselves. So everybody can study the map for as long as they like. The mouse stays locked meanwhile and the game draws the pointer itself (`controls/pointer.ts`), because browsers do not let a page lock it again right after it was free. Those on foot begin in the spawn area nearest to the battle. An area is closed while an enemy is within 45 m of it, or sees it from within 110 m.
 
 **Spawn points:** whoever goes in on foot may also begin at any zone or stronghold that their side holds (`shared/src/spawn-points.ts`), chosen on the map. They come in on a ring 13 to 25 m around the flag, on open ground and out of sight of enemies if there is such a place. The point is closed while an enemy stands in it or its flag is on the way down. Vehicles always come from the base. Bots use these points for about half of their lives, as vehicles need crews.
 
@@ -119,7 +118,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 
 These maps cover every pairing of the three factions, each twice. All six were built on 28 December 2026 in place of the first four (Sainte-Aurore, Red Foundry, Kasr el-Wadi, Eisbrück), which were too small and too plain. They are described in [MAPS.md](MAPS.md). **On every map each side has every kind of tank and aircraft that it owns:** two medium tanks, a heavy one and an anti-aircraft tank, two fighters, an interceptor and a dive bomber.
 
-Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Hotel Morgenruh is for the night of the dead alone: it has no sides to hold, so teams are never sent there. It took the place of Vauclair Mill, Hollenfels and Saltgrave on 30 December 2026, as one map done properly frightens more than three. Later candidate: the Ardennes.
+Crossroads, the small village of M1, is gone since 29 December 2026: it never became a map as good as the others. Only the tests still use it. Later candidate: the Ardennes.
 
 **Time of day.** Every battle can be fought by day or by night (`shared/src/maps/hour.ts`). A host picks "Time": day, night, or both in turns. Quick matches have them in turns, in a row of five beside the row of six maps, so that every map comes by both. By night:
 
@@ -164,7 +163,7 @@ There are no classes. Everybody has five slots, each with a name of up to 18 let
 - **Choosing:** in the lobby, before each life and in the menu behind Esc, from a list that shows all weapons at once with what they can do. The browser remembers the slots. They get their names in the armoury. A change applies at once near the start, and otherwise with the next life. The first five are filled already: rifleman, assault, machine gunner, tank hunter, marksman.
 - **What somebody fights as** follows from the primary weapon (`tradeOf`): lists of players show it, and so do the bots. These have loadouts of their own (`PRESETS`) and never carry a scoped rifle unless a host wants it so.
 - **Ammunition is limited** to a few magazines, by weapon: six clips for a Garand, two drums for a PPSh-41, three rockets for a bazooka. Boxes stand on every map and serve everybody without end, every 12 seconds. They show on the map and, when one is near, as a sign on the screen. An ammo box that somebody sets down stands for 90 seconds and serves its team 10 times. No box gives back boxes or signal smoke, or there would be no end to them.
-- **Weapons of the fallen:** what somebody had in their hands when they fell lies there for 30 seconds, with the rounds that were left. F takes it, whichever side it is from, and leaves the player's own primary or secondary in its place. The loadout has its say again with the next life. Bots leave them where they are, and in a night weapons are bought (`shared/src/combat/dropped-weapons.ts`).
+- **Weapons of the fallen:** what somebody had in their hands when they fell lies there for 30 seconds, with the rounds that were left. F takes it, whichever side it is from, and leaves the player's own primary or secondary in its place. The loadout has its say again with the next life. Bots leave them where they are (`shared/src/combat/dropped-weapons.ts`).
 - **No running and gunning:** nobody fires while sprinting or right after it. Walking and jumping spread the shots and open the crosshair. Standing still brings both back within about a second, not at once.
 - **Machine guns** hit hard for whoever stands, and exactly for whoever aims and crouches or lies.
 - **Blades:** the spade kills with one blow, up to 3.6 m away and even two people at once. The knife is quicker, takes 80 of 100, and kills with one stab in the back. Nobody strikes with the butt any more. Bots strike whoever is within reach.
@@ -289,7 +288,7 @@ They have no armour: bullets hurt them, and whoever sits in them. They crush nob
 - **Armour:** a rocket does 430 from the front, 620 from the side and 880 from the rear, before the plates of the tank take their share. What comes in at less than about 16° to a plate glances off and does 15 % of that. Ordinary bullets do nothing. Flak tanks are open at the top: what comes from above does 2.6 times the damage, and the bullets of aircraft and rifles get in there too.
 - **Inside:** whatever gets through goes on as a shell and a cone of splinters, and what these reach is broken for a while: tracks (stands still, 6 s), engine (crawls, 12 s), gun (cannot fire, 5 s), turret ring (hardly turns, 10 s), crew (loads slowly, 10 s). A hit on the ammunition does 1.6 times the damage. The crew mends all of it by itself, though none of the health, and a repair kit mends both at once. Signs above the health say what is broken (`vehicles/tank-insides.ts`, `tank-faults.ts`).
 - **The picture of a hit:** whoever hits a tank sees it at the edge of the screen with its insides, the way of the shell, the splinters, what is broken, and what the tank has left. The server sends where and how, and the client works out the splinters with the same rule.
-- **X-ray:** a button in the armoury and on the website lets the skin of a tank, a car, an aircraft or a firearm turn to glass from one end to the other. Behind it lies what the real one had: engine and gearbox, breech and racks of shells, the crew at their work, spars, fuel tanks and cables, bolt, spring and the rounds in the magazine. Labels name the parts, and pointing at one tells what it does. Tanks and cars also show how thick each plate is. The picture of a hit uses the same insides, and all of the crew that can be seen there can be hit (`packages/client/src/scene/insides`). Blades and the wonder weapons of the night have none.
+- **X-ray:** a button in the armoury and on the website lets the skin of a tank, a car, an aircraft or a firearm turn to glass from one end to the other. Behind it lies what the real one had: engine and gearbox, breech and racks of shells, the crew at their work, spars, fuel tanks and cables, bolt, spring and the rounds in the magazine. Labels name the parts, and pointing at one tells what it does. Tanks and cars also show how thick each plate is. The picture of a hit uses the same insides, and all of the crew that can be seen there can be hit (`packages/client/src/scene/insides`). Blades have none.
 - **Tracers:** every second round of a flak tank is neon green. The guns of aircraft fire tracers too.
 - **Explosions:** spare friends, but not whoever caused them. A team cannot damage its own tanks.
 - **Wrecks:** burn for 20 seconds.
@@ -381,7 +380,7 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 | Lobby API | Hono, Zod | Small, typed, runs on both Workers and Node |
 | Menus | Preact. The HUD is plain DOM | Lightweight |
 | Audio | Web Audio | Positional audio is built in |
-| Tests | Vitest, Playwright | |
+| Tests | Vitest, Playwright | CI fails when unit tests reach less of the code than each `vitest.config.ts` asks for. They ask for what each part needs, not for what it has: 95% of the lines of the server, the shared rules and the website, and 90% of what the client works out. What only draws, sounds or listens is left to the browser tests and does not count, as its `vitest.config.ts` lists. CI does not run again on `main`: a pull request has to be up to date with it |
 | Linting | Biome, Oxlint (type-aware rules) | Details in 4.10 |
 
 **Why no physics engine:** client prediction replays past inputs on every correction. In a general-purpose engine that means simulating the whole world again, and every explosion would rebuild a collision mesh. AABB and ray tests on a voxel grid are both simpler and very fast.
@@ -517,7 +516,7 @@ Measured on 29 December 2026 on the owner's Mac by day with 24 soldiers, at 60 f
 **Decision: Cloudflare first, a VPS if that fails.** We expect about 10 hours of play per month in total at the start.
 
 - **Addresses:** `play.rookmarch.party` is the game, with the lobby and the rooms on the same address. `rookmarch.party` and `www.rookmarch.party` show the website. That is a Worker of its own (`packages/site`), so that changing it never disconnects a match. All it does is leave one address for every page: `www` and a missing slash at the end lead there for good. An invite link typed without `play.` is sent on to the game.
-- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle and battle map, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. It says nothing of the Night Shift while that is closed, and its former addresses lead to the nearest page for as long (`public/_redirects`). The bar at the top has all parts of the site and a play button. In a narrow window the parts wait behind a menu button, which works without a script too. Phones and tablets get no play button anywhere, as the game does not run on them.
+- **Website:** a static page for every weapon, loadout, piece of equipment, vehicle and battle map, and a field manual. The build writes them from the armoury and the tables of the game, so a new weapon or a changed number gets there by itself. Only a new map needs a text of its own (`map-stories.ts`). The models can be turned with the armoury's own code, which loads when one comes into view. Without a script there is a picture. Former addresses lead to the nearest page (`public/_redirects`). The bar at the top has all parts of the site and a play button. In a narrow window the parts wait behind a menu button, which works without a script too. Phones and tablets get no play button anywhere, as the game does not run on them.
 - **Being found:** every page has a title and a description of its own (built in `src/discovery`, with the real name of a thing, as people search for "Bf 109" and not for "Messerschmitt"), structured data, a share card and a Markdown version for language models, listed in `/llms.txt`. Weapons and machines also have the history of the real one, and the manual has guides, because a page with nothing but our numbers is not worth finding. A release compares what each page says with what is online, dates the changed ones in the sitemap and reports them to IndexNow. Invitations (`/r/…`) are not indexed.
 - **Headers:** `_headers` of both lets a page run and load only what comes from its own address and Cloudflare's visitor counter, and nobody may put it into a frame. A game portal that wants to embed the game needs an exception there (`frame-ancestors`, `X-Frame-Options`).
 - **Account:** everything runs in an account of its own on the Workers Paid plan. Wrangler signs in to it with a profile named `rookmarch` that is bound to this folder.
@@ -563,7 +562,7 @@ Additions for the game:
 - **Models are defined in code.** Weapons, vehicles and buildings are assembled from boxes and layers in TypeScript files. They are tracked in Git and need no external tool. MagicaVoxel (`.vox`) files can be imported too.
 - **Model viewer:** a development page that shows any model on a turntable.
 - **Maps:** built in code in `packages/shared/src/maps`, from a height function, lists of places and the pieces in `kit`. Client and server build the same world in 1 to 1.5 seconds, so no player ever downloads a map. A server at Cloudflare took 5 to 16 seconds for it, with what bots must know of the ground. So the release script works all maps out beforehand and puts them online as files of 1 to 4 MB (`cloudflare/arenas.ts`), which a room opens in about 20 ms. They also hold the ways to every goal of bots over untouched ground, compressed one by one (`bots/ways.ts`). Otherwise a server searches for all of them within the first seconds of a match, which is when it fell behind. Their path has a mark of what is in them, so that a room never opens the maps of another release while one spreads. Without these files, as in development, it builds them itself. `packages/server/test/maps` holds every map to the rules of [MAPS.md](MAPS.md).
-- **Audio:** guns, blasts, engines, steps and hits are cut from CC0 recordings. `packages/tools/src/recordings` says which part of which recording makes which sound, and writes the files with their origins beside them (`packages/client/src/audio/recordings/SOURCES.md`). Each has several takes, so that none is heard twice in a row. A shot is dry and sharp from near and only a low roll from afar, arrives as late as sound does, and is muffled behind walls. Bullets that pass crack. Under all of it lies wind and, during a battle, one far away. Loud moments are levelled as a whole, a blast lets everything else sink for a moment, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. The browser still synthesises what nobody has recorded, such as the weapons and the dead of the Night Shift.
+- **Audio:** guns, blasts, engines, steps and hits are cut from CC0 recordings. `packages/tools/src/recordings` says which part of which recording makes which sound, and writes the files with their origins beside them (`packages/client/src/audio/recordings/SOURCES.md`). Each has several takes, so that none is heard twice in a row. A shot is dry and sharp from near and only a low roll from afar, arrives as late as sound does, and is muffled behind walls. Bullets that pass crack. Under all of it lies wind and, during a battle, one far away. Loud moments are levelled as a whole, a blast lets everything else sink for a moment, and beyond 40 sounds at once the quiet ones are left out: too many at a time crackled. The browser still synthesises what nobody has recorded.
 - **Music:** none. It covered what a player has to hear: steps, shots and engines.
 
 ## 6. Roadmap
@@ -584,7 +583,7 @@ Ordered by risk: first the parts that could sink the game (networking, destructi
 | **M9 Movement and feel** | Part A of 6.1 | A round on foot feels right to the owner |
 | **M10 Vehicles** | Part B of 6.1 | Every vehicle type has a use and a counter |
 | **M11 Maps and factions** | Part C of 6.1, the Comintern, 3 maps, recorded audio | The v1 list in section 2 is complete |
-| **M12 Co-op** | Part D of 6.1 | Friends finish a mission and a night of zombies together |
+| **M12 Co-op** | Part D of 6.1 | Friends finish a mission together |
 | **M13 Release** | Lobby polish, balance, settings, tutorial hints, monitoring | A closed test with 24 real players runs without problems |
 
 Vehicles come before destruction and full matches because they are what sets the game apart. Shooting comes before them because tank guns, aircraft guns and rockets all build on bullets, damage and respawning.
@@ -605,7 +604,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies, alone or together: waves, points spent in a store between them (MW3 Survival, Black Ops Zombies), and mini bosses in the manner of Left 4 Dead 2. Designed in [ZOMBIES.md](ZOMBIES.md), which also says how far it is built. The menu calls it Night Shift. It was written anew on 30 December 2026: one night in one hotel instead of 100 waves on three maps, with a film before it. The owner did not like that one either, so since 31 December 2026 nobody can choose it (`OFFERED_MODES` in `shared/src/rules.ts`), and the menu, the armoury and the website leave it out. Designed anew on 2 January 2027 as several modes without a story or a shop, on the battle maps and with the game's own soldiers as the dead. Last Stand comes first. The code of the hotel goes once that can be played.
+- Zombies: tried and taken out. The Night Shift went through waves with a store on three maps and then one night in a hotel, and neither was good enough. Its code is gone since 2 January 2027; the history of the repository has it up to v1.5.0. Several modes without a story or a shop are made in its place, on the battle maps and with the game's own soldiers as the dead. Last Stand comes first ([ZOMBIES.md](ZOMBIES.md)).
 
 ### 6.2 The great rework: loadouts, light vehicles and strongholds
 
@@ -618,7 +617,6 @@ Decided and built on 29 December 2026 after the owner's notes. The rules are in 
 | Leaning, climbing, falls along a logarithm | 2.8 |
 | Strongholds, length and points of a match, people among bots, five buttons in the menu, one medal at a time, coming back only when asked | 2.1 |
 | Crossroads gone | 2.2 |
-| A night begins with a pistol, a combat knife and grenades | [ZOMBIES.md](ZOMBIES.md), part B, section 3 |
 
 ### 6.3 The owner's notes of 30 December 2026
 
@@ -661,7 +659,7 @@ Berlin still leans to the west, which won 17 of 26 matches with the new zones (1
 
 Planned on 30 December 2026, not built yet.
 
-**What it is.** The match of somebody who plays alone, against bots or in a Night Shift, runs in their own browser instead of in a Durable Object. It is the same match by the same rules, not a second game mode.
+**What it is.** The match of somebody who plays alone, against bots, runs in their own browser instead of in a Durable Object. It is the same match by the same rules, not a second game mode.
 
 **Why**
 - No way to a server and back: the round trip is gone, and a bad network no longer matters.
@@ -682,7 +680,7 @@ Money is not the reason. An hour alone on the server costs about $0.007, and an 
 
 | Part | Today | Then |
 |---|---|---|
-| Match, bots, night (83 files) | In `packages/server`, already without anything of Cloudflare | A package of its own, `packages/match`, which knows neither the DOM nor Node, like `shared`. Server and client both use it |
+| Match, bots | In `packages/server`, already without anything of Cloudflare | A package of its own, `packages/match`, which knows neither the DOM nor Node, like `shared`. Server and client both use it |
 | Clock | `RoomObject` calls `Room.step` by a `TickSchedule` | A worker of the client does the same (`play/match-worker.ts`), and stops the clock for a pause |
 | Line | `RoomConnection` opens a `WebSocket` | It is given a line: a socket, or the port of the worker. The packets stay the same bytes, so nothing after it knows the difference, and `?lag=150` still works |
 | Maps | The server opens arenas that a release has saved | The worker builds the map, so nobody downloads one. The saved ways of bots stay a matter of the server; without them bots search for their ways |
@@ -691,21 +689,21 @@ Money is not the reason. An hour alone on the server costs about $0.007, and an 
 
 **Measured** on an M4 under Node, one minute of a match with a map built on the spot and no saved ways:
 
-| | Berlin, 24 bots | Stalingrad, 24 bots | Hollenfels (gone since), night |
-|---|---|---|---|
-| Building the map | 1.0 s | 1.3 s | 1.0 s |
-| Grids for bots and the dead | 0.8 s | 0.7 s | 1.0 s |
-| Tick in the first 5 seconds, median / p99 | 2.1 / 7.4 ms | 2.1 / 7.1 ms | under 1 ms |
-| Tick after that, median / p99 | 1.0 / 3.1 ms | 1.0 / 3.0 ms | 0.1 / 0.5 ms |
+| | Berlin, 24 bots | Stalingrad, 24 bots |
+|---|---|---|
+| Building the map | 1.0 s | 1.3 s |
+| Grids for bots | 0.8 s | 0.7 s |
+| Tick in the first 5 seconds, median / p99 | 2.1 / 7.4 ms | 2.1 / 7.1 ms |
+| Tick after that, median / p99 | 1.0 / 3.1 ms | 1.0 / 3.0 ms |
 
-A tick may take 16.6 ms, so there is room for a computer that is half as fast. The night was measured in its first minute only, with few of the dead. The worker is 0.9 MB of script, 0.27 MB compressed, and loads only with the first room.
+A tick may take 16.6 ms, so there is room for a computer that is half as fast. The worker is 0.9 MB of script, 0.27 MB compressed, and loads only with the first room.
 
 **Steps.** Each one can go online by itself.
 
-1. **Measure on the reference devices (4.8)** in a real browser: the tick, the frame rate beside it, the memory, and a late wave of a night. *Done when* the p99 of the tick stays under 12 ms and the frame rate keeps to its target. Otherwise the server keeps the matches, and the plan ends here.
+1. **Measure on the reference devices (4.8)** in a real browser: the tick, the frame rate beside it and the memory. *Done when* the p99 of the tick stays under 12 ms and the frame rate keeps to its target. Otherwise the server keeps the matches, and the plan ends here.
 2. **`packages/match`:** move the files and their tests, and hand in gzip and the check of names. *Done when* the server does what it did, and the package compiles without the types of Node, the DOM and Cloudflare.
 3. **The line:** `RoomConnection` takes one instead of an address. *Done when* all tests pass without a change to what they expect.
-4. **The worker:** a room in the browser, at first only with `?alone` in the address. *Done when* a browser test plays a battle and a night while every request to `/api` is refused.
+4. **The worker:** a room in the browser, at first only with `?alone` in the address. *Done when* a browser test plays a battle while every request to `/api` is refused.
 5. **The lobby starts in the browser,** and inviting moves it. *Done when* a friend who follows the link finds the same map, rules and bots, and browser tests cover both ways to play.
 6. **The pause.** *Done when* a match goes on after ten minutes exactly where it stood.
 
@@ -718,7 +716,7 @@ A tick may take 16.6 ms, so there is room for a computer that is half as fast. T
 | Moving a room loses something | The move sends the same orders as the host's own clicks (`RoomOrder`), so whatever a host can set can be moved |
 | The browser tests no longer reach the server | Those with a friend invite somebody and so run on it. Those that are about the server open a room by quick match |
 
-**Later, and not decided:** rooms that a friend hosts. They would need a direct line between browsers, a server that brings them together and passes on what cannot get through, and an answer to what happens when the host leaves. The host could also cheat. So they suit friends, above all the four of a Night Shift, and never quick matches.
+**Later, and not decided:** rooms that a friend hosts. They would need a direct line between browsers, a server that brings them together and passes on what cannot get through, and an answer to what happens when the host leaves. The host could also cheat. So they suit friends, and never quick matches.
 
 ## 7. Risks
 

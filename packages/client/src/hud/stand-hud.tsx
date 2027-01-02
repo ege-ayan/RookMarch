@@ -1,9 +1,9 @@
 import "./stand.css";
 
 import { DeviceKind } from "@rookmarch/shared/last-stand/devices";
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { PUSHES_PER_NIGHT } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import type { JSX } from "preact";
 
 import { Action } from "../controls/key-bindings.ts";
@@ -14,10 +14,9 @@ import { BELL, FUEL_BARREL, PARTS, TRIPOD_GUN, WIRE } from "../icons/stand-icons
 import type { HudDevice, HudTool, HudTools } from "../last-stand/builder.ts";
 import { Crossroads, FindsOffered } from "./crossroads.tsx";
 import { Lifeline } from "./lifeline.tsx";
-import { Announcement, FATE_CLASSES } from "./night-hud.tsx";
 import { Prompt } from "./prompt.tsx";
 import { StandDown } from "./stand-down.tsx";
-import type { HudStand } from "./stand-hud-state.ts";
+import type { Herald, HudStand } from "./stand-hud-state.ts";
 
 /** With so many seconds left it is time to be in place. */
 const SOON_SECONDS = 10;
@@ -39,6 +38,15 @@ export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
       {choices.length > 0 && <Crossroads choices={choices} isSecond={finds.length > 0} />}
       {self !== undefined && isDown && <StandDown self={self} nearest={stand.nearest} />}
     </>
+  );
+}
+
+function Announcement({ herald: { title, text } }: { herald: Herald }): JSX.Element {
+  return (
+    <p class="announcement">
+      {title}
+      {text !== null && <small>{text}</small>}
+    </p>
   );
 }
 
@@ -119,6 +127,12 @@ function Edges({ sides }: Pick<HudStand, "sides">): JSX.Element {
     </div>
   );
 }
+
+const FATE_CLASSES: Readonly<Record<Fate, string>> = {
+  [Fate.up]: "",
+  [Fate.down]: "down",
+  [Fate.dead]: "dead",
+};
 
 /** Everybody who holds out, under the small map. */
 function Crew({ defenders }: Pick<HudStand, "defenders">): JSX.Element {

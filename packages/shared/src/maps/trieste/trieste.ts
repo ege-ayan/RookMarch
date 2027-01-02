@@ -130,7 +130,6 @@ export const TRIESTE: GameMap = {
   zones: ZONES,
   ...OUTSKIRTS,
   tankPosts: TANK_POSTS,
-  night: null,
 };
 
 function build(world: VoxelWorld): void {

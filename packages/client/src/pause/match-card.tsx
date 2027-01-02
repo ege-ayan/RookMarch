@@ -10,7 +10,6 @@ import type { ComponentChildren, JSX } from "preact";
 import { clock } from "../hud/clock.ts";
 import { FIND_ICONS } from "../hud/find-icons.ts";
 import type { HudState } from "../hud/hud-state.ts";
-import type { HudNight } from "../hud/night-hud-state.ts";
 import type { HudStand } from "../hud/stand-hud-state.ts";
 import { ScoreBar } from "../hud/standings.tsx";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
@@ -49,7 +48,6 @@ export function MatchCard({ plan, lineup, hud, standings, children }: MatchCardP
       )}
       {!isTogether && hud !== null && hud.zones !== null && <Ground zones={hud.zones.zones} />}
       {hud !== null && hud.stand !== null && <Stand stand={hud.stand} />}
-      {hud !== null && hud.night !== null && <Night night={hud.night} />}
       {!isTogether && standings !== null && <OwnDeeds standings={standings} lineup={lineup} />}
       {children}
     </section>
@@ -157,18 +155,6 @@ function Stand({ stand }: { stand: HudStand }): JSX.Element {
         </section>
       )}
     </>
-  );
-}
-
-function Night({ night: { wave, survivors } }: { night: HudNight }): JSX.Element {
-  const self = survivors.find(({ isSelf }) => isSelf);
-  return (
-    <Figures
-      of={[
-        [wave, "wave"],
-        [self?.points ?? 0, "points"],
-      ]}
-    />
   );
 }
 

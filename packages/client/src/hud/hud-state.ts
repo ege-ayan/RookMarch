@@ -26,7 +26,6 @@ import { MathUtils } from "three";
 import type { Lamp } from "../controls/controls.ts";
 import type { Holder } from "../scene/zones/holder.ts";
 import type { HudPrompt } from "./hud-prompt.ts";
-import type { HudNight } from "./night-hud-state.ts";
 import type { HudStand } from "./stand-hud-state.ts";
 import type { HudZones } from "./zone-hud-state.ts";
 
@@ -46,8 +45,8 @@ export type HudSlot = { key: number; weapon: HandWeapon; isHeld: boolean };
 /** What a soldier on foot has. */
 export type HudGear = {
   slots: readonly HudSlot[];
-  /** What the key for it does. Null for nothing. */
-  utility: { weapon: Weapon; left: number } | null;
+  /** What the key for it does. */
+  utility: { weapon: Weapon; left: number };
   /** How much the armour under their coat still stops. */
   plates: number;
   /** They rest their weapon on sandbags. */
@@ -180,8 +179,6 @@ export type HudState = {
   offer: HudPrompt | null;
   /** Seconds until the player may be back in the match, null while they live. */
   respawnSeconds: number | null;
-  /** The player has said that they want to come back. */
-  hasAsked: boolean;
   /** Null while the player lives, and once they choose how to come back. */
   aftermath: HudAftermath | null;
   /** Null while the player has nothing to choose. */
@@ -193,8 +190,6 @@ export type HudState = {
   unlit: Exclude<Lamp, "none"> | null;
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
-  /** Null in any other match. */
-  night: HudNight | null;
   /** Null in everything but a last stand. */
   stand: HudStand | null;
   /** The zones of a match that is about them, and the strongholds of the map. Null without any. */
@@ -257,10 +252,8 @@ export function hudGear({ soldier: { arms, body }, ride }: Actor, plates: number
   const isInWater = isSwimming(body);
   const breath = Math.ceil((body.airTicks / MOST_AIR_TICKS) * BREATHS) / BREATHS;
   return {
-    slots: carried.flatMap(({ slot, weapon }) => {
-      return weapon === null ? [] : [{ key: slot, weapon, isHeld: weapon === held }];
-    }),
-    utility: thrown === null ? null : { weapon: thrown, left: thrownLeft },
+    slots: carried.map(({ slot, weapon }) => ({ key: slot, weapon, isHeld: weapon === held })),
+    utility: { weapon: thrown, left: thrownLeft },
     plates,
     isBraced,
     isAfloat: isInWater && !isDiving(body),

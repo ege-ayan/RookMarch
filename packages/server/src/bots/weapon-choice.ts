@@ -27,7 +27,7 @@ export function isShortOfAmmunition({ first }: Arms): boolean {
 
 function firearmsOf({ weapons, first, second }: Arms): Choice[] {
   const other: Choice = { slot: Slot.second, weapon: weapons.second, state: second };
-  return weapons.first === null ? [other] : [{ slot: Slot.first, weapon: weapons.first, state: first }, other];
+  return [{ slot: Slot.first, weapon: weapons.first, state: first }, other];
 }
 
 function isLauncher(weapon: HandWeapon): boolean {

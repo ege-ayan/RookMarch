@@ -25,8 +25,9 @@ function pose(id: number, isLit: boolean): PlayerPose {
       isParachuting: false,
       isReloading: false,
       isMarked: false,
+      isDown: false,
     },
-    ...{ isDown: false, isClimbing: false, isSwimming: false },
+    ...{ isClimbing: false, isSwimming: false },
   };
 }
 

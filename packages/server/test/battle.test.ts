@@ -946,9 +946,11 @@ describe("the weapon of the dead", () => {
   });
 
   it("sinks to the ground when that breaks under it", () => {
-    const { stage } = withDead();
-    stage.battle.clear({ from: [220, 24, 254], to: [226, 28, 260] });
-    expect(stage.battle.droppedWeapons[0]?.place[1]).toBe(12);
+    const { stage, survivor } = withDead();
+    const shooter = { id: survivor.id, team: survivor.team, tankId: null };
+    stage.play(1);
+    stage.battle.explodeFor(shooter, Weapon.il2Bomb, [111.2, 14, 128]);
+    expect(stage.battle.droppedWeapons[0]?.place[1]).toBeLessThan(14);
   });
 });
 

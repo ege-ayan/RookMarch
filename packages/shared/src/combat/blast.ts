@@ -8,8 +8,8 @@ import type { Target } from "./hit-boxes.ts";
 /** What a blast takes from someone. Whoever is wholly behind blocks is safe. */
 export function blastDamage(world: VoxelWorld, blast: Blast, from: Position, target: Target): number {
   const [x, y, z] = target.feet;
-  const { size = 1 } = target;
   const { height, eyes } = sizeOf(target);
+  const { size = 1 } = target;
   const nearest: Position = [x, Math.min(y + height * size, Math.max(y, from[1])), z];
   const metres = Math.hypot(nearest[0] - from[0], nearest[1] - from[1], nearest[2] - from[2]);
   const share = 1 - Math.max(0, metres - PLAYER_HALF_WIDTH * size) / blast.metres;

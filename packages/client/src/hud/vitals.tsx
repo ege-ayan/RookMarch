@@ -13,7 +13,6 @@ import { FIND_ICONS } from "./find-icons.ts";
 import { FlightPanel } from "./flight-panel.tsx";
 import type { HudGear, HudState, HudVehicle, HudWeapon } from "./hud-state.ts";
 import { planeFaultText } from "./plane-fault-text.ts";
-import { polishedName } from "./polished-names.ts";
 import type { HudStand } from "./stand-hud-state.ts";
 import { FAULT_NAMES } from "./strike-report.tsx";
 import { vehicleName } from "./vehicle-names.ts";
@@ -24,7 +23,7 @@ const LOW_HEALTH = 35;
 
 /** What the player has to live and to fight with, in the two lower corners. */
 export function Vitals({ state }: { state: HudState }): JSX.Element {
-  const { health, fullHealth, weapon, gear, vehicle, flight, night, stand } = state;
+  const { health, fullHealth, weapon, gear, vehicle, flight, stand } = state;
   // Whoever is about to build something has put their weapon away.
   const isBuilding = (stand?.tools?.inHand ?? null) !== null;
   return (
@@ -42,7 +41,7 @@ export function Vitals({ state }: { state: HudState }): JSX.Element {
       <div class="own-arms">
         {gear?.isBraced === true && <span class="braced">Steadied by sandbags</span>}
         {gear !== null && gear.plates > 0 && <output aria-label="Plates">Plates {gear.plates}</output>}
-        {weapon !== null && !isBuilding && <Held weapon={weapon} polish={night?.polish ?? 0} />}
+        {weapon !== null && !isBuilding && <Held weapon={weapon} />}
         {gear !== null && <Slots gear={gear} isBuilding={isBuilding} />}
       </div>
     </>
@@ -113,10 +112,10 @@ function Breath({ share }: { share: number }): JSX.Element {
 }
 
 /** What the trigger fires. */
-function Held({ weapon, polish }: { weapon: HudWeapon; polish: number }): JSX.Element {
+function Held({ weapon }: { weapon: HudWeapon }): JSX.Element {
   return (
     <div class="held-weapon">
-      <span class={`polish-${polish}`}>{polishedName(weapon.weapon, polish)}</span>
+      <span>{WEAPON_NAMES[weapon.weapon]}</span>
       <Rounds weapon={weapon} />
     </div>
   );
@@ -155,12 +154,10 @@ function Slots({ gear: { slots, utility }, isBuilding }: { gear: HudGear; isBuil
           <small>{number}</small>
         </li>
       ))}
-      {utility !== null && (
-        <li class={utility.left === 0 ? "none" : undefined}>
-          <Icon outline={weaponOutline(utility.weapon)} name="" />
-          <output aria-label={WEAPON_NAMES[utility.weapon]}>{`${key(Action.utility)} ×${utility.left}`}</output>
-        </li>
-      )}
+      <li class={utility.left === 0 ? "none" : undefined}>
+        <Icon outline={weaponOutline(utility.weapon)} name="" />
+        <output aria-label={WEAPON_NAMES[utility.weapon]}>{`${key(Action.utility)} ×${utility.left}`}</output>
+      </li>
     </ul>
   );
 }

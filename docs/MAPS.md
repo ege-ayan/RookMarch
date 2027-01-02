@@ -1,12 +1,12 @@
 # Maps: design of the large maps for 12v12
 
-The maps as they stand are in section 3. The rest is the research behind them: the plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8. It was Crossroads for a while, and only the tests use it now. The maps of the night, Vauclair Mill, Hollenfels and Saltgrave, are described in sections 0 and 5 of [ZOMBIES.md](ZOMBIES.md). Section 2 was done for 512 x 320 m, and then again for four times that ground: chunks are packed now, at half a byte a block or less.
+The maps as they stand are in section 3. The rest is the research behind them: the plan for M11 of [PLAN.md](PLAN.md). Section 0 describes the village as of M8. It was Crossroads for a while, and only the tests use it now. Section 2 was done for 512 x 320 m, and then again for four times that ground: chunks are packed now, at half a byte a block or less.
 
 Written 2026-12-27. Status of every number: **[S]** comes from a source, **[C]** was read from or measured with the code, **[D]** is my own derivation and must be proven by playing. Coordinates are metres from the north-west corner, x east, z south.
 
 ## 0. The finding that changes the task
 
-The world is 256 x 256 m, but the fight does not use it. In `packages/shared/src/maps/village.ts` the 17 hotspots lie within 86 x 38 m, the level village is a disc of 78 m, and the two teams start **80 m apart** [C]. About 90 x 50 m of 65,536 m² is in play, some 7%. That is why it feels "far too small and without detail".
+The world is 256 x 256 m, but the fight does not use it. In the village (now `packages/shared/test/fixtures/village.ts`) the 17 hotspots lie within 86 x 38 m, the level village is a disc of 78 m, and the two teams start **80 m apart** [C]. About 90 x 50 m of 65,536 m² is in play, some 7%. That is why it feels "far too small and without detail".
 
 So a bigger world alone would add only walking. What is needed is a **fight area about eight times larger, filled with places**, plus a quiet outer ring for tank depots and airfields. Size alone has failed others: DICE admitted "too much overall travel time" and "too many open and flat spaces" in Battlefield 2042 [1], and BattleBit halved a map on which players travelled 500+ m between objectives [2].
 
