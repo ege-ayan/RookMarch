@@ -26,12 +26,25 @@ const REACH = 62;
 const RING = { metres: 7.5, aside: [-6, -4.5, -3, 3, 4.5, 6] } as const;
 const QUARTERS = [0, 1, 2, 3] as const;
 
-/** By the maps on which people can hold out against the dead. They go from each position to the next one. */
-const ROUTES: ReadonlyMap<MapId, readonly StandPosition[]> = new Map([
-  [MapId.mortain, [position("Market Square", [530, 316]), position("Chapel", [628.75, 212.25])]],
+/** People go from one position to another that lies about so far away, in metres. */
+const WAY_METRES = { from: 70, to: 185 } as const;
+
+/** By the maps on which people can hold out against the dead. Each night leads over some of them. */
+const POSITIONS: ReadonlyMap<MapId, readonly StandPosition[]> = new Map([
+  [
+    MapId.mortain,
+    [
+      position("Market Square", [530, 316]),
+      position("Chapel", [628.75, 212.25]),
+      position("Hill Farm", [648, 378]),
+      position("South Crossroads", [508, 438]),
+      position("Bridge", [448, 326]),
+      position("Abbey Gate", [496, 216]),
+    ],
+  ],
 ]);
 
-export const STAND_MAP_IDS: readonly MapId[] = Array.from(ROUTES.keys());
+export const STAND_MAP_IDS: readonly MapId[] = Array.from(POSITIONS.keys());
 
 function position(name: string, at: FlatPlace): StandPosition {
   const [x, z] = at;
@@ -54,22 +67,37 @@ function ringAround([x, z]: FlatPlace): Stance[] {
   });
 }
 
-/** The positions of a map, one after the other. Throws for a map on which nobody can hold out. */
-export function routeOn(map: MapId): readonly StandPosition[] {
-  const route = ROUTES.get(map);
-  if (route === undefined) {
+/** All positions of a map. Throws for a map on which nobody can hold out. */
+export function positionsOn(map: MapId): readonly StandPosition[] {
+  const positions = POSITIONS.get(map);
+  if (positions === undefined) {
     throw new RangeError(`There is no position to hold on map ${map}.`);
   }
-  return route;
+  return positions;
 }
 
 /** The position with that number, which begins with 0. */
-export function positionOn(map: MapId, leg: number): StandPosition {
-  const found = routeOn(map)[leg];
+export function positionOn(map: MapId, number: number): StandPosition {
+  const found = positionsOn(map)[number];
   if (found === undefined) {
-    throw new RangeError(`There is no position ${leg} on map ${map}.`);
+    throw new RangeError(`There is no position ${number} on map ${map}.`);
   }
   return found;
+}
+
+/** The numbers of all positions to which people could go from that one. */
+export function waysFrom(map: MapId, number: number): number[] {
+  const { at } = positionOn(map, number);
+  return Array.from(positionsOn(map).entries())
+    .filter(([, other]) => {
+      const metres = metresBetween(at, other.at);
+      return metres >= WAY_METRES.from && metres <= WAY_METRES.to;
+    })
+    .map(([index]) => index);
+}
+
+export function metresBetween([x, z]: FlatPlace, [toX, toZ]: FlatPlace): number {
+  return Math.hypot(toX - x, toZ - z);
 }
 
 export function isAtPosition({ at, metres }: StandPosition, [x, , z]: readonly [number, number, number]): boolean {
@@ -77,15 +105,14 @@ export function isAtPosition({ at, metres }: StandPosition, [x, , z]: readonly [
 }
 
 /** What the dead can walk on: everything around the positions, and between them, in whole metres. */
-export function groundsOf(route: readonly StandPosition[]): Area {
-  const [allX, allZ] = [route.map(({ at }) => at[0]), route.map(({ at }) => at[1])];
+export function groundsOf(positions: readonly StandPosition[]): Area {
+  const [allX, allZ] = [positions.map(({ at }) => at[0]), positions.map(({ at }) => at[1])];
   const [x, z] = [Math.floor(Math.min(...allX)) - REACH, Math.floor(Math.min(...allZ)) - REACH];
   return { x, z, width: Math.ceil(Math.max(...allX)) + REACH - x, depth: Math.ceil(Math.max(...allZ)) + REACH - z };
 }
 
-/** A stage as it is for a last stand: everybody starts at the first position, without any vehicles or fixed guns. */
+/** A stage as it is for a last stand, without any vehicles or fixed guns. People start at the first position. */
 export function atLastStand({ map, world }: Stage): Stage {
-  const route = routeOn(map.id);
   const { start } = positionOn(map.id, 0);
   const [west, east] = map.sides;
   const spawns = [start];
@@ -96,7 +123,7 @@ export function atLastStand({ map, world }: Stage): Stage {
         { ...west, spawns },
         { ...east, spawns },
       ],
-      supplies: [...map.supplies, ...route.flatMap(({ supplies }) => supplies)],
+      supplies: [...map.supplies, ...positionsOn(map.id).flatMap(({ supplies }) => supplies)],
       strongholds: [],
       tanks: [],
       cars: [],

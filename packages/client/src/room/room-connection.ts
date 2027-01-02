@@ -22,6 +22,7 @@ import {
   encodePurchase,
   encodeRespawn,
   encodeSpawnPoint,
+  encodeVote,
   type PlayedCommands,
   type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
@@ -204,6 +205,10 @@ export class RoomConnection {
 
   build(order: BuildOrder): void {
     this.#send(encodeBuild(order));
+  }
+
+  vote(choice: number): void {
+    this.#send(encodeVote(choice));
   }
 
   buy(purchase: Purchase): void {

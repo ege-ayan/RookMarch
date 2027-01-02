@@ -66,7 +66,7 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {state.respawnSeconds === null && (
         <>
           <Vitals state={state} />
-          {stand?.isDown !== true && <Hint state={state} />}
+          {(stand === null || !(stand.isDown || isOver)) && <Hint state={state} />}
         </>
       )}
       {isOver && night === null && (

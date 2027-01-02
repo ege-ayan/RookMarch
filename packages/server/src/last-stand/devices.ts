@@ -36,6 +36,8 @@ const FIRES: readonly FlatPlace[] = [
   [2.2, 0],
   [0, 2.2],
 ];
+/** What stands further away than this from the next position is left behind, in metres. */
+const LEFT_BEHIND_METRES = 50;
 /** Nobody takes anything down while they help a friend this near to them. */
 const HELP_METRES = 2.4;
 
@@ -104,6 +106,16 @@ export class Devices {
       owner: { id: playerId, team, tankId: null },
     });
     return true;
+  }
+
+  /** Forgets what stands too far from that place to be of any use there. */
+  leaveBehind([x, z]: FlatPlace): void {
+    for (const { id, place, gunId, owner } of Array.from(this.#standing.values())) {
+      const isFar = Math.hypot(place[0] - x, place[2] - z) > LEFT_BEHIND_METRES;
+      if (isFar && (gunId === null || this.#battle.takeDownGun(gunId, owner.id))) {
+        this.#standing.delete(id);
+      }
+    }
   }
 
   /** What has lost the ground below it falls down. */

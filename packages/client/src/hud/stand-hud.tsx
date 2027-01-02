@@ -1,6 +1,6 @@
 import "./stand.css";
 
-import { LAST_PUSH } from "@rookmarch/shared/last-stand/pushes";
+import { PUSHES_PER_NIGHT } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { Fate } from "@rookmarch/shared/night/night-state";
 import type { JSX } from "preact";
@@ -8,7 +8,7 @@ import type { JSX } from "preact";
 import { Action } from "../controls/key-bindings.ts";
 import { useKeyNames } from "../controls/key-names.ts";
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
-import { clock } from "./clock.ts";
+import { Crossroads } from "./crossroads.tsx";
 import { Announcement, Bleeding, FATE_CLASSES } from "./night-hud.tsx";
 import { Prompt } from "./prompt.tsx";
 import type { HudDefender, HudStand } from "./stand-hud-state.ts";
@@ -24,19 +24,23 @@ export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
       <Announcement key={`${phase} ${push} ${Math.max(1, rushes)}`} herald={herald} />
       <Defenders defenders={defenders} />
       {stand.tools !== null && <Toolbar tools={stand.tools} />}
+      {stand.choices.length > 0 && <Crossroads choices={stand.choices} />}
       {self?.fate === Fate.down && <Bleeding self={self} isRevived={false} />}
     </>
   );
 }
 
 function StandBar({ stand }: { stand: HudStand }): JSX.Element {
-  const { push, position, parts, secondsToDawn, sides, overrun } = stand;
+  const { night, pushOfNight, position, condition, parts, sides, overrun } = stand;
   return (
     <div class="night-bar stand">
       <strong>
-        {position}, {push} of {LAST_PUSH}
+        {position}
+        {condition !== null && `, ${condition}`}
       </strong>
-      <time>Dawn in {clock(secondsToDawn)}</time>
+      <p class="count">
+        Night {night}, push {pushOfNight} of {PUSHES_PER_NIGHT}
+      </p>
       <output aria-label="What comes next">{comingUp(stand)}</output>
       <output class="parts" aria-label="Parts to build with">
         {parts} {parts === 1 ? "part" : "parts"}
@@ -64,6 +68,8 @@ function comingUp({ phase, secondsLeft, secondsToRush }: HudStand): string {
       return `They come in ${secondsLeft}`;
     case StandPhase.push:
       return secondsToRush === null ? `Hold out for ${secondsLeft}` : `Next rush in ${secondsToRush}`;
+    case StandPhase.crossroads:
+      return `Decide in ${secondsLeft}`;
     case StandPhase.march:
       return `Be there in ${secondsLeft}`;
     case StandPhase.lost:
@@ -135,17 +141,25 @@ function classOf({ isSelf, fate }: HudDefender): string {
 type StandResultProps = { stand: HudStand; secondsLeft: number };
 
 /** How a last stand has ended. */
-export function StandResult({ stand: { phase, push, position }, secondsLeft }: StandResultProps): JSX.Element {
+export function StandResult({ stand, secondsLeft }: StandResultProps): JSX.Element {
+  const { phase, push, night, position } = stand;
   const isHeld = phase === StandPhase.dawn;
+  // The night in which it was lost does not count, and neither does its last push.
+  const [nights, pushes] = isHeld ? [night, push] : [night - 1, push - 1];
   return (
     <div class="result" role="status">
       <h1>{isHeld ? "Dawn" : "Overrun"}</h1>
       <p>
-        {isHeld
-          ? `The ${position} has held until the sun rose`
-          : `You got no further than the ${position}, ${push} of ${LAST_PUSH}`}
-        . The next night begins in {secondsLeft}
+        {counted(nights, "night")} and {counted(pushes, "push", "pushes")} held
+      </p>
+      <p>
+        {isHeld ? `The ${position} has held until the sun rose` : `You got no further than the ${position}`}. The next
+        stand begins in {secondsLeft}
       </p>
     </div>
   );
+}
+
+function counted(count: number, one: string, many = `${one}s`): string {
+  return `${count === 0 ? "No" : count} ${count === 1 ? one : many}`;
 }

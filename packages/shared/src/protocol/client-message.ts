@@ -30,6 +30,7 @@ export const ClientMessageType = {
   spawnPoint: 11,
   beacon: 12,
   build: 13,
+  vote: 14,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -54,6 +55,8 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.beacon; place: Position }
   /** The player sets this up in a last stand. */
   | ({ type: typeof ClientMessageType.build } & BuildOrder)
+  /** The player wants the choice with this number at a crossroads. */
+  | { type: typeof ClientMessageType.vote; choice: number }
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
 
 /** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
@@ -153,6 +156,10 @@ export function encodeBuild({ kind, place, yaw }: BuildOrder): Uint8Array<ArrayB
   return writer.finish();
 }
 
+export function encodeVote(choice: number): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ClientMessageType.vote).uint8(choice).finish();
+}
+
 export function encodeOrder(order: RoomOrder): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(MOST_ORDER_BYTES).uint8(ClientMessageType.order);
   writeOrder(writer, order);
@@ -234,6 +241,11 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const order = { kind: readMember(reader, DEVICE_KINDS), place: readPlace(reader), yaw: readAngle(reader) };
       reader.end();
       return { type, ...order };
+    }
+    case ClientMessageType.vote: {
+      const choice = reader.uint8();
+      reader.end();
+      return { type, choice };
     }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);

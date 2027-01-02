@@ -3,6 +3,7 @@ import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
@@ -65,14 +66,14 @@ import {
 } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
 import { ENCORE_HERALD, FUSE_HERALD, OMEN_HERALDS } from "../hud/night-words.ts";
-import { type HudStand, hudStand } from "../hud/stand-hud-state.ts";
+import { choiceOf, type HudStand, hudStand } from "../hud/stand-hud-state.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
 import { Builder, NO_SITE, type Site } from "../last-stand/builder.ts";
 import { StandScene, shellingOver, shownDevices, shownDrop } from "../last-stand/stand-scene.ts";
-import { cacheSigns } from "../last-stand/stand-signs.ts";
+import { cacheSigns, roadSigns } from "../last-stand/stand-signs.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
@@ -223,6 +224,8 @@ const NO_COUNTERS = { stores: [], doors: [], engines: [] } as const;
 const SPRINT_METRES_PER_SECOND = 5;
 /** Steps are not heard from further away than this. */
 const STEPS_METRES = 32;
+/** How long it takes until fog is as thick as it gets. */
+const FOG_SECONDS = 12;
 /** What is this near to a wall does not stand behind it. */
 const TOUCHING_METRES = 0.9;
 /** A roof is looked for this far over the eyes. */
@@ -275,6 +278,8 @@ export class Game {
   #night: NightScene | null = null;
   /** Null until the first word of a last stand. */
   #stand: StandScene | null = null;
+  /** How thick the fog of a last stand is, from 0 to 1. */
+  #fog = 0;
   /** What shines in a battle by night, null by day. */
   #battleNight: BattleNight | null = null;
   /** Where something can be set up in a last stand. */
@@ -1005,9 +1010,9 @@ export class Game {
   }
 
   /** At the first word of each last stand, and whenever another position is the one to hold. */
-  #beginStand({ leg }: StandState): void {
+  #beginStand({ position: number, condition }: StandState): void {
     const { stage } = this.#battlefield;
-    const position = positionOn(stage.map.id, leg);
+    const position = positionOn(stage.map.id, number);
     if (this.#stand?.position === position) {
       return;
     }
@@ -1016,7 +1021,7 @@ export class Game {
     } else {
       this.#stand.moveTo(position);
     }
-    this.#battleNight = new BattleNight(stage, shellingOver(position));
+    this.#battleNight = new BattleNight(stage, shellingOver(position, condition));
   }
 
   /** The bell tolls when a push comes, and when the sun rises. */
@@ -1049,6 +1054,9 @@ export class Game {
         break;
       case StandPhase.push:
         this.#sounds?.toll(1);
+        break;
+      case StandPhase.crossroads:
+        this.#sounds?.night(NightSound.triumph);
         break;
       case StandPhase.march:
         this.#sounds?.night(NightSound.act);
@@ -1087,13 +1095,16 @@ export class Game {
     ];
   }
 
-  /** Where parts lie. */
+  /** Where parts lie, and where people could go from here. */
   #standSigns(eyes: Position): Tagged[] {
     const stand = this.#match?.stand ?? null;
     if (stand === null) {
       return [];
     }
-    return cacheSigns(stand, eyes);
+    return [
+      ...cacheSigns(stand, eyes),
+      ...roadSigns(stand, { map: this.#battlefield.map.id, world: this.#world, eyes }),
+    ];
   }
 
   #shownZones(seconds: number): ShownZone[] {
@@ -1155,6 +1166,9 @@ export class Game {
     const { fire, reload } = this.#controls.takeClicks();
     const [match, player] = [this.#match, this.#walkingPlayer()];
     const stand = match?.stand ?? null;
+    if (stand !== null && stand.choices.length > 0) {
+      this.#vote(stand);
+    }
     if (
       match === null ||
       stand === null ||
@@ -1174,6 +1188,15 @@ export class Game {
       }
     }
     this.#controls.isBuilding = this.#builder.tool !== null;
+  }
+
+  /** Lets the player say with the number keys where to go from here. */
+  #vote(stand: StandState): void {
+    const number = this.#controls.takeNumber();
+    const choice = number === null ? null : choiceOf(number, stand);
+    if (choice !== null) {
+      this.#match?.vote(choice);
+    }
   }
 
   /** Lets the player buy with the number keys while there is something to choose from. */
@@ -1381,7 +1404,16 @@ export class Game {
       ],
       beams: beamsOf(this.#world, eyes, bearers),
       markers: planeMarkers(bearers),
+      fog: this.#fogAfter(seconds),
     };
+  }
+
+  /** Fog comes up and goes away slowly. */
+  #fogAfter(seconds: number): number {
+    const isFoggy = this.#match?.stand?.condition === Condition.fog;
+    const change = (isFoggy ? seconds : -seconds) / FOG_SECONDS;
+    this.#fog = Math.min(1, Math.max(0, this.#fog + change));
+    return this.#fog;
   }
 
   /** Whose lamps are lit, and where the torch of the player is. */
@@ -1686,7 +1718,7 @@ export class Game {
       ? null
       : hudStand(match.stand, {
           playerId: match.playerId ?? -1,
-          position: this.#stand.position.name,
+          map: this.#battlefield.map.id,
           ...{ tools: this.#site.tools, device: this.#site.device },
           feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
           yaw: this.#look.yaw,

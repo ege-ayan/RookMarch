@@ -78,7 +78,7 @@ it("slow the dead down in wire, and hurt them until it is worn out", () => {
   const { battle, stand } = scene;
   build(scene, 0, DeviceKind.wire);
   gatherAt(scene, stand.state.devices[0]?.place);
-  goTo(scene, 0);
+  goTo(scene, 1);
   let least = 1;
   pass(battle, 25, () => {
     unharmed(scene)();
@@ -94,7 +94,7 @@ it("burn whoever is near when somebody shoots a barrel", () => {
   const [barrel] = stand.targets;
   const place: Position = barrel?.feet ?? [0, 0, 0];
   gatherAt(scene, place);
-  goTo(scene, 0);
+  goTo(scene, 1);
   const isNear = (): boolean => {
     return stand.poses.some(({ feet }) => Math.hypot(feet[0] - place[0], feet[2] - place[2]) < 3);
   };
@@ -113,7 +113,7 @@ it("draw all of the dead with a bell, which has to rest after that", () => {
   const scene = standWith(1);
   const { battle, stand, people } = scene;
   build(scene, 0, DeviceKind.bell);
-  goTo(scene, 0);
+  goTo(scene, 1);
   people[0]?.hasPressedUse({ use: true });
   pass(battle, 0.1, unharmed(scene));
   const readyAt = stand.state.devices[0]?.readyAt ?? 0;

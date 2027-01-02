@@ -1,6 +1,6 @@
 import { BEARINGS } from "@rookmarch/shared/last-stand/bearing";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
-import { crowdOf, pushAt } from "@rookmarch/shared/last-stand/pushes";
+import { crowdOf } from "@rookmarch/shared/last-stand/pushes";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { describe, expect, it } from "vitest";
@@ -46,7 +46,7 @@ describe("the horde of a last stand", () => {
       }
     });
     expect(new Set(sides).size).toBeGreaterThanOrEqual(4);
-    expect(sides.length).toBeGreaterThanOrEqual(crowdOf(pushAt(1).rushes[0] ?? { crowd: 1 }, 6));
+    expect(sides.length).toBeGreaterThanOrEqual(crowdOf({ crowd: 0.55 }, 6));
   });
 
   it("shares people among it instead of all going for one", () => {
@@ -65,7 +65,7 @@ describe("the horde of a last stand", () => {
 
   it("rushes again and again, and tells from where before it does", () => {
     const scene = standWith(1);
-    goTo(scene, 0);
+    goTo(scene, 1);
     const { battle, stand } = scene;
     pass(battle, 12, unharmed(scene));
     const { rushAt, bearings, rushes } = stand.state;
@@ -77,20 +77,20 @@ describe("the horde of a last stand", () => {
     expect(stand.state).toMatchObject({ rushes: 2, bearings });
   });
 
-  it("sends packs of runners with the second rush", () => {
+  it("sends packs of runners with a later rush", () => {
     const scene = standWith(4);
-    goTo(scene, 0);
+    goTo(scene, 1);
     let most = 0;
-    pass(scene.battle, 45, () => {
+    pass(scene.battle, 70, () => {
       unharmed(scene)();
       most = Math.max(most, scene.stand.poses.filter(({ kind }) => kind === ZombieKind.runner).length);
     });
     expect(most).toBeGreaterThanOrEqual(3);
   });
 
-  it("gets to people at the last position too", () => {
+  it("gets to people at the next position too", () => {
     const scene = standWith(2);
-    goTo(scene, 1);
+    goTo(scene, 2);
     let hasHurt = false;
     pass(scene.battle, 30, () => {
       hasHurt ||= scene.people.some(({ isHurt }) => isHurt);

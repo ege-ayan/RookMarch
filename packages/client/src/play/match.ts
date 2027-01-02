@@ -43,6 +43,9 @@ import { Others } from "./others.ts";
 import { Ruins } from "./ruins.ts";
 import type { Scenery } from "./scenery.ts";
 
+/** The last tick that could ever be told. */
+const NEVER_TICK = 0xff_ff_ff_ff;
+
 /** A room and the name to play under in it. `isEager` is whoever goes right on with a match that they were in. */
 export type Visit = { code: string; name: string; isEager: boolean };
 
@@ -347,9 +350,9 @@ export class Match {
     return this.#standings === null ? null : this.secondsUntil(this.#standings.endsAt, now);
   }
 
-  /** The same to a fraction of a second, 0 before the first word of it. A last stand goes on until dawn. */
+  /** The same to a fraction of a second, 0 before the first word of it. A last stand has no end that is known. */
   timeLeft(now: number): number {
-    return this.timeUntil(this.#stand?.dawnAt ?? this.#standings?.endsAt ?? 0, now);
+    return this.timeUntil(this.#stand === null ? (this.#standings?.endsAt ?? 0) : NEVER_TICK, now);
   }
 
   secondsUntil(tick: number, now: number): number {
@@ -467,6 +470,11 @@ export class Match {
   /** Asks to set something up. */
   build(order: BuildOrder): void {
     this.#connection.build(order);
+  }
+
+  /** Says where the player wants to go from a position that has held. */
+  vote(choice: number): void {
+    this.#connection.vote(choice);
   }
 
   /** Asks to carry something else, which comes at the base or with the next life. */

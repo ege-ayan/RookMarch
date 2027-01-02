@@ -1,5 +1,9 @@
+import { metresBetween, positionOn } from "@rookmarch/shared/last-stand/positions";
 import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
+import { groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Tagged } from "../play/cast.ts";
 import { TagLook } from "../play/name-tags.ts";
@@ -8,6 +12,27 @@ import { TagLook } from "../play/name-tags.ts";
 const FIRST_CACHE_ID = -710;
 /** In metres: how far above the ground a sign is, and from how far it can be seen. */
 const CACHE_SIGN = { above: 0.9, visible: 45, most: 2 } as const;
+
+const FIRST_ROAD_ID = -720;
+/** The sign of a position to which people could go, in metres above it. */
+const ROAD_SIGN_ABOVE = 6;
+
+/** Where the positions are that people can choose from. */
+export function roadSigns(
+  { choices }: Pick<StandState, "choices">,
+  { map, world, eyes }: { map: MapId; world: VoxelWorld; eyes: Position },
+): Tagged[] {
+  return choices.flatMap(({ goal }, index) => {
+    if (goal === null) {
+      return [];
+    }
+    const { at, name } = positionOn(map, goal);
+    const [x, y, z] = groundedAt(world, at);
+    const metres = Math.round(metresBetween([eyes[0], eyes[2]], at));
+    const place: Position = [x, y + ROAD_SIGN_ABOVE, z];
+    return [{ id: FIRST_ROAD_ID - index, name: `${name} ${metres} m`, place, look: TagLook.beacon }];
+  });
+}
 
 /** Where the nearest boxes of parts are, through all walls, as most of them are in houses. */
 export function cacheSigns({ caches }: Pick<StandState, "caches">, eyes: Position): Tagged[] {

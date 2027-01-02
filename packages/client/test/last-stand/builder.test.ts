@@ -1,6 +1,8 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier } from "@rookmarch/shared/combat/soldier";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import { DeviceKind, type StandDevice } from "@rookmarch/shared/last-stand/devices";
+import { RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Team } from "@rookmarch/shared/team";
 import { Material } from "@rookmarch/shared/world/material";
@@ -91,6 +93,15 @@ test("nobody builds once the night is over", () => {
   expect(builder.tool).toBeNull();
 });
 
+test("nobody builds where they are about to leave, but what stands there can be taken down", () => {
+  const builder = new Builder();
+  advance(builder, {}, { number: WIRE });
+  const bell: StandDevice = { id: 0, kind: DeviceKind.bell, place: [20, FLOOR, 21], yaw: 0, condition: 1, readyAt: 0 };
+  const site = advance(builder, { phase: StandPhase.crossroads, devices: [bell] }, { number: WIRE });
+  expect(site).toMatchObject({ tools: null, device: { name: "Bell" } });
+  expect(builder.tool).toBeNull();
+});
+
 type Scene = { yaw?: number } & Partial<Pick<StandState, "devices" | "phase">>;
 
 /** Somebody at [20, 20] who looks down at the ground in front of them. */
@@ -101,7 +112,8 @@ function advance(
   seconds = LATER,
 ): Site {
   const stand: StandState = {
-    ...{ phase, leg: 0, push: 1, endsAt: 0, dawnAt: 0, bearings: [], rushes: 0, rushAt: 0, drop: null },
+    ...{ phase, position: 0, condition: Condition.none, push: 1, endsAt: 0, choices: [], bearings: [] },
+    ...{ rush: RushKind.walkers, rushes: 0, rushAt: 0, drop: null },
     ...{ parts: 2, caches: [], devices, overrun: 0, defenders: [] },
   };
   const soldier = freshSoldier([20, FLOOR, 20], PRESETS[Trade.rifleman][Team.allies]);

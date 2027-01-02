@@ -1,12 +1,17 @@
-import { BEARINGS, type Bearing } from "@rookmarch/shared/last-stand/bearing";
-import { PURSUIT, pushAt } from "@rookmarch/shared/last-stand/pushes";
+import { BEARINGS, type Bearing, bearingOf } from "@rookmarch/shared/last-stand/bearing";
+import type { StandChoice } from "@rookmarch/shared/last-stand/choices";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { metresBetween, positionOn } from "@rookmarch/shared/last-stand/positions";
+import { isLastOfNight, nightOf, PUSHES_PER_NIGHT, RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
+import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate } from "@rookmarch/shared/night/night-state";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
+import { CONDITION_WORDS, RUSH_NAMES } from "../last-stand/stand-words.ts";
 import type { Herald } from "./night-words.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
@@ -31,18 +36,41 @@ export type HudDefender = {
   hasHope: boolean;
 };
 
+/** The number keys below this one are for weapons. */
+const FIRST_CHOICE_KEY = 4;
+
+/** Something that people can decide on once a position has held. */
+export type HudChoice = {
+  key: number;
+  name: string;
+  /** How far that is, and how far to the right of where the player looks. Null for staying. */
+  road: { metres: number; turn: number } | null;
+  /** What is different there. */
+  text: string;
+  isHarder: boolean;
+  boxes: number;
+  /** Who wants it, and whether the player does. */
+  voters: readonly string[];
+  isOwn: boolean;
+};
+
 /** What the player sees of a last stand. */
 export type HudStand = {
   phase: StandPhase;
+  /** Counted from the beginning, and within its night. */
   push: number;
+  night: number;
+  pushOfNight: number;
   position: string;
+  /** What is different there, null if nothing is. */
+  condition: string | null;
+  choices: readonly HudChoice[];
   herald: Herald;
   rushes: number;
   /** Until the next rush, null when none follows in this push. */
   secondsToRush: number | null;
-  /** Until the phase ends, and until the sun rises. */
+  /** Until the phase ends. */
   secondsLeft: number;
-  secondsToDawn: number;
   /** Where the dead come from, and how far to the right of where the player looks that is, in radians. */
   sides: readonly { name: string; turn: number }[];
   /** How far the position is overrun, from 0 to 1. */
@@ -61,7 +89,7 @@ export type HudStand = {
 
 type Surroundings = {
   playerId: number;
-  position: string;
+  map: MapId;
   tools: HudTools | null;
   device: HudDevice | null;
   /** Null for someone who cannot help anybody now. */
@@ -74,8 +102,9 @@ type Surroundings = {
 };
 
 export function hudStand(state: StandState, surroundings: Surroundings): HudStand {
-  const { phase, push, endsAt, dawnAt, bearings, rushes, rushAt, overrun, parts, defenders } = state;
-  const { playerId, position, tools, device, feet, yaw, poses, roster, secondsUntil } = surroundings;
+  const { phase, push, endsAt, bearings, rushes, rushAt, overrun, parts, defenders } = state;
+  const { playerId, map, tools, device, feet, yaw, poses, roster, secondsUntil } = surroundings;
+  const position = positionOn(map, state.position).name;
   const shown = (one: Defender): HudDefender => ({
     name: roster.get(one.playerId)?.name ?? "Someone",
     isSelf: one.playerId === playerId,
@@ -91,10 +120,13 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
   });
   return {
     ...{ phase, push, position, overrun, rushes, parts, tools, device },
+    night: nightOf(push),
+    pushOfNight: ((push - 1) % PUSHES_PER_NIGHT) + 1,
+    condition: CONDITION_WORDS[state.condition]?.name ?? null,
+    choices: state.choices.map((choice, index) => shownChoice(choice, index, state, surroundings)),
     secondsToRush: rushAt === 0 ? null : secondsUntil(rushAt),
     herald: heraldOf(state, position),
     secondsLeft: secondsUntil(endsAt),
-    secondsToDawn: secondsUntil(dawnAt),
     sides: bearings.map((bearing) => ({ name: nameOf(bearing), turn: turnTo(bearing, yaw) })),
     defenders: defenders.map(shown),
     isDown: defenders.some((one) => one.playerId === playerId && one.fate === Fate.down),
@@ -102,28 +134,71 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
   };
 }
 
+function shownChoice(
+  { goal, condition, boxes }: StandChoice,
+  index: number,
+  { position, defenders }: StandState,
+  { map, yaw, playerId, roster }: Surroundings,
+): HudChoice {
+  const voters = defenders.filter(({ vote }) => vote === index).map((one) => one.playerId);
+  const common = {
+    ...{ key: index + FIRST_CHOICE_KEY, boxes, isHarder: condition !== Condition.none },
+    voters: voters.map((id) => roster.get(id)?.name ?? "Someone"),
+    isOwn: voters.includes(playerId),
+  };
+  if (goal === null) {
+    return { ...common, name: "Wait for the sun", road: null, text: "Ends it here, and nobody takes it from you" };
+  }
+  const [here, there] = [positionOn(map, position).at, positionOn(map, goal)];
+  const words = CONDITION_WORDS[condition];
+  return {
+    ...common,
+    name: there.name,
+    road: {
+      metres: Math.round(metresBetween(here, there.at)),
+      turn: turnTo(bearingOf(there.at[0] - here[0], there.at[1] - here[1]), yaw),
+    },
+    text: words === null ? "Nothing out of the ordinary" : `${words.name}: ${words.effect}`,
+  };
+}
+
+/** The number of the choice that this key stands for at a crossroads, or null. */
+export function choiceOf(key: number, { choices }: Pick<StandState, "choices">): number | null {
+  const index = key - FIRST_CHOICE_KEY;
+  return choices[index] === undefined ? null : index;
+}
+
 /** What is to be known before a push, or as a rush comes. */
-function heraldOf({ phase, push, bearings, rushes, drop }: StandState, position: string): Herald {
+function heraldOf(state: StandState, position: string): Herald {
+  const { phase, push, bearings, rush, drop, condition } = state;
+  const isKnown = bearings.length > 0;
   const from = `from ${listed(bearings.map((bearing) => `the ${nameOf(bearing)}`))}`;
   switch (phase) {
     case StandPhase.preparation:
-      return { title: `Hold the ${position}`, text: `They will come ${from}. Build what you can` };
+      return {
+        title: `Hold the ${position}`,
+        text: `${isKnown ? `They will come ${from}` : "Nobody knows from where they will come"}. Build what you can`,
+      };
     case StandPhase.push:
-      return { title: rushNamed(push, rushes), text: `They come ${from}` };
+      return { title: RUSH_NAMES[rush], text: isKnown ? `They come ${from}` : "They could come from anywhere" };
+    case StandPhase.crossroads:
+      return {
+        title: `The ${position} has held`,
+        text: isLastOfNight(push) ? "Wait for the sun, or go on into another night?" : "Where to now?",
+      };
     case StandPhase.march:
       return {
-        title: PURSUIT.name,
-        text: `Get to the ${position}${drop === null ? "" : ". Supplies come down on the way"}`,
+        title: RUSH_NAMES[RushKind.pursuit],
+        text: [
+          `Get to the ${position}`,
+          ...(condition === Condition.none ? [] : [CONDITION_WORDS[condition]?.effect]),
+          ...(drop === null ? [] : ["Supplies come down on the way"]),
+        ].join(". "),
       };
     case StandPhase.lost:
     case StandPhase.dawn:
       return { title: "", text: null };
   }
-}
-
-/** Nobody has come yet when a push has just begun, but everybody knows who will. */
-function rushNamed(push: number, rushes: number): string {
-  return pushAt(push).rushes[Math.max(0, rushes - 1)]?.name ?? "";
 }
 
 function nameOf(bearing: Bearing): string {

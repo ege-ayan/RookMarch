@@ -36,7 +36,7 @@ export class Aid {
     });
   }
 
-  get defenders(): Defender[] {
+  get defenders(): Omit<Defender, "vote">[] {
     return this.#battle.fighters.map(({ id, isAlive, isDown }) => {
       const { until = 0, helpTicks = 0, hasHope = false } = (isDown ? this.#casualties.get(id) : undefined) ?? {};
       const fate = isDown ? Fate.down : Fate.up;

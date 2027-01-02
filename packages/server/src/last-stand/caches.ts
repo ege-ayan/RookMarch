@@ -25,6 +25,11 @@ export class Caches {
     return this.#places;
   }
 
+  /** Forgets those that nobody has found. */
+  clear(): void {
+    this.#places = [];
+  }
+
   /** Puts one at each of these places, or somewhere near to it. */
   scatter(around: readonly FlatPlace[], metres: { from: number; to: number }): void {
     for (const middle of around) {

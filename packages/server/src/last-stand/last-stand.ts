@@ -1,14 +1,17 @@
 import { sandbagWall } from "@rookmarch/shared/building/sandbags";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
+import { drawChoices, type StandChoice } from "@rookmarch/shared/last-stand/choices";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
 import {
   groundsOf,
   isAtPosition,
+  metresBetween,
   positionOn,
-  routeOn,
+  positionsOn,
   type StandPosition,
 } from "@rookmarch/shared/last-stand/positions";
-import { LAST_PUSH, NIGHT_TICKS, pushAt, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
+import { drawPush, FIRST_BLOW, marchTicks, type Push, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
@@ -36,6 +39,7 @@ import { Aid } from "./aid.ts";
 import { Approaches } from "./approaches.ts";
 import { Arrivals } from "./arrivals.ts";
 import { Caches } from "./caches.ts";
+import { Crossroads } from "./crossroads.ts";
 import { Devices } from "./devices.ts";
 import { Muster } from "./muster.ts";
 import { PARTS_IN_A_DROP, Supplies } from "./supplies.ts";
@@ -53,7 +57,7 @@ const CHASE_METRES = 13;
 
 /** What people have to build with at first. */
 const FIRST_PARTS = 5;
-/** How many boxes of parts lie around each position and along the way between two, and how far off, in metres. */
+/** How many boxes of parts lie around a position and along the way there, and how far off, in metres. */
 const CACHES = { around: 5, between: 6, near: { from: 13, to: 36 }, aside: { from: 2, to: 20 } } as const;
 /** No sandbag lies higher above the middle of a position, as some would stand on top of what is there already. */
 const WALL_METRES = 1.5;
@@ -64,7 +68,12 @@ const LEFT_BEHIND = { metres: 80, every: TICKS_PER_SECOND } as const;
 
 /** Everything that is new in every match. */
 type Field = {
-  route: readonly StandPosition[];
+  /** The numbers of the positions that people have been at, in order. The last one is held, or the goal of a march. */
+  past: readonly number[];
+  condition: Condition;
+  /** The push that goes on, or that comes next. */
+  push: Push;
+  crossroads: Crossroads;
   ways: Approaches;
   caches: Caches;
   devices: Devices;
@@ -78,7 +87,7 @@ type Field = {
   supplies: Supplies;
 };
 
-/** People hold one position after the other against a horde, until the sun rises. */
+/** People hold one position after the other against a horde, for as long as they dare to. */
 export class LastStand implements Foes {
   /** Nobody is ever spared. */
   readonly areAllSafe = false;
@@ -86,11 +95,9 @@ export class LastStand implements Foes {
   readonly #setup: StandSetup;
   #field: Field;
   #phase: StandPhase = StandPhase.preparation;
-  /** The position that is held, or to which everybody is going. */
-  #leg = 0;
+  /** Counts the pushes, from 1 on. */
   #push = 1;
   #endsAt: number;
-  #dawnAt: number;
   /** For how many ticks nobody has been at the position. */
   #overrunTicks = 0;
   #isFortified = false;
@@ -101,24 +108,26 @@ export class LastStand implements Foes {
   constructor(setup: StandSetup) {
     const { battle } = setup;
     this.#setup = setup;
-    this.#field = opened(setup);
+    this.#field = opened(setup, null);
     this.#endsAt = battle.tick + STAND_TICKS.preparation;
-    this.#dawnAt = battle.tick + NIGHT_TICKS;
     battle.invite(this);
   }
 
   /** The very same object until something changes. */
   get state(): StandState {
     if (this.#state === null || this.#isStale) {
-      const { muster, aid, supplies, caches, devices } = this.#field;
+      const { muster, aid, supplies, caches, devices, condition, crossroads } = this.#field;
       const { untilRush } = muster;
+      const isSilent = condition === Condition.silence && this.#phase !== StandPhase.march;
+      const isUnknown = isSilent || this.#phase === StandPhase.crossroads;
       this.#state = {
-        ...{ phase: this.#phase, leg: this.#leg, push: this.#push, endsAt: this.#endsAt, dawnAt: this.#dawnAt },
-        ...{ bearings: muster.bearings, rushes: muster.rushes, drop: supplies.drop },
+        ...{ phase: this.#phase, position: this.#number, condition, push: this.#push, endsAt: this.#endsAt },
+        ...{ bearings: isUnknown ? [] : muster.bearings, choices: crossroads.choices, drop: supplies.drop },
+        ...{ rush: muster.kind, rushes: muster.rushes },
         ...{ parts: devices.parts, caches: caches.places, devices: devices.all },
         rushAt: untilRush === null ? 0 : this.#setup.battle.tick + untilRush,
         overrun: this.#overrunShare,
-        defenders: aid.defenders,
+        defenders: aid.defenders.map((one) => ({ ...one, vote: crossroads.voteOf(one.playerId) })),
       };
       this.#isStale = false;
     }
@@ -133,23 +142,30 @@ export class LastStand implements Foes {
     return [...targetsOf(this.#field.horde), ...this.#field.devices.targets];
   }
 
+  get #number(): number {
+    return this.#field.past.at(-1) ?? 0;
+  }
+
+  /** The one that is held, or to which everybody is going. */
   get #position(): StandPosition {
-    return positionOn(this.#setup.battle.stage.map.id, this.#leg);
+    return positionOn(this.#setup.battle.stage.map.id, this.#number);
+  }
+
+  get #playerIds(): number[] {
+    return this.#setup.battle.fighters.map(({ id }) => id);
   }
 
   get #overrunShare(): number {
     return Math.ceil((this.#overrunTicks / STAND_TICKS.overrun) * OVERRUN_STEPS) / OVERRUN_STEPS;
   }
 
-  /** The next night begins, in a world that is whole again. */
+  /** People begin again from another position, in a world that is whole again. */
   restart(): void {
     const { tick } = this.#setup.battle;
-    this.#field = opened(this.#setup);
+    this.#field = opened(this.#setup, this.#field.past[0] ?? null);
     this.#push = 1;
-    this.#leg = 0;
     this.#overrunTicks = 0;
     this.#isFortified = false;
-    this.#dawnAt = tick + NIGHT_TICKS;
     this.#enter(StandPhase.preparation, tick + STAND_TICKS.preparation);
   }
 
@@ -170,6 +186,11 @@ export class LastStand implements Foes {
     if (!this.#setup.battle.standings.isOver) {
       this.#isStale = this.#field.devices.build(builder, order) || this.#isStale;
     }
+  }
+
+  /** Somebody says where they want to go from here. */
+  vote({ id }: Fighter, choice: number): void {
+    this.#isStale = this.#field.crossroads.vote(id, choice) || this.#isStale;
   }
 
   injured(injury: Injury): HitNews | null {
@@ -229,7 +250,7 @@ export class LastStand implements Foes {
     this.#watchPosition();
     if (!aid.hasHope || this.#overrunTicks >= STAND_TICKS.overrun) {
       this.#end(StandPhase.lost);
-    } else if (battle.tick >= this.#endsAt || this.#hasArrived) {
+    } else if (battle.tick >= this.#endsAt || this.#hasArrived || this.#field.crossroads.hasHeard(this.#playerIds)) {
       this.#goOn(prey);
     }
   }
@@ -276,7 +297,7 @@ export class LastStand implements Foes {
     this.#isFortified = true;
     const { battle } = this.#setup;
     const { world } = battle.stage;
-    const blocks = this.#field.route.flatMap(({ at: middle, sandbags }) => {
+    const blocks = positionsOn(battle.stage.map.id).flatMap(({ at: middle, sandbags }) => {
       const top = groundedAt(world, middle)[1] + WALL_METRES;
       const wall = sandbags.flatMap(({ at, yaw }) => sandbagWall(world, groundedAt(world, at), yaw));
       return wall.filter(({ place }) => place[1] * BLOCK_METRES < top);
@@ -299,7 +320,7 @@ export class LastStand implements Foes {
   #letThemAct(prey: readonly Prey[]): void {
     const { battle } = this.#setup;
     const { horde, muster, mischief } = this.#field;
-    mischief.force = muster.blow / pushAt(1).blow;
+    mischief.force = muster.blow / FIRST_BLOW;
     const { blows, deeds, stuck, scorched } = horde.step(prey);
     for (const { zombie, culpritId, damage } of scorched) {
       const victimId = FIRST_FOE_ID + zombie.id;
@@ -364,15 +385,14 @@ export class LastStand implements Foes {
     switch (this.#phase) {
       case StandPhase.preparation:
         horde.scout(prey);
-        muster.begin();
-        this.#enter(StandPhase.push, tick + pushAt(this.#push).ticks);
+        muster.begin(this.#setup.battle.fighters.length);
+        this.#enter(StandPhase.push, tick + this.#field.push.ticks);
         break;
       case StandPhase.push:
-        if (this.#push === LAST_PUSH) {
-          this.#end(StandPhase.dawn);
-        } else {
-          this.#moveOn();
-        }
+        this.#choose();
+        break;
+      case StandPhase.crossroads:
+        this.#decide();
         break;
       case StandPhase.march:
         this.#arrive();
@@ -383,29 +403,58 @@ export class LastStand implements Foes {
     }
   }
 
-  /** The position is given up. Whoever was down or dead is back for the way to the next one. */
-  #moveOn(): void {
-    const { muster, aid, arrivals, supplies } = this.#field;
-    const before = this.#position.at;
-    this.#leg += 1;
-    this.#push += 1;
-    const { at } = this.#position;
+  /** The position has held. Whoever was down or dead is back and can say where to go from here. */
+  #choose(): void {
+    const { muster, aid, crossroads, past } = this.#field;
+    const { battle, random } = this.#setup;
     muster.end();
-    muster.pursue(at);
     aid.relieve(FULL_HEALTH);
+    crossroads.open(drawChoices({ map: battle.stage.map.id, push: this.#push, past }, random));
+    this.#enter(StandPhase.crossroads, battle.tick + STAND_TICKS.crossroads);
+  }
+
+  #decide(): void {
+    const choice = this.#field.crossroads.close(this.#playerIds, this.#setup.random);
+    if (choice === undefined || choice.goal === null) {
+      this.#end(StandPhase.dawn);
+    } else {
+      this.#moveOn(choice.goal, choice);
+    }
+  }
+
+  /** The position is given up, and everybody leaves for that one. */
+  #moveOn(goal: number, { condition, boxes }: StandChoice): void {
+    const { muster, arrivals, supplies, caches } = this.#field;
+    const { battle } = this.#setup;
+    const before = this.#position.at;
+    this.#push += 1;
+    this.#field.past = [...this.#field.past, goal];
+    this.#field.condition = condition;
+    const { at } = this.#position;
+    muster.pursue(at);
+    caches.clear();
+    const along = CACHES.between + Math.floor(boxes / 2);
+    const shares = Array.from({ length: along }, (_, index) => (index + 1.5) / (along + 2));
+    caches.scatter(
+      shares.map((share) => between(before, at, share)),
+      CACHES.aside,
+    );
+    caches.scatter(Array<FlatPlace>(CACHES.around + Math.ceil(boxes / 2)).fill(at), CACHES.near);
     const place = arrivals.landingAt(between(before, at, 0.5), DROP_METRES);
     if (place !== null) {
       supplies.send(place);
     }
-    this.#enter(StandPhase.march, this.#setup.battle.tick + STAND_TICKS.march);
+    this.#enter(StandPhase.march, battle.tick + marchTicks(metresBetween(before, at)));
   }
 
   /** Whoever was quick on the way has more time to prepare. */
   #arrive(): void {
-    const { muster, aid, arrivals, ways } = this.#field;
+    const { muster, aid, arrivals, ways, devices, condition } = this.#field;
     arrivals.focus = this.#position.at;
     ways.lead(this.#position);
-    muster.plan(this.#push);
+    this.#field.push = drawPush(this.#push, condition, this.#setup.random);
+    muster.plan(this.#field.push);
+    devices.leaveBehind(this.#position.at);
     this.#setup.battle.startFrom(this.#position.start);
     aid.relieve(FULL_HEALTH);
     this.#enter(StandPhase.preparation, this.#endsAt + STAND_TICKS.preparation);
@@ -440,31 +489,27 @@ export class LastStand implements Foes {
   }
 }
 
-function opened({ battle, random }: StandSetup): Field {
+/** A new beginning at any position but `last`. */
+function opened({ battle, random }: StandSetup, last: number | null): Field {
   const { map, world } = battle.stage;
-  const route = routeOn(map.id);
-  const first = positionOn(map.id, 0);
-  const grid = new HordeGrid(world, groundsOf(route));
+  const positions = positionsOn(map.id);
+  const numbers = Array.from(positions.keys()).filter((one) => one !== last);
+  const number = numbers[Math.floor(random() * numbers.length)] ?? 0;
+  const first = positionOn(map.id, number);
+  battle.startFrom(first.start);
+  const grid = new HordeGrid(world, groundsOf(positions));
   const ways = new Approaches(grid, first, random);
   const horde = new Horde(world, grid, random, { ways, chase: CHASE_METRES, isPack: true });
   const arrivals = new Arrivals(world, grid, horde, first.at, random);
   const caches = new Caches(arrivals);
-  for (const [leg, { at }] of route.entries()) {
-    caches.scatter(Array<FlatPlace>(CACHES.around).fill(at), CACHES.near);
-    const next = route[leg + 1]?.at;
-    if (next !== undefined) {
-      const shares = Array.from({ length: CACHES.between }, (_, index) => (index + 1.5) / (CACHES.between + 2));
-      caches.scatter(
-        shares.map((share) => between(at, next, share)),
-        CACHES.aside,
-      );
-    }
-  }
+  caches.scatter(Array<FlatPlace>(CACHES.around).fill(first.at), CACHES.near);
+  const push = drawPush(1, Condition.none, random);
   return {
-    ...{ route, grid, ways, horde, arrivals, caches },
+    ...{ past: [number], condition: Condition.none, push, crossroads: new Crossroads() },
+    ...{ grid, ways, horde, arrivals, caches },
     devices: new Devices(battle, horde, FIRST_PARTS),
     supplies: new Supplies(battle),
-    muster: new Muster(horde, arrivals, random),
+    muster: new Muster(horde, arrivals, push, random),
     mischief: new Mischief(battle, horde, random),
     aid: new Aid(battle),
     senses: new Senses(),

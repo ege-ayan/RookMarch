@@ -1,7 +1,8 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
-import { atLastStand, positionOn } from "@rookmarch/shared/last-stand/positions";
-import { pushAt, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { atLastStand, metresBetween, positionOn, type StandPosition } from "@rookmarch/shared/last-stand/positions";
+import { drawPush, marchTicks, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage, copyOf, groundedAt } from "@rookmarch/shared/maps/stage";
@@ -81,24 +82,45 @@ export function shoot(battle: Battle, shooterId: number, victimId: number, damag
 
 /** In seconds. */
 export const PREPARATION = STAND_TICKS.preparation / TICKS_PER_SECOND;
-export const PUSH = pushAt(1).ticks / TICKS_PER_SECOND;
-export const MARCH = STAND_TICKS.march / TICKS_PER_SECOND;
+export const PUSH = pushSeconds(1);
+export const CROSSROADS = STAND_TICKS.crossroads / TICKS_PER_SECOND;
 
-/** Puts everybody at a position, wherever they are. */
-export function bringTo({ battle, people }: Scene, leg: number): void {
-  const { places } = positionOn(MapId.mortain, leg).start;
-  for (const [index, fighter] of people.entries()) {
-    const feet = groundedAt(battle.stage.world, places[index] ?? [0, 0]);
+/** How long any push with that number takes. */
+export function pushSeconds(number: number): number {
+  return drawPush(number, Condition.none, seeded(1)).ticks / TICKS_PER_SECOND;
+}
+
+/** The position that is held, or to which everybody is going. */
+export function goalOf({ stand }: Scene): StandPosition {
+  return positionOn(MapId.mortain, stand.state.position);
+}
+
+/** Puts everybody there, wherever they are. */
+export function bringToGoal(scene: Scene): void {
+  const { places } = goalOf(scene).start;
+  for (const [index, fighter] of scene.people.entries()) {
+    const feet = groundedAt(scene.battle.stage.world, places[index] ?? [0, 0]);
     fighter.place({ ...fighter.soldier.body, feet });
   }
 }
 
-/** Goes on until the push at that position has just begun, and lets nobody be hurt until then. */
-export function goTo(scene: Scene, leg: number): void {
+/** Everybody wants the same at a crossroads. Returns how many seconds they have to get there. */
+export function choose(scene: Scene, choice = 0): number {
+  const before = goalOf(scene).at;
+  for (const fighter of scene.people) {
+    scene.stand.vote(fighter, choice);
+  }
+  pass(scene.battle, 1 / TICKS_PER_SECOND, unharmed(scene));
+  return marchTicks(metresBetween(before, goalOf(scene).at)) / TICKS_PER_SECOND;
+}
+
+/** Goes on until the push with that number has just begun, and lets nobody be hurt until then. */
+export function goTo(scene: Scene, push: number): void {
   pass(scene.battle, PREPARATION + 1, unharmed(scene));
-  if (leg > 0) {
-    pass(scene.battle, PUSH, unharmed(scene));
-    bringTo(scene, leg);
-    pass(scene.battle, MARCH + PREPARATION, unharmed(scene));
+  for (let number = 1; number < push; number += 1) {
+    pass(scene.battle, pushSeconds(number), unharmed(scene));
+    const march = choose(scene);
+    bringToGoal(scene);
+    pass(scene.battle, march + PREPARATION, unharmed(scene));
   }
 }

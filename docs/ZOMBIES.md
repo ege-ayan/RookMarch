@@ -4,7 +4,7 @@ Several modes against the dead instead of one. They share the same dead, the sam
 
 | Mode | People | What it is about | State |
 |---|---|---|---|
-| **Last Stand** | 1 to 10 | Build, hold and move on, from one position to the next, until dawn | The first version can be played on the development server |
+| **Last Stand** | 1 to 10 | Build, hold and move on, from one position to the next, for as many nights as people dare | The first version can be played on the development server |
 | **Supply Run** | 1 to 4 | Fetch three cans of fuel and get away. Noise draws the dead | Later |
 | **Outbreak** | 6 to 24 | Whoever is killed gets up on the other side | Later |
 
@@ -16,35 +16,62 @@ Nobody can choose any of them yet: `OFFERED_MODES` in `packages/shared/src/rules
 
 The battle is over, and everybody who fell in it gets up again. Up to ten people go from one position to the next on one of the battle maps by night, with the loadouts that they have chosen for themselves. At each they build what they can, hold out against the dead, and leave it to them. There are no points and no shop. What people build with lies about, and belongs to all of them.
 
-The first version had them in one place for ten minutes and five pushes. That was too long for one place, so now a night takes about five minutes and has a way to go in the middle of it.
+The first version had them in one place for ten minutes and five pushes, which was too long for one place. The second went from the market square to the chapel, with the same seven rushes every time, so whoever had played it once knew it. Now the way, the rushes and the conditions are drawn anew each time, and nobody has to stop after a night.
 
 ### The night
 
+A night has three pushes, each at another position, and takes about eight minutes.
+
 | Part | Seconds | What happens |
 |---|---|---|
-| Market Square | 30 | Build. It is told from where the first rush comes |
-| First push | 75 | Three rushes |
-| The way to the chapel | 60 at most | The position is given up. The dead give chase, and some lie in wait |
-| Chapel | 30, and what was left of the way | Build |
-| Last push | 110 | Four rushes, and then the sun rises |
+| Position | 30, and what was left of the way | Build. It is told from where the first rush comes |
+| Push | 77, and 102 for the last of a night | Three rushes, and four in the last push |
+| Crossroads | 15 at most | The position has held. Everybody says where to go |
+| The way | 20, and 3 more for each 10 m | The dead give chase, and some lie in wait |
 
+- **Crossroads.** Two roads are open, to positions where people have not been for the longest. Each tells how far it is, what is different there, and how many more boxes of parts lie on it. Each person has one vote, with the keys 4 to 6, and may change it. What most of them want happens as soon as all have said so, and chance decides between equals.
+- **Dawn is a decision.** After the third push of a night people can also wait for the sun, which ends it and wins. That takes more than half of the votes, so that nobody who has had enough stops all others. Otherwise another night begins, and it is harder.
+- **What counts** is how many nights and pushes have been held. A night in which people are overrun does not count.
 - **Rushes.** Each has a name and comes from other sides than the one before, which is announced with a countdown and can be heard as it begins. In between only stragglers come, one by one and from everywhere, so nobody's back is ever safe.
 - **The way.** Two of three squads come from behind and the others from ahead, always on the shortest way to somebody. Whoever of the dead is left behind by 80 m is forgotten. Supplies come down about half way: full ammunition, parts, and a flamethrower for every four people.
 - **The clock waits for nobody.** Once all who can walk are at the next position, the way is over, and what was left of its time is added to the time to build.
 - Whoever was killed is back, and whoever is down gets up, both when a push is over and when the way is.
-- **Dawn** comes whatever is still standing. Whoever holds the chapel by then has won.
+- The clock decides and not a count, so nobody ever looks for the last one.
 
-The clock decides and not a count, so nobody ever looks for the last one.
+### What comes
 
-| Push | Rush | Idea |
+Each push draws its rushes from those that are open by then. What has just been added comes more often. The very first rush of all is always the first one of this table, and the last of each night is always the last one.
+
+| From push | Rush | Idea |
 |---|---|---|
 | 1 | They get up | Walkers only, from one side |
 | 1 | The pack | Half of the squads run |
 | 1 | The ox | One ox, from two sides |
+| 1 | The column | More walkers than usual, all from one side |
 | 2 | Voices on the radio | Two howlers, who call squads to where they stand |
 | 2 | The hunt | Runners more than walkers |
-| 2 | Two oxen | Two of them and a howler |
-| 2 | Everybody | All of it, from three sides |
+| 2 | From all sides | Four sides at once |
+| 3 | The stampede | Nothing but runners, and fewer of them |
+| 3 | Two oxen | Two of them and a howler |
+| 4 | The choir | Three howlers |
+| 5 | The herd | Four oxen |
+| Last of a night | Everybody | All of it, from three sides |
+
+From one push to the next the dead take 12 more health, hit for 2 more, and are 6 % more. Health ends at 320, a blow at 36, and the crowd at the most that there can be.
+
+### Conditions
+
+Each road leads to a position where something is different, or nothing. What is harder brings more parts.
+
+| Condition | What is different | More boxes |
+|---|---|---|
+| None | | 0 |
+| Fog | Nobody sees further than about 30 m | 3 |
+| Blackout | No star shells go up | 2 |
+| Radio silence | Nobody is told from where they come | 3 |
+| Running dead | A third more of the squads run | 4 |
+| Ox country | An ox more with every rush | 5 |
+| Howling night | A howler more, all the time | 4 |
 
 ### What people build
 
@@ -52,7 +79,7 @@ Anything, anywhere. The keys 4 to 7 put a device into somebody's hands, with the
 
 The shape is red where there is no room, where another device is nearer than 1.4 m, and once 24 stand. It may stand on sandbags, in a house or along the way: only the floor matters, and what loses its floor falls down. The first version had eight fixed spots around each position. Everybody's defences looked the same, so there was nothing to think about.
 
-Everything is paid for with parts that all people share. They begin with five. Boxes with more lie around both positions and along the way, most of them in houses.
+Everything is paid for with parts that all people share. They begin with five. Boxes with more lie around each position and along the way there, most of them in houses. What is left behind is gone, devices too.
 
 | Device | Parts | What it does |
 |---|---|---|
@@ -77,7 +104,7 @@ The first version sent all of them one by one along the same shortest way, and t
 
 - A position is a place that people can see and walk around, and no fortress. Walls that are broken stay broken for the whole night.
 - **The night is lost when it is overrun:** when nobody has been in it for 20 seconds of a push. Somebody who is down there still counts. Whoever comes back wins that time back at half the speed.
-- They lie so far apart that somebody runs from one to the next in about half a minute. There are two of them on Mortain. A third at the station, before the other two, comes if the way turns out to be fun.
+- They lie so far apart that somebody runs from one to the next in about half a minute. There are six of them on Mortain: the market square, the chapel, the hill farm, the south crossroads, the bridge and the abbey gate. Each time begins at another one.
 - The night is also lost as soon as nobody is standing any more.
 
 ### People
@@ -95,7 +122,17 @@ The first version sent all of them one by one along the same shortest way, and t
 | 4 | 43 |
 | 10 | 100 |
 
-The first rush brings about half of that, and the last one all of it. Between rushes it is about four tenths of a rush. Howlers and supplies bring some on top, but never more than 120 are up. These numbers are where we start, and playing decides.
+The first rush brings about half of that, and the last ones all of it. Between rushes it is about four tenths of a rush. Howlers and supplies bring some on top, but never more than 120 are up.
+
+The strength of the dead depends on the number of people too. What a push has is meant for about four. Somebody alone has nobody to cover them, and a crowd shoots at the same ones.
+
+| | 1 | 4 | 10 |
+|---|---|---|---|
+| Health of an ordinary one in the first push | 85 | 100 | 130 |
+| What its blow takes | 12 | 15 | 20 |
+| Oxen and howlers where the table says two | 1 | 2 | 4 |
+
+An ox takes 45 % more for each person besides the first, on top of that. These numbers are where we start, and playing decides.
 
 ## 2. The dead
 
@@ -119,7 +156,7 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 
 ## 3. Technical facts
 
-- **They need no map of their own.** The ways of the dead are worked out in everything around and between the positions, about 220 x 230 m, on any battle map, within a tenth of a second.
+- **They need no map of their own.** The ways of the dead are worked out in everything around and between the positions, about 330 x 350 m on Mortain, on any battle map, within a fifth of a second.
 - **They get up out of sight:** 20 to 55 m from the position, never within 15 m of anybody, and where nobody can see them or as far away as possible.
 - Ten people and a full horde cost the server about 0.7 ms of the 16.6 ms of a tick on a fast computer. Cloudflare is several times slower and has not been measured.
 - A hundred of them in sight take about 2 ms of a frame on a fast computer (Apple M5, 1080p, shadows on), which is then drawn in 5 ms. Slow computers have not been measured.
@@ -128,8 +165,8 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 
 ## 4. Order of work
 
-1. Last Stand with two positions, four devices and four kinds.
-2. The station as the first of three positions, and sandbags, mines and floodlights to build.
+1. Last Stand with six positions, four devices and four kinds, and nights that are never the same.
+2. After each position everybody chooses one of three finds and keeps it until the end. Sandbags, mines and floodlights to build.
 3. The other five kinds, one by one.
 4. The hotel, its film and its shop go.
 5. Supply Run, and then Outbreak.

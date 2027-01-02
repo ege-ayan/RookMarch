@@ -1,22 +1,25 @@
 import { Trade } from "@rookmarch/shared/combat/loadouts";
 import { Bearing } from "@rookmarch/shared/last-stand/bearing";
-import { pushAt } from "@rookmarch/shared/last-stand/pushes";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
+import { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate } from "@rookmarch/shared/night/night-state";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { expect, test } from "vitest";
 
-import { type HudStand, hudStand } from "#/hud/stand-hud-state.ts";
+import { choiceOf, type HudStand, hudStand } from "#/hud/stand-hud-state.ts";
 
 const SELF = 1;
 const FRIEND = 2;
 const QUARTER = Math.PI / 2;
 
 const QUIET: StandState = {
-  ...{ phase: StandPhase.push, push: 2, endsAt: 100, dawnAt: 500, overrun: 0, rushes: 1, rushAt: 40, drop: null },
-  ...{ leg: 1, parts: 4, caches: [], devices: [] },
+  ...{ phase: StandPhase.push, push: 2, endsAt: 100, overrun: 0, rushes: 1, rushAt: 40, drop: null },
+  ...{ position: 0, condition: Condition.none, choices: [], rush: RushKind.radio },
+  ...{ parts: 4, caches: [], devices: [] },
   bearings: [Bearing.north],
   defenders: [defender(SELF), defender(FRIEND)],
 };
@@ -24,10 +27,16 @@ const QUIET: StandState = {
 test("the announcement of a push tells every side that the dead come from", () => {
   const { herald } = seen({ bearings: [Bearing.northEast, Bearing.south, Bearing.west] });
   expect(herald).toEqual({
-    title: pushAt(2).rushes[0]?.name,
+    title: "Voices on the radio",
     text: "They come from the north-east, the south and the west",
   });
-  expect(seen({ rushes: 2 }).herald.title).toBe(pushAt(2).rushes[1]?.name);
+});
+
+test("nobody is told from where they come while the radio is silent", () => {
+  const silence = { bearings: [], condition: Condition.silence };
+  expect(seen(silence)).toMatchObject({ sides: [], condition: "Radio silence" });
+  expect(seen(silence).herald.text).toBe("They could come from anywhere");
+  expect(seen({ ...silence, phase: StandPhase.preparation }).herald.text).toContain("Nobody knows");
 });
 
 test("the sign of a side points there from where the player looks", () => {
@@ -48,6 +57,36 @@ test("on the march it is told where to go, and that there is something to fetch 
   expect(seen({ ...march, drop }).herald.text).toContain("Supplies");
 });
 
+test("a crossroads tells what waits where, and who wants to go there", () => {
+  const { choices, herald } = seen({
+    phase: StandPhase.crossroads,
+    push: 3,
+    choices: [
+      { goal: 1, condition: Condition.fog, boxes: 3 },
+      { goal: null, condition: Condition.none, boxes: 0 },
+    ],
+    defenders: [
+      { ...defender(SELF), vote: 0 },
+      { ...defender(FRIEND), vote: 0 },
+    ],
+  });
+  expect(choices[0]).toMatchObject({ key: 4, name: "Chapel", boxes: 3, isOwn: true, isHarder: true });
+  expect(choices[0]?.voters).toEqual(["Tom", "Nora"]);
+  expect(choices[0]?.road?.metres).toBe(143);
+  expect(choices[1]).toMatchObject({ key: 5, road: null, voters: [], isOwn: false });
+  expect(herald.text).toContain("another night");
+});
+
+test("only the keys of the choices stand for one", () => {
+  const choices = [{ goal: 1, condition: Condition.none, boxes: 0 }];
+  expect([1, 4, 5].map((key) => choiceOf(key, { choices }))).toEqual([null, 0, null]);
+});
+
+test("pushes are counted within their night", () => {
+  expect(seen({ push: 3 })).toMatchObject({ night: 1, pushOfNight: 3 });
+  expect(seen({ push: 4 })).toMatchObject({ night: 2, pushOfNight: 1 });
+});
+
 test("only a friend who is down and near can be helped up", () => {
   const defenders = [defender(SELF), { ...defender(FRIEND), fate: Fate.down, until: 30 }];
   expect(seen({ defenders }, { friend: [1, 0, 1] }).patient).toMatchObject({ name: "Nora", seconds: 30 });
@@ -66,7 +105,7 @@ function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Pos
     { ...QUIET, ...changes },
     {
       playerId: SELF,
-      position: "Market Square",
+      map: MapId.mortain,
       ...{ tools: null, device: null },
       feet: [0, 0, 0],
       yaw,
@@ -84,7 +123,7 @@ function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Pos
 }
 
 function defender(playerId: number): Defender {
-  return { playerId, fate: Fate.up, until: 0, revival: 0, hasHope: false };
+  return { playerId, fate: Fate.up, until: 0, revival: 0, hasHope: false, vote: null };
 }
 
 function entry(id: number, name: string): RosterEntry {

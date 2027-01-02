@@ -47,6 +47,8 @@ const HAZE_METRES = {
   day: { onTheGround: [80, 290], inTheAir: [170, 470], ofPlanes: [260, 850] },
   night: { onTheGround: [40, 200], inTheAir: [110, 380], ofPlanes: [160, 600] },
 } as const satisfies Record<string, HazeMetres>;
+/** In which fog by night hides everything, and where it begins. */
+const FOG = { metres: [3, 34], color: "#1c232c" } as const;
 /** What is left of the light under water, by day and by night, and how far one sees there. */
 const UNDER_WATER = {
   day: { haze: "#1d4542", zenith: "#4f8f86", glow: "#0c1f1d" },
@@ -104,7 +106,13 @@ type Weather = Omit<NightAir, "moonlight"> & {
 };
 
 /** What shines in a battle by night, the most important first. */
-export type Darkness = { lights: readonly Light[]; beams: readonly Beam[]; markers: readonly Marker[] };
+export type Darkness = {
+  lights: readonly Light[];
+  beams: readonly Beam[];
+  markers: readonly Marker[];
+  /** How thick the fog is, from 0 to 1. */
+  fog: number;
+};
 
 const NO_STORES: readonly ShownStore[] = [];
 const NO_LIGHTS: readonly Light[] = [];
@@ -548,7 +556,7 @@ export class WorldView {
     }
     return darkness === null
       ? { haze: look.haze, air: look.air, moonlight: null, metres: HAZE_METRES.day }
-      : { ...look.night, metres: HAZE_METRES.night };
+      : inFog({ ...look.night, metres: HAZE_METRES.night }, darkness.fog);
   }
 
   /** Lights up a night, or lets the sun shine. */
@@ -611,6 +619,20 @@ export class WorldView {
     this.#camera.aspect = clientWidth / clientHeight;
     this.#renderer.setSize(Math.round(this.#renderHeight * this.#camera.aspect), this.#renderHeight, false);
   }
+}
+
+/** What the weather is like once so much fog has come up, from 0 to 1. */
+function inFog(weather: Weather, thickness: number): Weather {
+  const { onTheGround, inTheAir, ofPlanes } = weather.metres;
+  const nearer = ([from, to]: readonly [number, number]): readonly [number, number] => [
+    MathUtils.lerp(from, FOG.metres[0], thickness),
+    MathUtils.lerp(to, FOG.metres[1], thickness),
+  ];
+  return {
+    ...weather,
+    haze: `#${new Color(weather.haze).lerp(new Color(FOG.color), thickness).getHexString()}`,
+    metres: { onTheGround: nearer(onTheGround), inTheAir: nearer(inTheAir), ofPlanes: nearer(ofPlanes) },
+  };
 }
 
 function uprightOf(across: number): number {

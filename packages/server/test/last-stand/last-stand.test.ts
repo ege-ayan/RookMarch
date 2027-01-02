@@ -1,6 +1,6 @@
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
-import { crowdOf, pushAt, type Rush } from "@rookmarch/shared/last-stand/pushes";
+import { crowdOf } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Fate } from "@rookmarch/shared/night/night-state";
@@ -11,7 +11,7 @@ import { goTo, PREPARATION, PUSH, pass, shoot, standWith, strike, unharmed } fro
 
 const [X, Z] = positionOn(MapId.mortain, 0).at;
 
-const FIRST_RUSH: Pick<Rush, "crowd"> = pushAt(1).rushes[0] ?? { crowd: 0 };
+const FIRST_RUSH = { crowd: 0.55 };
 
 function metresAway(place: readonly [number, number, number]): number {
   return Math.hypot(place[0] - X, place[2] - Z);
@@ -54,7 +54,7 @@ describe("a last stand", () => {
     expect(people[0]?.isDown === true || stand.state.phase === StandPhase.lost).toBe(true);
   });
 
-  it("gives the position up after the push, and brings back whoever has died", () => {
+  it("holds the position after the push, and brings back whoever has died", () => {
     const scene = standWith(2);
     const { battle, stand, people } = scene;
     pass(battle, 1);
@@ -66,14 +66,14 @@ describe("a last stand", () => {
     pass(battle, 46, alive);
     expect(stand.state.defenders[1]).toMatchObject({ fate: Fate.dead });
     pass(battle, PREPARATION + PUSH - 46, alive);
-    expect(stand.state).toMatchObject({ phase: StandPhase.march, leg: 1, push: 2 });
+    expect(stand.state).toMatchObject({ phase: StandPhase.crossroads, push: 1 });
     expect(stand.state.defenders[1]).toMatchObject({ fate: Fate.up });
   });
 
   it("is lost once nobody is at the position for too long", () => {
     const scene = standWith(1);
     const { battle, stand, people } = scene;
-    goTo(scene, 0);
+    goTo(scene, 1);
     const away = (): void => {
       unharmed(scene)();
       const [fighter] = people;

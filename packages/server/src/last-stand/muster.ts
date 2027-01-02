@@ -1,5 +1,13 @@
 import { BEARINGS, Bearing, bearingOf } from "@rookmarch/shared/last-stand/bearing";
-import { crowdOf, PURSUIT, type Push, pushAt, type Rush } from "@rookmarch/shared/last-stand/pushes";
+import {
+  crowdOf,
+  greatOnesOf,
+  PURSUIT,
+  type Push,
+  type Rush,
+  type RushKind,
+  strengthOf,
+} from "@rookmarch/shared/last-stand/pushes";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
@@ -45,6 +53,8 @@ export class Muster {
   readonly #arrivals: Arrivals;
   readonly #random: Random;
   #push: Push;
+  /** How many people there are to come for. */
+  #people = 1;
   #bearings: readonly Bearing[];
   /** For how long the push has gone on, null while none does. */
   #ticks: number | null = null;
@@ -62,11 +72,11 @@ export class Muster {
   #oxen = 0;
   #untilOx = 0;
 
-  constructor(horde: Horde, arrivals: Arrivals, random: Random) {
+  constructor(horde: Horde, arrivals: Arrivals, push: Push, random: Random) {
     this.#horde = horde;
     this.#arrivals = arrivals;
     this.#random = random;
-    this.#push = pushAt(1);
+    this.#push = push;
     this.#bearings = this.#drawn([]);
   }
 
@@ -80,6 +90,11 @@ export class Muster {
     return this.#rushes;
   }
 
+  /** Which one goes on, or comes first. */
+  get kind(): RushKind {
+    return this.#rush.kind;
+  }
+
   /** In ticks, null when none follows in this push. */
   get untilRush(): number | null {
     const due = this.#push.rushes[this.#rushes]?.at;
@@ -88,7 +103,11 @@ export class Muster {
 
   /** What a blow of an ordinary one takes from somebody. */
   get blow(): number {
-    return this.#push.blow;
+    return strengthOf(this.#push, this.#people).blow;
+  }
+
+  get #health(): number {
+    return strengthOf(this.#push, this.#people).health;
   }
 
   /** Who comes now, or first. */
@@ -97,22 +116,23 @@ export class Muster {
     return this.#goal === null ? (rushes[Math.max(0, this.#rushes - 1)] ?? PURSUIT) : PURSUIT;
   }
 
-  /** Decides where the next push comes from, so that people can prepare for it. */
-  plan(number: number): void {
+  /** The push that comes next. Decides from where it comes, so that people can prepare for it. */
+  plan(push: Push): void {
     this.end();
-    this.#push = pushAt(number);
+    this.#push = push;
     this.#rushes = 0;
     this.#bearings = this.#drawn(this.#bearings);
   }
 
-  begin(): void {
+  begin(people: number): void {
+    this.#people = people;
     this.#ticks = 0;
     this.#rushes = 0;
     this.#squads = [];
     this.#untilStraggler = 0;
     this.#untilHowler = HOWLERS_EVERY / 3;
     this.#oxen = 0;
-    this.#horde.commonHealth = this.#push.health;
+    this.#horde.commonHealth = this.#health;
   }
 
   /** People leave for the next position, and the dead go after them. */
@@ -159,6 +179,7 @@ export class Muster {
       return false;
     }
     this.#ticks += 1;
+    this.#people = people;
     if (this.#goal !== null) {
       return this.#chase(this.#goal, prey, people);
     }
@@ -202,7 +223,7 @@ export class Muster {
 
   #beginRush(people: number): void {
     this.#rushes += 1;
-    this.#oxen = this.#rush.oxen;
+    this.#oxen = greatOnesOf(this.#rush.oxen, people);
     this.#untilOx = OXEN_EVERY;
     const crowd = crowdOf(this.#rush, people);
     const count = Math.max(Math.ceil(crowd * RUSH.share), crowd - this.#horde.size);
@@ -253,7 +274,7 @@ export class Muster {
   #bringHowler(prey: readonly Prey[]): void {
     this.#untilHowler -= 1;
     const up = Array.from(this.#horde.zombies).filter(({ kind }) => kind === ZombieKind.howler).length;
-    const isDue = this.#untilHowler <= 0 && up < this.#rush.howlers;
+    const isDue = this.#untilHowler <= 0 && up < greatOnesOf(this.#rush.howlers, this.#people);
     if (isDue && this.#bring(ZombieKind.howler, BEARINGS, prey)) {
       this.#untilHowler = HOWLERS_EVERY;
     }
@@ -262,7 +283,7 @@ export class Muster {
   #bringOx(prey: readonly Prey[], people: number): void {
     this.#untilOx -= 1;
     if (this.#oxen > 0 && this.#untilOx <= 0) {
-      const health = this.#push.health * (1 + OX_PER_PERSON * (people - 1));
+      const health = this.#health * (1 + OX_PER_PERSON * (people - 1));
       this.#oxen -= this.#bring(ZombieKind.ox, this.#bearings, prey, health) ? 1 : 0;
       this.#untilOx = OXEN_EVERY;
     }
@@ -276,7 +297,7 @@ export class Muster {
     return feet !== null;
   }
 
-  #raise(kind: ZombieKind, feet: Position, [first]: readonly Prey[], health = this.#push.health): void {
+  #raise(kind: ZombieKind, feet: Position, [first]: readonly Prey[], health = this.#health): void {
     const yaw = first === undefined ? 0 : Math.atan2(feet[0] - first.feet[0], feet[2] - first.feet[2]);
     // A helmet is only worn by those who would have had one.
     const hasHelmet = kind === ZombieKind.walker && this.#random() < 0.4;

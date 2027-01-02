@@ -1,4 +1,5 @@
 import { type Bearing, wayTowards } from "@rookmarch/shared/last-stand/bearing";
+import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import { BELL_TICKS, DeviceKind, type StandDevice } from "@rookmarch/shared/last-stand/devices";
 import type { StandPosition } from "@rookmarch/shared/last-stand/positions";
 import type { StandDrop, StandState } from "@rookmarch/shared/last-stand/stand-state";
@@ -54,7 +55,10 @@ const WORN_HEIGHT = 0.4;
 /** From where a rush is heard, in metres from the position, and how many voices there are on each side. */
 const ROAR = { metres: 32, voices: [-0.3, 0, 0.3], cries: [Cry.shriek, Cry.bellow, Cry.snarl] } as const;
 
-export function shellingOver({ at: [x, z] }: StandPosition): Shelling {
+export function shellingOver({ at: [x, z] }: StandPosition, condition: Condition): Shelling {
+  if (condition === Condition.blackout) {
+    return { targets: [], every: FLARES.every };
+  }
   const targets = CORNERS.map(([east, south]): FlatPlace => [x + east * FLARES.metres, z + south * FLARES.metres]);
   return { targets, every: FLARES.every };
 }

@@ -14,6 +14,10 @@
   align-items: center;
 }
 
+.night-bar.stand .count {
+  margin: 0;
+}
+
 /* Points there from where the player looks. */
 .sides .way {
   width: 0.9rem;

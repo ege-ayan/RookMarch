@@ -96,12 +96,18 @@ export class Builder {
       this.putAway();
       return NO_SITE;
     }
+    const near = deviceInReach(stand.devices, worker.soldier.body.feet);
+    const device = near === null ? null : shownDevice(near, secondsUntil);
+    if (stand.phase === StandPhase.crossroads) {
+      // The keys are for where to go, but what stands here can still be taken down.
+      this.putAway();
+      return { ...NO_SITE, device };
+    }
     this.#drawTicks = Math.max(0, this.#drawTicks - seconds * TICKS_PER_SECOND);
     this.#waitTicks = Math.max(0, this.#waitTicks - seconds * TICKS_PER_SECOND);
     this.#choose(presses.number);
     this.#turns += presses.turn ? 1 : 0;
-    const device = deviceInReach(stand.devices, worker.soldier.body.feet);
-    const site = { ...NO_SITE, device: device === null ? null : shownDevice(device, secondsUntil) };
+    const site = { ...NO_SITE, device };
     const kind = this.#kind;
     if (kind === null) {
       return { ...site, tools: { offers: offersFor(stand.parts, null), inHand: null } };
