@@ -1,17 +1,17 @@
 import { ARSENAL } from "../combat/arsenal.ts";
 import { stepFirearm } from "../combat/firearm.ts";
-import { firstObstacle } from "../maps/landscape.ts";
 import { directionOf, shortestTurn, wrapped } from "../movement/angles.ts";
-import type { Position } from "../movement/collision.ts";
-import { type Hull, isInHull } from "../movement/hulls.ts";
+import type { Hull } from "../movement/hulls.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import { allowedHeading, type Heading } from "./airspace.ts";
-import { plus, turnedOut } from "./attitude.ts";
-import type { PlaneOrders, PlaneState } from "./plane.ts";
+import { allowedHeading, type Heading, isBeyondBorder, tightness } from "./airspace.ts";
+import { plus } from "./attitude.ts";
+import { NO_PILOT, type PlaneOrders, type PlaneState } from "./plane.ts";
+import { broken, type PlaneFault, PlanePart, powerShare, pullOf } from "./plane-faults.ts";
 import type { PlaneType } from "./plane-kinds.ts";
 import { planeTraits } from "./plane-traits.ts";
 import { turnRate } from "./turn-rate.ts";
+import { strikeOf } from "./wing-strikes.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -33,23 +33,25 @@ const BANK = 1.15;
  */
 const ROLL_EASE = 0.25;
 
+/** What is left of the turning of an aircraft with a broken wing, or without its tail. */
+const GRIP = { wing: 0.5, tail: 0.4 } as const;
+/** What a broken wing does by itself: radians per second that it turns, and radians that it leans. */
+const WING_PULL = { turn: 0.28, lean: 0.55 } as const;
+
 /** How an aircraft goes down with nobody at the stick. */
 const FALLING = { pitch: -0.95, climb: 0.5, roll: 2.2 } as const;
+/** The same while the pilot of a lost one still holds on to it, which leaves them time to jump. */
+const SINKING = { pitch: -0.6, climb: 0.18, roll: 1.2 } as const;
+/** Radians per second, per second, until it rolls like that. */
+const SPIN_UP = 6;
 
-/** What hits something first: the nose, the wing tips, or the belly. Metres from the middle. */
-const EDGES: readonly Position[] = [
-  [0, 0, -4.4],
-  [-5, 0, -0.6],
-  [5, 0, -0.6],
-  [0, -0.9, 0],
-];
-
-/** So thin is the edge of an aircraft that runs into a vehicle, in metres. */
-const EDGE_BODY = { halfWidth: 0, height: 0.1 } as const;
+/** A wing that hits something drags its aircraft back and throws it over to that side, in radians per second. */
+const WING_BLOW = { speedLeft: 0.8, spin: 2.5 } as const;
 
 /**
- * Plays one tick of an aircraft in the air, above the hulls of what stands on the ground. The same arguments always give the same result, rounded to
- * 32 bits so that it stays the same when it is sent.
+ * Plays one tick of an aircraft in the air, above the hulls of what stands on the ground. It has crashed once its body
+ * hits something, while a wing only comes off. The same arguments always give the same result, rounded to 32 bits so
+ * that it stays the same when it is sent.
  */
 export function stepPlane(
   world: VoxelWorld,
@@ -58,13 +60,14 @@ export function stepPlane(
   hulls: readonly Hull[] = [],
 ): { plane: PlaneState; hasFired: boolean; hasBombed: boolean; hasCrashed: boolean } {
   const { guns: wing, bombs: rack } = planeTraits(plane);
-  const turned = orders.aim === null ? fallen(plane) : steered(plane, allowedHeading(plane, orders.aim), orders.roll);
-  const speed = speedAfter(turned, orders);
+  const turned = turnedBy(plane, orders);
+  const { throttle, guns: trigger, bombs: release } = plane.isLost ? NO_PILOT : orders;
+  const speed = speedAfter(turned, throttle);
   const [x, y, z] = directionOf(turned.yaw, turned.pitch);
   const metres = speed * TICK_SECONDS;
-  const guns = stepFirearm(ARSENAL[wing], plane.guns, orders.guns);
+  const guns = stepFirearm(ARSENAL[wing], plane.guns, trigger);
   const bombs =
-    rack === null ? { state: plane.bombs, hasFired: false } : stepFirearm(ARSENAL[rack], plane.bombs, orders.bombs);
+    rack === null ? { state: plane.bombs, hasFired: false } : stepFirearm(ARSENAL[rack], plane.bombs, release);
   const next = rounded({
     ...turned,
     speed,
@@ -72,31 +75,45 @@ export function stepPlane(
     guns: guns.state,
     bombs: bombs.state,
     fuel: Math.max(0, plane.fuel - 1),
+    oil: plane.faults[PlanePart.engine] ? Math.max(0, plane.oil - 1) : plane.oil,
   });
+  const { isFatal, wings } = strikeOf({ world, hulls }, plane, next);
   return {
-    plane: next,
+    plane: wings.length === 0 ? next : struck(next, wings),
     hasFired: guns.hasFired,
     hasBombed: bombs.hasFired,
-    hasCrashed: EDGES.some((edge) => {
-      const [from, to] = [edgeOf(plane, edge), edgeOf(next, edge)];
-      return firstObstacle(world, from, to) !== null || isInHull(hulls, { feet: to, ...EDGE_BODY });
-    }),
+    hasCrashed: isFatal,
   };
 }
 
-function edgeOf(plane: PlaneState, edge: Position): Position {
-  return plus(plane.place, turnedOut(plane, edge));
+/** An aircraft whose wings have just been torn off by what they hit. */
+function struck(plane: PlaneState, wings: readonly PlaneFault[]): PlaneState {
+  const torn = wings.reduce(broken, plane);
+  const side = wings.reduce((sum, wing) => sum + (wing === PlanePart.leftWing ? 1 : -1), 0);
+  return rounded({ ...torn, speed: plane.speed * WING_BLOW.speedLeft, spin: plane.spin + side * WING_BLOW.spin });
+}
+
+function turnedBy(plane: PlaneState, { aim, roll }: PlaneOrders): PlaneState {
+  if (aim === null) {
+    return fallen(plane, FALLING);
+  }
+  return plane.isLost ? fallen(plane, SINKING) : steered(plane, allowedHeading(plane, aim), roll);
 }
 
 function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): PlaneState {
   const { agility, rollSeconds } = planeTraits(plane);
-  const most = turnRate(plane.speed) * agility;
-  // A steep aircraft needs less of a turn to point another way.
-  const mostTurn = most / Math.max(0.35, Math.cos(plane.pitch));
-  const turn = approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn), TURN_ACCELERATION);
+  // Beyond the border nothing holds it back, or it would get further than places can be sent.
+  const isTurnedBack = isBeyondBorder(plane.place);
+  const pull = isTurnedBack ? 0 : pullOf(plane);
+  const wingGrip = pull === 0 ? 1 : GRIP.wing;
+  const tailGrip = plane.faults[PlanePart.tail] && !isTurnedBack ? GRIP.tail : 1;
+  const most = turnRate(plane.speed) * agility * wingGrip * tailGrip * tightness(plane.place);
+  const mostTurn = sideways(most, plane.pitch);
+  const steering = within(shortestTurn(plane.yaw, yaw) * EAGERNESS, mostTurn);
+  const turn = approach(plane.turn, steering + pull * WING_PULL.turn, TURN_ACCELERATION);
   const climb = approach(plane.climb, within((pitch - plane.pitch) * EAGERNESS, most), TURN_ACCELERATION);
-  const bank = (turn / mostTurn) * BANK;
-  const mostSpin = (Math.PI * 2) / rollSeconds;
+  const bank = within(turn / mostTurn, 1) * BANK + pull * WING_PULL.lean;
+  const mostSpin = ((Math.PI * 2) / rollSeconds) * wingGrip;
   // The short way to where the wings belong also finishes a roll that is more than half done.
   const wanted = roll === 0 ? within(shortestTurn(plane.roll, bank) / ROLL_EASE, mostSpin) : -roll * mostSpin;
   const spin = approach(plane.spin, wanted, mostSpin / ROLL_EASE);
@@ -111,18 +128,44 @@ function steered(plane: PlaneState, { yaw, pitch }: Heading, roll: number): Plan
   };
 }
 
-function fallen(plane: PlaneState): PlaneState {
-  const pitch = Math.max(FALLING.pitch, plane.pitch - FALLING.climb * TICK_SECONDS);
-  return { ...plane, turn: 0, climb: 0, spin: 0, pitch, roll: wrapped(plane.roll + FALLING.roll * TICK_SECONDS) };
+/** How quickly an aircraft points another way that turns so quickly. A steep one needs less of a turn for that. */
+function sideways(turn: number, pitch: number): number {
+  return turn / Math.max(0.35, Math.cos(pitch));
 }
 
-function speedAfter(plane: PlaneState, { throttle }: PlaneOrders): number {
-  const { speed, pitch, fuel } = plane;
+/**
+ * It goes on rolling the way that it rolls already. Nobody steers it, but beyond the border it turns back as every
+ * aircraft does, or it would get further than places can be sent.
+ */
+function fallen(
+  plane: PlaneState,
+  { pitch: steepest, climb: rate, roll }: typeof FALLING | typeof SINKING,
+): PlaneState {
+  const pitch = approach(plane.pitch, steepest, rate);
+  const spin = approach(plane.spin, plane.spin < 0 ? -roll : roll, SPIN_UP);
+  const turn = isBeyondBorder(plane.place) ? turnHome(plane) : 0;
+  const yaw = wrapped(plane.yaw + turn * TICK_SECONDS);
+  return { ...plane, turn, climb: 0, spin, pitch, yaw, roll: wrapped(plane.roll + spin * TICK_SECONDS) };
+}
+
+function turnHome(plane: PlaneState): number {
+  const { yaw } = allowedHeading(plane, plane);
+  const rate = turnRate(plane.speed) * planeTraits(plane).agility * tightness(plane.place);
+  const most = sideways(rate, plane.pitch);
+  return approach(plane.turn, within(shortestTurn(plane.yaw, yaw) * EAGERNESS, most), TURN_ACCELERATION);
+}
+
+function speedAfter(plane: PlaneState, throttle: number): number {
+  const { speed, pitch } = plane;
+  const power = powerShare(plane);
   const { limits, enginePower } = planeTraits(plane);
   const pulled = speed - Math.sin(pitch) * PULL_OF_GRAVITY * TICK_SECONDS;
-  const wanted = fuel === 0 ? limits.least : speedAt(plane, throttle);
-  const isGliding = fuel === 0 || (pulled > wanted && throttle >= 0);
-  return Math.min(limits.most, Math.max(limits.least, approach(pulled, wanted, isGliding ? DRAG : enginePower)));
+  const wanted = limits.least + (speedAt(plane, throttle) - limits.least) * power;
+  const isGliding = power === 0 || (pulled > wanted && throttle >= 0);
+  return Math.min(
+    limits.most,
+    Math.max(limits.least, approach(pulled, wanted, isGliding ? DRAG : Math.max(DRAG, enginePower * power))),
+  );
 }
 
 function speedAt(type: PlaneType, throttle: number): number {

@@ -5,6 +5,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { Team } from "@rookmarch/shared/team";
 import { launchedPlane } from "@rookmarch/shared/vehicles/plane";
+import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { Material } from "@rookmarch/shared/world/material";
@@ -153,6 +154,25 @@ describe("the player at this computer", () => {
     const [[bomb] = []] = player.advance(0.05, { ...still, jump: true }).shots;
     expect(bomb).toMatchObject({ weapon: Weapon.mustangBomb });
     expect(bomb?.velocity[0]).toBeCloseTo(48, 0);
+  });
+
+  it("falls with a plane that is shot to pieces, and does not count that as a mistake", () => {
+    const player = playerAt([10, 5, 80]);
+    const plane = launchedPlane([12, 60, 80], -Math.PI / 2);
+    const broken = { ...ALL_SOUND, [PlanePart.tail]: true };
+    const rideIn = (isLost: boolean, faults = ALL_SOUND) => {
+      return { seat: Seat.pilot, planeId: 0, plane: { ...plane, isLost, faults } };
+    };
+    player.reconcile(0, { soldier: player.soldier, ride: rideIn(false) });
+    player.reconcile(0, { soldier: player.soldier, ride: rideIn(false, broken) });
+    player.reconcile(0, { soldier: player.soldier, ride: rideIn(true) });
+    expect(player.corrections).toBe(0);
+    const { shots } = player.advance(0.1, { ...still, pitch: 1, fire: true, jump: true });
+    expect(shots).toEqual([]);
+    for (let frame = 0; frame < 20; frame += 1) {
+      player.advance(0.05, { ...still, pitch: 1 });
+    }
+    expect(player.plane()?.pitch).toBeLessThan(0);
   });
 
   it("eases a tank to where the server puts it", () => {

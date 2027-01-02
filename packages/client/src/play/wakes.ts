@@ -2,6 +2,7 @@ import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
+import { isStillOn } from "@rookmarch/shared/vehicles/plane-faults";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import { Material } from "@rookmarch/shared/world/material";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
@@ -51,7 +52,7 @@ export function tipVapour(plane: PlanePose, before: PlanePose, seconds: number):
     return [];
   }
   const steps = Math.ceil(flown / VAPOUR_METRES);
-  return TIPS.flatMap((tip) => {
+  return TIPS.filter(([x]) => isStillOn(plane, x)).flatMap((tip) => {
     const [from, to] = [plus(before.place, turnedOut(before, tip)), plus(plane.place, turnedOut(plane, tip))];
     return Array.from({ length: steps }, (_, step): Burst => {
       const place = plus(scaled(from, step / steps), scaled(to, 1 - step / steps));

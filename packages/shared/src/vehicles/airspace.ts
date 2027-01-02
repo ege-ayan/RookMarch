@@ -1,6 +1,7 @@
 import type { PlayerInput } from "../movement/player.ts";
 import { WORLD_METRES } from "../world/dimensions.ts";
 import type { PlaneState } from "./plane.ts";
+import { powerShare, pullOf } from "./plane-faults.ts";
 import { turnRate } from "./turn-rate.ts";
 
 export type Heading = Pick<PlayerInput, "yaw" | "pitch">;
@@ -8,17 +9,21 @@ export type Heading = Pick<PlayerInput, "yaw" | "pitch">;
 /** Aircraft are kept below this height, in metres. */
 export const CEILING_METRES = 140;
 /**
- * So far beyond the edge of the world of blocks they are turned back. The fastest need 150 m more for that, and
- * places are only sent up to 256 m from the edge.
+ * So far beyond the edge of the world of blocks they are turned back. Places are only sent up to 256 m from the edge,
+ * which leaves them 150 m to turn around in.
  */
 export const BORDER_METRES = 100;
+/** So much further out they turn twice as tightly, or the fastest would not get round in time. */
+const TIGHTER_METRES = 60;
 
 /** An aircraft is slow to begin a turn. What it loses to that counts as this many seconds. */
 const DELAY_SECONDS = 0.4;
 /** Levelling out takes this much more room than in theory. */
 const CAUTION = 1.4;
-/** Without fuel the nose points down at least so far, in radians, or the aircraft would stall. */
+/** Without power the nose points down at least so far, in radians, or the aircraft would stall. */
 const GLIDE = -0.2;
+/** The same with a broken wing, which no longer carries its half. */
+const SAG = -0.13;
 
 /**
  * The heading closest to the wanted one that keeps an aircraft in the battle and below the clouds.
@@ -27,13 +32,27 @@ const GLIDE = -0.2;
 export function allowedHeading(plane: PlaneState, wanted: Heading): Heading {
   const [x, , z] = plane.place;
   const yaw = isBeyondBorder(plane.place) ? Math.atan2(x - WORLD_METRES.x / 2, z - WORLD_METRES.z / 2) : wanted.yaw;
-  const highest = plane.fuel === 0 ? GLIDE : highestPitch(plane);
-  return { yaw, pitch: Math.min(highest, wanted.pitch) };
+  return { yaw, pitch: Math.min(highestPitch(plane), steepestClimb(plane), wanted.pitch) };
 }
 
 /** Whether an aircraft is being turned back. */
-export function isBeyondBorder([x, , z]: PlaneState["place"]): boolean {
-  return Math.max(-x, x - WORLD_METRES.x, -z, z - WORLD_METRES.z) > BORDER_METRES;
+export function isBeyondBorder(place: PlaneState["place"]): boolean {
+  return metresBeyond(place) > 0;
+}
+
+/** How many times as tightly as elsewhere an aircraft turns at a place. */
+export function tightness(place: PlaneState["place"]): number {
+  return 1 + Math.max(0, metresBeyond(place)) / TIGHTER_METRES;
+}
+
+function metresBeyond([x, , z]: PlaneState["place"]): number {
+  return Math.max(-x, x - WORLD_METRES.x, -z, z - WORLD_METRES.z) - BORDER_METRES;
+}
+
+/** How far a damaged aircraft can still lift its nose. With full power nothing holds it back. */
+function steepestClimb(plane: PlaneState): number {
+  const pulled = GLIDE + (Math.PI / 2 - GLIDE) * powerShare(plane);
+  return pullOf(plane) === 0 ? pulled : Math.min(SAG, pulled);
 }
 
 /** How steep a climb may be if there are only so many metres left to level out in. */

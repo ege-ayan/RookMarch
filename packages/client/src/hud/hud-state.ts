@@ -13,6 +13,7 @@ import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
 import { GUN_TRAITS } from "@rookmarch/shared/vehicles/fixed-gun";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { PLANE_FAULTS, type PlaneFault, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
@@ -55,7 +56,7 @@ export type HudGear = {
 const BREATHS = 50;
 
 /** What a pilot has to do something about, as the HUD words it. */
-export const Alarm = { lowFuel: 0, noFuel: 1, turningBack: 2, pullUp: 3 } as const;
+export const Alarm = { lowFuel: 0, noFuel: 1, turningBack: 2, pullUp: 3, goingDown: 4 } as const;
 export type Alarm = (typeof Alarm)[keyof typeof Alarm];
 
 /** What a driver must know of their drive. */
@@ -95,6 +96,10 @@ export type HudFlight = {
   /** Beyond the map nobody could land. */
   canBailOut: boolean;
   isInCockpit: boolean;
+  /** What is broken, and for how many seconds more an engine without oil runs. Null where nothing counts down. */
+  faults: readonly { fault: PlaneFault; seconds: number | null }[];
+  /** It falls, and all that is left to its pilot is to get out. */
+  isLost: boolean;
 };
 
 /** On foot, or in one of the vehicles of the team. */
@@ -300,10 +305,11 @@ export function hudFlight(
   plane: PlaneState,
   { isSinking, isInCockpit }: { isSinking: boolean; isInCockpit: boolean },
 ): HudFlight {
-  const { place, speed, bombs, fuel } = plane;
+  const { place, speed, bombs, fuel, faults, oil, isLost } = plane;
   const { bombs: weapon, flightTicks } = planeTraits(plane);
   const seconds = Math.ceil(fuel / TICKS_PER_SECOND);
   const alarms = [
+    { alarm: Alarm.goingDown, isDue: isLost },
     { alarm: Alarm.pullUp, isDue: isSinking },
     { alarm: Alarm.turningBack, isDue: isBeyondBorder(place) },
     { alarm: Alarm.noFuel, isDue: seconds === 0 },
@@ -318,6 +324,10 @@ export function hudFlight(
     alarm: alarms.find(({ isDue }) => isDue)?.alarm ?? null,
     canBailOut: isOverGround(place),
     isInCockpit,
+    faults: PLANE_FAULTS.filter((fault) => faults[fault]).map((fault) => {
+      return { fault, seconds: fault === PlanePart.engine ? secondsLeft(oil) : null };
+    }),
+    isLost,
   };
 }
 

@@ -158,6 +158,25 @@ export function falteringPuffs(place: Position, isLost: boolean): Burst[] {
   return isLost ? [puff, { place, towards: UP, color: "#f0842a", shines: true, ...fire }] : [puff];
 }
 
+/** Burning oil behind an engine that has been hit. */
+export function oilPuff(place: Position): Burst {
+  const smoke = { count: 1, size: 0.6, speed: 0.6, seconds: 1.5, gravity: RISING / 2 };
+  return { place, towards: UP, color: "#2b2724", ...smoke };
+}
+
+/** Fuel that runs out of the stub of a wing. */
+export function fuelPuff(place: Position): Burst {
+  return { place, towards: [0, 0, 0], color: "#c4c9c8", count: 1, size: 0.22, speed: 0.3, seconds: 0.8, gravity: 0 };
+}
+
+/** A wing comes off: torn metal, which flies on for a while, and the fuel that was in it. */
+export function tornWingBursts(place: Position, drift: Position): Burst[] {
+  const metal = { color: "#6f736f", count: 26, size: 0.34, speed: 6, seconds: 1.8, gravity: 9.8 };
+  const fuel = { color: "#f0a04a", shines: true, count: 9, size: 0.9, speed: 3, seconds: 0.25, gravity: 0 };
+  const smoke = { color: "#4a4744", count: 8, size: 0.9, speed: 2, seconds: 1.3, gravity: 0 };
+  return [metal, fuel, smoke].map((look) => ({ place, towards: UP, drift, ...look }));
+}
+
 /** What a muzzle throws out. `scale` is 1 for a rifle. */
 export function muzzleBurst(place: Position, towards: Position, scale: number, drift: Position): Burst {
   return {

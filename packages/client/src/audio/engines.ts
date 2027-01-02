@@ -5,15 +5,22 @@ import { Recorded } from "./recorded.ts";
 import type { Recordings } from "./recordings.ts";
 import type { Space } from "./space.ts";
 
-/** What goes on sounding for as long as it runs. The siren is that of a dive bomber. */
-export const EngineKind = { tank: 0, car: 1, fighter: 2, twin: 3, stuka: 4, siren: 5, fire: 6 } as const;
+/** What goes on sounding for as long as it runs. The siren is that of a dive bomber, and a blaze an aircraft on fire. */
+export const EngineKind = { tank: 0, car: 1, fighter: 2, twin: 3, stuka: 4, siren: 5, fire: 6, blaze: 7 } as const;
 export type EngineKind = (typeof EngineKind)[keyof typeof EngineKind];
 
 /**
  * An engine that runs. No two have the same `name`. `effort` is 0 when idling and 1 at full speed, and
- * `pitch` multiplies how high it sounds: less than 1 for a heavy one.
+ * `pitch` multiplies how high it sounds: less than 1 for a heavy one. `loudness` is less than 1 for one that fails.
  */
-export type RunningEngine = { name: string; kind: EngineKind; place: Position; effort: number; pitch: number };
+export type RunningEngine = {
+  name: string;
+  kind: EngineKind;
+  place: Position;
+  effort: number;
+  pitch: number;
+  loudness?: number;
+};
 
 type Range = { idle: number; full: number };
 /** One recording that goes round, and what becomes of it between idling and full speed. */
@@ -44,6 +51,10 @@ const SOUNDS: Readonly<Record<EngineKind, EngineSound>> = {
     parts: [{ sound: Recorded.fire, volume: { idle: 0.4, full: 0.9 }, rate: { idle: 0.9, full: 1 } }],
     reach: 4,
   },
+  [EngineKind.blaze]: {
+    parts: [{ sound: Recorded.fire, volume: { idle: 0.8, full: 1.2 }, rate: { idle: 1, full: 1.25 } }],
+    reach: 18,
+  },
 };
 
 function plane(sound: Recorded): EngineSound {
@@ -55,6 +66,8 @@ function plane(sound: Recorded): EngineSound {
 
 /** Seconds in which a sound follows a change. */
 const SMOOTHNESS = 0.2;
+/** The same for how loud an engine is that fails, or its coughing would be smoothed away. */
+const COUGH_SMOOTHNESS = 0.03;
 const PLACE_SMOOTHNESS = 0.02;
 const METRES_PER_SECOND = 343;
 /** What comes nearer sounds higher. Nothing moves faster than this, in metres per second. */
@@ -107,7 +120,7 @@ export class Engines {
     }
   }
 
-  #tune(voice: Voice, { kind, place, effort, pitch }: RunningEngine): void {
+  #tune(voice: Voice, { kind, place, effort, pitch, loudness = 1 }: RunningEngine): void {
     const now = this.#context.currentTime;
     const metres = this.#space.metresTo(place);
     const seconds = now - voice.heardAt;
@@ -119,7 +132,8 @@ export class Engines {
     for (const { part, source, gain } of voice.parts) {
       const { idle, full } = part.rate;
       source.playbackRate.setTargetAtTime(MathUtils.lerp(idle, full, effort) * pitch * shift, now, SMOOTHNESS);
-      gain.gain.setTargetAtTime(MathUtils.lerp(part.volume.idle, part.volume.full, effort), now, SMOOTHNESS);
+      const volume = MathUtils.lerp(part.volume.idle, part.volume.full, effort) * loudness;
+      gain.gain.setTargetAtTime(volume, now, loudness < 1 ? COUGH_SMOOTHNESS : SMOOTHNESS);
     }
     if (now - voice.lookedAt > LOOKS_SECONDS) {
       voice.lookedAt = now;

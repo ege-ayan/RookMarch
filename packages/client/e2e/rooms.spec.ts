@@ -119,6 +119,8 @@ async function choose(page: Page, name: string): Promise<void> {
 
 /** How many pixels the pointer of the game goes at most for each of the mouse: fewer, the slower that is. */
 const MOST_HASTE = 4;
+/** The game does not believe a mouse that leaps across the page in one movement. */
+const GLIDING = { steps: 10 };
 
 /**
  * Clicks with the pointer that the game draws while it has locked the one of the browser. As that one hurries along,
@@ -132,8 +134,8 @@ async function point(page: Page, target: Locator): Promise<void> {
   }
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   // All the way into the corner. From there the mouse has less far to go than the pointer, and stays on the page.
-  await page.mouse.move(size.width - 1, size.height - 1);
-  await page.mouse.move(0, 0);
+  await page.mouse.move(size.width - 1, size.height - 1, GLIDING);
+  await page.mouse.move(0, 0, GLIDING);
   const mouse = { x: 0, y: 0 };
   await expect(async () => {
     const tip = await page.locator(".pointer").evaluate(({ style }: HTMLElement) => {
@@ -144,7 +146,7 @@ async function point(page: Page, target: Locator): Promise<void> {
     if (Math.hypot(right, down) > 4) {
       mouse.x += right / MOST_HASTE;
       mouse.y += down / MOST_HASTE;
-      await page.mouse.move(mouse.x, mouse.y);
+      await page.mouse.move(mouse.x, mouse.y, GLIDING);
     }
     expect(Math.hypot(right, down)).toBeLessThanOrEqual(4);
   }).toPass({ timeout: 10_000, intervals: [20] });
@@ -460,7 +462,7 @@ test("friends find the same battle, and come back into it when the connection is
     // They may start anywhere at their base, so the friend looks around for the host.
     await expect(async () => {
       await friend.evaluate(() => {
-        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 400 }));
+        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 190 }));
       });
       await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
     }).toPass({ timeout: 15_000, intervals: [50] });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Hour } from "#/maps/hour.ts";
+import { ALL_SOUND, PlanePart } from "#/vehicles/plane-faults.ts";
 
 import { Weapon } from "../src/combat/arsenal.ts";
 import { PRESETS, Trade } from "../src/combat/loadouts.ts";
@@ -109,6 +110,7 @@ const planePose = {
   team: Team.allies,
   health: 220,
   pilotId: 5,
+  faults: { ...ALL_SOUND, [PlanePart.rightWing]: true, [PlanePart.tail]: true },
 };
 
 const roster = [
@@ -538,7 +540,11 @@ describe("snapshots", () => {
       {
         seat: Seat.pilot,
         planeId: 1,
-        plane: { ...launchedPlane([86, 14, 139], 1, { kind: PlaneKind.interceptor, make: Team.allies }), spin: -1.5 },
+        plane: {
+          ...launchedPlane([86, 14, 139], 1, { kind: PlaneKind.interceptor, make: Team.allies }),
+          ...{ spin: -1.5, isLost: true, oil: 77 },
+          faults: { ...ALL_SOUND, [PlanePart.rightWing]: true, [PlanePart.tail]: true },
+        },
       },
       { seat: Seat.gun, gunId: 3, kind: GunKind.machineGun, place: [81, 14, 126], yaw: Math.fround(-1.5), gun },
     ] as const;
@@ -553,7 +559,7 @@ describe("snapshots", () => {
       expect(snapshot).toMatchObject({ self: actor });
       const { planes, guns: arrived } = snapshot.type === ServerMessageType.snapshot ? snapshot.vehicles : NO_VEHICLES;
       const { kind, make, team } = planePose;
-      expect(planes).toMatchObject([{ id: 1, health: 220, pilotId: 5, kind, make, team }]);
+      expect(planes).toMatchObject([{ id: 1, health: 220, pilotId: 5, kind, make, team, faults: planePose.faults }]);
       expect(planes[0]?.place[1]).toBeCloseTo(planePose.place[1], 1);
       expect(arrived).toMatchObject([nest]);
       expect(arrived[0]?.yaw).toBeCloseTo(-1.5, 3);

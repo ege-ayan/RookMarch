@@ -1,4 +1,5 @@
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
+import { OIL_TICKS, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Group, MathUtils, Quaternion, type ShaderMaterial, Vector3 } from "three";
 
@@ -80,7 +81,7 @@ export class CockpitView {
     this.group.rotation.set(flight.pitch, flight.yaw, flight.roll);
     this.#moveControls(flight, seconds);
     this.#dials.show(this.#settled(flight, seconds), flight.roll);
-    this.#panes.show(1 - flight.health / planeTraits(flight).health);
+    this.#panes.show({ damage: 1 - flight.health / planeTraits(flight).health, oil: oilOnGlass(flight) });
   }
 
   dispose(): void {
@@ -147,6 +148,12 @@ export class CockpitView {
     const place = at.applyMatrix4(held.matrix).multiplyScalar(PLANE_VOXEL_METRES);
     arm.reach(make, place, held.quaternion.clone().multiply(turn));
   }
+}
+
+/** How much of the oil of an engine has been blown onto the glass behind it, from 0 to 1. Two engines lie aside. */
+function oilOnGlass(flight: Flight): number {
+  const isInFront = planeTraits(flight).engines === 1;
+  return isInFront && flight.faults[PlanePart.engine] ? MathUtils.lerp(1, 0.4, flight.oil / OIL_TICKS) : 0;
 }
 
 /** A fist closes around what runs from front to back. That of the stick stands upright. */
