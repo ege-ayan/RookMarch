@@ -7,9 +7,32 @@ test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
 });
 
+/**
+ * Lets the page believe that it has locked the pointer. Even a browser without a window locks the one of the computer,
+ * which leaps away from whoever works there. CI, where nobody does, really locks it.
+ */
+function pretendToLock(): void {
+  let locked: Element | null = null;
+  const lock = (element: Element | null): void => {
+    locked = element;
+    document.dispatchEvent(new Event("pointerlockchange"));
+  };
+  Object.defineProperty(document, "pointerLockElement", { get: () => locked });
+  Element.prototype.requestPointerLock = function (this: Element): Promise<void> {
+    lock(this);
+    return Promise.resolve();
+  };
+  document.exitPointerLock = (): void => {
+    lock(null);
+  };
+}
+
 /** Someone with a browser of their own, on the page at `path`. */
 async function visitor(browser: Browser, path: string, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
+  if (test.info().config.metadata["locksPointer"] !== true) {
+    await page.addInitScript(pretendToLock);
+  }
   await page.goto(path);
   await page.getByLabel("Your name").fill(name);
   return page;
@@ -117,39 +140,39 @@ async function choose(page: Page, name: string): Promise<void> {
   await point(page, page.getByRole("list", { name: "Go into battle" }).getByRole("button", { name, exact: true }));
 }
 
-/** How many pixels the pointer of the game goes at most for each of the mouse: fewer, the slower that is. */
-const MOST_HASTE = 4;
-/** The game does not believe a mouse that leaps across the page in one movement. */
-const GLIDING = { steps: 10 };
+const MOVING = {
+  /** How many pixels the pointer of the game goes at most for each of the mouse: fewer, the slower that is. */
+  haste: 4,
+  /** From here on it is there, in pixels. */
+  near: 4,
+  tries: 200,
+};
 
 /**
  * Clicks with the pointer that the game draws while it has locked the one of the browser. As that one hurries along,
- * this looks where it is and goes on from there, as a person does.
+ * this looks where it is and goes on from there, as a person does. It tells the page of the movements itself: a browser
+ * waits for a picture after each, which takes too long on a slow computer, and its mouse ends at the edge of the page.
  */
 async function point(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox({ timeout: 1000 });
-  const size = page.viewportSize();
-  if (box === null || size === null) {
+  if (box === null) {
     throw new Error("There is nothing to point at.");
   }
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  // All the way into the corner. From there the mouse has less far to go than the pointer, and stays on the page.
-  await page.mouse.move(size.width - 1, size.height - 1, GLIDING);
-  await page.mouse.move(0, 0, GLIDING);
-  const mouse = { x: 0, y: 0 };
-  await expect(async () => {
-    const tip = await page.locator(".pointer").evaluate(({ style }: HTMLElement) => {
+  const goal = { ...MOVING, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const missedBy = await page.locator(".pointer").evaluate(({ style }: HTMLElement, { x, y, ...moving }) => {
+    let distance = Number.POSITIVE_INFINITY;
+    for (let count = 0; count < moving.tries && distance > moving.near; count++) {
       const [across = 0, down = 0] = style.translate.split(" ").map((length) => Number.parseFloat(length));
-      return { across, down };
-    });
-    const [right, down] = [x - tip.across, y - tip.down];
-    if (Math.hypot(right, down) > 4) {
-      mouse.x += right / MOST_HASTE;
-      mouse.y += down / MOST_HASTE;
-      await page.mouse.move(mouse.x, mouse.y, GLIDING);
+      distance = Math.hypot(x - across, y - down);
+      if (distance > moving.near) {
+        const movementX = Math.round((x - across) / moving.haste);
+        const movementY = Math.round((y - down) / moving.haste);
+        document.dispatchEvent(new MouseEvent("mousemove", { movementX, movementY }));
+      }
     }
-    expect(Math.hypot(right, down)).toBeLessThanOrEqual(4);
-  }).toPass({ timeout: 10_000, intervals: [20] });
+    return distance;
+  }, goal);
+  expect(missedBy).toBeLessThanOrEqual(MOVING.near);
   await page.mouse.down();
   await page.mouse.up();
 }
@@ -462,7 +485,7 @@ test("friends find the same battle, and come back into it when the connection is
     // They may start anywhere at their base, so the friend looks around for the host.
     await expect(async () => {
       await friend.evaluate(() => {
-        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 190 }));
+        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 400 }));
       });
       await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
     }).toPass({ timeout: 15_000, intervals: [50] });
