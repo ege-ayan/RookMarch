@@ -250,8 +250,7 @@ export class Muster {
     const near = squad.near === null ? null : this.#arrivals.beside(squad.near, prey);
     const feet = near ?? this.#arrivals.choose(squad.sides, prey) ?? this.#arrivals.choose(BEARINGS, prey);
     this.#untilNext = this.#pause;
-    if (feet !== null) {
-      this.#raise(squad.kind, feet, prey);
+    if (feet !== null && this.#raise(squad.kind, feet, prey)) {
       squad.near ??= feet;
       squad.left -= 1;
     }
@@ -290,13 +289,14 @@ export class Muster {
 
   #bring(kind: ZombieKind, sides: readonly Bearing[], prey: readonly Prey[], health?: number): boolean {
     const feet = this.#arrivals.choose(sides, prey) ?? this.#arrivals.choose(BEARINGS, prey);
-    if (feet !== null) {
-      this.#raise(kind, feet, prey, health);
-    }
-    return feet !== null;
+    return feet !== null && this.#raise(kind, feet, prey, health);
   }
 
-  #raise(kind: ZombieKind, feet: Position, [first]: readonly Prey[], health = this.#health): void {
+  /** False if there are as many as there can be. */
+  #raise(kind: ZombieKind, feet: Position, [first]: readonly Prey[], health = this.#health): boolean {
+    if (this.#horde.size >= MOST) {
+      return false;
+    }
     const yaw = first === undefined ? 0 : Math.atan2(feet[0] - first.feet[0], feet[2] - first.feet[2]);
     // A helmet is only worn by those who would have had one.
     const hasHelmet = kind === ZombieKind.walker && this.#random() < 0.4;
@@ -304,6 +304,7 @@ export class Muster {
     const strays = this.#random() < STRAYS ? 0 : Math.sign(this.#random() - 0.5);
     zombie.side = this.#goal === null ? turned(this.#sideOf(feet), strays) : NO_SIDE;
     zombie.lane = this.#random() * 2 - 1;
+    return true;
   }
 
   #sideOf([x, , z]: Position): Bearing {

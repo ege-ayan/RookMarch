@@ -383,7 +383,8 @@ export class Controls {
     }
     this.#regainLock();
     const digit = DIGIT.exec(code)?.[1];
-    if (digit !== undefined) {
+    // A key that is held would take something up and put it away again, over and over.
+    if (digit !== undefined && !repeat) {
       this.#number = Number(digit);
     }
     const isOfGame = digit !== undefined || Object.values(this.#keys).includes(code);
