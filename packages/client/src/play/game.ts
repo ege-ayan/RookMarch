@@ -1,7 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
-import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
+import { fullHealth, heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import { type Finds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
@@ -1685,6 +1685,8 @@ export class Game {
     return {
       team: match.team,
       health,
+      // Whoever holds the hospital gives their team more than anybody has by themselves.
+      fullHealth: Math.max(health, fullHealth(soldier)),
       weapon: hasTrigger(ride) ? weapon : null,
       isAiming,
       isInScope: ride === null && this.#view.isInScope,

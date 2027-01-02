@@ -361,7 +361,7 @@ test("a player names a loadout, puts up its sandbags, and finds it again later",
   await test.step("puts up sandbags", async () => {
     await page.keyboard.press("F3");
     const sandbags = page.getByLabel("Sandbags");
-    await expect(sandbags).toHaveText("G Sandbags 3");
+    await expect(sandbags).toHaveText("G ×3");
     // Nobody can build where others start.
     // Where the computer is busy, the server loses some of what the player does and puts them back, who then tries again.
     await expect(async () => {
@@ -372,7 +372,7 @@ test("a player names a loadout, puts up its sandbags, and finds it again later",
       // The number goes down at once, but only the server puts up a wall.
       await expect(page.getByText("Steadied by sandbags")).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 40_000 });
-    await expect(sandbags).toHaveText(/^G Sandbags [012]/);
+    await expect(sandbags).toHaveText(/^G ×[012]/);
     await expect(page.getByText("0 chunks replaced")).toBeVisible();
   });
 
@@ -443,9 +443,9 @@ test("friends find the same battle, and come back into it when the connection is
   await takeControl(host);
   await test.step("the host throws a grenade", async () => {
     const grenades = host.getByLabel("Grenades");
-    await expect(grenades).toHaveText("G Grenades 2");
+    await expect(grenades).toHaveText("G ×2");
     await tap(host, "KeyG");
-    await expect(grenades).toHaveText("G Grenades 1");
+    await expect(grenades).toHaveText("G ×1");
     // By then it has burst, wherever it rolled.
     await host.waitForTimeout(4000);
   });

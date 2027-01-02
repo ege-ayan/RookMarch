@@ -116,11 +116,9 @@
 
 /* What has broken in the player's tank, above how much is left of it. */
 .faults {
-  position: fixed;
-  bottom: 12.1rem;
-  left: 1.5rem;
   display: flex;
   gap: 0.4rem;
+  width: max-content;
   margin: 0;
   padding: 0;
   list-style: none;
