@@ -4,7 +4,7 @@ Several modes against the dead instead of one. They share the same dead, the sam
 
 | Mode | People | What it is about | State |
 |---|---|---|---|
-| **Last Stand** | 1 to 10 | Hold a position until dawn against a horde | The first version can be played on the development server |
+| **Last Stand** | 1 to 10 | Build, hold and move on, from one position to the next, until dawn | The first version can be played on the development server |
 | **Supply Run** | 1 to 4 | Fetch three cans of fuel and get away. Noise draws the dead | Later |
 | **Outbreak** | 6 to 24 | Whoever is killed gets up on the other side | Later |
 
@@ -14,26 +14,50 @@ Nobody can choose any of them yet: `OFFERED_MODES` in `packages/shared/src/rules
 
 ## 1. Last Stand
 
-The battle is over, and everybody who fell in it gets up again. Up to ten people hold a position on one of the battle maps by night, with the loadouts that they have chosen for themselves. There is nothing to buy and nothing to earn but the morning.
+The battle is over, and everybody who fell in it gets up again. Up to ten people go from one position to the next on one of the battle maps by night, with the loadouts that they have chosen for themselves. At each they build what they can, hold out against the dead, and leave it to them. There are no points and no shop. What people build with lies about, and belongs to all of them.
+
+The first version had them in one place for ten minutes and five pushes. That was too long for one place, so now a night takes about five minutes and has a way to go in the middle of it.
 
 ### The night
 
-- **30 seconds to prepare.** Everybody is at the position, next to a box of ammunition.
-- **Five pushes** of a minute and a half. Each has a name and an idea of its own.
-- **Rushes.** A push has three of them, and the last one four. Each comes from another side, which is announced with a countdown and can be heard as it begins. In between only stragglers come, one by one and from everywhere, so nobody's back is ever safe.
-- **A breather of 25 seconds** after each push. Whoever was killed comes back, whoever is down gets up, and everybody gets some ammunition.
-- **Supplies** come down in each breather, 24 to 36 m outside of the position. The noise draws a few of the dead. Whoever gets there opens the box for all: full ammunition, the sandbags stand again, and a heavy weapon for every four people lies there. What nobody has fetched by the next box is gone.
-- **Dawn** comes after about ten minutes, whatever is still standing. Whoever holds a position by then has won.
+| Part | Seconds | What happens |
+|---|---|---|
+| Market Square | 30 | Build. It is told from where the first rush comes |
+| First push | 75 | Three rushes |
+| The way to the chapel | 60 at most | The position is given up. The dead give chase, and some lie in wait |
+| Chapel | 30, and what was left of the way | Build |
+| Last push | 110 | Four rushes, and then the sun rises |
+
+- **Rushes.** Each has a name and comes from other sides than the one before, which is announced with a countdown and can be heard as it begins. In between only stragglers come, one by one and from everywhere, so nobody's back is ever safe.
+- **The way.** Two of three squads come from behind and the others from ahead, always on the shortest way to somebody. Whoever of the dead is left behind by 80 m is forgotten. Supplies come down about half way: full ammunition, parts, and a flamethrower for every four people.
+- **The clock waits for nobody.** Once all who can walk are at the next position, the way is over, and what was left of its time is added to the time to build.
+- Whoever was killed is back, and whoever is down gets up, both when a push is over and when the way is.
+- **Dawn** comes whatever is still standing. Whoever holds the chapel by then has won.
 
 The clock decides and not a count, so nobody ever looks for the last one.
 
-| Push | Name | Idea | In the box after it |
-|---|---|---|---|
-| 1 | They get up | Walkers only, from one side at a time | MG 42 |
-| 2 | The pack | Packs of runners, which come around by the flanks | Flamethrower |
-| 3 | The ox | Two oxen and the first howler, from two sides | Bren |
-| 4 | Voices on the radio | Three howlers, who call squads to where they stand | Flamethrower |
-| 5 | Everybody | All of it, from three sides | |
+| Push | Rush | Idea |
+|---|---|---|
+| 1 | They get up | Walkers only, from one side |
+| 1 | The pack | Half of the squads run |
+| 1 | The ox | One ox, from two sides |
+| 2 | Voices on the radio | Two howlers, who call squads to where they stand |
+| 2 | The hunt | Runners more than walkers |
+| 2 | Two oxen | Two of them and a howler |
+| 2 | Everybody | All of it, from three sides |
+
+### What people build
+
+Each position has eight spots, one in each gap between the sandbags and one in each corner. People choose what to put there, and pay with parts that all of them share. They begin with five. Boxes with more lie around both positions and along the way, most of them in houses.
+
+| Device | Parts | What it does |
+|---|---|---|
+| **Barbed wire** | 1 | Slows down whoever walks through it, and hurts them. It wears out, and an ox tears it down |
+| **Fuel barrel** | 2 | Any hit sets it off, also one by mistake. It burns, and hurts people too |
+| **Bell** | 2 | Somebody rings it, and all of the dead go for it for 7 seconds. Then it rests for 30 |
+| **Machine gun** | 3 | Somebody has to man it, and looks one way only |
+
+Holding the key takes something down and gives half of its parts back, less if it is worn. So it is worth a thought what to take along before the push ends.
 
 ### How they move
 
@@ -48,14 +72,14 @@ The first version sent all of them one by one along the same shortest way, and t
 ### Positions
 
 - A position is a place that people can see and walk around, and no fortress. Walls that are broken stay broken for the whole night.
-- **It falls when it is overrun:** when nobody has been in it for 20 seconds. Somebody who is down there still counts. Whoever comes back wins that time back at half the speed.
-- Three of them lie near each other. When one falls, people fall back to the next, and with the third the night is lost. The first version has one.
+- **The night is lost when it is overrun:** when nobody has been in it for 20 seconds of a push. Somebody who is down there still counts. Whoever comes back wins that time back at half the speed.
+- They lie so far apart that somebody runs from one to the next in about half a minute. There are two of them on Mortain. A third at the station, before the other two, comes if the way turns out to be fun.
 - The night is also lost as soon as nobody is standing any more.
 
 ### People
 
 - Nobody dies at once. They go down, can crawl and fire a pistol, and a friend can help them up within 45 seconds.
-- Whoever bleeds to death is back with the next breather.
+- Whoever bleeds to death is back when the push or the way is over.
 - Somebody alone gets up by killing one of the dead within 15 seconds, once in each push.
 - Nothing may need a friend, so what pins people down never comes for somebody alone.
 
@@ -67,7 +91,7 @@ The first version sent all of them one by one along the same shortest way, and t
 | 4 | 43 |
 | 10 | 100 |
 
-A rush of the first push brings up to six tenths of that, and one of the last all of it. Between rushes it is about four tenths of a rush. Howlers and supplies bring some on top, but never more than 120 are up. These numbers are where we start, and playing decides.
+The first rush brings about half of that, and the last one all of it. Between rushes it is about four tenths of a rush. Howlers and supplies bring some on top, but never more than 120 are up. These numbers are where we start, and playing decides.
 
 ## 2. The dead
 
@@ -91,7 +115,7 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 
 ## 3. Technical facts
 
-- **They need no map of their own.** The ways of the dead are worked out in 150 x 150 m around the position, on any battle map, within a tenth of a second.
+- **They need no map of their own.** The ways of the dead are worked out in everything around and between the positions, about 220 x 230 m, on any battle map, within a tenth of a second.
 - **They get up out of sight:** 20 to 55 m from the position, never within 15 m of anybody, and where nobody can see them or as far away as possible.
 - Ten people and a full horde cost the server about 0.7 ms of the 16.6 ms of a tick on a fast computer. Cloudflare is several times slower and has not been measured.
 - A hundred of them in sight take about 2 ms of a frame on a fast computer (Apple M5, 1080p, shadows on), which is then drawn in 5 ms. Slow computers have not been measured.
@@ -100,8 +124,8 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 
 ## 4. Order of work
 
-1. Last Stand with one position and four kinds.
-2. Three positions.
+1. Last Stand with two positions, four devices and four kinds.
+2. The station as the first of three positions, and sandbags, mines and floodlights to build.
 3. The other five kinds, one by one.
 4. The hotel, its film and its shop go.
 5. Supply Run, and then Outbreak.
