@@ -18,10 +18,7 @@ type SummaryProps = {
 
 /** Who was the best of all in a match, and what the player at this computer has done in it. */
 export function Summary({ standings, players, playerId, medals }: SummaryProps): JSX.Element | null {
-  const scores = new Map(standings.scores.map((score) => [score.playerId, score]));
-  const ranking = players
-    .map((player) => ({ player, score: scores.get(player.id) ?? NOTHING_YET }))
-    .toSorted((one, other) => byDeeds(one.score, other.score));
+  const ranking = rankingOf(standings, players);
   const [best] = ranking;
   const place = ranking.findIndex(({ player }) => player.id === playerId);
   const self = ranking[place];
@@ -45,6 +42,17 @@ export function Summary({ standings, players, playerId, medals }: SummaryProps):
       {medals.length > 0 && <BestMoment medals={medals} />}
     </div>
   );
+}
+
+/** Everybody in a match, the best first. */
+export function rankingOf(
+  standings: Standings,
+  players: readonly RosterEntry[],
+): { player: RosterEntry; score: Deeds }[] {
+  const scores = new Map(standings.scores.map((score) => [score.playerId, score]));
+  return players
+    .map((player) => ({ player, score: scores.get(player.id) ?? NOTHING_YET }))
+    .toSorted((one, other) => byDeeds(one.score, other.score));
 }
 
 function BestMoment({ medals }: Pick<SummaryProps, "medals">): JSX.Element {

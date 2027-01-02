@@ -1,19 +1,18 @@
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
-import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
-import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, Mode, SIDE_FOR } from "@rookmarch/shared/rules";
-import type { Team } from "@rookmarch/shared/team";
-import type { ComponentChildren, JSX } from "preact";
+import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
+import { Side } from "@rookmarch/shared/room-plan";
+import { isAgainstTheDead, Mode, ROOM_FOR } from "@rookmarch/shared/rules";
+import type { JSX } from "preact";
 
-import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
 import type { RoomState } from "../play/match.ts";
 import type { Settings } from "../settings/settings.ts";
+import { DeadPanel } from "./dead-panel.tsx";
 import { FootballStage } from "./football-stage.tsx";
 import { InviteButton } from "./invite-button.tsx";
-import { MODE_NAMES, placeOf } from "./plan-names.ts";
+import { RoomStage } from "./room-stage.tsx";
 import { RulesForm } from "./rules-form.tsx";
-import { TeamColumn } from "./team-column.tsx";
+import { TeamPanel } from "./team-panel.tsx";
 
 type RoomScreenProps = {
   code: string;
@@ -21,43 +20,31 @@ type RoomScreenProps = {
   settings: Settings;
   order: (order: RoomOrder) => void;
   onSettingsChange: (settings: Settings) => void;
-  /** Lets the player into the match. */
-  onPlay: () => void;
   onStart: () => void;
   onOpenSettings: () => void;
   onLeave: () => void;
 };
 
-/** Who plays on which side and as what: before a match to prepare it, and during one whenever the mouse is free. */
+/** Where a match is prepared: who plays on which side, as what, and by which rules. */
 export function RoomScreen(props: RoomScreenProps): JSX.Element {
-  const { code, room, order } = props;
-  const { plan, lineup, latency } = room;
+  const { code, room, settings, order } = props;
+  const { plan, latency } = room;
   const { mode } = plan.settings;
-  const isTogether = isAgainstTheDead(mode);
-  const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
-  const self = plan.members.find(({ id }) => id === plan.selfId);
+  const teams = teamsOf(mapOf(plan.firstMap));
   const isHost = plan.hostId === plan.selfId;
-  const column = (side: Side): JSX.Element => (
-    <TeamColumn
-      key={side}
-      side={side}
-      team={teams[side]}
-      places={SIDE_FOR[mode]}
-      plan={plan}
-      players={lineup?.players ?? null}
-      order={order}
-    />
+  const own = teams[plan.members.find(({ id }) => id === plan.selfId)?.side ?? Side.west];
+  const panel = (side: Side): JSX.Element => (
+    <TeamPanel key={side} code={code} side={side} team={teams[side]} plan={plan} players={null} order={order} />
   );
   return (
-    <main class={isTogether ? "room together" : "room"}>
+    <main class={isAgainstTheDead(mode) ? "room by-night" : "room"}>
       <header class="room-bar">
-        <h1>Room {code}</h1>
+        <h1>Lobby</h1>
         <p>
-          {MODE_NAMES[plan.settings.mode]} on{" "}
-          {placeOf(plan.settings, lineup ?? { map: plan.firstMap, hour: plan.firstHour })}
+          Friends join with <output aria-label="Room code">{code}</output>
         </p>
+        <InviteButton code={code} label="Copy invite link" />
         <span class="latency">{latency === null ? "Measuring ping" : `Ping ${latency} ms`}</span>
-        <InviteButton code={code} />
         <button type="button" onClick={props.onOpenSettings}>
           Settings
         </button>
@@ -65,76 +52,51 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
           Leave
         </button>
       </header>
-      {column(SIDES[0] ?? Side.west)}
-      <Stage mode={plan.settings.mode} team={teams[self?.side ?? Side.west]} {...props}>
-        <Begin {...props} isHost={isHost} />
-      </Stage>
-      {!isTogether && column(Side.east)}
-      {plan.hostId !== null && (
+      {panel(Side.west)}
+      {mode === Mode.football ? (
+        <FootballStage team={own} />
+      ) : (
+        <RoomStage team={own} settings={settings} onChange={props.onSettingsChange} />
+      )}
+      {isAgainstTheDead(mode) ? <DeadPanel /> : panel(Side.east)}
+      <footer>
         <RulesForm
           settings={plan.settings}
-          isDisabled={!isHost || plan.isPlaying}
+          firstMap={plan.firstMap}
+          isDisabled={!isHost}
           onChange={(change) => {
             order({ order: OrderType.settle, settings: change });
           }}
         />
-      )}
+        {isHost ? (
+          <button type="button" class="go" onClick={props.onStart}>
+            {isAgainstTheDead(mode) ? "Start the stand" : "Start the match"}
+            <small>{turnout(plan)}</small>
+          </button>
+        ) : (
+          <p class="waiting">
+            Waiting for {hostOf(plan)} to start
+            <small>Only the host changes the rules</small>
+          </p>
+        )}
+      </footer>
     </main>
   );
 }
 
-type StageProps = Pick<RoomScreenProps, "settings" | "onSettingsChange"> & {
-  mode: Mode;
-  team: Team;
-  children: ComponentChildren;
-};
-
-/** What the player goes into the match with. */
-function Stage({ mode, team, settings, onSettingsChange, children }: StageProps): JSX.Element {
-  switch (mode) {
-    case Mode.football:
-      return <FootballStage team={team}>{children}</FootballStage>;
-    case Mode.battle:
-    case Mode.zones:
-    case Mode.lastStand:
-      return (
-        <LoadoutStage team={team} settings={settings} onChange={onSettingsChange}>
-          {children}
-        </LoadoutStage>
-      );
-  }
+function hostOf({ members, hostId }: PlanNews): string {
+  return members.find(({ id }) => id === hostId)?.name ?? "the host";
 }
 
-/** The way into the match, or whom it waits for. */
-function Begin({ room, isHost, order, onPlay, onStart }: RoomScreenProps & { isHost: boolean }): JSX.Element {
-  const { plan } = room;
-  if (!plan.isPlaying) {
-    const host = plan.members.find(({ id }) => id === plan.hostId);
-    return isHost ? (
-      <button type="button" class="primary begin" onClick={onStart}>
-        Start the match
-      </button>
-    ) : (
-      <p class="begin">Waiting for {host?.name ?? "the host"} to start</p>
-    );
+/** Who would be in the match if it began now. */
+function turnout({ members, settings: { mode } }: PlanNews): string {
+  const people = members.filter(({ name }) => name !== null).length;
+  if (isAgainstTheDead(mode)) {
+    const free = ROOM_FOR[mode] - people;
+    return `${people === 1 ? "You alone" : `${people} of you`}, ${free === 0 ? "and no more room" : `room for ${free} more`}`;
   }
-  // The server has not said yet who and where the player is.
-  const canPlay = room.lineup !== null;
-  return (
-    <div class="begin">
-      <button type="button" class="primary" disabled={!canPlay} onClick={onPlay}>
-        {canPlay ? "Play" : "Joining"}
-      </button>
-      {isHost && (
-        <button
-          type="button"
-          onClick={() => {
-            order({ order: OrderType.gather });
-          }}
-        >
-          End the match
-        </button>
-      )}
-    </div>
-  );
+  if (members.length === 1) {
+    return "You alone, without any bots";
+  }
+  return `${members.length} in battle, ${people === 1 ? "one of them a person" : `${people} of them people`}`;
 }

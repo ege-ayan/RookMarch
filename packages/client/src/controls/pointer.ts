@@ -2,6 +2,8 @@
 const CLICKABLE = "button, label";
 /** Marks what the pointer is on, as `:hover` follows only the pointer of the browser. */
 const POINTED = "data-pointed";
+/** Where the keys stay with what has opened it, and would close it as soon as they went elsewhere. */
+const OPENED = "[role=listbox]";
 /** Where it lies at first, in shares of the page: beside the map, on the choices. */
 const START = { x: 0.66, y: 0.5 } as const;
 
@@ -73,8 +75,12 @@ export class Pointer {
   click(): boolean {
     // Something else may lie there since the pointer was moved.
     this.#move(0, 0);
-    this.#target?.click();
-    return this.#target !== null;
+    const target = this.#target;
+    if (target?.closest(OPENED) === null) {
+      target.focus();
+    }
+    target?.click();
+    return target !== null;
   }
 
   #under({ x, y }: { x: number; y: number }): HTMLElement | null {
@@ -85,6 +91,8 @@ export class Pointer {
     if (target !== this.#target) {
       this.#target?.removeAttribute(POINTED);
       target?.setAttribute(POINTED, "");
+      // For whoever shows more about what is pointed at. It goes no further, as the game follows the mouse itself.
+      target?.dispatchEvent(new MouseEvent("mousemove", { bubbles: false }));
       this.#target = target;
     }
   }

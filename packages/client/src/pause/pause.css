@@ -1,0 +1,212 @@
+/* The battle goes on behind it, and stays to be seen on the right. */
+.pause {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 24rem minmax(0, 40rem);
+  gap: 3rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5rem;
+  background: linear-gradient(90deg, rgb(16 18 12 / 0.96) 20%, rgb(16 18 12 / 0.66));
+}
+
+.pause h1 {
+  font-size: 4rem;
+}
+
+.pause .ways p {
+  padding-bottom: 0.7rem;
+  color: var(--highlight);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.pause .ways p::after {
+  display: block;
+  height: 0.4rem;
+  margin-top: 0.7rem;
+  background: var(--signal);
+  box-shadow: 0 0 1.1rem rgb(216 102 47 / 0.65);
+  content: "";
+}
+
+.pause .ways button:not(.primary) {
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+.pause .ways [aria-expanded="true"] {
+  --brick-color: var(--signal);
+  --glow: rgb(216 102 47 / 0.3);
+}
+
+.pause .ways .sure {
+  --brick-color: #ff4b2e;
+  --glow: rgb(165 55 28 / 0.8);
+}
+
+.card {
+  justify-self: end;
+  display: grid;
+  gap: 1rem;
+  width: 34rem;
+  max-width: 100%;
+  padding: 1.4rem 1.6rem;
+  background: rgb(16 18 12 / 0.78);
+}
+
+.card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.card h2 {
+  font-size: 1.7rem;
+}
+
+.card h3 {
+  margin: 0 0 0.4rem;
+  color: var(--faded);
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.card :where(header) span {
+  color: var(--faded);
+}
+
+.card .score-bar {
+  position: static;
+}
+
+.card .score-bar .way {
+  width: 7rem;
+}
+
+.card .slot-tiles {
+  grid-auto-rows: 4.6rem;
+}
+
+.held {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+
+.held:empty {
+  display: none;
+}
+
+.held.strongholds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.held li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+  background: rgb(12 14 9 / 0.5);
+  line-height: 1.05;
+}
+
+.held small {
+  display: block;
+  color: var(--faded);
+}
+
+.figures {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.figures div {
+  display: grid;
+  padding: 0.5rem;
+  background: rgb(12 14 9 / 0.5);
+  text-align: center;
+}
+
+.figures dt {
+  grid-row: 2;
+  color: var(--faded);
+  font-size: 0.85rem;
+}
+
+.figures dd {
+  margin: 0;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.8rem;
+  background: rgb(12 14 9 / 0.5);
+}
+
+.position strong {
+  font-size: 1.35rem;
+  font-weight: 400;
+}
+
+.position span {
+  color: var(--signal);
+}
+
+.card.weapons {
+  width: 40rem;
+}
+
+.card.weapons .armament {
+  height: 8rem;
+}
+
+.card.weapons .part {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.card.weapons :is(p, .part small) {
+  color: var(--faded);
+}
+
+/* Nothing of the battle behind it is to be read through it. */
+:is(.name-tags, .crosshair):has(~ .pause) {
+  visibility: hidden;
+}
+
+/* Both sides beside each other, or the only one there is. */
+.both-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  max-height: calc(100vh - 4rem);
+}
+
+.both-sides .team {
+  grid-row: auto;
+  max-height: calc(100vh - 4rem);
+}
+
+.both-sides .team:only-child {
+  grid-column: 2;
+}
+
+.both-sides .trade {
+  display: none;
+}
+
+.both-sides .people .icon {
+  margin-left: auto;
+}

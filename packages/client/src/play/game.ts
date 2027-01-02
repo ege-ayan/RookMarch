@@ -1,7 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
-import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
+import { fullHealth, heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import { MOST_STRAIN } from "@rookmarch/shared/football/ball";
 import type { GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal, Title } from "@rookmarch/shared/honours";
@@ -29,6 +29,7 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
+import { BANDAGED_HEALTH, heldBy, StrongholdKind } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
 import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
@@ -68,8 +69,9 @@ import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
 import { Builder, NO_SITE, type Site } from "../last-stand/builder.ts";
+import { StandPath } from "../last-stand/stand-path.ts";
 import { StandScene, shellingOver, shownDevices, shownDrop } from "../last-stand/stand-scene.ts";
-import { cacheSigns, roadSigns } from "../last-stand/stand-signs.ts";
+import { cacheSigns, roadSigns, withCalls } from "../last-stand/stand-signs.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
@@ -189,8 +191,12 @@ const HUD_STRAINS = 50;
 /** By which side of the picture they are out of sight at, from the left to the right. */
 const EDGE_LOOKS = {
   [TagLook.person]: { [-1]: TagLook.personToTheLeft, [0]: TagLook.person, [1]: TagLook.personToTheRight },
+  [TagLook.calling]: { [-1]: TagLook.callingToTheLeft, [0]: TagLook.calling, [1]: TagLook.callingToTheRight },
   [TagLook.beacon]: { [-1]: TagLook.beaconToTheLeft, [0]: TagLook.beacon, [1]: TagLook.beaconToTheRight },
 } as const;
+
+/** The keys that take something also vote. Who presses one twice must not vote with it by mistake, in milliseconds. */
+const VOTE_PAUSE = 700;
 
 const NOTHING_DRAWN = { drawCalls: 0, triangles: 0 } as const;
 
@@ -267,12 +273,16 @@ export class Game {
   #shown: Scenery = NOTHING_SHOWN;
   readonly #lastVehicle = new LastVehicle();
   readonly #map: BattleMap;
+  /** Where people have been in this stand. */
+  #path = new StandPath();
   readonly #deployment = new Deployment();
   readonly #aftermath = new Aftermath();
   readonly #head = new HeadMotion();
   readonly #pilotHead = new PilotHead();
   /** Pilots look out of their cockpit, and not at their aircraft from behind. */
   #prefersCockpit = false;
+  /** Before this the number keys do not choose where to go. */
+  #votesFrom = 0;
   /** What everyone is known for, by their ids. */
   readonly #praises = new Praises();
   readonly #titles = new Map<number, Title>();
@@ -393,6 +403,7 @@ export class Game {
           this.#forget();
         },
         standChanged: (state, before) => {
+          this.#path.note(state);
           this.#beginStand(state);
           this.#tellStand(state, before);
         },
@@ -520,6 +531,7 @@ export class Game {
 
   /** Leaves nothing of a match on the screen. */
   #forget(): void {
+    this.#path = new StandPath();
     this.#controls.letGo();
     this.#stand = null;
     this.#fog = 0;
@@ -614,10 +626,12 @@ export class Game {
         });
     this.#tellLoading();
     this.#controls.zoom = this.#view.zoom;
-    const reader = { roster, viewerId: viewer.id, eyes: viewpoint.eyes };
-    const names = friendsNames(this.#shown, soldiers, reader);
     this.#nameTags.show(
-      [...names, ...marksOnEnemies(this.#shown), ...this.#signs(viewpoint.eyes, now)].flatMap((tagged) => {
+      [
+        ...this.#names(soldiers, viewpoint.eyes),
+        ...marksOnEnemies(this.#shown),
+        ...this.#signs(viewpoint.eyes, now),
+      ].flatMap((tagged) => {
         return this.#inPicture(tagged);
       }),
     );
@@ -636,7 +650,7 @@ export class Game {
 
   /** Where a tag is in the picture. That of a person or a beacon that is out of sight stays at the edge. */
   #inPicture({ place, ...tagged }: Tagged): NameTag[] {
-    if (tagged.look === TagLook.person || tagged.look === TagLook.beacon) {
+    if (tagged.look === TagLook.person || tagged.look === TagLook.calling || tagged.look === TagLook.beacon) {
       const { side, ...at } = this.#view.towards(place);
       return [{ ...tagged, place: at, look: EDGE_LOOKS[tagged.look][side] }];
     }
@@ -1033,6 +1047,14 @@ export class Game {
     }
   }
 
+  /** The names of friends. Whoever is down calls for help. */
+  #names(soldiers: readonly ShownSoldier[], eyes: Position): Tagged[] {
+    const reader = { roster: this.#match?.roster ?? new Map(), viewerId: this.#match?.playerId ?? -1, eyes };
+    const stand = this.#match?.stand ?? null;
+    const friends = friendsNames(this.#shown, soldiers, reader);
+    return stand === null ? friends : withCalls(friends, stand, reader);
+  }
+
   /** Over what somebody may look for. */
   #signs(eyes: Position, now: number): Tagged[] {
     const drop = this.#shownDrop(now, eyes);
@@ -1171,9 +1193,11 @@ export class Game {
       return;
     }
     const offer = this.#match?.defender?.offer ?? NO_FINDS;
+    const now = performance.now();
     const find = findOf(number, offer);
-    const choice = offer === NO_FINDS ? choiceOf(number, stand) : null;
+    const choice = offer === NO_FINDS && now >= this.#votesFrom ? choiceOf(number, stand) : null;
     if (find !== null) {
+      this.#votesFrom = now + VOTE_PAUSE;
       this.#match?.take(find);
     }
     if (choice !== null) {
@@ -1455,6 +1479,12 @@ export class Game {
     }
   }
 
+  /** Whether the player's team holds the hospital, which gives everybody in it more health. */
+  #isBandaged({ team, strongholds }: Match): boolean {
+    const kinds = this.#battlefield.map.strongholds.map(({ kind }) => kind);
+    return heldBy(team, kinds, strongholds).has(StrongholdKind.hospital);
+  }
+
   #hudState(now: number): HudState | null {
     const match = this.#match;
     const actor = match?.player?.actor;
@@ -1470,6 +1500,7 @@ export class Game {
     return {
       team: match.team,
       health,
+      fullHealth: fullHealth(soldier) + (this.#isBandaged(match) ? BANDAGED_HEALTH : 0),
       weapon: hasTrigger(ride) ? weapon : null,
       isAiming,
       isInScope: ride === null && this.#view.isInScope,
@@ -1510,13 +1541,16 @@ export class Game {
 
   #hudStand(match: Match, now: number): HudStand | null {
     const walker = this.#walkingPlayer();
-    return match.stand === null || this.#stand === null
+    const soldier = match.player?.soldier;
+    return match.stand === null || this.#stand === null || soldier === undefined
       ? null
       : hudStand(match.stand, {
           playerId: match.playerId ?? -1,
           map: this.#battlefield.map.id,
           ...{ tools: this.#site.tools, device: this.#site.device },
           feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
+          place: soldier.body.feet,
+          path: this.#path.positions,
           yaw: this.#look.yaw,
           poses: this.#shown.poses,
           roster: match.roster,

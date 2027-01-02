@@ -1,0 +1,127 @@
+.armament {
+  display: grid;
+  grid-template: minmax(0, 1fr) / 1.4fr 1.15fr 1fr 1fr;
+  gap: 0.3rem;
+  min-height: 0;
+}
+
+.armament .part {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.armament .picker {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0.15rem;
+  padding: 0.3rem 1.3rem 0.3rem 0.3rem;
+  background: rgb(12 14 9 / 0.66);
+  border: 0;
+  border-bottom: 0.2rem solid rgb(232 220 181 / 0.16);
+  line-height: 1;
+  text-align: center;
+}
+
+.armament .picker::after {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.5rem;
+}
+
+.armament .picker:is([data-pointed], :hover, [aria-expanded="true"]) {
+  border-color: var(--signal);
+}
+
+.armament .pictures {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Everything that there is at once, with what is pointed at beside it. */
+.picker-panel.rack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  gap: 1.2rem;
+  width: min(66rem, 100vw - 3.5rem);
+  max-height: none;
+  padding: 1rem;
+  background: rgb(16 18 12 / 0.97);
+  border: 0;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.7);
+  font-size: 1rem;
+}
+
+.rack .groups {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.55rem 0.5rem;
+  align-content: start;
+}
+
+.rack fieldset {
+  display: grid;
+  grid-column: span var(--across);
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 0.3rem;
+  align-content: start;
+}
+
+.rack h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rack .option {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
+  padding: 0.25rem 0.3rem;
+  background: rgb(12 14 9 / 0.66);
+  border: 0;
+  border-bottom: 0.2rem solid rgb(232 220 181 / 0.16);
+  line-height: 1;
+  text-align: center;
+}
+
+.rack .option .pictures {
+  width: 100%;
+  height: 1.75rem;
+  padding: 0;
+  background: none;
+}
+
+.rack .option > span:not(.pictures) {
+  grid-column: 1;
+  white-space: nowrap;
+}
+
+/* The values beside the list say as much and more. */
+.rack .option > small {
+  display: none;
+}
+
+.rack .option.pointed {
+  border-color: var(--paper);
+}
+
+.rack .option[aria-selected="true"] {
+  background: linear-gradient(rgb(216 102 47 / 0.1), rgb(216 102 47 / 0.42));
+  border-color: var(--signal);
+}
+
+.rack .details {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  line-height: 1.15;
+}
+
+.rack .traits {
+  grid-template-columns: 1fr;
+}

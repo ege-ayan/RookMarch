@@ -14,25 +14,6 @@
   color: #9fb28a;
 }
 
-.night-bar {
-  position: fixed;
-  inset: 0.75rem 0 auto;
-  margin: 0;
-  text-align: center;
-  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
-}
-
-.night-bar strong {
-  display: block;
-  font-size: 2.25rem;
-  font-weight: 400;
-  line-height: 1;
-}
-
-.night-bar output {
-  color: var(--faded);
-}
-
 /* Appears as something begins, and is gone after a moment. */
 .announcement {
   position: fixed;
@@ -51,30 +32,6 @@
   margin-top: 0.4rem;
   color: var(--highlight);
   font-size: 1.75rem;
-}
-
-.survivors {
-  position: fixed;
-  bottom: 5.2rem;
-  left: 1.5rem;
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 0 1rem;
-  margin: 0;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
-}
-
-.survivors .down {
-  color: var(--signal);
-}
-
-.survivors .dead {
-  color: var(--faded);
-  text-decoration: line-through;
-}
-
-.survivors .self {
-  color: #f3a27a;
 }
 
 /* What a hit has done flies off from where the player aims, each one another way. */
@@ -140,18 +97,8 @@
 .bleeding {
   position: fixed;
   inset: 0;
-  display: grid;
-  align-content: end;
-  justify-items: center;
-  padding-bottom: 22vh;
-  font-size: 2rem;
-  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
   background: radial-gradient(circle at center, transparent 45%, rgb(120 16 8 / 0.55));
   pointer-events: none;
-}
-
-.bleeding p {
-  margin: 0;
 }
 
 progress {
@@ -174,56 +121,205 @@ progress::-moz-progress-bar {
   background: #a9c46c;
 }
 
-/* Where the dead come from, under the clock. */
-.sides {
+/* On the left which push it is, in the middle how long, and on the right where. The next question is always how long. */
+.stand-bar {
+  position: fixed;
+  top: 0.6rem;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 13rem 9rem 13rem;
+  gap: 0.5rem 0;
+  align-items: center;
+  font-size: 1.1rem;
+  line-height: 1;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.65);
+  translate: -50%;
+  pointer-events: none;
+}
+
+.stand-bar > div {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--faded);
+}
+
+.stand-bar .night-of {
+  justify-items: end;
+  gap: 0.35rem;
+}
+
+.stand-bar strong {
+  color: var(--paper);
+  font-size: 1.45rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.stand-bar .harder {
+  color: var(--signal);
+}
+
+.stand-bar .next {
+  color: var(--faded);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.pushes {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.25rem;
+}
+
+.pushes i {
+  width: 1.5rem;
+  height: 0.5rem;
+  background: rgb(232 220 181 / 0.22);
+}
+
+.pushes .held-out {
+  background: var(--paper);
+}
+
+.pushes .now {
+  background: var(--signal);
+}
+
+.sides {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.4rem;
   justify-content: center;
-  margin: 0.35rem 0 0;
   padding: 0;
   list-style: none;
 }
 
 .sides li {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
+  padding: 0.25rem 0.7rem;
+  color: #ff9a62;
+  background: rgb(16 18 12 / 0.72);
 }
 
-.night-bar.stand .count {
-  margin: 0;
+.sides .name {
+  display: inline-block;
 }
 
-/* Points there from where the player looks. */
-.sides .way {
-  width: 0.9rem;
-  height: 1.1rem;
-  background: var(--signal);
-  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+.sides .name::first-letter {
+  text-transform: uppercase;
 }
 
-/* The bar over a last stand is higher than others. What comes below it must not lie on it, nor on each other. */
-.night-bar.stand ~ .announcement {
-  top: max(24vh, 12.5rem);
-}
-
-.night-bar.stand ~ .death-card:not(.on-killer) {
-  top: calc(max(24vh, 12.5rem) + 7.5rem);
-}
-
-.overrun {
-  display: grid;
+.stand-bar .overrun {
+  grid-column: 1 / -1;
   justify-items: center;
-  color: var(--signal);
+  color: #ff7a4d;
   font-size: 1.75rem;
-}
-
-.overrun p {
-  margin: 0;
 }
 
 .overrun meter {
   width: 18rem;
+}
+
+/* Lies exactly on the small map. */
+.map-edges {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  width: calc(13rem + 8px);
+  height: calc(13rem + 8px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.map-edges i {
+  position: absolute;
+  width: 5.5rem;
+  height: 1rem;
+  background: var(--signal);
+  box-shadow: 0 0 1rem var(--signal);
+  translate: -50% -50%;
+}
+
+.map-edges .upright {
+  width: 1rem;
+  height: 5.5rem;
+}
+
+/* Below the bar, and above where the player aims. */
+.stand-bar ~ .announcement {
+  top: max(22vh, 9.4rem);
+  font-size: 2.5rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
+.stand-bar ~ .death-card:not(.on-killer) {
+  top: calc(max(22vh, 9.4rem) + 5rem);
+}
+
+/* As wide as the small map, and right under it. */
+.crew {
+  position: fixed;
+  top: calc(14.4rem + 8px);
+  left: 1rem;
+  display: grid;
+  gap: 2px;
+  width: calc(13rem + 8px);
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.crew li {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.16rem 0.6rem;
+  color: var(--person);
+  background: rgb(16 18 12 / 0.78);
+  font-size: 1.15rem;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.crew li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crew small {
+  flex: none;
+}
+
+.crew .self {
+  color: #f3a27a;
+}
+
+.crew .down {
+  color: #ff7a4d;
+}
+
+.crew .dead {
+  color: rgb(179 171 138 / 0.6);
+}
+
+.lifeline {
+  display: flex;
+  height: 0.45rem;
+  background: rgb(232 220 181 / 0.16);
+}
+
+.lifeline[hidden] {
+  display: none;
+}
+
+.lifeline i {
+  background: #ff7a4d;
+  transition: width 1s linear;
+}
+
+.crew .lifeline {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.2rem;
 }
 
 /* One below the other, however many things the key could do here. */
@@ -240,66 +336,214 @@ progress::-moz-progress-bar {
   margin: 0;
 }
 
-/* Above the line of hints. */
+/* Above what can be built, and beside where there is something to decide. */
+.prompts.in-stand .hint {
+  bottom: 9.6rem;
+}
+
+.crossroads ~ .prompts {
+  bottom: 15.5rem;
+}
+
+.crossroads ~ .prompts .hint {
+  display: none;
+}
+
+.crossroads ~ .prompts .prompt {
+  font-size: 1.4rem;
+}
+
 .toolbar {
   position: fixed;
-  inset: auto 0 4.25rem;
+  bottom: 1rem;
+  left: 50%;
   display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+  grid-template-columns: auto auto;
+  gap: 0.45rem 0.35rem;
+  translate: -50%;
   pointer-events: none;
 }
 
-.toolbar p,
-.toolbar ul {
-  margin: 0;
-  padding: 0;
+.toolbar > p {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 1.1rem;
+  justify-self: center;
+  padding: 0.3rem 0.9rem;
+  background: rgb(16 18 12 / 0.8);
+  white-space: nowrap;
+}
+
+.toolbar .hindered {
+  color: #ff7a4d;
+}
+
+.store-of-parts {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 0 0.9rem;
+  background: rgb(12 14 9 / 0.8);
+  border-bottom: 0.2rem solid var(--highlight);
+  line-height: 1;
+}
+
+.store-of-parts output {
+  font-size: 2.3rem;
+}
+
+.store-of-parts small {
+  color: var(--faded);
+}
+
+.toolbar .icon {
+  color: var(--highlight);
 }
 
 .toolbar ul {
   display: flex;
-  gap: 1.1rem;
-  font-size: 1.1rem;
+  gap: 0.35rem;
+  padding: 0;
   list-style: none;
-  opacity: 0.75;
 }
 
-.toolbar.open ul {
-  opacity: 1;
+.toolbar li {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+  width: 7.4rem;
+  padding: 0.5rem 0.5rem 0.4rem;
+  background: rgb(12 14 9 / 0.8);
+  border-bottom: 0.2rem solid rgb(232 220 181 / 0.16);
+  font-size: 1.1rem;
+  line-height: 1;
+  white-space: nowrap;
 }
 
-.toolbar output {
+.toolbar li kbd {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  padding: 0.05rem 0.35rem;
+}
+
+.toolbar li > .icon {
+  color: var(--paper);
+  font-size: 1.5rem;
+}
+
+.toolbar li output {
   color: var(--highlight);
+}
+
+.toolbar li output .icon {
+  font-size: 0.7rem;
+}
+
+.toolbar .chosen {
+  background: linear-gradient(rgb(216 102 47 / 0.1), rgb(216 102 47 / 0.42)), rgb(12 14 9 / 0.8);
+  border-color: var(--signal);
 }
 
 .toolbar .too-dear {
   opacity: 0.45;
 }
 
-.toolbar .in-hand {
-  box-shadow: 0 0.25rem 0 var(--highlight);
-  opacity: 1;
-}
-
-.toolbar .hindered,
 .toolbar .too-dear output {
-  color: var(--signal);
+  color: #ff7a4d;
 }
 
-.toolbar .keys {
+/* During a push people look elsewhere. */
+.toolbar.small li {
+  width: 4.6rem;
+  padding: 0.35rem 0.5rem 0.3rem;
+}
+
+.toolbar.small li kbd {
+  padding: 0 0.25rem;
+  font-size: 0.9rem;
+}
+
+.toolbar.small li > .icon {
   font-size: 1.1rem;
 }
 
-.survivors.defenders {
-  grid-template-columns: auto;
-  padding: 0;
-  list-style: none;
+/* Where there was something to build with is now how long there is left. */
+.lying {
+  position: fixed;
+  bottom: 1.3rem;
+  left: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: end;
+  width: 30rem;
+  padding: 0.9rem 1.2rem 1rem;
+  background: rgb(16 10 8 / 0.86);
+  border-top: 0.25rem solid #ff7a4d;
+  translate: -50%;
+  pointer-events: none;
 }
 
-/* What the player has found. It may take many lines, but no room from what there is to choose from. */
-.survivors.defenders small {
-  display: block;
-  max-width: 10rem;
+.lying h2 {
+  font-size: 2.2rem;
+}
+
+.lying strong {
+  color: #ff7a4d;
+  font-size: 2.8rem;
+  font-weight: 400;
+  line-height: 0.9;
+}
+
+.lying :is(.lifeline, progress, p) {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.lying progress {
+  height: 0.45rem;
+}
+
+.lying p {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.2rem;
+}
+
+.lying .person {
+  color: var(--person);
+}
+
+.lying .hope {
   color: var(--highlight);
+}
+
+.lying small {
+  color: var(--faded);
+}
+
+.stand-bar ~ .announcement small {
+  font-size: 1.3rem;
+}
+
+.stand-bar .next output {
+  display: block;
+  color: var(--paper);
+  font-size: 3.6rem;
+  line-height: 0.95;
+}
+
+.stand-bar .soon output {
+  color: #ff7a4d;
+}
+
+.toolbar.small .store-of-parts output {
+  font-size: 1.7rem;
+}
+
+/* The standings take the place of the small map, and name everybody themselves. */
+body:not(:has(.map.corner:not([hidden]))) :is(.map-edges, .crew) {
+  display: none;
 }

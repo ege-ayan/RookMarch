@@ -35,7 +35,7 @@ test("the announcement of a push tells every side that the dead come from", () =
 
 test("nobody is told from where they come while the radio is silent", () => {
   const silence = { bearings: [], condition: Condition.silence };
-  expect(seen(silence)).toMatchObject({ sides: [], condition: "Radio silence" });
+  expect(seen(silence)).toMatchObject({ sides: [], condition: { name: "Radio silence" } });
   expect(seen(silence).herald.text).toBe("They could come from anywhere");
   expect(seen({ ...silence, phase: StandPhase.preparation }).herald.text).toContain("Nobody knows");
 });
@@ -72,10 +72,14 @@ test("a crossroads tells what waits where, and who wants to go there", () => {
     ],
   });
   expect(choices[0]).toMatchObject({ key: 4, name: "Chapel", boxes: 3, isOwn: true, isHarder: true });
-  expect(choices[0]?.voters).toEqual(["Tom", "Nora"]);
+  expect(choices[0]?.voters.map(({ name, isSelf }) => [name, isSelf])).toEqual([
+    ["Tom", true],
+    ["Nora", false],
+  ]);
   expect(choices[0]?.road?.metres).toBe(143);
   expect(choices[1]).toMatchObject({ key: 5, road: null, voters: [], isOwn: false });
-  expect(herald.text).toContain("another night");
+  expect(choices[0]?.condition.name).toBe("Fog");
+  expect(herald.title).toBe("Night 1 has held");
 });
 
 test("only the keys of the choices stand for one", () => {
@@ -104,7 +108,7 @@ test("people take something before they are asked where to go", () => {
       { ...defender(FRIEND), offer },
     ],
   });
-  expect(after).toMatchObject({ offer: [], finds: ["Good boots"] });
+  expect(after).toMatchObject({ offer: [], finds: [{ name: "Good boots" }] });
   expect(after.choices).toHaveLength(1);
 });
 
@@ -126,6 +130,15 @@ test("nobody helps themselves up", () => {
   expect(seen({}).isDown).toBe(false);
 });
 
+test("somebody who is down is told who could be there first, and which way that is", () => {
+  const defenders = [{ ...defender(SELF), fate: Fate.down }, defender(FRIEND)];
+  const { nearest } = seen({ defenders }, { friend: [12, 0, 0] });
+  expect(nearest).toMatchObject({ name: "Nora", metres: 12 });
+  expect(nearest?.turn).toBeCloseTo(QUARTER);
+  const nobody = defenders.map((one) => ({ ...one, fate: Fate.down }));
+  expect(seen({ defenders: nobody }).nearest).toBeNull();
+});
+
 function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Position } = {}): HudStand {
   return hudStand(
     { ...QUIET, ...changes },
@@ -134,6 +147,8 @@ function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Pos
       map: MapId.mortain,
       ...{ tools: null, device: null },
       feet: [0, 0, 0],
+      place: [0, 0, 0],
+      path: [0],
       yaw,
       poses: [
         { id: SELF, feet: [0, 0, 0] },

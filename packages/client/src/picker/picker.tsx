@@ -1,4 +1,4 @@
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { type Choice, type ChoiceGroup, choiceWith, Key, nextChoice, placeFor } from "./choices.ts";
@@ -14,6 +14,10 @@ export type PickerProps<Value> = {
   /** Cards have large pictures and stand side by side. */
   hasCards?: boolean;
   isDisabled?: boolean;
+  /** Stands beside all that there is to choose from, about the one that is pointed at. */
+  details?: ComponentChildren;
+  /** Opens on the page and not over all of it, where a pointer that is part of the page would lie under it. */
+  isInPlace?: boolean;
   onChange: (value: Value) => void;
   /** Somebody looks at one of them, first at the one that is chosen. Null once they no longer do. */
   onPoint?: (value: Value | null) => void;
@@ -21,7 +25,7 @@ export type PickerProps<Value> = {
 
 /** A button that shows what is chosen, and opens everything that could be. */
 export function Picker<Value>(props: PickerProps<Value>): JSX.Element {
-  const { label, value, groups, hasCards = false, isDisabled = false } = props;
+  const { label, value, groups, hasCards = false, isDisabled = false, isInPlace = false } = props;
   const [isOpen, setIsOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -108,6 +112,8 @@ export function Picker<Value>(props: PickerProps<Value>): JSX.Element {
           opener={button.current}
           groups={groups}
           hasCards={hasCards}
+          details={props.details}
+          isInPlace={isInPlace}
           chosen={chosen}
           pointed={pointed}
           onPoint={point}
@@ -124,6 +130,8 @@ type PanelProps<Value> = {
   opener: HTMLElement | null;
   groups: readonly ChoiceGroup<Value>[];
   hasCards: boolean;
+  details: ComponentChildren;
+  isInPlace: boolean;
   chosen: number;
   pointed: number;
   onPoint: (index: number) => void;
@@ -132,7 +140,7 @@ type PanelProps<Value> = {
 
 /** Lies over everything else, a dialog too, near what has opened it. */
 function Panel<Value>(props: PanelProps<Value>): JSX.Element {
-  const { id, label, opener, groups, hasCards, chosen, pointed } = props;
+  const { id, label, opener, groups, hasCards, details, isInPlace, chosen, pointed } = props;
   const panel = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -140,7 +148,9 @@ function Panel<Value>(props: PanelProps<Value>): JSX.Element {
     if (element === null) {
       return;
     }
-    element.showPopover();
+    if (!isInPlace) {
+      element.showPopover();
+    }
     const place = (): void => {
       element.style.maxHeight = "";
       element.style.minWidth = `${opener?.offsetWidth ?? 0}px`;
@@ -160,7 +170,7 @@ function Panel<Value>(props: PanelProps<Value>): JSX.Element {
       window.removeEventListener("resize", follow);
       window.removeEventListener("scroll", follow, { capture: true });
     };
-  }, [opener]);
+  }, [opener, isInPlace]);
 
   useLayoutEffect(() => {
     document.getElementById(`${id}-${pointed}`)?.scrollIntoView({ block: "nearest" });
@@ -171,8 +181,8 @@ function Panel<Value>(props: PanelProps<Value>): JSX.Element {
     <div
       ref={panel}
       id={id}
-      popover="manual"
-      class={hasCards ? "picker-panel cards" : "picker-panel"}
+      popover={isInPlace ? undefined : "manual"}
+      class={panelClass(hasCards, details !== undefined)}
       role="listbox"
       aria-label={label}
       // The button keeps the focus, and with it the keys.
@@ -180,35 +190,42 @@ function Panel<Value>(props: PanelProps<Value>): JSX.Element {
         event.preventDefault();
       }}
     >
-      {groups.map(({ name, choices }, group) => (
-        <fieldset
-          key={name ?? group}
-          aria-label={name ?? label}
-          style={{ "--across": Math.min(MOST_ACROSS, choices.length) }}
-        >
-          {name !== null && <h3>{name}</h3>}
-          {choices.map((choice, place) => {
-            const index = (firsts[group] ?? 0) + place;
-            return (
-              <Option
-                key={choice.name}
-                id={`${id}-${index}`}
-                choice={choice}
-                isChosen={index === chosen}
-                isPointed={index === pointed}
-                onPoint={() => {
-                  props.onPoint(index);
-                }}
-                onChoose={() => {
-                  props.onChoose(index);
-                }}
-              />
-            );
-          })}
-        </fieldset>
-      ))}
+      <div class="groups">
+        {groups.map(({ name, choices }, group) => (
+          <fieldset
+            key={name ?? group}
+            aria-label={name ?? label}
+            style={{ "--across": Math.min(MOST_ACROSS, choices.length) }}
+          >
+            {name !== null && <h3>{name}</h3>}
+            {choices.map((choice, place) => {
+              const index = (firsts[group] ?? 0) + place;
+              return (
+                <Option
+                  key={choice.name}
+                  id={`${id}-${index}`}
+                  choice={choice}
+                  isChosen={index === chosen}
+                  isPointed={index === pointed}
+                  onPoint={() => {
+                    props.onPoint(index);
+                  }}
+                  onChoose={() => {
+                    props.onChoose(index);
+                  }}
+                />
+              );
+            })}
+          </fieldset>
+        ))}
+      </div>
+      {details !== undefined && <div class="details">{details}</div>}
     </div>
   );
+}
+
+function panelClass(hasCards: boolean, hasDetails: boolean): string {
+  return ["picker-panel", hasCards ? "cards" : "", hasDetails ? "rack" : ""].filter(Boolean).join(" ");
 }
 
 type OptionProps<Value> = {

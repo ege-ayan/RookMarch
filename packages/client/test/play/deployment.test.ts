@@ -64,7 +64,7 @@ describe("choosing how to go into battle", () => {
     expect(deployment.hud(() => 0)?.points).toEqual([]);
   });
 
-  it("goes on foot to a zone, and from the base in a vehicle", () => {
+  it("goes to a zone on foot only, and from the base in a vehicle", () => {
     const told: (Arrival | number)[] = [];
     const calls = { book: (arrival: Arrival) => told.push(arrival), comeInAt: (point: number) => told.push(point) };
     const deployment = new Deployment();
@@ -73,11 +73,14 @@ describe("choosing how to go into battle", () => {
     deployment.choose(2);
     deployment.chooseAt(2);
     deployment.chooseAt(1);
+    expect(chosen()).toBe("Base");
+    expect(deployment.hud(() => 0)?.points.filter(({ isOpen }) => isOpen)).toHaveLength(1);
+    deployment.choose(1);
+    deployment.chooseAt(1);
     expect(chosen()).toBe("A");
-    expect(deployment.isOnFoot).toBe(true);
     deployment.choose(3);
     expect(chosen()).toBe("Base");
-    expect(told).toEqual([arrivalIn(PANZER), 1, null, arrivalIn(TIGER), 0]);
+    expect(told).toEqual([arrivalIn(PANZER), null, 1, arrivalIn(TIGER), 0]);
   });
 
   it("comes in at the base while the chosen zone is fought over, and there again after that", () => {

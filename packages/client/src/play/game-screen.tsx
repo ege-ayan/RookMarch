@@ -10,6 +10,7 @@ import { useHudNews } from "../hud/hud-news.ts";
 import type { HudState } from "../hud/hud-state.ts";
 import { useAssets } from "../loading/assets.ts";
 import { LoadingScreen } from "../loading/loading-screen.tsx";
+import { PauseMenu } from "../pause/pause-menu.tsx";
 import { AbsenceWatch } from "../room/absence.tsx";
 import { MODE_NAMES } from "../room/plan-names.ts";
 import { RoomScreen } from "../room/room-screen.tsx";
@@ -191,6 +192,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
       <div ref={reloadRing} class="reload-ring" role="progressbar" aria-label="Reloading" hidden />
+      <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       {isSteering && hud !== null && lineup !== null && (
         <Hud
           state={hud}
@@ -214,7 +216,6 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           standings={standings}
         />
       )}
-      <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       <div ref={pointer} class="pointer" hidden />
       <div ref={strikePicture} class="strike-picture" />
       {isSteering && !showsStatistics && (
@@ -224,14 +225,10 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
         />
       )}
       {showsStatistics && report !== null && <Statistics report={report} />}
-      {visit !== null && room === null && <p class="panel joining">Joining {visit.code}…</p>}
-      {visit !== null && room !== null && !isSteering && (
-        <RoomScreen
+      {visit !== null && !isSteering && (
+        <RoomOverlay
+          {...{ room, hud, standings, settings, order, onSettingsChange }}
           code={visit.code}
-          room={room}
-          settings={settings}
-          order={order}
-          onSettingsChange={onSettingsChange}
           onPlay={() => {
             game.current?.takeControl();
           }}
@@ -246,6 +243,24 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       {isShared && <AbsenceWatch onAway={props.onAway} />}
       <Waiting isOpen={isOpen} assets={assets} loading={loading} room={room} />
     </>
+  );
+}
+
+type RoomOverlayProps = Omit<Parameters<typeof PauseMenu>[0], "room" | "lineup"> & {
+  room: RoomState | null;
+  onStart: () => void;
+};
+
+/** What lies over the picture while the mouse is free: the lobby before a match, and the menu during one. */
+function RoomOverlay({ room, onStart, ...props }: RoomOverlayProps): JSX.Element {
+  if (room?.plan.isPlaying === false) {
+    return <RoomScreen {...props} room={room} onStart={onStart} />;
+  }
+  // The server has not said yet who and where the player is.
+  return room === null || room.lineup === null ? (
+    <p class="panel joining">Joining {props.code}…</p>
+  ) : (
+    <PauseMenu {...props} room={room} lineup={room.lineup} />
   );
 }
 

@@ -33,17 +33,17 @@ export const CONDITION_WORDS: Readonly<Record<Condition, Words | null>> = {
 };
 
 export const FIND_WORDS: Readonly<Record<Find, Words>> = {
-  [Find.vest]: { name: "Steel vest", effect: "You can take much more" },
+  [Find.vest]: { name: "Steel vest", effect: "175 health instead of 100" },
   [Find.boots]: {
     name: "Good boots",
-    effect: "You sprint faster, blows do not slow you, and you carry one more to throw",
+    effect: "Faster sprints, blows do not slow you, one more to throw",
   },
   [Find.coffee]: { name: "Hot coffee", effect: "You load and draw faster" },
   [Find.steelCores]: { name: "Steel cores", effect: "Your hits do a quarter more" },
   [Find.flask]: { name: "Hip flask", effect: "Every kill gives back some health" },
-  [Find.bandolier]: { name: "Bandolier", effect: "All your ammunition is back after each push and each march" },
-  [Find.pliers]: { name: "Good pliers", effect: "The wire that you lay lasts twice as long" },
-  [Find.toolbox]: { name: "Toolbox", effect: "You get back all parts of what you take down" },
-  [Find.crowbar]: { name: "Crowbar", effect: "You find one more part in every box" },
+  [Find.bandolier]: { name: "Bandolier", effect: "All ammunition back after each push and march" },
+  [Find.pliers]: { name: "Good pliers", effect: "Your wire lasts twice as long" },
+  [Find.toolbox]: { name: "Toolbox", effect: "All parts back from what you take down" },
+  [Find.crowbar]: { name: "Crowbar", effect: "One more part from every box" },
   [Find.bandages]: { name: "Bandages", effect: "You help others up twice as fast" },
 };

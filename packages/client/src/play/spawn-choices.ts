@@ -1,5 +1,5 @@
 import type { FlatPlace, GameMap } from "@rookmarch/shared/maps/game-map";
-import { BASE_POINT, baseOf, type Flags, frontOf, frontPoint, openPoints } from "@rookmarch/shared/spawn-points";
+import { BASE_POINT, baseOf, type Flags, frontOf, frontPoint } from "@rookmarch/shared/spawn-points";
 import type { Team } from "@rookmarch/shared/team";
 import { WORLD_METRES } from "@rookmarch/shared/world/dimensions";
 import { holderOf, ZONE_LETTERS, type ZoneState } from "@rookmarch/shared/zones";
@@ -8,13 +8,12 @@ import type { HudPoint } from "../hud/hud-state.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { Holder, holderFor } from "../scene/zones/holder.ts";
 
-/** Every place on the map where a team may come in, or could if it held it. `chosen` is the number of one of them. */
+/** Every place on the map where a team may come in, or could if it held it. `open` and `chosen` are numbers of them. */
 export function spawnChoices(
   map: GameMap,
   flags: Flags,
-  { team, chosen }: { team: Team; chosen: number },
+  { team, open, chosen }: { team: Team; open: readonly number[]; chosen: number },
 ): readonly HudPoint[] {
-  const open = openPoints(map, flags, team);
   const front = frontOf(map, flags, team);
   const pointAt = (number: number, [x, z]: FlatPlace, state: ZoneState | null) => ({
     number,

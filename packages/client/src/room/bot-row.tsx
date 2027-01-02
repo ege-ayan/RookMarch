@@ -7,7 +7,6 @@ import { TRADE_NAMES } from "../hud/weapon-names.ts";
 import { type ChoiceGroup, ungrouped } from "../picker/choices.ts";
 import { Picker } from "../picker/picker.tsx";
 import { weaponPicture } from "../pictures/pictures.ts";
-import { DIFFICULTY_CLASSES, DIFFICULTY_NAMES } from "./plan-names.ts";
 import { DIFFICULTY_CHOICES } from "./rule-choices.ts";
 
 const ANY_TRADE = "Any loadout";
@@ -20,35 +19,31 @@ const TRADE_CHOICES: Readonly<Record<Team, readonly ChoiceGroup<Trade | null>[]>
 };
 
 type BotRowProps = {
-  bot: BotPlan;
+  bot: Pick<BotPlan, "trade" | "difficulty">;
   team: Team;
-  /** Null for whoever may not change it. */
-  change: { apply: (change: Partial<BotPlan>) => void; remove: () => void } | null;
+  /** In some games nobody chooses what to carry. */
   hasLoadouts: boolean;
+  onChange: (change: Partial<BotPlan>) => void;
+  onRemove: () => void;
 };
 
-/** A bot in the list of a team, and for the host what to make of it. */
-export function BotRow({ bot, team, change, hasLoadouts }: BotRowProps): JSX.Element {
-  const { trade, difficulty } = bot;
-  if (change === null) {
-    return (
-      <li class="bot">
-        <span class="name">Bot</span>
-        {hasLoadouts && <small>{trade === null ? ANY_TRADE : TRADE_NAMES[trade]}</small>}
-        <small class={DIFFICULTY_CLASSES[difficulty]}>{DIFFICULTY_NAMES[difficulty]}</small>
-      </li>
-    );
-  }
+/** One bot, and what the host makes of it. */
+export function BotRow({
+  bot: { trade, difficulty },
+  team,
+  hasLoadouts,
+  onChange,
+  onRemove,
+}: BotRowProps): JSX.Element {
   return (
-    <li class="bot">
-      <span class="name">Bot</span>
+    <li>
       {hasLoadouts && (
         <Picker
           label="Loadout of the bot"
           value={trade}
           groups={TRADE_CHOICES[team]}
           onChange={(wanted) => {
-            change.apply({ trade: wanted });
+            onChange({ trade: wanted });
           }}
         />
       )}
@@ -57,10 +52,10 @@ export function BotRow({ bot, team, change, hasLoadouts }: BotRowProps): JSX.Ele
         value={difficulty}
         groups={DIFFICULTY_CHOICES}
         onChange={(wanted) => {
-          change.apply({ difficulty: wanted });
+          onChange({ difficulty: wanted });
         }}
       />
-      <button type="button" class="remove" aria-label="Take out the bot" onClick={change.remove}>
+      <button type="button" class="remove" aria-label="Take out the bot" onClick={onRemove}>
         ×
       </button>
     </li>

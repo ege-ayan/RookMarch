@@ -4,18 +4,15 @@ import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
-import { type Exhibit, ExhibitType } from "../armoury/exhibit.ts";
 import { ShowcaseCanvas } from "../armoury/showcase-canvas.tsx";
-import { EQUIPMENT_STORIES, type Story, WEAPON_STORIES } from "../armoury/stories.ts";
 import { TraitList } from "../armoury/trait-list.tsx";
-import { equipmentTraits, type Trait, weaponTraits } from "../armoury/traits.ts";
 import { TEAM_CLASSES, TEAM_NAMES } from "../hud/team-names.ts";
-import { WEAPON_NAMES } from "../hud/weapon-names.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import { Picker } from "../picker/picker.tsx";
 import type { Settings } from "../settings/settings.ts";
-import { chosenLoadouts, exchanged, PART_NAMES, PARTS, Part, slotName, withChosen } from "./slots.ts";
+import { aboutPart, exhibitOf } from "./about-part.ts";
+import { chosenLoadouts, exchanged, PART_NAMES, PARTS, Part, partName, slotName, withChosen } from "./slots.ts";
 import { weaponChoices } from "./weapon-choices.ts";
 
 type LoadoutStageProps = {
@@ -38,7 +35,8 @@ export function LoadoutStage({ team, settings, onChange, children }: LoadoutStag
     () => (pointed === null ? loadout : exchanged(team, loadout, part, pointed)),
     [team, loadout, part, pointed],
   );
-  const { exhibit, story, traits } = useMemo(() => detailsOf(team, shown, part), [team, shown, part]);
+  const exhibit = useMemo(() => exhibitOf(team, shown, part), [team, shown, part]);
+  const { story, traits } = useMemo(() => aboutPart(shown, part), [shown, part]);
   return (
     <section class="loadout-stage">
       <ShowcaseCanvas exhibit={exhibit} label={`A soldier of the ${TEAM_NAMES[team]} with ${partName(shown, part)}`} />
@@ -126,25 +124,4 @@ function PartRow({ part, team, loadout, isShown, onPoint, onChange }: PartRowPro
       />
     </div>
   );
-}
-
-function partName(loadout: Loadout, part: Part): string {
-  return WEAPON_NAMES[loadout[part]];
-}
-
-function detailsOf(team: Team, loadout: Loadout, part: Part): { exhibit: Exhibit; story: Story; traits: Trait[] } {
-  if (part === Part.utility) {
-    const weapon = loadout.utility;
-    return {
-      exhibit: { type: ExhibitType.equipment, weapon, make: team },
-      story: EQUIPMENT_STORIES[weapon],
-      traits: equipmentTraits(weapon),
-    };
-  }
-  const weapon = loadout[part];
-  return {
-    exhibit: { type: ExhibitType.soldier, team, weapon },
-    story: WEAPON_STORIES[weapon],
-    traits: weaponTraits(weapon),
-  };
 }
