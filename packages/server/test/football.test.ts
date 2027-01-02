@@ -18,6 +18,7 @@ import { Seat } from "@rookmarch/shared/vehicles/seats";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { FootballSquad } from "#/bots/football-squad.ts";
+import { Role } from "#/bots/footballer.ts";
 import { Battle } from "#/match/battle.ts";
 import type { Fighter } from "#/match/fighter.ts";
 import { Football, type FootballEvent, FootballEventKind, PAUSE_TICKS } from "#/match/football.ts";
@@ -121,6 +122,51 @@ describe("the rules of football", () => {
   });
 });
 
+describe("a bomb right before the line", () => {
+  const striker = { id: 2, team: Team.allies };
+
+  /** Drives the bomb towards the goal of the east for one tick. */
+  function push(football: Football, tick: number, driver: typeof striker | null = striker): FootballEvent | null {
+    const hulls = [hullAfter(tank(striker.id, [-8, 0], EAST), Math.max(0, tick - 4 * TICKS_PER_SECOND))];
+    return football.step({ tick, hulls, driverOf: () => driver, progress: 0, isOver: false });
+  }
+
+  /** A match that is one tick away from a goal. */
+  function beforeGoal(): { football: Football; tick: number } {
+    const trial = new Football([Team.allies, Team.axis]);
+    let tick = 1;
+    while (push(trial, tick) === null) {
+      tick += 1;
+    }
+    const football = new Football([Team.allies, Team.axis]);
+    for (let before = 1; before < tick; before += 1) {
+      push(football, before);
+    }
+    return { football, tick };
+  }
+
+  it("is a goal of whoever pushes it", () => {
+    const { football, tick } = beforeGoal();
+    expect(push(football, tick)).toMatchObject({ kind: FootballEventKind.goal, news: { scorerId: striker.id } });
+  });
+
+  it("goes off without a goal if it has taken all that it can", () => {
+    const { football, tick } = beforeGoal();
+    const { blast } = ARSENAL[Weapon.shermanGun];
+    while (blast !== null && football.state.strain < MOST_STRAIN) {
+      const [x, y, z] = football.state.ball?.place ?? [0, 0, 0];
+      football.feel([x - BALL_RADIUS, y, z], blast, null, tick);
+    }
+    expect(push(football, tick)).toMatchObject({ kind: FootballEventKind.burst });
+  });
+
+  it("is a goal of nobody if whoever pushed it has left", () => {
+    const { football, tick } = beforeGoal();
+    football.forget(striker.id);
+    expect(push(football, tick, null)).toMatchObject({ news: { team: Team.allies, scorerId: null, isOwnGoal: false } });
+  });
+});
+
 describe("a match of football", () => {
   let battle: Battle;
   let goals: GoalNews[];
@@ -218,6 +264,22 @@ describe("a match of football", () => {
     expect(battle.standings).toMatchObject({ isOver: false, points: { [Team.allies]: 0 } });
     expect(battle.football).toMatchObject({ strain: 0 });
     expect(battle.football?.ball).not.toBeNull();
+  });
+
+  it("sends a bot for the bomb even if two people are nearest to it", () => {
+    const people = [join(0, Team.allies), join(1, Team.allies)];
+    const squad = new FootballSquad(battle, seeded(24));
+    const plans = Array.from({ length: 3 }, () => ({ side: Side.west, trade: null, difficulty: Difficulty.regular }));
+    let nextId = people.length;
+    squad.staff(Team.allies, plans, plans.length, () => nextId++);
+    play(4 * TICKS_PER_SECOND, ...people.map((person): Part => [person, () => ({ forward: 1 })]));
+    const ways = battle.vehicles.tanks.map(({ driverId, place: [x, , z] }) => {
+      return { driverId, metres: Math.hypot(x - MIDDLE_X, z - MIDDLE_Z) };
+    });
+    const nearest = ways.toSorted((one, other) => one.metres - other.metres).slice(0, 2);
+    expect(new Set(nearest.map(({ driverId }) => driverId))).toEqual(new Set([0, 1]));
+    squad.think();
+    expect(new Set(squad.bots.map(({ role }) => role))).toEqual(new Set([Role.striker, Role.keeper, Role.wing]));
   });
 
   it("is played by bots, who score", { timeout: 60_000 }, () => {

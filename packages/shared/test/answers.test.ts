@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { playersAnswer, RoomAvailability, roomAvailabilityAnswer, roomRequest, roomTicket } from "#/lobby.ts";
+import {
+  playersAnswer,
+  quickPlayRequest,
+  RoomAvailability,
+  roomAvailabilityAnswer,
+  roomRequest,
+  roomTicket,
+} from "#/lobby.ts";
 import { Mode } from "#/rules.ts";
 import { leaderOf } from "#/standings.ts";
 import { heldBy, StrongholdKind } from "#/strongholds.ts";
@@ -11,6 +18,9 @@ describe("what the lobby is asked and answers", () => {
   it("is taken only as it should be", () => {
     expect(roomRequest.safeParse({ mode: Mode.zones }).success).toBe(true);
     expect(roomRequest.safeParse({ mode: "chess" }).success).toBe(false);
+    expect(roomRequest.safeParse({ mode: Mode.football }).success).toBe(true);
+    expect(quickPlayRequest.safeParse({ mode: Mode.zones }).success).toBe(true);
+    expect(quickPlayRequest.safeParse({ mode: Mode.football }).success).toBe(false);
     expect(roomTicket.safeParse({ code: "not a code" }).success).toBe(false);
     expect(roomAvailabilityAnswer.safeParse({ availability: RoomAvailability.full }).success).toBe(true);
     expect(playersAnswer.safeParse({ players: -1 }).success).toBe(false);

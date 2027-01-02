@@ -4,20 +4,26 @@ import { Fuse } from "#/play/fuse.ts";
 
 const FRAME = 1 / 60;
 
-/** How often it ticks within five seconds. */
-function ticksWith(strain: number): number {
+/** How often it ticks within so many seconds. */
+function ticksWith(strain: number, seconds = 5, framesPerSecond = 60): number {
   const fuse = new Fuse();
-  return Array.from({ length: 300 }, () => fuse.advance({ place: [0, 0, 0], strain }, FRAME)).filter(
-    (racket) => racket?.ticks === true,
-  ).length;
+  const frames = Array.from({ length: seconds * framesPerSecond }, () => 1 / framesPerSecond);
+  return frames
+    .map((frame) => fuse.advance({ place: [0, 0, 0], strain }, frame))
+    .filter((racket) => racket?.ticks === true).length;
 }
 
 describe("a bomb", () => {
   it("ticks more and more often the more it has taken", () => {
-    const counts = [10, 30, 60, 95].map(ticksWith);
+    const counts = [10, 30, 60, 95].map((strain) => ticksWith(strain));
     expect(counts[0]).toBe(0);
     expect(counts.toSorted((one, other) => one - other)).toEqual(counts);
     expect(new Set(counts).size).toBe(counts.length);
+  });
+
+  it("ticks as often with few frames as with many", () => {
+    const counts = [30, 60, 144].map((framesPerSecond) => ticksWith(95, 20, framesPerSecond));
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
   });
 
   it("is heard when something hits it, and not while it rolls", () => {

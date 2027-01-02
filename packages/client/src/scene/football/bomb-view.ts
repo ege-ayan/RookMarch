@@ -1,6 +1,15 @@
 import { BALL_RADIUS, MOST_STRAIN } from "@rookmarch/shared/football/ball";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Color, Group, InstancedMesh, Object3D, Quaternion, type ShaderMaterial, Vector3 } from "three";
+import {
+  type BufferGeometry,
+  Color,
+  Group,
+  InstancedMesh,
+  Object3D,
+  Quaternion,
+  type ShaderMaterial,
+  Vector3,
+} from "three";
 
 import type { ShownBall } from "#/play/ball-in-play.ts";
 import { ticksPerSecond } from "#/play/fuse.ts";
@@ -9,13 +18,13 @@ import type { Haze } from "../finish.ts";
 import { modelGeometry } from "../solid/box-model.ts";
 import { shining, solidMaterial } from "../solid/solid-material.ts";
 import { Sun } from "../sun/sun.ts";
-import { BOMB_MODEL, BOMB_SIZE, BOMB_VOXEL_METRES } from "./bomb-model.ts";
+import { BOMB_MODEL, BOMB_VOXEL_METRES } from "./bomb-model.ts";
 
 /** What is this much further on in the next frame is another bomb, in metres. */
 const REPLACED_METRES = 6;
 /** Bombs fall with their nose down. */
 const NOSE_DOWN = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-const NOSE = new Vector3(0, 0, -1);
+const UP = new Vector3(0, 1, 0);
 /** From the share of what it can take at which it glows at all, and at which it lights up by itself. */
 const GLOW = { from: 0.15, shines: 0.55 } as const;
 const COLD = new Color("#ffffff");
@@ -29,13 +38,16 @@ export class BombView {
   readonly #mesh: InstancedMesh;
   readonly #placed = new Object3D();
   readonly #tint = new Color();
+  readonly #corners: readonly Vector3[];
   #last: Position | null = null;
   /** From 0 to 1 and over again, each time it ticks. */
   #beat = 0;
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
-    this.#mesh = new InstancedMesh(modelGeometry(BOMB_MODEL), this.#material, 1);
+    const geometry = modelGeometry(BOMB_MODEL);
+    this.#corners = cornersIn(geometry);
+    this.#mesh = new InstancedMesh(geometry, this.#material, 1);
     this.#mesh.setColorAt(0, COLD);
     // Its bounds would have to be worked out anew every time.
     this.#mesh.frustumCulled = false;
@@ -53,7 +65,7 @@ export class BombView {
     }
     this.#roll(ball.place);
     const [x, y, z] = ball.place;
-    this.#placed.position.set(x, y - BALL_RADIUS + lowestOf(this.#placed.quaternion), z);
+    this.#placed.position.set(x, y - BALL_RADIUS + depthOf(this.#corners, this.#placed.quaternion), z);
     this.#placed.updateMatrix();
     this.#mesh.setMatrixAt(0, this.#placed.matrix);
     this.#mesh.setColorAt(0, this.#glow(ball.strain / MOST_STRAIN, seconds));
@@ -97,9 +109,19 @@ export class BombView {
   }
 }
 
-/** How far the lowest point of the bomb lies below its middle, in metres, or else it would hover or sink in. */
-function lowestOf(turn: Quaternion): number {
-  const { radius, halfLength } = BOMB_SIZE;
-  const upright = NOSE.clone().applyQuaternion(turn).y ** 2;
-  return Math.sqrt(halfLength ** 2 * upright + radius ** 2 * (1 - upright));
+/** Every corner once, in metres from the middle. */
+function cornersIn(geometry: BufferGeometry): Vector3[] {
+  const places = geometry.getAttribute("position");
+  const corners = new Map<string, Vector3>();
+  for (let index = 0; index < places.count; index += 1) {
+    const corner = new Vector3().fromBufferAttribute(places, index).multiplyScalar(BOMB_VOXEL_METRES);
+    corners.set(corner.toArray().join(), corner);
+  }
+  return Array.from(corners.values());
+}
+
+/** How far the lowest corner lies below the middle, in metres, or else the bomb would hover or sink in. */
+function depthOf(corners: readonly Vector3[], turn: Quaternion): number {
+  const up = UP.clone().applyQuaternion(turn.clone().invert());
+  return -Math.min(...corners.map((corner) => corner.dot(up)));
 }

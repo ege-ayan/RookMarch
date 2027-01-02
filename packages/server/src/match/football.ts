@@ -92,18 +92,18 @@ export class Football {
     if (isOver) {
       return null;
     }
-    const goal = goalAround(ball.place, BALL_RADIUS);
     const by = this.#touches.at(-1) ?? null;
+    if (this.#strain >= MOST_STRAIN) {
+      this.#end(tick, false);
+      return { kind: FootballEventKind.burst, place: ball.place, by };
+    }
+    const goal = goalAround(ball.place, BALL_RADIUS);
     if (goal !== null) {
       const [west, east] = this.#teams;
       const scoring = goal === Side.west ? east : west;
       const news = this.#goalFor(scoring, tick);
       this.#end(tick, true);
       return { kind: FootballEventKind.goal, place: ball.place, by, news };
-    }
-    if (this.#strain >= MOST_STRAIN) {
-      this.#end(tick, false);
-      return { kind: FootballEventKind.burst, place: ball.place, by };
     }
     return null;
   }
@@ -119,6 +119,11 @@ export class Football {
       this.#touch(by, tick);
       this.#suffer(blow, tick);
     }
+  }
+
+  /** Whoever comes next may get the id of somebody who has left, and did not touch the bomb. */
+  forget(id: number): void {
+    this.#touches = this.#touches.filter((touch) => touch.id !== id);
   }
 
   /** Whoever pushed it in from their own side has scored, and else it is an own goal of whoever touched it last. */

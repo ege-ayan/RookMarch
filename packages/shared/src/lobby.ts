@@ -10,8 +10,11 @@ export const RoomAvailability = {
 } as const;
 export type RoomAvailability = (typeof RoomAvailability)[keyof typeof RoomAvailability];
 
-/** For a room of quick play as well as for one of their own. */
+/** For a room of their own. */
 export const roomRequest = z.object({ mode: z.enum(Mode) });
+
+/** Football is only for rooms with a host. */
+export const quickPlayRequest = z.object({ mode: z.enum(Mode).exclude(["football"]) });
 
 export const roomTicket = z.object({
   code: z.string().refine((code) => parseRoomCode(code) === code, "Not a room code."),

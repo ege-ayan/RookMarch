@@ -1,4 +1,4 @@
-.bomb {
+.football-bomb {
   position: fixed;
   top: 3.5rem;
   left: 50%;
@@ -12,7 +12,7 @@
   translate: -50%;
 }
 
-.bomb meter {
+.football-bomb meter {
   appearance: none;
   width: 11rem;
   height: 0.8rem;
@@ -21,36 +21,36 @@
   outline: 2px solid var(--paper);
 }
 
-.bomb meter::-webkit-meter-bar {
+.football-bomb meter::-webkit-meter-bar {
   height: 100%;
   background: none;
   border: none;
   border-radius: 0;
 }
 
-.bomb meter::-webkit-meter-optimum-value {
+.football-bomb meter::-webkit-meter-optimum-value {
   background: var(--highlight);
   border-radius: 0;
 }
 
-.bomb meter::-moz-meter-bar {
+.football-bomb meter::-moz-meter-bar {
   background: var(--highlight);
 }
 
-.bomb.worn-out {
+.football-bomb.worn-out {
   color: var(--signal);
   animation: bomb-warns 0.4s steps(2) infinite;
 }
 
-.bomb.worn-out meter {
+.football-bomb.worn-out meter {
   outline-color: var(--signal);
 }
 
-.bomb.worn-out meter::-webkit-meter-optimum-value {
+.football-bomb.worn-out meter::-webkit-meter-optimum-value {
   background: var(--signal);
 }
 
-.bomb.worn-out meter::-moz-meter-bar {
+.football-bomb.worn-out meter::-moz-meter-bar {
   background: var(--signal);
 }
 

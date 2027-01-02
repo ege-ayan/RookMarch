@@ -2,8 +2,6 @@ import type { Solid } from "../solid/box-model.ts";
 import { box, ribs } from "../solid/shapes.ts";
 
 export const BOMB_VOXEL_METRES = 0.1;
-/** In metres. It is as fat as a bomb can be, so that it rolls almost like a ball. */
-export const BOMB_SIZE = { radius: 1.45, halfLength: 1.8 } as const;
 
 const STEEL = "#8d9692";
 const DARK = "#4c534f";
@@ -30,7 +28,7 @@ function fins(): Solid[] {
   ];
 }
 
-/** The nose points ahead. */
+/** The nose points ahead. It is as fat as a bomb can be, so that it rolls almost like a ball. */
 export const BOMB_MODEL: readonly Solid[] = [
   ribs([slice(-18, 1.6), slice(-16.5, 2.2)], BRASS),
   ribs([slice(-16.5, 4), slice(-14, 8.4), slice(-11, 11.6)], NOSE),

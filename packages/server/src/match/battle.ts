@@ -312,6 +312,7 @@ export class Battle {
     this.#fighters.delete(fighter.id);
     this.#scoreboard.remove(fighter.id);
     this.#honours.forget(fighter.id);
+    this.#football?.forget(fighter.id);
   }
 
   /** Lets somebody go on for another team, from its base and with the next life. */

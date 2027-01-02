@@ -39,7 +39,8 @@ export class Fuse {
     if (this.#untilTick > 0) {
       return false;
     }
-    this.#untilTick = 1;
+    // What a frame took too long counts for the next one, or else it would tick slower with fewer frames.
+    this.#untilTick = 1 + (this.#untilTick % 1);
     return true;
   }
 

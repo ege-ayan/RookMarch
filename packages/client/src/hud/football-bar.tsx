@@ -11,13 +11,13 @@ const WORN_OUT = 70;
 export function FootballBar({ football: { strain, secondsToNext } }: { football: HudFootball }): JSX.Element {
   if (secondsToNext !== null) {
     return (
-      <p class="bomb" role="status">
+      <p class="football-bomb" role="status">
         Next bomb in {secondsToNext}
       </p>
     );
   }
   return (
-    <p class={strain >= WORN_OUT ? "bomb worn-out" : "bomb"}>
+    <p class={strain >= WORN_OUT ? "football-bomb worn-out" : "football-bomb"}>
       <Icon outline={BOMB} name="" />
       <meter min={0} max={100} value={strain} aria-label="Strain on the bomb" />
       <span>{strain >= WORN_OUT ? "About to go off" : "Strain"}</span>
