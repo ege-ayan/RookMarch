@@ -143,8 +143,6 @@ async function choose(page: Page, name: string): Promise<void> {
 const MOVING = {
   /** How many pixels the pointer of the game goes at most for each of the mouse: fewer, the slower that is. */
   haste: 4,
-  /** The game does not believe a mouse that leaps further than this in one movement, in pixels. */
-  leap: 190,
   /** From here on it is there, in pixels. */
   near: 4,
   tries: 200,
@@ -167,9 +165,9 @@ async function point(page: Page, target: Locator): Promise<void> {
       const [across = 0, down = 0] = style.translate.split(" ").map((length) => Number.parseFloat(length));
       distance = Math.hypot(x - across, y - down);
       if (distance > moving.near) {
-        const share = Math.min(1 / moving.haste, moving.leap / distance);
-        const movement = { movementX: Math.round((x - across) * share), movementY: Math.round((y - down) * share) };
-        document.dispatchEvent(new MouseEvent("mousemove", movement));
+        const movementX = Math.round((x - across) / moving.haste);
+        const movementY = Math.round((y - down) / moving.haste);
+        document.dispatchEvent(new MouseEvent("mousemove", { movementX, movementY }));
       }
     }
     return distance;
@@ -487,7 +485,7 @@ test("friends find the same battle, and come back into it when the connection is
     // They may start anywhere at their base, so the friend looks around for the host.
     await expect(async () => {
       await friend.evaluate(() => {
-        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 190 }));
+        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 400 }));
       });
       await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
     }).toPass({ timeout: 15_000, intervals: [50] });
