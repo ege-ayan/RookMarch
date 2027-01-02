@@ -1619,7 +1619,7 @@ export class Game {
     if (ride?.seat === Seat.driver && tank !== null) {
       gun = gunMark(this.#world, this.#shown, tank.driverId ?? -1, tank);
     }
-    if (ride?.seat === Seat.pilot && plane !== null) {
+    if (ride?.seat === Seat.pilot && plane !== null && !ride.plane.isLost) {
       gun = isInCockpit ? null : noseMark(this.#world, this.#shown, plane.pilotId ?? -1, plane);
       bomb = ride.plane.bombs.reloadTicks > 0 ? null : bombStrike(this.#world, { ...ride.plane, ...plane });
     }
@@ -1786,10 +1786,10 @@ export class Game {
     if (!this.#prefersCockpit || plane === null) {
       return null;
     }
-    const { speed, turn, climb, fuel, bombs } = ride.plane;
+    const { speed, turn, climb, fuel, oil, faults, isLost, bombs } = ride.plane;
     const bombsReady = bombs.reloadTicks > 0 ? 0 : bombs.rounds;
     const { forward: throttle, right: rolls } = this.#controls.read();
-    const flight = { ...plane, speed, turn, climb, fuel, bombsReady, throttle, rolls };
+    const flight = { ...plane, speed, turn, climb, fuel, oil, faults, isLost, bombsReady, throttle, rolls };
     this.#pilotHead.advance(flight, seconds);
     return flight;
   }

@@ -1,5 +1,6 @@
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { Team } from "@rookmarch/shared/team";
+import { ALL_SOUND } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { Material } from "@rookmarch/shared/world/material";
@@ -26,7 +27,7 @@ const TANK: TankPose = {
 };
 const PLANE: PlanePose = {
   ...{ id: 1, kind: PlaneKind.fighter, make: Team.allies, team: Team.allies, place: [50, 40, 50], yaw: 0, pitch: 0 },
-  ...{ roll: 1, health: 100, pilotId: 1 },
+  ...{ roll: 1, health: 100, pilotId: 1, faults: ALL_SOUND },
 };
 
 describe("the dust behind a tank", () => {

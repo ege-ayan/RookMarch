@@ -2,6 +2,7 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import type { GunPose, PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { ALL_SOUND } from "@rookmarch/shared/vehicles/plane-faults";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TANK_KINDS, TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -46,6 +47,7 @@ describe.each(TEAMS)("the guns of team %i", (make) => {
       team: make,
       pilotId: 1,
       health: 100,
+      faults: ALL_SOUND,
       place: [0, 0, 0],
       yaw: 0,
       pitch: 0,

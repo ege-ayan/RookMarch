@@ -1,4 +1,5 @@
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
+import { OIL_TICKS, powerShare } from "@rookmarch/shared/vehicles/plane-faults";
 import type { PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { MathUtils } from "three";
@@ -7,7 +8,10 @@ import { Dial } from "./cockpit-plans.ts";
 
 /** What the instruments of an aircraft tell its pilot. */
 export type Flight = PlaneType &
-  Pick<PlaneState, "place" | "yaw" | "pitch" | "roll" | "speed" | "turn" | "climb" | "fuel"> & {
+  Pick<
+    PlaneState,
+    "place" | "yaw" | "pitch" | "roll" | "speed" | "turn" | "climb" | "fuel" | "oil" | "faults" | "isLost"
+  > & {
     id: number;
     health: number;
     /** 1 is faster, -1 slower. */
@@ -38,10 +42,10 @@ const BOOST = { slow: 0.24, cruise: 0.55, fast: 0.88 } as const;
 
 /** Where every needle points, from 0 to 1 on its scale. What tells an angle tells it in turns, to the left. */
 export function readingsOf(flight: Flight): Record<Dial, number> {
-  const { place, yaw, pitch, speed, turn, fuel, health, throttle, bombsReady } = flight;
+  const { place, yaw, pitch, speed, turn, fuel, oil, throttle, bombsReady } = flight;
   const traits = planeTraits(flight);
   const altitude = Math.max(0, place[1] - GROUND_METRES);
-  const isRunning = fuel > 0;
+  const power = powerShare(flight);
   return {
     [Dial.airspeed]: MathUtils.clamp((speed * KILOMETRES_PER_HOUR) / FULL_SCALE.kilometresPerHour, 0, 1),
     [Dial.altimeter]: altitude / FULL_SCALE.metres,
@@ -49,11 +53,11 @@ export function readingsOf(flight: Flight): Record<Dial, number> {
     [Dial.compass]: yaw / FULL_TURN,
     [Dial.climb]: aroundMiddle((speed * Math.sin(pitch)) / FULL_SCALE.climbMetresPerSecond),
     [Dial.turn]: aroundMiddle(-turn / FULL_SCALE.turnPerSecond),
-    [Dial.revolutions]: isRunning ? leverOn(REVOLUTIONS, throttle) : 0.12,
-    [Dial.boost]: isRunning ? leverOn(BOOST, throttle) : 0.02,
+    [Dial.revolutions]: MathUtils.lerp(0.12, leverOn(REVOLUTIONS, throttle), power),
+    [Dial.boost]: MathUtils.lerp(0.02, leverOn(BOOST, throttle), power),
     [Dial.fuel]: fuel / traits.flightTicks,
     // An engine that has been hit loses its oil and runs hot.
-    [Dial.oil]: 0.42 + 0.52 * (1 - health / traits.health),
+    [Dial.oil]: 0.42 + 0.52 * (1 - oil / OIL_TICKS),
     [Dial.bombs]: bombsReady,
   };
 }

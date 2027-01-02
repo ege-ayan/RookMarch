@@ -4,6 +4,7 @@ import type { Position } from "../movement/collision.ts";
 import type { PlayerInput } from "../movement/player.ts";
 import { Team } from "../team.ts";
 import type { Attitude } from "./attitude.ts";
+import { ALL_SOUND, OIL_TICKS, type PlaneFaults } from "./plane-faults.ts";
 import { PlaneKind, type PlaneType } from "./plane-kinds.ts";
 import { planeTraits } from "./plane-traits.ts";
 
@@ -28,6 +29,11 @@ export type PlaneState = Attitude &
     bombs: FirearmState;
     /** Ticks that it can still fly under power. */
     fuel: number;
+    faults: PlaneFaults;
+    /** Ticks that the engine still runs once it has been hit. */
+    oil: number;
+    /** It was shot down: it obeys nobody any more, and falls. */
+    isLost: boolean;
   };
 
 /** What a pilot asks for in one tick. Without an `aim` nobody holds the stick, and the aircraft falls. */
@@ -70,5 +76,8 @@ export function launchedPlane([x, y, z]: Position, yaw: number, { kind, make }: 
     guns: loaded(ARSENAL[guns]),
     bombs: bombs === null ? NO_FIREARM : loaded(ARSENAL[bombs]),
     fuel: flightTicks,
+    faults: ALL_SOUND,
+    oil: OIL_TICKS,
+    isLost: false,
   };
 }

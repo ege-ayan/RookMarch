@@ -2,6 +2,7 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { TEAMS } from "@rookmarch/shared/team";
+import { ALL_SOUND, PlanePart, STUB_METRES } from "@rookmarch/shared/vehicles/plane-faults";
 import { PLANE_KINDS } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TANK_KINDS } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -65,7 +66,7 @@ describe("the lights of aircraft", () => {
 
   it.each(planes)("are where aircraft $kind of team $make has them, with one landing light on the left", (type) => {
     const plane = planeOf(type);
-    const { lamps, towards } = landingLightOf(plane);
+    const { lamps, towards } = landingLightOf(plane) ?? { lamps: [], towards: HERE };
     expect(lamps).toHaveLength(1);
     expect(lamps[0]?.[0]).toBeLessThan(HERE[0] - 0.8);
     expect(towards[2]).toBeLessThan(-0.9);
@@ -76,6 +77,18 @@ describe("the lights of aircraft", () => {
     expect(starboard?.color.g).toBeGreaterThan(starboard?.color.r ?? 1);
     expect(stern?.place[2]).toBeGreaterThan(HERE[2] + 4);
     expect(stern?.towards[2]).toBeGreaterThan(0.9);
+  });
+
+  it.each(planes)("goes out on aircraft $kind of team $make once the wing that carries it is gone", (type) => {
+    const plane = planeOf(type);
+    const [lamp = HERE] = landingLightOf(plane)?.lamps ?? [];
+    const isOnStub = HERE[0] - lamp[0] <= STUB_METRES;
+    const lightsWithout = (wing: typeof PlanePart.leftWing | typeof PlanePart.rightWing) => {
+      const torn = { ...plane, faults: { ...ALL_SOUND, [wing]: true } };
+      return beamsOf(new VoxelWorld(), HERE, { ...NOTHING_SHOWN, ...ALONE, planes: [torn] });
+    };
+    expect(lightsWithout(PlanePart.leftWing)).toHaveLength(isOnStub ? 1 : 0);
+    expect(lightsWithout(PlanePart.rightWing)).toHaveLength(1);
   });
 
   it("are out together with its landing light", () => {
@@ -110,7 +123,7 @@ describe("a torch", () => {
 
 function planeOf({ kind, make }: Pick<PlanePose, "kind" | "make">): PlanePose {
   const still = { yaw: 0, pitch: 0, roll: 0 };
-  return { id: 0, kind, make, team: make, pilotId: 1, health: 100, place: HERE, ...still };
+  return { id: 0, kind, make, team: make, pilotId: 1, health: 100, faults: ALL_SOUND, place: HERE, ...still };
 }
 
 function litPose(id: number): PlayerPose {

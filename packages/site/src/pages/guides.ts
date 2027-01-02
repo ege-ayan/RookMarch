@@ -1,6 +1,7 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
 import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
-import { TEAM_SIZE } from "@rookmarch/shared/rules";
+import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { OIL_TICKS } from "@rookmarch/shared/vehicles/plane-faults";
 
 import { pathOf } from "../addresses.ts";
 import { described, titled } from "../discovery/search-texts.ts";
@@ -131,6 +132,14 @@ const GUIDES: readonly Guide[] = [
       [
         "The way down",
         html`<p>There is no landing, no fuel for the way and nobody who mends a hole. An aircraft is there to be used up. Watch the fuel: without it you can only glide.</p>
+        <ul class="advice">
+          <li>Without a wing it pulls to that side and sinks. Steer against it, and look for a place to jump.</li>
+          <li>A wing that clips a house or another aircraft comes off, and you fly on without it. Hit anything with the body, and that was it.</li>
+          <li>An engine that has been hit loses its oil and dies within ${OIL_TICKS / TICKS_PER_SECOND} seconds. Use them to get away from whoever did it, and over your own people.</li>
+          <li>Without a tail it hardly turns. Pull up early.</li>
+          <li>You can be hit yourself, through the glass and the sides of the cockpit. The engine, the tail and the floor keep bullets out, so do not show your side to anybody.</li>
+          <li>Shot down, it obeys you no more, but you have a few seconds left.</li>
+        </ul>
         <p>When it is done for, press F to jump out. The parachute opens with Space, or by itself near the ground. The aircraft goes on alone, and whoever it hits will not like it.</p>`,
       ],
       [

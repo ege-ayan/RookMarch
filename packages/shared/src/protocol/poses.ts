@@ -3,12 +3,14 @@ import type { Position } from "../movement/collision.ts";
 import type { Hull } from "../movement/hulls.ts";
 import { TEAMS, type Team } from "../team.ts";
 import { GUN_KINDS, type GunKind } from "../vehicles/fixed-gun.ts";
+import type { PlaneFaults } from "../vehicles/plane-faults.ts";
 import { PLANE_KINDS, type PlaneKind } from "../vehicles/plane-kinds.ts";
 import { tankHull } from "../vehicles/tank-hulls.ts";
 import { TANK_KINDS, type TankKind } from "../vehicles/tank-kinds.ts";
 import type { Aimed } from "../vehicles/turret.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
+import { faultBits, faultsFrom } from "./plane-fault-bits.ts";
 import {
   asSentAngle,
   asSentPlace,
@@ -74,6 +76,7 @@ export type TankPose = Aimed &
 /** How an aircraft is to be drawn, and who flies it. Without health it is falling. */
 export type PlanePose = Owned & {
   id: number;
+  faults: PlaneFaults;
   kind: PlaneKind;
   place: Position;
   yaw: number;
@@ -113,7 +116,7 @@ export const NO_VEHICLES: VehiclePoses = { tanks: [], planes: [], guns: [] };
 
 export const PLAYER_POSE_BYTES = 15;
 const TANK_POSE_BYTES = 26;
-const PLANE_POSE_BYTES = 17;
+const PLANE_POSE_BYTES = 18;
 const GUN_POSE_BYTES = 13;
 export const CRATE_POSE_BYTES = 9;
 
@@ -235,7 +238,7 @@ function readTankPose(reader: ByteReader): TankPose {
 
 function writePlanePose(
   writer: ByteWriter,
-  { id, kind, make, team, place, yaw, pitch, roll, health, pilotId }: PlanePose,
+  { id, kind, make, team, place, yaw, pitch, roll, health, pilotId, faults }: PlanePose,
 ): void {
   writer.uint8(id);
   writeModel(writer, { kind, make, team, isFused: false });
@@ -243,7 +246,10 @@ function writePlanePose(
   for (const angle of [yaw, pitch, roll]) {
     writeAngle(writer, angle);
   }
-  writer.uint16(health).uint8(pilotId ?? NOBODY);
+  writer
+    .uint16(health)
+    .uint8(pilotId ?? NOBODY)
+    .uint8(faultBits(faults));
 }
 
 function readPlanePose(reader: ByteReader): PlanePose {
@@ -260,6 +266,7 @@ function readPlanePose(reader: ByteReader): PlanePose {
     roll: readAngle(reader),
     health: reader.uint16(),
     pilotId: readCrew(reader),
+    faults: faultsFrom(reader.uint8()),
   };
 }
 

@@ -1,6 +1,7 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { Team } from "@rookmarch/shared/team";
+import { ALL_SOUND } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { describe, expect, it } from "vitest";
@@ -94,7 +95,7 @@ describe("the other players", () => {
   it("fly smoothly, and are in the air at once when they arrive", () => {
     const planeAt = (tick: number): PlanePose => {
       const model = { kind: PlaneKind.fighter, make: Team.axis, team: Team.axis, yaw: 0, pitch: 0, roll: 0 };
-      return { id: 0, ...model, place: [tick * 0.8, 50, 5], health: 400, pilotId: 3 };
+      return { id: 0, ...model, place: [tick * 0.8, 50, 5], health: 400, pilotId: 3, faults: ALL_SOUND };
     };
     const none = () => [];
     const arriving = heard(none, none, (tick) => (tick < 14 ? [] : [planeAt(tick)]));

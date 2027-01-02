@@ -248,6 +248,44 @@ export class Sounds {
     this.#record(Recorded.flame, place, { volume: 0.9, reach: 9, delay: 0.05 });
   }
 
+  /** An engine in the air is hit for good: it bangs, backfires, and blows off its oil. */
+  breakEngine(place: Position | null): void {
+    const reach = NEAR_METRES * 4;
+    this.#record(Recorded.hitArmour, place, { volume: 0.9, rate: 0.8, reach });
+    for (const [delay, volume] of [
+      [0.12, 0.6],
+      [0.42, 0.45],
+      [0.6, 0.3],
+    ] as const) {
+      this.#record(Recorded.blastSmall, place, { volume, rate: 1.7, reach, delay });
+    }
+    const outlet = this.#outletAt(place, reach);
+    this.#synthesizer.hiss(outlet, { from: 4800, to: 1500, seconds: 1.3, volume: 0.16, delay: outlet.delay + 0.1 });
+  }
+
+  /** An aircraft goes up in flames. */
+  ignite(place: Position | null): void {
+    const reach = NEAR_METRES * 6;
+    this.#record(Recorded.blastSmall, place, { volume: 1, rate: 0.75, reach });
+    this.#record(Recorded.flame, place, { volume: 1.1, rate: 0.85, reach, delay: 0.08 });
+  }
+
+  /** Part of an aircraft breaks, a whole wing or something smaller. `place` is null for that of the player. */
+  tearMetal(place: Position | null, isWing: boolean): void {
+    const size = isWing ? 1 : 0.5;
+    const reach = NEAR_METRES * (isWing ? 5 : 3);
+    this.#record(Recorded.hitArmour, place, { volume: 0.5 + size * 0.6, rate: 1.1 - size * 0.5, reach });
+    if (isWing) {
+      this.#record(Recorded.blastSmall, place, { volume: 0.5, rate: 1.3, reach });
+      this.#record(Recorded.helmet, place, { volume: 0.5, rate: 0.5, reach, delay: 0.16 });
+    }
+    const outlet = this.#outletAt(place, reach);
+    const { delay } = outlet;
+    const seconds = 0.2 + size * 0.4;
+    this.#synthesizer.hiss(outlet, { from: 3600, to: 320, seconds, volume: size * 0.35, delay });
+    this.#synthesizer.tone(outlet, { from: 210, to: 58, seconds, volume: size * 0.3, delay });
+  }
+
   /** Something bounces off armour. */
   ricochet(place: Position): void {
     this.#record(Recorded.ricochet, place, { volume: 0.55, reach: 8 });

@@ -1,4 +1,4 @@
-import { Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Loadout, PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { MUSTANG_BOMB } from "@rookmarch/shared/combat/plane-arms";
 import { SMOKE } from "@rookmarch/shared/combat/smoke";
@@ -28,7 +28,9 @@ import { BANDAGED_HEALTH, PLATES } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import type { Arrival } from "@rookmarch/shared/vehicles/arrival";
+import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { Seat, VehicleKind } from "@rookmarch/shared/vehicles/seats";
@@ -187,6 +189,23 @@ function beside([x, y, z]: Position): Position {
 /** Far enough away to fire rockets at it. */
 function southOf([x, y, z]: Position): Position {
   return [x, y, z + 9.5];
+}
+
+/** Lets something of an enemy burst in the middle of an aircraft until that is lost. */
+function shootDown(stage: Stage, { id }: Fighter, { planeId, weapon }: { planeId: number; weapon: Weapon }): void {
+  const { place, health } = stage.plane(planeId) ?? { place: [0, 0, 0], health: 0 };
+  for (let hits = Math.ceil(health / ARSENAL[weapon].planeDamage); hits > 0; hits -= 1) {
+    stage.battle.explodeFor({ id, team: Team.axis, tankId: null }, weapon, place);
+  }
+  expect(stage.plane(planeId)?.health ?? 0).toBe(0);
+}
+
+/** Fires down at the first aircraft, which flies east, so far to the left of its middle. Then one tick passes. */
+function fireFromAbove(stage: Stage, { id }: Fighter, left = 0): void {
+  const [x, y, z] = stage.plane(0)?.place ?? [0, 0, 0];
+  const shot = { weapon: Weapon.garand, position: [x, y + 2, z - left], velocity: [0, -800, 0] } as const;
+  stage.battle.fireFor({ id, team: Team.axis, tankId: null }, shot);
+  stage.play(1);
 }
 
 /** A player who has come in the first allied tank. */
@@ -508,6 +527,123 @@ describe("planes in a battle", () => {
       expect(fuel()).toBeLessThanOrEqual(before);
     }
     expect(fuel()).toBeLessThan(MUSTANG_TRAITS.flightTicks - TICKS_PER_SECOND * (seconds - 1));
+  });
+
+  it("fall with their pilot once they are shot down, who can still jump", () => {
+    const { stage, pilot, enemy } = withPilot();
+    shootDown(stage, enemy, { planeId: 0, weapon: Weapon.grenade });
+    const by = { killerId: enemy.id, weapon: Weapon.grenade };
+    expect(stage.wrecks).toMatchObject([{ ...by, vehicleId: 0 }]);
+    stage.play(60, [pilot, () => ({ pitch: 1, fire: true, jump: true })]);
+    expect(pilot).toMatchObject({ isAlive: true, berth: { planeId: 0, seat: Seat.pilot } });
+    stage.play(10, [pilot, use]);
+    expect(pilot.berth).toBeNull();
+    stage.play(60 * 12, [pilot, () => ({})]);
+    expect(pilot).toMatchObject({ isAlive: true, health: FULL_HEALTH });
+    expect(stage.plane(0)).toBeNull();
+    expect(stage.kills).toEqual([]);
+    expect(stage.wrecks.length).toBe(1);
+    expect(stage.battle.standings.points[Team.axis]).toBe(WRECK_POINTS.plane);
+  });
+
+  it("count as shot down once their pilot jumps out after a hit, but not if nobody hit them", () => {
+    for (const wasHit of [true, false]) {
+      const { stage, pilot, enemy } = withPilot();
+      if (wasHit) {
+        const shooter = { id: enemy.id, team: Team.axis, tankId: null };
+        stage.battle.explodeFor(shooter, Weapon.grenade, stage.plane(0)?.place ?? [0, 0, 0]);
+      }
+      stage.play(10, [pilot, use]);
+      expect(pilot.berth).toBeNull();
+      stage.play(60 * 12, [pilot, () => ({})]);
+      expect(stage.plane(0)).toBeNull();
+      expect(stage.wrecks.length).toBe(wasHit ? 1 : 0);
+      expect(stage.battle.standings.points[Team.axis]).toBe(wasHit ? WRECK_POINTS.plane : 0);
+      expect(stage.kills).toEqual([]);
+    }
+  });
+
+  it("are not given up by a pilot who wants to jump where nobody may", () => {
+    const { stage, pilot, enemy } = withPilot();
+    const westward = { yaw: Math.PI / 2, pitch: 0.05 };
+    for (let tick = 0; tick < 60 * 30 && (stage.plane(0)?.place[0] ?? 0) > -5; tick += 1) {
+      stage.play(1, [pilot, () => westward]);
+    }
+    const place = stage.plane(0)?.place ?? [0, 0, 0];
+    expect(place[0]).toBeLessThan(0);
+    stage.battle.explodeFor({ id: enemy.id, team: Team.axis, tankId: null }, Weapon.grenade, place);
+    stage.play(10, [pilot, (tick) => ({ ...westward, ...use(tick) })]);
+    expect(pilot.berth).toEqual({ planeId: 0, seat: Seat.pilot });
+    expect(stage.plane(0)?.health).toBeGreaterThan(0);
+    expect(stage.wrecks).toEqual([]);
+  });
+
+  it("count once for whoever shot off a wing when they lose the other by themselves", () => {
+    const { stage, enemy } = withPilot();
+    for (let shot = 0; shot < 100 && stage.plane(0)?.faults[PlanePart.leftWing] === false; shot += 1) {
+      fireFromAbove(stage, enemy, 4);
+    }
+    // Nothing is heard from the pilot any more.
+    stage.play(60);
+    const { place, ...attitude } = stage.plane(0) ?? { place: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
+    // Something in the way of its right wing, 4 m from its middle.
+    const [x, y, z] = plus(place, turnedOut(attitude, [4, 0, -8]));
+    const [column, row, line] = [Math.floor(x * 2), Math.floor(y * 2), Math.floor(z * 2)];
+    const wall = { from: [column - 1, row - 1, line - 1], to: [column + 1, row + 1, line + 1] } as const;
+    world.fill(wall, Material.brick);
+    stage.play(20);
+    world.fill(wall, Material.air);
+    expect(stage.plane(0)).toMatchObject({ health: 0, faults: { [PlanePart.rightWing]: true } });
+    const wreck = { killerId: enemy.id, weapon: Weapon.garand, vehicleId: 0 };
+    expect(stage.wrecks).toMatchObject([wreck]);
+    stage.play(60 * 12);
+    expect(stage.plane(0)).toBeNull();
+    expect(stage.wrecks).toMatchObject([wreck]);
+    expect(stage.battle.standings.points[Team.axis]).toBe(1 + WRECK_POINTS.plane);
+  });
+
+  it("do not save a pilot from bullets while they fall", () => {
+    const { stage, pilot, enemy } = withPilot();
+    shootDown(stage, enemy, { planeId: 0, weapon: Weapon.grenade });
+    for (let shot = 0; shot < 3; shot += 1) {
+      fireFromAbove(stage, enemy);
+    }
+    expect(stage.kills).toMatchObject([{ victimId: pilot.id, means: KillMeans.shot, weapon: Weapon.garand }]);
+    expect(stage.wrecks.length).toBe(1);
+    expect(stage.battle.standings.points[Team.axis]).toBe(1 + WRECK_POINTS.plane);
+  });
+
+  it("go down without their pilot, who can be shot in the cockpit", () => {
+    const { stage, pilot, enemy } = withPilot();
+    fireFromAbove(stage, enemy);
+    expect(pilot.isAlive).toBe(true);
+    expect(pilot.health).toBeLessThan(FULL_HEALTH);
+    expect(stage.plane(0)?.health).toBeGreaterThan(0);
+    fireFromAbove(stage, enemy);
+    fireFromAbove(stage, enemy);
+    expect(pilot.isAlive).toBe(false);
+    const by = { killerId: enemy.id, weapon: Weapon.garand };
+    expect(stage.kills).toEqual([{ ...by, victimId: pilot.id, means: KillMeans.shot }]);
+    expect(stage.wrecks).toMatchObject([{ ...by, vehicleId: 0 }]);
+    expect(stage.plane(0)).toMatchObject({ health: 0, pilotId: null });
+    expect(stage.battle.standings.points[Team.axis]).toBe(1 + WRECK_POINTS.plane);
+  });
+
+  it("take a pilot with them who stays aboard, which whoever shot them down gets", () => {
+    const { stage, pilot, enemy } = withPilot();
+    shootDown(stage, enemy, { planeId: 0, weapon: Weapon.grenade });
+    stage.play(60 * 10, [pilot, () => ({ pitch: 1, forward: 1 })]);
+    const means = KillMeans.downed;
+    expect(stage.kills).toEqual([{ killerId: enemy.id, victimId: pilot.id, means, weapon: Weapon.grenade }]);
+    expect(stage.bursts.filter(({ weapon }) => weapon === Weapon.ram)).toEqual([]);
+    expect(stage.battle.standings.points[Team.axis]).toBe(1 + WRECK_POINTS.plane);
+  });
+
+  it("are torn apart by a rocket, which leaves their pilot no time", () => {
+    const { stage, pilot, enemy } = withPilot();
+    shootDown(stage, enemy, { planeId: 0, weapon: Weapon.bazooka });
+    expect(pilot.isAlive).toBe(false);
+    expect(stage.kills).toMatchObject([{ victimId: pilot.id, means: KillMeans.downed, weapon: Weapon.bazooka }]);
   });
 
   it("are shot down from a flak gun together with their pilot", () => {
