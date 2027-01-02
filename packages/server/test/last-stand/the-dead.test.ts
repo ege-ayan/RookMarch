@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { goTo, PREPARATION, PUSH, pass, shoot, standWith, unharmed } from "./scene.ts";
 
 describe("the dead of a last stand", () => {
-  it("bring an ox from the third push on, which breaks walls", () => {
+  it("are of every kind in the last push", () => {
     const scene = standWith(1);
-    goTo(scene, 3);
+    goTo(scene, 1);
     const kinds = new Set<ZombieKind>();
     pass(scene.battle, PUSH - 2, () => {
       unharmed(scene)();
