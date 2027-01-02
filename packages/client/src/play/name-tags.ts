@@ -53,7 +53,12 @@ export class NameTags {
       const [x, y] = [Math.round(place.x * clientWidth), Math.round(place.y * clientHeight)];
       return {
         id,
-        box: { left: x - width / 2, top: y - height, width, height },
+        box: {
+          left: look === TagLook.marked ? x - width / 2 : within(x, width, clientWidth),
+          top: y - height,
+          width,
+          height,
+        },
         isMinor: look === TagLook.supply,
         look,
       };
@@ -115,4 +120,9 @@ export class NameTags {
     this.#elements.set(id, shown);
     return shown;
   }
+}
+
+/** Where a tag around `x` begins, so that no word of it is cut off at the edge of the picture. */
+function within(x: number, width: number, pictureWidth: number): number {
+  return Math.max(0, Math.min(x - width / 2, pictureWidth - width));
 }
