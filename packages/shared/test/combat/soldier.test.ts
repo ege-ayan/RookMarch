@@ -4,8 +4,22 @@ import { sandbagWall } from "#/building/sandbags.ts";
 import { ARSENAL, HAND_WEAPONS, Weapon } from "#/combat/arsenal.ts";
 import { spreadOf } from "#/combat/bullet.ts";
 import { PRESETS, Trade } from "#/combat/loadouts.ts";
-import { enriched, freshSoldier, heldFirearm, idle, type Soldier, stepSoldier } from "#/combat/soldier.ts";
+import {
+  enriched,
+  freshSoldier,
+  fullHealth,
+  heldFirearm,
+  idle,
+  loadingTicks,
+  SLOW_TICKS,
+  type Soldier,
+  stepSoldier,
+  withSpares,
+  withThrown,
+} from "#/combat/soldier.ts";
+import { Find, NO_FINDS, withFind } from "#/last-stand/finds.ts";
 import { type PlayerInput, Slot } from "#/movement/player.ts";
+import { effectOf } from "#/night/weapon-effects.ts";
 import { Team } from "#/team.ts";
 import { Material } from "#/world/material.ts";
 import { VoxelWorld } from "#/world/voxel-world.ts";
@@ -108,4 +122,45 @@ describe("somebody who lies down", () => {
     const { fired } = play(lying, 60, (tick) => ({ fire: tick > 1 }));
     expect(fired[0]?.tick).toBeGreaterThan(20);
   });
+});
+
+describe("somebody in a last stand", () => {
+  const walkingOn = { forward: 1, sprint: true };
+  const gotTo = (soldier: Soldier): number => 100 - play(soldier, 60, () => walkingOn).soldier.body.feet[2];
+
+  it("only crawls and fires once they are down", () => {
+    const down = { ...rifleman, isDown: true };
+    expect(gotTo(down)).toBeLessThan(gotTo(rifleman) / 2);
+    const { soldier, fired } = play(down, 30, () => ({ fire: true, jump: true, slot: Slot.blade }));
+    expect(fired.map(({ weapon }) => weapon)).toContain(Weapon.garand);
+    expect(soldier).toMatchObject({ arms: { slot: Slot.first }, body: { isCrouched: true, isGrounded: true } });
+  });
+
+  it("is slowed down by a blow, unless they have good boots", () => {
+    const hit = { ...rifleman, slowTicks: SLOW_TICKS };
+    const inBoots = { ...hit, finds: withFind(NO_FINDS, Find.boots) };
+    expect(gotTo(hit)).toBeLessThan(gotTo(rifleman));
+    expect(gotTo(inBoots)).toBeGreaterThan(gotTo(rifleman));
+    expect(play(hit, SLOW_TICKS, () => ({})).soldier.slowTicks).toBe(0);
+  });
+
+  it("has more health in a vest, loads faster after coffee and carries more in boots", () => {
+    const withIt = (find: Find): Soldier => ({ ...rifleman, finds: withFind(NO_FINDS, find) });
+    expect(fullHealth(withIt(Find.vest))).toBeGreaterThan(fullHealth(rifleman));
+    expect(loadingTicks(withIt(Find.coffee))).toBeLessThan(loadingTicks(rifleman));
+    expect(withThrown(withIt(Find.boots)).arms.thrownLeft).toBe(rifleman.arms.thrownLeft + 1);
+  });
+
+  it("gets so many magazines, but no more than they can carry", () => {
+    const { first } = rifleman.arms;
+    const empty = { ...rifleman, arms: { ...rifleman.arms, first: { ...first, reserve: 0 } } };
+    expect(withSpares(empty, 2).arms.first.reserve).toBe(first.rounds * 2);
+    expect(withSpares(empty).arms.first.reserve).toBe(first.reserve);
+  });
+});
+
+it("only some weapons do more to the dead than hurt them", () => {
+  expect(effectOf(Weapon.molotov).burn).toBeDefined();
+  expect(effectOf(Weapon.sledgehammer).push).toBeGreaterThan(0);
+  expect([effectOf(Weapon.garand), effectOf(null)]).toEqual([{}, {}]);
 });

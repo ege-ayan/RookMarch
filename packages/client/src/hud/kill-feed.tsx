@@ -30,6 +30,7 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.crash]: "crashed",
   [KillMeans.blade]: "cut down",
   [KillMeans.fall]: "fell too far",
+  [KillMeans.mauled]: "got",
 };
 
 /** What has happened to everybody, the newest last. */
@@ -148,5 +149,5 @@ function Line({ isOwn, isAgainstSelf, children }: LineProps): JSX.Element {
 }
 
 function Party({ party: { name, team, isSelf } }: { party: KillParty }): JSX.Element {
-  return <span class={TEAM_CLASSES[team]}>{isSelf ? "You" : name}</span>;
+  return <span class={team === null ? "undead" : TEAM_CLASSES[team]}>{isSelf ? "You" : name}</span>;
 }

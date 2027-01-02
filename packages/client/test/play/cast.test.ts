@@ -17,7 +17,7 @@ function standing(id: number, feet: Position): PlayerPose {
   return {
     ...{ id, feet, yaw: 0, pitch: 0, lean: 0, weapon: Weapon.garand },
     ...{ isAlive: true, isCrouched: false, isProne: false, isAiming: false, isReloading: false, isParachuting: false },
-    ...{ isMarked: false, isClimbing: false, isLit: false, isSwimming: false },
+    ...{ isMarked: false, isDown: false, isClimbing: false, isLit: false, isSwimming: false },
   };
 }
 
@@ -25,7 +25,7 @@ function standing(id: number, feet: Position): PlayerPose {
 function namesOver(other: RosterEntry, metres: number): string[] {
   const roster = new Map([EGE, other].map((entry) => [entry.id, entry]));
   const scenery = { ...NOTHING_SHOWN, poses: [standing(other.id, [metres, 0, 0])] };
-  const soldiers = shownSoldiers(scenery, roster, new TankSprings());
+  const soldiers = shownSoldiers(scenery, roster, { springs: new TankSprings(), areWeaponsDropped: true });
   return friendsNames(scenery, soldiers, { roster, viewerId: EGE.id, eyes: [0, 1.6, 0] }).map(({ name }) => name);
 }
 

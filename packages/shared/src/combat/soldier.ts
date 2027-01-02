@@ -1,4 +1,5 @@
 import { isNearSandbags } from "../building/sandbags.ts";
+import { Find, type Finds, hasFind, NO_FINDS } from "../last-stand/finds.ts";
 import type { Position } from "../movement/collision.ts";
 import { type Hull, keptOut } from "../movement/hulls.ts";
 import {
@@ -14,11 +15,12 @@ import { isSprinting, stepPlayer } from "../movement/step-player.ts";
 import { isSwimming } from "../movement/swimming.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { ARSENAL, type HandWeapon, type ThrownWeapon, type Weapon } from "./arsenal.ts";
-import { type FirearmState, loaded, stepFirearm } from "./firearm.ts";
+import { type Firearm, type FirearmState, loaded, stepFirearm } from "./firearm.ts";
 import type { Loadout } from "./loadouts.ts";
 import { UTILITIES } from "./utilities.ts";
 
 export const FULL_HEALTH = 100;
+const VEST_HEALTH = 75;
 
 /** How long it takes until a weapon just taken up can be fired. */
 export const DRAW_TICKS = 24;
@@ -37,6 +39,13 @@ export const THROW_TICKS = { all: 40, released: 22 } as const;
 
 /** A stab lands once this share of its time is over. */
 const LANDS_AFTER = 0.34;
+
+/** How fast someone moves whom a blow has just hit, who crawls or who sprints in good boots, as shares of their speed. */
+const PACE = { slowed: 0.6, down: 0.45, boots: 1.12 } as const;
+/** How long a blow slows someone down. */
+export const SLOW_TICKS = 24;
+/** The share of the time to load and to draw that is left to whoever is wide awake. */
+const AWAKE_SHARE = 0.65;
 
 /** The weapons that someone carries. */
 export type Carried = { first: HandWeapon; second: HandWeapon; blade: HandWeapon };
@@ -74,10 +83,23 @@ export type Soldier = {
   body: PlayerState;
   arms: Arms;
   isAlive: boolean;
+  /** Badly hurt: crawls until somebody helps them up. Only in a last stand. */
+  isDown: boolean;
+  /** Ticks until a blow no longer slows them down. */
+  slowTicks: number;
+  /** What they have picked up in a last stand. */
+  finds: Finds;
 };
 
 export function freshSoldier(feet: Position, loadout: Loadout): Soldier {
-  return { body: standingAt(feet), arms: armsOf(loadout), isAlive: true };
+  return { body: standingAt(feet), arms: armsOf(loadout), isAlive: true, ...UNHURT };
+}
+
+const UNHURT = { isDown: false, slowTicks: 0, finds: NO_FINDS } as const;
+
+/** The health of someone who is unhurt. */
+export function fullHealth({ finds }: Pick<Soldier, "finds">): number {
+  return FULL_HEALTH + (hasFind(finds, Find.vest) ? VEST_HEALTH : 0);
 }
 
 /** Hands a soldier everything that belongs to a loadout. */
@@ -114,12 +136,16 @@ export function needsSupplies(soldier: Soldier): boolean {
   return lacksRefill(soldier) || lacksSpares(soldier);
 }
 
-function withSpares(soldier: Soldier): Soldier {
+/** Gives a soldier so many magazines for each weapon, but no more than they can carry. */
+export function withSpares(soldier: Soldier, magazines: number = Number.POSITIVE_INFINITY): Soldier {
   const { arms } = soldier;
   const full = fullOf(soldier);
-  const more = (now: FirearmState, { reserve }: FirearmState): FirearmState => ({
+  const more = (now: FirearmState, most: FirearmState): FirearmState => ({
     ...now,
-    reserve: now.reserve === null || reserve === null ? reserve : Math.max(now.reserve, reserve),
+    reserve:
+      now.reserve === null || most.reserve === null
+        ? most.reserve
+        : Math.max(now.reserve, Math.min(most.reserve, now.reserve + magazines * most.rounds)),
   });
   return { ...soldier, arms: { ...arms, first: more(arms.first, full.first), second: more(arms.second, full.second) } };
 }
@@ -135,7 +161,7 @@ function isShort({ reserve }: FirearmState, full: FirearmState): boolean {
 }
 
 /** Gives a soldier all the grenades that they can carry, or whatever else they throw. */
-function withThrown(soldier: Soldier): Soldier {
+export function withThrown(soldier: Soldier): Soldier {
   const { arms } = soldier;
   return { ...soldier, arms: { ...arms, thrownLeft: Math.max(arms.thrownLeft, fullOf(soldier).thrownLeft) } };
 }
@@ -222,8 +248,10 @@ function placeFor({ slot }: Arms, weapon: HandWeapon): HeldSlot {
 }
 
 /** What a soldier carries, with everything that belongs to it. */
-function fullOf({ arms: { weapons, thrown } }: Soldier): Arms {
-  return armsOf({ primary: weapons.first, secondary: weapons.second, blade: weapons.blade, utility: thrown });
+function fullOf({ arms: { weapons, thrown }, finds }: Soldier): Arms {
+  const { first: primary, second: secondary, blade } = weapons;
+  const full = armsOf({ primary, secondary, blade, utility: thrown });
+  return hasFind(finds, Find.boots) ? { ...full, thrownLeft: full.thrownLeft + 1 } : full;
 }
 
 function armsOf({ primary, secondary, blade, utility }: Loadout): Arms {
@@ -265,15 +293,16 @@ export function heldFirearm(arms: Arms): FirearmState {
 export function stepSoldier(
   world: VoxelWorld,
   soldier: Soldier,
-  input: PlayerInput,
+  wish: PlayerInput,
   hulls: readonly Hull[],
 ): { soldier: Soldier; fired: Weapon | null } {
-  const { body, arms, isAlive } = soldier;
+  const { body, arms, isAlive, finds } = soldier;
   if (!isAlive) {
     // The dead lie still, whatever drives over them.
-    return { soldier: { ...soldier, body: stepPlayer(world, body, idle(input, body), hulls) }, fired: null };
+    return { soldier: { ...soldier, body: stepPlayer(world, body, idle(wish, body), hulls) }, fired: null };
   }
-  const moved = keptOut(world, stepPlayer(world, body, input, hulls), hulls);
+  const input = soldier.isDown ? crawling(wish, isSwimming(body)) : wish;
+  const moved = keptOut(world, stepPlayer(world, body, input, hulls, paceOf(soldier, input)), hulls);
   const isAfloat = isSwimming(moved);
   const isBusy = isSprinting(input, moved) || moved.climbTicks > 0 || isAfloat;
   const hasTurnedOver = moved.isProne !== body.isProne;
@@ -282,8 +311,37 @@ export function stepSoldier(
   const { arms: next, fired } = stepArms(
     { ...(isAfloat ? unloading(arms) : arms), raiseTicks, isBraced, unrest: unrestAfter(arms.unrest, moved) },
     isAfloat ? { ...input, reload: false, utility: false } : input,
+    hasFind(finds, Find.coffee) ? AWAKE_SHARE : 1,
   );
-  return { soldier: { ...soldier, body: moved, arms: next }, fired };
+  const slowTicks = Math.max(0, soldier.slowTicks - 1);
+  return { soldier: { ...soldier, body: moved, arms: next, slowTicks }, fired };
+}
+
+/** Whoever is down can only drag themselves along and fire, or keep their head above water. */
+function crawling(input: PlayerInput, isAfloat: boolean): PlayerInput {
+  return {
+    ...input,
+    crouch: !isAfloat,
+    prone: false,
+    jump: false,
+    sprint: false,
+    utility: false,
+    melee: false,
+    lean: 0,
+    slot: Slot.none,
+  };
+}
+
+/** How fast someone moves, as a share of what is usual. */
+function paceOf({ isDown, slowTicks, finds }: Soldier, input: PlayerInput): number {
+  if (isDown) {
+    return PACE.down;
+  }
+  const hasBoots = hasFind(finds, Find.boots);
+  if (slowTicks > 0 && !hasBoots) {
+    return PACE.slowed;
+  }
+  return hasBoots && input.sprint ? PACE.boots : 1;
 }
 
 type ArmsStep = { arms: Arms; fired: Weapon | null };
@@ -295,10 +353,11 @@ function unrestAfter(unrest: number, { velocity, isGrounded }: PlayerState): num
   return unrest < wanted ? Math.min(wanted, unrest + UNREST.gain) : Math.max(wanted, unrest - UNREST.loss);
 }
 
-function stepArms(arms: Arms, input: PlayerInput): ArmsStep {
+/** `share` is how much of the usual time it takes them to load and to draw. */
+function stepArms(arms: Arms, input: PlayerInput, share: number): ArmsStep {
   const slot = slotAfter(arms, input);
   if (slot !== arms.slot) {
-    const changed = { ...unloading(arms), blowTicks: 0, slot, drawTicks: DRAW_TICKS };
+    const changed = { ...unloading(arms), blowTicks: 0, slot, drawTicks: Math.round(DRAW_TICKS * share) };
     return changed.throwTicks > 0 ? stepThrow(changed, input) : { arms: changed, fired: null };
   }
   if (arms.throwTicks > 0) {
@@ -319,7 +378,7 @@ function stepArms(arms: Arms, input: PlayerInput): ArmsStep {
   const isUp = arms.raiseTicks === 0 || isBlade;
   const isPulled = input.fire || (input.melee && isBlade);
   const trigger = { fire: isPulled && isUp, reload: input.reload };
-  const { state, hasFired } = stepFirearm(ARSENAL[held], heldFirearm(arms), trigger);
+  const { state, hasFired } = stepFirearm(quickened(ARSENAL[held], share), heldFirearm(arms), trigger);
   return { arms: withHeld(arms, state), fired: hasFired ? held : null };
 }
 
@@ -337,6 +396,15 @@ function stepBlow(arms: Arms): ArmsStep {
 /** Whoever stops loading starts that over. */
 function unloading(arms: Arms): Arms {
   return withHeld(arms, { ...heldFirearm(arms), reloadTicks: 0 });
+}
+
+/** How long it takes a soldier to load what they hold. */
+export function loadingTicks({ arms, finds }: Pick<Soldier, "arms" | "finds">): number {
+  return quickened(ARSENAL[heldWeapon(arms)], hasFind(finds, Find.coffee) ? AWAKE_SHARE : 1).reloadTicks;
+}
+
+function quickened(firearm: Firearm, share: number): Firearm {
+  return share === 1 ? firearm : { ...firearm, reloadTicks: Math.round(firearm.reloadTicks * share) };
 }
 
 /** The slot that is wanted now. */

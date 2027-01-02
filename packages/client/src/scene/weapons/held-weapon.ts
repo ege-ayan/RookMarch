@@ -1,5 +1,6 @@
 import { ARSENAL, type HandWeapon, type ThrownWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { DRAW_TICKS } from "@rookmarch/shared/combat/soldier";
+import type { DeviceKind } from "@rookmarch/shared/last-stand/devices";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Team } from "@rookmarch/shared/team";
 import { Group, MathUtils, type Object3D, Quaternion, type ShaderMaterial, Vector3 } from "three";
@@ -25,6 +26,8 @@ import { type Footwork, WeaponSway } from "./weapon-sway.ts";
 export type Handling = Footwork & {
   team: Team;
   weapon: HandWeapon;
+  /** What they are about to set up, whose tool they hold like a blade instead of the weapon. */
+  tool: DeviceKind | null;
   /** What they throw, null for whoever has nothing to throw. */
   thrown: ThrownWeapon | null;
   isAiming: boolean;
@@ -49,6 +52,7 @@ export type Handling = Footwork & {
 const IDLE: Handling = {
   team: Team.allies,
   weapon: Weapon.garand,
+  tool: null,
   thrown: null,
   isAiming: false,
   reloadTicks: 0,
@@ -285,17 +289,21 @@ export class HeldWeapon {
   }
 
   #place(handling: Handling, moving: Moving | null): void {
-    const { weapon, team } = handling;
+    const { weapon, tool, team } = handling;
     this.#placeWeapon(handling);
     const at = (track: Track | undefined): Spot => {
       return track === undefined || moving === null ? NOWHERE : spotAt(track, moving.share);
     };
     const kicked: Spot = [0, 0, workOf(weapon) === null ? this.#kick * KICKED_BOLT : 0];
-    this.#rack.show(weapon, {
-      magazine: at(moving?.move.magazine),
-      bolt: shifted(at(moving?.move.bolt), kicked),
-      hinged: at(moving?.move.hinged),
-    });
+    if (tool === null) {
+      this.#rack.show(weapon, {
+        magazine: at(moving?.move.magazine),
+        bolt: shifted(at(moving?.move.bolt), kicked),
+        hinged: at(moving?.move.hinged),
+      });
+    } else {
+      this.#rack.showTool(tool);
+    }
     this.#rack.pass(moving?.move.things ?? [], moving?.share ?? 0);
     const { group } = this.#rack;
     group.updateMatrix();

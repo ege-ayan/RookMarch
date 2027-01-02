@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { armourDamageOf, shareAfter } from "#/combat/firearm.ts";
 import { BodyPart, firstBodyPart, firstStruckPart, type Target } from "#/combat/hit-boxes.ts";
 import type { Position } from "#/movement/collision.ts";
+import { ZombieKind } from "#/night/zombie-kinds.ts";
+import { extrasOf } from "#/night/zombie-traits.ts";
 
 const standing: Target = { feet: [0, 0, 0], yaw: 0, isCrouched: false };
 
@@ -28,6 +30,14 @@ describe("a body", () => {
     const leaning = { ...standing, lean: 0.6 };
     expect(hitAt(leaning, 1.65, 0.6)).toBe(BodyPart.head);
     expect(hitAt(leaning, 1.65)).not.toBe(BodyPart.head);
+  });
+
+  it("is hit higher up if it is larger, and where it is sore", () => {
+    const ox = { ...standing, size: 1.4, extras: extrasOf(ZombieKind.ox) };
+    expect(hitAt(ox, 2.2)).toBe(BodyPart.head);
+    expect(hitAt({ ...ox, yaw: Math.PI }, 1.6)).toBe(BodyPart.sore);
+    expect(hitAt(ox, 1.6)).not.toBe(BodyPart.sore);
+    expect(extrasOf(ZombieKind.walker)).toEqual([]);
   });
 });
 

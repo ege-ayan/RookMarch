@@ -19,6 +19,8 @@ export class Scoreboard {
   #goal: number = USUAL_LENGTH.pointsToWin;
   #endsAt = this.#ticks;
   #points = { ...POINTLESS };
+  /** Goes on until `finish` ends it, whatever the time and the points. */
+  isEndless = false;
   /** Teams earn nothing by what their people do, but only what `grant` gives them. */
   isByGrants = false;
   readonly #scores = new Map<number, Score>();
@@ -28,7 +30,7 @@ export class Scoreboard {
   get standings(): Standings {
     this.#standings ??= {
       isOver: this.#isOver,
-      endsAt: this.#endsAt,
+      endsAt: this.isEndless && !this.#isOver ? 0 : this.#endsAt,
       points: this.#points,
       goal: this.#goal,
       scores: Array.from(this.#scores.values()),
@@ -64,6 +66,11 @@ export class Scoreboard {
     }
   }
 
+  /** Counts one of the dead. */
+  slay(id: number): void {
+    this.#change(id, ({ kills, points }) => ({ kills: kills + 1, points: points + 1 }));
+  }
+
   /** For a deed. */
   award({ id, team }: Side, points: number): void {
     if (!this.isByGrants) {
@@ -93,10 +100,8 @@ export class Scoreboard {
   /** Ends the match when it is decided. True when the result has been shown for long enough. */
   advance(tick: number): boolean {
     const isDecided = Math.max(...Object.values(this.#points)) >= this.#goal && leaderOf(this.standings) !== null;
-    if (!this.#isOver && (isDecided || tick >= this.#endsAt)) {
-      this.#isOver = true;
-      this.#endsAt = tick + INTERMISSION_TICKS;
-      this.#standings = null;
+    if (!(this.#isOver || this.isEndless) && (isDecided || tick >= this.#endsAt)) {
+      this.finish(tick);
       return false;
     }
     return this.#isOver && tick >= this.#endsAt;
@@ -105,6 +110,12 @@ export class Scoreboard {
   /** How much of its time the match has lasted, from 0 to 1. */
   progress(tick: number): number {
     return this.#isOver ? 1 : Math.min(1, Math.max(0, 1 - (this.#endsAt - tick) / this.#ticks));
+  }
+
+  finish(tick: number): void {
+    this.#isOver = true;
+    this.#endsAt = tick + INTERMISSION_TICKS;
+    this.#standings = null;
   }
 
   restart(tick: number): void {

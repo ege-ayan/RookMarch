@@ -28,6 +28,7 @@ const NAME_TAG = { aboveHead: 0.25, overTank: 3.3, overPlane: 2.6, visible: 60, 
 const SUPPLY_SIGN = { above: 1.3, nearest: 3, visible: 70, most: 2 } as const;
 /** Only the nearest have one, as many can lie where many have died. */
 const DROPPED_SIGN = { above: 0.35, visible: 9, most: 3 } as const;
+
 /** Signs have numbers below 0, as no player has. */
 const FIRST_SUPPLY_ID = -300;
 const FIRST_DROPPED_ID = -400;
@@ -41,7 +42,7 @@ export type Viewer = { id: number; team: Team; look: Look };
 const SEATED = {
   ...{ weapon: Weapon.garand, lean: 0, pitch: 0, isAlive: true, isAiming: false, isClimbing: false },
   ...{ isCrouched: false, isProne: false },
-  ...{ isReloading: false, isParachuting: false, isMarked: false, isLit: false, isSwimming: false },
+  ...{ isReloading: false, isParachuting: false, isMarked: false, isDown: false, isLit: false, isSwimming: false },
 } as const;
 
 /** Whoever drives in the open, with their hands on the wheel. Null for the driver of a tank, who is shut in. */
@@ -63,7 +64,7 @@ export function shownDriver(id: number, tank: TankPose, team: Team, sway: Sway):
 export function shownSoldiers(
   { poses, tanks, planes, guns }: Scenery,
   roster: Roster,
-  springs: TankSprings,
+  { springs, areWeaponsDropped }: { springs: TankSprings; areWeaponsDropped: boolean },
 ): ShownSoldier[] {
   return poses.flatMap((pose): ShownSoldier[] => {
     const { id } = pose;
@@ -88,7 +89,8 @@ export function shownSoldiers(
       const stance = { ...pose, ...look, isCrouched: false, isProne: false, isAiming: true };
       return [{ pose: stance, team, weapon: null, mount: crewMount(gun, look), isCarried: false }];
     }
-    return [{ pose, team, weapon: pose.isAlive ? pose.weapon : null, mount: null, isCarried: false }];
+    const hasDropped = areWeaponsDropped && !pose.isAlive;
+    return [{ pose, team, weapon: hasDropped ? null : pose.weapon, mount: null, isCarried: false }];
   });
 }
 
@@ -108,6 +110,7 @@ export function shownSelf(
     isAlive: true,
     isReloading: heldFirearm(arms).reloadTicks > 0,
     isMarked: false,
+    isDown: false,
     isLit: false,
   };
   const stance = {

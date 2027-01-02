@@ -1,0 +1,90 @@
+import {
+  drawFinds,
+  Find,
+  type Finds,
+  hasFind,
+  listFinds,
+  NO_FINDS,
+  withFind,
+} from "@rookmarch/shared/last-stand/finds";
+
+import type { Random } from "../bots/aim.ts";
+import type { Fighter } from "../match/fighter.ts";
+
+/** What each of the people has found, and what they can choose from. */
+export class Rucksacks {
+  /** By the ids of people. */
+  readonly #held = new Map<number, Finds>();
+  readonly #offers = new Map<number, Finds>();
+
+  findsOf(playerId: number): Finds {
+    return this.#held.get(playerId) ?? NO_FINDS;
+  }
+
+  /** Nothing for somebody who has nothing to choose. */
+  offerTo(playerId: number): Finds {
+    return this.#offers.get(playerId) ?? NO_FINDS;
+  }
+
+  has(playerId: number, find: Find): boolean {
+    return hasFind(this.findsOf(playerId), find);
+  }
+
+  /** Lets each of them choose, from other things than the others. */
+  offer(fighters: readonly Fighter[], random: Random): void {
+    for (const { id } of fighters) {
+      this.#offers.set(id, drawFinds(this.findsOf(id), fighters.length, random));
+    }
+  }
+
+  /** False for something that was not offered to them. */
+  take(fighter: Fighter, find: Find): boolean {
+    const { id } = fighter;
+    if (!hasFind(this.offerTo(id), find)) {
+      return false;
+    }
+    this.#offers.delete(id);
+    this.#held.set(id, withFind(this.findsOf(id), find));
+    if (fighter.isAlive) {
+      fighter.makeUseOf(this.findsOf(id));
+      fillUp(fighter, find);
+    }
+    return true;
+  }
+
+  /** Whoever has not chosen by now takes what comes to hand. */
+  settle(fighters: readonly Fighter[], random: Random): void {
+    for (const fighter of fighters) {
+      const offered = listFinds(this.offerTo(fighter.id));
+      const find = offered[Math.floor(random() * offered.length)];
+      if (find !== undefined) {
+        this.take(fighter, find);
+      }
+    }
+    this.#offers.clear();
+  }
+
+  /** Gives somebody back what they had, as they come back with nothing but their loadout. */
+  equip(fighter: Fighter): void {
+    fighter.makeUseOf(this.findsOf(fighter.id));
+    for (const find of listFinds(this.findsOf(fighter.id))) {
+      fillUp(fighter, find);
+    }
+  }
+
+  /** Somebody else may come in with the id of whoever has left. */
+  forget(playerId: number): void {
+    this.#held.delete(playerId);
+    this.#offers.delete(playerId);
+  }
+}
+
+/** Gives somebody what there is room for now. */
+function fillUp(fighter: Fighter, find: Find): void {
+  if (find === Find.bandolier) {
+    fighter.loadUp();
+  }
+  if (find === Find.bandolier || find === Find.boots) {
+    fighter.takeThrown();
+  }
+}

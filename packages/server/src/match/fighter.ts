@@ -1,20 +1,29 @@
+import { ARSENAL, type HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { loaded } from "@rookmarch/shared/combat/firearm";
 import { type Loadout, type LoadoutSet, type Trade, tradeOf } from "@rookmarch/shared/combat/loadouts";
 import {
+  type Arms,
+  DRAW_TICKS,
   enriched,
   exchanged,
   type FoundWeapon,
   FULL_HEALTH,
   freshSoldier,
+  fullHealth,
   heldFirearm,
   needsSupplies,
   rearmed,
   resupplied,
+  SLOW_TICKS,
   type Soldier,
   shownWeapon,
+  withSpares,
+  withThrown,
 } from "@rookmarch/shared/combat/soldier";
+import type { Finds } from "@rookmarch/shared/last-stand/finds";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { leanToRight } from "@rookmarch/shared/movement/leaning";
-import type { PlayerInput, PlayerState } from "@rookmarch/shared/movement/player";
+import { type PlayerInput, type PlayerState, Slot } from "@rookmarch/shared/movement/player";
 import { isDiving, isSwimming, sunkFeet } from "@rookmarch/shared/movement/swimming";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import { RESPAWN_TICKS, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -75,6 +84,8 @@ export class Fighter {
   /** They want to come in, however they come back otherwise. */
   #hasAsked = false;
   #ticksSinceHit = 0;
+  /** What they had in their hands before they went down. */
+  #putAway: Arms | null = null;
   #loadouts: LoadoutSet;
   /** Which strongholds help them. */
   #allies: ReadonlySet<StrongholdKind> = NO_STRONGHOLDS;
@@ -130,6 +141,16 @@ export class Fighter {
     return this.#isChoosing;
   }
 
+  /** Whether they can neither stand nor heal until somebody helps them. */
+  get isDown(): boolean {
+    return this.#soldier.isDown;
+  }
+
+  /** Whether they hold the key to get in, or to help someone. */
+  get isUsing(): boolean {
+    return this.#isUsing && this.isAlive;
+  }
+
   /** How the soldier is to be drawn, as if on foot. */
   get pose(): Omit<PlayerPose, "isMarked"> {
     const { body, arms } = this.#soldier;
@@ -148,6 +169,7 @@ export class Fighter {
       lean: this.berth === null ? leanToRight(body.lean, yaw) : 0,
       isClimbing: body.climbTicks > 0,
       isParachuting: body.isParachuting,
+      isDown: this.#soldier.isDown,
       isLit: this.isAlive && this.#look.light && !isDiving(body),
       isSwimming: this.berth === null && isSwimming(body),
     };
@@ -178,7 +200,7 @@ export class Fighter {
   }
 
   get isHurt(): boolean {
-    return this.isAlive && this.#health < this.#fullHealth;
+    return this.isAlive && !this.isDown && this.#health < this.#fullHealth;
   }
 
   /** Replaces what they have used up. False when they lack nothing. */
@@ -212,6 +234,15 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, body };
   }
 
+  /** Gives them so many magazines for each weapon, all that they can carry by default. */
+  loadUp(magazines?: number): void {
+    this.#soldier = withSpares(this.#soldier, magazines);
+  }
+
+  takeThrown(): void {
+    this.#soldier = withThrown(this.#soldier);
+  }
+
   /** Makes them feel better, by so much or as far as they can. */
   heal(health: number): void {
     this.#health = Math.min(this.#fullHealth, this.#health + health);
@@ -224,8 +255,54 @@ export class Fighter {
     return left;
   }
 
+  /** What they have found helps them from now on. */
+  makeUseOf(finds: Finds): void {
+    const before = this.#fullHealth;
+    this.#soldier = { ...this.#soldier, finds };
+    this.#health += this.#fullHealth - before;
+  }
+
   get #fullHealth(): number {
-    return FULL_HEALTH + (this.#allies.has(StrongholdKind.hospital) ? BANDAGED_HEALTH : 0);
+    const bandaged = this.#allies.has(StrongholdKind.hospital) ? BANDAGED_HEALTH : 0;
+    return fullHealth(this.#soldier) + bandaged;
+  }
+
+  /** Lets a blow slow them down. */
+  slow(): void {
+    this.#soldier = { ...this.#soldier, slowTicks: SLOW_TICKS };
+  }
+
+  /** Something throws them through the air, in metres per second. */
+  shove(velocity: Position): void {
+    this.#soldier = { ...this.#soldier, body: { ...this.#soldier.body, velocity, isGrounded: false } };
+  }
+
+  /** They are nearly dead, and can only crawl and fire this pistol. */
+  goDown(pistol: HandWeapon): void {
+    const { arms } = this.#soldier;
+    this.#putAway = arms;
+    this.#health = 1;
+    this.#soldier = {
+      ...this.#soldier,
+      isDown: true,
+      arms: {
+        ...arms,
+        weapons: { ...arms.weapons, second: pistol },
+        second: { ...loaded(ARSENAL[pistol]), reserve: null },
+        slot: Slot.second,
+        throwTicks: 0,
+        blowTicks: 0,
+        drawTicks: DRAW_TICKS,
+      },
+    };
+  }
+
+  getUp(health: number): void {
+    const arms = this.#putAway ?? this.#soldier.arms;
+    this.#putAway = null;
+    this.#health = Math.min(health, this.#fullHealth);
+    this.#ticksSinceHit = 0;
+    this.#soldier = { ...this.#soldier, isDown: false, arms: { ...arms, throwTicks: 0, drawTicks: DRAW_TICKS } };
   }
 
   /** Lets them look at the map from their base, until they have chosen what to come in. */
@@ -256,7 +333,7 @@ export class Fighter {
       this.#respawnTicks = Math.max(0, this.#respawnTicks - 1);
       return this.#respawnTicks === 0 && (this.respawnsByItself || this.#hasAsked);
     }
-    this.#ticksSinceHit += 1;
+    this.#ticksSinceHit += this.isDown ? 0 : 1;
     const isHealing =
       this.#ticksSinceHit > RECOVERY_DELAY_TICKS && this.#ticksSinceHit % TICKS_PER_RECOVERED_HEALTH === 0;
     if (isHealing && this.#health < this.#fullHealth) {
@@ -279,7 +356,7 @@ export class Fighter {
   }
 
   #equipFrom(strongholds: ReadonlySet<StrongholdKind>): void {
-    if (strongholds.has(StrongholdKind.hospital)) {
+    if (strongholds.has(StrongholdKind.hospital) && !this.isDown) {
       this.#health += BANDAGED_HEALTH;
     }
     if (strongholds.has(StrongholdKind.armoury)) {
@@ -305,7 +382,8 @@ export class Fighter {
       return false;
     }
     this.#respawnTicks = RESPAWN_TICKS;
-    this.#soldier = { ...this.#soldier, isAlive: false };
+    this.#putAway = null;
+    this.#soldier = { ...this.#soldier, isAlive: false, isDown: false };
     return true;
   }
 

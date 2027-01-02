@@ -1,8 +1,9 @@
+import { STAND_MAP_IDS } from "@rookmarch/shared/last-stand/positions";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { BATTLE_MAP_IDS, FOOTBALL_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { type RoomSettings, usualLengthOf, winningPointsIn } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 
 import type { Random } from "../bots/aim.ts";
 
@@ -19,6 +20,9 @@ const TURNS = [
   MapId.trieste,
 ] as const;
 
+/** Where the dead get up. */
+const STANDS = [MapId.mortain] as const;
+
 /** One or more times of day that take turns. */
 export type Hours = readonly [Hour, ...Hour[]];
 
@@ -26,8 +30,8 @@ export type Hours = readonly [Hour, ...Hour[]];
 const HOURS_IN_TURNS = [Hour.day, Hour.night, Hour.day, Hour.night, Hour.day] as const;
 
 /**
- * The settings of a room after a change. Football has a map of its own, so a map does not outlast a change to it or
- * from it. Nor does the length of a match where points are something else.
+ * The settings of a room after a change. Football and the dead have maps of their own, so a map does not outlast a
+ * change to one of them or from one. Nor does the length of a match where points are something else.
  */
 export function changedSettings(before: RoomSettings, change: Partial<RoomSettings>): RoomSettings {
   const { mode } = { ...before, ...change };
@@ -51,6 +55,8 @@ function mapIdsFor(mode: Mode): readonly MapId[] {
       return BATTLE_MAP_IDS;
     case Mode.football:
       return FOOTBALL_MAP_IDS;
+    case Mode.lastStand:
+      return STAND_MAP_IDS;
   }
 }
 
@@ -62,6 +68,8 @@ function turnsIn(mode: Mode): Rotation {
       return TURNS;
     case Mode.football:
       return FOOTBALL_MAP_IDS;
+    case Mode.lastStand:
+      return STANDS;
   }
 }
 
@@ -70,11 +78,14 @@ export function mapsFor({ mode, map }: Pick<RoomSettings, "mode" | "map">, rando
   if (map !== null && mapIdsFor(mode).includes(map)) {
     return [map];
   }
-  return inTurns(turnsIn(mode), random);
+  return inTurns<MapId>(turnsIn(mode), random);
 }
 
-/** The times of day of a room, in the same way. */
-export function hoursFor({ hour }: Pick<RoomSettings, "hour">, random: Random): Hours {
+/** The times of day of a room, in the same way. The dead only come by night. */
+export function hoursFor({ mode, hour }: Pick<RoomSettings, "mode" | "hour">, random: Random): Hours {
+  if (isAgainstTheDead(mode)) {
+    return [Hour.night];
+  }
   return hour === null ? inTurns(HOURS_IN_TURNS, random) : [hour];
 }
 

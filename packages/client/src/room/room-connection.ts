@@ -3,6 +3,9 @@ import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { Find } from "@rookmarch/shared/last-stand/finds";
+import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
+import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -10,6 +13,7 @@ import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
   encodeBeacon,
+  encodeBuild,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -18,8 +22,11 @@ import {
   encodePing,
   encodeRespawn,
   encodeSpawnPoint,
+  encodeTake,
+  encodeVote,
   type PlayedCommands,
 } from "@rookmarch/shared/protocol/client-message";
+import type { FallNews } from "@rookmarch/shared/protocol/horde-messages";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import {
   type BurstNews,
@@ -28,6 +35,7 @@ import {
   decodeServerMessage,
   type FootballNews,
   type HitNews,
+  type HordeNews,
   type KillNews,
   type RosterEntry,
   type ServerMessage,
@@ -75,6 +83,9 @@ export type RoomEvents = {
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   standingsChanged: (standings: Standings) => void;
+  hordeMoved: (news: HordeNews) => void;
+  zombieFell: (news: FallNews) => void;
+  standChanged: (state: StandState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
   /** How the bomb rolls in a match of football. Comes before the snapshot of the same tick. */
@@ -196,6 +207,18 @@ export class RoomConnection {
     this.#send(encodeOrder(order));
   }
 
+  build(order: BuildOrder): void {
+    this.#send(encodeBuild(order));
+  }
+
+  take(find: Find): void {
+    this.#send(encodeTake(find));
+  }
+
+  vote(choice: number): void {
+    this.#send(encodeVote(choice));
+  }
+
   leave(): void {
     this.#end();
     this.#socket.close();
@@ -287,6 +310,15 @@ export class RoomConnection {
         break;
       case ServerMessageType.standings:
         this.#events.standingsChanged(message);
+        break;
+      case ServerMessageType.horde:
+        this.#events.hordeMoved(message);
+        break;
+      case ServerMessageType.fall:
+        this.#events.zombieFell(message);
+        break;
+      case ServerMessageType.stand:
+        this.#events.standChanged(message);
         break;
       case ServerMessageType.zones:
         this.#events.zonesChanged(message.zones);

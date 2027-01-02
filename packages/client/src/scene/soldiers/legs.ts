@@ -32,6 +32,12 @@ const IN_THE_AIR: Pair = {
   [LEFT]: { thigh: 0.75, knee: 1.25, spread: 0.08 },
   [RIGHT]: { thigh: 0.15, knee: 0.85, spread: 0.12 },
 };
+/** Whoever is down sits on the ground with the legs out. */
+const SITTING: Pair = {
+  [LEFT]: { thigh: 1.45, knee: 0.25, spread: 0.1 },
+  [RIGHT]: { thigh: 1.45, knee: 0.4, spread: 0.12 },
+};
+const SITTING_HEIGHT = 1.6;
 /** Stretched out behind, as seen from hips that lie as well. */
 const LYING: Pair = {
   [LEFT]: { thigh: 0.02, knee: 0.06, spread: 0.2 },
@@ -76,15 +82,15 @@ export class Legs {
   }
 
   /** Takes the step that is due and returns how high the hips are then, in voxels. */
-  pose(motion: Motion): number {
+  pose(motion: Motion, isDown: boolean): number {
     const { stride, effort, air, prone } = motion;
     // What the hips do not turn towards where somebody goes, the legs do by swinging aside.
     const across = Math.hypot(motion.ahead, motion.aside) > 0.1 ? this.#across(motion) : 0;
     const swing = MathUtils.lerp(SWING.walk, SWING.run, effort) * Math.min(1, effort * 3) * (1 - air) * (1 - prone);
     const crawl = Math.min(1, effort * CRAWL_EFFORT) * prone * (1 - motion.fall);
-    let height = 0;
+    let height = isDown ? SITTING_HEIGHT : 0;
     for (const { side, hip, knee, ankle } of this.#legs) {
-      const rest = this.#rest(side, motion);
+      const rest = isDown ? SITTING[side] : this.#rest(side, motion);
       const [forth, lifted] = [Math.sin(stride) * side * swing, Math.max(0, Math.cos(stride) * side)];
       const lift = lifted * Math.min(1, effort * 1.6) * (1 - air) * (1 - prone);
       const thigh = rest.thigh + forth * Math.cos(across) + lift * 0.22 * effort;

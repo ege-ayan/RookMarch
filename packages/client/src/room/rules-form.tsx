@@ -1,5 +1,5 @@
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
@@ -17,6 +17,8 @@ type RulesFormProps = {
 /** What the matches of a room are like. */
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
+  // The dead come where they can, by night, and until it is over.
+  const isBetweenTeams = !isAgainstTheDead(mode);
   // There is only one pitch, and no shell harms a tank on it.
   const isFootball = mode === Mode.football;
   return (
@@ -31,7 +33,7 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           onChange({ mode: wanted });
         }}
       />
-      {!isFootball && (
+      {isBetweenTeams && !isFootball && (
         <Field
           label="Map"
           value={map}
@@ -43,16 +45,18 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           }}
         />
       )}
-      <Field
-        label="Time"
-        value={hour}
-        groups={HOUR_CHOICES}
-        isDisabled={isDisabled}
-        onChange={(wanted) => {
-          onChange({ hour: wanted });
-        }}
-      />
-      <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />
+      {isBetweenTeams && (
+        <Field
+          label="Time"
+          value={hour}
+          groups={HOUR_CHOICES}
+          isDisabled={isDisabled}
+          onChange={(wanted) => {
+            onChange({ hour: wanted });
+          }}
+        />
+      )}
+      {isBetweenTeams && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
       {!isFootball && (
         <Check
           isOn={hasFriendlyFire}

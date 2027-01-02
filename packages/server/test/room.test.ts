@@ -238,7 +238,8 @@ describe("a room of quick play", () => {
       weapon: Weapon.garand,
     };
     expect(victim.received).toContainEqual(kill);
-    const hit = { type: ServerMessageType.hit, part: HitPart.body, isKill: true };
+    // Only the dead tell how much damage it did.
+    const hit = { type: ServerMessageType.hit, part: HitPart.body, isKill: true, damage: 0 };
     expect(shooter.received).toContainEqual(hit);
     expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { soldier: { isAlive: false } } });
     expect(lastSnapshot(shooter).others[0]?.isAlive).toBe(false);

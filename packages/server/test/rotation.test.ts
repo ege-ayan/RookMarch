@@ -8,12 +8,12 @@ import { changedSettings, hoursFor, mapsFor } from "#/match/rotation.ts";
 
 describe("the maps of a room", () => {
   it("are the one that was asked for", () => {
-    expect(mapsFor({ mode: Mode.zones, map: MapId.trieste }, () => 0.5)).toEqual([MapId.trieste]);
+    expect(mapsFor({ mode: Mode.battle, map: MapId.trieste }, () => 0.5)).toEqual([MapId.trieste]);
   });
 
   it("are the large ones in turns, from any of them on", () => {
     const { stalingrad, elGuettar, berlin, mortain, prokhorovka, trieste } = MapId;
-    const large = { mode: Mode.zones, map: null };
+    const large = { mode: Mode.battle, map: null };
     expect(mapsFor(large, () => 0)).toEqual([stalingrad, elGuettar, berlin, mortain, prokhorovka, trieste]);
     expect(mapsFor(large, () => 0.999)).toEqual([trieste, stalingrad, elGuettar, berlin, mortain, prokhorovka]);
   });
@@ -40,17 +40,28 @@ describe("the settings of a room", () => {
   });
 });
 
+describe("the maps of a last stand", () => {
+  it("are those with a position to hold", () => {
+    expect(mapsFor({ mode: Mode.lastStand, map: null }, () => 0)).toEqual([MapId.mortain]);
+    expect(mapsFor({ mode: Mode.lastStand, map: MapId.berlin }, () => 0)).toEqual([MapId.mortain]);
+  });
+});
+
 describe("the times of day of a room", () => {
   it("are the one that was asked for", () => {
-    expect(hoursFor({ hour: Hour.night }, () => 0)).toEqual([Hour.night]);
+    expect(hoursFor({ mode: Mode.zones, hour: Hour.night }, () => 0)).toEqual([Hour.night]);
   });
 
   it("let every map come by day and by night when they take turns", () => {
-    const hours = hoursFor({ hour: null }, () => 0.3);
-    const maps = mapsFor({ mode: Mode.zones, map: null }, () => 0.3);
+    const hours = hoursFor({ mode: Mode.battle, hour: null }, () => 0.3);
+    const maps = mapsFor({ mode: Mode.battle, map: null }, () => 0.3);
     const matches = Array.from({ length: hours.length * maps.length }, (_, turn) => {
       return `${String(maps[turn % maps.length])} ${String(hours[turn % hours.length])}`;
     });
     expect(new Set(matches).size).toBe(maps.length * 2);
+  });
+
+  it("are always night for the dead", () => {
+    expect(hoursFor({ mode: Mode.lastStand, hour: Hour.day }, () => 0)).toEqual([Hour.night]);
   });
 });

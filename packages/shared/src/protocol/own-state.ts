@@ -18,7 +18,7 @@ import { faultBits, faultsFrom } from "./plane-fault-bits.ts";
 import { memberAt, readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 137;
+export const MOST_ACTOR_BYTES = 140;
 
 const Flag = {
   grounded: 1,
@@ -28,6 +28,7 @@ const Flag = {
   parachuting: 16,
   parachute: 32,
   prone: 64,
+  down: 128,
 } as const;
 const ON_FOOT = 0xff;
 /** Stands for a weapon that can always be loaded again. */
@@ -106,7 +107,7 @@ function readRide(reader: ByteReader): Ride | null {
   }
 }
 
-function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): void {
+function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, slowTicks, finds }: Soldier): void {
   writeExact(writer, body.feet);
   writeExact(writer, body.velocity);
   writer
@@ -117,8 +118,11 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive }: Soldier): voi
         (isAlive ? Flag.alive : 0) |
         (arms.isBraced ? Flag.braced : 0) |
         (body.isParachuting ? Flag.parachuting : 0) |
-        (body.hasParachute ? Flag.parachute : 0),
+        (body.hasParachute ? Flag.parachute : 0) |
+        (isDown ? Flag.down : 0),
     )
+    .uint8(slowTicks)
+    .uint16(finds)
     .float32(body.lean[0])
     .float32(body.lean[1])
     .uint8(body.climbTicks)
@@ -145,6 +149,8 @@ function readSoldier(reader: ByteReader): Soldier {
   const flags = reader.uint8();
   const isSet = (flag: number): boolean => (flags & flag) !== 0;
   return {
+    slowTicks: reader.uint8(),
+    finds: reader.uint16(),
     body: {
       feet,
       velocity,
@@ -178,6 +184,7 @@ function readSoldier(reader: ByteReader): Soldier {
       blade: readFirearm(reader),
     },
     isAlive: isSet(Flag.alive),
+    isDown: isSet(Flag.down),
   };
 }
 

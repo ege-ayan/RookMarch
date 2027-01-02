@@ -1,3 +1,4 @@
+import type { ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import {
   type CratePose,
   NO_VEHICLES,
@@ -11,12 +12,12 @@ import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehi
 import type { ShownBall } from "./ball-in-play.ts";
 
 /** Everyone and everything at one moment, as it is shown. `ball` is null in a match that is no football. */
-export type Scenery = BallessScenery & { ball: ShownBall | null };
+export type Scenery = LivingScenery & { zombies: readonly ZombiePose[]; ball: ShownBall | null };
 
-/** The same without the bomb of a match of football. */
-export type BallessScenery = VehiclePoses & { poses: readonly PlayerPose[]; crates: readonly CratePose[] };
+/** The same without the dead, and without the bomb of a match of football. */
+export type LivingScenery = VehiclePoses & { poses: readonly PlayerPose[]; crates: readonly CratePose[] };
 
-export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [], ball: null };
+export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [], zombies: [], ball: null };
 
 /** The tank that a player sits in, or null. */
 export function tankOf(playerId: number, tanks: readonly TankPose[]): TankPose | null {

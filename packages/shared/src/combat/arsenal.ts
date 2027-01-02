@@ -1,3 +1,4 @@
+import * as dead from "./dead-arms.ts";
 import type { Firearm } from "./firearm.ts";
 import {
   BAR,
@@ -94,6 +95,8 @@ export const Weapon = {
   mosinScoped: 52,
   tozB: 53,
   tokarev: 54,
+  /** With which the largest of the dead go through walls. */
+  horns: 55,
   owen: 58,
   sten: 59,
   greaseGun: 60,
@@ -111,6 +114,8 @@ export const Weapon = {
   axe: 72,
   sabre: 73,
   sledgehammer: 74,
+  /** Only comes out of the box that is dropped in a last stand. */
+  flamethrower: 76,
   molotov: 88,
   piat: 100,
   welrod: 101,
@@ -194,6 +199,7 @@ export const HAND_WEAPONS = [
   Weapon.axe,
   Weapon.sabre,
   Weapon.sledgehammer,
+  Weapon.flamethrower,
 ] as const;
 export type HandWeapon = (typeof HAND_WEAPONS)[number];
 
@@ -269,6 +275,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.mosinScoped]: MOSIN_SCOPED,
   [Weapon.tozB]: TOZ_B,
   [Weapon.tokarev]: TOKAREV,
+  [Weapon.horns]: dead.HORNS,
   [Weapon.owen]: issued.OWEN,
   [Weapon.sten]: others.STEN,
   [Weapon.greaseGun]: others.GREASE_GUN,
@@ -286,6 +293,7 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.axe]: others.AXE,
   [Weapon.sabre]: others.SABRE,
   [Weapon.sledgehammer]: others.SLEDGEHAMMER,
+  [Weapon.flamethrower]: others.FLAMETHROWER,
   [Weapon.molotov]: thrown.MOLOTOV,
   [Weapon.piat]: issued.PIAT,
   [Weapon.welrod]: issued.WELROD,

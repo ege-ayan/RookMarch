@@ -108,7 +108,7 @@ export class FootballSquad implements Bots {
             .filter(({ bot }) => bot !== undefined && bot !== striker?.bot)
             .toSorted((one, other) => one.home - other.home)[0];
     const rest = byWay.filter((player) => player.bot !== undefined && player !== striker && player !== keeper);
-    // A person who is nearest may have other plans, so a bot goes as well.
+    // A person who is nearest may have other plans, so a bot goes as well, unless the only one keeps the goal.
     const isPerson = striker !== undefined && striker.bot === undefined;
     const next = isPerson ? Role.striker : Role.second;
     striker?.bot?.play(Role.striker, 0);

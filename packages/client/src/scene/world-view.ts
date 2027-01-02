@@ -15,8 +15,11 @@ import { CockpitView } from "./cockpits/cockpit-view.ts";
 import type { Flight } from "./cockpits/flight-readings.ts";
 import { CratesView } from "./crates/crates-view.ts";
 import { DroppedView } from "./crates/dropped-view.ts";
+import { DevicesView, type ShownDevice } from "./devices/devices-view.ts";
+import { type Draft, DraftView } from "./devices/draft-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
+import { FallenView } from "./fallen/fallen-view.ts";
 import type { Haze } from "./finish.ts";
 import { BombView } from "./football/bomb-view.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
@@ -32,6 +35,7 @@ import { Sun } from "./sun/sun.ts";
 import { type PictureArea, StrikeView } from "./tanks/strike-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
+import type { ShownPiece, ShownZombie } from "./zombies/shown-zombie.ts";
 import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
@@ -40,6 +44,8 @@ const HAZE_METRES = {
   day: { onTheGround: [80, 290], inTheAir: [170, 470], ofPlanes: [260, 850] },
   night: { onTheGround: [40, 200], inTheAir: [110, 380], ofPlanes: [160, 600] },
 } as const satisfies Record<string, HazeMetres>;
+/** In which fog by night hides everything, and where it begins. */
+const FOG = { metres: [3, 34], color: "#1c232c" } as const;
 /** What is left of the light under water, by day and by night, and how far one sees there. */
 const UNDER_WATER = {
   day: { haze: "#1d4542", zenith: "#4f8f86", glow: "#0c1f1d" },
@@ -68,6 +74,9 @@ export type Viewpoint = { eyes: Position; yaw: number; pitch: number; roll?: num
  */
 export type PictureQuality = { renderHeight: number; hasShadows: boolean; fieldOfView: number };
 
+/** The fallen of a battle who are up again, and what is left of them. */
+export type ShownFallen = { zombies: readonly ShownZombie[]; pieces: readonly ShownPiece[] };
+
 /** What the air is like, which colours the light and hides what is far away. */
 type Weather = Omit<NightAir, "moonlight"> & {
   /** Null while the sun shines. */
@@ -76,11 +85,17 @@ type Weather = Omit<NightAir, "moonlight"> & {
 };
 
 /** What shines in a battle by night, the most important first. */
-export type Darkness = { lights: readonly Light[]; beams: readonly Beam[]; markers: readonly Marker[] };
+export type Darkness = {
+  lights: readonly Light[];
+  beams: readonly Beam[];
+  markers: readonly Marker[];
+  /** How thick the fog is, from 0 to 1. */
+  fog: number;
+};
 
 /** Shadows are drawn for the nearest lamps, if these are no further away than so many metres. */
 const SHADED_METRES = 70;
-const BY_DAY: Darkness = { lights: [], beams: [], markers: [] };
+const BY_DAY: Darkness = { lights: [], beams: [], markers: [], fog: 0 };
 
 /** What a frame shows. */
 export type Frame = {
@@ -94,6 +109,9 @@ export type Frame = {
   planes: readonly PlanePose[];
   guns: readonly ShownGun[];
   crates: readonly CratePose[];
+  devices: readonly ShownDevice[];
+  /** What the player is about to set up. */
+  draft: Draft | null;
   droppedWeapons: readonly DroppedWeapon[];
   /** None in a match that is not about them. */
   zones: readonly ShownZone[];
@@ -105,6 +123,8 @@ export type Frame = {
   weapon: Handling | null;
   /** The aircraft that the player flies while they look out of its cockpit, or else null. */
   cockpit: Flight | null;
+  /** Null in everything but a last stand. */
+  fallen: ShownFallen | null;
   /** What there is to see by in a battle by night, null by day. */
   darkness: Darkness | null;
   /** Where the inside of a tank goes that the player has hit, null while there is none. */
@@ -156,6 +176,7 @@ export class WorldView {
   readonly #soldiers = new SoldiersView(this.#haze);
   /** The player at this computer, of whom only the shadow is seen. */
   readonly #self = new SoldiersView(this.#haze);
+  readonly #fallen = new FallenView(this.#haze);
   readonly #tanks = new TanksView(this.#haze);
   /** To be advanced before each `draw`. */
   readonly tankSprings = this.#tanks.springs;
@@ -166,6 +187,8 @@ export class WorldView {
   readonly #effects = new EffectsView(this.#skyHaze);
   readonly #smoke = new SmokeView(this.#skyHaze);
   readonly #crates = new CratesView(this.#haze);
+  readonly #devices = new DevicesView(this.#haze);
+  readonly #draft = new DraftView();
   readonly #dropped = new DroppedView(this.#haze);
   readonly #zones = new ZonesView(this.#haze);
   readonly #bomb = new BombView(this.#haze);
@@ -192,13 +215,20 @@ export class WorldView {
     this.#land = new LandView(stage, this.#haze, this.#workers);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh, this.#sky.mesh);
     this.#dyeClouds();
-    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
-    this.#scene.add(this.#crates.group, this.#dropped.group, this.#zones.group, this.#smoke.mesh);
-    this.#scene.add(this.#bomb.group);
+    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group, this.#fallen.group);
+    this.#scene.add(
+      this.#crates.group,
+      this.#devices.group,
+      this.#draft.group,
+      this.#dropped.group,
+      this.#zones.group,
+      this.#bomb.group,
+      this.#smoke.mesh,
+    );
     this.#scene.add(this.#glares.group);
     this.#foreground.add(this.#weapon.group, this.#cockpit.group);
     Sun.castFrom(this.#tanks.casters);
-    for (const { group } of [this.#soldiers, this.#planes, this.#guns, this.#crates, this.#zones]) {
+    for (const { group } of [this.#soldiers, this.#fallen, this.#planes, this.#guns, this.#crates, this.#zones]) {
       Sun.castFrom(group);
     }
     this.#scene.add(this.#self.group);
@@ -398,6 +428,8 @@ export class WorldView {
     this.#effects.dispose();
     this.#smoke.dispose();
     this.#crates.dispose();
+    this.#devices.dispose();
+    this.#draft.dispose();
     this.#dropped.dispose();
     this.#zones.dispose();
     this.#bomb.dispose();
@@ -411,6 +443,7 @@ export class WorldView {
     this.#lampShadow?.dispose();
     this.#soldiers.dispose();
     this.#self.dispose();
+    this.#fallen.dispose();
     this.#land.dispose();
     this.#comingLand?.dispose();
     this.#workers.dispose();
@@ -429,6 +462,8 @@ export class WorldView {
     planes,
     guns,
     crates,
+    devices,
+    draft,
     droppedWeapons,
     zones,
     ball,
@@ -436,12 +471,14 @@ export class WorldView {
     bullets,
     weapon,
     cockpit,
+    fallen,
     seconds,
   }: Frame): void {
     this.#land.refresh(viewpoint.eyes);
     this.#comingLand?.refresh(viewpoint.eyes);
     this.#soldiers.show(soldiers, seconds);
     this.#self.show(self === null ? [] : [self], seconds);
+    this.#fallen.show(fallen?.zombies ?? [], fallen?.pieces ?? []);
     this.#tanks.show(tanks, viewpoint.eyes, seconds);
     this.#strike.expect(
       tanks.map(({ pose }) => pose),
@@ -450,6 +487,8 @@ export class WorldView {
     this.#planes.show(planes, cockpit?.id ?? null, seconds);
     this.#guns.show(guns);
     this.#crates.show(crates);
+    this.#devices.show(devices);
+    this.#draft.show(draft);
     this.#dropped.show(droppedWeapons, seconds);
     this.#zones.show(zones, seconds);
     this.#bomb.show(ball, seconds);
@@ -474,7 +513,7 @@ export class WorldView {
     const { look } = this.#land;
     return darkness === null
       ? { haze: look.haze, air: look.air, moonlight: null, metres: HAZE_METRES.day }
-      : { ...look.night, metres: HAZE_METRES.night };
+      : inFog({ ...look.night, metres: HAZE_METRES.night }, darkness.fog);
   }
 
   /** Lights up a night, or lets the sun shine. */
@@ -536,6 +575,20 @@ export class WorldView {
     this.#camera.aspect = clientWidth / clientHeight;
     this.#renderer.setSize(Math.round(this.#renderHeight * this.#camera.aspect), this.#renderHeight, false);
   }
+}
+
+/** What the weather is like once so much fog has come up, from 0 to 1. */
+function inFog(weather: Weather, thickness: number): Weather {
+  const { onTheGround, inTheAir, ofPlanes } = weather.metres;
+  const nearer = ([from, to]: readonly [number, number]): readonly [number, number] => [
+    MathUtils.lerp(from, FOG.metres[0], thickness),
+    MathUtils.lerp(to, FOG.metres[1], thickness),
+  ];
+  return {
+    ...weather,
+    haze: `#${new Color(weather.haze).lerp(new Color(FOG.color), thickness).getHexString()}`,
+    metres: { onTheGround: nearer(onTheGround), inTheAir: nearer(inTheAir), ofPlanes: nearer(ofPlanes) },
+  };
 }
 
 function uprightOf(across: number): number {

@@ -79,6 +79,7 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.stukaBomb]: HEAVY_BOMB,
   [Weapon.charge]: NOTHING,
   [Weapon.ram]: NOTHING,
+  [Weapon.horns]: NOTHING,
   [Weapon.flak]: { width: 0.13, length: 6, glow: Glow.warm },
   [Weapon.owen]: SMALL,
   [Weapon.piat]: { width: 0.16, length: 0.5, glow: Glow.none },
@@ -118,6 +119,7 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.axe]: BLADE,
   [Weapon.sabre]: BLADE,
   [Weapon.sledgehammer]: BLADE,
+  [Weapon.flamethrower]: { width: 0.2, length: 0.75, glow: Glow.fire },
   [Weapon.molotov]: { width: 0.13, length: 0.2, glow: Glow.fire },
 };
 

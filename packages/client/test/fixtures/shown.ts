@@ -15,7 +15,7 @@ export function standing(id: number, feet: Position, change: Partial<PlayerPose>
   return {
     ...{ id, feet, yaw: 0, pitch: 0, lean: 0, weapon: Weapon.garand },
     ...{ isAlive: true, isCrouched: false, isProne: false, isAiming: false, isReloading: false, isParachuting: false },
-    ...{ isMarked: false, isClimbing: false, isLit: false, isSwimming: false },
+    ...{ isMarked: false, isDown: false, isClimbing: false, isLit: false, isSwimming: false },
     ...change,
   };
 }

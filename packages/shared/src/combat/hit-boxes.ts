@@ -8,6 +8,8 @@ export const BodyPart = {
   stomach: 2,
   arm: 3,
   leg: 4,
+  /** Where some of the dead can hardly bear a hit. */
+  sore: 5,
 } as const;
 export type BodyPart = (typeof BodyPart)[keyof typeof BodyPart];
 
@@ -18,6 +20,7 @@ export const DAMAGE_SHARE: Readonly<Record<BodyPart, number>> = {
   [BodyPart.stomach]: 0.9,
   [BodyPart.arm]: 0.75,
   [BodyPart.leg]: 0.75,
+  [BodyPart.sore]: 3,
 };
 
 /** Someone who can be hit. */
@@ -31,6 +34,10 @@ export type Target = {
   isSwimming?: boolean;
   /** How far their head is out to their right, in metres, 0 by default. */
   lean?: number;
+  /** How large they are next to a soldier, 1 by default. */
+  size?: number;
+  /** What there is to hit besides the body of a soldier. */
+  extras?: readonly PartBox[];
 };
 
 /** Where to aim at someone: at their chest, or at the head of a swimmer. */
@@ -49,7 +56,7 @@ export function chestOf({
 export type BodyHit = { part: BodyPart; share: number };
 
 /** Metres from the feet of someone who looks along -z. */
-type PartBox = HitBox & { part: BodyPart };
+export type PartBox = HitBox & { part: BodyPart };
 
 const STANDING_BOXES: readonly PartBox[] = [
   { part: BodyPart.head, from: [-0.16, 1.42, -0.18], to: [0.16, 1.82, 0.16] },
@@ -101,11 +108,14 @@ function leaning({ part, from, to }: PartBox, metres: number): PartBox {
 
 /** The first part of a body on the straight line between two places, or within `margin` metres of it, or null. */
 export function firstBodyPart(target: Target, from: Position, to: Position, margin = 0): BodyHit | null {
-  const { lean = 0 } = target;
+  const { size = 1, extras = [], lean = 0 } = target;
   const boxes = boxesOf(target);
-  const [start, end] = [seenFrom(target, from), seenFrom(target, to)];
+  const [start, end] = [seenFrom(target, from, size), seenFrom(target, to, size)];
   let first: BodyHit | null = null;
-  for (const { part, ...box } of lean === 0 ? boxes : boxes.map((straight) => leaning(straight, lean))) {
+  for (const { part, ...box } of [
+    ...(lean === 0 ? boxes : boxes.map((straight) => leaning(straight, lean))),
+    ...extras,
+  ]) {
     const entry = entryInto(margin === 0 ? box : grown(box, margin), start, end);
     if (entry !== null && (first === null || entry.share < first.share)) {
       first = { part, share: entry.share };
@@ -124,9 +134,9 @@ export function firstStruckPart(target: Target, from: Position, to: Position): B
   return brushed === null ? straight : { ...brushed, part: BodyPart.chest };
 }
 
-/** A place as measured from the target's feet, turned so that they look along -z. */
-function seenFrom({ feet, yaw }: Target, [x, y, z]: Position): Position {
+/** A place as measured from the target's feet, turned and shrunk so that it is a soldier who looks along -z. */
+function seenFrom({ feet, yaw }: Target, [x, y, z]: Position, size: number): Position {
   const [awayX, awayZ] = [x - feet[0], z - feet[2]];
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  return [awayX * cos - awayZ * sin, y - feet[1], awayX * sin + awayZ * cos];
+  return [(awayX * cos - awayZ * sin) / size, (y - feet[1]) / size, (awayX * sin + awayZ * cos) / size];
 }

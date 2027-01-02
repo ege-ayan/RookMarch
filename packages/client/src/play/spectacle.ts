@@ -21,6 +21,7 @@ import { Color } from "three";
 
 import { EngineKind, type RunningEngine } from "../audio/engines.ts";
 import { HEARD_PASSING, type Sounds } from "../audio/sounds.ts";
+import { woundBurst } from "../night/gore-looks.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Burst, Streak } from "../scene/effects/effects-view.ts";
 import type { SmokeCloud } from "../scene/effects/smoke-view.ts";
@@ -51,6 +52,7 @@ import {
 } from "./burst-looks.ts";
 import { FailingEngines } from "./failing-engines.ts";
 import { type Met, Surface } from "./first-met.ts";
+import { FLAME_LIGHT, flameImpact, flameMuzzle } from "./flame-looks.ts";
 import { Fuse } from "./fuse.ts";
 import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, pelletsOf, streakOf } from "./shot-looks.ts";
@@ -189,7 +191,7 @@ export class Spectacle {
     }
     if (!hasNoMuzzle(weapon)) {
       const drift = this.#flights.get(planeOf(marksman.id, scenery.planes)?.id ?? -1) ?? STILL;
-      this.#flare({ muzzle, towards: directionOf(yaw, pitch), drift }, isTankGun(weapon) ? flash : 1);
+      this.#flare(weapon, { muzzle, towards: directionOf(yaw, pitch), drift }, isTankGun(weapon) ? flash : 1);
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
@@ -209,9 +211,16 @@ export class Spectacle {
   }
 
   /** Shows what comes out of a muzzle. `size` is 1 for a rifle. */
-  #flare({ muzzle, towards, drift }: Readonly<Record<"muzzle" | "towards" | "drift", Position>>, size: number): void {
-    this.#view.burst(muzzleBurst(muzzle, towards, size, drift));
-    this.#flash(muzzle, FLASH.muzzle);
+  #flare(
+    weapon: Weapon,
+    { muzzle, towards, drift }: Readonly<Record<"muzzle" | "towards" | "drift", Position>>,
+    size: number,
+  ): void {
+    const isFlame = weapon === Weapon.flamethrower;
+    for (const burst of isFlame ? flameMuzzle(muzzle, towards) : [muzzleBurst(muzzle, towards, size, drift)]) {
+      this.#view.burst(burst);
+    }
+    this.#flash(muzzle, isFlame ? { ...FLASH.muzzle, color: FLAME_LIGHT } : FLASH.muzzle);
   }
 
   /** Shows what a weapon does in the hands of a soldier. */
@@ -222,6 +231,9 @@ export class Spectacle {
     if (!hasNoMuzzle(bullet.weapon)) {
       const { yaw, pitch } = lookAlong(bullet.velocity);
       this.#view.fireSoldier(id);
+      if (bullet.weapon === Weapon.flamethrower) {
+        return;
+      }
       this.#view.burst(muzzleSmoke(muzzle, directionOf(yaw, pitch)));
       this.#eject(bullet, { yaw, pitch });
     }
@@ -390,6 +402,10 @@ export class Spectacle {
     if (impact.breach !== null) {
       this.#breach(impact.breach, impact.place, { sounds, ears });
     }
+    if (impact.weapon === Weapon.horns) {
+      // What they break is all that is to be seen.
+      return;
+    }
     if (impact.weapon === Weapon.molotov) {
       this.#kindle(impact, sounds);
       return;
@@ -421,7 +437,9 @@ export class Spectacle {
   /** Shows where a bullet has hit. */
   #nick(impact: Impact, sounds: Hearing["sounds"]): void {
     const { surface, place } = impact;
-    this.#view.burst(impactBurst(impact));
+    for (const burst of nickBursts(impact)) {
+      this.#view.burst(burst);
+    }
     if (surface === Surface.body) {
       this.#view.wince(place);
     }
@@ -670,4 +688,12 @@ export function aboveTank({ place: [x, y, z] }: TankPose): Position {
 
 function distance(one: Position, other: Position): number {
   return Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2]);
+}
+
+function nickBursts(impact: Impact): Burst[] {
+  const { weapon, surface, place, normal } = impact;
+  if (weapon === Weapon.flamethrower) {
+    return flameImpact(place, normal);
+  }
+  return surface === Surface.dead ? woundBurst(place, normal) : [impactBurst(impact)];
 }

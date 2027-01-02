@@ -24,6 +24,9 @@ const UNREST_TOLERANCE = 1;
 export function isSameRole({ soldier, ride }: Actor, other: Actor): boolean {
   return (
     soldier.isAlive === other.soldier.isAlive &&
+    soldier.isDown === other.soldier.isDown &&
+    soldier.finds === other.soldier.finds &&
+    soldier.slowTicks === other.soldier.slowTicks &&
     areSameWeapons(soldier.arms, other.soldier.arms) &&
     !isRestocked(soldier.arms, other.soldier.arms) &&
     berthOf(ride) === berthOf(other.ride) &&
@@ -71,9 +74,12 @@ function berthOf(ride: Ride | null): string {
   }
 }
 
-function isSameSoldier({ body, arms, isAlive }: Soldier, other: Soldier): boolean {
+function isSameSoldier({ body, arms, isAlive, isDown, slowTicks, finds }: Soldier, other: Soldier): boolean {
   return (
     isAlive === other.isAlive &&
+    isDown === other.isDown &&
+    slowTicks === other.slowTicks &&
+    finds === other.finds &&
     body.isGrounded === other.body.isGrounded &&
     body.isCrouched === other.body.isCrouched &&
     body.isProne === other.body.isProne &&

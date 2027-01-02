@@ -17,6 +17,7 @@ const POSE: PlayerPose = {
   isParachuting: false,
   isReloading: false,
   isMarked: false,
+  isDown: false,
   lean: 0,
   isClimbing: false,
   isLit: false,

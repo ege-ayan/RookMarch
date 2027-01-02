@@ -12,7 +12,7 @@ Last updated: 2 January 2027
 | Purpose | Like Krunker: open a link, play within seconds, unwind, leave |
 | Match structure | 2 sides per match; the map decides which two |
 | Factions | Axis, Allies, Comintern (all three in v1) |
-| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Tank football, 5v5 (2.1). |
+| Modes | Zone capture, which is what everybody plays who has not chosen, and team deathmatch, 12v12. Tank football, 5v5 (2.1). Several modes against the dead are being made, beginning with Last Stand for up to ten people ([ZOMBIES.md](ZOMBIES.md)). Nobody can choose those yet |
 | Players | 12v12, 5v5 in tank football; bots fill empty slots |
 | Entry | No accounts. The player types a name and joins |
 | Progression | None. No levels, unlocks or lasting statistics; every match starts from zero |
@@ -615,7 +615,7 @@ Taken down on 2026-12-27. Each part is planned when its milestone starts.
 
 **D. Co-op (M12)**
 - Campaign missions against bots, in the manner of Ravenfield.
-- Zombies: tried and taken out. The Night Shift went through waves with a store on three maps and then one night in a hotel, and neither was good enough. Its code is gone since 2 January 2027; the history of the repository has it up to v1.5.0.
+- Zombies: tried and taken out. The Night Shift went through waves with a store on three maps and then one night in a hotel, and neither was good enough. Its code is gone since 2 January 2027; the history of the repository has it up to v1.5.0. Several modes without a story or a shop are made in its place, on the battle maps and with the game's own soldiers as the dead. Last Stand comes first ([ZOMBIES.md](ZOMBIES.md)).
 
 ### 6.2 The great rework: loadouts, light vehicles and strongholds
 

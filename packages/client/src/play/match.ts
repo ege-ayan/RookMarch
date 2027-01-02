@@ -6,11 +6,15 @@ import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { FootballState, GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { Find } from "@rookmarch/shared/last-stand/finds";
+import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
+import type { Defender, StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
+import type { FallNews } from "@rookmarch/shared/protocol/horde-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type {
@@ -33,6 +37,7 @@ import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { ZoneState } from "@rookmarch/shared/zones";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
+import { HordePlayback } from "../night/horde-playback.ts";
 import { type Entrant, RoomConnection } from "../room/room-connection.ts";
 import { BallInPlay, type Pusher } from "./ball-in-play.ts";
 import type { Ending } from "./bullets-in-flight.ts";
@@ -40,6 +45,9 @@ import { LocalPlayer } from "./local-player.ts";
 import { Others } from "./others.ts";
 import { Ruins } from "./ruins.ts";
 import type { Scenery } from "./scenery.ts";
+
+/** The last tick that could ever be told. */
+const NEVER_TICK = 0xff_ff_ff_ff;
 
 /** A room and the name to play under in it. `isEager` is whoever goes right on with a match that they were in. */
 export type Visit = { code: string; name: string; isEager: boolean };
@@ -95,6 +103,8 @@ export type MatchEvents = {
   /** These chunks are not what they were. */
   chunksReplaced: (chunks: readonly number[]) => void;
   standingsChanged: (standings: Standings) => void;
+  /** `before` is null at first. */
+  standChanged: (state: StandState, before: StandState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
   /** Somebody has scored in a match of football. */
@@ -118,6 +128,8 @@ export class Match {
   #ball = new BallInPlay();
   /** What was heard of the bomb, until the tanks of the same tick are known. Or else one would be ahead of the other. */
   #comingBall: FootballNews | null = null;
+  readonly #horde = new HordePlayback();
+  #stand: StandState | null = null;
   /** None in a match that is not about them. */
   #zones: readonly ZoneState[] = [];
   /** In the order in which the map names them. */
@@ -232,6 +244,17 @@ export class Match {
         this.#standings = standings;
         events.standingsChanged(standings);
       },
+      hordeMoved: ({ tick, zombies }) => {
+        this.#horde.heard(tick, zombies);
+      },
+      zombieFell: (news) => {
+        this.#horde.fell(news);
+      },
+      standChanged: (state) => {
+        const before = this.#stand;
+        this.#stand = state;
+        events.standChanged(state, before);
+      },
       zonesChanged: (zones) => {
         const before = this.#zones;
         this.#zones = zones;
@@ -256,6 +279,7 @@ export class Match {
       nextMapKnown: events.nextMapKnown,
       restarted: async (map, hour) => {
         events.restarted();
+        this.#horde.forget();
         await events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#line({ map, hour });
@@ -311,6 +335,21 @@ export class Match {
     return this.#droppedWeapons;
   }
 
+  /** How a last stand goes, null in any other match. */
+  get stand(): StandState | null {
+    return this.#stand;
+  }
+
+  /** Whether everybody fights the dead, and nobody has anything to choose before they come back. */
+  get isAgainstTheDead(): boolean {
+    return this.#stand !== null;
+  }
+
+  /** The dead that have fallen by now, each only once. */
+  takeFalls(now: number): FallNews[] {
+    return this.#horde.takeFalls(this.#others.tickAt(now));
+  }
+
   /** Everyone in the room by their ids. */
   get roster(): ReadonlyMap<number, RosterEntry> {
     return new Map(this.#room?.lineup?.players.map((entry) => [entry.id, entry]));
@@ -326,16 +365,20 @@ export class Match {
     return this.#standings === null ? null : this.secondsUntil(this.#standings.endsAt, now);
   }
 
-  /** The same to a fraction of a second, 0 before the first word of it. */
+  /** The same to a fraction of a second, 0 before the first word of it. A last stand has no end that is known. */
   timeLeft(now: number): number {
-    return this.#standings === null ? 0 : this.#timeUntil(this.#standings.endsAt, now);
+    if (this.#stand !== null) {
+      return this.timeUntil(NEVER_TICK, now);
+    }
+    return this.#standings === null ? 0 : this.timeUntil(this.#standings.endsAt, now);
   }
 
   secondsUntil(tick: number, now: number): number {
-    return Math.ceil(this.#timeUntil(tick, now));
+    return Math.ceil(this.timeUntil(tick, now));
   }
 
-  #timeUntil(tick: number, now: number): number {
+  /** To a fraction of a second. */
+  timeUntil(tick: number, now: number): number {
     return Math.max(0, (tick - this.#others.tickAt(now)) / TICKS_PER_SECOND);
   }
 
@@ -372,8 +415,9 @@ export class Match {
 
   /** Everyone else and all vehicles as they are to be shown. What the player steers is up to date. */
   shownAt(now: number): Scenery {
-    const ball = this.#ball.at(now, this.#others.tickAt(now), this.#pusher());
-    const scenery = { ...this.#others.at(now), ball };
+    const tick = this.#others.tickAt(now);
+    const ball = this.#ball.at(now, tick, this.#pusher());
+    const scenery = { ...this.#others.at(now), zombies: this.#horde.at(tick), ball };
     const ride = this.#player?.actor.ride ?? null;
     if (ride?.seat === Seat.driver) {
       const driven = this.#player?.tank();
@@ -433,7 +477,7 @@ export class Match {
 
   /** Whether the player is not in the battle, but on the way into it. */
   get isWaiting(): boolean {
-    return this.#condition?.health === 0;
+    return !this.isAgainstTheDead && this.#condition?.health === 0;
   }
 
   /** Whether the result is shown, until the next match begins. */
@@ -444,6 +488,26 @@ export class Match {
   /** Whether the player still has to choose how to begin. */
   get isBeginning(): boolean {
     return !this.#hasLived;
+  }
+
+  /** Asks to set something up. */
+  build(order: BuildOrder): void {
+    this.#connection.build(order);
+  }
+
+  /** Takes one of the finds that are offered to the player. */
+  take(find: Find): void {
+    this.#connection.take(find);
+  }
+
+  /** What is told of the player in a last stand, null in any other match. */
+  get defender(): Defender | null {
+    return this.#stand?.defenders.find(({ playerId }) => playerId === this.playerId) ?? null;
+  }
+
+  /** Says where the player wants to go from a position that has held. */
+  vote(choice: number): void {
+    this.#connection.vote(choice);
   }
 
   /** Asks to carry something else, which comes at the base or with the next life. */
@@ -484,6 +548,7 @@ export class Match {
   #gather(map: MapId, hour: Hour): void {
     this.#ruins.rebuild();
     this.#player = null;
+    this.#stand = null;
     this.#zones = [];
     this.#strongholds = [];
     this.#droppedWeapons = [];
@@ -493,6 +558,7 @@ export class Match {
     this.#stocks = [];
     this.#others = new Others();
     this.#ball = new BallInPlay();
+    this.#horde.forget();
     this.#comingShots = [];
     this.#comingEndings = [];
     this.#comingBreaches = [];

@@ -12,16 +12,17 @@ import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
-import { type DeploymentDesk, DeploymentScreen } from "./deployment-screen.tsx";
+import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
 import { DrivePanel } from "./drive-panel.tsx";
 import { FlightPanel } from "./flight-panel.tsx";
 import { FootballBar } from "./football-bar.tsx";
 import { GoalBadge } from "./goal-badge.tsx";
-import type { RecentNews } from "./hud-news.ts";
+import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
 import { planeFaultText } from "./plane-fault-text.ts";
 import { Prompt } from "./prompt.tsx";
+import { DeviceHint, StandHud, StandResult } from "./stand-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
 import { Summary } from "./summary.tsx";
@@ -53,6 +54,7 @@ type HudProps = {
 /** Everything drawn over the picture while playing. */
 export function Hud({ state, news, desk, teams, players, playerId, standings }: HudProps): JSX.Element {
   const isOver = standings?.isOver === true;
+  const { stand } = state;
   return (
     <>
       <Signs state={state} news={news} />
@@ -67,35 +69,44 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {state.respawnSeconds === null && (
         <>
           <Vitals state={state} />
-          <Hint state={state} />
+          {(stand === null || !(stand.isDown || isOver)) && <Hint state={state} />}
         </>
       )}
       {isOver && <Summary standings={standings} players={players} playerId={playerId} medals={state.medals} />}
-      {isOver ? (
-        <Result standings={standings} team={state.team} secondsLeft={state.secondsLeft ?? 0} />
-      ) : (
-        <Waiting state={state} news={news} desk={desk} />
-      )}
+      {isOver ? <Outcome state={state} standings={standings} /> : <Waiting state={state} news={news} desk={desk} />}
       {standings !== null && (isOver || state.wantsScores) && (
-        <Scoreboard standings={standings} teams={teams} players={players} playerId={playerId} />
+        <Scoreboard
+          standings={standings}
+          teams={stand === null ? teams : [teams[0]]}
+          players={players}
+          playerId={playerId}
+        />
       )}
     </>
   );
 }
 
 /** What flashes up around the middle: hits and wounds. */
-function Signs({ state, news: { hit, hurt } }: Pick<HudProps, "state" | "news">): JSX.Element {
+function Signs({ state, news: { hit, hurt, damage } }: Pick<HudProps, "state" | "news">): JSX.Element {
   return (
     <>
       {state.respawnSeconds === null && state.isInScope && <div class="scope" />}
       {hit !== null && <div key={`hit ${hit.number}`} class={markerClass(hit)} />}
       {hurt !== null && <div key={`hurt ${hurt.number}`} class="hurt" style={{ rotate: `${hurt.angle}rad` }} />}
+      {damage.map(({ number, amount, isSore, isKill }) => (
+        <p key={`damage ${number}`} class={`damage way-${number % 5} ${toll({ isSore, isKill })}`}>
+          {amount}
+        </p>
+      ))}
     </>
   );
 }
 
-/** How the match stands. */
+/** How the match stands, whatever it is about. */
 function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" | "standings">): JSX.Element | null {
+  if (state.stand !== null) {
+    return <StandHud stand={state.stand} />;
+  }
   return standings === null ? null : (
     <>
       <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
@@ -103,6 +114,15 @@ function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" 
       {state.zones !== null && state.deployment === null && <ZoneBar zones={state.zones} />}
     </>
   );
+}
+
+/** How the match has ended. */
+function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): JSX.Element | null {
+  const secondsLeft = state.secondsLeft ?? 0;
+  if (state.stand !== null) {
+    return <StandResult stand={state.stand} secondsLeft={secondsLeft} />;
+  }
+  return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
 }
 
 type WaitingProps = Pick<HudProps, "state" | "news" | "desk">;
@@ -116,9 +136,12 @@ function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | n
   if (respawnSeconds !== null && state.football !== null) {
     return <p class="substitute">Your next tank comes in {respawnSeconds}</p>;
   }
-  return deployment === null || state.wantsScores ? null : (
-    <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
-  );
+  if (deployment !== null) {
+    return state.wantsScores ? null : (
+      <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
+    );
+  }
+  return respawnSeconds === null || state.stand === null ? null : <Missed fate={fate} />;
 }
 
 function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): string {
@@ -264,6 +287,16 @@ function WalkersHint({
   );
 }
 
+function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Element {
+  return revival > 0 ? (
+    <p class="prompt">
+      <progress value={revival} aria-label={`Helping ${name} up`} />
+    </p>
+  ) : (
+    <Prompt isHeld prompt={{ before: "Help", name, after: "up" }} />
+  );
+}
+
 function PilotsHint({ flight }: { flight: HudFlight | null }): JSX.Element | null {
   if (flight?.isLost === true) {
     return flight.canBailOut ? <Prompt prompt={{ before: "Bail", name: "out", after: "" }} /> : null;
@@ -283,9 +316,18 @@ function PilotsHint({ flight }: { flight: HudFlight | null }): JSX.Element | nul
 
 /** What the player could do now with a key that is easily forgotten. */
 function Hint({ state }: { state: HudState }): JSX.Element | null {
-  const { vehicle, flight } = state;
+  const { vehicle, flight, stand } = state;
+  if (stand !== null && stand.patient !== null) {
+    return <HelpHint {...stand.patient} />;
+  }
   if (vehicle === null) {
-    return <WalkersHint state={state} />;
+    const device = stand?.device ?? null;
+    return (
+      <div class="prompts">
+        <WalkersHint state={state} />
+        {device !== null && <DeviceHint device={device} />}
+      </div>
+    );
   }
   if (state.football !== null) {
     return (
@@ -339,4 +381,21 @@ function NumberKey({ number, does }: { number: number; does: string }): JSX.Elem
       <kbd>{number}</kbd> {does}
     </span>
   );
+}
+
+/** For someone who has died in a last stand. They come back by themselves as soon as it is quiet. */
+function Missed({ fate }: { fate: Kill | null }): JSX.Element {
+  return (
+    <div class="fallen">
+      <p>{fate === null ? "You fell" : <Fate kill={fate} />}</p>
+      <p class="countdown">Back when this push or march is over</p>
+    </div>
+  );
+}
+
+function toll({ isSore, isKill }: { isSore: boolean; isKill: boolean }): string {
+  if (isKill) {
+    return "kill";
+  }
+  return isSore ? "sore" : "";
 }

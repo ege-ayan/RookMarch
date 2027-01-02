@@ -1,8 +1,10 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { DUD_PARK } from "@rookmarch/shared/maps/dud-park/dud-park";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
+import { mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 import { encodeCommands, encodeHello, encodeLoadout, encodeOrder } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
@@ -14,7 +16,7 @@ import {
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, Difficulty, Side, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { FOOTBALL_TEAM_SIZE, MAX_PLAYERS, Mode, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { FOOTBALL_TEAM_SIZE, MAX_PLAYERS, Mode, STAND_PLAYERS, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { FREE_ZONE } from "@rookmarch/shared/zones";
@@ -84,7 +86,12 @@ beforeEach(() => {
     hasHost: true,
     settings,
     bots: [],
-    arenaOf: (map) => (map === MapId.dudPark ? park : arena),
+    arenaOf: (map) => {
+      if (map === MapId.dudPark) {
+        return park;
+      }
+      return map === MapId.mortain ? new Arena(buildStage(mapOf(map))) : arena;
+    },
     random: () => 0.5,
     visited: () => undefined,
   });
@@ -177,6 +184,13 @@ describe("a room with a host", () => {
     expect(news?.ball?.place[0]).toBe(512);
   });
 
+  it("forgets the map of a battle for a last stand", () => {
+    host.order({ order: OrderType.settle, settings: { mode: Mode.lastStand } });
+    expect(host.plan.settings.map).toBeNull();
+    host.order({ order: OrderType.settle, settings: { map: MapId.berlin } });
+    expect(host.plan.settings.map).toBeNull();
+  });
+
   it("lets people change sides during a match, and come back to the plan after it", () => {
     host.order({ order: OrderType.start });
     host.order({ order: OrderType.move, side: Side.east });
@@ -199,6 +213,36 @@ describe("a room with a host", () => {
     host.order({ order: OrderType.remove, id: 1 });
     expect(stranger.closedWith).toBe(CloseCode.sentAway);
     expect(host.plan.members).toHaveLength(1);
+  });
+
+  it("brings everybody onto one side against the dead, if they are few enough", () => {
+    host.addBot(ace);
+    const friends = Array.from({ length: STAND_PLAYERS }, (_, index) => new Member(room, `Friend ${index}`));
+    const stand = { ...settings, mode: Mode.lastStand };
+    host.order({ order: OrderType.settle, settings: stand });
+    expect(host.plan.settings.mode).toBe(Mode.battle);
+    for (const friend of friends.slice(0, 1)) {
+      room.leave(friend);
+    }
+    host.order({ order: OrderType.settle, settings: stand });
+    expect(host.plan.settings.mode).toBe(Mode.lastStand);
+    expect(host.plan.members.map(({ side }) => side)).toEqual(Array.from({ length: STAND_PLAYERS }, () => Side.west));
+  });
+
+  it("puts everybody at the position for a last stand, and tells them how it stands", () => {
+    host.addBot(ace);
+    const friend = new Member(room, "Ada");
+    host.order({ order: OrderType.settle, settings: { ...settings, mode: Mode.lastStand } });
+    expect(host.plan).toMatchObject({ settings: { mode: Mode.lastStand }, firstMap: MapId.mortain });
+    host.order({ order: OrderType.start });
+    for (let tick = 0; tick < 10; tick += 1) {
+      room.step();
+    }
+    for (const { received } of [host, friend]) {
+      const told = received.find((message) => message.type === ServerMessageType.stand);
+      expect(told?.defenders.map(({ fate }) => fate)).toEqual([Fate.up, Fate.up]);
+      expect(received.some((message) => message.type === ServerMessageType.horde)).toBe(true);
+    }
   });
 
   it("tells everybody how it stands with the zones, if it is about them", () => {
