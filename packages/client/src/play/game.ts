@@ -27,6 +27,7 @@ import {
 } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
+import { BANDAGED_HEALTH, heldBy, StrongholdKind } from "@rookmarch/shared/strongholds";
 import { Team } from "@rookmarch/shared/team";
 import type { Actor, Ride } from "@rookmarch/shared/vehicles/actor";
 import { isBeyondBorder } from "@rookmarch/shared/vehicles/airspace";
@@ -1448,6 +1449,12 @@ export class Game {
     }
   }
 
+  /** Whether the player's team holds the hospital, which gives everybody in it more health. */
+  #isBandaged({ team, strongholds }: Match): boolean {
+    const kinds = this.#battlefield.map.strongholds.map(({ kind }) => kind);
+    return heldBy(team, kinds, strongholds).has(StrongholdKind.hospital);
+  }
+
   #hudState(now: number): HudState | null {
     const match = this.#match;
     const actor = match?.player?.actor;
@@ -1463,8 +1470,7 @@ export class Game {
     return {
       team: match.team,
       health,
-      // Whoever holds the hospital gives their team more than anybody has by themselves.
-      fullHealth: Math.max(health, fullHealth(soldier)),
+      fullHealth: fullHealth(soldier) + (this.#isBandaged(match) ? BANDAGED_HEALTH : 0),
       weapon: hasTrigger(ride) ? weapon : null,
       isAiming,
       isInScope: ride === null && this.#view.isInScope,

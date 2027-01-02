@@ -83,7 +83,7 @@ function Health({ health, full }: { health: number; full: number }): JSX.Element
     <div class={health <= LOW_HEALTH ? "health low" : "health"}>
       <output aria-label="Health">{health}</output>
       <span class="bar" aria-hidden="true">
-        <i style={{ width: `${(health / full) * 100}%` }} />
+        <i style={{ width: `${Math.min(1, health / full) * 100}%` }} />
       </span>
     </div>
   );
@@ -147,7 +147,7 @@ function Rounds({ weapon }: { weapon: HudWeapon }): JSX.Element | null {
 function Slots({ gear: { slots, utility }, isBuilding }: { gear: HudGear; isBuilding: boolean }): JSX.Element {
   const key = useKeyNames();
   return (
-    <ul class="slots" aria-label="What you carry">
+    <ul class="gear" aria-label="What you carry">
       {slots.map(({ key: number, weapon, isHeld }) => (
         <li key={number} class={isHeld && !isBuilding ? "in-hand" : undefined}>
           <Icon outline={weaponOutline(weapon)} name={WEAPON_NAMES[weapon]} />

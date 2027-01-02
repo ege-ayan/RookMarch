@@ -90,8 +90,10 @@
   text-align: left;
 }
 
+/* As wide as everything that there is to find, as a second line would push others off the screen. */
 .stand-table :is(th, td):last-child {
-  width: 12rem;
+  width: 16.6rem;
+  white-space: nowrap;
 }
 
 .stand-table td {
@@ -114,8 +116,12 @@
   color: var(--faded);
 }
 
+.stand-table .finds {
+  font-size: 0.85rem;
+}
+
 .stand-table .finds .icon {
-  margin-left: 0.4rem;
+  margin-left: 0.25rem;
   color: var(--highlight);
 }
 
@@ -130,7 +136,7 @@
 }
 
 :is(.stand-result, .stand-scores) .stand-table {
-  width: 44rem;
+  width: 47rem;
 }
 
 .stand-result .stand-table {

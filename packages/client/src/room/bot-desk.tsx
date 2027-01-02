@@ -1,9 +1,10 @@
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
-import { DIFFICULTIES, Difficulty, type Side } from "@rookmarch/shared/room-plan";
+import { DIFFICULTIES, type Side } from "@rookmarch/shared/room-plan";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
 
+import { commonDifficulty, NO_REQUEST, sharedDifficulty } from "./bot-difficulty.ts";
 import { BotRow } from "./bot-row.tsx";
 import { DIFFICULTY_CLASSES, DIFFICULTY_NAMES } from "./plan-names.ts";
 import type { PlannedBot } from "./team-panel.tsx";
@@ -19,13 +20,12 @@ type BotDeskProps = {
 
 /** Where the host says how many bots a side has, and how good they are: all of them alike, or each on its own. */
 export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.Element {
-  const [wanted, setWanted] = useState<Difficulty>(Difficulty.regular);
+  const [request, setRequest] = useState(NO_REQUEST);
   const [isOpen, setIsOpen] = useState(false);
-  const shared = sharedDifficulty(bots);
-  const current = bots.length === 0 ? wanted : shared;
+  const current = commonDifficulty(bots, request);
   const add = (howMany: number): void => {
     for (let added = 0; added < howMany; added += 1) {
-      order({ order: OrderType.addBot, bot: { side, trade: null, difficulty: current ?? wanted } });
+      order({ order: OrderType.addBot, bot: { side, trade: null, difficulty: current ?? request.difficulty } });
     }
   };
   const remove = (leaving: readonly PlannedBot[]): void => {
@@ -83,9 +83,10 @@ export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.El
             class={DIFFICULTY_CLASSES[difficulty]}
             aria-pressed={difficulty === current}
             onClick={() => {
-              setWanted(difficulty);
-              for (const bot of bots.filter((one) => one.difficulty !== difficulty)) {
-                order({ order: OrderType.changeBot, id: bot.id, bot: { difficulty } });
+              setRequest({ difficulty, ids: bots.map(({ id }) => id) });
+              // To those who are like that already as well, as an earlier request may still be on its way.
+              for (const { id } of bots) {
+                order({ order: OrderType.changeBot, id, bot: { difficulty } });
               }
             }}
           >
@@ -102,7 +103,7 @@ export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.El
             setIsOpen(!isOpen);
           }}
         >
-          Set up each bot{shared === null && ", as they are mixed"}
+          Set up each bot{current === null && ", as they are mixed"}
         </button>
       )}
       {isOpen && bots.length > 0 && (
@@ -113,6 +114,7 @@ export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.El
               bot={bot}
               team={team}
               onChange={(change) => {
+                setRequest({ ...request, ids: [] });
                 order({ order: OrderType.changeBot, id: bot.id, bot: change });
               }}
               onRemove={() => {
@@ -146,12 +148,4 @@ export function BotSummary({ count, bots }: { count: number; bots: readonly Plan
       {shared === null && bots.length > 0 && <span>Mixed</span>}
     </p>
   );
-}
-
-/** Null when they differ, and for none at all. */
-function sharedDifficulty(bots: readonly PlannedBot[]): Difficulty | null {
-  const [first, ...others] = bots;
-  return first !== undefined && others.every(({ difficulty }) => difficulty === first.difficulty)
-    ? first.difficulty
-    : null;
 }

@@ -114,7 +114,7 @@
   line-height: 3.6rem;
 }
 
-.slots {
+.gear {
   display: flex;
   gap: 1rem;
   padding: 0;
@@ -122,7 +122,7 @@
 }
 
 /* In each one lie the drawing, a line under what is in the hands, and the key. */
-.slots li {
+.gear li {
   display: grid;
   grid-template-rows: 1.9rem auto;
   justify-items: center;
@@ -131,11 +131,11 @@
   opacity: 0.7;
 }
 
-.slots .icon {
+.gear .icon {
   align-self: center;
 }
 
-.slots :is(small, output) {
+.gear :is(small, output) {
   width: 100%;
   padding-top: 0.25rem;
   border-top: 0.18rem solid transparent;
@@ -143,15 +143,15 @@
   text-align: center;
 }
 
-.slots .in-hand {
+.gear .in-hand {
   opacity: 1;
 }
 
-.slots .in-hand small {
+.gear .in-hand small {
   border-color: var(--signal);
 }
 
-.slots .none {
+.gear .none {
   opacity: 0.35;
 }
 

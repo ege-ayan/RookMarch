@@ -307,6 +307,10 @@ progress::-moz-progress-bar {
   background: rgb(232 220 181 / 0.16);
 }
 
+.lifeline[hidden] {
+  display: none;
+}
+
 .lifeline i {
   background: #ff7a4d;
   transition: width 1s linear;

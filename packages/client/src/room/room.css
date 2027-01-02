@@ -64,9 +64,15 @@
   align-self: start;
   max-height: 100%;
   min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
   padding: 0.9rem 1.1rem;
   background: rgb(16 18 12 / 0.78);
   border-top: 0.25rem solid currentcolor;
+}
+
+.team > :not(:has(> .bots)) {
+  flex: none;
 }
 
 .team > :not(header) {
@@ -189,13 +195,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 0;
 }
 
 .bot-desk,
 .bot-summary {
   padding-top: 0.7rem;
   border-top: 2px solid rgb(232 220 181 / 0.16);
+}
+
+/* Enough to see a few of them, before the whole side has to be scrolled. */
+.bot-desk:has(.bots) {
+  min-height: 14rem;
 }
 
 .bot-summary {

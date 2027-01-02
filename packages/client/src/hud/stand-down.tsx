@@ -11,7 +11,9 @@ export function StandDown({ self: { seconds, revival, hasHope }, nearest }: Stan
     <section class="lying" role="status">
       <h2>{revival > 0 ? "Somebody helps you up" : "You are down"}</h2>
       <strong>{seconds}</strong>
-      {revival > 0 ? <progress value={revival} aria-label="Getting up" /> : <Lifeline seconds={seconds} />}
+      {revival > 0 && <progress value={revival} aria-label="Getting up" />}
+      {/* It stays, as it has to know how long they had if the help stops. */}
+      <Lifeline seconds={seconds} isHidden={revival > 0} />
       <p>
         <WayUp hasHope={hasHope} nearest={nearest} />
         <small>You can still crawl and shoot</small>

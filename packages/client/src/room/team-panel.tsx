@@ -11,6 +11,7 @@ import { TRADE_NAMES } from "../hud/weapon-names.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import { BotDesk, BotSummary } from "./bot-desk.tsx";
+import { currentTrade } from "./current-trade.ts";
 import { InviteButton } from "./invite-button.tsx";
 
 type Person = Extract<RoomMember, { name: string }>;
@@ -56,7 +57,7 @@ export function TeamPanel({ code, side, team, plan, players, order }: TeamPanelP
       <Places people={people.length} bots={bots} places={places} />
       <ul class={people.length > MOST_IN_TALL_ROWS ? "people tight" : "people"}>
         {people.map((person) => (
-          <PersonRow key={person.id} person={person} team={team} plan={plan} order={order} />
+          <PersonRow key={person.id} person={person} team={team} plan={plan} players={players} order={order} />
         ))}
       </ul>
       {isOwn && people.length < places && <InviteButton code={code} label="+ Invite a friend" />}
@@ -114,10 +115,11 @@ function placeClass(place: number, people: number, bots: number): string | undef
   return place < people + bots ? "bot" : undefined;
 }
 
-type PersonRowProps = { person: Person; team: Team; plan: PlanNews; order: (order: RoomOrder) => void };
+type PersonRowProps = { person: Person } & Pick<TeamPanelProps, "team" | "plan" | "players" | "order">;
 
-function PersonRow({ person, team, plan, order }: PersonRowProps): JSX.Element {
-  const { id, name, trade } = person;
+function PersonRow({ person, team, plan, players, order }: PersonRowProps): JSX.Element {
+  const { id, name } = person;
+  const trade = currentTrade(person, players);
   const isSelf = id === plan.selfId;
   const isHost = plan.hostId === plan.selfId;
   return (

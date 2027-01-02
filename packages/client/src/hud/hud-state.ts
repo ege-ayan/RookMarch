@@ -248,11 +248,10 @@ export function hudGear({ soldier: { arms, body }, ride }: Actor, plates: number
     { slot: Slot.second, weapon: weapons.second },
     { slot: Slot.blade, weapon: weapons.blade },
   ];
-  const held = heldWeapon(arms);
   const isInWater = isSwimming(body);
   const breath = Math.ceil((body.airTicks / MOST_AIR_TICKS) * BREATHS) / BREATHS;
   return {
-    slots: carried.map(({ slot, weapon }) => ({ key: slot, weapon, isHeld: weapon === held })),
+    slots: carried.map(({ slot, weapon }) => ({ key: slot, weapon, isHeld: slot === arms.slot })),
     utility: { weapon: thrown, left: thrownLeft },
     plates,
     isBraced,

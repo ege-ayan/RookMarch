@@ -99,6 +99,8 @@ test("a quick match brings strangers together, and the browser remembers their n
   await expect(second.getByText(/^\d+ (person is|people are) playing now$/)).toBeVisible();
   await second.getByRole("button", { name: "Quick match" }).click();
   await expect(second).toHaveURL(address);
+  // The address is there before the room has let them in.
+  await expect(second.getByRole("list", { name: "Go into battle" })).toBeVisible({ timeout: 20_000 });
   await second.goto("/");
   await expect(second.getByLabel("Your name")).toHaveValue("Ada");
 });
