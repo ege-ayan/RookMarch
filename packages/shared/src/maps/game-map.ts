@@ -1,86 +1,16 @@
 import type { Position } from "../movement/collision.ts";
-import type { EngineKind } from "../night/engines.ts";
-import type { StoreKind } from "../night/stores.ts";
 import type { StrongholdKind } from "../strongholds.ts";
 import type { Team } from "../team.ts";
 import type { GunKind } from "../vehicles/fixed-gun.ts";
 import type { PlaneKind } from "../vehicles/plane-kinds.ts";
 import type { TankKind } from "../vehicles/tank-kinds.ts";
-import type { BlockBox, GroundHeight, VoxelWorld } from "../world/voxel-world.ts";
+import type { GroundHeight, VoxelWorld } from "../world/voxel-world.ts";
 
 /** In metres from the north-west corner of the world, or in blocks where that is said. */
 export type FlatPlace = readonly [x: number, z: number];
 
-/** A part of the world in whole metres. */
-export type Area = { x: number; z: number; width: number; depth: number };
-
-/** How a map is played against the dead. */
-export type NightPlan = {
-  /** What they can walk on. */
-  area: Area;
-  /** Where the people start. */
-  start: SpawnArea;
-  /** Where the dead come in. */
-  breaches: readonly Breach[];
-  /** Where people spend what they earn. */
-  stores: readonly StoreSite[];
-  /** What keeps them out of the rest of the map until they pay for it together. */
-  doors: readonly DoorSite[];
-  /** What else there is to pay for that does something. */
-  engines: readonly EngineSite[];
-};
-
-export const BreachKind = {
-  /** They climb over the sill. */
-  window: 0,
-  /** They dig themselves out of snow or soil. */
-  ground: 1,
-  /** They fall through the ceiling. */
-  ceiling: 2,
-  /** They come out of the fire. */
-  chimney: 3,
-  /** The doors open, and it is not empty. */
-  lift: 4,
-  /** One of the drawers of the Office of Night Work. */
-  drawer: 5,
-} as const;
-export type BreachKind = (typeof BreachKind)[keyof typeof BreachKind];
-
-/** Where one of the dead comes in, and which way it looks then. */
-export type Breach = { kind: BreachKind; feet: Position; yaw: number };
-
-/** How high something stands, in metres, where there is more than one floor. Without it, on the lowest. */
-type OnFloor = { level?: number };
-
-/** A store and which way its front looks. */
-export type StoreSite = OnFloor & { kind: StoreKind; at: FlatPlace; yaw: number };
-
-/** A door that somebody can pay for from both sides. It is gone for the rest of the night then. */
-export type DoorSite = OnFloor & {
-  name: string;
-  /** For four people. Fewer pay a quarter each. */
-  price: number;
-  /** Its middle. */
-  at: FlatPlace;
-  /** Everything in here goes away with it. */
-  box: BlockBox;
-};
-
-/** Something that works for whoever pays for it. */
-export type EngineSite = OnFloor & {
-  kind: EngineKind;
-  name: string;
-  /** Where one pays, and which way its front looks. */
-  at: FlatPlace;
-  yaw: number;
-  /** Where it does what it does, in metres. Nothing for what works everywhere, or for whoever pays. */
-  reach?: { from: Position; to: Position };
-  /** Where a lift goes to. */
-  exit?: Position;
-};
-
 /** A few places to start beside each other, and which way to look then: towards the battle. */
-export type SpawnArea = OnFloor & { places: readonly FlatPlace[]; yaw: number };
+export type SpawnArea = { places: readonly FlatPlace[]; yaw: number };
 
 /** Where a vehicle comes into the battle, an aircraft high above it, or where a fixed gun stands. `make` is the side that built it and starts with it. */
 export type VehicleSite<Kind> = {
@@ -103,7 +33,6 @@ export const MapId = {
   mortain: 3,
   prokhorovka: 4,
   trieste: 5,
-  hotelMorgenruh: 6,
 } as const;
 export type MapId = (typeof MapId)[keyof typeof MapId];
 
@@ -137,6 +66,4 @@ export type GameMap = {
   cars: readonly VehicleStand<typeof TankKind.car>[];
   /** Where tanks have room to fight. */
   tankPosts: readonly FlatPlace[];
-  /** Null for a map without a night. */
-  night: NightPlan | null;
 };

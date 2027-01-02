@@ -1,8 +1,6 @@
-import { firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
+import { firstBodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { extrasOf, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
-import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { firstArmour } from "@rookmarch/shared/vehicles/armour";
 import type { Material } from "@rookmarch/shared/world/material";
@@ -12,7 +10,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { planeOf, type Scenery } from "./scenery.ts";
 
 /** `air` is where a shell bursts that has met nothing. */
-export const Surface = { block: 0, body: 1, armour: 2, air: 3, dead: 4 } as const;
+export const Surface = { block: 0, body: 1, armour: 2, air: 3 } as const;
 export type Surface = (typeof Surface)[keyof typeof Surface];
 
 /** What a line meets first. `material` is null for what is not a block. */
@@ -42,17 +40,13 @@ export function firstMet(world: VoxelWorld, scenery: Scenery, viewerId: number, 
   return first === undefined ? null : { ...metAt(first, block, way), victim: first.victim };
 }
 
-function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, way: Way): Meeting[] {
+function metAmong({ poses, tanks, planes }: Scenery, viewerId: number, way: Way): Meeting[] {
   const { from, to, fuse, pierced = NOBODY } = way;
   const bodies = poses
     .filter(({ isAlive, id }) => isAlive && id !== viewerId && planeOf(id, planes) === null)
     .map((pose) => {
       return { share: firstBodyPart(pose, from, to)?.share, surface: Surface.body, victim: `soldier ${pose.id}` };
     });
-  const dead = zombies.map((zombie) => {
-    const share = firstBodyPart(targetOf(zombie), from, to)?.share;
-    return { share, surface: Surface.dead, victim: `zombie ${zombie.id}` };
-  });
   const hulls = tanks
     .filter(({ driverId, gunnerId }) => driverId !== viewerId && gunnerId !== viewerId)
     .map((tank) => ({ share: firstArmour(tank, from, to)?.share, surface: Surface.armour, victim: null }));
@@ -61,14 +55,9 @@ function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, 
     .map((plane) => {
       return { share: firstAirframe(plane, from, to, fuse) ?? undefined, surface: Surface.armour, victim: null };
     });
-  return [...bodies, ...dead, ...hulls, ...airframes].flatMap(({ share, surface, victim }) =>
+  return [...bodies, ...hulls, ...airframes].flatMap(({ share, surface, victim }) =>
     share === undefined || (victim !== null && pierced.has(victim)) ? [] : [{ share, surface, victim }],
   );
-}
-
-function targetOf({ kind, feet, yaw, hasLegs, hasHelmet }: ZombiePose): Target {
-  const { size } = ZOMBIE_TRAITS[kind];
-  return { feet, yaw, isCrouched: !hasLegs, size, extras: extrasOf(kind, hasHelmet) };
 }
 
 function metAt({ share, surface }: Pick<Meeting, "share" | "surface">, block: BlockHit | null, { from, to }: Way): Met {

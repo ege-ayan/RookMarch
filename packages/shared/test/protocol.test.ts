@@ -10,14 +10,6 @@ import { MEDALS, Title } from "../src/honours.ts";
 import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
-import { Affliction } from "../src/night/afflictions.ts";
-import { Boon } from "../src/night/boons.ts";
-import { Drink } from "../src/night/drinks.ts";
-import { EngineStatus } from "../src/night/engines.ts";
-import { Fate, NightPhase, ToyKind } from "../src/night/night-state.ts";
-import { Omen } from "../src/night/omens.ts";
-import { PuddleKind } from "../src/night/puddles.ts";
-import { ZombieAction, ZombieKind } from "../src/night/zombie-kinds.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
 import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
@@ -31,11 +23,9 @@ import {
   encodeOrder,
   encodePing,
   encodeBeacon as encodePointing,
-  encodePurchase,
   encodeRespawn,
   encodeSpawnPoint,
 } from "../src/protocol/client-message.ts";
-import { FallMeans, type ZombiePose } from "../src/protocol/night-messages.ts";
 import { CrateKind, hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
 import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import { OrderType, type PlanNews, type RoomOrder } from "../src/protocol/room-messages.ts";
@@ -48,14 +38,11 @@ import {
   encodeChunkChecksum,
   encodeCrush,
   encodeDroppedWeapons,
-  encodeFall,
   encodeHit,
-  encodeHorde,
   encodeHurt,
   encodeKill,
   encodeMedals,
   encodeNextMap,
-  encodeNight,
   encodePlan,
   encodePong,
   encodeRestart,
@@ -122,7 +109,6 @@ const settings = {
   mode: Mode.battle,
   map: MapId.stalingrad,
   hour: null,
-  nightAct: 3,
   hasFriendlyFire: true,
   isOpen: false,
   matchMinutes: 30,
@@ -180,10 +166,9 @@ const self: Soldier = {
   },
   arms: {
     weapons: { first: Weapon.panzerschreck, second: Weapon.luger, blade: Weapon.sabre },
-    isRationed: true,
     slot: Slot.second,
     drawTicks: 20,
-    thrown: Weapon.alarmClock,
+    thrown: Weapon.molotov,
     thrownLeft: 1,
     throwTicks: 22,
     blowTicks: 31,
@@ -195,10 +180,6 @@ const self: Soldier = {
     blade: { rounds: 1, waitTicks: 2, reloadTicks: 0, isTriggerFree: true, reserve: null },
   },
   isAlive: true,
-  isDown: true,
-  isPinned: true,
-  slowTicks: 7,
-  drinks: Drink.irishCoffee | Drink.bloodyMary,
 };
 const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, plates: 50 };
 const crates = [{ id: 7, kind: CrateKind.medicine, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
@@ -211,7 +192,6 @@ const stance = {
   isParachuting: true,
   isReloading: true,
   isMarked: true,
-  isDown: true,
   isClimbing: true,
   isSwimming: true,
   isLit: true,
@@ -252,7 +232,7 @@ describe("messages arrive as they were sent", () => {
 
   it("from the server", () => {
     const welcome = {
-      mode: Mode.night,
+      mode: Mode.zones,
       map: MapId.mortain,
       hour: Hour.night,
       playerId: 7,
@@ -292,8 +272,8 @@ describe("messages arrive as they were sent", () => {
 
   it("about what people plan in a room", () => {
     const type = ServerMessageType.plan;
-    const others = [Mode.night, Mode.zones].map((mode) => ({ ...plan, settings: { ...settings, mode, map: null } }));
-    for (const news of [plan, { ...plan, hostId: null, votedId: 7 }, ...others]) {
+    const zones = { ...plan, settings: { ...settings, mode: Mode.zones, map: null } };
+    for (const news of [plan, { ...plan, hostId: null, votedId: 7 }, zones]) {
       expect(decodeServerMessage(encodePlan(news))).toEqual({ type, ...news });
     }
     const orders: RoomOrder[] = [
@@ -302,7 +282,6 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.settle, settings: { hour: null } },
       { order: OrderType.settle, settings: { hour: Hour.night } },
       { order: OrderType.settle, settings: { isOpen: false } },
-      { order: OrderType.settle, settings: { nightAct: 4 } },
       { order: OrderType.settle, settings: { matchMinutes: 5 } },
       { order: OrderType.settle, settings: { pointsToWin: 600 } },
       { order: OrderType.addBot, bot },
@@ -369,7 +348,7 @@ describe("messages arrive as they were sent", () => {
       speed: 46.5,
     });
     expect(arrived.type === ServerMessageType.shot && arrived.from[1]).toBeCloseTo(15.62, 1);
-    const hit = { part: HitPart.armour, isKill: true, damage: 412 };
+    const hit = { part: HitPart.armour, isKill: true };
     expect(decodeServerMessage(encodeHit(hit))).toEqual({ type: ServerMessageType.hit, ...hit });
     const kill = { killerId: 1, victimId: 23, means: KillMeans.crush, weapon: null };
     expect(decodeServerMessage(encodeKill(kill))).toEqual({ type: ServerMessageType.kill, ...kill });
@@ -640,64 +619,5 @@ describe("packets that are not of this protocol", () => {
 describe("the writer", () => {
   it.each([-1, 256, 1.5, Number.NaN])("refuses %d as a byte", (value) => {
     expect(() => new ByteWriter(1).uint8(value)).toThrow(RangeError);
-  });
-});
-
-describe("a night", () => {
-  it("tells of the dead to a centimetre, in few bytes", () => {
-    const zombies: [ZombiePose] = [
-      {
-        ...{ id: 255, kind: ZombieKind.runner, action: ZombieAction.climb, hasHelmet: true, hasLegs: false },
-        ...{ feet: [120.25, 14, 99.75], yaw: -1.5, afflictions: Affliction.burn | Affliction.shock },
-      },
-    ];
-    const packet = encodeHorde(77, zombies);
-    expect(packet.length).toBeLessThan(20);
-    const message = decodeServerMessage(packet);
-    expect(message).toMatchObject({ type: ServerMessageType.horde, tick: 77 });
-    const [zombie] = message.type === ServerMessageType.horde ? message.zombies : [];
-    const { feet: _feet, yaw: _yaw, ...looks } = zombies[0];
-    expect(zombie).toMatchObject(looks);
-    expect(zombie?.feet[0]).toBeCloseTo(120.25, 1);
-    expect(zombie?.yaw).toBeCloseTo(-1.5, 1);
-  });
-
-  it("takes what somebody wants to buy", () => {
-    const purchase = { store: 4, offer: 8 };
-    const message = decodeClientMessage(encodePurchase(purchase));
-    expect(message).toEqual({ type: ClientMessageType.purchase, ...purchase });
-  });
-
-  it("tells who of the dead has fallen", () => {
-    const news = { tick: 9, zombieId: 3, means: FallMeans.headshot, yaw: 0 };
-    expect(decodeServerMessage(encodeFall(news))).toEqual({ type: ServerMessageType.fall, ...news });
-  });
-
-  it("tells how it stands with everybody", () => {
-    const strength = { hasHope: true, polish: { first: 3, second: 0, blade: 1 }, heat: 2, coolsAt: 950 };
-    const survivor = { playerId: 3, points: 70_000, fate: Fate.down, until: 900, revival: 1, ...strength };
-    const state = { phase: NightPhase.wave, wave: 12, endsAt: 0, left: 300, survivors: [survivor] };
-    const omen = { kind: Omen.darkness, until: 640 };
-    const lying = { place: asSentPlace([12.5, 20, 200]), until: 700 };
-    const nothing = { heavies: [], puddles: [], toys: [], gifts: [], boons: [], doors: [], engines: [], omen };
-    const everything = {
-      heavies: [
-        { kind: ZombieKind.concierge, share: 0.2 },
-        { kind: ZombieKind.butcher, share: 1 },
-      ],
-      puddles: [{ ...lying, kind: PuddleKind.frost }],
-      omen: { kind: Omen.spades, until: 0 },
-      toys: [{ ...lying, kind: ToyKind.snowGlobe }],
-      gifts: [{ ...lying, kind: Boon.payday }],
-      boons: [{ kind: Boon.sureShot, until: 1200 }],
-      doors: [0, 1500, 190],
-      engines: [{ status: EngineStatus.works, until: 90_000 }],
-    };
-    for (const news of [
-      { ...state, ...nothing },
-      { ...state, ...everything },
-    ]) {
-      expect(decodeServerMessage(encodeNight(news))).toEqual({ type: ServerMessageType.night, ...news });
-    }
   });
 });

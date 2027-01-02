@@ -45,8 +45,6 @@ type PoseFlags = {
   isParachuting: boolean;
   /** An enemy whom a sniper of the receiver's team has marked. */
   isMarked: boolean;
-  /** Lies on the ground, badly hurt. */
-  isDown: boolean;
   /** Pulls themselves up on something. */
   isClimbing: boolean;
   /** Carries a torch that burns, or drives something with its lamps lit. */
@@ -126,11 +124,11 @@ const Flag = {
   alive: 4,
   parachuting: 8,
   marked: 16,
-  down: 32,
-  reloading: 64,
-  climbing: 128,
+  reloading: 32,
+  climbing: 64,
+  prone: 128,
 } as const;
-const MoreFlag = { lit: 1, swimming: 2, prone: 4 } as const;
+const MoreFlag = { lit: 1, swimming: 2 } as const;
 /** A lean is told in centimetres, from this far to the left on. */
 const LEAN = { steps: 100, zero: 128 } as const;
 const NOBODY = 0xff;
@@ -151,14 +149,12 @@ export function writePlayerPose(writer: ByteWriter, pose: PlayerPose): void {
       (pose.isAlive ? Flag.alive : 0) |
       (pose.isParachuting ? Flag.parachuting : 0) |
       (pose.isMarked ? Flag.marked : 0) |
-      (pose.isDown ? Flag.down : 0) |
       (pose.isReloading ? Flag.reloading : 0) |
-      (pose.isClimbing ? Flag.climbing : 0),
+      (pose.isClimbing ? Flag.climbing : 0) |
+      (pose.isProne ? Flag.prone : 0),
   );
   writer.uint8(HAND_WEAPONS.indexOf(pose.weapon)).uint8(Math.round(pose.lean * LEAN.steps) + LEAN.zero);
-  writer.uint8(
-    (pose.isLit ? MoreFlag.lit : 0) | (pose.isSwimming ? MoreFlag.swimming : 0) | (pose.isProne ? MoreFlag.prone : 0),
-  );
+  writer.uint8((pose.isLit ? MoreFlag.lit : 0) | (pose.isSwimming ? MoreFlag.swimming : 0));
 }
 
 export function readPlayerPose(reader: ByteReader): PlayerPose {
@@ -173,15 +169,14 @@ export function readPlayerPose(reader: ByteReader): PlayerPose {
     lean,
     isLit: (more & MoreFlag.lit) !== 0,
     isSwimming: (more & MoreFlag.swimming) !== 0,
-    isProne: (more & MoreFlag.prone) !== 0,
     isCrouched: (flags & Flag.crouched) !== 0,
     isAiming: (flags & Flag.aiming) !== 0,
     isAlive: (flags & Flag.alive) !== 0,
     isParachuting: (flags & Flag.parachuting) !== 0,
     isMarked: (flags & Flag.marked) !== 0,
-    isDown: (flags & Flag.down) !== 0,
     isReloading: (flags & Flag.reloading) !== 0,
     isClimbing: (flags & Flag.climbing) !== 0,
+    isProne: (flags & Flag.prone) !== 0,
   };
 }
 

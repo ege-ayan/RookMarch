@@ -8,7 +8,7 @@ export type PageChanges = Readonly<Record<string, { hash: string; changed: strin
 export const CHANGES_FILE = "pages.json";
 
 /** The same for as long as a page says the same. The bar and the foot of the site do not count. */
-export function hashOf({ title, description, body }: Page): string {
+function hashOf({ title, description, body }: Page): string {
   return createHash("sha256").update([title, description, body.text].join("\n")).digest("hex");
 }
 

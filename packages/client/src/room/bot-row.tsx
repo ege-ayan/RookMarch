@@ -24,17 +24,16 @@ type BotRowProps = {
   team: Team;
   /** Null for whoever may not change it. */
   change: { apply: (change: Partial<BotPlan>) => void; remove: () => void } | null;
-  hasLoadouts: boolean;
 };
 
 /** A bot in the list of a team, and for the host what to make of it. */
-export function BotRow({ bot, team, change, hasLoadouts }: BotRowProps): JSX.Element {
+export function BotRow({ bot, team, change }: BotRowProps): JSX.Element {
   const { trade, difficulty } = bot;
   if (change === null) {
     return (
       <li class="bot">
         <span class="name">Bot</span>
-        {hasLoadouts && <small>{trade === null ? ANY_TRADE : TRADE_NAMES[trade]}</small>}
+        <small>{trade === null ? ANY_TRADE : TRADE_NAMES[trade]}</small>
         <small class={DIFFICULTY_CLASSES[difficulty]}>{DIFFICULTY_NAMES[difficulty]}</small>
       </li>
     );
@@ -42,16 +41,14 @@ export function BotRow({ bot, team, change, hasLoadouts }: BotRowProps): JSX.Ele
   return (
     <li class="bot">
       <span class="name">Bot</span>
-      {hasLoadouts && (
-        <Picker
-          label="Loadout of the bot"
-          value={trade}
-          groups={TRADE_CHOICES[team]}
-          onChange={(wanted) => {
-            change.apply({ trade: wanted });
-          }}
-        />
-      )}
+      <Picker
+        label="Loadout of the bot"
+        value={trade}
+        groups={TRADE_CHOICES[team]}
+        onChange={(wanted) => {
+          change.apply({ trade: wanted });
+        }}
+      />
       <Picker
         label="Difficulty of the bot"
         value={difficulty}

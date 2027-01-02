@@ -50,11 +50,4 @@ export const GROUNDS: Readonly<Record<Material, Ground>> = {
   [Material.copper]: METAL,
   [Material.ash]: STONE,
   [Material.canvas]: DIRT,
-  [Material.carpet]: DIRT,
-  [Material.wallpaper]: STONE,
-  [Material.marble]: STONE,
-  [Material.panelling]: WOOD,
-  [Material.parquet]: WOOD,
-  [Material.tile]: STONE,
-  [Material.brass]: METAL,
 };

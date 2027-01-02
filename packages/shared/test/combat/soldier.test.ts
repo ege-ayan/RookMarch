@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sandbagWall } from "#/building/sandbags.ts";
-import { ARSENAL, HAND_WEAPONS, Weapon, WONDERS } from "#/combat/arsenal.ts";
+import { ARSENAL, HAND_WEAPONS, Weapon } from "#/combat/arsenal.ts";
 import { spreadOf } from "#/combat/bullet.ts";
 import { PRESETS, Trade } from "#/combat/loadouts.ts";
 import { enriched, freshSoldier, heldFirearm, idle, type Soldier, stepSoldier } from "#/combat/soldier.ts";
@@ -64,9 +64,8 @@ describe("a stab from behind another weapon", () => {
 });
 
 describe("ammunition", () => {
-  it("runs out for every weapon but a blade, and those of the night have more", () => {
-    const wonders = new Set<Weapon>(WONDERS);
-    for (const weapon of HAND_WEAPONS.filter((one) => !wonders.has(one))) {
+  it("runs out for every weapon but a blade", () => {
+    for (const weapon of HAND_WEAPONS) {
       const { isBlade, spares } = ARSENAL[weapon];
       expect(spares === null).toBe(isBlade);
     }

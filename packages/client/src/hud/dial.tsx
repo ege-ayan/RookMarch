@@ -1,7 +1,7 @@
 import type { ComponentChildren, JSX } from "preact";
 
 /** Degrees from straight up to where a scale begins and ends, clockwise. */
-export type Sweep = { from: number; to: number };
+type Sweep = { from: number; to: number };
 
 type DialProps = {
   /** What it measures, for whoever cannot see it. */

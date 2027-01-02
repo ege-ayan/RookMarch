@@ -87,7 +87,7 @@ export function teamName(team: Team | null): string {
 }
 
 /** For the buttons that show only what belongs to one side. */
-export function teamData(team: Team | null): Html {
+function teamData(team: Team | null): Html {
   return html` data-team="${classOf(team)}"`;
 }
 

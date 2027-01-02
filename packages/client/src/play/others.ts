@@ -5,7 +5,7 @@ import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
 
 import { PlaybackClock } from "../network/playback-clock.ts";
-import { type LivingScenery, NOTHING_SHOWN } from "./scenery.ts";
+import { NOTHING_SHOWN, type Scenery } from "./scenery.ts";
 
 /** Whoever or whatever is this much further on in the next report has not travelled there. */
 const REPLACED_METRES = { player: 12, tank: 3, plane: 60 } as const;
@@ -14,9 +14,9 @@ const REPLACED_METRES = { player: 12, tank: 3, plane: 60 } as const;
 export class Others {
   readonly #clock = new PlaybackClock();
   /** Oldest first. Only the first may lie before what is shown. */
-  #moments: (LivingScenery & { tick: number })[] = [];
+  #moments: (Scenery & { tick: number })[] = [];
 
-  heard(tick: number, scenery: LivingScenery, now: number): void {
+  heard(tick: number, scenery: Scenery, now: number): void {
     this.#clock.heard(tick, now);
     this.#moments.push({ ...scenery, tick });
   }
@@ -26,7 +26,7 @@ export class Others {
     return this.#clock.tickAt(now) ?? 0;
   }
 
-  at(now: number): LivingScenery {
+  at(now: number): Scenery {
     const tick = this.tickAt(now);
     this.#moments = this.#moments.slice(
       Math.max(

@@ -8,7 +8,7 @@
   font-size: 1.25rem;
 }
 
-/* There are more weapons and more of the dead than of anything else. */
+/* There are more weapons than anything else. */
 .foot .long {
   grid-column: span 2;
 }

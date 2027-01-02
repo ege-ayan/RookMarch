@@ -10,7 +10,6 @@
 **A free WW2 shooter made of blocks, in your browser.**<br>
 Twelve against twelve with tanks, planes and walls that break. No download, no account.
 
-[![CI](https://github.com/ege-ayan/RookMarch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ege-ayan/RookMarch/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ege-ayan/RookMarch?color=595f3c&label=release)](https://github.com/ege-ayan/RookMarch/releases/latest)
 [![Licence](https://img.shields.io/github/license/ege-ayan/RookMarch?color=595f3c&label=licence)](LICENSE)
 
@@ -119,7 +118,6 @@ The game is then on <http://localhost:5173>, and its server on port 8787. To pla
 |---|---|
 | [Plan](docs/PLAN.md) | What the game is, how it is built, and why |
 | [Maps](docs/MAPS.md) | Research, measurements and layouts of the maps |
-| [Night Shift](docs/ZOMBIES.md) | A night against the dead, closed until it is made anew |
 | [Coding standards](CODING_STANDARDS.md) | The rules that all code here follows |
 | [Contributing](CONTRIBUTING.md) | How to set up, test and send a change |
 | [Releasing](docs/RELEASING.md) | How a version goes online |

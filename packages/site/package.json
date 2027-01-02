@@ -13,7 +13,7 @@
     "deploy": "node scripts/release.ts"
   },
   "dependencies": {
-    "@fontsource/jersey-10": "^6.0.0",
+    "@fontsource/jersey-10": "^6.0.1",
     "@rookmarch/client": "workspace:*",
     "@rookmarch/shared": "workspace:*",
     "@rookmarch/tools": "workspace:*"
@@ -22,6 +22,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/turndown": "^5.0.6",
+    "@vitest/coverage-istanbul": "^5.1.2",
     "turndown": "^7.2.5",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",

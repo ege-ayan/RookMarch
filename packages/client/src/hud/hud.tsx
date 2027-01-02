@@ -12,15 +12,13 @@ import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
-import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
+import { type DeploymentDesk, DeploymentScreen } from "./deployment-screen.tsx";
 import { DrivePanel } from "./drive-panel.tsx";
 import { FlightPanel } from "./flight-panel.tsx";
-import type { Kill, RecentNews } from "./hud-news.ts";
+import type { RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
-import { NightHud, NightResult } from "./night-hud.tsx";
 import { planeFaultText } from "./plane-fault-text.ts";
-import { polishedName } from "./polished-names.ts";
 import { Prompt } from "./prompt.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
@@ -53,7 +51,6 @@ type HudProps = {
 /** Everything drawn over the picture while playing. */
 export function Hud({ state, news, desk, teams, players, playerId, standings }: HudProps): JSX.Element {
   const isOver = standings?.isOver === true;
-  const { night } = state;
   return (
     <>
       <Signs state={state} news={news} />
@@ -63,60 +60,39 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {news.capture !== null && state.deployment === null && (
         <CaptureBadge key={news.capture.number} capture={news.capture} />
       )}
-      {isOver ? null : <Progress state={state} news={news} teams={teams} standings={standings} />}
+      {isOver ? null : <Progress state={state} teams={teams} standings={standings} />}
       {state.respawnSeconds === null && (
         <>
           <Vitals state={state} />
           <Hint state={state} />
         </>
       )}
-      {isOver && night === null && (
-        <Summary standings={standings} players={players} playerId={playerId} medals={state.medals} />
+      {isOver && <Summary standings={standings} players={players} playerId={playerId} medals={state.medals} />}
+      {isOver ? (
+        <Result standings={standings} team={state.team} secondsLeft={state.secondsLeft ?? 0} />
+      ) : (
+        <Waiting state={state} news={news} desk={desk} />
       )}
-      {isOver ? <Outcome state={state} standings={standings} /> : <Waiting state={state} news={news} desk={desk} />}
       {standings !== null && (isOver || state.wantsScores) && (
-        <Scoreboard
-          standings={standings}
-          teams={night === null ? teams : [teams[0]]}
-          players={players}
-          playerId={playerId}
-        />
+        <Scoreboard standings={standings} teams={teams} players={players} playerId={playerId} />
       )}
     </>
   );
 }
 
-/** What flashes up around the middle: hits, wounds and money. */
-function Signs({ state, news: { hit, hurt, damage, points } }: Pick<HudProps, "state" | "news">): JSX.Element {
+/** What flashes up around the middle: hits and wounds. */
+function Signs({ state, news: { hit, hurt } }: Pick<HudProps, "state" | "news">): JSX.Element {
   return (
     <>
       {state.respawnSeconds === null && state.isInScope && <div class="scope" />}
       {hit !== null && <div key={`hit ${hit.number}`} class={markerClass(hit)} />}
       {hurt !== null && <div key={`hurt ${hurt.number}`} class="hurt" style={{ rotate: `${hurt.angle}rad` }} />}
-      {damage.map(({ number, amount, isSore, isKill }) => (
-        <p key={`damage ${number}`} class={`damage way-${number % 5} ${toll({ isSore, isKill })}`}>
-          {amount}
-        </p>
-      ))}
-      {state.night !== null && points !== null && (
-        <p key={`points ${points.number}`} class="earned">
-          +{points.amount}
-        </p>
-      )}
     </>
   );
 }
 
-/** How the match or the night stands. */
-function Progress({
-  state,
-  news,
-  teams,
-  standings,
-}: Pick<HudProps, "state" | "news" | "teams" | "standings">): JSX.Element | null {
-  if (state.night !== null) {
-    return <NightHud night={state.night} omen={news.omen} />;
-  }
+/** How the match stands. */
+function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" | "standings">): JSX.Element | null {
   return standings === null ? null : (
     <>
       <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
@@ -125,29 +101,17 @@ function Progress({
   );
 }
 
-/** How the match or the night has ended. */
-function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): JSX.Element | null {
-  const secondsLeft = state.secondsLeft ?? 0;
-  if (state.night !== null) {
-    return <NightResult night={state.night} secondsLeft={secondsLeft} />;
-  }
-  return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
-}
-
 type WaitingProps = Pick<HudProps, "state" | "news" | "desk">;
 
 /** For whoever is dead, or chooses how to come into the battle. */
 function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | null {
-  const { aftermath, deployment, respawnSeconds, hasAsked, team } = state;
+  const { aftermath, deployment, respawnSeconds, team } = state;
   if (aftermath !== null) {
     return fate === null || state.wantsScores ? null : <DeathCard kill={fate} aftermath={aftermath} />;
   }
-  if (deployment !== null) {
-    return state.wantsScores ? null : (
-      <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
-    );
-  }
-  return respawnSeconds === null ? null : <Fallen hasAsked={hasAsked} fate={fate} />;
+  return deployment === null || state.wantsScores ? null : (
+    <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
+  );
 }
 
 function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): string {
@@ -155,7 +119,7 @@ function markerClass({ part, isKill }: { part: HitPart; isKill: boolean }): stri
   return isKill ? `${kind} kill` : kind;
 }
 
-function Vitals({ state: { health, weapon, gear, vehicle, flight, night } }: { state: HudState }): JSX.Element {
+function Vitals({ state: { health, weapon, gear, vehicle, flight } }: { state: HudState }): JSX.Element {
   return (
     <>
       {flight !== null && <Flight flight={flight} />}
@@ -169,8 +133,8 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight, night } }: { s
       <div class="gear">
         {gear !== null && <Gear gear={gear} />}
         {weapon !== null && (
-          <span class={`polish-${night?.polish ?? 0}`}>
-            {polishedName(weapon.weapon, night?.polish ?? 0)} <Icon outline={weaponOutline(weapon.weapon)} name="" />
+          <span>
+            {WEAPON_NAMES[weapon.weapon]} <Icon outline={weaponOutline(weapon.weapon)} name="" />
           </span>
         )}
       </div>
@@ -195,12 +159,10 @@ function Gear({ gear: { utility, plates, isBraced } }: { gear: HudGear }): JSX.E
     <>
       {isBraced && <span class="braced">Steadied by sandbags</span>}
       {plates > 0 && <output aria-label="Plates">Plates {plates}</output>}
-      {utility !== null && (
-        <output class={utility.left === 0 ? "none" : ""} aria-label={WEAPON_NAMES[utility.weapon]}>
-          <kbd>{key(Action.utility)}</kbd> {`${WEAPON_NAMES[utility.weapon]} ${utility.left}`}{" "}
-          <Icon outline={weaponOutline(utility.weapon)} name="" />
-        </output>
-      )}
+      <output class={utility.left === 0 ? "none" : ""} aria-label={WEAPON_NAMES[utility.weapon]}>
+        <kbd>{key(Action.utility)}</kbd> {`${WEAPON_NAMES[utility.weapon]} ${utility.left}`}{" "}
+        <Icon outline={weaponOutline(utility.weapon)} name="" />
+      </output>
     </>
   );
 }
@@ -295,16 +257,6 @@ function WalkersHint({
   );
 }
 
-function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Element {
-  return revival > 0 ? (
-    <p class="prompt">
-      <progress value={revival} aria-label={`Helping ${name} up`} />
-    </p>
-  ) : (
-    <Prompt isHeld prompt={{ before: "Help", name, after: "up" }} />
-  );
-}
-
 function PilotsHint({ flight }: { flight: HudFlight | null }): JSX.Element | null {
   if (flight?.isLost === true) {
     return flight.canBailOut ? <Prompt prompt={{ before: "Bail", name: "out", after: "" }} /> : null;
@@ -324,14 +276,9 @@ function PilotsHint({ flight }: { flight: HudFlight | null }): JSX.Element | nul
 
 /** What the player could do now with a key that is easily forgotten. */
 function Hint({ state }: { state: HudState }): JSX.Element | null {
-  const { vehicle, flight, night } = state;
-  const patient = night?.patient ?? null;
-  if (patient !== null) {
-    return <HelpHint {...patient} />;
-  }
+  const { vehicle, flight } = state;
   if (vehicle === null) {
-    // A store says for itself what the key does.
-    return (night?.store ?? null) === null ? <WalkersHint state={state} /> : null;
+    return <WalkersHint state={state} />;
   }
   switch (vehicle.seat) {
     case Seat.driver:
@@ -377,23 +324,4 @@ function NumberKey({ number, does }: { number: number; does: string }): JSX.Elem
       <kbd>{number}</kbd> {does}
     </span>
   );
-}
-
-/** For someone who has died in the night. They come back with the next wave, if they want to. */
-function Fallen({ hasAsked, fate }: { hasAsked: boolean; fate: Kill | null }): JSX.Element {
-  return (
-    <div class="fallen">
-      <p>{fate === null ? "You fell" : <Fate kill={fate} />}</p>
-      <p class={hasAsked ? "countdown" : undefined}>
-        {hasAsked ? "Back when the wave is over" : <Key action={Action.jump} does="Respawn when the wave is over" />}
-      </p>
-    </div>
-  );
-}
-
-function toll({ isSore, isKill }: { isSore: boolean; isKill: boolean }): string {
-  if (isKill) {
-    return "kill";
-  }
-  return isSore ? "sore" : "";
 }

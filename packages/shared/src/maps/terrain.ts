@@ -1,5 +1,3 @@
-import type { FlatPlace } from "./game-map.ts";
-
 /** Scatters a pair of whole numbers into a whole number that looks random but never changes. */
 export function scatter(x: number, z: number): number {
   let mixed = Math.imul(x, 0x9e3779b1) ^ Math.imul(z, 0x85ebca6b);
@@ -60,13 +58,4 @@ export function levelled(pads: readonly Pad[], x: number, z: number): number {
     }
   }
   return height;
-}
-
-/** How far a place is from the straight line between two others. */
-export function wayTo([from, to]: readonly [FlatPlace, FlatPlace], x: number, z: number): number {
-  const [alongX, alongZ] = [to[0] - from[0], to[1] - from[1]];
-  const length = alongX ** 2 + alongZ ** 2;
-  const share = length === 0 ? 0 : ((x - from[0]) * alongX + (z - from[1]) * alongZ) / length;
-  const nearest = Math.min(1, Math.max(0, share));
-  return Math.hypot(x - from[0] - alongX * nearest, z - from[1] - alongZ * nearest);
 }

@@ -1,9 +1,8 @@
 name: CI
 
+# Not again on main: a pull request has to be up to date with it, so the very same code has passed there.
 on:
   pull_request:
-  push:
-    branches: [main]
   # A release runs all of it first.
   workflow_call:
 
@@ -28,9 +27,9 @@ jobs:
           - name: Types
             run: pnpm typecheck
           - name: Tests
-            run: pnpm --recursive --filter '!@rookmarch/server' run test
+            run: pnpm --recursive --filter '!@rookmarch/server' run test --coverage
           - name: Server tests
-            run: pnpm --filter @rookmarch/server run test
+            run: pnpm --filter @rookmarch/server run test --coverage
     steps:
       # Actions are pinned to commit SHAs: a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

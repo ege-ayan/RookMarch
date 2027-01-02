@@ -49,7 +49,7 @@ const FREE_HAND: Spot = [-3.6, -3.4, -5.4];
 const ELBOWS = { left: new Vector3(-0.5, -1, 0.15), right: new Vector3(0.85, -1, 0.3) } as const;
 
 /** How far somebody leans ahead, in radians: when they crouch, run, sprint, land, and get up from being hit. */
-const LEAN = { crouch: 0.5, run: 0.12, sprint: 0.16, landing: 0.3, flinch: 0.22, recoil: -0.07, down: -0.3 } as const;
+const LEAN = { crouch: 0.5, run: 0.12, sprint: 0.16, landing: 0.3, flinch: 0.22, recoil: -0.07 } as const;
 /** How far whoever lies is tipped ahead: their back on the elbows, their back once they are dead, and their hips. */
 const LYING = { propped: 1.23, dead: 1.5, hips: 1.45 } as const;
 /** How far the whole body goes along with a head that leans out, and how far the back bends for each metre of that. */
@@ -92,7 +92,7 @@ export class SoldierRig {
   pose({ pose, weapon, mount }: Posed, motion: Motion, place: Placing): void {
     const seat = mount?.seat ?? null;
     this.#lay(pose, motion);
-    this.#body.position.y = seat === null ? this.#legs.pose(motion, pose.isDown) : seatHeight(seat);
+    this.#body.position.y = seat === null ? this.#legs.pose(motion) : seatHeight(seat);
     this.#body.position.x = ((pose.lean * PEEK.along) / SOLDIER_VOXEL_METRES) * (1 - motion.fall);
     // The head stays where it is, and the legs go back.
     this.#body.position.z = TORSO_LENGTH * Math.sin(LYING.propped) * motion.prone;
@@ -111,7 +111,7 @@ export class SoldierRig {
     this.#root.updateMatrixWorld();
     this.#place(place, weapon, pose.isParachuting && pose.isAlive);
     const hasHandsFree = Math.max(motion.climb, motion.swim) < 0.5;
-    if (weapon !== null && pose.isLit && pose.isAlive && !pose.isDown && hasHandsFree) {
+    if (weapon !== null && pose.isLit && pose.isAlive && hasHandsFree) {
       place.torch(this.#torchOn(weapon));
     }
   }
@@ -125,12 +125,12 @@ export class SoldierRig {
     this.#root.rotation.set(back * tipped, yaw + turned * tipped, left * tipped);
   }
 
-  #poseTorso({ isDown, lean: peek }: PlayerPose, weapon: HandWeapon | null, motion: Motion): void {
+  #poseTorso({ lean: peek }: PlayerPose, weapon: HandWeapon | null, motion: Motion): void {
     const { stride, effort, sprint, ahead, aside, crouch, landing, flinch, recoil, heading, fall, prone } = motion;
     const upright = 1 - fall;
     const running = effort * (LEAN.run + sprint * LEAN.sprint) * ahead;
     const bent = crouch * LEAN.crouch + landing * LEAN.landing + flinch * LEAN.flinch + recoil * LEAN.recoil;
-    const onFoot = (isDown ? LEAN.down : 0) + (running + bent) * upright;
+    const onFoot = (running + bent) * upright;
     const lean = MathUtils.lerp(onFoot, MathUtils.lerp(LYING.propped, LYING.dead, fall), prone);
     const twist = twistOf(weapon) * (1 - sprint * 0.6) * upright * (1 - prone * 0.6);
     // The shoulders turn against the hips with every step.

@@ -24,7 +24,6 @@ function killerAt(feet: Position, isAlive = true): Scenery {
       isReloading: false,
       isParachuting: false,
       isMarked: false,
-      isDown: false,
     },
     ...{ lean: 0, isClimbing: false, isLit: false, isSwimming: false },
   };

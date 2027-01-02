@@ -82,35 +82,6 @@ const MOLOTOV: readonly ModelBox[] = [
   { from: [-0.3, 10, GRIP_Z - 0.3], to: [0.4, 11.2, GRIP_Z + 0.3], color: "#ffd257" },
 ];
 
-/** Two bells and a hammer, and three sticks of something beneath. */
-const ALARM_CLOCK: readonly ModelBox[] = [
-  { from: [-2.6, 0, -2.6], to: [2.6, 5.4, -0.2], color: "#b23a2c" },
-  { from: [-2, 0.6, -2.9], to: [2, 4.8, -2.6], color: "#efe8d2" },
-  { from: [-0.2, 2.6, -3.05], to: [0.2, 4.4, -2.9], color: "#1d1f1c" },
-  { from: [-0.2, 2.5, -3.05], to: [1.5, 2.9, -2.9], color: "#1d1f1c" },
-  { from: [-2.6, 5.6, -2.2], to: [-0.6, 7, -0.6], color: "#c09a48" },
-  { from: [0.6, 5.6, -2.2], to: [2.6, 7, -0.6], color: "#c09a48" },
-  { from: [-0.3, 5.4, -1.7], to: [0.3, 7.6, -1.1], color: STEEL },
-  ...[-1.8, 0, 1.8].map((x): ModelBox => ({ from: [x - 0.8, -1.4, -3.4], to: [x + 0.8, 0, 1.6], color: "#a8653a" })),
-];
-
-/** A glass ball on a wooden foot, with a hotel in it that is always open. */
-const SNOW_GLOBE: readonly ModelBox[] = [
-  ...drum(2.6, [-1.4, 0.4], "#5d3a24"),
-  ...drum(2.7, [-0.4, 0], BRASS),
-  { from: [-2.1, 0.4, -2.1], to: [2.1, 1, 2.1], color: "#eef6fa" },
-  { from: [-1.2, 1, -0.6], to: [1.2, 2.6, 0.6], color: "#a8653a" },
-  { from: [-1.4, 2.6, -0.8], to: [1.4, 3.1, 0.8], color: "#eef6fa" },
-  { from: [-0.4, 3.1, -0.4], to: [0.4, 4.1, 0.4], color: "#8f4a2a" },
-  // The glass is only its edges, or nobody would see the hotel.
-  ...[-2.3, 1.9].flatMap((x) =>
-    [-2.3, 1.9].map((z): ModelBox => ({ from: [x, 0.4, z], to: [x + 0.4, 4.4, z + 0.4], color: "#bfe6f4" })),
-  ),
-  { from: [-2.1, 4.4, -2.1], to: [2.1, 5, 2.1], color: "#bfe6f4" },
-  { from: [-1.7, 3.6, 0.8], to: [-1.3, 4, 1.2], color: "#ffffff" },
-  { from: [1.1, 2.9, -1.6], to: [1.5, 3.3, -1.2], color: "#ffffff" },
-];
-
 /** Like the can of smoke, but its band has the colour that comes out of it. */
 const SIGNAL_CAN: readonly ModelBox[] = [
   ...drum(1.7, [0, 6], "#6a6f64"),
@@ -211,10 +182,6 @@ export function thrownModel(weapon: ThrownWeapon, team: Team): readonly ModelBox
       return SMOKE_CAN;
     case Weapon.molotov:
       return MOLOTOV;
-    case Weapon.alarmClock:
-      return ALARM_CLOCK;
-    case Weapon.snowGlobe:
-      return SNOW_GLOBE;
     case Weapon.ammoBox:
       return [
         { from: [-3.4, -1, -8], to: [3.4, 8, 5], color: CASE[team] },
