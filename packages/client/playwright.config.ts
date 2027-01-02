@@ -35,7 +35,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], channel: "chromium" } }],
   webServer: {
     // Its state starts empty, so that no room of an earlier run is found.
-    command: `${SERVE} --persist-to "$(mktemp -d)"`,
+    command: `${SERVE} --fresh`,
     url: ORIGIN,
     reuseExistingServer: false,
     timeout: 120_000,
