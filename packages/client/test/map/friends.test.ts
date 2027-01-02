@@ -110,7 +110,11 @@ describe("the places to come in", () => {
     const held = { flag: Team.allies, raised: 1, isHeld: true, isContested: false };
     const zones = map.zones.map((_, index) => (index === 0 ? held : FREE_ZONE));
     const strongholds = map.strongholds.map(() => FREE_ZONE);
-    const points = spawnChoices(map, { zones, strongholds }, { team: Team.allies, chosen: BASE_POINT });
+    const points = spawnChoices(
+      map,
+      { zones, strongholds },
+      { team: Team.allies, open: [BASE_POINT, 1], chosen: BASE_POINT },
+    );
     expect(points[0]).toMatchObject({ name: "Base", isOpen: true, isChosen: true });
     expect(points[1]).toMatchObject({ name: "A", isOpen: true, isChosen: false, holder: Holder.friends });
     expect(points[2]).toMatchObject({ name: "B", isOpen: false, holder: Holder.nobody });

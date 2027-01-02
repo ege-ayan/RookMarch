@@ -14,6 +14,10 @@ export const TagLook = {
   person: "person",
   personToTheLeft: "person left",
   personToTheRight: "person right",
+  /** A friend who cannot get up without help. */
+  calling: "calling",
+  callingToTheLeft: "calling left",
+  callingToTheRight: "calling right",
   supply: "supply",
   /** Something that somebody has pointed out. It stays at the edge like people. */
   beacon: "beacon",

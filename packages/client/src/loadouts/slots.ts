@@ -18,6 +18,11 @@ export const PART_NAMES: Readonly<Record<Part, string>> = {
   [Part.utility]: "Utility",
 };
 
+/** The weapon that is this part of a loadout. */
+export function partName(loadout: Loadout, part: Part): string {
+  return WEAPON_NAMES[loadout[part]];
+}
+
 /** What the player keeps, and which of it they take with them. */
 export type Slots = { slots: readonly LoadoutSlot[]; chosenSlot: number };
 
@@ -37,6 +42,12 @@ export function chosenLoadouts({ slots, chosenSlot }: Slots): LoadoutSet {
 /** How a slot is called, which nobody has to do. */
 export function slotName({ name }: LoadoutSlot, index: number): string {
   return name.trim().length === 0 ? `Loadout ${index + 1}` : name;
+}
+
+/** What the player calls the loadout that they take with them. */
+export function chosenName({ slots, chosenSlot }: Slots): string {
+  const slot = slots[chosenSlot];
+  return slot === undefined ? TRADE_NAMES[Trade.rifleman] : slotName(slot, chosenSlot);
 }
 
 /** The slots after a change to the one that is chosen. */

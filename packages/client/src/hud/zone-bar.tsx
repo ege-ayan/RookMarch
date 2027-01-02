@@ -35,12 +35,26 @@ export function ZoneBar({ zones: { zones, here } }: { zones: HudZones }): JSX.El
   );
 }
 
-function Zone({ zone: { name, kind, holder, flag, raised, isContested } }: { zone: HudZone }): JSX.Element {
-  const classes = [CLASSES[holder], ...(isContested ? ["contested"] : []), ...(kind === null ? [] : ["stronghold"])];
+function Zone({ zone }: { zone: HudZone }): JSX.Element {
   return (
-    <li class={classes.join(" ")} aria-label={`${name}, ${NAMES[holder]}`}>
+    <li aria-label={`${zone.name}, ${NAMES[zone.holder]}`}>
+      <ZoneSign zone={zone} />
+    </li>
+  );
+}
+
+/** Its letter or its icon in the colour of whoever holds it, and below that how far up the flag is. */
+export function ZoneSign({ zone: { name, kind, holder, flag, raised, isContested } }: { zone: HudZone }): JSX.Element {
+  const classes = [
+    "zone-sign",
+    CLASSES[holder],
+    ...(isContested ? ["contested"] : []),
+    ...(kind === null ? [] : ["stronghold"]),
+  ];
+  return (
+    <span class={classes.join(" ")}>
       {kind === null ? name : <Icon outline={STRONGHOLDS[kind].icon} name="" />}
       <i class={CLASSES[flag]} style={{ width: `${raised}%` }} />
-    </li>
+    </span>
   );
 }

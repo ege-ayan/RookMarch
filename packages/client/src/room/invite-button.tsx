@@ -5,7 +5,8 @@ import { invitePath } from "../invite.ts";
 
 const CopyResult = { copied: "Link copied", failed: "Copy the address bar" } as const;
 
-export function InviteButton({ code }: { code: string }): JSX.Element {
+/** Copies the link that leads into the room. `label` is what it says until then. */
+export function InviteButton({ code, label }: { code: string; label: string }): JSX.Element {
   const [result, setResult] = useState<string | null>(null);
   const copy = async (): Promise<void> => {
     try {
@@ -20,11 +21,12 @@ export function InviteButton({ code }: { code: string }): JSX.Element {
   return (
     <button
       type="button"
+      class="invite"
       onClick={() => {
         void copy();
       }}
     >
-      {result ?? "Copy invite link"}
+      {result ?? label}
     </button>
   );
 }

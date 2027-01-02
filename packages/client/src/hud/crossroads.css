@@ -1,50 +1,126 @@
-/* In the place of what can be built, as nobody builds where they are about to leave. */
+/* In the place of what can be built, as nobody builds where they are about to leave. Health and arms stay beside it. */
 .crossroads {
   position: fixed;
-  inset: auto 0 4.25rem;
+  right: 20.3rem;
+  bottom: 1.2rem;
+  left: 15.3rem;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.8rem 1rem 1rem;
+  background: rgb(16 18 12 / 0.86);
+  pointer-events: none;
+}
+
+.crossroads header {
   display: flex;
-  gap: 1rem;
-  justify-content: center;
-  align-items: stretch;
-  margin: 0;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.crossroads small {
+  color: var(--faded);
+}
+
+.crossroads header small {
+  margin-left: auto;
+}
+
+.crossroads h2 {
+  font-size: 1.8rem;
+}
+
+.crossroads .step {
+  padding: 0.1rem 0.6rem;
+  color: #1c1f16;
+  background: var(--signal);
+}
+
+.crossroads ul {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.5rem;
   padding: 0;
   list-style: none;
-  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
-  pointer-events: none;
 }
 
 .crossroads li {
   display: grid;
-  gap: 0.3rem;
+  gap: 0.4rem;
   align-content: start;
-  justify-items: center;
-  width: 17rem;
-  padding: 0.75rem 1rem;
-  background: rgb(0 0 0 / 0.45);
-  text-align: center;
+  padding: 0.7rem 0.8rem;
+  background: rgb(232 220 181 / 0.07);
+  border-bottom: 0.2rem solid rgb(232 220 181 / 0.16);
+  line-height: 1.1;
 }
 
 .crossroads .own {
-  box-shadow: inset 0 -0.25rem 0 var(--highlight);
+  background: linear-gradient(rgb(216 102 47 / 0.08), rgb(216 102 47 / 0.34)), rgb(12 14 9 / 0.7);
+  border-color: var(--signal);
 }
 
 .crossroads strong {
-  font-size: 1.35rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.crossroads strong > span {
+  margin-left: auto;
+  color: var(--faded);
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.crossroads .find {
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 0.2rem 0.8rem;
+  align-items: start;
+}
+
+.crossroads .find .icon {
+  grid-row: 1 / 3;
+  align-self: center;
+  justify-self: center;
+  color: var(--highlight);
+  font-size: 2.1rem;
 }
 
 .crossroads .harder {
   color: var(--signal);
 }
 
-.crossroads .boxes {
+.crossroads :is(.gain, .sun) {
   color: var(--highlight);
 }
 
+.crossroads .voters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-self: end;
+}
+
+.crossroads .voters > span {
+  padding: 0 0.4rem;
+  color: #1c1f16;
+  background: var(--person);
+}
+
+.crossroads .voters > .self {
+  background: #f3a27a;
+}
+
 /* Points there from where the player looks. */
-.crossroads .way {
+.bearing {
   display: inline-block;
-  width: 0.8rem;
-  height: 1rem;
+  width: 0.85em;
+  height: 1.05em;
+  margin-inline: 0.15em;
   background: currentcolor;
   clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+  vertical-align: -0.12em;
 }

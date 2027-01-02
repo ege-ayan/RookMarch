@@ -10,6 +10,8 @@ import "./hud/kill-feed.css";
 import "./hud/strike-report.css";
 import "./hud/deployment-screen.css";
 import "./hud/spawn-points.css";
+import "./loadouts/tiles.css";
+import "./loadouts/armament.css";
 import "./hud/capture-badge.css";
 import "./hud/zones.css";
 import "./play/marks.css";
@@ -18,6 +20,7 @@ import "./desktop/desktop-only.css";
 import "./menu/menu.css";
 import "./loadouts/loadout-stage.css";
 import "./room/room.css";
+import "./pause/pause.css";
 import "./armoury/armoury.css";
 
 import { render } from "preact";

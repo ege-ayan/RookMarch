@@ -1,5 +1,6 @@
 import "./stand.css";
 
+import { DeviceKind } from "@rookmarch/shared/last-stand/devices";
 import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { PUSHES_PER_NIGHT } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
@@ -7,26 +8,35 @@ import type { JSX } from "preact";
 
 import { Action } from "../controls/key-bindings.ts";
 import { useKeyNames } from "../controls/key-names.ts";
-import type { HudDevice, HudTools } from "../last-stand/builder.ts";
-import { Crossroads } from "./crossroads.tsx";
-import { FindsOffered } from "./finds.tsx";
+import { Icon } from "../icons/icon.tsx";
+import type { Outline } from "../icons/outline.ts";
+import { BELL, FUEL_BARREL, PARTS, TRIPOD_GUN, WIRE } from "../icons/stand-icons.ts";
+import type { HudDevice, HudTool, HudTools } from "../last-stand/builder.ts";
+import { Crossroads, FindsOffered } from "./crossroads.tsx";
+import { Lifeline } from "./lifeline.tsx";
 import { Prompt } from "./prompt.tsx";
-import type { Herald, HudDefender, HudStand } from "./stand-hud-state.ts";
+import { StandDown } from "./stand-down.tsx";
+import type { Herald, HudStand } from "./stand-hud-state.ts";
+
+/** With so many seconds left it is time to be in place. */
+const SOON_SECONDS = 10;
 
 /** How a last stand goes, and how everyone in it is doing. */
 export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
-  const { phase, push, rushes, herald, defenders, offer, finds } = stand;
+  const { phase, push, rushes, herald, defenders, offer, finds, choices, tools, isDown } = stand;
   const self = defenders.find(({ isSelf }) => isSelf);
   return (
     <>
+      {isDown && <div class="bleeding" />}
       <StandBar stand={stand} />
+      <Edges sides={stand.sides} />
       {/* The first rush of a push is the push itself. */}
-      <Announcement key={`${phase} ${push} ${Math.max(1, rushes)} ${offer.length}`} herald={herald} />
-      <Defenders defenders={defenders} finds={finds} />
-      {stand.tools !== null && <Toolbar tools={stand.tools} />}
+      <Announcement key={`${phase} ${push} ${Math.max(1, rushes)}`} herald={herald} />
+      <Crew defenders={defenders} />
+      {tools !== null && !isDown && <Toolbar tools={tools} parts={stand.parts} isSmall={phase === StandPhase.push} />}
       {offer.length > 0 && <FindsOffered offer={offer} />}
-      {stand.choices.length > 0 && <Crossroads choices={stand.choices} />}
-      {self?.fate === Fate.down && <Bleeding self={self} />}
+      {choices.length > 0 && <Crossroads choices={choices} isSecond={finds.length > 0} />}
+      {self !== undefined && isDown && <StandDown self={self} nearest={stand.nearest} />}
     </>
   );
 }
@@ -41,30 +51,37 @@ function Announcement({ herald: { title, text } }: { herald: Herald }): JSX.Elem
 }
 
 function StandBar({ stand }: { stand: HudStand }): JSX.Element {
-  const { night, pushOfNight, position, condition, parts, sides, overrun } = stand;
+  const { phase, night, pushOfNight, position, condition, sides, overrun } = stand;
+  const [label, seconds] = comingUp(stand);
+  const isPushOver = phase === StandPhase.crossroads;
   return (
-    <div class="night-bar stand">
-      <strong>
-        {position}
-        {condition !== null && `, ${condition}`}
-      </strong>
-      <p class="count">
-        Night {night}, push {pushOfNight} of {PUSHES_PER_NIGHT}
+    <div class="stand-bar">
+      <div class="night-of">
+        <strong>Night {night}</strong>
+        <span class="pushes" role="img" aria-label={`Push ${pushOfNight} of ${PUSHES_PER_NIGHT}`}>
+          {Array.from({ length: PUSHES_PER_NIGHT }, (_, index) => (
+            <i key={index} class={pushClass(index + 1, pushOfNight, isPushOver)} />
+          ))}
+        </span>
+      </div>
+      <p class={seconds <= SOON_SECONDS ? "next soon" : "next"}>
+        {label}
+        <output aria-label={label}>{seconds}</output>
       </p>
-      <output aria-label="What comes next">{comingUp(stand)}</output>
-      <output class="parts" aria-label="Parts to build with">
-        {parts} {parts === 1 ? "part" : "parts"}
-      </output>
+      <div>
+        <strong>{position}</strong>
+        <span class={condition === null ? "" : "harder"}>{condition?.name ?? "A quiet place"}</span>
+      </div>
       <ul class="sides" aria-label="Where they come from">
         {sides.map(({ name, turn }) => (
           <li key={name}>
-            <span class="way" style={{ rotate: `${turn}rad` }} /> {name}
+            <span class="bearing" style={{ rotate: `${turn}rad` }} /> <span class="name">{name}</span>
           </li>
         ))}
       </ul>
       {overrun > 0 && (
         <div class="overrun" role="alert">
-          <p>Nobody holds the {position}!</p>
+          Nobody holds the {position}!
           <meter value={overrun} aria-label="Overrun" />
         </div>
       )}
@@ -72,50 +89,133 @@ function StandBar({ stand }: { stand: HudStand }): JSX.Element {
   );
 }
 
-function comingUp({ phase, secondsLeft, secondsToRush }: HudStand): string {
+function pushClass(number: number, current: number, isOver: boolean): string {
+  if (number < current || (number === current && isOver)) {
+    return "held-out";
+  }
+  return number === current ? "now" : "";
+}
+
+/** What everybody waits for, and for how many seconds more. */
+function comingUp({ phase, secondsLeft, secondsToRush }: HudStand): [label: string, seconds: number] {
   switch (phase) {
     case StandPhase.preparation:
-      return `They come in ${secondsLeft}`;
+      return ["They come in", secondsLeft];
     case StandPhase.push:
-      return secondsToRush === null ? `Hold out for ${secondsLeft}` : `Next rush in ${secondsToRush}`;
+      return secondsToRush === null ? ["Hold out for", secondsLeft] : ["Next rush in", secondsToRush];
     case StandPhase.crossroads:
-      return `Decide in ${secondsLeft}`;
+      return ["Decide in", secondsLeft];
     case StandPhase.march:
-      return `Be there in ${secondsLeft}`;
+      return ["Be there in", secondsLeft];
     case StandPhase.lost:
     case StandPhase.dawn:
-      return "";
+      return ["The next stand in", secondsLeft];
   }
 }
 
-/** What can be set up, each with its key and how many parts it takes. */
-function Toolbar({ tools: { offers, inHand } }: { tools: HudTools }): JSX.Element {
-  const nameOf = useKeyNames();
+/** Marks at the edge of the small map, which turns with the player, for where the dead come from. */
+function Edges({ sides }: Pick<HudStand, "sides">): JSX.Element {
   return (
-    <div class={inHand === null ? "toolbar" : "toolbar open"}>
-      {inHand !== null && (
-        <p role="status" class={inHand.hindrance === null ? "" : "hindered"}>
-          {inHand.hindrance ?? inHand.effect}
-        </p>
-      )}
-      <ul aria-label="What can be built">
-        {offers.map(({ key, name, price, isAffordable, isInHand }) => (
-          <li key={key} class={toolClass({ isAffordable, isInHand })}>
-            <kbd>{key}</kbd> {name} <output aria-label="Parts">{price}</output>
-          </li>
-        ))}
-      </ul>
-      {inHand !== null && (
-        <p class="keys">
-          <kbd>{nameOf(Action.fire)}</kbd> Build <kbd>{nameOf(Action.reload)}</kbd> Turn it
-        </p>
-      )}
+    <div class="map-edges" aria-hidden="true">
+      {sides.map(({ name, turn }) => {
+        const [aside, ahead] = [Math.sin(turn), Math.cos(turn)];
+        const reach = Math.max(Math.abs(aside), Math.abs(ahead));
+        const isUpright = Math.abs(aside) > Math.abs(ahead);
+        const style = { left: `${50 + (aside / reach) * 50}%`, top: `${50 - (ahead / reach) * 50}%` };
+        return <i key={name} class={isUpright ? "upright" : ""} style={style} />;
+      })}
     </div>
   );
 }
 
-function toolClass({ isAffordable, isInHand }: { isAffordable: boolean; isInHand: boolean }): string {
-  return [isInHand ? "in-hand" : "", isAffordable ? "" : "too-dear"].join(" ").trim();
+const FATE_CLASSES: Readonly<Record<Fate, string>> = {
+  [Fate.up]: "",
+  [Fate.down]: "down",
+  [Fate.dead]: "dead",
+};
+
+/** Everybody who holds out, under the small map. */
+function Crew({ defenders }: Pick<HudStand, "defenders">): JSX.Element {
+  return (
+    <ul class="crew" aria-label="Who holds out">
+      {defenders.map(({ id, name, isSelf, fate, seconds }) => (
+        <li key={id} class={fate === Fate.up && isSelf ? "self" : FATE_CLASSES[fate]}>
+          <span>{name}</span>
+          {fate === Fate.down && (
+            <>
+              <small>Down {seconds}</small>
+              <Lifeline seconds={seconds} />
+            </>
+          )}
+          {fate === Fate.dead && <small>Back after this</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DEVICE_ICONS: Readonly<Record<DeviceKind, Outline>> = {
+  [DeviceKind.wire]: WIRE,
+  [DeviceKind.machineGun]: TRIPOD_GUN,
+  [DeviceKind.barrel]: FUEL_BARREL,
+  [DeviceKind.bell]: BELL,
+};
+
+type ToolbarProps = {
+  tools: HudTools;
+  /** What everybody together has to build with. */
+  parts: number;
+  /** While the dead come, nobody has the time to read. */
+  isSmall: boolean;
+};
+
+/** What can be set up, each with its key and how many parts it takes. */
+function Toolbar({ tools: { offers, inHand }, parts, isSmall }: ToolbarProps): JSX.Element {
+  const nameOf = useKeyNames();
+  return (
+    <div class={isSmall ? "toolbar small" : "toolbar"}>
+      {inHand !== null && (
+        <p role="status">
+          <span class={inHand.hindrance === null ? "" : "hindered"}>{inHand.hindrance ?? inHand.effect}</span>
+          <span>
+            <kbd>{nameOf(Action.fire)}</kbd> Build
+          </span>
+          <span>
+            <kbd>{nameOf(Action.reload)}</kbd> Turn
+          </span>
+          <span>
+            <kbd>1</kbd> Gun back
+          </span>
+        </p>
+      )}
+      <div class="store-of-parts">
+        <output aria-label="Parts to build with">
+          <Icon outline={PARTS} name="" /> {parts}
+        </output>
+        {!isSmall && <small>parts for all</small>}
+      </div>
+      <ul aria-label="What can be built">
+        {offers.map((offer) => (
+          <ToolTile key={offer.key} tool={offer} isSmall={isSmall} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ToolTile({ tool, isSmall }: { tool: HudTool; isSmall: boolean }): JSX.Element {
+  const { kind, key, name, price, isAffordable, isInHand } = tool;
+  return (
+    <li class={[isInHand ? "chosen" : "", isAffordable ? "" : "too-dear"].join(" ").trim()}>
+      <kbd>{key}</kbd>
+      <Icon outline={DEVICE_ICONS[kind]} name={isSmall ? name : ""} />
+      {!isSmall && name}
+      <output aria-label="Parts">
+        {!isSmall && "costs "}
+        {price} <Icon outline={PARTS} name="" />
+      </output>
+    </li>
+  );
 }
 
 /** What the key does with something that stands within reach. */
@@ -128,68 +228,4 @@ export function DeviceHint({ device: { name, secondsToRing, partsBack } }: { dev
       </Prompt>
     </>
   );
-}
-
-function Defenders({ defenders, finds }: Pick<HudStand, "defenders" | "finds">): JSX.Element {
-  return (
-    <ul class="survivors defenders" aria-label="Who holds out">
-      {defenders.map((defender, index) => (
-        // Two people may have the same name.
-        <li key={`${defender.name} ${index}`} class={classOf(defender)}>
-          {defender.name}
-          {defender.fate === Fate.down && ` is down, ${defender.seconds}`}
-          {defender.isSelf && finds.length > 0 && <small>{finds.join(", ")}</small>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const FATE_CLASSES: Readonly<Record<Fate, string>> = {
-  [Fate.up]: "",
-  [Fate.down]: "down",
-  [Fate.dead]: "dead",
-};
-
-function classOf({ isSelf, fate }: HudDefender): string {
-  return fate === Fate.up && isSelf ? "self" : FATE_CLASSES[fate];
-}
-
-function Bleeding({ self: { seconds, revival, hasHope } }: { self: HudDefender }): JSX.Element {
-  return (
-    <div class="bleeding" role="status">
-      <p>You are down</p>
-      {revival > 0 ? (
-        <progress value={revival} aria-label="Getting up" />
-      ) : (
-        <p class="countdown">
-          {hasHope ? "Kill one of the dead to get up again" : "Hold out until somebody helps you"}: {seconds}
-        </p>
-      )}
-    </div>
-  );
-}
-
-type StandResultProps = { stand: HudStand; secondsLeft: number };
-
-/** How a last stand has ended. */
-export function StandResult({ stand, secondsLeft }: StandResultProps): JSX.Element {
-  const { phase, held, position } = stand;
-  const isHeld = phase === StandPhase.dawn;
-  return (
-    <div class="result" role="status">
-      <h1>{isHeld ? "Dawn" : "Overrun"}</h1>
-      <p>
-        {counted(Math.floor(held / PUSHES_PER_NIGHT), "night")} and {counted(held, "push", "pushes")} held
-      </p>
-      <p>
-        {isHeld ? `The ${position} has held until the sun rose` : `You got no further than the ${position}`}. The next
-        stand begins in {secondsLeft}
-      </p>
-    </div>
-  );
-}
-
-function counted(count: number, one: string, many = `${one}s`): string {
-  return `${count === 0 ? "No" : count} ${count === 1 ? one : many}`;
 }

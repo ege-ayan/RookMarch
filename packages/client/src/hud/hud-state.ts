@@ -1,9 +1,10 @@
-import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, type HandWeapon, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
 import { heldFirearm, heldWeapon, loadingTicks } from "@rookmarch/shared/combat/soldier";
 import type { Medal } from "@rookmarch/shared/honours";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
+import { Slot } from "@rookmarch/shared/movement/player";
 import { isDiving, isSwimming, MOST_AIR_TICKS } from "@rookmarch/shared/movement/swimming";
 import type { VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -38,8 +39,12 @@ export type HudWeapon = {
   reserve: number | null;
 };
 
-/** What a soldier on foot has besides their weapons. */
+/** One of the weapons that a soldier carries, with the number key that takes it into their hands. */
+export type HudSlot = { key: number; weapon: HandWeapon; isHeld: boolean };
+
+/** What a soldier on foot has. */
 export type HudGear = {
+  slots: readonly HudSlot[];
   /** What the key for it does. */
   utility: { weapon: Weapon; left: number };
   /** How much the armour under their coat still stops. */
@@ -151,6 +156,8 @@ export type HudAftermath = {
 export type HudState = {
   team: Team;
   health: number;
+  /** The most that they can have now. */
+  fullHealth: number;
   /** The one that the player's trigger fires now. Null at the wheel of a car. */
   weapon: HudWeapon | null;
   isAiming: boolean;
@@ -235,10 +242,16 @@ export function hudGear({ soldier: { arms, body }, ride }: Actor, plates: number
   if (ride !== null) {
     return null;
   }
-  const { thrown, thrownLeft, isBraced } = arms;
+  const { weapons, thrown, thrownLeft, isBraced } = arms;
+  const carried = [
+    { slot: Slot.first, weapon: weapons.first },
+    { slot: Slot.second, weapon: weapons.second },
+    { slot: Slot.blade, weapon: weapons.blade },
+  ];
   const isInWater = isSwimming(body);
   const breath = Math.ceil((body.airTicks / MOST_AIR_TICKS) * BREATHS) / BREATHS;
   return {
+    slots: carried.map(({ slot, weapon }) => ({ key: slot, weapon, isHeld: slot === arms.slot })),
     utility: { weapon: thrown, left: thrownLeft },
     plates,
     isBraced,
