@@ -85,7 +85,8 @@ export type MatchMessage = Extract<
       | typeof ClientMessageType.spawnPoint
       | typeof ClientMessageType.beacon
       | typeof ClientMessageType.build
-      | typeof ClientMessageType.vote;
+      | typeof ClientMessageType.vote
+      | typeof ClientMessageType.take;
   }
 >;
 
@@ -468,6 +469,9 @@ export class Match {
         return true;
       case ClientMessageType.vote:
         this.#stand?.vote(fighter, message.choice);
+        return true;
+      case ClientMessageType.take:
+        this.#stand?.take(fighter, message.find);
         return true;
       case ClientMessageType.beacon:
         this.#pointOut(fighter, message.place);

@@ -1,6 +1,7 @@
 import { BEARINGS, type Bearing, bearingOf } from "@rookmarch/shared/last-stand/bearing";
 import type { StandChoice } from "@rookmarch/shared/last-stand/choices";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { type Find, type Finds, listFinds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
 import { metresBetween, positionOn } from "@rookmarch/shared/last-stand/positions";
 import { isLastOfNight, nightOf, PUSHES_PER_NIGHT, RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
@@ -11,7 +12,7 @@ import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
-import { CONDITION_WORDS, RUSH_NAMES } from "../last-stand/stand-words.ts";
+import { CONDITION_WORDS, FIND_WORDS, RUSH_NAMES, type Words } from "../last-stand/stand-words.ts";
 import type { Herald } from "./night-words.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
@@ -54,6 +55,9 @@ export type HudChoice = {
   isOwn: boolean;
 };
 
+/** Something that the player can take, with the number key for it. */
+export type HudFind = Words & { key: number };
+
 /** What the player sees of a last stand. */
 export type HudStand = {
   phase: StandPhase;
@@ -64,7 +68,11 @@ export type HudStand = {
   position: string;
   /** What is different there, null if nothing is. */
   condition: string | null;
+  /** Nothing for as long as the player still has something to take. */
   choices: readonly HudChoice[];
+  offer: readonly HudFind[];
+  /** The names of what the player has found. */
+  finds: readonly string[];
   herald: Herald;
   rushes: number;
   /** Until the next rush, null when none follows in this push. */
@@ -113,6 +121,8 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     revival: Math.round(one.revival * STEPS.revival) / STEPS.revival,
     hasHope: one.hasHope,
   });
+  const { offer, finds } = defenders.find((one) => one.playerId === playerId) ?? { offer: NO_FINDS, finds: NO_FINDS };
+  const hasToTake = offer !== NO_FINDS;
   const patient = defenders.find((one) => {
     const pose = poses.find(({ id }) => id === one.playerId);
     const isOther = one.playerId !== playerId && one.fate === Fate.down;
@@ -123,9 +133,13 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     night: nightOf(push),
     pushOfNight: ((push - 1) % PUSHES_PER_NIGHT) + 1,
     condition: CONDITION_WORDS[state.condition]?.name ?? null,
-    choices: state.choices.map((choice, index) => shownChoice(choice, index, state, surroundings)),
+    choices: hasToTake ? [] : state.choices.map((choice, index) => shownChoice(choice, index, state, surroundings)),
+    offer: listFinds(offer).map((find, index) => ({ key: index + FIRST_CHOICE_KEY, ...FIND_WORDS[find] })),
+    finds: listFinds(finds).map((find) => FIND_WORDS[find].name),
     secondsToRush: rushAt === 0 ? null : secondsUntil(rushAt),
-    herald: heraldOf(state, position),
+    herald: hasToTake
+      ? { title: `The ${position} has held`, text: "Take one of these with you" }
+      : heraldOf(state, position),
     secondsLeft: secondsUntil(endsAt),
     sides: bearings.map((bearing) => ({ name: nameOf(bearing), turn: turnTo(bearing, yaw) })),
     defenders: defenders.map(shown),
@@ -166,6 +180,11 @@ function shownChoice(
 export function choiceOf(key: number, { choices }: Pick<StandState, "choices">): number | null {
   const index = key - FIRST_CHOICE_KEY;
   return choices[index] === undefined ? null : index;
+}
+
+/** Which of the finds that are offered this key stands for, or null. */
+export function findOf(key: number, offer: Finds): Find | null {
+  return listFinds(offer)[key - FIRST_CHOICE_KEY] ?? null;
 }
 
 /** What is to be known before a push, or as a rush comes. */

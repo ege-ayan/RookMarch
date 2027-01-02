@@ -26,7 +26,7 @@ A night has three pushes, each at another position, and takes about eight minute
 |---|---|---|
 | Position | 30, and what was left of the way | Build. It is told from where the first rush comes |
 | Push | 77, and 102 for the last of a night | Three rushes, and four in the last push |
-| Crossroads | 15 at most | The position has held. Everybody says where to go |
+| Crossroads | 25 at most | The position has held. Everybody takes a find, and then says where to go |
 | The way | 20, and 3 more for each 10 m | The dead give chase, and some lie in wait |
 
 - **Crossroads.** Two roads are open, to positions where people have not been for the longest. Each tells how far it is, what is different there, and how many more boxes of parts lie on it. Each person has one vote, with the keys 4 to 6, and may change it. What most of them want happens as soon as all have said so, and chance decides between equals.
@@ -89,6 +89,25 @@ Everything is paid for with parts that all people share. They begin with five. B
 | **Machine gun** | 3 | Somebody has to man it, and looks one way only |
 
 Holding the key takes something down and gives half of its parts back, less if it is worn. So it is worth a thought what to take along before the push ends.
+
+### Finds
+
+The dead get stronger from push to push, so people do too. Where a position has held, three things lie before each person. They take one of them, with the keys 4 to 6, and keep it until the stand is over, also when they die. Whoever does not choose in time gets one by chance. Everybody is offered other things, and nobody the same thing twice. There is still no shop: nothing is saved up for.
+
+| Find | What it does |
+|---|---|
+| Steel vest | 175 health instead of 100 |
+| Good boots | Sprints faster, is not slowed down by blows, and carries one more thing to throw |
+| Hot coffee | Loads and draws in two thirds of the time |
+| Steel cores | Each hit does a quarter more |
+| Hip flask | Each kill gives back 5 health |
+| Bandolier | All ammunition is back after each push and each march, and not only two magazines |
+| Good pliers | Wire that they lay lasts twice as long |
+| Toolbox | All parts come back from what they take down |
+| Crowbar | One more part from every box that they find |
+| Bandages | Helps others up in half the time. Nobody who is alone is offered them |
+
+The first three do the same as three drinks of the Night Shift (`Drink`), as a player's own computer has to predict them. That code stays when the hotel goes.
 
 ### How they move
 
@@ -165,8 +184,8 @@ As everywhere (PLAN 2.7): no swastikas, no SS insignia, no real leaders, no camp
 
 ## 4. Order of work
 
-1. Last Stand with six positions, four devices and four kinds, and nights that are never the same.
-2. After each position everybody chooses one of three finds and keeps it until the end. Sandbags, mines and floodlights to build.
+1. Last Stand with six positions, four devices, ten finds and four kinds, and nights that are never the same.
+2. Sandbags, mines and floodlights to build.
 3. The other five kinds, one by one.
 4. The hotel, its film and its shop go.
 5. Supply Run, and then Outbreak.

@@ -1,3 +1,4 @@
+import { Find } from "@rookmarch/shared/last-stand/finds";
 import { STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import type { Defender } from "@rookmarch/shared/last-stand/stand-state";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -6,12 +7,15 @@ import { Fate } from "@rookmarch/shared/night/night-state";
 
 import type { Battle } from "../match/battle.ts";
 import type { Fighter } from "../match/fighter.ts";
+import type { Rucksacks } from "./rucksacks.ts";
 
 const HELP_METRES = 2.2;
 /** What somebody has who was helped up, or got up by a kill. */
 const HEALTH = 60;
 /** What everybody gets after a push, and at the next position. */
 const FREE_MAGAZINES = 2;
+/** How much faster somebody with bandages helps others up. */
+const BANDAGED_PACE = 2;
 /** Whoever is dead waits until the push is over or the march, which comes much sooner than this. */
 const UNTIL_CALLED = 0xffff;
 
@@ -20,13 +24,15 @@ type Casualty = { until: number; helpTicks: number; hasHope: boolean };
 /** What becomes of people who are down or dead. */
 export class Aid {
   readonly #battle: Battle;
+  readonly #rucksacks: Rucksacks;
   /** Those who are down, by their ids. */
   readonly #casualties = new Map<number, Casualty>();
   /** Those who have already got up by a kill in this push. */
   readonly #spent = new Set<number>();
 
-  constructor(battle: Battle) {
+  constructor(battle: Battle, rucksacks: Rucksacks) {
     this.#battle = battle;
+    this.#rucksacks = rucksacks;
   }
 
   /** Whether anybody stands, or could still get up without a friend. */
@@ -36,7 +42,7 @@ export class Aid {
     });
   }
 
-  get defenders(): Omit<Defender, "vote">[] {
+  get defenders(): Omit<Defender, "vote" | "finds" | "offer">[] {
     return this.#battle.fighters.map(({ id, isAlive, isDown }) => {
       const { until = 0, helpTicks = 0, hasHope = false } = (isDown ? this.#casualties.get(id) : undefined) ?? {};
       const fate = isDown ? Fate.down : Fate.up;
@@ -75,11 +81,13 @@ export class Aid {
 
   #tend(victim: Fighter, casualty: Casualty): boolean {
     const { fighters, tick } = this.#battle;
-    const isHelped = fighters.some((other) => {
+    const helpers = fighters.filter((other) => {
       return other.isUsing && !other.isDown && other !== victim && metresBetween(victim, other) < HELP_METRES;
     });
+    const isHelped = helpers.length > 0;
+    const isBandaged = helpers.some(({ id }) => this.#rucksacks.has(id, Find.bandages));
     const before = casualty.helpTicks;
-    casualty.helpTicks = isHelped ? before + 1 : 0;
+    casualty.helpTicks = isHelped ? before + (isBandaged ? BANDAGED_PACE : 1) : 0;
     if (casualty.helpTicks >= STAND_TICKS.help) {
       this.#raise(victim, HEALTH);
     } else if (!isHelped && tick >= casualty.until) {
@@ -98,7 +106,7 @@ export class Aid {
         this.#raise(fighter, fullHealth);
       }
       if (fighter.isAlive) {
-        fighter.loadUp(FREE_MAGAZINES);
+        fighter.loadUp(this.#rucksacks.has(fighter.id, Find.bandolier) ? undefined : FREE_MAGAZINES);
         fighter.takeThrown();
       }
       fighter.wait(1);

@@ -9,21 +9,23 @@ import { Action } from "../controls/key-bindings.ts";
 import { useKeyNames } from "../controls/key-names.ts";
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
 import { Crossroads } from "./crossroads.tsx";
+import { FindsOffered } from "./finds.tsx";
 import { Announcement, Bleeding, FATE_CLASSES } from "./night-hud.tsx";
 import { Prompt } from "./prompt.tsx";
 import type { HudDefender, HudStand } from "./stand-hud-state.ts";
 
 /** How a last stand goes, and how everyone in it is doing. */
 export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
-  const { phase, push, rushes, herald, defenders } = stand;
+  const { phase, push, rushes, herald, defenders, offer, finds } = stand;
   const self = defenders.find(({ isSelf }) => isSelf);
   return (
     <>
       <StandBar stand={stand} />
       {/* The first rush of a push is the push itself. */}
-      <Announcement key={`${phase} ${push} ${Math.max(1, rushes)}`} herald={herald} />
-      <Defenders defenders={defenders} />
+      <Announcement key={`${phase} ${push} ${Math.max(1, rushes)} ${offer.length}`} herald={herald} />
+      <Defenders defenders={defenders} finds={finds} />
       {stand.tools !== null && <Toolbar tools={stand.tools} />}
+      {offer.length > 0 && <FindsOffered offer={offer} />}
       {stand.choices.length > 0 && <Crossroads choices={stand.choices} />}
       {self?.fate === Fate.down && <Bleeding self={self} isRevived={false} />}
     </>
@@ -120,7 +122,7 @@ export function DeviceHint({ device: { name, secondsToRing, partsBack } }: { dev
   );
 }
 
-function Defenders({ defenders }: Pick<HudStand, "defenders">): JSX.Element {
+function Defenders({ defenders, finds }: Pick<HudStand, "defenders" | "finds">): JSX.Element {
   return (
     <ul class="survivors defenders" aria-label="Who holds out">
       {defenders.map((defender, index) => (
@@ -128,6 +130,7 @@ function Defenders({ defenders }: Pick<HudStand, "defenders">): JSX.Element {
         <li key={`${defender.name} ${index}`} class={classOf(defender)}>
           {defender.name}
           {defender.fate === Fate.down && ` is down, ${defender.seconds}`}
+          {defender.isSelf && finds.length > 0 && <small>{finds.join(", ")}</small>}
         </li>
       ))}
     </ul>

@@ -1,5 +1,6 @@
 import type { Position } from "../movement/collision.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
+import { Find, type Finds, hasFind } from "./finds.ts";
 
 /** What people can set up against the dead, out of the parts that they find. */
 export const DeviceKind = {
@@ -48,9 +49,10 @@ export type StandDevice = {
   readyAt: number;
 };
 
-/** What somebody gets back who takes it down: half of it, and less for what is worn. */
-export function partsBackFrom({ kind, condition }: Pick<StandDevice, "kind" | "condition">): number {
-  return Math.round((DEVICE_PRICES[kind] / 2) * condition);
+/** What somebody with these finds gets back who takes it down: half of it or all, and less for what is worn. */
+export function partsBackFrom({ kind, condition }: Pick<StandDevice, "kind" | "condition">, finds: Finds): number {
+  const share = hasFind(finds, Find.toolbox) ? 1 : 0.5;
+  return Math.round(DEVICE_PRICES[kind] * share * condition);
 }
 
 /** The nearest device that somebody could work at, or null. */

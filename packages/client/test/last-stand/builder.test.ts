@@ -2,6 +2,7 @@ import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { freshSoldier } from "@rookmarch/shared/combat/soldier";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import { DeviceKind, type StandDevice } from "@rookmarch/shared/last-stand/devices";
+import { NO_FINDS } from "@rookmarch/shared/last-stand/finds";
 import { RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Team } from "@rookmarch/shared/team";
@@ -118,7 +119,7 @@ function advance(
   };
   const soldier = freshSoldier([20, FLOOR, 20], PRESETS[Trade.rifleman][Team.allies]);
   return builder.advance(
-    { soldier, eyes: [20, FLOOR + 1.6, 20], yaw, pitch: -Math.PI / 4 },
+    { finds: NO_FINDS, soldier, eyes: [20, FLOOR + 1.6, 20], yaw, pitch: -Math.PI / 4 },
     { stand, world, secondsUntil: (tick) => tick },
     { ...NOTHING, ...presses },
     seconds,

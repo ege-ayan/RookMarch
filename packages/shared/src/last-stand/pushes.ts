@@ -9,8 +9,8 @@ const seconds = (count: number): number => count * TICKS_PER_SECOND;
 export const STAND_TICKS = {
   /** At each position, before the push. Whoever gets there early has more. */
   preparation: seconds(30),
-  /** To decide where to go. Once everybody has said what they want it is over. */
-  crossroads: seconds(15),
+  /** To choose a find, and to decide where to go. Once everybody has said what they want it is over. */
+  crossroads: seconds(25),
   /** A position is lost that nobody has been at for so long. */
   overrun: seconds(20),
   help: seconds(4),

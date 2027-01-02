@@ -7,6 +7,7 @@ import {
   partsBackFrom,
   type StandDevice,
 } from "@rookmarch/shared/last-stand/devices";
+import type { Finds } from "@rookmarch/shared/last-stand/finds";
 import {
   type BuildOrder,
   Hindrance,
@@ -66,7 +67,7 @@ export type HudTools = {
 export type Site = { tools: HudTools | null; device: HudDevice | null; draft: Draft | null; order: BuildOrder | null };
 
 /** Somebody who could build now. */
-export type Worker = { soldier: Soldier; eyes: Position; yaw: number; pitch: number };
+export type Worker = { finds: Finds; soldier: Soldier; eyes: Position; yaw: number; pitch: number };
 type Scene = { stand: StandState; world: VoxelWorld; secondsUntil: (tick: number) => number };
 /** Which keys were pressed since the last frame. */
 export type BuilderPresses = { number: number | null; build: boolean; turn: boolean };
@@ -97,7 +98,7 @@ export class Builder {
       return NO_SITE;
     }
     const near = deviceInReach(stand.devices, worker.soldier.body.feet);
-    const device = near === null ? null : shownDevice(near, secondsUntil);
+    const device = near === null ? null : shownDevice(near, worker.finds, secondsUntil);
     if (stand.phase === StandPhase.crossroads) {
       // The keys are for where to go, but what stands here can still be taken down.
       this.putAway();
@@ -164,11 +165,11 @@ function offersFor(parts: number, inHand: DeviceKind | null): HudTool[] {
   });
 }
 
-function shownDevice(device: StandDevice, secondsUntil: (tick: number) => number): HudDevice {
+function shownDevice(device: StandDevice, finds: Finds, secondsUntil: (tick: number) => number): HudDevice {
   const { kind, readyAt } = device;
   return {
     name: DEVICE_WORDS[kind].name,
     secondsToRing: kind === DeviceKind.bell ? secondsUntil(readyAt) : null,
-    partsBack: partsBackFrom(device),
+    partsBack: partsBackFrom(device, finds),
   };
 }

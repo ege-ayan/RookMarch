@@ -2,6 +2,7 @@ import { sandbagWall } from "@rookmarch/shared/building/sandbags";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
 import { drawChoices, type StandChoice } from "@rookmarch/shared/last-stand/choices";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { Find } from "@rookmarch/shared/last-stand/finds";
 import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
 import {
   groundsOf,
@@ -12,7 +13,7 @@ import {
   type StandPosition,
 } from "@rookmarch/shared/last-stand/positions";
 import { drawPush, FIRST_BLOW, marchTicks, type Push, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
-import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
+import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import { effectOf } from "@rookmarch/shared/night/afflictions";
@@ -42,6 +43,7 @@ import { Caches } from "./caches.ts";
 import { Crossroads } from "./crossroads.ts";
 import { Devices } from "./devices.ts";
 import { Muster } from "./muster.ts";
+import { Rucksacks } from "./rucksacks.ts";
 import { PARTS_IN_A_DROP, Supplies } from "./supplies.ts";
 
 export type StandEvents = { fell: (news: FallNews) => void };
@@ -51,6 +53,10 @@ export type StandSetup = { battle: Battle; random: Random; events: StandEvents }
 const OVERRUN_STEPS = 40;
 /** Whoever is at the position wins back lost time at this share of the speed. */
 const WINS_BACK = 0.5;
+
+/** With steel cores a hit does so much more, and with a flask a kill gives back so much health. */
+const STEEL_FORCE = 1.25;
+const HEALTH_PER_KILL = 5;
 
 /** From so far on the dead walk straight at somebody. */
 const CHASE_METRES = 13;
@@ -74,6 +80,7 @@ type Field = {
   /** The push that goes on, or that comes next. */
   push: Push;
   crossroads: Crossroads;
+  rucksacks: Rucksacks;
   ways: Approaches;
   caches: Caches;
   devices: Devices;
@@ -116,7 +123,7 @@ export class LastStand implements Foes {
   /** The very same object until something changes. */
   get state(): StandState {
     if (this.#state === null || this.#isStale) {
-      const { muster, aid, supplies, caches, devices, condition, crossroads } = this.#field;
+      const { muster, supplies, caches, devices, condition, crossroads } = this.#field;
       const { untilRush } = muster;
       const isSilent = condition === Condition.silence && this.#phase !== StandPhase.march;
       const isUnknown = isSilent || this.#phase === StandPhase.crossroads;
@@ -127,11 +134,21 @@ export class LastStand implements Foes {
         ...{ parts: devices.parts, caches: caches.places, devices: devices.all },
         rushAt: untilRush === null ? 0 : this.#setup.battle.tick + untilRush,
         overrun: this.#overrunShare,
-        defenders: aid.defenders.map((one) => ({ ...one, vote: crossroads.voteOf(one.playerId) })),
+        defenders: this.#defenders,
       };
       this.#isStale = false;
     }
     return this.#state;
+  }
+
+  get #defenders(): Defender[] {
+    const { aid, crossroads, rucksacks } = this.#field;
+    return aid.defenders.map((one) => ({
+      ...one,
+      vote: crossroads.voteOf(one.playerId),
+      finds: rucksacks.findsOf(one.playerId),
+      offer: rucksacks.offerTo(one.playerId),
+    }));
   }
 
   get poses(): ZombiePose[] {
@@ -171,6 +188,7 @@ export class LastStand implements Foes {
 
   equip(fighter: Fighter): void {
     fighter.respawnsByItself = true;
+    this.#field.rucksacks.equip(fighter);
     this.#isStale = true;
   }
 
@@ -193,13 +211,20 @@ export class LastStand implements Foes {
     this.#isStale = this.#field.crossroads.vote(id, choice) || this.#isStale;
   }
 
+  /** Somebody takes one of the things that are offered to them. */
+  take(fighter: Fighter, find: Find): void {
+    this.#isStale = this.#field.rucksacks.take(fighter, find) || this.#isStale;
+  }
+
   injured(injury: Injury): HitNews | null {
-    const { horde, aid, devices } = this.#field;
+    const { horde, devices, rucksacks } = this.#field;
     if (devices.hit(injury)) {
       this.#isStale = true;
       return null;
     }
-    const { shooter, from, victimId, damage, means, part, weapon } = injury;
+    const { shooter, from, victimId, means, part, weapon } = injury;
+    const isSteel = weapon !== null && rucksacks.has(shooter.id, Find.steelCores);
+    const damage = injury.damage * (isSteel ? STEEL_FORCE : 1);
     const zombie = horde.find(victimId - FIRST_FOE_ID);
     if (zombie === undefined) {
       return null;
@@ -209,9 +234,8 @@ export class LastStand implements Foes {
     if (isKill) {
       this.#tellFall(zombie, fallMeansOf(means), Math.atan2(-wayX, -wayZ));
       const killer = this.#setup.battle.fighters.find(({ id }) => id === shooter.id);
-      if (killer?.isDown === true) {
-        aid.killed(killer);
-        this.#isStale = true;
+      if (killer !== undefined) {
+        this.#reward(killer);
       }
     } else {
       const metres = Math.max(0.01, Math.hypot(wayX, wayZ));
@@ -219,6 +243,17 @@ export class LastStand implements Foes {
       horde.afflict(zombie, effectOf(weapon), { culpritId: shooter.id, commonHealth: horde.commonHealth, towards });
     }
     return { part: isBlocked ? hitPartOf(null) : hitPartOf(part), isKill, damage };
+  }
+
+  /** Somebody has laid one of the dead to rest. */
+  #reward(killer: Fighter): void {
+    const { aid, rucksacks } = this.#field;
+    if (killer.isDown) {
+      aid.killed(killer);
+      this.#isStale = true;
+    } else if (killer.isAlive && rucksacks.has(killer.id, Find.flask)) {
+      killer.heal(HEALTH_PER_KILL);
+    }
   }
 
   landed(): void {
@@ -237,6 +272,7 @@ export class LastStand implements Foes {
     if (battle.fighters.length === 0 || battle.standings.isOver) {
       return;
     }
+    this.#field.rucksacks.forgetAllBut(battle.fighters);
     this.#fortify();
     const prey = this.#listen();
     this.#letThemAct(prey);
@@ -405,15 +441,17 @@ export class LastStand implements Foes {
 
   /** The position has held. Whoever was down or dead is back and can say where to go from here. */
   #choose(): void {
-    const { muster, aid, crossroads, past } = this.#field;
+    const { muster, aid, crossroads, rucksacks, past } = this.#field;
     const { battle, random } = this.#setup;
     muster.end();
     aid.relieve(FULL_HEALTH);
     crossroads.open(drawChoices({ map: battle.stage.map.id, push: this.#push, past }, random));
+    rucksacks.offer(battle.fighters, random);
     this.#enter(StandPhase.crossroads, battle.tick + STAND_TICKS.crossroads);
   }
 
   #decide(): void {
+    this.#field.rucksacks.settle(this.#setup.battle.fighters, this.#setup.random);
     const choice = this.#field.crossroads.close(this.#playerIds, this.#setup.random);
     if (choice === undefined || choice.goal === null) {
       this.#end(StandPhase.dawn);
@@ -501,17 +539,18 @@ function opened({ battle, random }: StandSetup, last: number | null): Field {
   const ways = new Approaches(grid, first, random);
   const horde = new Horde(world, grid, random, { ways, chase: CHASE_METRES, isPack: true });
   const arrivals = new Arrivals(world, grid, horde, first.at, random);
-  const caches = new Caches(arrivals);
+  const rucksacks = new Rucksacks();
+  const caches = new Caches(arrivals, rucksacks);
   caches.scatter(Array<FlatPlace>(CACHES.around).fill(first.at), CACHES.near);
   const push = drawPush(1, Condition.none, random);
   return {
-    ...{ past: [number], condition: Condition.none, push, crossroads: new Crossroads() },
+    ...{ past: [number], condition: Condition.none, push, crossroads: new Crossroads(), rucksacks },
     ...{ grid, ways, horde, arrivals, caches },
-    devices: new Devices(battle, horde, FIRST_PARTS),
+    devices: new Devices(battle, horde, rucksacks, FIRST_PARTS),
     supplies: new Supplies(battle),
     muster: new Muster(horde, arrivals, push, random),
     mischief: new Mischief(battle, horde, random),
-    aid: new Aid(battle),
+    aid: new Aid(battle, rucksacks),
     senses: new Senses(),
   };
 }

@@ -4,6 +4,7 @@ import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { type Finds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
@@ -66,7 +67,7 @@ import {
 } from "../hud/hud-state.ts";
 import { type HudNight, hudNight } from "../hud/night-hud-state.ts";
 import { ENCORE_HERALD, FUSE_HERALD, OMEN_HERALDS } from "../hud/night-words.ts";
-import { choiceOf, type HudStand, hudStand } from "../hud/stand-hud-state.ts";
+import { choiceOf, findOf, type HudStand, hudStand } from "../hud/stand-hud-state.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
@@ -1025,7 +1026,8 @@ export class Game {
   }
 
   /** The bell tolls when a push comes, and when the sun rises. */
-  #tellStand({ phase, overrun, rushes, bearings, drop, caches, devices }: StandState, before: StandState | null): void {
+  #tellStand(state: StandState, before: StandState | null): void {
+    const { phase, overrun, rushes, bearings, drop, caches, devices } = state;
     if (before === null) {
       return;
     }
@@ -1042,6 +1044,9 @@ export class Game {
     }
     if (devices.length > before.devices.length) {
       this.#sounds?.night(NightSound.mend);
+    }
+    if (this.#match !== null && findsIn(state, this.#match.playerId) > findsIn(before, this.#match.playerId)) {
+      this.#sounds?.night(NightSound.polish);
     }
     if (overrun > 0 && before.overrun === 0) {
       this.#sounds?.night(NightSound.bell);
@@ -1179,7 +1184,12 @@ export class Game {
       this.#builder.putAway();
       this.#site = NO_SITE;
     } else {
-      const worker = { soldier: player.soldier, eyes: player.eyes(), ...this.#look };
+      const worker = {
+        finds: match.defender?.finds ?? NO_FINDS,
+        soldier: player.soldier,
+        eyes: player.eyes(),
+        ...this.#look,
+      };
       const scene = { stand, world: this.#world, secondsUntil: (tick: number) => match.secondsUntil(tick, now) };
       const presses = { number: this.#controls.takeNumber(), build: fire, turn: reload };
       this.#site = this.#builder.advance(worker, scene, presses, seconds);
@@ -1190,10 +1200,18 @@ export class Game {
     this.#controls.isBuilding = this.#builder.tool !== null;
   }
 
-  /** Lets the player say with the number keys where to go from here. */
+  /** Lets the player take something with the number keys, and then say where to go from here. */
   #vote(stand: StandState): void {
     const number = this.#controls.takeNumber();
-    const choice = number === null ? null : choiceOf(number, stand);
+    if (number === null) {
+      return;
+    }
+    const offer = this.#match?.defender?.offer ?? NO_FINDS;
+    const find = findOf(number, offer);
+    const choice = offer === NO_FINDS ? choiceOf(number, stand) : null;
+    if (find !== null) {
+      this.#match?.take(find);
+    }
     if (choice !== null) {
       this.#match?.vote(choice);
     }
@@ -1809,4 +1827,9 @@ function isWalledOff(world: VoxelWorld, from: Position, to: Position): boolean {
   const hit = firstObstacle(world, from, to);
   const metres = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
   return hit !== null && (1 - hit.share) * metres > TOUCHING_METRES;
+}
+
+/** What somebody has found in a last stand. */
+function findsIn({ defenders }: StandState, id: number | null): Finds {
+  return defenders.find(({ playerId }) => playerId === id)?.finds ?? NO_FINDS;
 }

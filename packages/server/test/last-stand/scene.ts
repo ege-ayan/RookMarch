@@ -1,3 +1,4 @@
+import type { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
@@ -73,10 +74,16 @@ export function strike(battle: Battle, victimId: number, damage: number): void {
 }
 
 /** One of the people shoots one of the dead in the head. */
-export function shoot(battle: Battle, shooterId: number, victimId: number, damage = 9999): void {
+export function shoot(
+  battle: Battle,
+  shooterId: number,
+  victimId: number,
+  damage = 9999,
+  weapon: Weapon | null = null,
+): void {
   const from: Position = [0, 0, 0];
   const shooter = { id: shooterId, team: Team.allies, tankId: null };
-  const injury = { shooter, from, victimId, damage, part: BodyPart.head, means: KillMeans.headshot, weapon: null };
+  const injury = { shooter, from, victimId, damage, part: BodyPart.head, means: KillMeans.headshot, weapon };
   battle.injure(injury);
 }
 

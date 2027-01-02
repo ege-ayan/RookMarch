@@ -2,6 +2,7 @@ import type { Beacon } from "@rookmarch/shared/beacons";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { Find } from "@rookmarch/shared/last-stand/finds";
 import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
 import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
@@ -22,6 +23,7 @@ import {
   encodePurchase,
   encodeRespawn,
   encodeSpawnPoint,
+  encodeTake,
   encodeVote,
   type PlayedCommands,
   type Purchase,
@@ -205,6 +207,10 @@ export class RoomConnection {
 
   build(order: BuildOrder): void {
     this.#send(encodeBuild(order));
+  }
+
+  take(find: Find): void {
+    this.#send(encodeTake(find));
   }
 
   vote(choice: number): void {

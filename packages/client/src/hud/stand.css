@@ -120,3 +120,10 @@
   padding: 0;
   list-style: none;
 }
+
+/* What the player has found. It may take many lines, but no room from what there is to choose from. */
+.survivors.defenders small {
+  display: block;
+  max-width: 10rem;
+  color: var(--highlight);
+}

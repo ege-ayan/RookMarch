@@ -5,8 +5,9 @@ import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dro
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { Find } from "@rookmarch/shared/last-stand/finds";
 import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
-import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
+import type { Defender, StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import { directionOf } from "@rookmarch/shared/movement/angles";
@@ -470,6 +471,16 @@ export class Match {
   /** Asks to set something up. */
   build(order: BuildOrder): void {
     this.#connection.build(order);
+  }
+
+  /** Takes one of the finds that are offered to the player. */
+  take(find: Find): void {
+    this.#connection.take(find);
+  }
+
+  /** What is told of the player in a last stand, null in any other match. */
+  get defender(): Defender | null {
+    return this.#stand?.defenders.find(({ playerId }) => playerId === this.playerId) ?? null;
   }
 
   /** Says where the player wants to go from a position that has held. */

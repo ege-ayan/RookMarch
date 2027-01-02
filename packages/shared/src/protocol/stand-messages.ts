@@ -13,7 +13,7 @@ const STATE_BYTES = 22;
 const DROP_BYTES = 10;
 const CACHE_BYTES = 6;
 const DEVICE_BYTES = 15;
-const DEFENDER_BYTES = 9;
+const DEFENDER_BYTES = 13;
 const CHOICE_BYTES = 3;
 /** Stands for no position and no vote. */
 const NONE = 0xff;
@@ -43,12 +43,14 @@ export function writeStandState(writer: ByteWriter, state: StandState): void {
       .uint8(choice.condition)
       .uint8(choice.boxes);
   }
-  for (const { playerId, fate, until, revival, hasHope, vote } of defenders) {
+  for (const { playerId, fate, until, revival, hasHope, vote, finds, offer } of defenders) {
     writer.uint8(playerId).uint8(fate).uint32(until);
     writer
       .uint8(Math.round(revival * SHARE_STEPS))
       .uint8(hasHope ? 1 : 0)
-      .uint8(vote ?? NONE);
+      .uint8(vote ?? NONE)
+      .uint16(finds)
+      .uint16(offer);
   }
   if (drop !== null) {
     writePlace(writer, drop.place);
@@ -111,5 +113,7 @@ function readDefender(reader: ByteReader): Defender {
     revival: reader.uint8() / SHARE_STEPS,
     hasHope: reader.uint8() === 1,
     vote: readOptional(reader),
+    finds: reader.uint16(),
+    offer: reader.uint16(),
   };
 }

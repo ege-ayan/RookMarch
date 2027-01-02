@@ -1,6 +1,7 @@
 import { Trade } from "@rookmarch/shared/combat/loadouts";
 import { Bearing } from "@rookmarch/shared/last-stand/bearing";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { Find, NO_FINDS, withFind } from "@rookmarch/shared/last-stand/finds";
 import { RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
@@ -10,7 +11,7 @@ import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { expect, test } from "vitest";
 
-import { choiceOf, type HudStand, hudStand } from "#/hud/stand-hud-state.ts";
+import { choiceOf, findOf, type HudStand, hudStand } from "#/hud/stand-hud-state.ts";
 
 const SELF = 1;
 const FRIEND = 2;
@@ -82,6 +83,31 @@ test("only the keys of the choices stand for one", () => {
   expect([1, 4, 5].map((key) => choiceOf(key, { choices }))).toEqual([null, 0, null]);
 });
 
+test("people take something before they are asked where to go", () => {
+  const offer = withFind(withFind(NO_FINDS, Find.pliers), Find.boots);
+  const crossroads = {
+    phase: StandPhase.crossroads,
+    choices: [{ goal: 1, condition: Condition.none, boxes: 0 }],
+  };
+  const before = seen({ ...crossroads, defenders: [{ ...defender(SELF), offer }, defender(FRIEND)] });
+  expect(before.choices).toEqual([]);
+  expect(before.offer.map(({ key, name }) => [key, name])).toEqual([
+    [4, "Good boots"],
+    [5, "Good pliers"],
+  ]);
+  expect([4, 5, 6].map((key) => findOf(key, offer))).toEqual([Find.boots, Find.pliers, null]);
+  const finds = withFind(NO_FINDS, Find.boots);
+  const after = seen({
+    ...crossroads,
+    defenders: [
+      { ...defender(SELF), finds },
+      { ...defender(FRIEND), offer },
+    ],
+  });
+  expect(after).toMatchObject({ offer: [], finds: ["Good boots"] });
+  expect(after.choices).toHaveLength(1);
+});
+
 test("pushes are counted within their night", () => {
   expect(seen({ push: 3 })).toMatchObject({ night: 1, pushOfNight: 3 });
   expect(seen({ push: 4 })).toMatchObject({ night: 2, pushOfNight: 1 });
@@ -123,7 +149,7 @@ function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Pos
 }
 
 function defender(playerId: number): Defender {
-  return { playerId, fate: Fate.up, until: 0, revival: 0, hasHope: false, vote: null };
+  return { playerId, fate: Fate.up, until: 0, revival: 0, hasHope: false, vote: null, finds: 0, offer: 0 };
 }
 
 function entry(id: number, name: string): RosterEntry {

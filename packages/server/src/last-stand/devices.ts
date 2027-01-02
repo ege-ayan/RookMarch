@@ -9,6 +9,7 @@ import {
   TAKING_DOWN_TICKS,
   WIRE,
 } from "@rookmarch/shared/last-stand/devices";
+import { Find } from "@rookmarch/shared/last-stand/finds";
 import { type BuildOrder, floorNear, hindranceAt, isInArmsReach } from "@rookmarch/shared/last-stand/placing";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { directionOf } from "@rookmarch/shared/movement/angles";
@@ -23,11 +24,12 @@ import type { Fighter } from "../match/fighter.ts";
 import type { Combatant, Injury, Shooter } from "../match/projectiles.ts";
 import type { Horde } from "../night/horde.ts";
 import type { Zombie } from "../night/zombie.ts";
+import type { Rucksacks } from "./rucksacks.ts";
 
 /** Barrels can be hit. Their ids come after those of all of the dead. */
 const FIRST_BARREL_ID = FIRST_FOE_ID + 0x1_00;
 /** Wire bites this often, and takes that share of the health that is common. It lasts for so many bites. */
-const BITE = { every: TICKS_PER_SECOND / 4, share: 0.05, lasts: 160, byOx: 9 } as const;
+const BITE = { every: TICKS_PER_SECOND / 4, share: 0.05, lasts: 160, lastsByPliers: 320, byOx: 9 } as const;
 /** What fuel does at once to whoever is near, besides the fire: as a share of the common health, and to people. */
 const BLAST = { metres: 4.5, share: 1.3, people: 45 } as const;
 /** Where it burns after that, to the side and ahead, in metres. */
@@ -50,6 +52,8 @@ type Standing = {
   /** One metre straight ahead, flat. */
   ahead: FlatPlace;
   condition: number;
+  /** How many bites it lasts if it is wire. */
+  bites: number;
   readyAt: number;
   /** Null for all but a machine gun. */
   gunId: number | null;
@@ -63,8 +67,10 @@ export class Devices {
   /** For how long each person has held the key. */
   readonly #holding = new Map<number, number>();
   parts: number;
+  readonly #rucksacks: Rucksacks;
 
-  constructor(battle: Battle, horde: Horde, parts: number) {
+  constructor(battle: Battle, horde: Horde, rucksacks: Rucksacks, parts: number) {
+    this.#rucksacks = rucksacks;
     this.#battle = battle;
     this.#horde = horde;
     this.parts = parts;
@@ -104,6 +110,7 @@ export class Devices {
     this.#standing.set(id, {
       ...{ id, kind, place, yaw, gunId, condition: 1, readyAt: 0, ahead: [aheadX, aheadZ] },
       owner: { id: playerId, team, tankId: null },
+      bites: this.#rucksacks.has(playerId, Find.pliers) ? BITE.lastsByPliers : BITE.lasts,
     });
     return true;
   }
@@ -202,7 +209,7 @@ export class Devices {
       return false;
     }
     this.#standing.delete(device.id);
-    this.parts += partsBackFrom(device);
+    this.parts += partsBackFrom(device, this.#rucksacks.findsOf(id));
     return true;
   }
 
@@ -216,7 +223,7 @@ export class Devices {
       return false;
     }
     for (const zombie of caught) {
-      wire.condition -= (zombie.kind === ZombieKind.ox ? BITE.byOx : 1) / BITE.lasts;
+      wire.condition -= (zombie.kind === ZombieKind.ox ? BITE.byOx : 1) / wire.bites;
       this.#hurt(zombie, { shooter: wire.owner, from: wire.place, share: BITE.share, means: KillMeans.shot });
     }
     if (wire.condition <= 0) {

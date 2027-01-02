@@ -4,6 +4,7 @@ import type { Bearing } from "./bearing.ts";
 import type { StandChoice } from "./choices.ts";
 import type { Condition } from "./conditions.ts";
 import type { StandDevice } from "./devices.ts";
+import type { Finds } from "./finds.ts";
 import type { RushKind } from "./pushes.ts";
 
 export const StandPhase = {
@@ -35,6 +36,9 @@ export type Defender = {
   hasHope: boolean;
   /** The number of the choice that they want, null while they have not said so. */
   vote: number | null;
+  /** What they have found, and what they can choose from now, which is nothing most of the time. */
+  finds: Finds;
+  offer: Finds;
 };
 
 /** A box of supplies that comes down from the sky, or lies there. `landsAt` is a tick. */

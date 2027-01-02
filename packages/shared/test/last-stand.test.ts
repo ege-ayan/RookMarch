@@ -4,6 +4,7 @@ import { BEARINGS, Bearing, bearingOf, wayTowards } from "#/last-stand/bearing.t
 import { decided, drawChoices, WAIT_FOR_DAWN } from "#/last-stand/choices.ts";
 import { Condition } from "#/last-stand/conditions.ts";
 import { DEVICE_KINDS, DEVICE_PRICES, DeviceKind, deviceInReach, partsBackFrom } from "#/last-stand/devices.ts";
+import { drawFinds, FINDS, Find, hasFind, listFinds, NO_FINDS, withFind } from "#/last-stand/finds.ts";
 import { Hindrance, hindranceAt, isInArmsReach, MOST_DEVICES, placeAhead } from "#/last-stand/placing.ts";
 import {
   atLastStand,
@@ -149,6 +150,27 @@ describe("the choice at a crossroads", () => {
   });
 });
 
+describe("the finds", () => {
+  const all = FINDS.reduce<number>(withFind, NO_FINDS);
+
+  it("are three new ones each time, until somebody has nearly all of them", () => {
+    const held = withFind(withFind(NO_FINDS, Find.vest), Find.boots);
+    for (let seed = 1; seed < 30; seed += 1) {
+      const offer = listFinds(drawFinds(held, 4, seeded(seed)));
+      expect(offer).toHaveLength(3);
+      expect(offer.some((find) => hasFind(held, find))).toBe(false);
+    }
+    expect(listFinds(drawFinds(all & ~1, 4, seeded(1)))).toEqual([Find.vest]);
+    expect(drawFinds(all, 4, seeded(1))).toBe(NO_FINDS);
+  });
+
+  it("are of use to somebody alone", () => {
+    const held = all & ~(1 << Find.bandages);
+    expect(drawFinds(held, 1, seeded(1))).toBe(NO_FINDS);
+    expect(listFinds(drawFinds(held, 2, seeded(1)))).toEqual([Find.bandages]);
+  });
+});
+
 describe.each(STAND_MAP_IDS)("the positions on map %i", (id) => {
   const stage = atLastStand(buildStage(mapOf(id)));
 
@@ -235,10 +257,12 @@ it("knows on which side something lies", () => {
 describe("what people set up", () => {
   it("gives back about half of its parts, and less of them once it is worn", () => {
     for (const kind of DEVICE_KINDS) {
-      const back = partsBackFrom({ kind, condition: 1 });
+      const back = partsBackFrom({ kind, condition: 1 }, NO_FINDS);
       expect(back).toBeGreaterThan(0);
       expect(back).toBeLessThanOrEqual(DEVICE_PRICES[kind]);
-      expect(partsBackFrom({ kind, condition: 0.1 })).toBe(0);
+      expect(partsBackFrom({ kind, condition: 0.1 }, NO_FINDS)).toBe(0);
+      const toolbox = withFind(NO_FINDS, Find.toolbox);
+      expect(partsBackFrom({ kind, condition: 1 }, toolbox)).toBe(DEVICE_PRICES[kind]);
     }
   });
 
@@ -297,8 +321,17 @@ it("arrives as it was sent", () => {
       },
     ],
     defenders: [
-      { playerId: 4, fate: Fate.down, until: 71_000, revival: 0.4, hasHope: true, vote: null },
-      { playerId: 9, fate: Fate.up, until: 0, revival: 0, hasHope: false, vote: 1 },
+      {
+        playerId: 4,
+        fate: Fate.down,
+        until: 71_000,
+        revival: 0.4,
+        hasHope: true,
+        vote: null,
+        finds: 0b11_0000_0101,
+        offer: 0,
+      },
+      { playerId: 9, fate: Fate.up, until: 0, revival: 0, hasHope: false, vote: 1, finds: 0, offer: 0b10_0100_0010 },
     ],
   };
   const drop = { place: asSentPlace([520, 24, 300]), landsAt: 69_000 };
