@@ -39,6 +39,7 @@ const TOO_DEAR = "Not enough parts";
 const FIRST_KEY = 4;
 /** A key turns what is about to be set up by so much, in radians. */
 const TURN = Math.PI / 4;
+const INSIDE_METRES = 0.6;
 /** How long the blow lasts with which something is set up. */
 const BLOW_TICKS = 26;
 
@@ -113,7 +114,7 @@ export class Builder {
     return {
       ...site,
       tools: { offers: offersFor(stand.parts, kind), inHand: { effect: DEVICE_WORDS[kind].effect, hindrance } },
-      draft: draft === null ? null : { ...draft, isPossible: hindrance === null },
+      draft: draft === null || isInside(draft.place, stand) ? null : { ...draft, isPossible: hindrance === null },
       order: isBuilt ? draft : null,
     };
   }
@@ -142,6 +143,11 @@ function hindranceTo(
     return HINDRANCE_WORDS[hindrance];
   }
   return DEVICE_PRICES[kind] <= parts ? null : TOO_DEAR;
+}
+
+/** Whether it would stand in the middle of something, where nobody could tell the two apart. */
+function isInside([x, , z]: Position, { devices }: StandState): boolean {
+  return devices.some(({ place }) => Math.hypot(place[0] - x, place[2] - z) < INSIDE_METRES);
 }
 
 function offersFor(parts: number, inHand: DeviceKind | null): HudTool[] {

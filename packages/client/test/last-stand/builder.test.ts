@@ -62,10 +62,20 @@ test("it is told why something cannot be built, and nothing is ordered", () => {
   expect(dear).toMatchObject({ order: null, draft: { isPossible: false } });
   expect(dear.tools?.inHand?.hindrance).toBe("Not enough parts");
   advance(builder, {}, { number: WIRE });
-  const wire: StandDevice = { id: 0, kind: DeviceKind.wire, place: [20, FLOOR, 18], yaw: 0, condition: 1, readyAt: 0 };
+  const wire: StandDevice = {
+    id: 0,
+    kind: DeviceKind.wire,
+    place: [20, FLOOR, 17.5],
+    yaw: 0,
+    condition: 1,
+    readyAt: 0,
+  };
   const crowded = advance(builder, { devices: [wire] }, { build: true });
   expect(crowded.order).toBeNull();
   expect(crowded.tools?.inHand?.hindrance).toBe("Too near to something else");
+  expect(crowded.draft?.isPossible).toBe(false);
+  const inside = advance(builder, { devices: [{ ...wire, place: [20, FLOOR, 18.4] }] });
+  expect(inside.draft).toBeNull();
 });
 
 test("what stands near tells what it is, and when a bell can be rung", () => {
