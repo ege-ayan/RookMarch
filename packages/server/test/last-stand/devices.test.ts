@@ -1,10 +1,12 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
-import { BELL_TICKS, DeviceKind } from "@rookmarch/shared/last-stand/devices";
+import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
+import { BELL_TICKS, DeviceKind, TAKING_DOWN_TICKS, WIRE } from "@rookmarch/shared/last-stand/devices";
 import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
@@ -37,6 +39,10 @@ function gatherAt({ people }: Scene, [x, y, z]: Position = [0, 0, 0]): void {
     const turn = (index * Math.PI) / 2;
     fighter.place({ ...fighter.soldier.body, feet: [x + Math.sin(turn), y, z + Math.cos(turn)] });
   }
+}
+
+function median(numbers: readonly number[]): number {
+  return numbers.toSorted((one, other) => one - other)[Math.floor(numbers.length / 2)] ?? 0;
 }
 
 it("are paid for with parts, and stand where somebody within reach wanted them", () => {
@@ -79,14 +85,76 @@ it("slow the dead down in wire, and hurt them until it is worn out", () => {
   const scene = standWith(4);
   const { battle, stand } = scene;
   build(scene, 0, DeviceKind.wire);
-  gatherAt(scene, stand.state.devices[0]?.place);
+  const [x, y, z] = stand.state.devices[0]?.place ?? [0, 0, 0];
+  // Behind the wire, so that nobody is in the way of the dead while they are in it.
+  gatherAt(scene, [x, y, z + 4]);
   goTo(scene, 1);
+  const steps: Record<"inside" | "outside", number[]> = { inside: [], outside: [] };
+  let before = new Map<number, Position>();
   let least = 1;
-  pass(battle, 25, () => {
+  const watch = (): void => {
     unharmed(scene)();
     least = Math.min(least, ...stand.state.devices.map(({ condition }) => condition));
-  });
+    const walkers = stand.poses.filter(({ kind, action }) => {
+      return kind === ZombieKind.walker && action === ZombieAction.walk;
+    });
+    for (const { id, feet } of walkers) {
+      const last = before.get(id);
+      // Somebody who stands still against others says nothing about the wire.
+      const step = last === undefined ? 0 : Math.hypot(feet[0] - last[0], feet[2] - last[2]);
+      const [aside, ahead] = [Math.abs(feet[0] - x), Math.abs(feet[2] - z)];
+      if (step > 0.001 && aside < WIRE.width / 2 && ahead < WIRE.depth / 2) {
+        steps.inside.push(step);
+      } else if (step > 0.001 && (aside > WIRE.width || ahead > WIRE.width)) {
+        steps.outside.push(step);
+      }
+    }
+    before = new Map(walkers.map(({ id, feet }) => [id, feet]));
+  };
+  pass(battle, 25, watch);
   expect(least).toBeLessThan(0.9);
+  expect(steps.inside.length).toBeGreaterThan(100);
+  expect(median(steps.inside)).toBeLessThan(median(steps.outside) * 0.6);
+  // Nobody has fired a shot.
+  expect(scene.hits.length).toBeGreaterThan(0);
+  // More of them come into it when that is where people are.
+  gatherAt(scene, [x, y, z]);
+  for (let seconds = 0; seconds < 60 && stand.state.devices.length > 0; seconds += 1) {
+    pass(battle, 1, unharmed(scene));
+  }
+  expect(stand.state.devices).toEqual([]);
+});
+
+it("are no work of somebody who gets the number of their owner", () => {
+  const scene = standWith(4);
+  const { battle, stand, people, hits } = scene;
+  build(scene, 0, DeviceKind.wire);
+  const [owner] = people;
+  gatherAt(scene, stand.state.devices[0]?.place);
+  if (owner !== undefined) {
+    battle.discharge(owner);
+  }
+  const heir = battle.enlist(0, { team: Team.allies, loadouts: PRESETS[Trade.rifleman] }).fighter;
+  const everybody = { ...scene, people: [...people.slice(1), heir] };
+  goTo(everybody, 1);
+  pass(battle, 25, unharmed(everybody));
+  expect(hits.length).toBeGreaterThan(0);
+  expect(battle.standings.scores.find(({ playerId }) => playerId === 0)?.kills).toBe(0);
+});
+
+it("give nothing back for a gun that broke at the last moment", () => {
+  const scene = standWith(1);
+  const { battle, stand, people } = scene;
+  build(scene, 0, DeviceKind.machineGun);
+  const { parts } = stand.state;
+  people[0]?.hasPressedUse({ use: true });
+  pass(battle, (TAKING_DOWN_TICKS - 1) / TICKS_PER_SECOND, unharmed(scene));
+  const shooter = { id: 9, team: Team.axis, tankId: null };
+  battle.explodeFor(shooter, Weapon.panzerfaust, stand.state.devices[0]?.place ?? [0, 0, 0]);
+  unharmed(scene)();
+  expect(stand.state.devices).toMatchObject([{ condition: 1 }]);
+  pass(battle, 1 / TICKS_PER_SECOND);
+  expect(stand.state).toMatchObject({ devices: [], parts });
 });
 
 it("burn whoever is near when somebody shoots a barrel", () => {
@@ -126,6 +194,31 @@ it("draw all of the dead with a bell, which has to rest after that", () => {
   pass(battle, 0.1, unharmed(scene));
   expect(stand.state.devices[0]?.readyAt).toBe(readyAt);
   expect(readyAt).toBeLessThanOrEqual(battle.tick + BELL_TICKS.rings + BELL_TICKS.rests + TICKS_PER_SECOND);
+});
+
+it("lead the dead away from people while a bell rings", () => {
+  const scene = standWith(1);
+  const { battle, stand, people } = scene;
+  const [fighter] = people;
+  build(scene, 0, DeviceKind.bell);
+  const atBell = fighter?.soldier.body.feet ?? [0, 0, 0];
+  const bell = stand.state.devices[0]?.place ?? [0, 0, 0];
+  const away = groundedAt(battle.stage.world, [X, Z + 12]);
+  const standAt = (feet: Position): void => fighter?.place({ ...fighter.soldier.body, feet });
+  const metresTo = ([x, , z]: Position): number => {
+    return median(stand.poses.map(({ feet }) => Math.hypot(feet[0] - x, feet[2] - z)));
+  };
+  standAt(away);
+  goTo(scene, 1);
+  pass(battle, 25, unharmed(scene));
+  expect(metresTo(bell)).toBeGreaterThan(8);
+  standAt(atBell);
+  fighter?.hasPressedUse({ use: true });
+  pass(battle, 2 / TICKS_PER_SECOND, unharmed(scene));
+  standAt(away);
+  pass(battle, BELL_TICKS.rings / TICKS_PER_SECOND - 0.5, unharmed(scene));
+  expect(metresTo(bell)).toBeLessThan(6);
+  expect(metresTo(away)).toBeGreaterThan(12);
 });
 
 it("fall down when the ground below them is gone", () => {

@@ -9,6 +9,7 @@ import {
   TAKING_DOWN_TICKS,
   WIRE,
 } from "@rookmarch/shared/last-stand/devices";
+import { HELP_METRES } from "@rookmarch/shared/last-stand/fate";
 import { Find } from "@rookmarch/shared/last-stand/finds";
 import { type BuildOrder, floorNear, hindranceAt, isInArmsReach } from "@rookmarch/shared/last-stand/placing";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
@@ -16,7 +17,7 @@ import { groundedAt } from "@rookmarch/shared/maps/stage";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import { KillMeans } from "@rookmarch/shared/protocol/server-message";
+import { KillMeans, NO_SHOOTER } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 
@@ -41,8 +42,6 @@ const FIRES: readonly FlatPlace[] = [
 ];
 /** What stands further away than this from the next position is left behind, in metres. */
 const LEFT_BEHIND_METRES = 50;
-/** Nobody takes anything down while they help a friend this near to them. */
-const HELP_METRES = 2.4;
 
 type Standing = {
   id: number;
@@ -122,6 +121,16 @@ export class Devices {
       const isFar = Math.hypot(place[0] - x, place[2] - z) > LEFT_BEHIND_METRES;
       if (isFar && (gunId === null || this.#battle.takeDownGun(gunId, owner.id))) {
         this.#standing.delete(id);
+      }
+    }
+  }
+
+  /** Somebody has left. What they have set up stays, but is no work of whoever gets their number next. */
+  forget(playerId: number): void {
+    this.#holding.delete(playerId);
+    for (const device of this.#standing.values()) {
+      if (device.owner.id === playerId) {
+        device.owner = { ...device.owner, id: NO_SHOOTER };
       }
     }
   }
@@ -206,10 +215,14 @@ export class Devices {
     return true;
   }
 
-  /** Nobody takes a gun away from somebody else who fires it. */
+  /** Nobody takes a gun away from somebody else who fires it. True when there is news of it. */
   #takeDown(device: Standing, { id }: Fighter): boolean {
-    if (device.gunId !== null && !this.#battle.takeDownGun(device.gunId, id)) {
-      return false;
+    if (device.gunId !== null) {
+      // It may have been hit since the last tick, and gives back less then.
+      const isWorn = this.#inspect(device, device.gunId);
+      if (!this.#battle.takeDownGun(device.gunId, id)) {
+        return isWorn;
+      }
     }
     this.#standing.delete(device.id);
     this.parts += partsBackFrom(device, this.#rucksacks.findsOf(id));

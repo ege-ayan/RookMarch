@@ -6,6 +6,9 @@ export const Fate = { up: 0, down: 1, dead: 2 } as const;
 export type Fate = (typeof Fate)[keyof typeof Fate];
 export const FATES: readonly Fate[] = Object.values(Fate);
 
+/** Whoever is this near to someone who is down can help them up, in metres. */
+export const HELP_METRES = 2.2;
+
 /** What is left to somebody who is down, whatever they carry. */
 export const LAST_PISTOLS = {
   [Team.allies]: Weapon.colt,

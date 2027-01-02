@@ -336,7 +336,8 @@ it("arrives as it was sent", () => {
     ],
   };
   const drop = { place: asSentPlace([520, 24, 300]), landsAt: 69_000 };
-  for (const sent of [state, { ...state, drop }]) {
+  const afterManyNights = { ...state, push: 301, held: 300 };
+  for (const sent of [state, { ...state, drop }, afterManyNights]) {
     expect(decodeServerMessage(encodeStand(sent))).toEqual({ type: ServerMessageType.stand, ...sent });
   }
 });

@@ -1,4 +1,4 @@
-import { Fate, LAST_PISTOLS } from "@rookmarch/shared/last-stand/fate";
+import { Fate, HELP_METRES, LAST_PISTOLS } from "@rookmarch/shared/last-stand/fate";
 import { Find } from "@rookmarch/shared/last-stand/finds";
 import { STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import type { Defender } from "@rookmarch/shared/last-stand/stand-state";
@@ -8,7 +8,6 @@ import type { Battle } from "../match/battle.ts";
 import type { Fighter } from "../match/fighter.ts";
 import type { Rucksacks } from "./rucksacks.ts";
 
-const HELP_METRES = 2.2;
 /** What somebody has who was helped up, or got up by a kill. */
 const HEALTH = 60;
 /** What everybody gets after a push, and at the next position. */
