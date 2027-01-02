@@ -21,6 +21,7 @@ import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudGear, type HudState, type HudVehicle, type HudWeapon } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
+import { planeFaultText } from "./plane-fault-text.ts";
 import { polishedName } from "./polished-names.ts";
 import { Prompt } from "./prompt.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
@@ -35,6 +36,7 @@ const ALARMS: Readonly<Record<Alarm, string>> = {
   [Alarm.noFuel]: "No fuel",
   [Alarm.turningBack]: "Turning back to the battle",
   [Alarm.pullUp]: "Pull up!",
+  [Alarm.goingDown]: "Going down!",
 };
 
 type HudProps = {
@@ -166,7 +168,7 @@ function Vitals({ state: { health, weapon, gear, vehicle, flight, night } }: { s
       {flight !== null && <Flight flight={flight} />}
       {vehicle !== null && vehicle.drive !== null && <DrivePanel drive={vehicle.drive} />}
       {vehicle !== null && vehicle.condition !== null && <VehicleHealth {...vehicle.condition} />}
-      {vehicle !== null && vehicle.faults.length > 0 && <Faults faults={vehicle.faults} />}
+      <Faults signs={signsOf({ vehicle, flight })} />
       <output class={health <= 35 ? "vital health low" : "vital health"} aria-label="Health">
         {health}
       </output>
@@ -222,13 +224,19 @@ function VehicleHealth({ model, health, full }: NonNullable<HudVehicle["conditio
   );
 }
 
-function Faults({ faults }: Pick<HudVehicle, "faults">): JSX.Element {
-  return (
+/** What is broken in the player's vehicle, in the words of its crew. */
+function signsOf({ vehicle, flight }: Pick<HudState, "vehicle" | "flight">): string[] {
+  return [
+    ...(vehicle?.faults ?? []).map(({ fault, seconds }) => `${FAULT_NAMES[fault]} ${seconds}`),
+    ...(flight?.faults ?? []).map(({ fault, seconds }) => planeFaultText(fault, seconds)),
+  ];
+}
+
+function Faults({ signs }: { signs: readonly string[] }): JSX.Element | null {
+  return signs.length === 0 ? null : (
     <ul class="faults" aria-label="Broken">
-      {faults.map(({ fault, seconds }) => (
-        <li key={fault}>
-          {FAULT_NAMES[fault]} {seconds}
-        </li>
+      {signs.map((sign) => (
+        <li key={sign}>{sign}</li>
       ))}
     </ul>
   );
@@ -304,6 +312,23 @@ function HelpHint({ name, revival }: { name: string; revival: number }): JSX.Ele
   );
 }
 
+function PilotsHint({ flight }: { flight: HudFlight | null }): JSX.Element | null {
+  if (flight?.isLost === true) {
+    return flight.canBailOut ? <Prompt prompt={{ before: "Bail", name: "out", after: "" }} /> : null;
+  }
+  return (
+    <p class="hint">
+      {flight !== null && flight.bombs !== null && <Key action={Action.jump} does="Drop a bomb" />}
+      <Key action={Action.forward} does="Faster" />
+      <Key action={Action.back} does="Slower" />
+      <Key action={Action.left} does="Roll left" />
+      <Key action={Action.right} does="Roll right" />
+      <Key action={Action.melee} does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
+      {flight?.canBailOut === true && <Key action={Action.use} does="Bail out" />}
+    </p>
+  );
+}
+
 /** What the player could do now with a key that is easily forgotten. */
 function Hint({ state }: { state: HudState }): JSX.Element | null {
   const { vehicle, flight, night } = state;
@@ -340,17 +365,7 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
       );
     }
     case Seat.pilot:
-      return (
-        <p class="hint">
-          {flight !== null && flight.bombs !== null && <Key action={Action.jump} does="Drop a bomb" />}
-          <Key action={Action.forward} does="Faster" />
-          <Key action={Action.back} does="Slower" />
-          <Key action={Action.left} does="Roll left" />
-          <Key action={Action.right} does="Roll right" />
-          <Key action={Action.melee} does={flight?.isInCockpit === true ? "Look from behind" : "Cockpit"} />
-          {flight?.canBailOut === true && <Key action={Action.use} does="Bail out" />}
-        </p>
-      );
+      return <PilotsHint flight={flight} />;
     case Seat.gun:
       return (
         <p class="hint">

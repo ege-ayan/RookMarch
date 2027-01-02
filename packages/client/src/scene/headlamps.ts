@@ -1,6 +1,7 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
+import { isStillOn } from "@rookmarch/shared/vehicles/plane-faults";
 import { Color, Object3D, Vector3 } from "three";
 
 import type { Marker } from "./night/night-light.ts";
@@ -34,9 +35,12 @@ export function headlampsOf(tank: TankPose, sway: Sway): Headlamps {
   return { lamps: lamps.map((lamp) => hull.localToWorld(new Vector3(...lamp)).toArray()), towards: towards.toArray() };
 }
 
-/** The landing light of an aircraft. */
-export function landingLightOf(plane: PlanePose): Headlamps {
+/** The landing light of an aircraft, or null once it is gone with its wing. */
+export function landingLightOf(plane: PlanePose): Headlamps | null {
   const { landing } = PLANE_MODELS[plane.kind][plane.make].lights;
+  if (!isStillOn(plane, landing[0] * PLANE_VOXEL_METRES)) {
+    return null;
+  }
   return {
     lamps: [onPlane(plane, landing)],
     towards: turnedOut(plane, [0, -Math.sin(DIPPED.plane), -Math.cos(DIPPED.plane)]),
@@ -47,9 +51,11 @@ export function landingLightOf(plane: PlanePose): Headlamps {
 export function markersOf(plane: PlanePose): Marker[] {
   const { tip, tail } = PLANE_MODELS[plane.kind][plane.make].lights;
   const [x, y, z] = tip;
+  const port = { place: onPlane(plane, [-x, y, z]), towards: turnedOut(plane, [-OUTWARDS, 0, -AHEAD]), color: PORT };
+  const starboard = { place: onPlane(plane, tip), towards: turnedOut(plane, [OUTWARDS, 0, -AHEAD]), color: STARBOARD };
   return [
-    { place: onPlane(plane, [-x, y, z]), towards: turnedOut(plane, [-OUTWARDS, 0, -AHEAD]), color: PORT },
-    { place: onPlane(plane, tip), towards: turnedOut(plane, [OUTWARDS, 0, -AHEAD]), color: STARBOARD },
+    ...(isStillOn(plane, -x * PLANE_VOXEL_METRES) ? [port] : []),
+    ...(isStillOn(plane, x * PLANE_VOXEL_METRES) ? [starboard] : []),
     { place: onPlane(plane, tail), towards: turnedOut(plane, [0, 0, 1]), color: STERN },
   ];
 }

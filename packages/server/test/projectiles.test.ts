@@ -9,6 +9,7 @@ import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { TankOrgan } from "@rookmarch/shared/vehicles/tank-insides";
@@ -18,7 +19,7 @@ import { Material } from "@rookmarch/shared/world/material";
 import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { describe, expect, it } from "vitest";
 
-import { type Combatant, type Injury, type Moment, Projectiles } from "../src/match/projectiles.ts";
+import { type Combatant, type Hole, type Injury, type Moment, Projectiles } from "../src/match/projectiles.ts";
 
 const world = new VoxelWorld();
 world.fill({ from: [0, 0, 0], to: [512, 10, 512] }, Material.soil);
@@ -232,22 +233,43 @@ describe("rockets", () => {
 describe("fire at aircraft", () => {
   function planeAt(team: Team, place: PlanePose["place"]): PlanePose {
     const model = { kind: PlaneKind.fighter, make: team, team };
-    return { id: 0, ...model, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null };
+    return { id: 0, ...model, place, yaw: 0, pitch: 0, roll: 0, health: 400, pilotId: null, faults: ALL_SOUND };
   }
 
-  /** Fires eastwards from the shooter's place and tells all damage done within a second. */
-  function damageBy(weapon: Weapon, plane: PlanePose): number[] {
+  /** Fires eastwards from the shooter's place and tells all that it does within a second. */
+  function holesBy(weapon: Weapon, plane: PlanePose): Hole[] {
     const bullets = new Projectiles(world);
     const now = (tick: number) => moment(tick, [], [], [plane]);
     bullets.step(now(0));
     const harms = [bullets.fire(shooter, bulletTowards(weapon, [10, 30, 100], -Math.PI / 2, 0), 0)];
     harms.push(...Array.from({ length: 60 }, (_, tick) => bullets.step(now(tick + 1))));
-    return harms.flatMap(({ holes }) => holes.map(({ damage }) => damage));
+    return harms.flatMap(({ holes }) => holes);
+  }
+
+  function damageBy(weapon: Weapon, plane: PlanePose): number[] {
+    return holesBy(weapon, plane).map(({ damage }) => damage);
   }
 
   it("damages an enemy's, and spares friendly ones", () => {
     expect(damageBy(Weapon.garand, planeAt(Team.axis, [60, 30, 100]))).toEqual([GARAND.planeDamage]);
     expect(damageBy(Weapon.garand, planeAt(Team.allies, [60, 30, 100]))).toEqual([]);
+  });
+
+  it("hits the part that it meets, or that it bursts next to", () => {
+    const partHit = (weapon: Weapon, plane: PlanePose) => holesBy(weapon, plane).map(({ part }) => part);
+    // It faces -z, and the shots come from its left at z 100.
+    expect(partHit(Weapon.garand, planeAt(Team.axis, [60, 30, 100]))).toEqual([PlanePart.leftWing]);
+    expect(partHit(Weapon.garand, planeAt(Team.axis, [60, 30, 103]))).toEqual([PlanePart.engine]);
+    expect(partHit(Weapon.garand, planeAt(Team.axis, [60, 30, 96]))).toEqual([PlanePart.tail]);
+    expect(partHit(Weapon.flak, planeAt(Team.axis, [60, 32, 104]))).toEqual([PlanePart.engine]);
+  });
+
+  it("hurts a pilot through the side of their cockpit, but not with a shell that bursts outside", () => {
+    const hurtBy = (weapon: Weapon, plane: PlanePose) => holesBy(weapon, plane).map(({ pilotDamage }) => pilotDamage);
+    const passing = planeAt(Team.axis, [60, 29.3, 100]);
+    expect(hurtBy(Weapon.garand, passing)).toEqual([GARAND.force.damage * 0.8]);
+    expect(hurtBy(Weapon.garand, planeAt(Team.axis, [60, 29.3, 103]))).toEqual([0]);
+    expect(hurtBy(Weapon.flak, passing)).toEqual([0]);
   });
 
   it("needs a direct hit, but for flak shells, which burst nearby", () => {

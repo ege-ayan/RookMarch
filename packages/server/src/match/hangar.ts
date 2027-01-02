@@ -4,9 +4,10 @@ import type { Hull } from "@rookmarch/shared/movement/hulls";
 import { type PlayerState, standingAt } from "@rookmarch/shared/movement/player";
 import type { PlanePose } from "@rookmarch/shared/protocol/poses";
 import type { Team } from "@rookmarch/shared/team";
-import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
+import { firstAirframe, partAt } from "@rookmarch/shared/vehicles/airframe";
 import { type Arrival, isArrivalIn } from "@rookmarch/shared/vehicles/arrival";
 import { NO_PILOT, straightOn } from "@rookmarch/shared/vehicles/plane";
+import { type PlaneFault, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { type PlaneBerth, Seat } from "@rookmarch/shared/vehicles/seats";
 import { stepPlane } from "@rookmarch/shared/vehicles/step-plane";
 import { planeModel } from "@rookmarch/shared/vehicles/vehicle-model";
@@ -61,16 +62,37 @@ export class Hangar {
 
   /**
    * Lets one tick pass for every aircraft. Those that `isFlown` have already moved by their pilot's
-   * commands. Returns those that hit the ground, a vehicle, or each other.
+   * commands. Where only wings touch, they come off. Tells which aircraft lost their last wing by that, and which
+   * have crashed into the ground, a vehicle, or each other.
    */
-  step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): Plane[] {
+  step(isFlown: (pilotId: number) => boolean, hulls: readonly Hull[]): { downed: Plane[]; crashed: Plane[] } {
+    const whole = this.#planes.filter(({ isWhole }) => isWhole);
     const before = new Map(this.#planes.map(({ id, state }) => [id, state.place]));
     const fallen = this.#planes.filter((plane) => this.#stepOne(plane, isFlown, hulls));
     const flying = this.#planes.filter((plane) => plane.isThere && !fallen.includes(plane));
-    const collided = flying.filter((plane) =>
-      flying.some((other) => other !== plane && areTouching(plane, other, before.get(other.id) ?? other.state.place)),
+    const reaches = (one: Plane, other: Plane): boolean => {
+      return areTouching(one, other, before.get(other.id) ?? other.state.place);
+    };
+    const meetings = flying.flatMap((one, index) =>
+      flying
+        .slice(index + 1)
+        .filter((other) => reaches(one, other) || reaches(other, one))
+        .map((other) => [
+          { plane: one, wing: wingTowards(one, other) },
+          { plane: other, wing: wingTowards(other, one) },
+        ]),
     );
-    return [...fallen, ...collided];
+    // Once the body of one is hit, both are in pieces.
+    const isFatal = (meeting: (typeof meetings)[number]): boolean => meeting.some(({ wing }) => wing === null);
+    for (const { plane, wing } of meetings.filter((meeting) => !isFatal(meeting)).flat()) {
+      if (wing !== null) {
+        plane.tearOff(wing);
+      }
+    }
+    return {
+      downed: whole.filter(({ isWhole }) => !isWhole),
+      crashed: [...fallen, ...meetings.filter(isFatal).flatMap((meeting) => meeting.map(({ plane }) => plane))],
+    };
   }
 
   /** True when that aircraft hits something. */
@@ -97,6 +119,12 @@ function areTouching({ state }: Plane, { state: other }: Plane, before: Position
     (firstAirframe(state, before, other.place, WING_ROOM) !== null ||
       firstAirframe(other, state.place, state.place, WING_ROOM) !== null)
   );
+}
+
+/** The wing with which one aircraft touches another, or null if more than that hits it. */
+function wingTowards({ state }: Plane, { state: other }: Plane): PlaneFault | null {
+  const part = partAt(state, other.place);
+  return (part === PlanePart.leftWing || part === PlanePart.rightWing) && !state.faults[part] ? part : null;
 }
 
 /** Someone who has just left an aircraft in the air. Their parachute is still closed. */

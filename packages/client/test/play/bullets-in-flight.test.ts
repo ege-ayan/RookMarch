@@ -2,6 +2,7 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { bulletTowards } from "@rookmarch/shared/combat/bullet";
 import type { PlanePose, PlayerPose, TankPose } from "@rookmarch/shared/protocol/poses";
 import { Team } from "@rookmarch/shared/team";
+import { ALL_SOUND } from "@rookmarch/shared/vehicles/plane-faults";
 import { PlaneKind } from "@rookmarch/shared/vehicles/plane-kinds";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
 import { Material } from "@rookmarch/shared/world/material";
@@ -106,7 +107,7 @@ describe("bullets in flight", () => {
 
   it("strike aircraft, but not the one that they are fired from", () => {
     const model = { kind: PlaneKind.fighter, make: Team.axis, team: Team.axis, yaw: 0, pitch: 0, roll: 0 };
-    const plane = { ...model, id: 1, place: [30, 6, 20], health: 400, pilotId: 2 } as const;
+    const plane = { ...model, id: 1, place: [30, 6, 20], health: 400, pilotId: 2, faults: ALL_SOUND } as const;
     expect(fireAt([], [], [plane])).toMatchObject([{ surface: Surface.armour }]);
     expect(fireAt([], [], [{ ...plane, pilotId: 1 }])).toMatchObject([{ surface: Surface.block }]);
   });

@@ -3,6 +3,7 @@ import type { GunPose, PlanePose, TankPose } from "@rookmarch/shared/protocol/po
 import { TEAMS, type Team } from "@rookmarch/shared/team";
 import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { isStillOn } from "@rookmarch/shared/vehicles/plane-faults";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 import { type Object3D, Vector3 } from "three";
 
@@ -44,7 +45,8 @@ export function fixedMuzzles(gun: GunPose, look: GunLook): Position[] {
 
 export function planeMuzzles(plane: PlanePose): Position[] {
   const { muzzles } = PLANE_MODELS[plane.kind][plane.make];
-  return muzzles.map(([x, y, z]) => {
+  const left = muzzles.filter(([x]) => isStillOn(plane, x * PLANE_VOXEL_METRES));
+  return left.map(([x, y, z]) => {
     return plus(
       plane.place,
       turnedOut(plane, [x * PLANE_VOXEL_METRES, y * PLANE_VOXEL_METRES, z * PLANE_VOXEL_METRES]),

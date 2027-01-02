@@ -14,6 +14,7 @@ import { TANK_KINDS } from "../vehicles/tank-kinds.ts";
 import { TANK_MACHINE_GUNS } from "../vehicles/tank-traits.ts";
 import { type ByteReader, MalformedPacketError } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
+import { faultBits, faultsFrom } from "./plane-fault-bits.ts";
 import { memberAt, readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
@@ -237,7 +238,13 @@ function readTank(reader: ByteReader): TankState {
 }
 
 function writePlane(writer: ByteWriter, plane: PlaneState): void {
-  writer.uint8(plane.kind).uint8(plane.make).uint16(plane.fuel);
+  writer
+    .uint8(plane.kind)
+    .uint8(plane.make)
+    .uint16(plane.fuel)
+    .uint16(plane.oil)
+    .uint8(plane.isLost ? 1 : 0)
+    .uint8(faultBits(plane.faults));
   writeExact(writer, plane.place);
   for (const value of [plane.yaw, plane.pitch, plane.roll, plane.speed, plane.turn, plane.climb, plane.spin]) {
     writer.float32(value);
@@ -251,6 +258,9 @@ function readPlane(reader: ByteReader): PlaneState {
     kind: readMember(reader, PLANE_KINDS),
     make: readMember(reader, TEAMS),
     fuel: reader.uint16(),
+    oil: reader.uint16(),
+    isLost: reader.uint8() === 1,
+    faults: faultsFrom(reader.uint8()),
     place: readExact(reader),
     yaw: reader.float32(),
     pitch: reader.float32(),

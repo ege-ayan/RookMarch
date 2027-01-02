@@ -15,6 +15,9 @@ permissions:
 jobs:
   check:
     uses: ./.github/workflows/ci.yml
+    permissions:
+      actions: read
+      contents: read
 
   deploy:
     name: Deploy

@@ -412,7 +412,8 @@ export class Match {
       };
     }
     if (ride?.seat === Seat.pilot) {
-      const flown = this.#player?.plane();
+      // What breaks is foreseen, too, or a wing would stay in the wall that has torn it off until the server says so.
+      const flown = { ...this.#player?.plane(), faults: ride.plane.faults };
       return {
         ...scenery,
         planes: scenery.planes.map((plane) => (plane.id === ride.planeId ? { ...plane, ...flown } : plane)),

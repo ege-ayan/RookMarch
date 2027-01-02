@@ -2,6 +2,7 @@ import type { HandWeapon, ThrownWeapon } from "@rookmarch/shared/combat/arsenal"
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS, GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
+import { ALL_SOUND } from "@rookmarch/shared/vehicles/plane-faults";
 import type { PlaneType } from "@rookmarch/shared/vehicles/plane-kinds";
 import { planeTraits } from "@rookmarch/shared/vehicles/plane-traits";
 import { parkedTank } from "@rookmarch/shared/vehicles/tank";
@@ -161,7 +162,7 @@ export function planeHand(haze: Haze): StageHand<PlaneType> {
     group: view.group,
     show: (type, seconds, age) => {
       const attitude = { yaw: 0, pitch: Math.sin(age * 0.7) * 0.04, roll: Math.sin(age * 0.45) * 0.12 };
-      const crew = { team: type.make, pilotId: 0, health: planeTraits(type).health };
+      const crew = { team: type.make, pilotId: 0, health: planeTraits(type).health, faults: ALL_SOUND };
       view.show([{ id: 0, ...type, place: HERE, ...attitude, ...crew }], null, seconds);
       return { middle: [0, 0.3, 0], radius: 5.6, height: 1.9, floor: 0 };
     },
