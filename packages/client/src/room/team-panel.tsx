@@ -2,7 +2,7 @@ import { PRESETS } from "@rookmarch/shared/combat/loadouts";
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { type RoomMember, type Side, votesNeeded } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode, SIDE_FOR } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { JSX } from "preact";
 
@@ -33,7 +33,7 @@ const MOST_IN_TALL_ROWS = 6;
 /** Everybody on one side, and what can be done about them. */
 export function TeamPanel({ code, side, team, plan, players, order }: TeamPanelProps): JSX.Element {
   const { mode } = plan.settings;
-  const places = isAgainstTheDead(mode) ? ROOM_FOR[mode] : TEAM_SIZE;
+  const places = SIDE_FOR[mode];
   const everybody = plan.members.filter(isPerson);
   const people = everybody.filter((member) => member.side === side);
   const planned = plan.members.filter(isBot).filter((member) => member.side === side);
@@ -80,6 +80,7 @@ export function TeamPanel({ code, side, team, plan, players, order }: TeamPanelP
             team={team}
             bots={planned}
             free={places - people.length - planned.length}
+            hasLoadouts={mode !== Mode.football}
             order={order}
           />
         ) : (
@@ -126,8 +127,13 @@ function PersonRow({ person, team, plan, players, order }: PersonRowProps): JSX.
     <li class={isSelf ? "self" : undefined}>
       <span class="name">{isSelf ? "You" : name}</span>
       {id === plan.hostId && <small class="host">Host</small>}
-      <small class="trade">{TRADE_NAMES[trade]}</small>
-      <Icon outline={weaponOutline(PRESETS[trade][team].primary)} name="" />
+      {/* In football everybody has the same. */}
+      {plan.settings.mode !== Mode.football && (
+        <>
+          <small class="trade">{TRADE_NAMES[trade]}</small>
+          <Icon outline={weaponOutline(PRESETS[trade][team].primary)} name="" />
+        </>
+      )}
       {plan.hostId === null && plan.isPlaying && <VoteButton person={person} plan={plan} order={order} />}
       {isHost && !isSelf && (
         <button

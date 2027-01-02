@@ -305,11 +305,6 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, isDown: false, arms: { ...arms, throwTicks: 0, drawTicks: DRAW_TICKS } };
   }
 
-  /** Lets them come back after so many ticks, once they are dead. */
-  wait(ticks: number): void {
-    this.#respawnTicks = this.isAlive ? 0 : ticks;
-  }
-
   /** Lets them look at the map from their base, until they have chosen what to come in. */
   letChoose(spawn: Spawn): void {
     this.respawn(spawn);
@@ -317,6 +312,11 @@ export class Fighter {
     this.#soldier = { ...this.#soldier, isAlive: false };
     this.#isChoosing = true;
     this.#respawnTicks = 0;
+  }
+
+  /** Lets them come back after so many ticks, once they are dead. */
+  wait(ticks: number): void {
+    this.#respawnTicks = this.isAlive ? 0 : ticks;
   }
 
   /** They want to come in, at once if they have not been in the match yet and else as soon as they may. */

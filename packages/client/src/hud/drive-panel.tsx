@@ -7,7 +7,7 @@ const ROUND = { from: -135, to: 135 } as const;
 
 /** Tanks crawl next to cars, so each has a scale that its needle makes use of, in kilometres per hour. */
 const SCALES = {
-  tank: { top: 40, figures: ["0", "10", "20", "30", "40"] },
+  tank: { top: 50, figures: ["0", "10", "20", "30", "40", "50"] },
   car: { top: 80, figures: ["0", "20", "40", "60", "80"] },
 } as const;
 

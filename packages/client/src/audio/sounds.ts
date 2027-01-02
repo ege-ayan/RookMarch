@@ -354,6 +354,19 @@ export class Sounds {
     this.#record(Recorded.clipIn, null, { volume: 0.2, rate: 1.4, delay: 0.24 });
   }
 
+  /** The clockwork of a bomb ticks. `share` is how much of what it can take it has taken. */
+  tick(place: Position, share: number): void {
+    const pitch = 1500 + share * 1500;
+    const click = { from: pitch, to: pitch * 0.8, seconds: 0.04, volume: 0.12 + share * 0.25 };
+    this.#synthesizer.tone(this.#outletAt(place, NEAR_METRES * 2), click);
+  }
+
+  /** Something hits a bomb, which is hollow in places. `strength` is 1 for the hardest. */
+  knock(place: Position, strength: number): void {
+    const rate = 0.75 - strength * 0.2;
+    this.#record(Recorded.hitArmour, place, { volume: 0.25 + strength * 0.7, rate, reach: NEAR_METRES * 2 });
+  }
+
   /** Lets exactly these engines run. */
   engines(engines: readonly RunningEngine[]): void {
     this.#engines.run(engines);

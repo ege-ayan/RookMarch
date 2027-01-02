@@ -2,12 +2,13 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { Side } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, ROOM_FOR } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode, ROOM_FOR } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import type { RoomState } from "../play/match.ts";
 import type { Settings } from "../settings/settings.ts";
 import { DeadPanel } from "./dead-panel.tsx";
+import { FootballStage } from "./football-stage.tsx";
 import { InviteButton } from "./invite-button.tsx";
 import { RoomStage } from "./room-stage.tsx";
 import { RulesForm } from "./rules-form.tsx";
@@ -52,7 +53,11 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
         </button>
       </header>
       {panel(Side.west)}
-      <RoomStage team={own} settings={settings} onChange={props.onSettingsChange} />
+      {mode === Mode.football ? (
+        <FootballStage team={own} />
+      ) : (
+        <RoomStage team={own} settings={settings} onChange={props.onSettingsChange} />
+      )}
       {isAgainstTheDead(mode) ? <DeadPanel /> : panel(Side.east)}
       <footer>
         <RulesForm

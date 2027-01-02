@@ -7,11 +7,12 @@ import type { Hull } from "../movement/hulls.ts";
 import { TICKS_PER_SECOND } from "../rules.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
 import { turnedIn } from "./attitude.ts";
+import { type Engine, STOCK_ENGINE } from "./engine.ts";
 import { crushedOnWay, obstruction, overlaps, restOf } from "./footprint.ts";
 import type { TankOrders, TankState } from "./tank.ts";
 import { FAULTY_SHARE, mended, TankFault } from "./tank-faults.ts";
 import { TankKind } from "./tank-kinds.ts";
-import { tankTraits } from "./tank-traits.ts";
+import { type TankTraits, tankTraits } from "./tank-traits.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
@@ -57,12 +58,13 @@ export function stepTank(
   tank: TankState,
   orders: TankOrders,
   others: readonly Hull[],
+  engine: Engine = STOCK_ENGINE,
 ): { tank: TankState; hasFired: boolean } {
-  const site = new Site(world, others);
+  const site = new Site(world, others, engine);
   const canDrive = tank.faults[TankFault.tracks] === 0;
   const driven = drive(site, turned(site, tank, canDrive ? orders.right : 0), canDrive ? orders.forward : 0);
   const { state: gun, hasFired } = worked(tank, orders.trigger);
-  const next = aimed(settled(world, driven), orders.aim);
+  const next = aimed(settled(world, driven), orders.aim, engine);
   return { tank: rounded({ ...next, gun, faults: mended(tank.faults) }), hasFired };
 }
 
@@ -79,17 +81,23 @@ function worked({ gun, faults, ...type }: TankState, trigger: Trigger): { state:
   return stepFirearm(ARSENAL[weapon], gun, { ...trigger, fire });
 }
 
-/** How fast a tank may go, forwards. */
-function topSpeed(tank: TankState): number {
-  return tankTraits(tank).speed * (tank.faults[TankFault.engine] > 0 ? FAULTY_SHARE.engine : 1);
+function traitsOf(tank: TankState, engine: Engine): TankTraits {
+  return { ...tankTraits(tank), ...engine };
 }
 
-/** Knows where a tank may go. */
+/** How fast a tank may go, forwards. */
+function topSpeed(tank: TankState, engine: Engine): number {
+  return traitsOf(tank, engine).speed * (tank.faults[TankFault.engine] > 0 ? FAULTY_SHARE.engine : 1);
+}
+
+/** Knows where a tank may go, and how well. */
 class Site {
+  readonly engine: Engine;
   readonly #world: VoxelWorld;
   readonly #others: readonly Hull[];
 
-  constructor(world: VoxelWorld, others: readonly Hull[]) {
+  constructor(world: VoxelWorld, others: readonly Hull[], engine: Engine) {
+    this.engine = engine;
     this.#world = world;
     this.#others = others;
   }
@@ -121,7 +129,7 @@ function isLeaving(from: TankState, to: TankState, other: Hull): boolean {
 }
 
 function turned(site: Site, tank: TankState, right: number): TankState {
-  const { speed, agility } = tankTraits(tank);
+  const { speed, agility } = traitsOf(tank, site.engine);
   const haste = Math.min(1, Math.abs(tank.speed) / speed);
   const rate = agility * (TURN_RATE.standing + (TURN_RATE.driving - TURN_RATE.standing) * haste);
   const wanted = tank.isGrounded ? -right * rate * grip(tank) : 0;
@@ -149,7 +157,7 @@ function grip({ kind, speed }: TankState): number {
 }
 
 function drive(site: Site, tank: TankState, forward: number): TankState {
-  const speed = tank.isGrounded ? speedAfter(tank, forward) : tank.speed;
+  const speed = tank.isGrounded ? speedAfter(tank, forward, site.engine) : tank.speed;
   if (speed === 0) {
     return { ...tank, speed };
   }
@@ -160,7 +168,8 @@ function drive(site: Site, tank: TankState, forward: number): TankState {
     return { ...ahead, speed: site.speedThrough(tank, ahead) };
   }
   // Along a wall a tank slides on, as fast as its tracks still push it that way.
-  const slowed = (share: number): number => Math.sign(speed) * Math.min(Math.abs(speed), topSpeed(tank) * share);
+  const slowed = (share: number): number =>
+    Math.sign(speed) * Math.min(Math.abs(speed), topSpeed(tank, site.engine) * share);
   const slides = [
     shifted({ ...tank, speed: slowed(Math.abs(aheadX)) }, aheadX * metres, 0),
     shifted({ ...tank, speed: slowed(Math.abs(aheadZ)) }, 0, aheadZ * metres),
@@ -170,11 +179,12 @@ function drive(site: Site, tank: TankState, forward: number): TankState {
   return byProgress.find((slide) => site.allows(tank, slide)) ?? { ...tank, speed: 0 };
 }
 
-function speedAfter(tank: TankState, forward: number): number {
+function speedAfter(tank: TankState, forward: number, engine: Engine): number {
   const { speed, pitch } = tank;
-  const traits = tankTraits(tank);
+  const traits = traitsOf(tank, engine);
   const uphill = Math.max(0, Math.sin(pitch) * Math.sign(forward));
-  const wanted = forward * (forward > 0 ? topSpeed(tank) : traits.reverseSpeed) * (1 - LOST_UPHILL * uphill);
+  const top = forward > 0 ? topSpeed(tank, engine) : traits.reverseSpeed;
+  const wanted = forward * top * (1 - LOST_UPHILL * uphill);
   const isSpeedingUp = Math.abs(wanted) > Math.abs(speed) && wanted * speed >= 0;
   return approach(speed, wanted, (isSpeedingUp ? traits.acceleration : BRAKING) * TICK_SECONDS);
 }
@@ -197,11 +207,11 @@ function settled(world: VoxelWorld, tank: TankState): TankState {
 }
 
 /** Turns the turret and lifts the gun towards what the driver looks at. */
-function aimed(tank: TankState, aim: TankOrders["aim"]): TankState {
+function aimed(tank: TankState, aim: TankOrders["aim"], engine: Engine): TankState {
   if (aim === null) {
     return tank;
   }
-  const { turretRate, gunRate, gunReach } = tankTraits(tank);
+  const { turretRate, gunRate, gunReach } = traitsOf(tank, engine);
   const share = tank.faults[TankFault.turret] > 0 ? FAULTY_SHARE.turret : 1;
   const wanted = lookAlong(turnedIn(tank, directionOf(aim.yaw, aim.pitch)));
   const yaw = tank.turretYaw + shortestTurn(tank.turretYaw, wanted.yaw);

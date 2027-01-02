@@ -1,4 +1,4 @@
-import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
 import { type Blast, type BulletForce, damageAt, shareAfter } from "@rookmarch/shared/combat/firearm";
@@ -10,6 +10,7 @@ import {
   firstStruckPart,
   type Target,
 } from "@rookmarch/shared/combat/hit-boxes";
+import { firstOnBall } from "@rookmarch/shared/football/ball";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -43,6 +44,8 @@ export type Moment = {
   tanks: readonly TankPose[];
   planes: readonly PlanePose[];
   guns: readonly GunPose[];
+  /** The middle of a bomb that is a football. Null where there is none. */
+  ball: Position | null;
   /** Whether weapons hurt the friends of whoever fires them. */
   hasFriendlyFire: boolean;
 };
@@ -217,6 +220,10 @@ export class Projectiles {
     const block = firstObstacle(this.#world, from, to);
     const meetings: Meeting[] = block === null ? [] : [{ ...NOTHING_MET, share: block.share }];
     meetings.push(...metOnFoot({ shooter, bullet, struck }, moment, from, to));
+    const onBall = moment.ball === null ? null : firstOnBall({ place: moment.ball }, from, to);
+    if (onBall !== null) {
+      meetings.push({ ...NOTHING_MET, share: onBall });
+    }
     for (const tank of tanks) {
       const hit = tank.id === shooter.tankId ? null : firstArmour(tank, from, to);
       if (hit !== null) {
@@ -254,14 +261,16 @@ export class Projectiles {
   ): void {
     const { combatants, tanks, planes, guns } = moment;
     harm.bursts.push({ shooter, weapon, place });
+    // The bomb of a match of football does not care whose tanks are near.
+    const isHarmed = (team: Team | null): boolean => weapon === Weapon.dud || isFairGame(shooter, team, moment);
     harm.dents.push(
       ...dentsOf(
         { shooter, weapon, place },
         { blast, armour },
-        tanks.filter(({ team }) => isFairGame(shooter, team, moment)),
+        tanks.filter(({ team }) => isHarmed(team)),
       ),
     );
-    for (const plane of planes.filter(({ team }) => isFairGame(shooter, team, moment))) {
+    for (const plane of planes.filter(({ team }) => isHarmed(team))) {
       const damage = ARSENAL[weapon].planeDamage * shareAt(blast, place, plane.place, PLANE_REACH);
       if (damage > 0) {
         harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage, pilotDamage: 0 });
@@ -274,7 +283,7 @@ export class Projectiles {
       }
     }
     for (const victim of combatants) {
-      const isHurt = victim.id === shooter.id || isFairGame(shooter, victim.team, moment);
+      const isHurt = victim.id === shooter.id || isHarmed(victim.team);
       const damage = isHurt && !victim.isSheltered ? blastDamage(this.#world, blast, place, victim) : 0;
       if (damage > 0) {
         const means = KillMeans.blast;

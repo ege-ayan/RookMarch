@@ -2,6 +2,8 @@ import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { fullHealth, heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
+import { MOST_STRAIN } from "@rookmarch/shared/football/ball";
+import type { GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal, Title } from "@rookmarch/shared/honours";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
 import { type Finds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
@@ -50,6 +52,7 @@ import { type Capture, type HudNews, HudNewsKind, type KillParty } from "../hud/
 import {
   fullReloadTicks,
   type HudFlight,
+  type HudFootball,
   type HudState,
   hasTrigger,
   hudFlight,
@@ -105,6 +108,7 @@ import { PilotHead } from "./cockpit-sight.ts";
 import { Crosshair } from "./crosshair.ts";
 import { Deployment, type Depot } from "./deployment.ts";
 import { along, type Look } from "./follow-view.ts";
+import { footballSigns } from "./football-signs.ts";
 import { Footfalls } from "./footfalls.ts";
 import { FrameMeter, type FrameReport } from "./frame-meter.ts";
 import { HeadMotion } from "./head-motion.ts";
@@ -178,6 +182,11 @@ const BUILT_SHARE = 0.4;
 /** Progress is told in so many steps. */
 const SHARE_STEPS = 50;
 const FLIGHT = { middle: [256, 160], radius: 62, height: 42, secondsAround: 150, pitch: -0.36 } as const;
+
+/** Who is named for what a bomb did that nobody had touched, or somebody who has left. */
+const NOBODY = { name: "Someone", team: Team.allies } as const;
+/** The HUD tells so many amounts of strain on a bomb apart. */
+const HUD_STRAINS = 50;
 
 /** By which side of the picture they are out of sight at, from the left to the right. */
 const EDGE_LOOKS = {
@@ -418,6 +427,9 @@ export class Game {
           this.#praises.forget();
           this.#medals = [];
         },
+        scored: (news) => {
+          this.#tellGoal(news);
+        },
         pointedOut: (beacon) => {
           this.#beacons.hear(beacon, performance.now());
           this.#sounds?.beacon();
@@ -602,6 +614,7 @@ export class Game {
           draft: this.#site.draft,
           droppedWeapons: this.#match?.droppedWeapons ?? [],
           zones,
+          ball: this.#shown.ball,
           smoke: this.#spectacle.smoke,
           bullets: this.#spectacle.streaks(),
           weapon: this.#handling(),
@@ -906,13 +919,22 @@ export class Game {
   }
 
   #tellKill({ killerId, victimId, ...how }: KillNews): void {
-    if (victimId === this.#match?.playerId && !this.#match.isAgainstTheDead) {
+    // Against the dead and in football nobody has to see who it was.
+    const isWorthSeeing = this.#match?.isAgainstTheDead === false && !this.#match.isFootball;
+    if (victimId === this.#match?.playerId && isWorthSeeing) {
       const isOwnFault = killerId === victimId || how.means === KillMeans.crash || how.means === KillMeans.fall;
       this.#aftermath.begin(isOwnFault ? null : killerId, performance.now());
     }
     const [killer, victim] = [this.#partyOf(killerId), this.#partyOf(victimId)];
     const ridden = riddenBy(killerId, this.#shown);
     this.#events.newsArrived({ kind: HudNewsKind.kill, killer, victim, ridden, ...how });
+  }
+
+  #tellGoal({ team, scorerId, isOwnGoal }: GoalNews): void {
+    const isOurs = team === this.#match?.team;
+    const scorer = scorerId === null ? null : this.#partyOf(scorerId);
+    this.#sounds?.triumph(isOurs);
+    this.#events.newsArrived({ kind: HudNewsKind.goal, team, scorer, isOwnGoal, isOurs });
   }
 
   #tellWreck({ killerId, vehicleId, vehicle, weapon }: WreckNews): void {
@@ -1043,7 +1065,13 @@ export class Game {
       ...this.#standSigns(eyes),
       ...supplySigns(this.#shown.crates, this.#match?.team ?? Team.allies, eyes),
       ...droppedSigns(this.#match?.droppedWeapons ?? [], eyes),
+      ...this.#footballSigns(eyes),
     ];
+  }
+
+  #footballSigns(eyes: Position): Tagged[] {
+    const match = this.#match;
+    return match?.isFootball === true ? footballSigns(this.#shown.ball, this.#battlefield.map, match.team, eyes) : [];
   }
 
   /** Where parts lie, and where people could go from here. */
@@ -1180,10 +1208,11 @@ export class Game {
   /** Whether the player stands where they could take a vehicle. */
   #isAtBase(): boolean {
     const [match, player] = [this.#match, this.#walkingPlayer()];
-    // Among the dead there are no bases, and nobody has a map.
+    // Among the dead there are no bases, and nobody has a map. In football there is nothing to choose.
     return (
       match !== null &&
       !match.isAgainstTheDead &&
+      !match.isFootball &&
       player !== null &&
       isAtBase(this.#battlefield, match.team, player.soldier.body.feet)
     );
@@ -1197,10 +1226,10 @@ export class Game {
       this.#isMapOpen = !(this.#isMapOpen || isWaiting);
     }
     // The server tells what vehicles there are a moment later. They would move what the player is about to click on.
-    const isStocked = (match?.stocks.length ?? 0) > 0;
+    const isStocked = (match?.stocks.length ?? 0) > 0 && match?.isFootball === false;
     const canChoose = isStocked && (isWaiting || (this.#isMapOpen && this.#isAtBase()));
     this.#controls.isChoosing = canChoose;
-    this.#deployment.offer(canChoose && match !== null ? this.#depotOf(match) : null);
+    this.#deployment.offer(canChoose ? this.#depotOf(match) : null);
     const mode = this.#mapMode(now);
     this.#pointer.show(mode === MapMode.deployment || mode === MapMode.whole);
     const number = this.#controls.takeNumber();
@@ -1265,6 +1294,7 @@ export class Game {
       mode: this.#mapMode(now),
       map: this.#battlefield.map,
       hour: this.#battleNight === null ? Hour.day : Hour.night,
+      isFootball: match.isFootball,
       scenery: this.#shown,
       zones: this.#zones,
       roster: match.roster,
@@ -1375,7 +1405,7 @@ export class Game {
     if (id === THE_DEAD) {
       return { name: "The dead", team: null, isSelf: false };
     }
-    const { name, team } = this.#match?.roster.get(id) ?? { name: "Someone", team: Team.allies };
+    const { name, team } = this.#match?.roster.get(id) ?? NOBODY;
     return { name, team, isSelf: id === this.#match?.playerId };
   }
 
@@ -1491,8 +1521,21 @@ export class Game {
         team: match.team,
         feet: soldier.isAlive && (ride === null || ride.seat === Seat.gun) ? soldier.body.feet : null,
       }),
+      football: this.#hudFootball(match, now),
       medals: this.#medals,
       wantsScores: this.#controls.wantsScores,
+    };
+  }
+
+  #hudFootball(match: Match, now: number): HudFootball | null {
+    const { football } = match;
+    if (football === null) {
+      return null;
+    }
+    const { strain, ball, nextAt } = football;
+    return {
+      strain: Math.round((strain / MOST_STRAIN) * HUD_STRAINS) * (100 / HUD_STRAINS),
+      secondsToNext: ball === null ? match.secondsUntil(nextAt, now) : null,
     };
   }
 

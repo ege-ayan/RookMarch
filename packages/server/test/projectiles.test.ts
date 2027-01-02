@@ -47,7 +47,7 @@ function tankAt(place: Position, yaw: number, team: Team = Team.axis): TankPose 
 }
 
 function moment(tick: number, combatants: Combatant[], tanks: Moment["tanks"] = [], planes: PlanePose[] = []): Moment {
-  return { tick, combatants, tanks, planes, guns: [], hasFriendlyFire: false };
+  return { tick, combatants, tanks, planes, guns: [], ball: null, hasFriendlyFire: false };
 }
 
 /** Lets 30 ticks pass in which an enemy runs across the line of fire, crossing it at tick 20. */

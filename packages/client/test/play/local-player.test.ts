@@ -4,6 +4,7 @@ import { idle } from "@rookmarch/shared/combat/soldier";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import { Team } from "@rookmarch/shared/team";
+import { type Engine, FOOTBALL_ENGINE } from "@rookmarch/shared/vehicles/engine";
 import { launchedPlane } from "@rookmarch/shared/vehicles/plane";
 import { ALL_SOUND, PlanePart } from "@rookmarch/shared/vehicles/plane-faults";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
@@ -29,14 +30,30 @@ function stairs(): VoxelWorld {
   return world;
 }
 
-function playerAt(feet: Position): LocalPlayer {
+function playerAt(feet: Position, engine?: Engine): LocalPlayer {
   const world = stairs();
   const ignored = (): undefined => undefined;
   const ruins = new Ruins(world, { replaced: ignored, isAstray: ignored, foreseen: ignored, mistaken: ignored });
-  return new LocalPlayer(world, ruins, { id: 0, feet, loadout: RIFLEMAN });
+  return new LocalPlayer(world, ruins, { id: 0, feet, loadout: RIFLEMAN, ...(engine && { engine }) });
 }
 
 describe("the player at this computer", () => {
+  it("foresees how fast a tank is in a match of football", () => {
+    const speedWith = (engine?: Engine): number => {
+      const player = playerAt([10, 5, 80], engine);
+      const ride = { seat: Seat.driver, tankId: 0, tank: parkedTank([10, 5, 80], still.yaw) } as const;
+      player.reconcile(0, { ...player.actor, ride });
+      player.advance(0.05, walk);
+      for (let frame = 0; frame < 180; frame += 1) {
+        player.advance(1 / 60, walk);
+      }
+      const { ride: after } = player.actor;
+      return after?.seat === Seat.driver ? after.tank.speed : 0;
+    };
+    expect(speedWith(FOOTBALL_ENGINE)).toBeCloseTo(FOOTBALL_ENGINE.speed);
+    expect(speedWith()).toBeLessThan(FOOTBALL_ENGINE.speed - 2);
+  });
+
   it.each([30, 60, 144])("sees smoothly while climbing stairs at %d frames per second", (frameRate) => {
     const player = playerAt([20, 5, 20]);
     let [lastX, lastY] = player.eyes();

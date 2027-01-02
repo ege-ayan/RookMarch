@@ -88,6 +88,7 @@ export const KICKS: Readonly<Record<Weapon, Kick>> = {
   [Weapon.bouncingMine]: NONE,
   [Weapon.airStrike]: NONE,
   [Weapon.mineBurst]: NONE,
+  [Weapon.dud]: NONE,
   [Weapon.sten]: { loose: 0.0075, steady: 0.0052, aside: 0.005 },
   [Weapon.greaseGun]: { loose: 0.009, steady: 0.006, aside: 0.004 },
   [Weapon.m1Carbine]: { loose: 0.015, steady: 0.011, aside: 0.005 },

@@ -400,6 +400,25 @@
   background: none;
 }
 
+/* In the place of the outfit, where there is nothing to choose. */
+.house-rules {
+  grid-area: 3 / 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.house-rules li {
+  align-content: center;
+  padding: 0.3rem 0.8rem;
+  background: rgb(12 14 9 / 0.66);
+  line-height: 1.15;
+}
+
 .room footer {
   grid-column: 1 / -1;
   display: grid;

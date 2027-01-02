@@ -86,6 +86,13 @@ export class Garage {
     return { tankId: tank.id, seat: Seat.driver };
   }
 
+  /** Clears away all wrecks of a team and everything that nobody sits in, and has it ready again. */
+  fetchBack(team: Team): void {
+    for (const tank of this.#ownedBy(team).filter(({ isCrewed }) => !isCrewed)) {
+      tank.fetchBack();
+    }
+  }
+
   tankOf({ tankId }: Pick<TankBerth, "tankId">): Tank {
     const tank = this.#tanks.get(tankId);
     if (tank === undefined) {

@@ -82,6 +82,12 @@ export const RAM = {
   blast: { damage: 320, metres: 13, armour: { front: 700, side: 900, rear: 1100 }, nearArmour: 1900, power: 9 },
 } as const satisfies Firearm;
 
+/** What was a football. Every tank within eleven metres is gone, and those a little further away are not well. */
+export const DUD = {
+  ...CARGO,
+  blast: { damage: 600, metres: 16, armour: { front: 0, side: 0, rear: 0 }, nearArmour: 2150, power: 11 },
+} as const satisfies Firearm;
+
 /** A fixed gun against aircraft, for one. */
 export const FLAK = {
   magazine: 40,

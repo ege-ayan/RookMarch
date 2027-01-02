@@ -102,6 +102,7 @@ const STREAKS: Readonly<Record<Weapon, StreakLook>> = {
   [Weapon.bouncingMine]: { width: 0.16, length: 0.16, glow: Glow.none },
   [Weapon.airStrike]: BOMB,
   [Weapon.mineBurst]: NOTHING,
+  [Weapon.dud]: NOTHING,
   [Weapon.sten]: SMALL,
   [Weapon.greaseGun]: SMALL,
   [Weapon.m1Carbine]: SMALL,

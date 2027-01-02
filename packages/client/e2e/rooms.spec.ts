@@ -27,10 +27,14 @@ function pretendToLock(): void {
   };
 }
 
+function locksPointer(): boolean {
+  return test.info().config.metadata["locksPointer"] === true;
+}
+
 /** Someone with a browser of their own, on the page at `path`. */
 async function visitor(browser: Browser, path: string, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  if (test.info().config.metadata["locksPointer"] !== true) {
+  if (!locksPointer()) {
     await page.addInitScript(pretendToLock);
   }
   await page.goto(path);
@@ -160,6 +164,10 @@ const MOVING = {
  * waits for a picture after each, which takes too long on a slow computer, and its mouse ends at the edge of the page.
  */
 async function point(page: Page, target: Locator): Promise<void> {
+  if (!locksPointer()) {
+    // The browser's own pointer still lies where it clicked last, and a disabled button there would swallow the click.
+    await page.mouse.move(0, 0);
+  }
   const box = await target.boundingBox({ timeout: 1000 });
   if (box === null) {
     throw new Error("There is nothing to point at.");

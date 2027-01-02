@@ -152,6 +152,14 @@ export type HudAftermath = {
   metres: number | null;
 };
 
+/** How it stands with the bomb of a match of football. */
+export type HudFootball = {
+  /** How much of what it can take it has taken, in percent. */
+  strain: number;
+  /** Seconds until the next one falls, null while there is one. */
+  secondsToNext: number | null;
+};
+
 /** What the player always sees of themselves. */
 export type HudState = {
   team: Team;
@@ -194,6 +202,8 @@ export type HudState = {
   stand: HudStand | null;
   /** The zones of a match that is about them, and the strongholds of the map. Null without any. */
   zones: HudZones | null;
+  /** Null in a match of anything else. */
+  football: HudFootball | null;
   /** The player asks for the scoreboard. */
   wantsScores: boolean;
 };

@@ -2,6 +2,7 @@ import { ARSENAL, HAND_WEAPONS, type HandWeapon, Weapon } from "@rookmarch/share
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import { cloudOver, SMOKE } from "@rookmarch/shared/combat/smoke";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
+import { MOST_STRAIN } from "@rookmarch/shared/football/ball";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlanePose, TankPose } from "@rookmarch/shared/protocol/poses";
@@ -27,6 +28,7 @@ import type { SmokeCloud } from "../scene/effects/smoke-view.ts";
 import { fixedMuzzles, gunnersMuzzles, mainGunMuzzles, planeMuzzles } from "../scene/muzzles.ts";
 import type { Light } from "../scene/night/night-light.ts";
 import type { Viewpoint, WorldView } from "../scene/world-view.ts";
+import type { ShownBall } from "./ball-in-play.ts";
 import { Blazes } from "./blazes.ts";
 import { breachBursts, COLLAPSE_BLOCKS, middleOf } from "./breach-looks.ts";
 import { BulletsInFlight, type Ending, type Impact, impactOf, Sighting } from "./bullets-in-flight.ts";
@@ -51,6 +53,7 @@ import {
 import { FailingEngines } from "./failing-engines.ts";
 import { type Met, Surface } from "./first-met.ts";
 import { FLAME_LIGHT, flameImpact, flameMuzzle } from "./flame-looks.ts";
+import { Fuse } from "./fuse.ts";
 import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, pelletsOf, streakOf } from "./shot-looks.ts";
 import { Tremor } from "./tremor.ts";
@@ -67,8 +70,10 @@ const JOLTS = { gun: 0.35, wall: 0.4, wallMetres: 9, wing: 1.2, part: 0.5 } as c
 /** What leaves a trail of smoke. */
 const SMOKY: ReadonlySet<Weapon> = new Set([Weapon.bazooka, Weapon.panzerschreck, Weapon.panzerfaust]);
 
-/** The share of its health below which a vehicle smokes. */
-const SMOKING = { tank: 0.4, plane: 0.5 } as const;
+/** The share of its health below which a vehicle smokes, and of what it can take from which on a bomb does. */
+const SMOKING = { tank: 0.4, plane: 0.5, bomb: 0.4 } as const;
+/** And from which on it throws sparks as well. */
+const SPARKING = 0.7;
 const PUFFS_PER_SECOND = 12;
 /** An aircraft leaves its puffs behind so quickly that it takes more of them for a trail. */
 const TRAIL_PUFFS_PER_SECOND = 40;
@@ -115,6 +120,16 @@ const FLASH = {
   petrol: { metres: 16, seconds: 0.7, color: new Color("#ff8a3a").multiplyScalar(2) },
 } as const;
 
+/** What comes out of a bomb that has taken a lot. */
+function strainedPuffs(ball: ShownBall | null): Burst[] {
+  if (ball === null) {
+    return [];
+  }
+  const { place, strain } = ball;
+  const smoke = strain > MOST_STRAIN * SMOKING.bomb ? burningPuffs(place, false) : [];
+  return strain > MOST_STRAIN * SPARKING ? [...smoke, fuseSparks(place)] : smoke;
+}
+
 /** Everything that is seen and heard of the fighting. None of it decides anything. */
 export class Spectacle {
   readonly #world: VoxelWorld;
@@ -135,6 +150,7 @@ export class Spectacle {
   #viewpoint: Viewpoint = { eyes: [0, 0, 0], yaw: 0, pitch: 0 };
   #smoke: SmokeCloud[] = [];
   readonly #blazes = new Blazes();
+  readonly #fuse = new Fuse();
   #flashes: (Light & { age: number; seconds: number })[] = [];
   /** What the eyes of the player feel of it. */
   readonly tremor = new Tremor();
@@ -291,6 +307,9 @@ export class Spectacle {
     if (this.#untilPuff <= 0) {
       this.#untilPuff = 1;
       this.#puff(scenery);
+      for (const burst of strainedPuffs(scenery.ball)) {
+        this.#view.burst(burst);
+      }
     }
     this.#untilTrailPuff -= seconds * TRAIL_PUFFS_PER_SECOND;
     if (this.#untilTrailPuff <= 0) {
@@ -298,6 +317,7 @@ export class Spectacle {
       this.#trail(scenery.planes);
     }
     this.#follow(scenery.planes, seconds, hearing);
+    this.#hearBomb(scenery, seconds, hearing);
     this.#smoke = this.#smoke
       .map((cloud) => ({ ...cloud, age: cloud.age + seconds }))
       .filter(({ age, seconds: life }) => age < life);
@@ -316,6 +336,17 @@ export class Spectacle {
       if (metres < (isShell ? HEARD_PASSING.shell : HEARD_PASSING.bullet)) {
         sounds?.pass(place, metres, isShell);
       }
+    }
+  }
+
+  /** Lets a bomb be heard that is played with. */
+  #hearBomb({ ball }: Scenery, seconds: number, { sounds }: Hearing): void {
+    const racket = this.#fuse.advance(ball, seconds);
+    if (racket?.ticks === true) {
+      sounds?.tick(racket.place, racket.share);
+    }
+    if (racket !== null && racket.knock > 0) {
+      sounds?.knock(racket.place, racket.knock);
     }
   }
 

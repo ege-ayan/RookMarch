@@ -46,6 +46,8 @@ import {
   encodeCrush,
   encodeDroppedWeapons,
   encodeFall,
+  encodeFootball,
+  encodeGoal,
   encodeHit,
   encodeHorde,
   encodeHurt,
@@ -260,6 +262,22 @@ describe("messages arrive as they were sent", () => {
     expect(decodeServerMessage(encodePong(5, 6))).toEqual({ type: ServerMessageType.pong, sentAt: 5, tick: 6 });
   });
 
+  it("about a match of football", () => {
+    const ball = { place: [512.5, 21.75, 300], velocity: [3.5, 0, -8.25] } as const;
+    for (const news of [
+      { tick: 90_000, ball, strain: 100, nextAt: 0 },
+      { tick: 90_002, ball: null, strain: 0, nextAt: 90_240 },
+    ]) {
+      expect(decodeServerMessage(encodeFootball(news))).toEqual({ type: ServerMessageType.football, ...news });
+    }
+    for (const news of [
+      { team: Team.axis, scorerId: 7, isOwnGoal: false },
+      { team: Team.allies, scorerId: null, isOwnGoal: true },
+    ]) {
+      expect(decodeServerMessage(encodeGoal(news))).toEqual({ type: ServerMessageType.goal, ...news });
+    }
+  });
+
   it("about the zones of a match", () => {
     const zones = [
       { flag: null, raised: 0, isHeld: false, isContested: false },
@@ -302,6 +320,7 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.changeBot, id: 7, bot: { trade: null } },
       { order: OrderType.changeBot, id: 7, bot: { difficulty: Difficulty.recruit } },
       { order: OrderType.remove, id: 7 },
+      { order: OrderType.clearBots, side: Side.east },
       { order: OrderType.move, side: Side.east },
       { order: OrderType.start },
       { order: OrderType.gather },

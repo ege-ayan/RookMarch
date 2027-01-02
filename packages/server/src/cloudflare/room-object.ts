@@ -2,8 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 
 import { RoomAvailability, type RoomStatistics } from "@rookmarch/shared/lobby";
 import { Hour } from "@rookmarch/shared/maps/hour";
-import { type BotPlan, Difficulty, SIDES, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { type BotPlan, Difficulty, SIDES, usualLengthOf } from "@rookmarch/shared/room-plan";
+import { Mode, ROOM_FOR, SIDE_FOR } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
 import { Room, type Visit } from "../match/room.ts";
@@ -29,9 +29,11 @@ const roomRecord = z.object({
 type RoomRecord = z.infer<typeof roomRecord>;
 
 /** Quick play finds a full battle, whoever is there. */
-const REGULARS: readonly BotPlan[] = SIDES.flatMap((side) =>
-  Array.from({ length: TEAM_SIZE }, () => ({ side, trade: null, difficulty: Difficulty.regular })),
-);
+function regularsFor(mode: Mode): BotPlan[] {
+  return SIDES.flatMap((side) =>
+    Array.from({ length: SIDE_FOR[mode] }, () => ({ side, trade: null, difficulty: Difficulty.regular })),
+  );
+}
 
 /** Runs one room and closes it once nobody is connected to it. */
 export class RoomObject extends DurableObject<Env> {
@@ -210,11 +212,11 @@ function roomFor({ mode, hasHost }: RoomRecord, visited: (visit: Visit) => void)
       mode,
       map: null,
       hour: hasHost ? Hour.day : null,
-      ...USUAL_LENGTH,
+      ...usualLengthOf(mode),
       hasFriendlyFire: false,
       isOpen: false,
     },
-    bots: hasHost ? [] : REGULARS,
+    bots: hasHost ? [] : regularsFor(mode),
     arenaOf,
     random: Math.random,
     visited,

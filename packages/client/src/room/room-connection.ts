@@ -1,6 +1,7 @@
 import type { Beacon } from "@rookmarch/shared/beacons";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
+import type { GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { Find } from "@rookmarch/shared/last-stand/finds";
 import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
@@ -32,6 +33,7 @@ import {
   type ChunkChecksum,
   type CrushNews,
   decodeServerMessage,
+  type FootballNews,
   type HitNews,
   type HordeNews,
   type KillNews,
@@ -86,6 +88,10 @@ export type RoomEvents = {
   standChanged: (state: StandState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
+  /** How the bomb rolls in a match of football. Comes before the snapshot of the same tick. */
+  footballMoved: (news: FootballNews) => void;
+  /** Somebody has scored in it. */
+  scored: (news: GoalNews) => void;
   /** Somebody of the team has pointed something out, the player included. */
   pointedOut: (beacon: Beacon) => void;
   /** These are the weapons that lie on the ground now. */
@@ -319,6 +325,12 @@ export class RoomConnection {
         break;
       case ServerMessageType.strongholds:
         this.#events.strongholdsChanged(message.strongholds);
+        break;
+      case ServerMessageType.football:
+        this.#events.footballMoved(message);
+        break;
+      case ServerMessageType.goal:
+        this.#events.scored(message);
         break;
       case ServerMessageType.droppedWeapons:
         this.#events.weaponsDropped(message.weapons);

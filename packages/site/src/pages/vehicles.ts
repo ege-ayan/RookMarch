@@ -1,6 +1,6 @@
 import { CATALOGUE, type Entry, SectionId } from "@rookmarch/client/armoury/catalogue";
 import { type Exhibit, ExhibitType } from "@rookmarch/client/armoury/exhibit";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
 
 import { mapPath, pathOf, pictureOf, scene } from "../addresses.ts";
@@ -172,7 +172,7 @@ function vehiclePage({ section, name: shelf, advice }: Shelf, entry: Entry): Pag
   const { id, name, role, text, team, traits, exhibit } = entry;
   const history = MACHINE_HISTORIES[id] ?? null;
   const fullName = history?.fullName ?? name;
-  const places = MAP_IDS.filter((map) => isOn(exhibit, map));
+  const places = BATTLE_MAP_IDS.filter((map) => isOn(exhibit, map));
   const rivals = CATALOGUE[section].filter((other) => isAlike(other.exhibit, exhibit) && other.id !== id);
   const isCar = exhibit.type === ExhibitType.tank && exhibit.kind === TankKind.car;
   return {
@@ -232,7 +232,7 @@ function isAlike(one: Exhibit, other: Exhibit): boolean {
 }
 
 /** Whether anybody can have one of these on a map. */
-export function isOn(exhibit: Exhibit, id: (typeof MAP_IDS)[number]): boolean {
+export function isOn(exhibit: Exhibit, id: (typeof BATTLE_MAP_IDS)[number]): boolean {
   const { tanks, cars, planes, guns } = mapOf(id);
   switch (exhibit.type) {
     case ExhibitType.tank:

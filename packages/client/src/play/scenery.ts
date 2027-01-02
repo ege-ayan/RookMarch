@@ -9,13 +9,15 @@ import {
 } from "@rookmarch/shared/protocol/poses";
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
-/** Everyone and everything at one moment, as it is shown. */
-export type Scenery = LivingScenery & { zombies: readonly ZombiePose[] };
+import type { ShownBall } from "./ball-in-play.ts";
 
-/** The same without the dead. */
+/** Everyone and everything at one moment, as it is shown. `ball` is null in a match that is no football. */
+export type Scenery = LivingScenery & { zombies: readonly ZombiePose[]; ball: ShownBall | null };
+
+/** The same without the dead, and without the bomb of a match of football. */
 export type LivingScenery = VehiclePoses & { poses: readonly PlayerPose[]; crates: readonly CratePose[] };
 
-export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [], zombies: [] };
+export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [], zombies: [], ball: null };
 
 /** The tank that a player sits in, or null. */
 export function tankOf(playerId: number, tanks: readonly TankPose[]): TankPose | null {

@@ -17,6 +17,8 @@ import {
   encodeCrush,
   encodeDroppedWeapons,
   encodeFall,
+  encodeFootball,
+  encodeGoal,
   encodeHit,
   encodeHorde,
   encodeHurt,
@@ -39,7 +41,7 @@ import {
   type RosterEntry,
 } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, SIDES, type Side } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, Mode, TEAM_SIZE, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode, SIDE_FOR, TICKS_PER_SNAPSHOT } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import type { Team } from "@rookmarch/shared/team";
 import { CHUNK_BLOCKS, chunkPlaceOf } from "@rookmarch/shared/world/dimensions";
@@ -47,6 +49,8 @@ import type { BlockPlace, VoxelWorld } from "@rookmarch/shared/world/voxel-world
 import type { ZoneState } from "@rookmarch/shared/zones";
 
 import type { Random } from "../bots/aim.ts";
+import type { Bots } from "../bots/bench.ts";
+import { FootballSquad } from "../bots/football-squad.ts";
 import { Squad } from "../bots/squad.ts";
 import { LastStand, type StandEvents } from "../last-stand/last-stand.ts";
 import type { Arena } from "./arena.ts";
@@ -123,7 +127,7 @@ export class Match {
   readonly #players = new Map<Connection, Player>();
   #bots: readonly BotPlan[];
   /** Null until there is a bot. */
-  #squad: Squad | null = null;
+  #squad: Bots | null = null;
   /** Null in every match that is about something else. */
   readonly #stand: LastStand | null;
   #toldStand: StandState | null = null;
@@ -172,6 +176,9 @@ export class Match {
         this.#sendTo(() => true, encodeBlocks(blocks));
         this.#squad?.changed(blocks.map(({ place }) => place));
       },
+      scored: (news) => {
+        this.#sendTo(() => true, encodeGoal(news));
+      },
       respawned: (playerId, { yaw }) => {
         this.#sendTo((id) => id === playerId, encodeSpawn(yaw));
       },
@@ -189,6 +196,8 @@ export class Match {
     this.#battle.limit(setup.length);
     if (setup.mode === Mode.zones) {
       this.#battle.contestZones();
+    } else if (setup.mode === Mode.football) {
+      this.#battle.playFootball();
     }
     this.#stand =
       setup.mode === Mode.lastStand
@@ -201,6 +210,7 @@ export class Match {
     switch (this.#setup.mode) {
       case Mode.zones:
       case Mode.battle:
+      case Mode.football:
         return stage;
       case Mode.lastStand:
         return atLastStand(stage);
@@ -259,6 +269,7 @@ export class Match {
     this.#squad?.think();
     this.#battle.step();
     if (this.#battle.tick % TICKS_PER_SNAPSHOT === 0) {
+      this.#sendFootball();
       this.#sendSnapshots();
     }
     if (this.#battle.tick % TICKS_PER_CHECKSUM === 0) {
@@ -290,6 +301,14 @@ export class Match {
           connection.send(packet);
         }
       }
+    }
+  }
+
+  /** Before the snapshot of the same tick, which lets everybody predict it again. */
+  #sendFootball(): void {
+    const { tick, football } = this.#battle;
+    if (football !== null) {
+      this.#sendTo(() => true, encodeFootball({ tick, ...football }));
     }
   }
 
@@ -335,9 +354,9 @@ export class Match {
   /** Lets someone in, who starts at the base of their team. */
   admit(connection: Connection, { name, loadouts, side }: Entrant): void {
     const team = this.#teamOn(side);
-    this.#squad?.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team) - 1, () => this.#freeId());
+    this.#squad?.staff(team, this.#botsOn(side), this.#sideSize - this.#sizeOf(team) - 1, () => this.#freeId());
     const { fighter, spawn } = this.#battle.enlist(this.#freeId(), { team, loadouts });
-    if (!isAgainstTheDead(this.#setup.mode)) {
+    if (!isAgainstTheDead(this.#setup.mode) && this.#setup.mode !== Mode.football) {
       this.#battle.askFirst(fighter);
     }
     this.#players.set(connection, { name, fighter, toldStock: "" });
@@ -465,15 +484,23 @@ export class Match {
     this.#squad ??= this.#newSquad();
     for (const side of SIDES) {
       const team = this.#teamOn(side);
-      this.#squad.staff(team, this.#botsOn(side), TEAM_SIZE - this.#sizeOf(team), () => this.#freeId());
+      this.#squad.staff(team, this.#botsOn(side), this.#sideSize - this.#sizeOf(team), () => this.#freeId());
     }
   }
 
   /** Bots that know the ground as it is by now. */
-  #newSquad(): Squad {
+  #newSquad(): Bots {
+    if (this.#setup.mode === Mode.football) {
+      return new FootballSquad(this.#battle, this.#setup.random);
+    }
     const squad = new Squad(this.#battle, this.#arena, this.#setup.random);
     squad.changed(this.world.changedChunks.flatMap(columnsOf));
     return squad;
+  }
+
+  /** How many play for a team, people and bots. */
+  get #sideSize(): number {
+    return SIDE_FOR[this.#setup.mode];
   }
 
   /** How many people play for a team. */

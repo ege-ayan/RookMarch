@@ -1,7 +1,7 @@
 import { CATALOGUE } from "@rookmarch/client/armoury/catalogue";
 import { TRADE_NAMES } from "@rookmarch/client/hud/weapon-names";
 import { TRADES } from "@rookmarch/shared/combat/loadouts";
-import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 
 import { GAME, ICONS, loadoutPath, mapPath, pathOf } from "./addresses.ts";
 import { discoveryHead, hiddenHead, iconLinks } from "./discovery/head.ts";
@@ -105,7 +105,7 @@ function foot(): Html {
       )}
       ${list(
         "Maps",
-        MAP_IDS.map((id) => [mapOf(id).name, mapPath(id)] as const),
+        BATTLE_MAP_IDS.map((id) => [mapOf(id).name, mapPath(id)] as const),
       )}
       ${list(
         "Loadouts",

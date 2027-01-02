@@ -146,6 +146,12 @@ export class Tank {
     this.#crew = { ...this.#crew, [seat]: null };
   }
 
+  /** Takes it off the field at once, whatever has become of it, and has it ready again. */
+  fetchBack(): void {
+    this.#phase = Phase.kept;
+    this.#waitTicks = 0;
+  }
+
   /** Lets a charge burn in the empty tank. */
   rig(setterId: number): void {
     if (this.isWhole && !this.isCrewed && this.#fuse === null) {

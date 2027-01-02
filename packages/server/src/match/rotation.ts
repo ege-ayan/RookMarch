@@ -1,8 +1,8 @@
 import { STAND_MAP_IDS } from "@rookmarch/shared/last-stand/positions";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
-import { MAP_IDS } from "@rookmarch/shared/maps/maps";
-import type { RoomSettings } from "@rookmarch/shared/room-plan";
+import { BATTLE_MAP_IDS, FOOTBALL_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { type RoomSettings, usualLengthOf, winningPointsIn } from "@rookmarch/shared/room-plan";
 import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 
 import type { Random } from "../bots/aim.ts";
@@ -29,21 +29,47 @@ export type Hours = readonly [Hour, ...Hour[]];
 /** Their number has no divisor in common with that of the maps, so that each map comes by day and by night. */
 const HOURS_IN_TURNS = [Hour.day, Hour.night, Hour.day, Hour.night, Hour.day] as const;
 
-/** The settings of a room after a change. Not every map is for every mode, so one may not outlast a change. */
+/**
+ * The settings of a room after a change. Football and the dead have maps of their own, so a map does not outlast a
+ * change to one of them or from one. Nor does the length of a match where points are something else.
+ */
 export function changedSettings(before: RoomSettings, change: Partial<RoomSettings>): RoomSettings {
-  const after = { ...before, ...change };
-  const isOtherKind = mapIdsFor(before.mode) !== mapIdsFor(after.mode);
-  const map = isOtherKind && change.map === undefined ? null : after.map;
-  return { ...after, map: map !== null && mapIdsFor(after.mode).includes(map) ? map : null };
+  const { mode } = { ...before, ...change };
+  const isOtherGame = (before.mode === Mode.football) !== (mode === Mode.football);
+  const after = { ...before, ...(isOtherGame ? usualLengthOf(mode) : {}), ...change };
+  const maps = mapIdsFor(mode);
+  const map = maps !== mapIdsFor(before.mode) && change.map === undefined ? null : after.map;
+  return {
+    ...after,
+    map: map !== null && maps.includes(map) ? map : null,
+    pointsToWin: winningPointsIn(mode).includes(after.pointsToWin)
+      ? after.pointsToWin
+      : usualLengthOf(mode).pointsToWin,
+  };
 }
 
 function mapIdsFor(mode: Mode): readonly MapId[] {
   switch (mode) {
-    case Mode.zones:
     case Mode.battle:
-      return MAP_IDS;
+    case Mode.zones:
+      return BATTLE_MAP_IDS;
+    case Mode.football:
+      return FOOTBALL_MAP_IDS;
     case Mode.lastStand:
       return STAND_MAP_IDS;
+  }
+}
+
+/** Those that take turns where nobody has asked for one. */
+function turnsIn(mode: Mode): Rotation {
+  switch (mode) {
+    case Mode.battle:
+    case Mode.zones:
+      return TURNS;
+    case Mode.football:
+      return FOOTBALL_MAP_IDS;
+    case Mode.lastStand:
+      return STANDS;
   }
 }
 
@@ -52,17 +78,7 @@ export function mapsFor({ mode, map }: Pick<RoomSettings, "mode" | "map">, rando
   if (map !== null && mapIdsFor(mode).includes(map)) {
     return [map];
   }
-  return inTurns<MapId>(turnsOf(mode), random);
-}
-
-function turnsOf(mode: Mode): Rotation {
-  switch (mode) {
-    case Mode.zones:
-    case Mode.battle:
-      return TURNS;
-    case Mode.lastStand:
-      return STANDS;
-  }
+  return inTurns<MapId>(turnsIn(mode), random);
 }
 
 /** The times of day of a room, in the same way. The dead only come by night. */

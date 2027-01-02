@@ -1,6 +1,7 @@
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
+import { Mode } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import type { JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
@@ -264,9 +265,9 @@ function RoomOverlay({ room, onStart, ...props }: RoomOverlayProps): JSX.Element
   );
 }
 
-/** Whether somebody else could have the place of whoever does nothing with it. */
+/** Whether somebody else could have the place of whoever does nothing with it. No quick match leads to football. */
 function isOpenToStrangers({ hostId, isPlaying, settings }: RoomState["plan"]): boolean {
-  return hostId === null || (isPlaying && settings.isOpen);
+  return hostId === null || (isPlaying && settings.isOpen && settings.mode !== Mode.football);
 }
 
 type WaitingProps = { isOpen: boolean; assets: number; loading: Loading | null; room: RoomState | null };

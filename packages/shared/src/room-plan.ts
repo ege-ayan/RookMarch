@@ -1,7 +1,7 @@
 import type { Trade } from "./combat/loadouts.ts";
 import type { MapId } from "./maps/game-map.ts";
 import type { Hour } from "./maps/hour.ts";
-import type { Mode } from "./rules.ts";
+import { Mode } from "./rules.ts";
 
 /** The end of the map that a team starts from. Which country that is depends on the map. */
 export const Side = { west: 0, east: 1 } as const;
@@ -18,8 +18,20 @@ export const DIFFICULTIES: readonly Difficulty[] = Object.values(Difficulty);
 /** What the host of a room can choose from for the length of a match, and for the points that win it. */
 export const MATCH_MINUTES = [5, 10, 15, 20, 30, 45] as const;
 export const WINNING_POINTS = [50, 100, 150, 250, 400, 600] as const;
+/** The same for football, where every goal is a point. None of them is among the others. */
+export const WINNING_GOALS = [1, 3, 5, 7, 10] as const;
 /** What a match is like where nobody has decided about that. */
 export const USUAL_LENGTH = { matchMinutes: 15, pointsToWin: 150 } as const;
+export const USUAL_FOOTBALL_LENGTH = { matchMinutes: 10, pointsToWin: 5 } as const;
+
+/** How many points can win a match of this kind. */
+export function winningPointsIn(mode: Mode): readonly number[] {
+  return mode === Mode.football ? WINNING_GOALS : WINNING_POINTS;
+}
+
+export function usualLengthOf(mode: Mode): Pick<RoomSettings, "matchMinutes" | "pointsToWin"> {
+  return mode === Mode.football ? USUAL_FOOTBALL_LENGTH : USUAL_LENGTH;
+}
 
 /** What the host of a room decides about its matches. */
 export type RoomSettings = {

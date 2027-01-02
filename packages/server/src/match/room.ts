@@ -17,7 +17,7 @@ import {
   Side,
   votesNeeded,
 } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, type Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, type Mode, ROOM_FOR, SIDE_FOR, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 
 import type { Random } from "../bots/aim.ts";
@@ -292,6 +292,9 @@ export class Room {
       case OrderType.remove:
         this.#remove(host, order.id);
         break;
+      case OrderType.clearBots:
+        this.#clearBots(order.side);
+        break;
       case OrderType.start:
         this.#start();
         break;
@@ -315,6 +318,16 @@ export class Room {
     if (settings.mode !== mode || settings.hour !== hour) {
       this.#hours = hoursFor(settings, this.#setup.random);
     }
+    this.#evenOut();
+  }
+
+  /** Lets those who came last change sides where a side has fewer places than before. */
+  #evenOut(): void {
+    for (const side of SIDES) {
+      for (const person of this.#peopleOn(side).slice(this.#sideSize)) {
+        person.side = side === Side.west ? Side.east : Side.west;
+      }
+    }
   }
 
   #changeBot(id: number, change: Partial<BotPlan>): void {
@@ -336,6 +349,15 @@ export class Room {
         this.#dismiss(connection, CloseCode.sentAway);
       }
     }
+  }
+
+  #clearBots(side: Side): void {
+    for (const [id, bot] of this.#bots) {
+      if (bot.side === side) {
+        this.#bots.delete(id);
+      }
+    }
+    this.#match?.employ(this.#botPlans);
   }
 
   /** Only strangers vote. Friends have a host. */
@@ -387,7 +409,12 @@ export class Room {
   /** Strangers may only move to where fewer people are, friends as they like. */
   #mayMoveTo(side: Side): boolean {
     const [here, there] = [this.#peopleOn(side === Side.west ? Side.east : Side.west), this.#peopleOn(side)];
-    return there.length < TEAM_SIZE && (this.#setup.hasHost || there.length < here.length);
+    return there.length < this.#sideSize && (this.#setup.hasHost || there.length < here.length);
+  }
+
+  /** How many play on a side. */
+  get #sideSize(): number {
+    return SIDE_FOR[this.mode];
   }
 
   get #hostId(): number | null {
@@ -410,14 +437,14 @@ export class Room {
 
   /** The bots of a side for which its people leave a place. */
   #botsOn(side: Side): [id: number, bot: BotPlan][] {
-    const places = isAgainstTheDead(this.mode) ? 0 : TEAM_SIZE - this.#peopleOn(side).length;
+    const places = isAgainstTheDead(this.mode) ? 0 : this.#sideSize - this.#peopleOn(side).length;
     return Array.from(this.#bots)
       .filter(([, bot]) => bot.side === side)
       .slice(0, places);
   }
 
   #hasPlaceOn(side: Side): boolean {
-    return !isAgainstTheDead(this.mode) && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
+    return !isAgainstTheDead(this.mode) && this.#peopleOn(side).length + this.#botsOn(side).length < this.#sideSize;
   }
 
   /** Where somebody was before, as long as that is fair, and else where they are needed most. */
@@ -428,7 +455,7 @@ export class Room {
 
   #mayComeBackTo(side: Side): boolean {
     const [here, there] = [this.#peopleOn(side), this.#peopleOn(side === Side.west ? Side.east : Side.west)];
-    return here.length < TEAM_SIZE && (this.#setup.hasHost || here.length <= there.length);
+    return here.length < this.#sideSize && (this.#setup.hasHost || here.length <= there.length);
   }
 
   /** Where whoever comes next is needed most. */
@@ -436,7 +463,7 @@ export class Room {
     const [west, east] = SIDES.map((side) => {
       const people = this.#peopleOn(side).length;
       const bots = this.#botPlans.filter((bot) => bot.side === side).length;
-      return people >= TEAM_SIZE ? Number.POSITIVE_INFINITY : people + bots;
+      return people >= this.#sideSize ? Number.POSITIVE_INFINITY : people + bots;
     });
     return (west ?? 0) <= (east ?? 0) ? Side.west : Side.east;
   }

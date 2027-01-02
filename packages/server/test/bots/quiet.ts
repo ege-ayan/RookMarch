@@ -4,7 +4,7 @@ const nothing = (): void => undefined;
 /** For battles that nobody is told of. */
 export const DEAF: BattleEvents = {
   ...{ fired: nothing, hit: nothing, hurt: nothing, killed: nothing, wrecked: nothing, burst: nothing },
-  ...{ built: nothing, crushed: nothing, struck: nothing, honoured: nothing },
+  ...{ built: nothing, crushed: nothing, struck: nothing, honoured: nothing, scored: nothing },
   ...{ respawned: nothing, restarted: nothing },
 };
 

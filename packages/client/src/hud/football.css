@@ -1,0 +1,71 @@
+.football-bomb {
+  position: fixed;
+  top: 3.5rem;
+  left: 50%;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.7);
+  translate: -50%;
+}
+
+.football-bomb meter {
+  appearance: none;
+  width: 11rem;
+  height: 0.8rem;
+  background: rgb(28 31 22 / 0.8);
+  border: none;
+  outline: 2px solid var(--paper);
+}
+
+.football-bomb meter::-webkit-meter-bar {
+  height: 100%;
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+
+.football-bomb meter::-webkit-meter-optimum-value {
+  background: var(--highlight);
+  border-radius: 0;
+}
+
+.football-bomb meter::-moz-meter-bar {
+  background: var(--highlight);
+}
+
+.football-bomb.worn-out {
+  color: var(--signal);
+  animation: bomb-warns 0.4s steps(2) infinite;
+}
+
+.football-bomb.worn-out meter {
+  outline-color: var(--signal);
+}
+
+.football-bomb.worn-out meter::-webkit-meter-optimum-value {
+  background: var(--signal);
+}
+
+.football-bomb.worn-out meter::-moz-meter-bar {
+  background: var(--signal);
+}
+
+@keyframes bomb-warns {
+  to {
+    opacity: 0.65;
+  }
+}
+
+/* Where whoever has lost their tank looks anyway. */
+.substitute {
+  position: fixed;
+  inset: auto 0 22vh;
+  font-size: 2rem;
+  color: var(--faded);
+  text-align: center;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}

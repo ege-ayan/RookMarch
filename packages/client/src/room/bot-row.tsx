@@ -21,22 +21,32 @@ const TRADE_CHOICES: Readonly<Record<Team, readonly ChoiceGroup<Trade | null>[]>
 type BotRowProps = {
   bot: Pick<BotPlan, "trade" | "difficulty">;
   team: Team;
+  /** In some games nobody chooses what to carry. */
+  hasLoadouts: boolean;
   onChange: (change: Partial<BotPlan>) => void;
   onRemove: () => void;
 };
 
 /** One bot, and what the host makes of it. */
-export function BotRow({ bot: { trade, difficulty }, team, onChange, onRemove }: BotRowProps): JSX.Element {
+export function BotRow({
+  bot: { trade, difficulty },
+  team,
+  hasLoadouts,
+  onChange,
+  onRemove,
+}: BotRowProps): JSX.Element {
   return (
     <li>
-      <Picker
-        label="Loadout of the bot"
-        value={trade}
-        groups={TRADE_CHOICES[team]}
-        onChange={(wanted) => {
-          onChange({ trade: wanted });
-        }}
-      />
+      {hasLoadouts && (
+        <Picker
+          label="Loadout of the bot"
+          value={trade}
+          groups={TRADE_CHOICES[team]}
+          onChange={(wanted) => {
+            onChange({ trade: wanted });
+          }}
+        />
+      )}
       <Picker
         label="Difficulty of the bot"
         value={difficulty}

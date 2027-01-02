@@ -5,6 +5,7 @@ import type { Position } from "../movement/collision.ts";
 import type { Hull } from "../movement/hulls.ts";
 import type { PlayerInput } from "../movement/player.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
+import { type Engine, STOCK_ENGINE } from "./engine.ts";
 import { GUN_TRAITS, type GunKind } from "./fixed-gun.ts";
 import type { PlaneState } from "./plane.ts";
 import { planeTraits } from "./plane-traits.ts";
@@ -14,9 +15,11 @@ import { stepTank } from "./step-tank.ts";
 import type { TankState } from "./tank.ts";
 import { type TankMachineGun, tankTraits } from "./tank-traits.ts";
 
+type Driving = { seat: typeof Seat.driver; tankId: number; tank: TankState };
+
 /** Whoever sits in a vehicle, with the part of it that is theirs to work. */
 export type Ride =
-  | { seat: typeof Seat.driver; tankId: number; tank: TankState }
+  | Driving
   | { seat: typeof Seat.gunner; tankId: number; weapon: TankMachineGun; machineGun: FirearmState }
   | (PlaneBerth & { plane: PlaneState })
   /** `place` is the ground under the gun, and `yaw` the way that it was set up to face. */
@@ -29,11 +32,20 @@ export type Actor = { soldier: Soldier; ride: Ride | null };
 export type Deed = { actor: Actor; fired: readonly Weapon[]; hasCrashed: boolean };
 
 /**
- * Plays one tick of a player, on foot or in a vehicle. `hulls` are those of all vehicles. The same
- * arguments always give the same result.
+ * Plays one tick of a player, on foot or in a vehicle. `hulls` are those of all vehicles, and `engine` is that of every
+ * tank. The same arguments always give the same result.
  */
-export function stepActor(world: VoxelWorld, actor: Actor, input: PlayerInput, hulls: readonly Hull[]): Deed {
+export function stepActor(
+  world: VoxelWorld,
+  actor: Actor,
+  input: PlayerInput,
+  hulls: readonly Hull[],
+  engine: Engine = STOCK_ENGINE,
+): Deed {
   const { soldier, ride } = actor;
+  if (ride?.seat === Seat.driver) {
+    return drive(world, { soldier, ride }, input, { hulls, engine });
+  }
   if (ride !== null) {
     return stepRide(world, soldier, ride, input, hulls);
   }
@@ -41,15 +53,27 @@ export function stepActor(world: VoxelWorld, actor: Actor, input: PlayerInput, h
   return deed({ soldier: next, ride }, fired === null ? [] : [fired]);
 }
 
-function stepRide(world: VoxelWorld, soldier: Soldier, ride: Ride, input: PlayerInput, hulls: readonly Hull[]): Deed {
+function drive(
+  world: VoxelWorld,
+  { soldier, ride }: { soldier: Soldier; ride: Driving },
+  input: PlayerInput,
+  { hulls, engine }: { hulls: readonly Hull[]; engine: Engine },
+): Deed {
+  const orders = { forward: input.forward, right: input.right, trigger: input, aim: input };
+  const others = hulls.filter(({ tankId }) => tankId !== ride.tankId);
+  const { tank, hasFired } = stepTank(world, ride.tank, orders, others, engine);
+  const { gun } = tankTraits(tank);
+  return deed({ soldier, ride: { ...ride, tank } }, hasFired && gun !== null ? [gun] : []);
+}
+
+function stepRide(
+  world: VoxelWorld,
+  soldier: Soldier,
+  ride: Exclude<Ride, Driving>,
+  input: PlayerInput,
+  hulls: readonly Hull[],
+): Deed {
   switch (ride.seat) {
-    case Seat.driver: {
-      const orders = { forward: input.forward, right: input.right, trigger: input, aim: input };
-      const others = hulls.filter(({ tankId }) => tankId !== ride.tankId);
-      const { tank, hasFired } = stepTank(world, ride.tank, orders, others);
-      const { gun } = tankTraits(tank);
-      return deed({ soldier, ride: { ...ride, tank } }, hasFired && gun !== null ? [gun] : []);
-    }
     case Seat.gunner: {
       const { weapon } = ride;
       const { state: machineGun, hasFired } = stepFirearm(ARSENAL[weapon], ride.machineGun, input);

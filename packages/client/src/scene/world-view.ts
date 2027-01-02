@@ -8,6 +8,7 @@ import { plus, turnedOut } from "@rookmarch/shared/vehicles/attitude";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color, MathUtils, type Object3D, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 
+import type { ShownBall } from "../play/ball-in-play.ts";
 import { MeshWorkers } from "./chunks/mesh-workers.ts";
 import type { NightAir } from "./climates.ts";
 import { CockpitView } from "./cockpits/cockpit-view.ts";
@@ -20,6 +21,7 @@ import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts"
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import { FallenView } from "./fallen/fallen-view.ts";
 import type { Haze } from "./finish.ts";
+import { BombView } from "./football/bomb-view.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
 import { GlaresView } from "./night/glares-view.ts";
@@ -113,6 +115,8 @@ export type Frame = {
   droppedWeapons: readonly DroppedWeapon[];
   /** None in a match that is not about them. */
   zones: readonly ShownZone[];
+  /** The bomb of a match of football, null in any other. */
+  ball: ShownBall | null;
   smoke: readonly SmokeCloud[];
   bullets: readonly Streak[];
   /** Null when there is no weapon in front of the eyes. */
@@ -187,6 +191,7 @@ export class WorldView {
   readonly #draft = new DraftView();
   readonly #dropped = new DroppedView(this.#haze);
   readonly #zones = new ZonesView(this.#haze);
+  readonly #bomb = new BombView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
   readonly #cockpit = new CockpitView(this.#haze);
   readonly #glares = new GlaresView();
@@ -217,6 +222,7 @@ export class WorldView {
       this.#draft.group,
       this.#dropped.group,
       this.#zones.group,
+      this.#bomb.group,
       this.#smoke.mesh,
     );
     this.#scene.add(this.#glares.group);
@@ -426,6 +432,7 @@ export class WorldView {
     this.#draft.dispose();
     this.#dropped.dispose();
     this.#zones.dispose();
+    this.#bomb.dispose();
     this.#tanks.dispose();
     this.#planes.dispose();
     this.#guns.dispose();
@@ -459,6 +466,7 @@ export class WorldView {
     draft,
     droppedWeapons,
     zones,
+    ball,
     smoke,
     bullets,
     weapon,
@@ -483,6 +491,7 @@ export class WorldView {
     this.#draft.show(draft);
     this.#dropped.show(droppedWeapons, seconds);
     this.#zones.show(zones, seconds);
+    this.#bomb.show(ball, seconds);
     this.#smoke.show(smoke);
     this.#effects.show(bullets, (place) => this.#land.isSolidAt(place), seconds);
     this.#weapon.show(weapon, seconds);

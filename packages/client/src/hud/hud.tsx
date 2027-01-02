@@ -9,6 +9,8 @@ import { Tags } from "../honours/tags.tsx";
 import { CaptureBadge } from "./capture-badge.tsx";
 import { DeathCard } from "./death-card.tsx";
 import { type DeploymentDesk, DeploymentScreen, Fate } from "./deployment-screen.tsx";
+import { FootballBar } from "./football-bar.tsx";
+import { GoalBadge } from "./goal-badge.tsx";
 import type { Kill, RecentNews } from "./hud-news.ts";
 import { Alarm, type HudFlight, type HudState } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
@@ -56,6 +58,7 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {news.capture !== null && state.deployment === null && (
         <CaptureBadge key={news.capture.number} capture={news.capture} />
       )}
+      {news.goal !== null && <GoalBadge key={news.goal.number} goal={news.goal} />}
       {isOver || isDeploying(state) ? null : <Progress state={state} teams={teams} standings={standings} />}
       {isInBattle(state, isOver) && <Alive state={state} />}
       {isOver && stand === null && (
@@ -126,6 +129,7 @@ function Progress({ state, teams, standings }: Pick<HudProps, "state" | "teams" 
   return standings === null ? null : (
     <>
       <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
+      {state.football !== null && <FootballBar football={state.football} />}
       {state.zones !== null && <ZoneBar zones={state.zones} />}
     </>
   );
@@ -160,6 +164,9 @@ function Waiting({ state, news, desk, teams, standings }: WaitingProps): JSX.Ele
   const { fate } = news;
   if (aftermath !== null) {
     return fate === null || state.wantsScores ? null : <DeathCard kill={fate} aftermath={aftermath} />;
+  }
+  if (respawnSeconds !== null && state.football !== null) {
+    return <p class="substitute">Your next tank comes in {respawnSeconds}</p>;
   }
   if (deployment !== null) {
     return state.wantsScores ? null : (
@@ -249,6 +256,14 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
         <WalkersHint state={state} />
         {device !== null && <DeviceHint device={device} />}
       </div>
+    );
+  }
+  if (state.football !== null) {
+    return (
+      <p class="hint">
+        <span>Push the bomb into their goal, but gently</span>
+        <Key action={Action.fire} does="Shoot it there" />
+      </p>
     );
   }
   switch (vehicle.seat) {

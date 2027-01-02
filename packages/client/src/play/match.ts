@@ -1,9 +1,10 @@
 import type { Beacon } from "@rookmarch/shared/beacons";
-import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import { type HandWeapon, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { type Bullet, bulletAlong } from "@rookmarch/shared/combat/bullet";
 import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
+import type { FootballState, GoalNews } from "@rookmarch/shared/football/football-state";
 import type { Medal } from "@rookmarch/shared/honours";
 import type { Find } from "@rookmarch/shared/last-stand/finds";
 import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
@@ -17,6 +18,7 @@ import type { FallNews } from "@rookmarch/shared/protocol/horde-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type {
+  FootballNews,
   HitNews,
   KillNews,
   RosterEntry,
@@ -24,11 +26,12 @@ import type {
   StrikeNews,
   WreckNews,
 } from "@rookmarch/shared/protocol/server-message";
-import { type Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { Mode, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
+import { FOOTBALL_ENGINE, STOCK_ENGINE } from "@rookmarch/shared/vehicles/engine";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { ZoneState } from "@rookmarch/shared/zones";
@@ -36,6 +39,7 @@ import type { ZoneState } from "@rookmarch/shared/zones";
 import type { NetworkConditions } from "../network/simulated-network.ts";
 import { HordePlayback } from "../night/horde-playback.ts";
 import { type Entrant, RoomConnection } from "../room/room-connection.ts";
+import { BallInPlay, type Pusher } from "./ball-in-play.ts";
 import type { Ending } from "./bullets-in-flight.ts";
 import { LocalPlayer } from "./local-player.ts";
 import { Others } from "./others.ts";
@@ -103,6 +107,8 @@ export type MatchEvents = {
   standChanged: (state: StandState, before: StandState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
+  /** Somebody has scored in a match of football. */
+  scored: (news: GoalNews) => void;
   /** Somebody of the team has pointed something out, the player included. */
   pointedOut: (beacon: Beacon) => void;
   /** Nothing is left of the last match. */
@@ -119,6 +125,9 @@ export class Match {
   readonly #connection: RoomConnection;
   readonly #events: MatchEvents;
   #others = new Others();
+  #ball = new BallInPlay();
+  /** What was heard of the bomb, until the tanks of the same tick are known. Or else one would be ahead of the other. */
+  #comingBall: FootballNews | null = null;
   readonly #horde = new HordePlayback();
   #stand: StandState | null = null;
   /** None in a match that is not about them. */
@@ -170,8 +179,10 @@ export class Match {
       welcomed: async ({ mode, map, hour, playerId, loadout, feet, yaw }) => {
         await events.mapEntered(map, hour);
         this.#others = new Others();
+        this.#ball = new BallInPlay();
         this.#ruins.rebuild();
-        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, loadout });
+        const engine = mode === Mode.football ? FOOTBALL_ENGINE : STOCK_ENGINE;
+        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, loadout, engine });
         this.#hasLived = false;
         events.spawned(yaw);
         this.#update({ lineup: { mode, map, hour, playerId, players: [] } });
@@ -186,6 +197,10 @@ export class Match {
         if (this.#player !== null) {
           this.#player.hulls = hullsAsSent(vehicles.tanks);
           this.#player.reconcile(lastCommand, self);
+        }
+        if (this.#comingBall !== null) {
+          this.#ball.heard(this.#comingBall);
+          this.#comingBall = null;
         }
         this.#vehicles = vehicles;
         this.#condition = condition;
@@ -250,6 +265,10 @@ export class Match {
         this.#strongholds = strongholds;
         events.strongholdsChanged(strongholds, before);
       },
+      footballMoved: (news) => {
+        this.#comingBall = news;
+      },
+      scored: events.scored,
       weaponsDropped: (weapons) => {
         this.#droppedWeapons = weapons;
       },
@@ -261,6 +280,8 @@ export class Match {
       restarted: async (map, hour) => {
         events.restarted();
         this.#horde.forget();
+        this.#ball = new BallInPlay();
+        this.#comingBall = null;
         await events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#line({ map, hour });
@@ -293,12 +314,22 @@ export class Match {
     return this.#room?.lineup?.playerId ?? null;
   }
 
+  /** Whether this is a match of football, which is known before the first word of the bomb. */
+  get isFootball(): boolean {
+    return this.#room?.lineup?.mode === Mode.football;
+  }
+
   get zones(): readonly ZoneState[] {
     return this.#zones;
   }
 
   get strongholds(): readonly ZoneState[] {
     return this.#strongholds;
+  }
+
+  /** How a match of football stands by the newest word of the server, null in any other match. */
+  get football(): FootballState | null {
+    return this.#ball.newest;
   }
 
   /** What lies on the ground for anybody to take. */
@@ -386,7 +417,9 @@ export class Match {
 
   /** Everyone else and all vehicles as they are to be shown. What the player steers is up to date. */
   shownAt(now: number): Scenery {
-    const scenery = { ...this.#others.at(now), zombies: this.#horde.at(this.#others.tickAt(now)) };
+    const tick = this.#others.tickAt(now);
+    const ball = this.#ball.at(now, tick, this.#pusher());
+    const scenery = { ...this.#others.at(now), zombies: this.#horde.at(tick), ball };
     const ride = this.#player?.actor.ride ?? null;
     if (ride?.seat === Seat.driver) {
       const driven = this.#player?.tank();
@@ -409,6 +442,13 @@ export class Match {
       return { ...scenery, tanks: scenery.tanks.map((tank) => (tank.id === tankId ? { ...tank, place, yaw } : tank)) };
     }
     return scenery;
+  }
+
+  /** Null for whoever has no tank to push the bomb with. */
+  #pusher(): Pusher | null {
+    const player = this.#player;
+    const tank = player?.tank() ?? null;
+    return player === null || tank === null ? null : { place: tank.place, foresee: (ball) => player.foreseen(ball) };
   }
 
   /** The free seat that the player could take now, or null. */
@@ -519,6 +559,7 @@ export class Match {
     this.#condition = null;
     this.#stocks = [];
     this.#others = new Others();
+    this.#ball = new BallInPlay();
     this.#horde.forget();
     this.#comingShots = [];
     this.#comingEndings = [];
@@ -530,7 +571,8 @@ export class Match {
 
   /** What the player fired is shown in the present already, unlike the shots of others. */
   #end(ending: Ending & { tick: number }): void {
-    if (ending.shooterId === this.playerId) {
+    // The bomb of a match of football goes off where it is shown, whoever has touched it last.
+    if (ending.shooterId === this.playerId && ending.weapon !== Weapon.dud) {
       this.#events.burst(ending);
     } else {
       this.#comingEndings.push(ending);

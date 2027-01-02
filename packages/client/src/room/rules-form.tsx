@@ -5,8 +5,8 @@ import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Picker, type PickerProps } from "../picker/picker.tsx";
-import { mapPicture } from "../pictures/pictures.ts";
-import { GAME_CHOICES, HOUR_CHOICES, LENGTH_CHOICES, MAP_CHOICES, POINT_CHOICES } from "./rule-choices.ts";
+import { gamePicture, mapPicture } from "../pictures/pictures.ts";
+import { GAME_CHOICES, HOUR_CHOICES, LENGTH_CHOICES, MAP_CHOICES, pointChoices } from "./rule-choices.ts";
 
 type RulesFormProps = {
   settings: RoomSettings;
@@ -36,24 +36,30 @@ export function RulesForm({ settings, firstMap, isDisabled, onChange }: RulesFor
       />
       {/* The dead come where they can, by night, and until it is over. */}
       {!isAgainstTheDead(mode) && <BattleRules settings={settings} isDisabled={isDisabled} onChange={onChange} />}
-      <Switch
-        label="Friendly fire"
-        isOn={hasFriendlyFire}
-        isDisabled={isDisabled}
-        names={["Off", "On"]}
-        onChange={(isOn) => {
-          onChange({ hasFriendlyFire: isOn });
-        }}
-      />
-      <Switch
-        label="Strangers may join"
-        isOn={isOpen}
-        isDisabled={isDisabled}
-        names={["No", "Yes"]}
-        onChange={(isOn) => {
-          onChange({ isOpen: isOn });
-        }}
-      />
+      {/* No shell harms a tank in football. */}
+      {mode !== Mode.football && (
+        <Switch
+          label="Friendly fire"
+          isOn={hasFriendlyFire}
+          isDisabled={isDisabled}
+          names={["Off", "On"]}
+          onChange={(isOn) => {
+            onChange({ hasFriendlyFire: isOn });
+          }}
+        />
+      )}
+      {/* Strangers come by quick match, which never leads to football. */}
+      {mode !== Mode.football && (
+        <Switch
+          label="Strangers may join"
+          isOn={isOpen}
+          isDisabled={isDisabled}
+          names={["No", "Yes"]}
+          onChange={(isOn) => {
+            onChange({ isOpen: isOn });
+          }}
+        />
+      )}
       {mode === Mode.lastStand && (
         <p>
           Up to ten of you against the fallen. A night takes about eight minutes, and you decide whether another one
@@ -66,10 +72,13 @@ export function RulesForm({ settings, firstMap, isDisabled, onChange }: RulesFor
 
 function MapTile({ settings: { mode, map }, firstMap, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { name } = mapOf(firstMap);
+  const isFixed = isAgainstTheDead(mode) || mode === Mode.football;
+  // Its pitch is the only map that nobody chooses by a picture.
+  const picture = mode === Mode.football ? gamePicture(mode) : mapPicture(firstMap);
   return (
-    <div class="map-tile" style={{ backgroundImage: `url(${mapPicture(firstMap)})` }}>
-      <small>{map === null && !isAgainstTheDead(mode) ? `Map, ${name} first` : "Map"}</small>
-      {isAgainstTheDead(mode) ? (
+    <div class="map-tile" style={{ backgroundImage: `url(${picture})` }}>
+      <small>{map === null && !isFixed ? `Map, ${name} first` : "Map"}</small>
+      {isFixed ? (
         <strong>{name}</strong>
       ) : (
         <Picker
@@ -112,9 +121,9 @@ function BattleRules({ settings, isDisabled, onChange }: SomeRulesProps): JSX.El
         }}
       />
       <Rule
-        label="Points to win"
+        label={settings.mode === Mode.football ? "Goals to win" : "Points to win"}
         value={settings.pointsToWin}
-        groups={POINT_CHOICES}
+        groups={pointChoices(settings.mode)}
         isDisabled={isDisabled}
         onChange={(pointsToWin) => {
           onChange({ pointsToWin });

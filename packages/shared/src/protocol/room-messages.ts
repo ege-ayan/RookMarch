@@ -10,6 +10,7 @@ import {
   type RoomSettings,
   SIDES,
   type Side,
+  WINNING_GOALS,
   WINNING_POINTS,
 } from "../room-plan.ts";
 import { MODES } from "../rules.ts";
@@ -26,6 +27,7 @@ export const OrderType = {
   start: 5,
   gather: 6,
   vote: 7,
+  clearBots: 8,
 } as const;
 export type OrderType = (typeof OrderType)[keyof typeof OrderType];
 const ORDER_TYPES: readonly OrderType[] = Object.values(OrderType);
@@ -40,6 +42,8 @@ export type RoomOrder =
   | { order: typeof OrderType.changeBot; id: number; bot: Partial<BotPlan> }
   /** Takes out a bot, or sends a person away. */
   | { order: typeof OrderType.remove; id: number }
+  /** Takes out all bots of a side, also those for which there is no place now. */
+  | { order: typeof OrderType.clearBots; side: Side }
   /** Whoever sends this wants to play on that side. */
   | { order: typeof OrderType.move; side: Side }
   | { order: typeof OrderType.start }
@@ -53,7 +57,7 @@ export const MOST_ORDER_BYTES = 10;
 /** Stands for no map, no trade, no host, and for a person where a bot has its difficulty. */
 const NONE = 0xff;
 const LENGTHS: readonly number[] = MATCH_MINUTES;
-const GOALS: readonly number[] = WINNING_POINTS;
+const GOALS: readonly number[] = [...WINNING_POINTS, ...WINNING_GOALS];
 /** Stands for whatever a change leaves as it is. */
 const SAME = 0xfe;
 
@@ -76,6 +80,7 @@ export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
       writer.uint8(order.id);
       break;
     case OrderType.move:
+    case OrderType.clearBots:
       writer.uint8(order.side);
       break;
     case OrderType.vote:
@@ -99,6 +104,7 @@ export function readOrder(reader: ByteReader): RoomOrder {
     case OrderType.remove:
       return { order, id: reader.uint8() };
     case OrderType.move:
+    case OrderType.clearBots:
       return { order, side: readMember(reader, SIDES) };
     case OrderType.vote: {
       const id = reader.uint8();

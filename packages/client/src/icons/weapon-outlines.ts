@@ -82,6 +82,7 @@ const AS_PIXELS: readonly (readonly [Weapon, Outline])[] = [
   [Weapon.bouncingMine, MINE],
   [Weapon.airStrike, AIR_STRIKE],
   [Weapon.mineBurst, SPLINTERS],
+  [Weapon.dud, BOMB],
 ];
 
 const VEHICLES_BY_ARMS: ReadonlyMap<Weapon, VehicleModel> = new Map(

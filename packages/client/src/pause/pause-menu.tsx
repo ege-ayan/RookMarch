@@ -2,7 +2,7 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 import type { Standings } from "@rookmarch/shared/standings";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
@@ -41,6 +41,8 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
   const { mode } = plan.settings;
   const [page, setPage] = useState<Page>(Page.match);
   const isTogether = isAgainstTheDead(mode);
+  // In football everybody has the same.
+  const hasLoadouts = mode !== Mode.football;
   const teams = teamsOf(mapOf(lineup.map));
   const own = teams[plan.members.find(({ id }) => id === plan.selfId)?.side ?? Side.west];
   const turnTo = (wanted: Page): void => {
@@ -54,13 +56,15 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
         <button type="button" class="primary" onClick={props.onPlay}>
           {hud?.deployment?.isBeginning === true ? "Play" : "Back into battle"}
         </button>
-        <Way
-          name="Change weapons"
-          isOpen={page === Page.weapons}
-          onClick={() => {
-            turnTo(Page.weapons);
-          }}
-        />
+        {hasLoadouts && (
+          <Way
+            name="Change weapons"
+            isOpen={page === Page.weapons}
+            onClick={() => {
+              turnTo(Page.weapons);
+            }}
+          />
+        )}
         <Way
           name={isTogether ? "Players" : "Players and sides"}
           isOpen={page === Page.players}
@@ -85,10 +89,12 @@ export function PauseMenu(props: PauseMenuProps): JSX.Element {
       </nav>
       {page === Page.match && (
         <MatchCard plan={plan} lineup={lineup} hud={hud} standings={props.standings}>
-          <section>
-            <h3>Your next life</h3>
-            <SlotTiles team={own} kept={settings} onChange={onSettingsChange} />
-          </section>
+          {hasLoadouts && (
+            <section>
+              <h3>Your next life</h3>
+              <SlotTiles team={own} kept={settings} onChange={onSettingsChange} />
+            </section>
+          )}
         </MatchCard>
       )}
       {page === Page.weapons && (

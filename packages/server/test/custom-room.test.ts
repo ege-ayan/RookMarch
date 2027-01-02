@@ -1,6 +1,7 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { Fate } from "@rookmarch/shared/last-stand/fate";
+import { DUD_PARK } from "@rookmarch/shared/maps/dud-park/dud-park";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { mapOf } from "@rookmarch/shared/maps/maps";
@@ -15,7 +16,7 @@ import {
   ServerMessageType,
 } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, Difficulty, Side, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { MAX_PLAYERS, Mode, STAND_PLAYERS, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { FOOTBALL_TEAM_SIZE, MAX_PLAYERS, Mode, STAND_PLAYERS, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 import { VILLAGE } from "@rookmarch/shared/testing/village";
 import { FREE_ZONE } from "@rookmarch/shared/zones";
@@ -26,6 +27,7 @@ import type { Connection } from "#/match/match.ts";
 import { Room } from "#/match/room.ts";
 
 const arena = new Arena(buildStage(VILLAGE));
+const park = new Arena(buildStage(DUD_PARK));
 const settings = {
   mode: Mode.battle,
   map: VILLAGE.id,
@@ -84,7 +86,12 @@ beforeEach(() => {
     hasHost: true,
     settings,
     bots: [],
-    arenaOf: (map) => (map === MapId.mortain ? new Arena(buildStage(mapOf(map))) : arena),
+    arenaOf: (map) => {
+      if (map === MapId.dudPark) {
+        return park;
+      }
+      return map === MapId.mortain ? new Arena(buildStage(mapOf(map))) : arena;
+    },
     random: () => 0.5,
     visited: () => undefined,
   });
@@ -158,6 +165,36 @@ describe("a room with a host", () => {
     host.order({ order: OrderType.changeBot, id: 1, bot: { difficulty: Difficulty.recruit } });
     expect(host.plan.settings).toEqual({ ...settings, mode: Mode.zones, map: MapId.berlin });
     expect(host.plan.members[1]).toMatchObject({ side: ace.side, trade: null, difficulty: Difficulty.recruit });
+  });
+
+  it("clears a side of its bots at once, with those that had no place in football", () => {
+    host.addBot({ ...ace, side: Side.west });
+    for (let count = 0; count < 8; count += 1) {
+      host.addBot(ace);
+    }
+    host.order({ order: OrderType.settle, settings: { mode: Mode.football } });
+    expect(host.plan.members).toHaveLength(2 + FOOTBALL_TEAM_SIZE);
+    host.order({ order: OrderType.clearBots, side: Side.east });
+    expect(host.plan.members.map(({ side }) => side)).toEqual([Side.west, Side.west]);
+    host.order({ order: OrderType.settle, settings: { mode: Mode.battle } });
+    expect(host.plan.members).toHaveLength(2);
+  });
+
+  it("plays football with five on each side, whoever was too many", () => {
+    for (let count = 0; count < 8; count += 1) {
+      host.addBot(ace);
+    }
+    host.order({ order: OrderType.settle, settings: { mode: Mode.football } });
+    const countOn = (side: Side): number => host.plan.members.filter((member) => member.side === side).length;
+    expect([countOn(Side.west), countOn(Side.east)]).toEqual([1, FOOTBALL_TEAM_SIZE]);
+    host.order({ order: OrderType.start });
+    expect(host.plan.firstMap).toBe(MapId.dudPark);
+    expect(host.roster).toHaveLength(1 + FOOTBALL_TEAM_SIZE);
+    room.step();
+    room.step();
+    const news = host.received.findLast((message) => message.type === ServerMessageType.football);
+    expect(news).toMatchObject({ strain: 0, nextAt: 0 });
+    expect(news?.ball?.place[0]).toBe(512);
   });
 
   it("forgets the map of a battle for a last stand", () => {

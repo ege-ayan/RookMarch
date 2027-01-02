@@ -119,6 +119,7 @@ class Stage {
         crushed: (news) => this.crushed.push(news),
         struck: (_, news) => this.strikes.push(news),
         honoured: (_, medals) => this.medals.push(...medals),
+        scored: () => undefined,
         respawned: () => undefined,
         restarted: () => {
           this.restarts += 1;

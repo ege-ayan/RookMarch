@@ -1,3 +1,4 @@
+import { PITCH } from "@rookmarch/shared/football/pitch";
 import type { FlatPlace, GameMap } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -10,7 +11,7 @@ import { ZONE_METRES } from "@rookmarch/shared/zones";
 
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import type { Outline } from "../icons/outline.ts";
-import { AMMO_BOX, BANDAGE, MINE } from "../icons/pixel-icons.ts";
+import { AMMO_BOX, BANDAGE, BOMB, MINE } from "../icons/pixel-icons.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import type { ShownBeacon } from "../play/beacons.ts";
 import type { Roster } from "../play/cast.ts";
@@ -33,6 +34,8 @@ export type MapFrame = {
   mode: MapMode | null;
   map: GameMap;
   hour: Hour;
+  /** All of the match takes place on the pitch. */
+  isFootball: boolean;
   scenery: Scenery;
   /** What the match is about, if it is about zones. */
   zones: readonly ShownZone[];
@@ -46,13 +49,16 @@ export type MapFrame = {
 };
 
 /** How many metres the small map shows to each side of the player. */
-const RANGE = { onFoot: 62, driving: 105, flying: 210 } as const;
+const RANGE = { onFoot: 62, driving: 105, flying: 210, football: 58 } as const;
+/** How many metres around a pitch the large map shows with it. */
+const AROUND_PITCH = 16;
 /** How quickly the small map gets to another range: this share is left after a second. */
 const RANGE_LEFT_PER_SECOND = 0.02;
 /** Screens finer than this are not worth the work. */
 const FINEST = 2;
-const SIGNS = { gun: 20, crate: 14 } as const;
+const SIGNS = { gun: 20, crate: 14, bomb: 26 } as const;
 const SIGN_COLOR = "#e8dcb5";
+const BOMB_COLOR = "#ffd94a";
 const CRATE_SIGNS: Readonly<Record<CrateKind, Outline>> = {
   [CrateKind.ammunition]: AMMO_BOX,
   [CrateKind.medicine]: BANDAGE,
@@ -166,6 +172,9 @@ export class BattleMap {
     if (player !== null) {
       pen.blip(player);
     }
+    if (scenery.ball !== null) {
+      pen.sign(BOMB, scenery.ball.place, BOMB_COLOR, SIGNS.bomb);
+    }
     for (const { place, age } of beacons) {
       pen.beacon(place, age);
     }
@@ -210,13 +219,17 @@ export class BattleMap {
   }
 
   /** The small map turns with the player, and the large one has north at the top. */
-  #framingOf(mode: MapMode, { scenery, self, seconds }: MapFrame): Framing {
+  #framingOf(mode: MapMode, { scenery, self, seconds, isFootball }: MapFrame): Framing {
     const { width, height } = this.#canvas;
     if (mode === MapMode.corner) {
-      const wanted = rangeFor(scenery, self.id);
+      const wanted = isFootball ? RANGE.football : rangeFor(scenery, self.id);
       this.#range = wanted + (this.#range - wanted) * RANGE_LEFT_PER_SECOND ** seconds;
       const [x, , z] = selfOn(scenery, self)?.place ?? self.eyes;
       return { middle: [x, z], pixelsPerMetre: width / (this.#range * 2), turn: self.yaw };
+    }
+    if (isFootball) {
+      const [across, down] = [PITCH.halfLength + AROUND_PITCH, PITCH.halfWidth + AROUND_PITCH];
+      return { middle: PITCH.middle, pixelsPerMetre: Math.min(width / across, height / down) / 2, turn: 0 };
     }
     return {
       middle: [WORLD_METRES.x / 2, WORLD_METRES.z / 2],

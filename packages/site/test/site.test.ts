@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { CATALOGUE, SECTION_IDS, SectionId } from "@rookmarch/client/armoury/catalogue";
-import { MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { describe, expect, test } from "vitest";
 
 import { HOME, mapPath, pathOf } from "../src/addresses.ts";
@@ -25,7 +25,7 @@ describe("the site", () => {
   test("has a page for everything in the armoury and every map", () => {
     const wanted = [
       ...WITH_OWN_PAGE.flatMap((section) => CATALOGUE[section].map(({ id }) => pathOf(section, id))),
-      ...MAP_IDS.map(mapPath),
+      ...BATTLE_MAP_IDS.map(mapPath),
     ];
     expect(wanted.filter((path) => !PAGES.has(path))).toEqual([]);
   });

@@ -15,11 +15,12 @@ type BotDeskProps = {
   bots: readonly PlannedBot[];
   /** How many more the side has room for. */
   free: number;
+  hasLoadouts: boolean;
   order: (order: RoomOrder) => void;
 };
 
 /** Where the host says how many bots a side has, and how good they are: all of them alike, or each on its own. */
-export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.Element {
+export function BotDesk({ side, team, bots, free, hasLoadouts, order }: BotDeskProps): JSX.Element {
   const [request, setRequest] = useState(NO_REQUEST);
   const [isOpen, setIsOpen] = useState(false);
   const current = commonDifficulty(bots, request);
@@ -28,11 +29,7 @@ export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.El
       order({ order: OrderType.addBot, bot: { side, trade: null, difficulty: current ?? request.difficulty } });
     }
   };
-  const remove = (leaving: readonly PlannedBot[]): void => {
-    for (const { id } of leaving) {
-      order({ order: OrderType.remove, id });
-    }
-  };
+  const last = bots.at(-1);
   return (
     <div class="bot-desk">
       <div class="count">
@@ -41,16 +38,18 @@ export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.El
           name="Clear bots"
           isDisabled={bots.length === 0}
           onClick={() => {
-            remove(bots);
+            order({ order: OrderType.clearBots, side });
           }}
         >
           None
         </DeskButton>
         <DeskButton
           name="Take out a bot"
-          isDisabled={bots.length === 0}
+          isDisabled={last === undefined}
           onClick={() => {
-            remove(bots.slice(-1));
+            if (last !== undefined) {
+              order({ order: OrderType.remove, id: last.id });
+            }
           }}
         >
           −
@@ -113,12 +112,13 @@ export function BotDesk({ side, team, bots, free, order }: BotDeskProps): JSX.El
               key={bot.id}
               bot={bot}
               team={team}
+              hasLoadouts={hasLoadouts}
               onChange={(change) => {
                 setRequest({ ...request, ids: [] });
                 order({ order: OrderType.changeBot, id: bot.id, bot: change });
               }}
               onRemove={() => {
-                remove([bot]);
+                order({ order: OrderType.remove, id: bot.id });
               }}
             />
           ))}

@@ -13,6 +13,7 @@ import "./hud/spawn-points.css";
 import "./loadouts/tiles.css";
 import "./loadouts/armament.css";
 import "./hud/capture-badge.css";
+import "./hud/football.css";
 import "./hud/zones.css";
 import "./play/marks.css";
 import "./loading/loading-screen.css";
