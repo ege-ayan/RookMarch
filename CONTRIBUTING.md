@@ -21,6 +21,8 @@ pnpm dev
 
 The game is on <http://localhost:5173>. Git hooks are installed along with the packages: they lint and check the types before each commit and push. They run no tests, which is up to you and CI.
 
+VS Code offers the extensions that the project uses when you open the folder. With them it formats what you save and shows what Biome, Oxlint and TypeScript 7 would say. Answer "Allow" when it asks for the TypeScript of the workspace, which is the version that CI checks with.
+
 ## Checking your work
 
 | Command | What it does |
