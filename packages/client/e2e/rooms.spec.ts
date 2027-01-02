@@ -1,5 +1,7 @@
 import { type Browser, expect, type Locator, type Page, test, type WebSocketRoute } from "@playwright/test";
 
+// CI divides these tests by their number, in this order, so the long ones are spread out.
+
 // Whoever stays goes on playing, and takes the time that the next test needs.
 test.afterEach(async ({ browser }) => {
   await Promise.all(browser.contexts().map((context) => context.close()));
@@ -36,14 +38,18 @@ async function roomCode(page: Page): Promise<string> {
   return (await heading.innerText()).slice("Room ".length);
 }
 
-test("a friend joins by invite link and both see each other", async ({ browser }) => {
+test("friends join by invite link and by typing the code, but not with a foul name", async ({ browser }) => {
   const host = await visitor(browser, "/", "Ege");
   await createRoom(host);
   const code = await roomCode(host);
   await expect(host).toHaveURL(`/r/${code}`);
 
-  const friend = await visitor(browser, `/r/${code}`, "Şükrü");
-  await friend.getByRole("button", { name: `Join room ${code}` }).click();
+  const friend = await visitor(browser, `/r/${code}`, "Fuck You");
+  const join = friend.getByRole("button", { name: `Join room ${code}` });
+  await join.click();
+  await expect(friend.getByRole("alert")).toHaveText("Pick another name.");
+  await friend.getByLabel("Your name").fill("Şükrü");
+  await join.click();
   for (const page of [host, friend]) {
     await expect(page.getByRole("listitem")).toHaveText([/^Ege.*Host$/, /^Şükrü/]);
     await expect(page.getByText(/^Ping \d+ ms$/)).toBeVisible();
@@ -52,20 +58,13 @@ test("a friend joins by invite link and both see each other", async ({ browser }
   await friend.getByRole("button", { name: "Leave" }).click();
   await expect(host.getByRole("listitem")).toHaveText([/^Ege/]);
   await expect(friend.getByRole("button", { name: "Quick match" })).toBeVisible();
-});
 
-test("a friend joins by typing the code", async ({ browser }) => {
-  const host = await visitor(browser, "/", "Ege");
-  await createRoom(host);
-  const code = await roomCode(host);
-
-  const friend = await visitor(browser, "/", "Ada");
   await friend.getByLabel("Room code").fill(code.toLowerCase());
   await friend.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(host.getByRole("listitem")).toHaveText([/^Ege/, /^Ada/]);
+  await expect(host.getByRole("listitem")).toHaveText([/^Ege/, /^Şükrü/]);
 });
 
-test("a quick match brings strangers together", async ({ browser }) => {
+test("a quick match brings strangers together, and the browser remembers their names", async ({ browser }) => {
   const first = await visitor(browser, "/", "Ege");
   await first.getByRole("button", { name: "Quick match" }).click();
   const code = await roomCode(first);
@@ -73,6 +72,8 @@ test("a quick match brings strangers together", async ({ browser }) => {
   await expect(second.getByText(/^\d+ (person is|people are) playing now$/)).toBeVisible();
   await second.getByRole("button", { name: "Quick match" }).click();
   expect(await roomCode(second)).toBe(code);
+  await second.goto("/");
+  await expect(second.getByLabel("Your name")).toHaveValue("Ada");
 });
 
 test("the menu says what went wrong", async ({ browser }) => {
@@ -83,28 +84,6 @@ test("the menu says what went wrong", async ({ browser }) => {
   await page.getByLabel("Your name").fill("Ege");
   await join.click();
   await expect(page.getByRole("alert")).toHaveText("That room does not exist or has closed.");
-});
-
-test("a foul name is refused without losing the invitation", async ({ browser }) => {
-  const host = await visitor(browser, "/", "Ege");
-  await createRoom(host);
-  const code = await roomCode(host);
-  const friend = await visitor(browser, `/r/${code}`, "Fuck You");
-  const join = friend.getByRole("button", { name: `Join room ${code}` });
-  await join.click();
-  await expect(friend.getByRole("alert")).toHaveText("Pick another name.");
-  await friend.getByLabel("Your name").fill("Ada");
-  await join.click();
-  await expect(host.getByRole("listitem")).toHaveText([/^Ege/, /^Ada/]);
-});
-
-test("the browser remembers the name", async ({ page }) => {
-  await page.goto("/");
-  await page.getByLabel("Your name").fill("Ege");
-  await page.getByRole("button", { name: "Quick match" }).click();
-  await roomCode(page);
-  await page.goto("/");
-  await expect(page.getByLabel("Your name")).toHaveValue("Ege");
 });
 
 /** Holds a key as long as a person does. A shorter press is lost if the computer is too busy to play it. */
@@ -213,17 +192,6 @@ test("a host prepares a match, which a friend watches and changes sides for", as
   await expect(friend.getByRole("alert")).toHaveText("The host sent you away.");
 });
 
-test("a player sees the frame rate and the ping, unless they do not want to", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByLabel("Show the frame rate").uncheck();
-  await page.getByRole("button", { name: "Done" }).click();
-  await createRoom(page);
-  await takeControl(page);
-  await expect(page.getByText(/^\d+ ms$/)).toBeVisible();
-  await expect(page.getByText(/^\d+ fps$/)).toBeHidden();
-});
-
 test("the armoury shows what there is", async ({ browser }) => {
   const page = await visitor(browser, "/", "Ege");
   await page.getByRole("button", { name: "Armoury" }).click();
@@ -237,121 +205,172 @@ test("the armoury shows what there is", async ({ browser }) => {
   await expect(page.getByLabel("Your name")).toHaveValue("Ege");
 });
 
-test("a player walks through the map, over a slow network too", async ({ browser }) => {
+// Opening the game takes far longer than most of what is tried in it, so one match serves for several things.
+test("a player fights in a tank, blows it up with themselves, and comes back with a rocket", async ({ browser }) => {
   const page = await visitor(browser, "/?lag=150", "Ege");
-  // A room of their own: with enemies about, the start would be somewhere else.
   await createRoom(page);
-  await takeControl(page);
-  await page.keyboard.press("F3");
-  const position = page.getByText(/^at \d/);
-  await expect(position).toHaveText(/^at 3[45]\d\.\d 22\.0 34\d\.\d$/);
-  await page.keyboard.down("KeyW");
-  await expect(position).toHaveText(/^at 36\d\.\d 22\.0/);
-});
-
-test("a player fires and reloads, for as long as there are rounds", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await createRoom(page);
-  await takeControl(page);
+  await takeControl(page, "Sherman");
   const rounds = page.getByLabel("Rounds");
-  await expect(rounds).toHaveText("8/48");
-  await page.mouse.down();
-  await expect(rounds).toHaveText("7/48");
-  await page.mouse.up();
-  await tap(page, "KeyR");
-  await expect(rounds).toHaveText("Reloading");
-  await expect(rounds).toHaveText("8/47");
+  const tank = page.getByText("Sherman 1000");
+  await expect(tank).toBeVisible();
+
+  await test.step("drives, mans the machine gun and gets out", async () => {
+    await page.keyboard.press("F3");
+    const position = page.getByText(/^at \d/);
+    const start = await position.innerText();
+    await page.keyboard.down("KeyW");
+    await expect(position).not.toHaveText(start);
+    await page.keyboard.up("KeyW");
+    await tap(page, "Digit2");
+    await expect(rounds).toHaveText("100/100");
+    await tap(page, "KeyF");
+    await expect(tank).toBeHidden();
+    await expect(rounds).toHaveText("8/48");
+  });
+
+  await test.step("does not come back without asking for it", async () => {
+    await tap(page, "KeyF");
+    await expect(tank).toBeVisible();
+    // It takes whoever stays beside it along.
+    await page.keyboard.down("KeyF");
+    const fate = page.getByRole("status").filter({ hasText: "You blew yourself up" });
+    const respawn = page.getByRole("button", { name: "Respawn" });
+    await expect(fate).toBeVisible({ timeout: 15_000 });
+    await expect(respawn).toBeHidden();
+    await page.keyboard.up("KeyF");
+    // Nothing skips what they are shown now.
+    await tap(page, "Space");
+    await expect(fate).toBeVisible();
+    await expect(fate).toBeHidden({ timeout: 15_000 });
+    await point(page, page.getByRole("button", { name: "Tank hunter", exact: true }));
+    await expect(respawn).toBeEnabled({ timeout: 10_000 });
+    await page.waitForTimeout(2000);
+    await expect(page.getByLabel("Health")).toBeHidden();
+    await point(page, respawn);
+  });
+
+  await test.step("fires a rocket", async () => {
+    await expect(rounds).toHaveText("1/3");
+    await page.mouse.down();
+    await expect(rounds).toHaveText("Reloading");
+    await expect(page.getByRole("progressbar", { name: "Reloading" })).toBeVisible();
+    await page.mouse.up();
+    await expect(rounds).toHaveText("1/2", { timeout: 10_000 });
+  });
 });
 
-test("a player lies down with a key of their own choice", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
+test("a player alone on foot finds their way about, over a slow network too", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByLabel("Show the frame rate").uncheck();
   await page.getByRole("button", { name: /^Lie down/ }).click();
   await tap(page, "KeyX");
   await expect(page.getByRole("button", { name: "Lie down, and get up again: X" })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
+  // A room of their own: with enemies about, the start would be somewhere else.
   await createRoom(page);
   await takeControl(page);
-  const hint = page.getByText("Get up");
-  await tap(page, "KeyX");
-  await expect(hint).toBeVisible();
-  await tap(page, "Space");
-  await expect(hint).toBeHidden();
-});
 
-test("whoever loses the connection comes back into the match", async ({ browser }) => {
-  const host = await visitor(browser, "/", "Ege");
-  await createRoom(host);
-  const code = await roomCode(host);
-  await takeControl(host);
-  const friend = await visitor(browser, `/r/${code}`, "Ada");
-  const lines: WebSocketRoute[] = [];
-  await friend.routeWebSocket(/\/socket$/, (line) => {
-    line.connectToServer();
-    lines.push(line);
+  await test.step("sees the ping, but not the frame rate", async () => {
+    await expect(page.getByText(/^\d+ ms$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ fps$/)).toBeHidden();
   });
-  await friend.getByRole("button", { name: `Join room ${code}` }).click();
-  await takeControl(friend);
-  await lines[0]?.close({ code: 1011 });
-  await expect(friend.getByText(`Going back to room ${code}`)).toBeVisible();
-  await expect.poll(() => lines.length).toBe(2);
-  await expect(friend.getByRole("list", { name: "Go into battle" })).toBeVisible();
+
+  await test.step("sees who holds the zones and the strongholds", async () => {
+    const zones = page.getByRole("list", { name: "Zones and strongholds" }).getByRole("listitem");
+    await expect(zones).toHaveText(["A", "B", "C", "", ""]);
+    await expect(page.getByRole("listitem", { name: "A, nobody's" })).toBeVisible();
+  });
+
+  await test.step("opens the map", async () => {
+    const map = page.getByRole("img", { name: "Map" });
+    await expect(map).toHaveClass("map corner");
+    await tap(page, "KeyM");
+    // At the base there is something to choose beside it.
+    await expect(map).toHaveClass("map deployment");
+    await expect(page.getByRole("list", { name: "Go into battle" })).toBeVisible();
+    await tap(page, "KeyM");
+    await expect(map).toHaveClass("map corner");
+  });
+
+  await test.step("fires and reloads, for as long as there are rounds", async () => {
+    const rounds = page.getByLabel("Rounds");
+    await expect(rounds).toHaveText("8/48");
+    await page.mouse.down();
+    await expect(rounds).toHaveText("7/48");
+    await page.mouse.up();
+    await tap(page, "KeyR");
+    await expect(rounds).toHaveText("Reloading");
+    await expect(rounds).toHaveText("8/47");
+  });
+
+  await test.step("lies down with a key of their own choice", async () => {
+    const hint = page.getByText("Get up");
+    await tap(page, "KeyX");
+    await expect(hint).toBeVisible();
+    await tap(page, "Space");
+    await expect(hint).toBeHidden();
+  });
+
+  await test.step("walks", async () => {
+    await page.keyboard.press("F3");
+    const position = page.getByText(/^at \d/);
+    await expect(position).toHaveText(/^at 3[45]\d\.\d 22\.0 34\d\.\d$/);
+    await page.keyboard.down("KeyW");
+    await expect(position).toHaveText(/^at 36\d\.\d 22\.0/);
+    await page.keyboard.up("KeyW");
+  });
+
+  await test.step("leaves the game with Escape and goes back into it", async () => {
+    const settings = page.getByRole("button", { name: "Settings" });
+    const primary = page.getByRole("combobox", { name: "Primary" });
+    await tap(page, "Escape");
+    await expect(settings).toBeVisible();
+    // While a picker is open, Escape only closes that.
+    await primary.click();
+    await expect(page.getByRole("option").first()).toBeVisible();
+    await tap(page, "Escape");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(settings).toBeVisible();
+    await tap(page, "Escape");
+    await expect(settings).toBeHidden();
+    await expect(page.getByLabel("Health")).toBeVisible();
+  });
 });
 
-test("Escape leads out of the game and back into it", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await createRoom(page);
-  await takeControl(page);
-  const settings = page.getByRole("button", { name: "Settings" });
-  const primary = page.getByRole("combobox", { name: "Primary" });
-  await tap(page, "Escape");
-  await expect(settings).toBeVisible();
-  // While a picker is open, Escape only closes that.
-  await primary.click();
-  await expect(page.getByRole("option").first()).toBeVisible();
-  await tap(page, "Escape");
-  await expect(page.getByRole("option")).toHaveCount(0);
-  await expect(settings).toBeVisible();
-  await tap(page, "Escape");
-  await expect(settings).toBeHidden();
-  await expect(page.getByLabel("Health")).toBeVisible();
-});
-
-test("a player fills and names a loadout, which the browser remembers", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
+test("a player names a loadout, puts up its sandbags, and finds it again later", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
   await createRoom(page);
   await chooseLoadout(page, "Assault");
   await page.getByLabel("Name of the loadout").fill("Trench raider");
   await pick(page, "Utility", "Sandbags");
   await takeControl(page);
   await expect(page.getByText("Thompson")).toBeVisible();
-  await expect(page.getByLabel("Sandbags")).toHaveText(/Sandbags \d/);
-  await page.goto("/");
-  await createRoom(page);
-  await expect(page.getByRole("radio", { name: "Trench raider" })).toBeChecked();
-  await expect(page.getByRole("combobox", { name: "Utility" })).toHaveText("Sandbags");
-});
 
-test("a player puts up sandbags, which stay for a friend", async ({ browser }) => {
-  const page = await visitor(browser, "/?lag=150", "Ege");
-  await createRoom(page);
-  await pick(page, "Utility", "Sandbags");
-  await takeControl(page);
-  await page.keyboard.press("F3");
-  const sandbags = page.getByLabel("Sandbags");
-  await expect(sandbags).toHaveText("G Sandbags 3");
-  // Nobody can build where others start.
-  // Where the computer is busy, the server loses some of what the player does and puts them back, who then tries again.
-  await expect(async () => {
-    await page.keyboard.down("KeyW");
-    await expect(page.getByText(/^at \d/)).toHaveText(/^at 36\d/, { timeout: 20_000 });
-    await page.keyboard.up("KeyW");
-    await tap(page, "KeyG");
-    // The number goes down at once, but only the server puts up a wall.
-    await expect(page.getByText("Steadied by sandbags")).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 40_000 });
-  await expect(sandbags).toHaveText(/^G Sandbags [012]/);
-  await expect(page.getByText("0 chunks replaced")).toBeVisible();
+  await test.step("puts up sandbags", async () => {
+    await page.keyboard.press("F3");
+    const sandbags = page.getByLabel("Sandbags");
+    await expect(sandbags).toHaveText("G Sandbags 3");
+    // Nobody can build where others start.
+    // Where the computer is busy, the server loses some of what the player does and puts them back, who then tries again.
+    await expect(async () => {
+      await page.keyboard.down("KeyW");
+      await expect(page.getByText(/^at \d/)).toHaveText(/^at 36\d/, { timeout: 20_000 });
+      await page.keyboard.up("KeyW");
+      await tap(page, "KeyG");
+      // The number goes down at once, but only the server puts up a wall.
+      await expect(page.getByText("Steadied by sandbags")).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 40_000 });
+    await expect(sandbags).toHaveText(/^G Sandbags [012]/);
+    await expect(page.getByText("0 chunks replaced")).toBeVisible();
+  });
+
+  await test.step("finds the loadout again", async () => {
+    await page.goto("/");
+    await createRoom(page);
+    await expect(page.getByRole("radio", { name: "Trench raider" })).toBeChecked();
+    await expect(page.getByRole("combobox", { name: "Utility" })).toHaveText("Sandbags");
+  });
 });
 
 test("a player alone in a room fights among bots", async ({ browser }) => {
@@ -373,162 +392,6 @@ test("a player alone in a room fights among bots", async ({ browser }) => {
   // They have a long way to each other: it takes them up to 35 seconds of a server that keeps up.
   const points = page.getByLabel(/^Points of/);
   await expect(points.filter({ hasNotText: /^0$/ })).not.toHaveCount(0, { timeout: 75_000 });
-});
-
-test("a player throws a grenade, and a friend finds the same blocks", async ({ browser }) => {
-  const page = await visitor(browser, "/?lag=150", "Ege");
-  await createRoom(page);
-  const code = await roomCode(page);
-  await takeControl(page);
-  await page.keyboard.press("F3");
-  const grenades = page.getByLabel("Grenades");
-  await expect(grenades).toHaveText("G Grenades 2");
-  await tap(page, "KeyG");
-  await expect(grenades).toHaveText("G Grenades 1");
-  // By then it has burst, wherever it rolled.
-  await page.waitForTimeout(4000);
-
-  const friend = await visitor(browser, `/r/${code}`, "Ada");
-  await friend.getByRole("button", { name: `Join room ${code}` }).click();
-  await takeControl(friend);
-  await friend.keyboard.press("F3");
-  for (const player of [page, friend]) {
-    await expect(player.getByText("0 chunks replaced")).toBeVisible();
-  }
-});
-
-test("a player fires a rocket", async ({ browser }) => {
-  const page = await visitor(browser, "/?lag=150", "Ege");
-  await createRoom(page);
-  await chooseLoadout(page, "Tank hunter");
-  await takeControl(page);
-  const rounds = page.getByLabel("Rounds");
-  await expect(rounds).toHaveText("1/3");
-  await page.mouse.down();
-  await expect(rounds).toHaveText("Reloading");
-  await expect(page.getByRole("progressbar", { name: "Reloading" })).toBeVisible();
-  await page.mouse.up();
-  await expect(rounds).toHaveText("1/2", { timeout: 10_000 });
-});
-
-test("a player goes into battle in a tank, mans its machine gun and gets out", async ({ browser }) => {
-  const page = await visitor(browser, "/?lag=150", "Ege");
-  await createRoom(page);
-  await takeControl(page, "Sherman");
-  await page.keyboard.press("F3");
-  const rounds = page.getByLabel("Rounds");
-  await expect(page.getByText("Sherman 1000")).toBeVisible();
-  const position = page.getByText(/^at \d/);
-  const start = await position.innerText();
-  await page.keyboard.down("KeyW");
-  await expect(position).not.toHaveText(start);
-  await page.keyboard.up("KeyW");
-
-  await tap(page, "Digit2");
-  await expect(rounds).toHaveText("100/100");
-  await tap(page, "KeyF");
-  await expect(page.getByText("Sherman 1000")).toBeHidden();
-  await expect(rounds).toHaveText("8/48");
-});
-
-test("nobody comes back who has not asked for it, and then with what they like", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await createRoom(page);
-  await takeControl(page, "Sherman");
-  // It takes whoever stays beside it along.
-  await page.keyboard.down("KeyF");
-  const fate = page.getByRole("status").filter({ hasText: "You blew yourself up" });
-  const respawn = page.getByRole("button", { name: "Respawn" });
-  await expect(fate).toBeVisible({ timeout: 15_000 });
-  await expect(respawn).toBeHidden();
-  await page.keyboard.up("KeyF");
-  // Nothing skips what they are shown now.
-  await tap(page, "Space");
-  await expect(fate).toBeVisible();
-  await expect(fate).toBeHidden({ timeout: 15_000 });
-  await point(page, page.getByRole("button", { name: "Assault", exact: true }));
-  await expect(respawn).toBeEnabled({ timeout: 10_000 });
-  await page.waitForTimeout(2000);
-  await expect(page.getByLabel("Health")).toBeHidden();
-  await point(page, respawn);
-  await expect(page.getByText("Thompson")).toBeVisible();
-});
-
-test("a player goes into battle in a plane, drops a bomb and bails out", async ({ browser }) => {
-  const page = await visitor(browser, "/?lag=150", "Ege");
-  await createRoom(page);
-  await takeControl(page, "Mustang");
-  await expect(page.getByText("Mustang 390")).toBeVisible();
-  await expect(page.getByLabel("Altitude")).toHaveText(/^\d+ m$/);
-  await tap(page, "KeyV");
-  await expect(page.getByText("Look from behind")).toBeVisible();
-  // The panel of the cockpit shows it there.
-  await expect(page.getByLabel("Altitude")).toBeHidden();
-  await tap(page, "Space");
-  await tap(page, "KeyV");
-  await expect(page.getByLabel("Bombs")).toHaveText("1/2");
-
-  await tap(page, "KeyF");
-  await expect(page.getByLabel("Altitude")).toBeHidden();
-  await expect(page.getByLabel("Health")).toHaveText("100");
-});
-
-test("a player opens the map in the middle of a battle", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await createRoom(page);
-  await takeControl(page);
-  const map = page.getByRole("img", { name: "Map" });
-  await expect(map).toHaveClass("map corner");
-  await tap(page, "KeyM");
-  // At the base there is something to choose beside it.
-  await expect(map).toHaveClass("map deployment");
-  await expect(page.getByRole("list", { name: "Go into battle" })).toBeVisible();
-  await tap(page, "KeyM");
-  await expect(map).toHaveClass("map corner");
-});
-
-test("friends see each other's names on the map", async ({ browser }) => {
-  const host = await visitor(browser, "/", "Ege");
-  await createRoom(host);
-  const code = await roomCode(host);
-  // The second player becomes an enemy and the third a friend.
-  const [enemy, friend] = [await visitor(browser, `/r/${code}`, "Ada"), await visitor(browser, `/r/${code}`, "Can")];
-  for (const page of [enemy, friend]) {
-    await page.getByRole("button", { name: `Join room ${code}` }).click();
-    await roomCode(page);
-  }
-  await takeControl(host);
-  await Promise.all([takeControl(enemy), takeControl(friend)]);
-  // They may start anywhere at their base, so the friend looks around for the host.
-  await expect(async () => {
-    await friend.evaluate(() => {
-      document.dispatchEvent(new MouseEvent("mousemove", { movementX: 190 }));
-    });
-    await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
-  }).toPass({ timeout: 15_000, intervals: [50] });
-  await expect(enemy.locator(".name-tags").getByText("Ege")).toBeHidden();
-});
-
-test("a player sees who holds the zones and the strongholds", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await createRoom(page);
-  await takeControl(page);
-  const zones = page.getByRole("list", { name: "Zones and strongholds" }).getByRole("listitem");
-  await expect(zones).toHaveText(["A", "B", "C", "", ""]);
-  await expect(page.getByRole("listitem", { name: "A, nobody's" })).toBeVisible();
-});
-
-test("a player begins at the front, near the next zone", async ({ browser }) => {
-  const page = await visitor(browser, "/", "Ege");
-  await createRoom(page);
-  await page.getByRole("button", { name: "Start the match" }).click();
-  const front = page.getByRole("list", { name: "Where to come in" }).getByRole("button", { name: "Front" });
-  await expect(front).toBeVisible();
-  await point(page, front);
-  await expect(front).toHaveAttribute("aria-pressed", "true");
-  await point(page, page.getByRole("button", { name: "Go into battle" }));
-  // From the base it is twice as far.
-  await expect(page.getByText(/^A \d\d m$/)).toBeVisible();
 });
 
 test("a host says how long a match is and how many points win it", async ({ browser }) => {
@@ -557,6 +420,93 @@ test("a missing file is said to be missing, and nobody keeps that answer", async
   const found = await request.get(script);
   expect(found.status()).toBe(200);
   expect(found.headers()["cache-control"]).toContain("immutable");
+});
+
+test("friends find the same battle, and come back into it when the connection is lost", async ({ browser }) => {
+  // Three of them load the game on one computer.
+  test.slow();
+  const host = await visitor(browser, "/?lag=150", "Ege");
+  await createRoom(host);
+  const code = await roomCode(host);
+  await takeControl(host);
+  await test.step("the host throws a grenade", async () => {
+    const grenades = host.getByLabel("Grenades");
+    await expect(grenades).toHaveText("G Grenades 2");
+    await tap(host, "KeyG");
+    await expect(grenades).toHaveText("G Grenades 1");
+    // By then it has burst, wherever it rolled.
+    await host.waitForTimeout(4000);
+  });
+
+  // The second player becomes an enemy and the third a friend.
+  const [enemy, friend] = [await visitor(browser, `/r/${code}`, "Ada"), await visitor(browser, `/r/${code}`, "Can")];
+  const lines: WebSocketRoute[] = [];
+  await enemy.routeWebSocket(/\/socket$/, (line) => {
+    line.connectToServer();
+    lines.push(line);
+  });
+  for (const page of [enemy, friend]) {
+    await page.getByRole("button", { name: `Join room ${code}` }).click();
+    await roomCode(page);
+  }
+  await Promise.all([takeControl(enemy), takeControl(friend)]);
+
+  await test.step("all of them have the same blocks", async () => {
+    for (const page of [host, enemy, friend]) {
+      await page.keyboard.press("F3");
+      await expect(page.getByText("0 chunks replaced")).toBeVisible();
+    }
+  });
+
+  await test.step("only friends see each other's names", async () => {
+    // They may start anywhere at their base, so the friend looks around for the host.
+    await expect(async () => {
+      await friend.evaluate(() => {
+        document.dispatchEvent(new MouseEvent("mousemove", { movementX: 190 }));
+      });
+      await expect(friend.locator(".name-tags").getByText("Ege")).toBeVisible({ timeout: 300 });
+    }).toPass({ timeout: 15_000, intervals: [50] });
+    await expect(enemy.locator(".name-tags").getByText("Ege")).toBeHidden();
+  });
+
+  await test.step("whoever loses the connection comes back", async () => {
+    await lines[0]?.close({ code: 1011 });
+    await expect(enemy.getByText(`Going back to room ${code}`)).toBeVisible();
+    await expect.poll(() => lines.length).toBe(2);
+    await expect(enemy.getByRole("list", { name: "Go into battle" })).toBeVisible();
+  });
+});
+
+test("a player goes into battle in a plane, drops a bomb and bails out", async ({ browser }) => {
+  const page = await visitor(browser, "/?lag=150", "Ege");
+  await createRoom(page);
+  await takeControl(page, "Mustang");
+  await expect(page.getByText("Mustang 390")).toBeVisible();
+  await expect(page.getByLabel("Altitude")).toHaveText(/^\d+ m$/);
+  await tap(page, "KeyV");
+  await expect(page.getByText("Look from behind")).toBeVisible();
+  // The panel of the cockpit shows it there.
+  await expect(page.getByLabel("Altitude")).toBeHidden();
+  await tap(page, "Space");
+  await tap(page, "KeyV");
+  await expect(page.getByLabel("Bombs")).toHaveText("1/2");
+
+  await tap(page, "KeyF");
+  await expect(page.getByLabel("Altitude")).toBeHidden();
+  await expect(page.getByLabel("Health")).toHaveText("100");
+});
+
+test("a player begins at the front, near the next zone", async ({ browser }) => {
+  const page = await visitor(browser, "/", "Ege");
+  await createRoom(page);
+  await page.getByRole("button", { name: "Start the match" }).click();
+  const front = page.getByRole("list", { name: "Where to come in" }).getByRole("button", { name: "Front" });
+  await expect(front).toBeVisible();
+  await point(page, front);
+  await expect(front).toHaveAttribute("aria-pressed", "true");
+  await point(page, page.getByRole("button", { name: "Go into battle" }));
+  // From the base it is twice as far.
+  await expect(page.getByText(/^A \d\d m$/)).toBeVisible();
 });
 
 test("the page loads again by itself while a new version spreads", async ({ page }) => {
