@@ -5,6 +5,7 @@ import { dropped, type FoundWeapon, idle, stepSoldier } from "@rookmarch/shared/
 import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { FlatPlace, SpawnArea } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
@@ -32,6 +33,7 @@ import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
+import type { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, Seat, type TankBerth } from "@rookmarch/shared/vehicles/seats";
 import { faultsFrom } from "@rookmarch/shared/vehicles/tank-insides";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
@@ -264,6 +266,42 @@ export class Battle {
   /** The weapons that lie on the ground. The same list until anything changes. */
   get droppedWeapons(): readonly DroppedWeapon[] {
     return this.#fieldWork.dropped.all;
+  }
+
+  /** Puts up a fixed gun that does not belong to the map. Returns its id. */
+  setUpGun(kind: GunKind, make: Team, at: { at: FlatPlace; yaw: number }): number {
+    return this.#vehicles.battery.setUp(kind, make, at);
+  }
+
+  /** Takes one away again. False while anybody else than this player fires it. */
+  takeDownGun(gunId: number, playerId: number): boolean {
+    const { gunnerId } = this.#vehicles.battery.gunOf(gunId);
+    if (gunnerId !== null && gunnerId !== playerId) {
+      return false;
+    }
+    const gunner = this.#fighters.get(gunnerId ?? -1);
+    if (gunner !== undefined) {
+      this.#vehicles.leave(gunner);
+    }
+    this.#vehicles.battery.takeDown(gunId);
+    return true;
+  }
+
+  /** From now on everybody comes in there, until the next match. */
+  startFrom(area: SpawnArea): void {
+    const { map, world } = this.#stage;
+    const [west, east] = map.sides;
+    const spawns = [area];
+    this.#spawns = new Spawns({
+      map: {
+        ...map,
+        sides: [
+          { ...west, spawns },
+          { ...east, spawns },
+        ],
+      },
+      world,
+    });
   }
 
   /** Lays a weapon on the ground for whoever wants it. */

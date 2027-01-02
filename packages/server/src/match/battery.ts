@@ -1,9 +1,10 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
-import type { VehicleSite } from "@rookmarch/shared/maps/game-map";
-import { gunSites, type Stage } from "@rookmarch/shared/maps/stage";
+import type { FlatPlace, VehicleSite } from "@rookmarch/shared/maps/game-map";
+import { groundedAt, gunSites, type Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { GunPose } from "@rookmarch/shared/protocol/poses";
+import type { Team } from "@rookmarch/shared/team";
 import { GUN_TRAITS, type GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 
 /** A gun that stands where it is. Once it is broken it stays so until somebody repairs it. */
@@ -18,24 +19,35 @@ export type FixedGun = Omit<VehicleSite<GunKind>, "place" | "team"> & {
 /** All fixed guns of a match. */
 export class Battery {
   readonly #stage: Stage;
-  readonly #guns: readonly FixedGun[];
+  readonly #guns: Map<number, FixedGun>;
 
   constructor(stage: Stage) {
     this.#stage = stage;
-    this.#guns = gunSites(stage).map(({ kind, make, place, yaw }, id) => {
-      const { weapon, health } = GUN_TRAITS[kind];
-      return { id, kind, make, place, yaw, gun: loaded(ARSENAL[weapon]), gunnerId: null, health };
-    });
+    this.#guns = new Map(gunSites(stage).map((site, id) => [id, newGun(id, site)]));
   }
 
   get poses(): GunPose[] {
-    return this.#guns.map(({ gun: _, ...pose }) => pose);
+    return Array.from(this.#guns.values(), ({ gun: _, ...pose }) => pose);
+  }
+
+  /** Puts up one that does not belong to the map. Returns its id. */
+  setUp(kind: GunKind, make: Team, { at, yaw }: { at: FlatPlace; yaw: number }): number {
+    let id = this.#stage.map.guns.length;
+    while (this.#guns.has(id)) {
+      id += 1;
+    }
+    this.#guns.set(id, newGun(id, { kind, make, yaw, place: groundedAt(this.#stage.world, at) }));
+    return id;
+  }
+
+  takeDown(gunId: number): void {
+    this.#guns.delete(gunId);
   }
 
   /** Puts every gun on the ground as it is now. */
   settle(): void {
-    for (const [id, { place }] of gunSites(this.#stage).entries()) {
-      this.gunOf(id).place = place;
+    for (const gun of this.#guns.values()) {
+      gun.place = groundedAt(this.#stage.world, [gun.place[0], gun.place[2]]);
     }
   }
 
@@ -55,10 +67,15 @@ export class Battery {
   }
 
   gunOf(gunId: number): FixedGun {
-    const gun = this.#guns[gunId];
+    const gun = this.#guns.get(gunId);
     if (gun === undefined) {
       throw new RangeError(`There is no gun ${gunId}.`);
     }
     return gun;
   }
+}
+
+function newGun(id: number, { kind, make, place, yaw }: VehicleSite<GunKind>): FixedGun {
+  const { weapon, health } = GUN_TRAITS[kind];
+  return { id, kind, make, place, yaw, gun: loaded(ARSENAL[weapon]), gunnerId: null, health };
 }
