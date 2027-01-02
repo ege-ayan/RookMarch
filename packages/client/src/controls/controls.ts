@@ -4,7 +4,6 @@ import { RADIANS_PER_STEP } from "../settings/sensitivity.ts";
 import type { Settings } from "../settings/settings.ts";
 import { Action, buttonCode, type KeyBindings } from "./key-bindings.ts";
 import type { Pointer } from "./pointer.ts";
-import { SteadyMouse } from "./steady-mouse.ts";
 
 const SLOT_KEYS = [
   ["Digit1", Slot.first],
@@ -69,9 +68,6 @@ export class Controls {
   };
   #handling: Handling;
   readonly #pointer: Pointer;
-  readonly #mouse = new SteadyMouse();
-  /** Whether the mouse last moved the pointer, and not the view. */
-  #movesPointer = false;
   readonly #canvas: HTMLCanvasElement;
   readonly #held = new Set<string>();
   /** What was pressed since `taken`, even if it was let go at once. */
@@ -101,16 +97,7 @@ export class Controls {
     document.addEventListener(
       "pointerlockchange",
       () => {
-        this.#mouse.lose();
         this.#setSteering(this.#isLocked);
-      },
-      { signal },
-    );
-    // Without a lock the mouse can leave the page, and comes back somewhere else.
-    document.documentElement.addEventListener(
-      "mouseleave",
-      () => {
-        this.#mouse.lose();
       },
       { signal },
     );
@@ -377,24 +364,15 @@ export class Controls {
     if (!this.#isSteering) {
       return;
     }
-    const { isShown } = this.#pointer;
-    if (isShown !== this.#movesPointer) {
-      this.#movesPointer = isShown;
-      this.#mouse.turnToAnother();
-    }
-    const movement = this.#mouse.follow({ right: movementX, down: movementY, at: timeStamp });
-    if (movement === null) {
-      return;
-    }
-    if (isShown) {
-      this.#pointer.follow(movement);
+    if (this.#pointer.isShown) {
+      this.#pointer.follow({ right: movementX, down: movementY, at: timeStamp });
       return;
     }
     const { sensitivity, aimSensitivity } = this.#handling;
     const share = this.#isHeld(Action.aim) ? aimSensitivity : 1;
     const scale = (RADIANS_PER_STEP * sensitivity * share) / this.zoom;
-    this.yaw -= movement.right * scale;
-    this.pitch = withinReach(this.pitch - movement.down * scale);
+    this.yaw -= movementX * scale;
+    this.pitch = withinReach(this.pitch - movementY * scale);
   }
 
   #hear(event: KeyboardEvent): void {
