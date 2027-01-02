@@ -345,6 +345,18 @@ describe("messages arrive as they were sent", () => {
     expect(leaderOf({ points: { [Team.allies]: 7, [Team.axis]: 7, [Team.comintern]: 0 } })).toBeNull();
   });
 
+  it("about every weapon there is, though some numbers between them stand for none", () => {
+    for (const weapon of Object.values(Weapon)) {
+      const burst = { tick: 9, shooterId: 3, weapon, place: [0, 0, 0] as const };
+      expect(decodeServerMessage(encodeBurst(burst))).toMatchObject({ weapon });
+      const kill = { killerId: 1, victimId: 2, means: KillMeans.shot, weapon };
+      expect(decodeServerMessage(encodeKill(kill))).toMatchObject({ weapon });
+    }
+    const unknown = encodeKill({ killerId: 1, victimId: 2, means: KillMeans.shot, weapon: Weapon.garand });
+    unknown[unknown.length - 1] = 0xfe;
+    expect(() => decodeServerMessage(unknown)).toThrow(MalformedPacketError);
+  });
+
   it("about the fighting", () => {
     const shot = {
       tick: 77,

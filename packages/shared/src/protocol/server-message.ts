@@ -247,7 +247,8 @@ export type ServerMessage =
   /** The receiver is back in the match and looks towards `yaw`. */
   | { type: typeof ServerMessageType.spawn; yaw: number };
 
-const WEAPONS: readonly Weapon[] = Object.values(Weapon);
+/** By their numbers, between which those of weapons that are gone stay free. */
+const WEAPONS: ReadonlyMap<number, Weapon> = new Map(Object.values(Weapon).map((weapon) => [weapon, weapon]));
 const HIT_PARTS: readonly HitPart[] = Object.values(HitPart);
 const KILL_MEANS: readonly KillMeans[] = Object.values(KillMeans);
 const VEHICLE_KINDS: readonly VehicleKind[] = Object.values(VehicleKind);
@@ -581,7 +582,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         type,
         tick: reader.uint32(),
         shooterId: reader.uint8(),
-        weapon: readMember(reader, WEAPONS),
+        weapon: readWeapon(reader),
         from: readPlace(reader),
         yaw: readAngle(reader),
         pitch: readAngle(reader),
@@ -597,7 +598,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         killerId: reader.uint8(),
         victimId: reader.uint8(),
         means: readMember(reader, KILL_MEANS),
-        weapon: readWeapon(reader),
+        weapon: readWeaponIfAny(reader),
       };
     case ServerMessageType.wreck:
       return {
@@ -605,14 +606,14 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         killerId: reader.uint8(),
         vehicleId: reader.uint8(),
         vehicle: readModel(reader),
-        weapon: readWeapon(reader),
+        weapon: readWeaponIfAny(reader),
       };
     case ServerMessageType.burst:
       return {
         type,
         tick: reader.uint32(),
         shooterId: reader.uint8(),
-        weapon: readMember(reader, WEAPONS),
+        weapon: readWeapon(reader),
         place: readPlace(reader),
       };
     case ServerMessageType.chunkChanges:
@@ -698,7 +699,7 @@ function readTitle(reader: ByteReader): Title | null {
 
 function readStrike(reader: ByteReader): StrikeNews {
   const tank = { kind: readMember(reader, TANK_KINDS), make: readMember(reader, TEAMS) };
-  const [weapon, side] = [readMember(reader, WEAPONS), readMember(reader, ARMOUR_SIDES)];
+  const [weapon, side] = [readWeapon(reader), readMember(reader, ARMOUR_SIDES)];
   const [place, way] = [readPlace(reader), directionOf(readAngle(reader), readAngle(reader))];
   const turretYaw = readAngle(reader);
   const [damage, health] = [reader.uint16(), reader.uint16()];
@@ -723,9 +724,21 @@ function readStock(reader: ByteReader): Stock {
   return { ...stock, nextAt: nextAt === NEVER ? null : nextAt };
 }
 
-function readWeapon(reader: ByteReader): Weapon | null {
-  const weapon = reader.uint8();
-  return weapon === NO_WEAPON ? null : memberAt(WEAPONS, weapon);
+function readWeapon(reader: ByteReader): Weapon {
+  const weapon = readWeaponIfAny(reader);
+  if (weapon === null) {
+    throw new MalformedPacketError("Something was fired without a weapon.");
+  }
+  return weapon;
+}
+
+function readWeaponIfAny(reader: ByteReader): Weapon | null {
+  const number = reader.uint8();
+  const weapon = number === NO_WEAPON ? null : WEAPONS.get(number);
+  if (weapon === undefined) {
+    throw new MalformedPacketError(`No weapon has the number ${number}.`);
+  }
+  return weapon;
 }
 
 function writeModel(writer: ByteWriter, { type, kind, make }: VehicleModel): void {
