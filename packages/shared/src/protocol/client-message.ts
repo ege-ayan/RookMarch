@@ -1,4 +1,7 @@
 import type { LoadoutSet } from "../combat/loadouts.ts";
+import { DEVICE_KINDS } from "../last-stand/devices.ts";
+import { FINDS, type Find } from "../last-stand/finds.ts";
+import type { BuildOrder } from "../last-stand/placing.ts";
 import type { Position } from "../movement/collision.ts";
 import { type PlayerCommand, type PlayerInput, Slot } from "../movement/player.ts";
 import type { Arrival } from "../vehicles/arrival.ts";
@@ -27,6 +30,9 @@ export const ClientMessageType = {
   respawn: 10,
   spawnPoint: 11,
   beacon: 12,
+  build: 13,
+  vote: 14,
+  take: 15,
 } as const;
 export type ClientMessageType = (typeof ClientMessageType)[keyof typeof ClientMessageType];
 
@@ -49,6 +55,12 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.spawnPoint; point: number }
   /** The player points this out to their team. */
   | { type: typeof ClientMessageType.beacon; place: Position }
+  /** The player sets this up in a last stand. */
+  | ({ type: typeof ClientMessageType.build } & BuildOrder)
+  /** The player wants the choice with this number at a crossroads. */
+  | { type: typeof ClientMessageType.vote; choice: number }
+  /** The player takes this one of the finds that are offered to them. */
+  | { type: typeof ClientMessageType.take; find: Find }
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
 
 /** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
@@ -141,6 +153,21 @@ export function encodeBeacon(place: Position): Uint8Array<ArrayBuffer> {
   return writer.finish();
 }
 
+export function encodeBuild({ kind, place, yaw }: BuildOrder): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(10).uint8(ClientMessageType.build).uint8(kind);
+  writePlace(writer, place);
+  writeAngle(writer, yaw);
+  return writer.finish();
+}
+
+export function encodeVote(choice: number): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ClientMessageType.vote).uint8(choice).finish();
+}
+
+export function encodeTake(find: Find): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(2).uint8(ClientMessageType.take).uint8(find).finish();
+}
+
 export function encodeOrder(order: RoomOrder): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(MOST_ORDER_BYTES).uint8(ClientMessageType.order);
   writeOrder(writer, order);
@@ -217,6 +244,21 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const place = readPlace(reader);
       reader.end();
       return { type, place };
+    }
+    case ClientMessageType.build: {
+      const order = { kind: readMember(reader, DEVICE_KINDS), place: readPlace(reader), yaw: readAngle(reader) };
+      reader.end();
+      return { type, ...order };
+    }
+    case ClientMessageType.vote: {
+      const choice = reader.uint8();
+      reader.end();
+      return { type, choice };
+    }
+    case ClientMessageType.take: {
+      const find = readMember(reader, FINDS);
+      reader.end();
+      return { type, find };
     }
     default:
       throw new MalformedPacketError(`No client message has type ${type}.`);

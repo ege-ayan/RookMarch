@@ -5,24 +5,23 @@ import { FIRST_ARMS } from "@rookmarch/shared/night/first-arms";
 import { NightPhase, type NightState, ToyKind } from "@rookmarch/shared/night/night-state";
 import { FALSE_DAWN_TICKS, Omen } from "@rookmarch/shared/night/omens";
 import { actOf, DAWN_WAVE, firstWaveOf, WAVES_PER_ACT } from "@rookmarch/shared/night/waves";
-import { isHeavy, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import { extrasOf } from "@rookmarch/shared/night/zombie-traits";
+import { isHeavy } from "@rookmarch/shared/night/zombie-kinds";
 import { FallMeans, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import type { HitNews } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Block } from "@rookmarch/shared/world/voxel-world";
 
-import { FIRST_FOE_ID, type Foes } from "../match/battle.ts";
+import type { Foes } from "../match/battle.ts";
 import type { Fighter } from "../match/fighter.ts";
 import type { Burst, Combatant, Injury } from "../match/projectiles.ts";
 import { Attacks } from "./attacks.ts";
 import { Blessings } from "./blessings.ts";
 import { Care, HELP_TICKS } from "./care.ts";
 import type { Prey } from "./horde.ts";
+import { posesOf, targetsOf } from "./horde-shown.ts";
 import { Shift, type ShiftSetup } from "./shift.ts";
 import { type Purchase, Shop } from "./shop.ts";
 import { Wounds } from "./wounds.ts";
-import { afflictionsOf, sizeOf } from "./zombie.ts";
 
 const REST_TICKS = {
   first: TICKS_PER_SECOND * 12,
@@ -92,23 +91,15 @@ export class Night implements Foes {
     return this.#hotel.shift.boons.has(Boon.ironSkin);
   }
 
+  /** The fires of a night burn the dead as well, and are puddles. */
+  readonly ownsFires = true;
+
   get poses(): ZombiePose[] {
-    return Array.from(this.#hotel.shift.horde.zombies, (zombie) => {
-      const { id, kind, feet, yaw, action, hasHelmet, hasLegs } = zombie;
-      return { id, kind, feet, yaw, action, hasHelmet, hasLegs, afflictions: afflictionsOf(zombie) };
-    });
+    return posesOf(this.#hotel.shift.horde);
   }
 
   get targets(): Combatant[] {
-    return Array.from(this.#hotel.shift.horde.zombies, (zombie) => {
-      const { id, kind, feet, yaw, hasLegs, hasHelmet } = zombie;
-      const shape = {
-        isCrouched: !hasLegs || kind === ZombieKind.creeper,
-        size: sizeOf(zombie),
-        extras: extrasOf(kind, hasHelmet),
-      };
-      return { id: FIRST_FOE_ID + id, team: null, feet, yaw, isSheltered: false, ...shape };
-    });
+    return targetsOf(this.#hotel.shift.horde);
   }
 
   /** The next night begins, in a hotel that is whole again. Whoever has lost goes on from the act in which they did. */

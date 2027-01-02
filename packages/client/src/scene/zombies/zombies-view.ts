@@ -1,5 +1,5 @@
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Affliction, type Afflictions } from "@rookmarch/shared/night/afflictions";
+import type { Afflictions } from "@rookmarch/shared/night/afflictions";
 import { ZombieAction, type ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { Color, Group, InstancedMesh, Matrix4, Object3D, type ShaderMaterial } from "three";
 
@@ -7,6 +7,7 @@ import type { Haze } from "../finish.ts";
 import { SOLDIER_VOXEL_METRES } from "../soldiers/soldier-model.ts";
 import { type ModelBox, modelGeometry } from "../solid/box-model.ts";
 import { shining, solidMaterial } from "../solid/solid-material.ts";
+import { complexionOf, DEAD_EYES, oneOf, tintOf } from "./complexion.ts";
 import { LOOKS } from "./zombie-looks.ts";
 import {
   ARMS,
@@ -27,6 +28,8 @@ export type ShownZombie = { stance: Stance; body: Body; hasHelmet: boolean; affl
 /** Something that has come off and flies about. */
 export type ShownPiece = {
   part: ZombiePart | Prop;
+  /** Of whom it is. */
+  kind: ZombieKind;
   place: Position;
   turn: Position;
   luck: number;
@@ -39,22 +42,13 @@ const CAPACITY = 240;
 
 const SIREN = { calm: shining(new Color("#7a1a10")), loud: shining(new Color("#ff3a20").multiplyScalar(2.6)) } as const;
 const HEAD: ZombiePart = "head";
-/** What is seen of an affliction. */
-const STRUCK = shining(new Color("#a8dcff").multiplyScalar(1.6));
-const FROZEN = new Color("#8fc6e0");
-const BURNT = new Color("#ff9a4a").multiplyScalar(1.3);
-const CHARRED = new Color("#6a5144");
 const FIRE = shining(new Color("#ff8a2a").multiplyScalar(1.8));
 /** Of all kinds but the ordinary ones only a few are ever about. */
 const PROP_CAPACITY = 72;
 /** How much one swells before it bursts, in a second. */
 const SWELLING = 0.42;
-/** The light goes out of them. */
-const DEAD_EYES = new Color("#1a1712");
 /** For what keeps its own colours. */
 const PLAIN = new Color("#ffffff");
-/** Multiply the colours of a model, so that no two beside each other are alike. */
-const TINTS = ["#ffffff", "#d9e4c8", "#efe0c8", "#c9d3dc", "#b9b39f", "#e9ecd6"].map((color) => new Color(color));
 
 /** Draws the dead of a night and what is left of them, each kind of part in one call. */
 export class ZombiesView {
@@ -210,22 +204,6 @@ function hatOf(hats: readonly Prop[], luck: number): readonly Prop[] {
   return hat === undefined ? [] : [hat];
 }
 
-/** How somebody looks whom something has happened to: burning, frozen or struck by lightning. */
-function complexionOf({ kind, luck, age, stride }: Stance, afflictions: Afflictions): Color {
-  const own = LOOKS[kind].skin ?? tintOf(luck);
-  if (afflictions === 0) {
-    return own;
-  }
-  const flicker = Math.sin((age + stride) * 31 + luck * 40);
-  if ((afflictions & Affliction.shock) !== 0) {
-    return flicker > 0 ? STRUCK : own;
-  }
-  if ((afflictions & Affliction.chill) !== 0) {
-    return FROZEN;
-  }
-  return flicker > 0 ? BURNT : CHARRED;
-}
-
 /** The lamp of a siren turns while that is heard. */
 function glowOf(prop: Prop, { kind, action, age, fall }: Stance): Color {
   if (fall !== 0) {
@@ -235,19 +213,6 @@ function glowOf(prop: Prop, { kind, action, age, fall }: Stance): Color {
     return action === ZombieAction.howl && age % 0.4 < 0.24 ? SIREN.loud : SIREN.calm;
   }
   return LOOKS[kind].glow ?? FIRE;
-}
-
-function tintOf(luck: number): Color {
-  return oneOf(TINTS, luck * 29);
-}
-
-/** Takes one by the part of a number behind the point. */
-function oneOf<Item>(items: readonly [Item, ...Item[]] | readonly Item[], number: number): Item {
-  const item = items[Math.floor((number % 1) * items.length)] ?? items[0];
-  if (item === undefined) {
-    throw new RangeError("There is nothing to take.");
-  }
-  return item;
 }
 
 function torsoName(dress: Dress): string {

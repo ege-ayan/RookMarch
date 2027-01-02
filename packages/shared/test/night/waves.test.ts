@@ -52,8 +52,12 @@ describe("the waves of a night", () => {
     const ordinary: readonly ZombieKind[] = [
       ...[ZombieKind.guest, ZombieKind.runner, ZombieKind.creeper, ZombieKind.trencher],
     ];
+    // The fallen of a battle have nothing to do with the hotel.
+    const fallen: readonly ZombieKind[] = [ZombieKind.walker, ZombieKind.ox];
     const met = new Set<ZombieKind>(ALL.flatMap((wave) => [...waveAt(wave).specials, ...waveAt(wave).heavies]));
-    expect(Object.values(ZombieKind).filter((kind) => !(ordinary.includes(kind) || met.has(kind)))).toEqual([]);
+    expect(
+      Object.values(ZombieKind).filter((kind) => !([...ordinary, ...fallen].includes(kind) || met.has(kind))),
+    ).toEqual([]);
     expect(firstWaveWith(ZombieKind.marshal)).toBe(DAWN_WAVE);
   });
 

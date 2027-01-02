@@ -1,10 +1,11 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { Bullet } from "@rookmarch/shared/combat/bullet";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
-import { dropped, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
+import { dropped, type FoundWeapon, idle, stepSoldier } from "@rookmarch/shared/combat/soldier";
 import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { SpawnArea } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
@@ -32,6 +33,7 @@ import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
+import type { GunKind } from "@rookmarch/shared/vehicles/fixed-gun";
 import { type Berth, Seat, type TankBerth } from "@rookmarch/shared/vehicles/seats";
 import { faultsFrom } from "@rookmarch/shared/vehicles/tank-insides";
 import type { Aimed } from "@rookmarch/shared/vehicles/turret";
@@ -111,6 +113,8 @@ export type Foes = {
   saves: (victim: Fighter) => boolean;
   /** Whether nobody can be hurt now. */
   readonly areAllSafe: boolean;
+  /** Whether they see to what burns on the ground, instead of the battle. */
+  readonly ownsFires: boolean;
   /** Something has burst, or has come to rest that somebody has thrown. */
   landed: (burst: Burst) => void;
   /** Someone comes into the fight, or back into it. */
@@ -262,6 +266,47 @@ export class Battle {
   /** The weapons that lie on the ground. The same list until anything changes. */
   get droppedWeapons(): readonly DroppedWeapon[] {
     return this.#fieldWork.dropped.all;
+  }
+
+  /** Puts up a fixed gun that does not belong to the map. Returns its id. */
+  setUpGun(kind: GunKind, make: Team, at: { place: Position; yaw: number }): number {
+    return this.#vehicles.battery.setUp(kind, make, at);
+  }
+
+  /** Takes one away again. False while anybody else than this player fires it. */
+  takeDownGun(gunId: number, playerId: number): boolean {
+    const { gunnerId } = this.#vehicles.battery.gunOf(gunId);
+    if (gunnerId !== null && gunnerId !== playerId) {
+      return false;
+    }
+    const gunner = this.#fighters.get(gunnerId ?? -1);
+    if (gunner !== undefined) {
+      this.#vehicles.leave(gunner);
+    }
+    this.#vehicles.battery.takeDown(gunId);
+    return true;
+  }
+
+  /** From now on everybody comes in there, until the next match. */
+  startFrom(area: SpawnArea): void {
+    const { map, world } = this.#stage;
+    const [west, east] = map.sides;
+    const spawns = [area];
+    this.#spawns = new Spawns({
+      map: {
+        ...map,
+        sides: [
+          { ...west, spawns },
+          { ...east, spawns },
+        ],
+      },
+      world,
+    });
+  }
+
+  /** Lays a weapon on the ground for whoever wants it. */
+  leave(weapon: FoundWeapon, at: { place: Position; yaw: number }): void {
+    this.#fieldWork.leave(weapon, at, this.#tick);
   }
 
   isSmokeBetween(from: Position, to: Position): boolean {
@@ -547,20 +592,21 @@ export class Battle {
 
   /** Takes away everything in a box, such as a door that opens. */
   clear(box: BlockBox): void {
-    this.#change(solidIn(this.#world, box).map((place) => ({ place, material: Material.air })));
+    this.change(solidIn(this.#world, box).map((place) => ({ place, material: Material.air })));
   }
 
   /** Puts everything up again that has been destroyed, but for what was in these boxes or would stand in somebody. */
   rebuild(cleared: readonly BlockBox[]): void {
     const bodies = Array.from(this.#fighters.values(), ({ soldier }) => soldier.body.feet);
-    this.#change(
+    this.change(
       this.#world.lostBlocks.filter(({ place }) => {
         return !(cleared.some((box) => isWithin(box, place)) || bodies.some((feet) => isAround(feet, place)));
       }),
     );
   }
 
-  #change(blocks: readonly Block[]): void {
+  /** Puts up what nobody has built, or takes it away. */
+  change(blocks: readonly Block[]): void {
     for (const block of blocks) {
       this.#world.setBlock(block);
     }
@@ -627,8 +673,7 @@ export class Battle {
       this.#fieldWork.settle();
       this.#foes?.groundChanged([...breach.broken, ...breach.fallen]);
       this.#events.burst(news, breach);
-      // A night has fires of its own, which burn the dead as well.
-      if (weapon === Weapon.molotov && this.#foes === null) {
+      if (weapon === Weapon.molotov && this.#foes?.ownsFires !== true) {
         this.#fieldWork.ignite(shooter, place, this.#tick);
       }
     } else if (this.#fieldWork.land(shooter, weapon, place, this.#tick)) {

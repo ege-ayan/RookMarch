@@ -3,6 +3,7 @@ import { HAND_WEAPONS, Weapon } from "../combat/arsenal.ts";
 import type { DroppedWeapon } from "../combat/dropped-weapons.ts";
 import { type Loadout, TRADES, type Trade } from "../combat/loadouts.ts";
 import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
+import type { StandState } from "../last-stand/stand-state.ts";
 import type { MapId } from "../maps/game-map.ts";
 import { HOURS, type Hour } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
@@ -77,6 +78,7 @@ import {
   writePlace,
 } from "./quantities.ts";
 import { type PlanNews, planBytes, readPlan, writePlan } from "./room-messages.ts";
+import { readStandState, standStateBytes, writeStandState } from "./stand-messages.ts";
 
 export const ServerMessageType = {
   welcome: 1,
@@ -108,6 +110,7 @@ export const ServerMessageType = {
   strongholds: 27,
   droppedWeapons: 28,
   beacon: 29,
+  stand: 30,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -252,6 +255,7 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.fall } & FallNews)
   /** Sent whenever it changes. */
   | ({ type: typeof ServerMessageType.night } & NightState)
+  | ({ type: typeof ServerMessageType.stand } & StandState)
   /** The vehicles of the receiver's team. Sent whenever they change. */
   | { type: typeof ServerMessageType.stock; stocks: Stock[] }
   /** All zones of the map, in its order. Sent whenever one changes. */
@@ -546,6 +550,12 @@ export function encodeNight(state: NightState): Uint8Array<ArrayBuffer> {
   return writer.finish();
 }
 
+export function encodeStand(state: StandState): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(1 + standStateBytes(state)).uint8(ServerMessageType.stand);
+  writeStandState(writer, state);
+  return writer.finish();
+}
+
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(3).uint8(ServerMessageType.spawn);
   writeAngle(writer, yaw);
@@ -670,6 +680,8 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, ...readFall(reader) };
     case ServerMessageType.night:
       return { type, ...readNightState(reader) };
+    case ServerMessageType.stand:
+      return { type, ...readStandState(reader) };
     case ServerMessageType.stock:
       return { type, stocks: Array.from({ length: reader.uint8() }, () => readStock(reader)) };
     case ServerMessageType.zones:

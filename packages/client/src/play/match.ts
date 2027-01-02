@@ -5,6 +5,9 @@ import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dro
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { Find } from "@rookmarch/shared/last-stand/finds";
+import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
+import type { Defender, StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import { directionOf } from "@rookmarch/shared/movement/angles";
@@ -40,6 +43,9 @@ import { LocalPlayer } from "./local-player.ts";
 import { Others } from "./others.ts";
 import { Ruins } from "./ruins.ts";
 import type { Scenery } from "./scenery.ts";
+
+/** The last tick that could ever be told. */
+const NEVER_TICK = 0xff_ff_ff_ff;
 
 /** A room and the name to play under in it. `isEager` is whoever goes right on with a match that they were in. */
 export type Visit = { code: string; name: string; isEager: boolean };
@@ -97,6 +103,8 @@ export type MatchEvents = {
   standingsChanged: (standings: Standings) => void;
   /** `before` is null at first. */
   nightChanged: (state: NightState, before: NightState | null) => void;
+  /** The same. */
+  standChanged: (state: StandState, before: StandState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
   /** Somebody of the team has pointed something out, the player included. */
@@ -117,6 +125,7 @@ export class Match {
   #others = new Others();
   readonly #horde = new HordePlayback();
   #night: NightState | null = null;
+  #stand: StandState | null = null;
   /** None in a match that is not about them. */
   #zones: readonly ZoneState[] = [];
   /** In the order in which the map names them. */
@@ -236,6 +245,11 @@ export class Match {
         this.#night = state;
         events.nightChanged(state, before);
       },
+      standChanged: (state) => {
+        const before = this.#stand;
+        this.#stand = state;
+        events.standChanged(state, before);
+      },
       zonesChanged: (zones) => {
         const before = this.#zones;
         this.#zones = zones;
@@ -302,7 +316,17 @@ export class Match {
     return this.#droppedWeapons;
   }
 
-  /** How the night stands, null in a match between two teams. */
+  /** How a last stand goes, null in any other match. */
+  get stand(): StandState | null {
+    return this.#stand;
+  }
+
+  /** Whether everybody fights the dead, and nobody has anything to choose before they come back. */
+  get isAgainstTheDead(): boolean {
+    return this.#night !== null || this.#stand !== null;
+  }
+
+  /** How the night stands, null in any other match. */
   get night(): NightState | null {
     return this.#night;
   }
@@ -327,16 +351,17 @@ export class Match {
     return this.#standings === null ? null : this.secondsUntil(this.#standings.endsAt, now);
   }
 
-  /** The same to a fraction of a second, 0 before the first word of it. */
+  /** The same to a fraction of a second, 0 before the first word of it. A last stand has no end that is known. */
   timeLeft(now: number): number {
-    return this.#standings === null ? 0 : this.#timeUntil(this.#standings.endsAt, now);
+    return this.timeUntil(this.#stand === null ? (this.#standings?.endsAt ?? 0) : NEVER_TICK, now);
   }
 
   secondsUntil(tick: number, now: number): number {
-    return Math.ceil(this.#timeUntil(tick, now));
+    return Math.ceil(this.timeUntil(tick, now));
   }
 
-  #timeUntil(tick: number, now: number): number {
+  /** To a fraction of a second. */
+  timeUntil(tick: number, now: number): number {
     return Math.max(0, (tick - this.#others.tickAt(now)) / TICKS_PER_SECOND);
   }
 
@@ -426,7 +451,7 @@ export class Match {
 
   /** Whether the player is not in the battle, but on the way into it. */
   get isWaiting(): boolean {
-    return this.#night === null && this.#condition?.health === 0;
+    return !this.isAgainstTheDead && this.#condition?.health === 0;
   }
 
   /** Whether the result is shown, until the next match begins. */
@@ -442,6 +467,26 @@ export class Match {
   /** Asks for something in a store. What comes of it shows in the next snapshot. */
   buy(purchase: Purchase): void {
     this.#connection.buy(purchase);
+  }
+
+  /** Asks to set something up. */
+  build(order: BuildOrder): void {
+    this.#connection.build(order);
+  }
+
+  /** Takes one of the finds that are offered to the player. */
+  take(find: Find): void {
+    this.#connection.take(find);
+  }
+
+  /** What is told of the player in a last stand, null in any other match. */
+  get defender(): Defender | null {
+    return this.#stand?.defenders.find(({ playerId }) => playerId === this.playerId) ?? null;
+  }
+
+  /** Says where the player wants to go from a position that has held. */
+  vote(choice: number): void {
+    this.#connection.vote(choice);
   }
 
   /** Asks to carry something else, which comes at the base or with the next life. */
@@ -483,6 +528,7 @@ export class Match {
     this.#ruins.rebuild();
     this.#player = null;
     this.#night = null;
+    this.#stand = null;
     this.#zones = [];
     this.#strongholds = [];
     this.#droppedWeapons = [];

@@ -1,9 +1,11 @@
 import type { HandWeapon } from "@rookmarch/shared/combat/arsenal";
+import type { DeviceKind } from "@rookmarch/shared/last-stand/devices";
 import { Group, type ShaderMaterial } from "three";
 
 import { ModelShelf } from "../solid/model-shelf.ts";
 import type { Passing } from "./move.ts";
 import { THING_MODELS } from "./thing-models.ts";
+import { TOOL_MODELS } from "./tool-models.ts";
 import { NOWHERE, type Spot, spotAt } from "./track.ts";
 import { WEAPON_MODELS, WEAPON_VOXEL_METRES } from "./weapon-models.ts";
 import { WeaponPart } from "./weapon-part.ts";
@@ -55,6 +57,14 @@ export class WeaponRack {
     this.#parts[WeaponPart.magazine].group.position.set(...places.magazine);
     this.#parts[WeaponPart.bolt].group.position.set(...places.bolt);
     this.#hinge(places.hinged);
+  }
+
+  /** Shows a tool instead, which has no parts that move. */
+  showTool(device: DeviceKind): void {
+    this.#rest.show(`tool ${device}`, () => TOOL_MODELS[device]);
+    for (const { shelf } of Object.values(this.#parts)) {
+      shelf.hide();
+    }
   }
 
   /** Shows what is seen after this share of a movement. */

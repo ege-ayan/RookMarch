@@ -1,0 +1,129 @@
+/* Where the dead come from, under the clock. */
+.sides {
+  display: flex;
+  gap: 1.25rem;
+  justify-content: center;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sides li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.night-bar.stand .count {
+  margin: 0;
+}
+
+/* Points there from where the player looks. */
+.sides .way {
+  width: 0.9rem;
+  height: 1.1rem;
+  background: var(--signal);
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+
+/* The bar over a last stand is higher than others. What comes below it must not lie on it, nor on each other. */
+.night-bar.stand ~ .announcement {
+  top: max(24vh, 12.5rem);
+}
+
+.night-bar.stand ~ .death-card:not(.on-killer) {
+  top: calc(max(24vh, 12.5rem) + 7.5rem);
+}
+
+.overrun {
+  display: grid;
+  justify-items: center;
+  color: var(--signal);
+  font-size: 1.75rem;
+}
+
+.overrun p {
+  margin: 0;
+}
+
+.overrun meter {
+  width: 18rem;
+}
+
+/* One below the other, however many things the key could do here. */
+.prompts {
+  position: fixed;
+  inset: auto 0 29vh;
+  display: grid;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+
+.prompts .prompt {
+  position: static;
+  margin: 0;
+}
+
+/* Above the line of hints. */
+.toolbar {
+  position: fixed;
+  inset: auto 0 4.25rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.toolbar p,
+.toolbar ul {
+  margin: 0;
+  padding: 0;
+}
+
+.toolbar ul {
+  display: flex;
+  gap: 1.1rem;
+  font-size: 1.1rem;
+  list-style: none;
+  opacity: 0.75;
+}
+
+.toolbar.open ul {
+  opacity: 1;
+}
+
+.toolbar output {
+  color: var(--highlight);
+}
+
+.toolbar .too-dear {
+  opacity: 0.45;
+}
+
+.toolbar .in-hand {
+  box-shadow: 0 0.25rem 0 var(--highlight);
+  opacity: 1;
+}
+
+.toolbar .hindered,
+.toolbar .too-dear output {
+  color: var(--signal);
+}
+
+.toolbar .keys {
+  font-size: 1.1rem;
+}
+
+.survivors.defenders {
+  grid-template-columns: auto;
+  padding: 0;
+  list-style: none;
+}
+
+/* What the player has found. It may take many lines, but no room from what there is to choose from. */
+.survivors.defenders small {
+  display: block;
+  max-width: 10rem;
+  color: var(--highlight);
+}

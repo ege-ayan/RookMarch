@@ -50,9 +50,20 @@ const STANDS: Entry = { ahead: 0, up: 0, fall: 0 };
 
 /** Poses each of the dead in turn, so one rig is enough for all. */
 export class ZombieRig {
-  readonly #joints = new ZombieJoints();
+  readonly #joints: ZombieJoints;
+
+  constructor(joints: ZombieJoints = new ZombieJoints()) {
+    this.#joints = joints;
+  }
 
   pose(stance: Stance, body: Body, place: Placing): void {
+    this.stand(stance, body);
+    this.#joints.root.updateMatrixWorld();
+    this.#place(body, place);
+  }
+
+  /** Turns the joints only. */
+  stand(stance: Stance, body: Body): void {
     const { feet, yaw, fall, kind, action } = stance;
     const { root, hips } = this.#joints;
     const scale = ZOMBIE_TRAITS[kind].size * SOLDIER_VOXEL_METRES;
@@ -76,8 +87,6 @@ export class ZombieRig {
     root.scale.setScalar(scale);
     root.position.set(x + aheadX, y + entry.up - sunk + Math.abs(tilt) * LYING_VOXELS * scale, z + aheadZ);
     root.rotation.set((tilt * Math.PI) / 2, yaw, 0);
-    root.updateMatrixWorld();
-    this.#place(body, place);
   }
 
   #place(body: Body, place: Placing): void {

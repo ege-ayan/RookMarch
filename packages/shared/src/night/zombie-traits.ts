@@ -9,6 +9,8 @@ export type ZombieTraits = {
   armour: number;
   /** Metres per second. */
   speed: number;
+  /** How much faster it is over the last few metres. */
+  lunge: number;
   /** Next to a soldier. */
   size: number;
   /** What a blow of it does, as a share of what is common in the wave. */
@@ -17,12 +19,12 @@ export type ZombieTraits = {
   shrugsOff: readonly Affliction[];
 };
 
-const COMMON = { health: 1, armour: 0, size: 1, force: 1, shrugsOff: [] } as const;
+const COMMON = { health: 1, armour: 0, size: 1, force: 1, lunge: 1, shrugsOff: [] } as const;
 /**
  * Nothing holds one of these up for long. Their health is made for a fight of about a minute, with what somebody can
  * have earned until then.
  */
-const HEAVY = { armour: 0, shrugsOff: [Affliction.chill, Affliction.shock] } as const;
+const HEAVY = { armour: 0, lunge: 1, shrugsOff: [Affliction.chill, Affliction.shock] } as const;
 const { burn, chill, shock } = Affliction;
 
 export const ZOMBIE_TRAITS: Readonly<Record<ZombieKind, ZombieTraits>> = {
@@ -49,6 +51,8 @@ export const ZOMBIE_TRAITS: Readonly<Record<ZombieKind, ZombieTraits>> = {
   [ZombieKind.soprano]: { ...HEAVY, health: 54, speed: 3.4, size: 1.6, force: 2.4 },
   [ZombieKind.foreman]: { ...HEAVY, health: 72, armour: 5, speed: 3.8, size: 1.6, force: 2.2 },
   [ZombieKind.marshal]: { ...HEAVY, health: 115, speed: 4, size: 1.75, force: 2.4 },
+  [ZombieKind.walker]: { ...COMMON, speed: 2.4, lunge: 1.6 },
+  [ZombieKind.ox]: { ...HEAVY, health: 14, speed: 2.6, size: 1.38, force: 2.2 },
 };
 
 /** Without legs they crawl, whatever they were. */
@@ -77,6 +81,7 @@ const EXTRAS: Readonly<Partial<Record<ZombieKind, Extras>>> = {
   [ZombieKind.soprano]: { sore: AT_ITS_THROAT },
   [ZombieKind.foreman]: { shield: ITS_CLOCK, sore: IN_ITS_CHEST },
   [ZombieKind.marshal]: { shield: PLATES, sore: ON_ITS_BACK },
+  [ZombieKind.ox]: { sore: ON_ITS_BACK },
 };
 
 /** `isArmoured` is whether it still has its door or plates. */

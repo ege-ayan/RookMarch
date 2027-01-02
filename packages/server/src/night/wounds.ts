@@ -15,6 +15,7 @@ import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { FIRST_FOE_ID } from "../match/battle.ts";
 import type { Fighter } from "../match/fighter.ts";
 import type { Injury, Shooter } from "../match/projectiles.ts";
+import { fallMeansOf, hitPartOf } from "./hit-news.ts";
 import type { StrikeResult } from "./horde.ts";
 import { splashOf } from "./mischief.ts";
 import { Hope } from "./person.ts";
@@ -285,26 +286,4 @@ function drunkForce(
 
 function metresBetween([x, y, z]: Position, to: Position): number {
   return Math.hypot(to[0] - x, to[1] - y, to[2] - z);
-}
-
-function hitPartOf(part: BodyPart | null): HitPart {
-  return part === BodyPart.head || part === BodyPart.sore ? HitPart.head : HitPart.body;
-}
-
-function fallMeansOf(means: KillMeans): FallMeans {
-  switch (means) {
-    case KillMeans.headshot:
-      return FallMeans.headshot;
-    case KillMeans.blade:
-      return FallMeans.blade;
-    case KillMeans.blast:
-    case KillMeans.crush:
-    case KillMeans.crash:
-    case KillMeans.downed:
-      return FallMeans.blast;
-    case KillMeans.shot:
-    case KillMeans.fall:
-    case KillMeans.mauled:
-      return FallMeans.shot;
-  }
 }

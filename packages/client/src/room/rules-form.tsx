@@ -1,5 +1,5 @@
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
@@ -26,6 +26,8 @@ type RulesFormProps = {
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
   const isNight = mode === Mode.night;
+  // The dead come where they can, by night, and until it is over.
+  const isBetweenTeams = !isAgainstTheDead(mode);
   // The host may have got further than whoever looks on.
   const acts = nightActChoices(Math.max(furthestAct(), settings.nightAct));
   return (
@@ -40,7 +42,7 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           onChange({ mode: wanted });
         }}
       />
-      {!isNight && (
+      {isBetweenTeams && (
         <Field
           label="Map"
           value={map}
@@ -63,7 +65,7 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           }}
         />
       )}
-      {!isNight && (
+      {isBetweenTeams && (
         <Field
           label="Time"
           value={hour}
@@ -74,7 +76,7 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           }}
         />
       )}
-      {!isNight && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
+      {isBetweenTeams && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
       <Check
         isOn={hasFriendlyFire}
         isDisabled={isDisabled}

@@ -57,6 +57,8 @@ export class Controls {
   zoom = 1;
   /** The number keys mean something else than weapons. */
   isChoosing = false;
+  /** The player has no weapon in their hands, and a click means something else than a shot. */
+  isBuilding = false;
   lamp: Lamp = Lamp.none;
   /** A torch gives away whoever does not expect it. Nobody gets far without headlamps. */
   readonly #lit: Record<Lamp, boolean> = {
@@ -243,6 +245,11 @@ export class Controls {
     return this.#tapped.delete(this.#keys.use);
   }
 
+  /** Whether the player wanted to fire, or to load, since this was last asked. */
+  takeClicks(): { fire: boolean; reload: boolean } {
+    return { fire: this.#tapped.delete(this.#keys.fire), reload: this.#tapped.delete(this.#keys.reload) };
+  }
+
   /** Whether the key for the map was pressed since this was last asked. */
   takeMap(): boolean {
     return this.#tapped.delete(this.#keys.map);
@@ -305,9 +312,9 @@ export class Controls {
       sprint: this.#isHeld(Action.sprint),
       crouch: this.#isHeld(Action.crouch),
       prone: this.#isLying,
-      fire: this.#isAsked(Action.fire),
-      aim: this.#isHeld(Action.aim),
-      reload: this.#isAsked(Action.reload),
+      fire: !this.isBuilding && this.#isAsked(Action.fire),
+      aim: !this.isBuilding && this.#isHeld(Action.aim),
+      reload: !this.isBuilding && this.#isAsked(Action.reload),
       use: this.#isAsked(Action.use),
       utility: this.#isAsked(Action.utility),
       melee: this.#isAsked(Action.melee),

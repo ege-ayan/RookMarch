@@ -1,0 +1,50 @@
+/* In the place of what can be built, as nobody builds where they are about to leave. */
+.crossroads {
+  position: fixed;
+  inset: auto 0 4.25rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}
+
+.crossroads li {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  justify-items: center;
+  width: 17rem;
+  padding: 0.75rem 1rem;
+  background: rgb(0 0 0 / 0.45);
+  text-align: center;
+}
+
+.crossroads .own {
+  box-shadow: inset 0 -0.25rem 0 var(--highlight);
+}
+
+.crossroads strong {
+  font-size: 1.35rem;
+}
+
+.crossroads .harder {
+  color: var(--signal);
+}
+
+.crossroads .boxes {
+  color: var(--highlight);
+}
+
+/* Points there from where the player looks. */
+.crossroads .way {
+  display: inline-block;
+  width: 0.8rem;
+  height: 1rem;
+  background: currentcolor;
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}

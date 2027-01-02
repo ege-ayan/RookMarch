@@ -62,10 +62,11 @@ export const MOVES: Readonly<Partial<Record<ZombieKind, readonly Move[]>>> = {
     { kind: quake, from: 0, to: 9, metres: 10, damage: 28, push: 12, rests: seconds(4) },
     { kind: charge, from: 6, to: 26, rests: seconds(4) },
   ],
+  [ZombieKind.ox]: [{ kind: charge, from: 6, to: 24, rests: seconds(6) }],
 };
 
 /** These do not walk around the furniture. */
-const PLOUGHS: readonly ZombieKind[] = [ZombieKind.stoker, ZombieKind.foreman, ZombieKind.marshal];
+const PLOUGHS: readonly ZombieKind[] = [ZombieKind.stoker, ZombieKind.foreman, ZombieKind.marshal, ZombieKind.ox];
 
 export function ploughs(kind: ZombieKind): boolean {
   return PLOUGHS.includes(kind);

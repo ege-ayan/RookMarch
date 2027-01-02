@@ -1,7 +1,9 @@
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { groundedAt, type Stage, strongholdSites, zoneSites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { StrongholdKind } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { holderOf, isInZone, ZONE_LETTERS, ZONE_METRES, type ZoneState } from "@rookmarch/shared/zones";
 
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
@@ -30,7 +32,8 @@ const TAG_LOOKS: Readonly<Record<Holder, TagLook>> = {
 /** How it stands with everything that a match has a flag at. */
 export type FlagStates = { zones: readonly ZoneState[]; strongholds: readonly ZoneState[] };
 
-type Site = { place: Position; border: readonly Position[] };
+/** The middle of something on the ground, and what is all around it. */
+export type Site = { place: Position; border: readonly Position[] };
 type Flag = { name: string; kind: StrongholdKind | null; site: Site | undefined; state: ZoneState };
 
 /** The zones and strongholds of a match as they are shown to somebody of a team. */
@@ -106,13 +109,16 @@ export function zoneSigns(zones: readonly ShownZone[], eyes: Position): Tagged[]
   });
 }
 
-function surveyOf(stage: Stage, middles: readonly Position[]): Site[] {
-  return middles.map(([x, , z]) => ({
-    place: groundedAt(stage.world, [x, z]),
+function surveyOf({ world }: Stage, middles: readonly Position[]): Site[] {
+  return middles.map(([x, , z]) => siteAt(world, [x, z], ZONE_METRES.across));
+}
+
+export function siteAt(world: VoxelWorld, [x, z]: FlatPlace, metres: number): Site {
+  return {
+    place: groundedAt(world, [x, z]),
     border: Array.from({ length: BORDER_MARKS }, (_, index) => {
       const turn = (index / BORDER_MARKS) * Math.PI * 2;
-      const [away, aside] = [Math.sin(turn) * ZONE_METRES.across, Math.cos(turn) * ZONE_METRES.across];
-      return groundedAt(stage.world, [x + away, z + aside]);
+      return groundedAt(world, [x + Math.sin(turn) * metres, z + Math.cos(turn) * metres]);
     }),
-  }));
+  };
 }

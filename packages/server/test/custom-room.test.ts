@@ -2,7 +2,9 @@ import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
+import { mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
+import { Fate } from "@rookmarch/shared/night/night-state";
 import { encodeCommands, encodeHello, encodeLoadout, encodeOrder } from "@rookmarch/shared/protocol/client-message";
 import { CloseCode } from "@rookmarch/shared/protocol/close-code";
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
@@ -83,7 +85,7 @@ beforeEach(() => {
     hasHost: true,
     settings,
     bots: [],
-    arenaOf: () => arena,
+    arenaOf: (map) => (map === MapId.mortain ? new Arena(buildStage(mapOf(map))) : arena),
     random: () => 0.5,
     visited: () => undefined,
   });
@@ -202,6 +204,22 @@ describe("a room with a host", () => {
     host.order({ order: OrderType.settle, settings: night });
     expect(host.plan.settings.mode).toBe(Mode.night);
     expect(host.plan.members.map(({ side }) => side)).toEqual(Array.from({ length: 4 }, () => Side.west));
+  });
+
+  it("puts everybody at the position for a last stand, and tells them how it stands", () => {
+    host.addBot(ace);
+    const friend = new Member(room, "Ada");
+    host.order({ order: OrderType.settle, settings: { ...settings, mode: Mode.lastStand } });
+    expect(host.plan).toMatchObject({ settings: { mode: Mode.lastStand }, firstMap: MapId.mortain });
+    host.order({ order: OrderType.start });
+    for (let tick = 0; tick < 10; tick += 1) {
+      room.step();
+    }
+    for (const { received } of [host, friend]) {
+      const told = received.find((message) => message.type === ServerMessageType.stand);
+      expect(told?.defenders.map(({ fate }) => fate)).toEqual([Fate.up, Fate.up]);
+      expect(received.some((message) => message.type === ServerMessageType.horde)).toBe(true);
+    }
   });
 
   it("tells everybody how it stands with the zones, if it is about them", () => {

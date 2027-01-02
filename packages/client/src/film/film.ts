@@ -37,8 +37,19 @@ type FilmParts = {
 
 /** What a frame of the game has, and a film has not. */
 const NOTHING = {
-  ...{ isUnderWater: false, soldiers: [], self: null, tanks: [], planes: [], guns: [], crates: [] },
+  ...{
+    isUnderWater: false,
+    soldiers: [],
+    self: null,
+    tanks: [],
+    planes: [],
+    guns: [],
+    crates: [],
+    devices: [],
+    draft: null,
+  },
   ...{ droppedWeapons: [], zones: [], smoke: [], weapon: null, cockpit: null, darkness: null, strikeArea: null },
+  fallen: null,
 } as const satisfies Partial<Frame>;
 
 /** Runs the film once, from the first shot to the last. */

@@ -148,7 +148,7 @@ export class FieldWork {
     this.#lookouts.step(tick, fighters, soldiers);
     this.#strikes.step(tick, fire);
     this.#mines.step(tick, [...soldiers, ...foes], fire);
-    this.#blazes.step(tick, soldiers, fire);
+    this.#blazes.step(tick, [...soldiers, ...foes], fire);
   }
 
   #onGround([x, y, z]: Position): Position {

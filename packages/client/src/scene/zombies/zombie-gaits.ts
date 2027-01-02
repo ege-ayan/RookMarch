@@ -44,4 +44,7 @@ export const GAITS: Readonly<Record<ZombieKind, Gait>> = {
   [ZombieKind.soprano]: { lean: 0.02, arms: 0.9, swing: 0.16, legs: 0.2 },
   [ZombieKind.foreman]: LUMBER,
   [ZombieKind.marshal]: { lean: 0.02, arms: 0.3, swing: 0.45, legs: 0.7, limps: 0.75 },
+  // On its feet for days, and not once asked whether it wanted to be.
+  [ZombieKind.walker]: { lean: 0.26, arms: 0.75, swing: 0.3, legs: 0.7, limps: 0.5, twitches: 0.1 },
+  [ZombieKind.ox]: { lean: 0.3, arms: 0.4, swing: 0.45, legs: 0.7 },
 };

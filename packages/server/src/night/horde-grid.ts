@@ -58,6 +58,7 @@ export class HordeGrid {
   readonly #entries: Uint8Array;
   /** For each direction, the cells from which a ladder leads that way. */
   readonly #ladders: readonly ReadonlySet<number>[];
+  #surveys = 0;
 
   constructor(world: VoxelWorld, area: Area) {
     this.#world = world;
@@ -84,8 +85,14 @@ export class HordeGrid {
     }
   }
 
+  /** How often the ground has changed. */
+  get surveys(): number {
+    return this.#surveys;
+  }
+
   /** Looks again at the ground around these blocks. */
   resurvey(blocks: Iterable<readonly [x: number, y: number, z: number]>): void {
+    this.#surveys += 1;
     const cells = new Set<number>();
     for (const [x, , z] of blocks) {
       cells.add(this.#cellAt(x * BLOCK_METRES, z * BLOCK_METRES));
@@ -185,6 +192,23 @@ export class HordeGrid {
     }
   }
 
+  /** Marks with 1 every node that people can walk to from this one, without climbing anywhere. */
+  walkableFrom(start: number): Uint8Array {
+    const marks = new Uint8Array(this.nodeCount);
+    const waiting = start === NOWHERE ? [] : [start];
+    for (let node = waiting.pop(); node !== undefined; node = waiting.pop()) {
+      const here = node;
+      marks[here] = 1;
+      this.eachEntry(here, (from) => {
+        if (marks[from] === 0 && this.isStep(from, here)) {
+          marks[from] = 1;
+          waiting.push(from);
+        }
+      });
+    }
+    return marks;
+  }
+
   waysFrom(node: number): Way[] {
     const cell = Math.floor(node / LEVELS);
     const level = node % LEVELS;
@@ -208,8 +232,17 @@ export class HordeGrid {
     if (cell === Math.floor(from / LEVELS)) {
       return from;
     }
-    const way = this.waysFrom(from).find(({ to }) => Math.floor(to / LEVELS) === cell && this.isStep(from, to));
-    return way?.to ?? NOWHERE;
+    // This is asked many times for each of the dead in every tick, so nothing is put together for it.
+    const [own, level] = [Math.floor(from / LEVELS), from % LEVELS];
+    for (let direction = 0; cell !== NOWHERE && direction < DIRECTIONS.length; direction += 1) {
+      for (let other = 0; this.#beside(own, direction) === cell && other < LEVELS; other += 1) {
+        const to = cell * LEVELS + other;
+        if ((this.#entries[to * WAYS + (direction ^ 1) * LEVELS + level] ?? 0) > 0 && this.isStep(from, to)) {
+          return to;
+        }
+      }
+    }
+    return NOWHERE;
   }
 
   /** Whether one node is no more than a step higher or lower than another. */

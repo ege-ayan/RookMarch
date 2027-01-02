@@ -17,7 +17,7 @@ import {
   Side,
   votesNeeded,
 } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, type Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 
 import type { Random } from "../bots/aim.ts";
@@ -191,6 +191,9 @@ export class Room {
       case ClientMessageType.purchase:
       case ClientMessageType.respawn:
       case ClientMessageType.spawnPoint:
+      case ClientMessageType.build:
+      case ClientMessageType.vote:
+      case ClientMessageType.take:
       case ClientMessageType.beacon:
         this.#play(connection, message);
         break;
@@ -375,7 +378,7 @@ export class Room {
   }
 
   #move(connection: Connection, person: Person, side: Side): void {
-    if (this.mode === Mode.night || person.side === side || !this.#mayMoveTo(side)) {
+    if (isAgainstTheDead(this.mode) || person.side === side || !this.#mayMoveTo(side)) {
       return;
     }
     person.side = side;
@@ -399,7 +402,7 @@ export class Room {
 
   /** Against the dead everybody is on the same side. */
   #sideOf({ side }: Person): Side {
-    return this.mode === Mode.night ? Side.west : side;
+    return isAgainstTheDead(this.mode) ? Side.west : side;
   }
 
   #peopleOn(side: Side): Person[] {
@@ -408,14 +411,14 @@ export class Room {
 
   /** The bots of a side for which its people leave a place. */
   #botsOn(side: Side): [id: number, bot: BotPlan][] {
-    const places = this.mode === Mode.night ? 0 : TEAM_SIZE - this.#peopleOn(side).length;
+    const places = isAgainstTheDead(this.mode) ? 0 : TEAM_SIZE - this.#peopleOn(side).length;
     return Array.from(this.#bots)
       .filter(([, bot]) => bot.side === side)
       .slice(0, places);
   }
 
   #hasPlaceOn(side: Side): boolean {
-    return this.mode !== Mode.night && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
+    return !isAgainstTheDead(this.mode) && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
   }
 
   /** Where somebody was before, as long as that is fair, and else where they are needed most. */

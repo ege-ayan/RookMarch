@@ -54,6 +54,16 @@ export type Zombie = {
   next: number;
   /** Whom it strikes at. */
   preyId: number | null;
+  /** Whom it is after, for those that do not all go for the nearest. */
+  quarryId: number | null;
+  /** The side of the world that it comes from, as a `Bearing`. */
+  side: number;
+  /** Where it keeps to on its way, from -1 on the left to 1 on the right. */
+  lane: number;
+  /** It has somebody right in front of it, and hurries as its kind can. */
+  isLunging: boolean;
+  /** Something holds on to it, and it hardly gets on. */
+  isSnagged: boolean;
   /** Where it was when it last got on, and how long ago that was. */
   gotTo: Position;
   stuckTicks: number;
@@ -120,6 +130,11 @@ export function risen(
     legDamage: 0,
     next: NOWHERE,
     preyId: null,
+    quarryId: null,
+    side: 0,
+    lane: 0,
+    isLunging: false,
+    isSnagged: false,
     gotTo: feet,
     stuckTicks: 0,
     cooldown: 0,
@@ -143,9 +158,14 @@ export function risen(
   };
 }
 
-export function speedOf({ pace, hasLegs, frenzyTicks, chillTicks }: Zombie): number {
-  const speed = pace * (frenzyTicks > 0 ? FRENZY : 1) * (chillTicks > 0 ? CHILLED : 1);
-  return hasLegs ? speed : Math.min(speed, CRAWL_SPEED);
+/** What is left of its speed in barbed wire. */
+const SNAGGED = 0.3;
+
+export function speedOf({ kind, pace, hasLegs, isLunging, isSnagged, frenzyTicks, chillTicks }: Zombie): number {
+  const lunge = isLunging ? ZOMBIE_TRAITS[kind].lunge : 1;
+  const speed = pace * Math.max(lunge, frenzyTicks > 0 ? FRENZY : 1) * (chillTicks > 0 ? CHILLED : 1);
+  const walked = hasLegs ? speed : Math.min(speed, CRAWL_SPEED);
+  return isSnagged ? walked * SNAGGED : walked;
 }
 
 /** Whether it can do nothing at all, because of the cold or of lightning. */

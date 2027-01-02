@@ -135,6 +135,8 @@ export const LOOKS: Readonly<Record<ZombieKind, Look>> = {
     ...{ shield: Prop.diamondPlates, holds: { left: Prop.handOfCards, right: Prop.marshalSabre } },
     glow: lit("#ff5a3a", 2),
   },
+  [ZombieKind.walker]: { eyes: lit("#e8d48a", 1.2), dresses: [Dress.olive, Dress.fieldGrey, Dress.coat] },
+  [ZombieKind.ox]: { eyes: lit("#ffb45a", 1.8), dresses: [Dress.coat], glow: FIRE },
 };
 
 /** What of the dead breaks off as wood does, rather than as iron. */

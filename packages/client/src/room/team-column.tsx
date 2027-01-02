@@ -1,7 +1,7 @@
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, Difficulty, type RoomMember, type Side, votesNeeded } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
@@ -32,7 +32,7 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   const isHost = plan.hostId === plan.selfId;
   const roster = isHost ? null : (players?.filter((player) => player.team === team) ?? null);
   const count = roster?.length ?? members.length;
-  // Everybody has the same in a night, and no bots help them.
+  // Everybody has the same in a night.
   const isNight = plan.settings.mode === Mode.night;
   const others = plan.members.filter(({ name, side: where }) => name !== null && where !== side);
   // Strangers may not leave the smaller team.
@@ -71,7 +71,7 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
           ))}
       </ul>
       {count < places && <p class="free">{count + 1 === places ? "1 place free" : `${places - count} places free`}</p>}
-      {isHost && !isNight && places > people.length && (
+      {isHost && !isAgainstTheDead(plan.settings.mode) && places > people.length && (
         <BotDesk
           free={places - members.length}
           onAdd={(difficulty, howMany) => {

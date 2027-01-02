@@ -10,16 +10,14 @@ import { firstBlock } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
 import type { Random } from "../bots/aim.ts";
-import { Flow } from "./flow.ts";
 import { type HordeGrid, NOWHERE } from "./horde-grid.ts";
 import { type Deed, DeedKind, type Surroundings } from "./tricks/trick.ts";
 import { playTrick } from "./tricks/tricks.ts";
+import { ShortestWay, type Ways } from "./ways.ts";
 import { ACTION_TICKS, begin, cool, isHeld, risen, sizeOf, speedOf, tenderness, type Zombie } from "./zombie.ts";
 
 const TICK_SECONDS = 1 / TICKS_PER_SECOND;
 
-/** The ways are worked out anew this often, and so many nodes of them in a tick. */
-const FLOW = { everyTicks: TICKS_PER_SECOND / 4, nodesPerTick: 4000 } as const;
 /** For each of the dead that is near someone, they look this much further away, in steps, so that others go elsewhere. */
 const CROWD = { metres: 6, handicap: 1, most: 14 } as const;
 
@@ -27,13 +25,21 @@ const CROWD = { metres: 6, handicap: 1, most: 14 } as const;
 const SWIPE = { from: 1.4, reaches: 1.8, height: 1.5 } as const;
 /** No more of them strike at the same person at a time. */
 const MOST_ATTACKERS = 3;
-/** This near they walk straight at someone, but no nearer than the second one. */
-const CHASE = { from: 5, to: 1.1, height: 1.2 } as const;
+/** They walk straight at someone who is near, but no nearer than this. */
+const CHASE = { to: 1.1, height: 1.2 } as const;
+/** As a pack they close in from both sides: so far to the side of somebody for each metre that is left, and at most. */
+const FAN = { perMetre: 0.45, most: 5, until: 1.6 } as const;
+/** This near they lunge, in metres. */
+const LUNGE_METRES = 9;
+/** What makes somebody look nearer to a pack, or further away, in metres. */
+const APPEAL = { perHunter: 0.6, sameAsBefore: 4, noise: 4 } as const;
 /** The others push nobody nearer to a person than this, or their eyes would be inside of it. */
 const FACE_METRES = 0.95;
 
 /** Two of them do not stand nearer to each other than this, in metres. */
 const ELBOW_ROOM = 0.62;
+/** A pack that walks spreads further, but only slowly. */
+const LOOSE = { metres: 1.5, share: 0.018 } as const;
 /** What is higher than this has to be climbed. */
 const STEP_METRES = 0.6;
 /** From a wall. */
@@ -75,6 +81,15 @@ const GRUDGE = { sees: 14, reaches: 1.5, everyTicks: Math.round(TICKS_PER_SECOND
 /** Someone the dead are after. `noise` goes from 0 to 1, which is a shot. */
 export type Prey = { id: number; feet: Position; yaw: number; noise: number };
 
+/** How they go about it. */
+export type Habits = {
+  ways: Ways;
+  /** From so many metres on they walk straight at someone. */
+  chase: number;
+  /** They share people among them and come from all around, instead of all going for the nearest. */
+  isPack: boolean;
+};
+
 /** One of them has struck somebody. */
 export type Blow = { zombie: Zombie; preyId: number };
 
@@ -91,7 +106,7 @@ export type StrikeResult = { isKill: boolean; isBlocked: boolean };
 export class Horde {
   readonly #world: VoxelWorld;
   readonly #grid: HordeGrid;
-  readonly #flow: Flow;
+  readonly #habits: Habits;
   readonly #random: Random;
   readonly #zombies = new Map<number, Zombie>();
   #tick = 0;
@@ -103,10 +118,15 @@ export class Horde {
   /** What all but the large ones do instead of anything else, and until when. */
   #spell: { action: ZombieAction; until: number } | null = null;
 
-  constructor(world: VoxelWorld, grid: HordeGrid, random: Random) {
+  constructor(
+    world: VoxelWorld,
+    grid: HordeGrid,
+    random: Random,
+    habits: Habits = { ways: new ShortestWay(grid), chase: 5, isPack: false },
+  ) {
     this.#world = world;
     this.#grid = grid;
-    this.#flow = new Flow(grid);
+    this.#habits = habits;
     this.#random = random;
   }
 
@@ -124,7 +144,7 @@ export class Horde {
 
   /** How many steps it is from a place to the nearest prey. */
   stepsFrom(node: number): number {
-    return this.#flow.distanceOf(node);
+    return this.#habits.ways.stepsFrom(node);
   }
 
   /** `left` is the health of one that has been up before. */
@@ -203,19 +223,14 @@ export class Horde {
 
   /** Works out all ways at once, so that somebody can be raised right after. */
   scout(prey: readonly Prey[]): void {
-    this.#flow.begin(this.#goalsAt(prey));
-    this.#flow.advance(Number.POSITIVE_INFINITY);
+    this.#habits.ways.scout(this.#goalsAt(prey));
   }
 
   /** Moves all of them by a tick. */
   step(prey: readonly Prey[]): HordeStep {
     this.#tick += 1;
-    if (this.#flow.isIdle && this.#tick % FLOW.everyTicks === 0) {
-      this.#flow.begin(this.#goalsAt(prey));
-    }
-    if (!this.#flow.isIdle) {
-      this.#flow.advance(FLOW.nodesPerTick);
-    }
+    this.#habits.ways.step(() => this.#goalsAt(prey));
+    const hunters = this.#huntersOf(prey);
     const [blows, deeds, scorched]: [Blow[], Deed[], Scorch[]] = [[], [], []];
     for (const zombie of this.#zombies.values()) {
       zombie.actionTicks += 1;
@@ -228,7 +243,7 @@ export class Horde {
         scorched.push(...this.#settleScores(zombie));
         continue;
       }
-      const nearest = this.#isLured(zombie) ? null : nearestTo(zombie.feet, prey);
+      const nearest = this.#isLured(zombie) ? null : this.#quarryOf(zombie, prey, hunters);
       const turn = playTrick(zombie, this.#surroundingsOf(zombie, nearest, prey));
       deeds.push(...turn.deeds);
       zombie.cooldown = Math.max(0, zombie.cooldown - 1);
@@ -249,6 +264,34 @@ export class Horde {
       scorched,
       stuck: Array.from(this.#zombies.values()).filter(({ stuckTicks }) => stuckTicks > STUCK_TICKS),
     };
+  }
+
+  /** How many of them are after each person. */
+  #huntersOf(prey: readonly Prey[]): ReadonlyMap<number, number> {
+    const hunters = new Map(prey.map(({ id }) => [id, 0]));
+    for (const { quarryId } of this.#habits.isPack ? this.#zombies.values() : []) {
+      if (quarryId !== null) {
+        hunters.set(quarryId, (hunters.get(quarryId) ?? 0) + 1);
+      }
+    }
+    return hunters;
+  }
+
+  #quarryOf(zombie: Zombie, prey: readonly Prey[], hunters: ReadonlyMap<number, number>): Prey | null {
+    if (!this.#habits.isPack) {
+      return nearestTo(zombie.feet, prey);
+    }
+    let [quarry, least]: [Prey | null, number] = [null, Number.POSITIVE_INFINITY];
+    for (const one of prey) {
+      const habit = one.id === zombie.quarryId ? APPEAL.sameAsBefore : 0;
+      const crowd = (hunters.get(one.id) ?? 0) * APPEAL.perHunter;
+      const metres = distance(zombie.feet, one.feet) + crowd - habit - one.noise * APPEAL.noise;
+      if (metres < least) {
+        [quarry, least] = [one, metres];
+      }
+    }
+    zombie.quarryId = quarry?.id ?? null;
+    return quarry;
   }
 
   /** Lets the time pass for what is wrong with one of them. */
@@ -546,13 +589,9 @@ export class Horde {
   #walk(zombie: Zombie, nearest: Prey | null): void {
     const { feet } = zombie;
     const node = this.#grid.nodeAt(feet);
-    const isChasing =
-      nearest !== null &&
-      zombie.action === ZombieAction.walk &&
-      flatDistance(feet, nearest.feet) < CHASE.from &&
-      Math.abs(feet[1] - nearest.feet[1]) < CHASE.height &&
-      node !== NOWHERE &&
-      this.#grid.walkedTo(node, feet, nearest.feet) !== NOWHERE;
+    const straight = nearest === null ? null : this.#straightTo(zombie, node, nearest);
+    const isChasing = nearest !== null && straight !== null;
+    zombie.isLunging = isChasing && flatDistance(feet, nearest.feet) < LUNGE_METRES;
     const isFalling =
       node !== NOWHERE && zombie.action === ZombieAction.walk && feet[1] - this.#grid.heightOf(node) > STEP_METRES;
     if (isFalling) {
@@ -560,7 +599,7 @@ export class Horde {
       this.#approach(zombie, node, this.#grid.placeOf(node), 0);
     } else if (isChasing) {
       zombie.next = NOWHERE;
-      this.#approach(zombie, node, nearest.feet, CHASE.to);
+      this.#approach(zombie, node, straight, straight === nearest.feet ? CHASE.to : 0);
     } else {
       this.#follow(zombie, node);
     }
@@ -570,12 +609,28 @@ export class Horde {
     zombie.gotTo = hasGotOn ? zombie.feet : zombie.gotTo;
   }
 
+  /** Where to walk without climbing to get at somebody who is near, or null. */
+  #straightTo({ feet, action, lane }: Zombie, node: number, { feet: goal }: Prey): Position | null {
+    const metres = flatDistance(feet, goal);
+    const isNear = metres < this.#habits.chase && Math.abs(feet[1] - goal[1]) < CHASE.height;
+    if (!isNear || action !== ZombieAction.walk || node === NOWHERE) {
+      return null;
+    }
+    const aside = this.#habits.isPack ? lane * Math.min(FAN.most, Math.max(0, metres - FAN.until) * FAN.perMetre) : 0;
+    const [x, z] = [(goal[0] - feet[0]) / metres, (goal[2] - feet[2]) / metres];
+    const beside: Position = [goal[0] - z * aside, goal[1], goal[2] + x * aside];
+    if (aside !== 0 && this.#grid.walkedTo(node, feet, beside) !== NOWHERE) {
+      return beside;
+    }
+    return this.#grid.walkedTo(node, feet, goal) === NOWHERE ? null : goal;
+  }
+
   /** Goes on along the way to the nearest prey. */
   #follow(zombie: Zombie, node: number): void {
     const isClimbing = zombie.action === ZombieAction.climb && zombie.next !== node;
     if (!(isClimbing && this.#grid.isFloor(zombie.next)) || zombie.stuckTicks > TICKS_PER_SECOND) {
       begin(zombie, ZombieAction.walk);
-      zombie.next = this.#flow.nextFrom(node);
+      zombie.next = this.#habits.ways.nextFrom(node, zombie);
     }
     const { next } = zombie;
     if (next === NOWHERE || node === NOWHERE) {
@@ -593,14 +648,14 @@ export class Horde {
       zombie.feet = [x, y + Math.min(rise, speed * TICK_SECONDS), z];
       zombie.fellFrom = zombie.feet[1];
     }
-    this.#approach(zombie, node, this.#aheadOf(node, next), 0);
+    this.#approach(zombie, node, this.#aheadOf(zombie, node, next), 0);
   }
 
   /** Looks past the next node where the ground allows it, so that nobody walks in squares. */
-  #aheadOf(node: number, next: number): Position {
+  #aheadOf(zombie: Zombie, node: number, next: number): Position {
     let goal = next;
-    for (let steps = 0; steps < 3; steps += 1) {
-      const further = this.#flow.nextFrom(goal);
+    for (let steps = 0; steps < (this.#habits.isPack ? 5 : 3); steps += 1) {
+      const further = this.#habits.ways.nextFrom(goal, zombie);
       const place = further === NOWHERE ? null : this.#grid.placeOf(further);
       // What lies on another floor may still be straight ahead.
       if (place === null || this.#grid.walkedTo(node, this.#grid.placeOf(node), place) !== further) {
@@ -707,15 +762,16 @@ export class Horde {
 
   #part(one: Zombie, other: Zombie): void {
     const [wayX, wayZ] = [other.feet[0] - one.feet[0], other.feet[2] - one.feet[2]];
-    const isApart =
-      Math.abs(wayX) > ELBOW_ROOM || Math.abs(wayZ) > ELBOW_ROOM || Math.abs(one.feet[1] - other.feet[1]) > 1;
-    const metres = isApart ? ELBOW_ROOM : Math.hypot(wayX, wayZ);
-    if (metres >= ELBOW_ROOM) {
+    const isLoose = this.#habits.isPack && isOnItsWay(one) && isOnItsWay(other);
+    const room = isLoose ? LOOSE.metres : ELBOW_ROOM;
+    const isApart = Math.abs(wayX) > room || Math.abs(wayZ) > room || Math.abs(one.feet[1] - other.feet[1]) > 1;
+    const metres = isApart ? room : Math.hypot(wayX, wayZ);
+    if (metres >= room) {
       return;
     }
     // Two in the very same place go apart by their numbers.
     const [x, z] = metres < 0.01 ? [Math.cos(one.id), Math.sin(one.id)] : [wayX / metres, wayZ / metres];
-    const push = (ELBOW_ROOM - metres) * 0.25;
+    const push = Math.max(0, ELBOW_ROOM - metres) * 0.25 + (isLoose ? (room - metres) * LOOSE.share : 0);
     for (const [zombie, side] of [
       [one, -1],
       [other, 1],
@@ -726,6 +782,11 @@ export class Horde {
       }
     }
   }
+}
+
+/** Whether it walks and has nobody in front of it yet. */
+function isOnItsWay({ action, isLunging }: Zombie): boolean {
+  return action === ZombieAction.walk && !isLunging;
 }
 
 function nearestTo(feet: Position, prey: readonly Prey[]): Prey | null {
