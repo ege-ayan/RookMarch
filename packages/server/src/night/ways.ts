@@ -38,8 +38,9 @@ export class ShortestWay implements Ways {
   }
 
   scout(goals: readonly Goal[]): void {
-    this.#flow.begin(goals);
-    this.#flow.advance(Number.POSITIVE_INFINITY);
+    if (this.#flow.begin(goals)) {
+      this.#flow.advance(Number.POSITIVE_INFINITY);
+    }
   }
 
   step(goalsNow: () => readonly Goal[]): void {

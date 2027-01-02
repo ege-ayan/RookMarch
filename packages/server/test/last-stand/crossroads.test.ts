@@ -46,8 +46,10 @@ it("does not wait for ever", () => {
 });
 
 it("tells nobody from where they come where the radio is silent", () => {
-  for (let seed = 1; seed < 60; seed += 1) {
-    const scene = standWith(1, seed * 7919);
+  const scene = standWith(1);
+  for (let tries = 0; tries < 60; tries += 1) {
+    scene.stand.restart();
+    bringToGoal(scene);
     goTo(scene, 1);
     // Nobody has to hold out for that.
     pass(scene.battle, PUSH, unharmed(scene));

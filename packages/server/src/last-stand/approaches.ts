@@ -54,6 +54,9 @@ export class Approaches implements Ways {
     for (const [index, tolls] of this.#tolls.entries()) {
       setTolls(tolls, this.#grid, position, { bearing: BEARINGS[index] ?? Bearing.north, random: this.#random });
     }
+    for (const flow of this.#bySide) {
+      flow.forget();
+    }
   }
 
   stepsFrom(node: number): number {
@@ -89,8 +92,9 @@ export class Approaches implements Ways {
 
   /** The shortest way alone. The others are worked out in the ticks after that. */
   scout(goals: readonly Goal[]): void {
-    this.#shortest.begin(goals);
-    this.#shortest.advance(Number.POSITIVE_INFINITY);
+    if (this.#shortest.begin(goals)) {
+      this.#shortest.advance(Number.POSITIVE_INFINITY);
+    }
   }
 
   step(goalsNow: () => readonly Goal[]): void {

@@ -58,6 +58,7 @@ export class HordeGrid {
   readonly #entries: Uint8Array;
   /** For each direction, the cells from which a ladder leads that way. */
   readonly #ladders: readonly ReadonlySet<number>[];
+  #surveys = 0;
 
   constructor(world: VoxelWorld, area: Area) {
     this.#world = world;
@@ -84,8 +85,14 @@ export class HordeGrid {
     }
   }
 
+  /** How often the ground has changed. */
+  get surveys(): number {
+    return this.#surveys;
+  }
+
   /** Looks again at the ground around these blocks. */
   resurvey(blocks: Iterable<readonly [x: number, y: number, z: number]>): void {
+    this.#surveys += 1;
     const cells = new Set<number>();
     for (const [x, , z] of blocks) {
       cells.add(this.#cellAt(x * BLOCK_METRES, z * BLOCK_METRES));

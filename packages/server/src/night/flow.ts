@@ -25,6 +25,8 @@ export class Flow {
   readonly #waiting: number[][] = Array.from({ length: MOST_COST + MOST_TOLL + 1 }, () => []);
   #distance = 0;
   #left = 0;
+  /** What it was last asked for, and on which ground. Null if it has to be worked out anew in any case. */
+  #asked: string | null = null;
 
   constructor(grid: HordeGrid, tolls: Uint8Array | null = null, furthest = CUT_OFF - 1) {
     this.#grid = grid;
@@ -56,8 +58,17 @@ export class Flow {
     return best;
   }
 
-  /** Drops what was not finished and begins with these goals. */
-  begin(goals: readonly Goal[]): void {
+  /** Has to be called when the tolls are others. */
+  forget(): void {
+    this.#asked = null;
+  }
+
+  /** Drops what was not finished and begins with these goals. False if nothing would be any different. */
+  begin(goals: readonly Goal[]): boolean {
+    const asked = [this.#grid.surveys, ...goals.flatMap(({ node, handicap }) => [node, handicap])].join(" ");
+    if (this.isIdle && asked === this.#asked) {
+      return false;
+    }
     this.#next.fill(CUT_OFF);
     for (const list of this.#waiting) {
       list.length = 0;
@@ -69,6 +80,9 @@ export class Flow {
         this.#reach(node, Math.min(handicap, MOST_COST));
       }
     }
+    // Without a goal there is nothing to finish, and the result in use is still that of before.
+    this.#asked = this.isIdle ? null : asked;
+    return true;
   }
 
   /** Looks at about so many nodes more. True when that has finished it, and the result is the one in use. */
