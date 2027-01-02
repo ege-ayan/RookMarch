@@ -5,9 +5,12 @@ import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { Fate } from "@rookmarch/shared/night/night-state";
 import type { JSX } from "preact";
 
+import type { HudDevice } from "../last-stand/builder.ts";
 import { clock } from "./clock.ts";
 import { Announcement, Bleeding, FATE_CLASSES } from "./night-hud.tsx";
+import { Prompt } from "./prompt.tsx";
 import type { HudDefender, HudStand } from "./stand-hud-state.ts";
+import { StorePanel } from "./store-panel.tsx";
 
 /** How a last stand goes, and how everyone in it is doing. */
 export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
@@ -25,20 +28,24 @@ export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
         </div>
       )}
       <Defenders defenders={defenders} />
+      {stand.store !== null && stand.patient === null && <StorePanel store={stand.store} />}
       {self?.fate === Fate.down && <Bleeding self={self} isRevived={false} />}
     </>
   );
 }
 
 function StandBar({ stand }: { stand: HudStand }): JSX.Element {
-  const { push, secondsToDawn, sides } = stand;
+  const { push, position, parts, secondsToDawn, sides } = stand;
   return (
     <div class="night-bar">
       <strong>
-        Push {push} of {LAST_PUSH}
+        {position}, {push} of {LAST_PUSH}
       </strong>
       <time>Dawn in {clock(secondsToDawn)}</time>
       <output aria-label="What comes next">{comingUp(stand)}</output>
+      <output class="parts" aria-label="Parts to build with">
+        {parts} {parts === 1 ? "part" : "parts"}
+      </output>
       <ul class="sides" aria-label="Where they come from">
         {sides.map(({ name, turn }) => (
           <li key={name}>
@@ -51,10 +58,29 @@ function StandBar({ stand }: { stand: HudStand }): JSX.Element {
 }
 
 function comingUp({ phase, secondsLeft, secondsToRush }: HudStand): string {
-  if (phase !== StandPhase.push) {
-    return `They come in ${secondsLeft}`;
+  switch (phase) {
+    case StandPhase.preparation:
+      return `They come in ${secondsLeft}`;
+    case StandPhase.push:
+      return secondsToRush === null ? `Hold out for ${secondsLeft}` : `Next rush in ${secondsToRush}`;
+    case StandPhase.march:
+      return `Be there in ${secondsLeft}`;
+    case StandPhase.lost:
+    case StandPhase.dawn:
+      return "";
   }
-  return secondsToRush === null ? `Hold out for ${secondsLeft}` : `Next rush in ${secondsToRush}`;
+}
+
+/** What the key does with something that stands within reach. */
+export function DeviceHint({ device: { name, secondsToRing, partsBack } }: { device: HudDevice }): JSX.Element {
+  return (
+    <>
+      {secondsToRing === 0 && <Prompt prompt={{ before: "Ring the", name, after: "" }} />}
+      <Prompt isHeld prompt={{ before: "Take down:", name, after: `+${partsBack}` }}>
+        {secondsToRing !== null && secondsToRing > 0 && <small>It can be rung again in {secondsToRing}</small>}
+      </Prompt>
+    </>
+  );
 }
 
 function Defenders({ defenders }: Pick<HudStand, "defenders">): JSX.Element {
@@ -86,7 +112,7 @@ export function StandResult({ stand: { phase, push, position }, secondsLeft }: S
       <p>
         {isHeld
           ? `The ${position} has held until the sun rose`
-          : `The ${position} fell in push ${push} of ${LAST_PUSH}`}
+          : `You got no further than the ${position}, ${push} of ${LAST_PUSH}`}
         . The next night begins in {secondsLeft}
       </p>
     </div>

@@ -16,14 +16,18 @@ const QUARTER = Math.PI / 2;
 
 const QUIET: StandState = {
   ...{ phase: StandPhase.push, push: 2, endsAt: 100, dawnAt: 500, overrun: 0, rushes: 1, rushAt: 40, drop: null },
+  ...{ leg: 1, parts: 4, caches: [], devices: [] },
   bearings: [Bearing.north],
   defenders: [defender(SELF), defender(FRIEND)],
 };
 
 test("the announcement of a push tells every side that the dead come from", () => {
   const { herald } = seen({ bearings: [Bearing.northEast, Bearing.south, Bearing.west] });
-  expect(herald).toEqual({ title: pushAt(2).name, text: "They come from the north-east, the south and the west" });
-  expect(seen({ rushes: 2 }).herald.title).toBe("Another rush");
+  expect(herald).toEqual({
+    title: pushAt(2).rushes[0]?.name,
+    text: "They come from the north-east, the south and the west",
+  });
+  expect(seen({ rushes: 2 }).herald.title).toBe(pushAt(2).rushes[1]?.name);
 });
 
 test("the sign of a side points there from where the player looks", () => {
@@ -35,6 +39,13 @@ test("the sign of a side points there from where the player looks", () => {
 test("it is told how long the quiet lasts, as long as another rush follows", () => {
   expect(seen({ rushAt: 40 }).secondsToRush).toBe(40);
   expect(seen({ rushAt: 0 }).secondsToRush).toBeNull();
+});
+
+test("on the march it is told where to go, and that there is something to fetch on the way", () => {
+  const march = { phase: StandPhase.march, rushes: 0 };
+  expect(seen(march).herald.text).toBe("Get to the Market Square");
+  const drop = { place: [0, 0, 0] as const, landsAt: 0 };
+  expect(seen({ ...march, drop }).herald.text).toContain("Supplies");
 });
 
 test("only a friend who is down and near can be helped up", () => {
@@ -55,6 +66,7 @@ function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Pos
     {
       playerId: SELF,
       position: "Market Square",
+      ...{ store: null, device: null },
       feet: [0, 0, 0],
       yaw,
       poses: [

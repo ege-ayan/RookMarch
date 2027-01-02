@@ -14,6 +14,7 @@ import { CockpitView } from "./cockpits/cockpit-view.ts";
 import type { Flight } from "./cockpits/flight-readings.ts";
 import { CratesView } from "./crates/crates-view.ts";
 import { DroppedView } from "./crates/dropped-view.ts";
+import { DevicesView, type ShownDevice } from "./devices/devices-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
 import { EnginesView, type ShownEngine } from "./engines/engines-view.ts";
@@ -124,6 +125,7 @@ export type Frame = {
   planes: readonly PlanePose[];
   guns: readonly ShownGun[];
   crates: readonly CratePose[];
+  devices: readonly ShownDevice[];
   droppedWeapons: readonly DroppedWeapon[];
   /** None in a match that is not about them. */
   zones: readonly ShownZone[];
@@ -205,6 +207,7 @@ export class WorldView {
   readonly #effects = new EffectsView(this.#skyHaze);
   readonly #smoke = new SmokeView(this.#skyHaze);
   readonly #crates = new CratesView(this.#haze);
+  readonly #devices = new DevicesView(this.#haze);
   readonly #dropped = new DroppedView(this.#haze);
   readonly #zones = new ZonesView(this.#haze);
   readonly #weapon = new HeldWeapon(this.#haze);
@@ -233,7 +236,7 @@ export class WorldView {
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh, this.#sky.mesh);
     this.#dyeClouds();
     this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
-    this.#scene.add(this.#crates.group, this.#dropped.group, this.#zones.group, this.#smoke.mesh);
+    this.#scene.add(this.#crates.group, this.#devices.group, this.#dropped.group, this.#zones.group, this.#smoke.mesh);
     this.#scene.add(this.#glares.group);
     this.#foreground.add(this.#weapon.group, this.#cockpit.group);
     Sun.castFrom(this.#tanks.casters);
@@ -437,6 +440,7 @@ export class WorldView {
     this.#effects.dispose();
     this.#smoke.dispose();
     this.#crates.dispose();
+    this.#devices.dispose();
     this.#dropped.dispose();
     this.#zones.dispose();
     this.#tanks.dispose();
@@ -473,6 +477,7 @@ export class WorldView {
     planes,
     guns,
     crates,
+    devices,
     droppedWeapons,
     zones,
     smoke,
@@ -501,6 +506,7 @@ export class WorldView {
     this.#planes.show(planes, cockpit?.id ?? null, seconds);
     this.#guns.show(guns);
     this.#crates.show(crates);
+    this.#devices.show(devices);
     this.#dropped.show(droppedWeapons, seconds);
     this.#zones.show(zones, seconds);
     this.#smoke.show(smoke);

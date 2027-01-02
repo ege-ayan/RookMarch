@@ -21,7 +21,7 @@ import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
 import { polishedName } from "./polished-names.ts";
 import { Prompt } from "./prompt.tsx";
-import { StandHud, StandResult } from "./stand-hud.tsx";
+import { DeviceHint, StandHud, StandResult } from "./stand-hud.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { FAULT_NAMES, StrikeReport } from "./strike-report.tsx";
 import { Summary } from "./summary.tsx";
@@ -316,7 +316,14 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
   }
   if (vehicle === null) {
     // A store says for itself what the key does.
-    return (night?.store ?? null) === null ? <WalkersHint state={state} /> : null;
+    const store = night?.store ?? stand?.store ?? null;
+    const device = stand?.device ?? null;
+    return (
+      <>
+        {store === null && <WalkersHint state={state} />}
+        {device !== null && <DeviceHint device={device} />}
+      </>
+    );
   }
   switch (vehicle.seat) {
     case Seat.driver:
@@ -391,7 +398,7 @@ function Missed({ fate }: { fate: Kill | null }): JSX.Element {
   return (
     <div class="fallen">
       <p>{fate === null ? "You fell" : <Fate kill={fate} />}</p>
-      <p class="countdown">Back with the next breather</p>
+      <p class="countdown">Back when this push or march is over</p>
     </div>
   );
 }

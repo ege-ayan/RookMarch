@@ -1,11 +1,13 @@
 import { BEARINGS, type Bearing } from "@rookmarch/shared/last-stand/bearing";
-import { pushAt } from "@rookmarch/shared/last-stand/pushes";
+import { PURSUIT, pushAt } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { Fate } from "@rookmarch/shared/night/night-state";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
+import type { HudDevice } from "../last-stand/builder.ts";
+import type { HudStore } from "../night/shopper.ts";
 import type { Herald } from "./night-words.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
@@ -47,6 +49,11 @@ export type HudStand = {
   /** How far the position is overrun, from 0 to 1. */
   overrun: number;
   defenders: readonly HudDefender[];
+  /** What everybody together has to build with. */
+  parts: number;
+  /** A spot within reach where something could be set up, or what stands there. */
+  store: HudStore | null;
+  device: HudDevice | null;
   /** Who could be helped up from here. */
   patient: HudDefender | null;
 };
@@ -54,6 +61,8 @@ export type HudStand = {
 type Surroundings = {
   playerId: number;
   position: string;
+  store: HudStore | null;
+  device: HudDevice | null;
   /** Null for someone who cannot help anybody now. */
   feet: Position | null;
   /** In radians, to the left from the north. */
@@ -64,8 +73,8 @@ type Surroundings = {
 };
 
 export function hudStand(state: StandState, surroundings: Surroundings): HudStand {
-  const { phase, push, endsAt, dawnAt, bearings, rushes, rushAt, overrun, defenders } = state;
-  const { playerId, position, feet, yaw, poses, roster, secondsUntil } = surroundings;
+  const { phase, push, endsAt, dawnAt, bearings, rushes, rushAt, overrun, parts, defenders } = state;
+  const { playerId, position, store, device, feet, yaw, poses, roster, secondsUntil } = surroundings;
   const shown = (one: Defender): HudDefender => ({
     name: roster.get(one.playerId)?.name ?? "Someone",
     isSelf: one.playerId === playerId,
@@ -80,7 +89,7 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     return isOther && pose !== undefined && feet !== null && distance(pose.feet, feet) < HELPING_METRES;
   });
   return {
-    ...{ phase, push, position, overrun, rushes },
+    ...{ phase, push, position, overrun, rushes, parts, store, device },
     secondsToRush: rushAt === 0 ? null : secondsUntil(rushAt),
     herald: heraldOf(state, position),
     secondsLeft: secondsUntil(endsAt),
@@ -96,18 +105,23 @@ function heraldOf({ phase, push, bearings, rushes, drop }: StandState, position:
   const from = `from ${listed(bearings.map((bearing) => `the ${nameOf(bearing)}`))}`;
   switch (phase) {
     case StandPhase.preparation:
-      return { title: `Hold the ${position}`, text: `They will come ${from}` };
+      return { title: `Hold the ${position}`, text: `They will come ${from}. Build what you can` };
     case StandPhase.push:
-      return { title: rushes > 1 ? "Another rush" : pushAt(push).name, text: `They come ${from}` };
-    case StandPhase.breather:
+      return { title: rushNamed(push, rushes), text: `They come ${from}` };
+    case StandPhase.march:
       return {
-        title: "A breather",
-        text: `${drop === null ? "" : "Supplies are coming down. Go and get them. "}Next they come ${from}`,
+        title: PURSUIT.name,
+        text: `Get to the ${position}${drop === null ? "" : ". Supplies come down on the way"}`,
       };
     case StandPhase.lost:
     case StandPhase.dawn:
       return { title: "", text: null };
   }
+}
+
+/** Nobody has come yet when a push has just begun, but everybody knows who will. */
+function rushNamed(push: number, rushes: number): string {
+  return pushAt(push).rushes[Math.max(0, rushes - 1)]?.name ?? "";
 }
 
 function nameOf(bearing: Bearing): string {

@@ -1,15 +1,18 @@
 import { type Bearing, wayTowards } from "@rookmarch/shared/last-stand/bearing";
-import type { StandPosition } from "@rookmarch/shared/last-stand/positions";
+import { BELL_TICKS, DeviceKind, type StandDevice } from "@rookmarch/shared/last-stand/devices";
+import type { BuildSpot, StandPosition } from "@rookmarch/shared/last-stand/positions";
 import type { StandDrop, StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { CrateKind, type CratePose } from "@rookmarch/shared/protocol/poses";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
 
+import { NightSound } from "../audio/night-voices.ts";
 import type { Shelling } from "../night/battle-night.ts";
 import { DeadBodies } from "../night/dead-bodies.ts";
 import { DeadChoir } from "../night/dead-choir.ts";
@@ -20,6 +23,8 @@ import type { Tagged } from "../play/cast.ts";
 import { TagLook } from "../play/name-tags.ts";
 import type { Hearing } from "../play/spectacle.ts";
 import { type Site, siteAt } from "../play/zone-scene.ts";
+import { DeviceShape } from "../scene/devices/device-models.ts";
+import type { ShownDevice } from "../scene/devices/devices-view.ts";
 import type { Light } from "../scene/night/night-light.ts";
 import type { ShownFallen } from "../scene/world-view.ts";
 import { Holder } from "../scene/zones/holder.ts";
@@ -42,6 +47,10 @@ const LAMP = { metres: 5, calling: 1.1, calm: 0.35, color: new Color("#ff9a3a") 
 const DROP = { perSecond: 7, sign: 1.4, lamp: { metres: 7, color: new Color("#9fd8ff").multiplyScalar(0.9) } } as const;
 /** Signs have numbers below 0, as no player has. No other uses this one. */
 const DROP_ID = -700;
+/** A bell swings so many times a second, and is heard as often. */
+const BELL_SWINGS = 0.9;
+/** How high what is left of some wire is that is nearly worn out. */
+const WORN_HEIGHT = 0.4;
 /** From where a rush is heard, in metres from the position, and how many voices there are on each side. */
 const ROAR = { metres: 32, voices: [-0.3, 0, 0.3], cries: [Cry.shriek, Cry.bellow, Cry.snarl] } as const;
 
@@ -52,18 +61,47 @@ export function shellingOver({ at: [x, z] }: StandPosition): Shelling {
 
 /** Everything that only a last stand has to be seen and heard. */
 export class StandScene {
-  readonly position: StandPosition;
+  #position: StandPosition;
   readonly #world: VoxelWorld;
   readonly #bodies: DeadBodies;
   readonly #choir = new DeadChoir();
   #site: Site;
   #surveyIn = SURVEY_SECONDS;
+  #swing = 0;
 
   constructor(world: VoxelWorld, position: StandPosition) {
-    this.position = position;
+    this.#position = position;
     this.#world = world;
     this.#bodies = new DeadBodies(world, []);
     this.#site = siteAt(world, position.at, position.metres);
+  }
+
+  get position(): StandPosition {
+    return this.#position;
+  }
+
+  /** Another position is the one to hold now. */
+  moveTo(position: StandPosition): void {
+    this.#position = position;
+    this.#surveyIn = 0;
+  }
+
+  /** Lets the bells be heard that are rung. */
+  ring(
+    devices: readonly StandDevice[],
+    { seconds, timeUntil }: { seconds: number; timeUntil: (tick: number) => number },
+    { sounds }: Pick<Hearing, "sounds">,
+  ): void {
+    const before = Math.floor(this.#swing);
+    this.#swing += seconds * BELL_SWINGS;
+    if (Math.floor(this.#swing) === before) {
+      return;
+    }
+    for (const { kind, place, readyAt } of devices) {
+      if (kind === DeviceKind.bell && timeUntil(readyAt) > BELL_TICKS.rests / TICKS_PER_SECOND) {
+        sounds?.night(NightSound.bell, place);
+      }
+    }
   }
 
   /** Goes on by a frame. */
@@ -74,7 +112,7 @@ export class StandScene {
     this.#surveyIn -= seconds;
     if (this.#surveyIn <= 0) {
       this.#surveyIn = SURVEY_SECONDS;
-      this.#site = siteAt(this.#world, this.position.at, this.position.metres);
+      this.#site = siteAt(this.#world, this.#position.at, this.#position.metres);
     }
     return { bursts: this.#bodies.takeBursts(), landed: happenings.landed };
   }
@@ -108,7 +146,7 @@ export class StandScene {
   flagOf({ overrun }: StandState, team: Team): ShownZone {
     return {
       ...this.#site,
-      name: this.position.name,
+      name: this.#position.name,
       kind: null,
       holder: Holder.friends,
       flag: team,
@@ -116,6 +154,26 @@ export class StandScene {
       isContested: false,
     };
   }
+}
+
+/** What each thing looks like that people set up. Null for a gun, which is drawn like all others. */
+const SHAPES: Readonly<Record<DeviceKind, DeviceShape | null>> = {
+  [DeviceKind.wire]: DeviceShape.wire,
+  [DeviceKind.machineGun]: null,
+  [DeviceKind.barrel]: DeviceShape.barrel,
+  [DeviceKind.bell]: DeviceShape.bell,
+};
+
+/** What has been set up, and the boxes of parts. */
+export function shownDevices({ devices, caches }: StandState, spots: readonly BuildSpot[]): ShownDevice[] {
+  const standing = devices.flatMap(({ kind, spot, place, condition }) => {
+    const shape = SHAPES[kind];
+    const height = kind === DeviceKind.wire ? WORN_HEIGHT + (1 - WORN_HEIGHT) * condition : 1;
+    return shape === null ? [] : [{ shape, place, yaw: spots[spot]?.yaw ?? 0, height }];
+  });
+  // Each lies another way round.
+  const boxes = caches.map((place) => ({ shape: DeviceShape.parts, place, yaw: place[0] + place[2], height: 1 }));
+  return [...standing, ...boxes];
 }
 
 /** A box of supplies as it hangs in the air or lies there, with its lamp and the sign that shows the way. */

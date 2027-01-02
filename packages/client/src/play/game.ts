@@ -3,7 +3,7 @@ import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
-import { positionOn } from "@rookmarch/shared/last-stand/positions";
+import { type BuildSpot, positionOn, spotsOn } from "@rookmarch/shared/last-stand/positions";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
@@ -70,7 +70,9 @@ import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
-import { StandScene, shellingOver, shownDrop } from "../last-stand/stand-scene.ts";
+import { Builder, type HudDevice } from "../last-stand/builder.ts";
+import { StandScene, shellingOver, shownDevices, shownDrop } from "../last-stand/stand-scene.ts";
+import { cacheSigns, spotSigns } from "../last-stand/stand-signs.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
@@ -275,7 +277,11 @@ export class Game {
   #stand: StandScene | null = null;
   /** What shines in a battle by night, null by day. */
   #battleNight: BattleNight | null = null;
+  /** Where something can be set up in a last stand. */
+  #spots: readonly BuildSpot[] = [];
   #shopper = new Shopper(NO_COUNTERS);
+  readonly #builder = new Builder();
+  #site: { store: HudStore | null; device: HudDevice | null } = { store: null, device: null };
   readonly #zoneScene = new ZoneScene();
   readonly #beacons = new Beacons();
   /** Those of a match that is about them, as the last frame showed them. */
@@ -421,7 +427,7 @@ export class Game {
           this.#tellNight(state, before);
         },
         standChanged: (state, before) => {
-          this.#beginStand();
+          this.#beginStand(state);
           this.#tellStand(state, before);
         },
         zonesChanged: (zones, before) => {
@@ -607,6 +613,7 @@ export class Game {
     const night = this.#showNight(now, seconds, viewpoint);
     const fallen = this.#showFallen(now, seconds, viewpoint);
     const drop = this.#shownDrop(now, viewpoint.eyes);
+    const stand = this.#match?.stand ?? null;
     const isUnder = this.#isUnderWater(viewpoint.eyes);
     this.#sounds?.submerge(isUnder);
     this.#ripple(viewer, seconds);
@@ -624,6 +631,7 @@ export class Game {
           planes: this.#shown.planes,
           guns: shownGuns(this.#shown, viewer),
           crates: [...this.#shown.crates, ...(drop === null ? [] : [drop.crate])],
+          devices: stand === null ? [] : shownDevices(stand, this.#spots),
           droppedWeapons: this.#match?.droppedWeapons ?? [],
           zones,
           smoke: this.#spectacle.smoke,
@@ -993,18 +1001,25 @@ export class Game {
     }
   }
 
-  /** Once at the first word of each last stand. */
-  #beginStand(): void {
-    if (this.#stand === null) {
-      const { stage } = this.#battlefield;
-      const position = positionOn(stage.map.id);
-      this.#stand = new StandScene(this.#world, position);
-      this.#battleNight = new BattleNight(stage, shellingOver(position));
+  /** At the first word of each last stand, and whenever another position is the one to hold. */
+  #beginStand({ leg }: StandState): void {
+    const { stage } = this.#battlefield;
+    const position = positionOn(stage.map.id, leg);
+    if (this.#stand?.position === position) {
+      return;
     }
+    if (this.#stand === null) {
+      this.#stand = new StandScene(this.#world, position);
+      this.#spots = spotsOn(stage.map.id);
+      this.#builder.survey(this.#spots);
+    } else {
+      this.#stand.moveTo(position);
+    }
+    this.#battleNight = new BattleNight(stage, shellingOver(position));
   }
 
   /** The bell tolls when a push comes, and when the sun rises. */
-  #tellStand({ phase, overrun, rushes, bearings, drop }: StandState, before: StandState | null): void {
+  #tellStand({ phase, overrun, rushes, bearings, drop, caches, devices }: StandState, before: StandState | null): void {
     if (before === null) {
       return;
     }
@@ -1015,6 +1030,12 @@ export class Game {
       this.#sounds?.night(NightSound.gift);
     } else if (drop === null && before.drop !== null) {
       this.#sounds?.night(NightSound.boon);
+    }
+    if (caches.length < before.caches.length) {
+      this.#sounds?.night(NightSound.polish);
+    }
+    if (devices.length > before.devices.length) {
+      this.#sounds?.night(NightSound.mend);
     }
     if (overrun > 0 && before.overrun === 0) {
       this.#sounds?.night(NightSound.bell);
@@ -1028,7 +1049,7 @@ export class Game {
       case StandPhase.push:
         this.#sounds?.toll(1);
         break;
-      case StandPhase.breather:
+      case StandPhase.march:
         this.#sounds?.night(NightSound.act);
         break;
       case StandPhase.lost:
@@ -1059,9 +1080,20 @@ export class Game {
       ...zoneSigns(this.#zones, eyes),
       ...beaconSigns(this.#beacons.shown(now), { roster: this.#match?.roster ?? new Map(), zones: this.#zones, eyes }),
       ...(drop === null ? [] : [drop.sign]),
+      ...this.#standSigns(eyes),
       ...supplySigns(this.#shown.crates, this.#match?.team ?? Team.allies, eyes),
       ...droppedSigns(this.#match?.droppedWeapons ?? [], eyes),
     ];
+  }
+
+  /** Where parts lie, and where something can be built with them. */
+  #standSigns(eyes: Position): Tagged[] {
+    const stand = this.#match?.stand ?? null;
+    if (stand === null) {
+      return [];
+    }
+    const site = { spots: this.#spots, world: this.#world, eyes };
+    return [...cacheSigns(stand, eyes), ...withinSight(this.#world, eyes, spotSigns(stand, site))];
   }
 
   #shownZones(seconds: number): ShownZone[] {
@@ -1117,18 +1149,27 @@ export class Game {
     return middle !== undefined && feet !== undefined && isInZone(middle, feet);
   }
 
-  /** Lets the player buy with the number keys while a store is open. */
+  get #isShopping(): boolean {
+    return this.#shopper.isOpen || this.#builder.isOpen;
+  }
+
+  /** Lets the player buy or build with the number keys while there is something to choose from. */
   #shop(now: number): void {
     const soldier = this.#walkingPlayer()?.soldier ?? null;
     const use = this.#controls.takeUse();
-    const number = this.#shopper.isOpen ? this.#controls.takeNumber() : null;
+    const number = this.#isShopping ? this.#controls.takeNumber() : null;
     const selfId = this.#match?.playerId ?? -1;
     const visitor = { soldier, night: this.#match?.night ?? null, selfId };
     const secondsUntil = (tick: number): number => this.#match?.secondsUntil(tick, now) ?? 0;
     const { hud, purchase } = this.#shopper.visit(visitor, { use, number }, secondsUntil);
     this.#store = hud;
-    if (purchase !== null) {
-      this.#match?.buy(purchase);
+    const worker = { soldier: soldier?.isDown === true ? null : soldier, stand: this.#match?.stand ?? null };
+    const site = this.#builder.visit({ ...worker, secondsUntil }, { use, number });
+    this.#site = site;
+    for (const order of [purchase, site.purchase]) {
+      if (order !== null) {
+        this.#match?.buy(order);
+      }
     }
   }
 
@@ -1154,11 +1195,11 @@ export class Game {
     // The server tells what vehicles there are a moment later. They would move what the player is about to click on.
     const isStocked = (match?.stocks.length ?? 0) > 0;
     const canChoose = isStocked && (isWaiting || (this.#isMapOpen && this.#isAtBase()));
-    this.#controls.isChoosing = this.#shopper.isOpen || canChoose;
+    this.#controls.isChoosing = this.#isShopping || canChoose;
     this.#deployment.offer(canChoose && match !== null ? this.#depotOf(match) : null);
     const mode = this.#mapMode(now);
     this.#pointer.show(mode === MapMode.deployment || mode === MapMode.whole);
-    const number = this.#shopper.isOpen ? null : this.#controls.takeNumber();
+    const number = this.#isShopping ? null : this.#controls.takeNumber();
     if (number !== null) {
       this.deploy(number);
     }
@@ -1272,6 +1313,8 @@ export class Game {
     }
     const falls = this.#match.takeFalls(now);
     this.#stir(this.#stand.advance(this.#shown.zombies, falls, seconds, this.#hearing()), eyes);
+    const timeUntil = (tick: number): number => this.#match?.timeUntil(tick, now) ?? 0;
+    this.#stand.ring(this.#match.stand?.devices ?? [], { seconds, timeUntil }, this.#hearing());
     return this.#stand.shown;
   }
 
@@ -1626,6 +1669,7 @@ export class Game {
       : hudStand(match.stand, {
           playerId: match.playerId ?? -1,
           position: this.#stand.position.name,
+          ...{ store: this.#site.store, device: this.#site.device },
           feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
           yaw: this.#look.yaw,
           poses: this.#shown.poses,
