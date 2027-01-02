@@ -407,18 +407,36 @@ kbd {
 .score-bar {
   position: fixed;
   inset: 0.75rem 0 auto;
-  display: grid;
-  grid-template-columns: auto 5rem 5rem 5rem auto;
-  justify-content: center;
+  display: flex;
+  gap: 0.8rem;
   align-items: center;
-  font-size: 2.25rem;
+  justify-content: center;
+  font-size: 2.1rem;
   line-height: 1;
-  text-align: center;
-  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+/* Both grow towards the clock. */
+.score-bar .way {
+  display: flex;
+  width: 8rem;
+  height: 0.4rem;
+  background: rgb(120 118 96 / 0.55);
+  box-shadow: 0 0 0 2px rgb(16 18 12 / 0.45);
+}
+
+.score-bar .clock ~ .way {
+  justify-content: end;
+}
+
+.score-bar .way i {
+  background: currentcolor;
 }
 
 .clock {
-  font-size: 1.5rem;
+  min-width: 4.4rem;
+  font-size: 1.6rem;
+  text-align: center;
 }
 
 .scoreboard {

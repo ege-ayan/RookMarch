@@ -21,18 +21,23 @@ export function SpawnPoints({ points, team, onChoose }: SpawnPointsProps): JSX.E
           <button
             type="button"
             aria-pressed={point.isChosen}
-            aria-label={point.kind === null && point.name.length === 1 ? `Zone ${point.name}` : point.name}
+            aria-label={nameOf(point)}
             disabled={!point.isOpen}
             onClick={() => {
               onChoose(point.number);
             }}
           >
             <PointSign point={point} team={team} />
+            {point.isChosen && <span class="name">{nameOf(point)}</span>}
           </button>
         </li>
       ))}
     </ul>
   );
+}
+
+function nameOf({ name, kind, isFront, number }: HudPoint): string {
+  return number === BASE_POINT || kind !== null || isFront ? name : `Zone ${name}`;
 }
 
 function PointSign({ point: { number, kind, name, isFront }, team }: { point: HudPoint; team: Team }): JSX.Element {

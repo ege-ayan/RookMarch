@@ -47,7 +47,6 @@ export class Deployment {
     }
     this.#wish = chosen === undefined ? null : arrivalIn(chosen.model);
     this.#depot.book(this.#wish);
-    // Vehicles start only at the base.
     if (this.#wish !== null && this.#point !== BASE_POINT) {
       this.#point = BASE_POINT;
       this.#depot.comeInAt(BASE_POINT);
@@ -58,15 +57,15 @@ export class Deployment {
   /** The player has chosen where to come in, by its number. */
   chooseAt(point: number): void {
     const depot = this.#depot;
-    if (depot === null || !openPoints(depot.map, depot, depot.team).includes(point)) {
-      return;
+    if (depot !== null && this.#openPoints(depot).includes(point)) {
+      this.#point = point;
+      depot.comeInAt(point);
     }
-    this.#point = point;
-    depot.comeInAt(point);
-    if (point !== BASE_POINT && this.#wish !== null) {
-      this.#wish = null;
-      depot.book(null);
-    }
+  }
+
+  /** Vehicles start only at the base. */
+  #openPoints({ map, team, ...flags }: Depot): number[] {
+    return this.#wish === null ? openPoints(map, flags, team) : [BASE_POINT];
   }
 
   /** The player is in the battle, so the vehicle that they wished for is used up. */
@@ -87,10 +86,11 @@ export class Deployment {
     }
     const { stocks, isBeginning, isWaiting, map, team } = this.#depot;
     // Whoever has chosen a place that is closed now comes in at the base, unless it opens again in time.
-    const chosen = openPoints(map, this.#depot, team).includes(this.#point) ? this.#point : BASE_POINT;
+    const open = this.#openPoints(this.#depot);
+    const chosen = open.includes(this.#point) ? this.#point : BASE_POINT;
     return {
       isBeginning,
-      points: isWaiting ? spawnChoices(map, this.#depot, { team, chosen }) : [],
+      points: isWaiting ? spawnChoices(map, this.#depot, { team, open, chosen }) : [],
       choices: [
         { model: null, isChosen: this.#wish === null, ready: 1, total: 1, secondsToNext: null },
         ...stocks.map(({ model, ready, total, nextAt }) => ({

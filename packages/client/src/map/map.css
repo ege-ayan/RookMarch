@@ -1,3 +1,8 @@
+:root {
+  /* How wide the map is where the player chooses how to come in. The rest of that screen goes by it. */
+  --chart: min(48rem, (100vh - 14.6rem) * 1.6);
+}
+
 .map {
   position: fixed;
   box-sizing: content-box;
@@ -24,12 +29,14 @@
   translate: -50% -50%;
 }
 
+/* The choices around it lie on its shadow, which darkens the battle behind them. */
 .map.deployment {
-  --width: min(54vw, (100vh - 10rem) * 1.6);
-
-  top: 50%;
-  left: 2rem;
-  width: var(--width);
-  height: calc(var(--width) / 1.6);
-  translate: 0 -50%;
+  top: calc(50% - var(--chart) / 3.2 - 2.4rem);
+  left: 1.75rem;
+  width: var(--chart);
+  height: calc(var(--chart) / 1.6);
+  border: 0;
+  box-shadow:
+    0 0 0 0.2rem rgb(96 94 76),
+    0 0 0 100vmax rgb(20 22 15 / 0.88);
 }

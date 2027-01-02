@@ -15,21 +15,36 @@ export type Opponents = readonly [Team, Team];
 type ScoreBarProps = { standings: Standings; teams: Opponents; secondsLeft: number };
 
 /** The points of both teams and the time that is left. */
-export function ScoreBar({ standings: { points }, teams: [west, east], secondsLeft }: ScoreBarProps): JSX.Element {
+export function ScoreBar({
+  standings: { points, goal },
+  teams: [west, east],
+  secondsLeft,
+}: ScoreBarProps): JSX.Element {
   return (
     <p class="score-bar">
       <EmblemIcon team={west} />
       <output class={TEAM_CLASSES[west]} aria-label={`Points of the ${TEAM_NAMES[west]}`}>
         {points[west]}
       </output>
+      <Way team={west} share={points[west] / goal} />
       <span role="timer" class="clock">
         {clock(secondsLeft)}
       </span>
+      <Way team={east} share={points[east] / goal} />
       <output class={TEAM_CLASSES[east]} aria-label={`Points of the ${TEAM_NAMES[east]}`}>
         {points[east]}
       </output>
       <EmblemIcon team={east} />
     </p>
+  );
+}
+
+/** How far a team has come to the points that win the match. */
+function Way({ team, share }: { team: Team; share: number }): JSX.Element {
+  return (
+    <span class={`way ${TEAM_CLASSES[team]}`} aria-hidden="true">
+      <i style={{ width: `${Math.min(1, share) * 100}%` }} />
+    </span>
   );
 }
 

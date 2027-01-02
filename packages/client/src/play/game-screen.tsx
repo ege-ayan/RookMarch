@@ -191,6 +191,7 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
       <div ref={bombMark} class="bomb-mark" hidden />
       <div ref={gunMark} class="gun-mark" hidden />
       <div ref={reloadRing} class="reload-ring" role="progressbar" aria-label="Reloading" hidden />
+      <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       {isSteering && hud !== null && lineup !== null && (
         <Hud
           state={hud}
@@ -214,7 +215,6 @@ export function GameScreen(props: GameScreenProps): JSX.Element {
           standings={standings}
         />
       )}
-      <canvas ref={map} class="map" role="img" aria-label="Map" hidden />
       <div ref={pointer} class="pointer" hidden />
       <div ref={strikePicture} class="strike-picture" />
       {isSteering && !showsStatistics && (

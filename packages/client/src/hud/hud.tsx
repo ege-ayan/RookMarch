@@ -57,14 +57,14 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
   return (
     <>
       <Signs state={state} news={news} />
-      <KillFeed feed={news.feed} />
+      {!isDeploying(state) && <KillFeed feed={news.feed} />}
       <Tags deed={news.deed} praise={news.praise} />
       {news.strike !== null && <StrikeReport key={news.strike.number} strike={news.strike} />}
       {news.capture !== null && state.deployment === null && (
         <CaptureBadge key={news.capture.number} capture={news.capture} />
       )}
-      {isOver ? null : <Progress state={state} news={news} teams={teams} standings={standings} />}
-      {state.respawnSeconds === null && (
+      {isOver || isDeploying(state) ? null : <Progress state={state} news={news} teams={teams} standings={standings} />}
+      {state.respawnSeconds === null && !isDeploying(state) && (
         <>
           <Vitals state={state} />
           <Hint state={state} />
@@ -73,7 +73,11 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {isOver && night === null && (
         <Summary standings={standings} players={players} playerId={playerId} medals={state.medals} />
       )}
-      {isOver ? <Outcome state={state} standings={standings} /> : <Waiting state={state} news={news} desk={desk} />}
+      {isOver ? (
+        <Outcome state={state} standings={standings} />
+      ) : (
+        <Waiting state={state} news={news} teams={teams} standings={standings} desk={desk} />
+      )}
       {standings !== null && (isOver || state.wantsScores) && (
         <Scoreboard
           standings={standings}
@@ -120,7 +124,7 @@ function Progress({
   return standings === null ? null : (
     <>
       <ScoreBar standings={standings} teams={teams} secondsLeft={state.secondsLeft ?? 0} />
-      {state.zones !== null && state.deployment === null && <ZoneBar zones={state.zones} />}
+      {state.zones !== null && <ZoneBar zones={state.zones} />}
     </>
   );
 }
@@ -134,17 +138,25 @@ function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): J
   return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
 }
 
-type WaitingProps = Pick<HudProps, "state" | "news" | "desk">;
+/** Whether the map lies over everything, with the score above it. */
+function isDeploying({ deployment, aftermath, wantsScores }: HudState): boolean {
+  return deployment !== null && aftermath === null && !wantsScores;
+}
+
+type WaitingProps = Pick<HudProps, "state" | "news" | "desk" | "teams" | "standings">;
 
 /** For whoever is dead, or chooses how to come into the battle. */
-function Waiting({ state, news: { fate }, desk }: WaitingProps): JSX.Element | null {
+function Waiting({ state, news, desk, teams, standings }: WaitingProps): JSX.Element | null {
   const { aftermath, deployment, respawnSeconds, hasAsked, team } = state;
+  const { fate } = news;
   if (aftermath !== null) {
     return fate === null || state.wantsScores ? null : <DeathCard kill={fate} aftermath={aftermath} />;
   }
   if (deployment !== null) {
     return state.wantsScores ? null : (
-      <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds} />
+      <DeploymentScreen {...{ deployment, desk, team, fate }} seconds={respawnSeconds}>
+        <Progress state={state} news={news} teams={teams} standings={standings} />
+      </DeploymentScreen>
     );
   }
   return respawnSeconds === null ? null : <Fallen hasAsked={hasAsked} fate={fate} />;
