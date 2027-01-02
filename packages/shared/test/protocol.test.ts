@@ -6,6 +6,7 @@ import { Weapon } from "../src/combat/arsenal.ts";
 import { PRESETS, Trade } from "../src/combat/loadouts.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
 import { MEDALS, Title } from "../src/honours.ts";
+import { DeviceKind } from "../src/last-stand/devices.ts";
 import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
@@ -23,6 +24,7 @@ import {
   ClientMessageType,
   decodeClientMessage,
   encodeArrival,
+  encodeBuild,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -660,6 +662,11 @@ describe("a night", () => {
     const purchase = { store: 4, offer: 8 };
     const message = decodeClientMessage(encodePurchase(purchase));
     expect(message).toEqual({ type: ClientMessageType.purchase, ...purchase });
+  });
+
+  it("takes what somebody sets up", () => {
+    const order = { kind: DeviceKind.barrel, place: asSentPlace([529.5, 23.5, 310]), yaw: 0 };
+    expect(decodeClientMessage(encodeBuild(order))).toEqual({ type: ClientMessageType.build, ...order });
   });
 
   it("tells who of the dead has fallen", () => {

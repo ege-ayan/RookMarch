@@ -1,70 +1,104 @@
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
-import { freshSoldier, type Soldier } from "@rookmarch/shared/combat/soldier";
+import { freshSoldier } from "@rookmarch/shared/combat/soldier";
 import { DeviceKind, type StandDevice } from "@rookmarch/shared/last-stand/devices";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Team } from "@rookmarch/shared/team";
+import { Material } from "@rookmarch/shared/world/material";
+import { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { expect, test } from "vitest";
 
-import { Builder } from "#/last-stand/builder.ts";
-import type { Presses } from "#/night/shopper.ts";
+import { Builder, type BuilderPresses, type Site } from "#/last-stand/builder.ts";
 
-const SPOTS = [
-  { at: [10, 10], yaw: 0 },
-  { at: [30, 10], yaw: 0 },
-] as const;
-const NOTHING: Presses = { use: false, number: null };
-const USE: Presses = { use: true, number: null };
+const FLOOR = 5;
+const world = new VoxelWorld(() => FLOOR * 2);
+world.fill({ from: [0, 0, 0], to: [100, FLOOR * 2, 100] }, Material.soil);
 
-test("somebody builds at a spot by opening it and choosing with a number", () => {
-  const builder = builderAtWork();
-  expect(visit(builder, { x: 20 }).store).toBeNull();
-  expect(visit(builder, { x: 31 }).store).toMatchObject({ name: "Build here with 2 parts", offers: null });
-  expect(visit(builder, { x: 31 }, { use: false, number: 1 }).purchase).toBeNull();
-  expect(visit(builder, { x: 31 }, USE).store?.offers).toHaveLength(4);
-  const { purchase } = visit(builder, { x: 31 }, { use: false, number: 1 });
-  expect(purchase).toEqual({ store: 1, offer: DeviceKind.wire });
+const NOTHING: BuilderPresses = { number: null, build: false, turn: false };
+const WIRE = 4;
+const GUN = 5;
+const BLADE = 3;
+/** Long enough for everything to be over that somebody does with their hands. */
+const LATER = 1;
+
+test("what somebody has chosen with its key stands where they look, until they build it", () => {
+  const builder = new Builder();
+  expect(advance(builder, {}).draft).toBeNull();
+  const { draft, order } = advance(builder, {}, { number: WIRE });
+  expect(draft).toMatchObject({ kind: DeviceKind.wire, yaw: 0, isPossible: true });
+  expect(draft?.place[2]).toBeCloseTo(20 - 1.6, 1);
+  expect(order).toBeNull();
+  const built = advance(builder, {}, { build: true });
+  expect(built.order).toEqual({ kind: DeviceKind.wire, place: draft?.place, yaw: 0 });
 });
 
-test("nothing is ordered that there are not enough parts for", () => {
-  const builder = builderAtWork();
-  const { store } = visit(builder, { x: 10 }, USE);
-  expect(store?.offers?.map(({ isAffordable }) => isAffordable)).toEqual([true, false, true, true]);
-  expect(visit(builder, { x: 10 }, { use: false, number: 2 }).purchase).toBeNull();
+test("one blow sets up one thing, and it stays in the hand for the next", () => {
+  const builder = new Builder();
+  advance(builder, {}, { number: WIRE });
+  expect(advance(builder, {}, { build: true }).order).not.toBeNull();
+  expect(advance(builder, {}, { build: true }, 0.1).order).toBeNull();
+  expect(advance(builder, {}, { build: true }).order).not.toBeNull();
 });
 
-test("what stands at a spot takes the place of the offers, and tells when a bell can be rung", () => {
-  const builder = builderAtWork();
-  visit(builder, { x: 10 }, USE);
-  const bell: StandDevice = { spot: 0, kind: DeviceKind.bell, place: [10, 0, 2], condition: 1, readyAt: 12 };
-  const seen = visit(builder, { x: 10, devices: [bell] });
-  expect(seen).toMatchObject({ store: null, device: { name: "Bell", secondsToRing: 12, partsBack: 1 } });
-  expect(builder.isOpen).toBe(false);
+test("a key turns it, however somebody looks", () => {
+  const builder = new Builder();
+  advance(builder, {}, { number: WIRE });
+  expect(advance(builder, {}, { turn: true }).draft?.yaw).toBeCloseTo(Math.PI / 4);
+  expect(advance(builder, { yaw: 1 }).draft?.yaw).toBeCloseTo(1 + Math.PI / 4);
+});
+
+test("its own key and those of the weapons put it away", () => {
+  const builder = new Builder();
+  for (const number of [WIRE, BLADE]) {
+    advance(builder, {}, { number: WIRE });
+    expect(builder.tool?.kind).toBe(DeviceKind.wire);
+    advance(builder, {}, { number });
+    expect(builder.tool).toBeNull();
+  }
+});
+
+test("it is told why something cannot be built, and nothing is ordered", () => {
+  const builder = new Builder();
+  const dear = advance(builder, {}, { number: GUN, build: true });
+  expect(dear).toMatchObject({ order: null, draft: { isPossible: false } });
+  expect(dear.tools?.inHand?.hindrance).toBe("Not enough parts");
+  advance(builder, {}, { number: WIRE });
+  const wire: StandDevice = { id: 0, kind: DeviceKind.wire, place: [20, FLOOR, 18], yaw: 0, condition: 1, readyAt: 0 };
+  const crowded = advance(builder, { devices: [wire] }, { build: true });
+  expect(crowded.order).toBeNull();
+  expect(crowded.tools?.inHand?.hindrance).toBe("Too near to something else");
+});
+
+test("what stands near tells what it is, and when a bell can be rung", () => {
+  const bell: StandDevice = { id: 0, kind: DeviceKind.bell, place: [20, FLOOR, 21], yaw: 0, condition: 1, readyAt: 12 };
+  const { device } = advance(new Builder(), { devices: [bell] });
+  expect(device).toMatchObject({ name: "Bell", secondsToRing: 12, partsBack: 1 });
 });
 
 test("nobody builds once the night is over", () => {
-  expect(visit(builderAtWork(), { x: 10, phase: StandPhase.dawn }, USE).store).toBeNull();
+  const builder = new Builder();
+  advance(builder, {}, { number: WIRE });
+  expect(advance(builder, { phase: StandPhase.dawn }).tools).toBeNull();
+  expect(builder.tool).toBeNull();
 });
 
-function builderAtWork(): Builder {
-  const builder = new Builder();
-  builder.survey(SPOTS);
-  return builder;
-}
+type Scene = { yaw?: number } & Partial<Pick<StandState, "devices" | "phase">>;
 
-type Scene = { x: number } & Partial<Pick<StandState, "devices" | "phase">>;
-
-function visit(
+/** Somebody at [20, 20] who looks down at the ground in front of them. */
+function advance(
   builder: Builder,
-  { x, devices = [], phase = StandPhase.preparation }: Scene,
-  presses: Presses = NOTHING,
-): ReturnType<Builder["visit"]> {
+  { yaw = 0, devices = [], phase = StandPhase.preparation }: Scene,
+  presses: Partial<BuilderPresses> = {},
+  seconds = LATER,
+): Site {
   const stand: StandState = {
     ...{ phase, leg: 0, push: 1, endsAt: 0, dawnAt: 0, bearings: [], rushes: 0, rushAt: 0, drop: null },
     ...{ parts: 2, caches: [], devices, overrun: 0, defenders: [] },
   };
-  return builder.visit({ soldier: soldierAt(x), stand, secondsUntil: (tick) => tick }, presses);
-}
-
-function soldierAt(x: number): Soldier {
-  return freshSoldier([x, 20, 10], PRESETS[Trade.rifleman][Team.allies]);
+  const soldier = freshSoldier([20, FLOOR, 20], PRESETS[Trade.rifleman][Team.allies]);
+  return builder.advance(
+    { soldier, eyes: [20, FLOOR + 1.6, 20], yaw, pitch: -Math.PI / 4 },
+    { stand, world, secondsUntil: (tick) => tick },
+    { ...NOTHING, ...presses },
+    seconds,
+  );
 }

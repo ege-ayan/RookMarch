@@ -1,17 +1,16 @@
 import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import {
   BELL_TICKS,
-  DEVICE_TRAITS,
+  DEVICE_PRICES,
   DeviceKind,
+  deviceInReach,
   partsBackFrom,
   type StandDevice,
-  spotInReach,
   TAKING_DOWN_TICKS,
   WIRE,
 } from "@rookmarch/shared/last-stand/devices";
-import type { BuildSpot } from "@rookmarch/shared/last-stand/positions";
+import { type BuildOrder, floorNear, hindranceAt, isInArmsReach } from "@rookmarch/shared/last-stand/placing";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
-import { groundedAt } from "@rookmarch/shared/maps/stage";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
@@ -39,14 +38,13 @@ const FIRES: readonly FlatPlace[] = [
 ];
 /** Nobody takes anything down while they help a friend this near to them. */
 const HELP_METRES = 2.4;
-/** What stands ahead of its spot stands no further above or below it than this, and not on a roof. In metres. */
-const LEVEL_METRES = 0.9;
 
 type Standing = {
-  spot: number;
+  id: number;
   kind: DeviceKind;
   owner: Shooter;
   place: Position;
+  yaw: number;
   /** One metre straight ahead, flat. */
   ahead: FlatPlace;
   condition: number;
@@ -55,26 +53,24 @@ type Standing = {
   gunId: number | null;
 };
 
-/** What people have set up around the positions. */
+/** What people have set up, wherever they wanted it. */
 export class Devices {
   readonly #battle: Battle;
   readonly #horde: Horde;
-  readonly #spots: readonly BuildSpot[];
   readonly #standing = new Map<number, Standing>();
   /** For how long each person has held the key. */
   readonly #holding = new Map<number, number>();
   parts: number;
 
-  constructor(battle: Battle, horde: Horde, spots: readonly BuildSpot[], parts: number) {
+  constructor(battle: Battle, horde: Horde, parts: number) {
     this.#battle = battle;
     this.#horde = horde;
-    this.#spots = spots;
     this.parts = parts;
   }
 
   get all(): StandDevice[] {
-    return Array.from(this.#standing.values(), ({ spot, kind, place, condition, readyAt }) => {
-      return { spot, kind, place, condition, readyAt };
+    return Array.from(this.#standing.values(), ({ id, kind, place, yaw, condition, readyAt }) => {
+      return { id, kind, place, yaw, condition, readyAt };
     });
   }
 
@@ -82,48 +78,48 @@ export class Devices {
   get targets(): Combatant[] {
     return Array.from(this.#standing.values())
       .filter(({ kind }) => kind === DeviceKind.barrel)
-      .map(({ spot, place }) => {
+      .map(({ id, place }) => {
         const shape = { isCrouched: true, size: 1, extras: [] };
-        return { id: FIRST_BARREL_ID + spot, team: null, feet: place, yaw: 0, isSheltered: false, ...shape };
+        return { id: FIRST_BARREL_ID + id, team: null, feet: place, yaw: 0, isSheltered: false, ...shape };
       });
   }
 
-  /** Sets something up at a spot. False if that cannot be done. */
-  build(builder: Fighter, spot: number, kind: DeviceKind): boolean {
-    const { price, ahead } = DEVICE_TRAITS[kind];
-    const site = this.#spots[spot];
+  /** Sets something up. False if that cannot be done. */
+  build(builder: Fighter, { kind, place, yaw }: BuildOrder): boolean {
+    const price = DEVICE_PRICES[kind];
     const canWork = builder.isAlive && !builder.isDown && builder.berth === null;
-    if (site === undefined || !canWork || this.#standing.has(spot) || price > this.parts) {
+    const { world } = this.#battle.stage;
+    const isFit = isInArmsReach(builder.soldier.body.feet, place) && hindranceAt(world, this.all, place) === null;
+    if (!(canWork && isFit) || price > this.parts) {
       return false;
     }
-    if (spotInReach(this.#spots, builder.soldier.body.feet) !== spot) {
-      return false;
-    }
-    const { team, id } = builder;
-    const [aheadX, , aheadZ] = directionOf(site.yaw, 0);
-    const gunId = kind === DeviceKind.machineGun ? this.#battle.setUpGun(GunKind.machineGun, team, site) : null;
+    const { team, id: playerId } = builder;
+    const isGun = kind === DeviceKind.machineGun;
+    const gunId = isGun ? this.#battle.setUpGun(GunKind.machineGun, team, { place, yaw }) : null;
+    const [aheadX, , aheadZ] = directionOf(yaw, 0);
+    const id = this.#freeId;
     this.parts -= price;
-    this.#standing.set(spot, {
-      ...{ spot, kind, gunId, condition: 1, readyAt: 0, ahead: [aheadX, aheadZ] },
-      owner: { id, team, tankId: null },
-      place: this.#placeAhead(site.at, [aheadX, aheadZ], ahead),
+    this.#standing.set(id, {
+      ...{ id, kind, place, yaw, gunId, condition: 1, readyAt: 0, ahead: [aheadX, aheadZ] },
+      owner: { id: playerId, team, tankId: null },
     });
     return true;
   }
 
-  /** So far ahead of a spot, or nearer to it if a wall is in the way. */
-  #placeAhead(at: FlatPlace, ahead: FlatPlace, most: number): Position {
-    const { world } = this.#battle.stage;
-    const spot = groundedAt(world, at);
-    let place = spot;
-    for (let metres = 1; metres <= most; metres += 1) {
-      const next = groundedAt(world, [at[0] + ahead[0] * metres, at[1] + ahead[1] * metres]);
-      if (Math.abs(next[1] - spot[1]) > LEVEL_METRES + metres * LEVEL_METRES * 0.1) {
-        break;
-      }
-      place = next;
+  /** What has lost the ground below it falls down. */
+  settle(): void {
+    for (const device of this.#standing.values()) {
+      const [x, y, z] = device.place;
+      device.place = floorNear(this.#battle.stage.world, [x, z], y) ?? device.place;
     }
-    return place;
+  }
+
+  get #freeId(): number {
+    let id = 0;
+    while (this.#standing.has(id)) {
+      id += 1;
+    }
+    return id;
   }
 
   /** Somebody has hit something that is none of the dead. True if it was one of these. */
@@ -161,8 +157,8 @@ export class Devices {
     if (ticks !== 1 && ticks !== TAKING_DOWN_TICKS) {
       return false;
     }
-    const device = this.#standing.get(spotInReach(this.#spots, soldier.body.feet) ?? -1);
-    if (device === undefined || this.#isHelping(fighter)) {
+    const device = deviceInReach(Array.from(this.#standing.values()), soldier.body.feet);
+    if (device === null || this.#isHelping(fighter)) {
       return false;
     }
     if (ticks === TAKING_DOWN_TICKS) {
@@ -193,7 +189,7 @@ export class Devices {
     if (device.gunId !== null && !this.#battle.takeDownGun(device.gunId, id)) {
       return false;
     }
-    this.#standing.delete(device.spot);
+    this.#standing.delete(device.id);
     this.parts += partsBackFrom(device);
     return true;
   }
@@ -212,7 +208,7 @@ export class Devices {
       this.#hurt(zombie, { shooter: wire.owner, from: wire.place, share: BITE.share, means: KillMeans.shot });
     }
     if (wire.condition <= 0) {
-      this.#standing.delete(wire.spot);
+      this.#standing.delete(wire.id);
     }
     return true;
   }
@@ -228,7 +224,7 @@ export class Devices {
 
   #blowUp(barrel: Standing, shooter: Shooter): void {
     // First of all, or the fire would set it off again.
-    this.#standing.delete(barrel.spot);
+    this.#standing.delete(barrel.id);
     const { place, ahead } = barrel;
     const [x, y, z] = place;
     const culprit = shooter.id < FIRST_FOE_ID ? shooter : barrel.owner;

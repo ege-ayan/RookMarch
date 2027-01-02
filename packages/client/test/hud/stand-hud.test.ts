@@ -57,7 +57,8 @@ test("only a friend who is down and near can be helped up", () => {
 
 test("nobody helps themselves up", () => {
   const defenders = [{ ...defender(SELF), fate: Fate.down }, defender(FRIEND)];
-  expect(seen({ defenders }, { friend: [1, 0, 1] }).patient).toBeNull();
+  expect(seen({ defenders }, { friend: [1, 0, 1] })).toMatchObject({ patient: null, isDown: true });
+  expect(seen({}).isDown).toBe(false);
 });
 
 function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Position } = {}): HudStand {
@@ -66,7 +67,7 @@ function seen(changes: Partial<StandState>, { yaw = 0, friend = [0, 0, 0] as Pos
     {
       playerId: SELF,
       position: "Market Square",
-      ...{ store: null, device: null },
+      ...{ tools: null, device: null },
       feet: [0, 0, 0],
       yaw,
       poses: [

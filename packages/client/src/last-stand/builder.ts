@@ -1,17 +1,25 @@
-import type { Soldier } from "@rookmarch/shared/combat/soldier";
+import { DRAW_TICKS, type Soldier } from "@rookmarch/shared/combat/soldier";
 import {
   DEVICE_KINDS,
-  DEVICE_TRAITS,
+  DEVICE_PRICES,
   DeviceKind,
+  deviceInReach,
   partsBackFrom,
   type StandDevice,
-  spotInReach,
 } from "@rookmarch/shared/last-stand/devices";
-import type { BuildSpot } from "@rookmarch/shared/last-stand/positions";
+import {
+  type BuildOrder,
+  Hindrance,
+  hindranceAt,
+  MOST_DEVICES,
+  placeAhead,
+} from "@rookmarch/shared/last-stand/placing";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
-import type { Purchase } from "@rookmarch/shared/protocol/client-message";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import type { HudOffer, HudStore, Presses } from "../night/shopper.ts";
+import type { Draft } from "../scene/devices/draft-view.ts";
 
 const DEVICE_WORDS: Readonly<Record<DeviceKind, { name: string; effect: string }>> = {
   [DeviceKind.wire]: { name: "Barbed wire", effect: "Holds them up and tears them, until it is worn out" },
@@ -20,7 +28,24 @@ const DEVICE_WORDS: Readonly<Record<DeviceKind, { name: string; effect: string }
   [DeviceKind.bell]: { name: "Bell", effect: "Ring it, and all of them go for it" },
 };
 
-/** Something that stands at a spot within reach. */
+const HINDRANCE_WORDS: Readonly<Record<Hindrance, string>> = {
+  [Hindrance.noRoom]: "No room for it here",
+  [Hindrance.crowded]: "Too near to something else",
+  [Hindrance.tooMany]: `No more than ${MOST_DEVICES} can stand at once`,
+};
+const TOO_DEAR = "Not enough parts";
+
+/** The number keys below this one are for weapons. */
+const FIRST_KEY = 4;
+/** A key turns what is about to be set up by so much, in radians. */
+const TURN = Math.PI / 4;
+/** How long the blow lasts with which something is set up. */
+const BLOW_TICKS = 26;
+
+/** What the player has in their hand instead of a weapon, and for how long they still move it. */
+export type Tool = { kind: DeviceKind; drawTicks: number; waitTicks: number };
+
+/** Something that stands within reach. */
 export type HudDevice = {
   name: string;
   /** Until a bell can be rung, 0 if it can be now. Null for anything else. */
@@ -29,63 +54,101 @@ export type HudDevice = {
   partsBack: number;
 };
 
-type Site = { store: HudStore | null; device: HudDevice | null; purchase: Purchase | null };
-type Visitor = {
-  /** Null for someone who is not on foot, or down. */
-  soldier: Soldier | null;
-  stand: StandState | null;
-  secondsUntil: (tick: number) => number;
+export type HudTool = { key: number; name: string; price: number; isAffordable: boolean; isInHand: boolean };
+/** What can be set up. `inHand` is for what is about to be, with what keeps it from that. */
+export type HudTools = {
+  offers: readonly HudTool[];
+  inHand: { effect: string; hindrance: string | null } | null;
 };
 
-const NOTHING: Site = { store: null, device: null, purchase: null };
+/** What there is to see of the building, and what the player has set up just now. */
+export type Site = { tools: HudTools | null; device: HudDevice | null; draft: Draft | null; order: BuildOrder | null };
 
-/** Somebody at a spot where something can be set up: turns to it with a key and chooses with the numbers. */
+/** Somebody who could build now. */
+export type Worker = { soldier: Soldier; eyes: Position; yaw: number; pitch: number };
+type Scene = { stand: StandState; world: VoxelWorld; secondsUntil: (tick: number) => number };
+/** Which keys were pressed since the last frame. */
+export type BuilderPresses = { number: number | null; build: boolean; turn: boolean };
+
+export const NO_SITE: Site = { tools: null, device: null, draft: null, order: null };
+
+/** Lets somebody take something to set up into their hands, and put it wherever they look. */
 export class Builder {
-  #spots: readonly BuildSpot[] = [];
-  #isOpen = false;
+  #kind: DeviceKind | null = null;
+  #turns = 0;
+  #drawTicks = 0;
+  #waitTicks = 0;
 
-  get isOpen(): boolean {
-    return this.#isOpen;
+  /** What they hold instead of a weapon, or null. */
+  get tool(): Tool | null {
+    const [drawTicks, waitTicks] = [this.#drawTicks, this.#waitTicks];
+    return this.#kind === null ? null : { kind: this.#kind, drawTicks, waitTicks };
   }
 
-  /** From now on these are the spots. */
-  survey(spots: readonly BuildSpot[]): void {
-    this.#spots = spots;
-    this.#isOpen = false;
+  putAway(): void {
+    this.#kind = null;
   }
 
   /** Goes on by a frame. */
-  visit({ soldier, stand, secondsUntil }: Visitor, presses: Presses): Site {
-    const spot = soldier === null ? null : spotInReach(this.#spots, soldier.body.feet);
-    const isOver = stand === null || stand.phase === StandPhase.lost || stand.phase === StandPhase.dawn;
-    if (spot === null || isOver) {
-      this.#isOpen = false;
-      return NOTHING;
+  advance(worker: Worker, { stand, world, secondsUntil }: Scene, presses: BuilderPresses, seconds: number): Site {
+    if (stand.phase === StandPhase.lost || stand.phase === StandPhase.dawn) {
+      this.putAway();
+      return NO_SITE;
     }
-    const device = stand.devices.find((one) => one.spot === spot);
-    if (device !== undefined) {
-      this.#isOpen = false;
-      return { ...NOTHING, device: shownDevice(device, secondsUntil) };
+    this.#drawTicks = Math.max(0, this.#drawTicks - seconds * TICKS_PER_SECOND);
+    this.#waitTicks = Math.max(0, this.#waitTicks - seconds * TICKS_PER_SECOND);
+    this.#choose(presses.number);
+    this.#turns += presses.turn ? 1 : 0;
+    const device = deviceInReach(stand.devices, worker.soldier.body.feet);
+    const site = { ...NO_SITE, device: device === null ? null : shownDevice(device, secondsUntil) };
+    const kind = this.#kind;
+    if (kind === null) {
+      return { ...site, tools: { offers: offersFor(stand.parts, null), inHand: null } };
     }
-    this.#isOpen = this.#isOpen !== presses.use;
-    const chosen = this.#isOpen && presses.number !== null ? DEVICE_KINDS[presses.number - 1] : undefined;
-    const isPaid = chosen !== undefined && DEVICE_TRAITS[chosen].price <= stand.parts;
+    const place = placeAhead(world, { ...worker, feet: worker.soldier.body.feet });
+    const hindrance = hindranceTo({ kind, place }, stand, world);
+    const draft = place === null ? null : { kind, place, yaw: worker.yaw + this.#turns * TURN };
+    const isBuilt = presses.build && draft !== null && hindrance === null && this.#waitTicks === 0;
+    this.#waitTicks = isBuilt ? BLOW_TICKS : this.#waitTicks;
     return {
-      store: { name: siteName(stand.parts), offers: this.#isOpen ? offersFor(stand.parts) : null, deal: null },
-      device: null,
-      purchase: isPaid ? { store: spot, offer: DEVICE_KINDS.indexOf(chosen) } : null,
+      ...site,
+      tools: { offers: offersFor(stand.parts, kind), inHand: { effect: DEVICE_WORDS[kind].effect, hindrance } },
+      draft: draft === null ? null : { ...draft, isPossible: hindrance === null },
+      order: isBuilt ? draft : null,
     };
+  }
+
+  /** The key of what they hold puts it away again, and so does one for a weapon. */
+  #choose(number: number | null): void {
+    if (number === null) {
+      return;
+    }
+    const chosen = DEVICE_KINDS[number - FIRST_KEY] ?? null;
+    this.#kind = chosen === this.#kind ? null : chosen;
+    this.#turns = 0;
+    this.#drawTicks = DRAW_TICKS;
+    this.#waitTicks = 0;
   }
 }
 
-function siteName(parts: number): string {
-  return `Build here with ${parts} ${parts === 1 ? "part" : "parts"}`;
+/** What keeps somebody from setting that up there, in words, or null. */
+function hindranceTo(
+  { kind, place }: { kind: DeviceKind; place: Position | null },
+  { devices, parts }: StandState,
+  world: VoxelWorld,
+): string | null {
+  const hindrance = hindranceAt(world, devices, place);
+  if (hindrance !== null) {
+    return HINDRANCE_WORDS[hindrance];
+  }
+  return DEVICE_PRICES[kind] <= parts ? null : TOO_DEAR;
 }
 
-function offersFor(parts: number): HudOffer[] {
-  return DEVICE_KINDS.map((kind) => {
-    const { price } = DEVICE_TRAITS[kind];
-    return { ...DEVICE_WORDS[kind], price, isUseful: true, isAffordable: price <= parts };
+function offersFor(parts: number, inHand: DeviceKind | null): HudTool[] {
+  return DEVICE_KINDS.map((kind, index) => {
+    const price = DEVICE_PRICES[kind];
+    const { name } = DEVICE_WORDS[kind];
+    return { key: index + FIRST_KEY, name, price, isAffordable: price <= parts, isInHand: kind === inHand };
   });
 }
 

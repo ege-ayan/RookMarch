@@ -1,6 +1,6 @@
 import { type Bearing, wayTowards } from "@rookmarch/shared/last-stand/bearing";
 import { BELL_TICKS, DeviceKind, type StandDevice } from "@rookmarch/shared/last-stand/devices";
-import type { BuildSpot, StandPosition } from "@rookmarch/shared/last-stand/positions";
+import type { StandPosition } from "@rookmarch/shared/last-stand/positions";
 import type { StandDrop, StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -165,11 +165,11 @@ const SHAPES: Readonly<Record<DeviceKind, DeviceShape | null>> = {
 };
 
 /** What has been set up, and the boxes of parts. */
-export function shownDevices({ devices, caches }: StandState, spots: readonly BuildSpot[]): ShownDevice[] {
-  const standing = devices.flatMap(({ kind, spot, place, condition }) => {
+export function shownDevices({ devices, caches }: StandState): ShownDevice[] {
+  const standing = devices.flatMap(({ kind, place, yaw, condition }) => {
     const shape = SHAPES[kind];
     const height = kind === DeviceKind.wire ? WORN_HEIGHT + (1 - WORN_HEIGHT) * condition : 1;
-    return shape === null ? [] : [{ shape, place, yaw: spots[spot]?.yaw ?? 0, height }];
+    return shape === null ? [] : [{ shape, place, yaw, height }];
   });
   // Each lies another way round.
   const boxes = caches.map((place) => ({ shape: DeviceShape.parts, place, yaw: place[0] + place[2], height: 1 }));

@@ -1,13 +1,12 @@
 import { sandbagWall } from "@rookmarch/shared/building/sandbags";
 import { FULL_HEALTH } from "@rookmarch/shared/combat/soldier";
-import { DEVICE_KINDS, type DeviceKind } from "@rookmarch/shared/last-stand/devices";
+import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
 import {
   groundsOf,
   isAtPosition,
   positionOn,
   routeOn,
   type StandPosition,
-  spotsOn,
 } from "@rookmarch/shared/last-stand/positions";
 import { LAST_PUSH, NIGHT_TICKS, pushAt, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
@@ -15,7 +14,6 @@ import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import { effectOf } from "@rookmarch/shared/night/afflictions";
 import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
-import type { Purchase } from "@rookmarch/shared/protocol/client-message";
 import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import { type HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -167,11 +165,10 @@ export class LastStand implements Foes {
     return true;
   }
 
-  /** Somebody wants to set something up at a spot. */
-  build(builder: Fighter, { store: spot, offer }: Purchase): void {
-    const kind: DeviceKind | undefined = DEVICE_KINDS[offer];
-    if (kind !== undefined && !this.#setup.battle.standings.isOver) {
-      this.#isStale = this.#field.devices.build(builder, spot, kind) || this.#isStale;
+  /** Somebody wants to set something up. */
+  build(builder: Fighter, order: BuildOrder): void {
+    if (!this.#setup.battle.standings.isOver) {
+      this.#isStale = this.#field.devices.build(builder, order) || this.#isStale;
     }
   }
 
@@ -209,6 +206,8 @@ export class LastStand implements Foes {
 
   groundChanged(blocks: readonly Block[]): void {
     this.#field.grid.resurvey(blocks.map(({ place }) => place));
+    this.#field.devices.settle();
+    this.#isStale ||= this.#field.devices.all.length > 0;
   }
 
   step(): void {
@@ -463,7 +462,7 @@ function opened({ battle, random }: StandSetup): Field {
   }
   return {
     ...{ route, grid, ways, horde, arrivals, caches },
-    devices: new Devices(battle, horde, spotsOn(map.id), FIRST_PARTS),
+    devices: new Devices(battle, horde, FIRST_PARTS),
     supplies: new Supplies(battle),
     muster: new Muster(horde, arrivals, random),
     mischief: new Mischief(battle, horde, random),

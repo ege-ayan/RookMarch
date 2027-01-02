@@ -14,18 +14,12 @@ export const DeviceKind = {
 export type DeviceKind = (typeof DeviceKind)[keyof typeof DeviceKind];
 export const DEVICE_KINDS: readonly DeviceKind[] = Object.values(DeviceKind);
 
-export type DeviceTraits = {
-  /** In parts. */
-  price: number;
-  /** How far ahead of its spot it stands where there is room, in metres. */
-  ahead: number;
-};
-
-export const DEVICE_TRAITS: Readonly<Record<DeviceKind, DeviceTraits>> = {
-  [DeviceKind.wire]: { price: 1, ahead: 3 },
-  [DeviceKind.machineGun]: { price: 3, ahead: 0 },
-  [DeviceKind.barrel]: { price: 2, ahead: 6 },
-  [DeviceKind.bell]: { price: 2, ahead: 8 },
+/** In parts. */
+export const DEVICE_PRICES: Readonly<Record<DeviceKind, number>> = {
+  [DeviceKind.wire]: 1,
+  [DeviceKind.machineGun]: 3,
+  [DeviceKind.barrel]: 2,
+  [DeviceKind.bell]: 2,
 };
 
 /** A strip of wire across the way, in metres. */
@@ -37,15 +31,17 @@ export const BELL_TICKS = { rings: TICKS_PER_SECOND * 7, rests: TICKS_PER_SECOND
 /** For how long somebody holds the key to take something down. */
 export const TAKING_DOWN_TICKS = TICKS_PER_SECOND * 1.5;
 
-/** Whoever is this near to a spot can work there, in metres. */
+/** Whoever is this near to a device can ring it or take it down, in metres. */
 export const WORKING_METRES = 2.4;
 
 export type StandDevice = {
-  /** The number of its spot among all of the map. */
-  spot: number;
+  /** No other that stands has the same one. */
+  id: number;
   kind: DeviceKind;
   /** Where it stands on the ground. */
   place: Position;
+  /** Which way it looks. */
+  yaw: number;
   /** What is left of it, from 0 to 1. */
   condition: number;
   /** The tick from which on a bell can be rung, 0 for anything else. */
@@ -54,14 +50,17 @@ export type StandDevice = {
 
 /** What somebody gets back who takes it down: half of it, and less for what is worn. */
 export function partsBackFrom({ kind, condition }: Pick<StandDevice, "kind" | "condition">): number {
-  return Math.round((DEVICE_TRAITS[kind].price / 2) * condition);
+  return Math.round((DEVICE_PRICES[kind] / 2) * condition);
 }
 
-/** The nearest of these places that somebody could work at, or null. */
-export function spotInReach(spots: readonly { at: readonly [number, number] }[], [x, , z]: Position): number | null {
-  const near = spots
-    .map(({ at }, spot) => ({ spot, metres: Math.hypot(at[0] - x, at[1] - z) }))
+/** The nearest device that somebody could work at, or null. */
+export function deviceInReach<Device extends Pick<StandDevice, "place">>(
+  devices: readonly Device[],
+  [x, y, z]: Position,
+): Device | null {
+  const near = devices
+    .map((device) => ({ device, metres: Math.hypot(device.place[0] - x, device.place[1] - y, device.place[2] - z) }))
     .filter(({ metres }) => metres < WORKING_METRES)
     .toSorted((one, other) => one.metres - other.metres);
-  return near[0]?.spot ?? null;
+  return near[0]?.device ?? null;
 }

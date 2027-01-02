@@ -4,12 +4,12 @@ import { type Defender, STAND_PHASES, type StandDrop, type StandState } from "..
 import { FATES } from "../night/night-state.ts";
 import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
-import { readMember, readPlace, writePlace } from "./quantities.ts";
+import { readAngle, readMember, readPlace, writeAngle, writePlace } from "./quantities.ts";
 
 const STATE_BYTES = 23;
 const DROP_BYTES = 10;
 const CACHE_BYTES = 6;
-const DEVICE_BYTES = 13;
+const DEVICE_BYTES = 15;
 const DEFENDER_BYTES = 8;
 const SHARE_STEPS = 0xff;
 
@@ -40,9 +40,10 @@ export function writeStandState(writer: ByteWriter, state: StandState): void {
   for (const place of caches) {
     writePlace(writer, place);
   }
-  for (const { spot, kind, place, condition, readyAt } of devices) {
-    writer.uint8(spot).uint8(kind);
+  for (const { id, kind, place, yaw, condition, readyAt } of devices) {
+    writer.uint8(id).uint8(kind);
     writePlace(writer, place);
+    writeAngle(writer, yaw);
     writer.uint8(Math.round(condition * SHARE_STEPS)).uint32(readyAt);
   }
 }
@@ -69,9 +70,10 @@ function readDrop(reader: ByteReader): StandDrop {
 }
 
 function readDevice(reader: ByteReader): StandDevice {
-  const [spot, kind] = [reader.uint8(), readMember(reader, DEVICE_KINDS)];
+  const [id, kind] = [reader.uint8(), readMember(reader, DEVICE_KINDS)];
   const place = readPlace(reader);
-  return { spot, kind, place, condition: reader.uint8() / SHARE_STEPS, readyAt: reader.uint32() };
+  const yaw = readAngle(reader);
+  return { id, kind, place, yaw, condition: reader.uint8() / SHARE_STEPS, readyAt: reader.uint32() };
 }
 
 function readDefender(reader: ByteReader): Defender {

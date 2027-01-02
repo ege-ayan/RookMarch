@@ -1,22 +1,32 @@
 import { BELL_TICKS, DeviceKind } from "@rookmarch/shared/last-stand/devices";
-import { spotsOn } from "@rookmarch/shared/last-stand/positions";
+import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
+import { Material } from "@rookmarch/shared/world/material";
 import { expect, it } from "vitest";
 
 import { goTo, pass, type Scene, standWith, unharmed } from "./scene.ts";
 
-const SPOTS = spotsOn(MapId.mortain);
+const [X, Z] = positionOn(MapId.mortain, 0).at;
+/** Where the tests build, apart from each other, all on the square. */
+const SITES = [
+  [X, Z - 6],
+  [X - 5, Z],
+  [X + 5, Z],
+] as const;
 
-/** Puts one of the people at a spot. */
-function goToSpot({ battle, people }: Scene, spot: number, playerId = 0): void {
-  const fighter = people[playerId];
-  const feet = groundedAt(battle.stage.world, SPOTS[spot]?.at ?? [0, 0]);
-  fighter?.place({ ...fighter.soldier.body, feet });
+/** One of the people goes near to that site and sets something up there. */
+function build({ battle, stand, people }: Scene, site: number, kind: DeviceKind): void {
+  const [fighter] = people;
+  const [x, y, z] = groundedAt(battle.stage.world, SITES[site] ?? [X, Z]);
+  fighter?.place({ ...fighter.soldier.body, feet: [x, y, z + 1] });
+  if (fighter !== undefined) {
+    stand.build(fighter, { kind, place: [x, y, z], yaw: 0 });
+  }
 }
 
 /** Puts everybody around a place, so that the dead come there. */
@@ -27,29 +37,26 @@ function gatherAt({ people }: Scene, [x, y, z]: Position = [0, 0, 0]): void {
   }
 }
 
-function build(scene: Scene, spot: number, kind: DeviceKind): void {
-  const [fighter] = scene.people;
-  goToSpot(scene, spot);
-  if (fighter !== undefined) {
-    scene.stand.build(fighter, { store: spot, offer: kind });
-  }
-}
-
-it("are paid for with parts, one at each spot, by whoever stands there", () => {
+it("are paid for with parts, and stand where somebody within reach wanted them", () => {
   const scene = standWith(1);
-  const { stand, people } = scene;
+  const { battle, stand, people } = scene;
   const { parts } = stand.state;
   const [fighter] = people;
+  const [x, y, z] = groundedAt(battle.stage.world, [X, Z - 6]);
   if (fighter !== undefined) {
-    stand.build(fighter, { store: 2, offer: DeviceKind.wire });
+    stand.build(fighter, { kind: DeviceKind.wire, place: [x + 12, y, z], yaw: 0 });
   }
   expect(stand.state.devices).toEqual([]);
   build(scene, 0, DeviceKind.machineGun);
-  expect(stand.state).toMatchObject({ parts: parts - 3, devices: [{ spot: 0, kind: DeviceKind.machineGun }] });
+  const gun = { kind: DeviceKind.machineGun, place: [x, y, z], yaw: 0 };
+  expect(stand.state).toMatchObject({ parts: parts - 3, devices: [gun] });
+  expect(battle.vehicles.guns).toMatchObject([{ place: [x, y, z] }]);
   build(scene, 0, DeviceKind.wire);
   expect(stand.state.devices).toHaveLength(1);
-  build(scene, 2, DeviceKind.machineGun);
+  build(scene, 1, DeviceKind.machineGun);
   expect(stand.state.devices).toHaveLength(1);
+  build(scene, 1, DeviceKind.wire);
+  expect(stand.state.devices.map(({ id }) => id)).toEqual([0, 1]);
 });
 
 it("can be taken down by holding the key, which gives some of the parts back", () => {
@@ -107,7 +114,6 @@ it("draw all of the dead with a bell, which has to rest after that", () => {
   const { battle, stand, people } = scene;
   build(scene, 0, DeviceKind.bell);
   goTo(scene, 0);
-  goToSpot(scene, 0);
   people[0]?.hasPressedUse({ use: true });
   pass(battle, 0.1, unharmed(scene));
   const readyAt = stand.state.devices[0]?.readyAt ?? 0;
@@ -120,21 +126,18 @@ it("draw all of the dead with a bell, which has to rest after that", () => {
   expect(readyAt).toBeLessThanOrEqual(battle.tick + BELL_TICKS.rings + BELL_TICKS.rests + TICKS_PER_SECOND);
 });
 
-it("stand on the ground at every spot, and ahead of it where there is room", () => {
+it("fall down when the ground below them is gone", () => {
   const scene = standWith(1);
-  const { battle, stand, people } = scene;
-  for (const [spot, { at }] of SPOTS.entries()) {
-    build(scene, spot, DeviceKind.bell);
-    const ground = groundedAt(battle.stage.world, at);
-    const [x = 0, y = 0, z = 0] = stand.state.devices[0]?.place ?? [];
-    expect(Math.abs(y - ground[1]), `spot ${spot}`).toBeLessThan(2);
-    expect(Math.hypot(x - at[0], z - at[1]), `spot ${spot}`).toBeGreaterThan(1);
-    people[0]?.hasPressedUse({ use: false });
-    pass(battle, 0.05);
-    people[0]?.hasPressedUse({ use: true });
-    pass(battle, 1.6);
-    people[0]?.hasPressedUse({ use: false });
-    expect(stand.state.devices).toEqual([]);
-    stand.restart();
-  }
+  const { battle, stand } = scene;
+  build(scene, 0, DeviceKind.bell);
+  const [x = 0, y = 0, z = 0] = stand.state.devices[0]?.place ?? [];
+  const blocks = [-2, -1, 0, 1].flatMap((aside) => {
+    return [-2, -1, 0, 1].map((ahead) => {
+      const place = [Math.floor(x * 2) + aside, Math.round(y * 2) - 1, Math.floor(z * 2) + ahead] as const;
+      return { place, material: Material.air };
+    });
+  });
+  battle.change(blocks);
+  pass(battle, 0.1);
+  expect(stand.state.devices[0]?.place[1]).toBeCloseTo(y - 0.5);
 });

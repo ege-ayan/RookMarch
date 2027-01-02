@@ -83,7 +83,8 @@ export type MatchMessage = Extract<
       | typeof ClientMessageType.purchase
       | typeof ClientMessageType.respawn
       | typeof ClientMessageType.spawnPoint
-      | typeof ClientMessageType.beacon;
+      | typeof ClientMessageType.beacon
+      | typeof ClientMessageType.build;
   }
 >;
 
@@ -454,13 +455,15 @@ export class Match {
         return true;
       case ClientMessageType.purchase:
         this.#night?.sell(fighter, message);
-        this.#stand?.build(fighter, message);
         return true;
       case ClientMessageType.respawn:
         fighter.ask();
         return true;
       case ClientMessageType.spawnPoint:
         fighter.spawnPoint = message.point;
+        return true;
+      case ClientMessageType.build:
+        this.#stand?.build(fighter, message);
         return true;
       case ClientMessageType.beacon:
         this.#pointOut(fighter, message.place);

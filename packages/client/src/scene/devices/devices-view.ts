@@ -10,7 +10,7 @@ import { DEVICE_MODELS, DEVICE_VOXEL_METRES, DeviceShape } from "./device-models
 /** Something that stands there. `height` is 1 for what is as good as new. */
 export type ShownDevice = { shape: DeviceShape; place: Position; yaw: number; height: number };
 
-/** There are fewer spots and boxes than this on any map. */
+/** People can set up fewer than this, and there are fewer boxes on any map. */
 const CAPACITY = 32;
 
 /** Draws what people have set up against the dead, and the boxes of parts that lie about. */

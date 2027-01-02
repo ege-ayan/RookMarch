@@ -66,7 +66,7 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
       {state.respawnSeconds === null && (
         <>
           <Vitals state={state} />
-          <Hint state={state} />
+          {stand?.isDown !== true && <Hint state={state} />}
         </>
       )}
       {isOver && night === null && (
@@ -316,13 +316,13 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
   }
   if (vehicle === null) {
     // A store says for itself what the key does.
-    const store = night?.store ?? stand?.store ?? null;
+    const store = night?.store ?? null;
     const device = stand?.device ?? null;
     return (
-      <>
+      <div class="prompts">
         {store === null && <WalkersHint state={state} />}
         {device !== null && <DeviceHint device={device} />}
-      </>
+      </div>
     );
   }
   switch (vehicle.seat) {

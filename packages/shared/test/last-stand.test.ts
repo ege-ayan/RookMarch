@@ -1,25 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { BEARINGS, Bearing, bearingOf, wayTowards } from "#/last-stand/bearing.ts";
-import { DEVICE_KINDS, DEVICE_TRAITS, DeviceKind, partsBackFrom, spotInReach } from "#/last-stand/devices.ts";
-import {
-  atLastStand,
-  groundsOf,
-  isAtPosition,
-  positionOn,
-  routeOn,
-  STAND_MAP_IDS,
-  spotsOn,
-} from "#/last-stand/positions.ts";
+import { DEVICE_KINDS, DEVICE_PRICES, DeviceKind, deviceInReach, partsBackFrom } from "#/last-stand/devices.ts";
+import { Hindrance, hindranceAt, isInArmsReach, MOST_DEVICES, placeAhead } from "#/last-stand/placing.ts";
+import { atLastStand, groundsOf, isAtPosition, positionOn, routeOn, STAND_MAP_IDS } from "#/last-stand/positions.ts";
 import { crowdOf, LAST_PUSH, NIGHT_TICKS, pushAt } from "#/last-stand/pushes.ts";
 import { StandPhase, type StandState } from "#/last-stand/stand-state.ts";
 import { MapId } from "#/maps/game-map.ts";
 import { mapOf } from "#/maps/maps.ts";
 import { buildStage, spawnSites, supplySites, teamsOf } from "#/maps/stage.ts";
+import type { Position } from "#/movement/collision.ts";
 import { Fate } from "#/night/night-state.ts";
-import { asSentPlace } from "#/protocol/quantities.ts";
+import { asSentAngle, asSentPlace } from "#/protocol/quantities.ts";
 import { decodeServerMessage, encodeStand, ServerMessageType } from "#/protocol/server-message.ts";
 import { STAND_PLAYERS, TICKS_PER_SECOND } from "#/rules.ts";
+import { Material } from "#/world/material.ts";
+import { VoxelWorld } from "#/world/voxel-world.ts";
 
 const PUSHES = Array.from({ length: LAST_PUSH }, (_, index) => pushAt(index + 1));
 
@@ -65,12 +61,21 @@ describe.each(STAND_MAP_IDS)("the positions on map %i", (id) => {
   const position = positionOn(id, 0);
   const stage = atLastStand(buildStage(mapOf(id)));
 
-  it("are as many as there are pushes, each with spots to build on", () => {
+  it("are as many as there are pushes", () => {
     expect(routeOn(id)).toHaveLength(LAST_PUSH);
-    for (const [leg, { at, metres }] of routeOn(id).entries()) {
-      const own = spotsOn(id).filter((spot) => spot.leg === leg);
-      expect(own).toHaveLength(8);
-      expect(own.every((spot) => Math.hypot(spot.at[0] - at[0], spot.at[1] - at[1]) < metres)).toBe(true);
+  });
+
+  it("let people set something up wherever they look", () => {
+    const [team] = teamsOf(stage.map);
+    const feet = spawnSites(stage, team)[0]?.feet ?? [0, 0, 0];
+    const eyes: Position = [feet[0], feet[1] + 1.6, feet[2]];
+    const near = placeAhead(stage.world, { feet, eyes, yaw: 0, pitch: -0.7 });
+    expect(near?.[2]).toBeCloseTo(feet[2] - 1.6 / Math.tan(0.7), 1);
+    const far = placeAhead(stage.world, { feet, eyes, yaw: 0, pitch: 0.3 });
+    expect(far?.[2]).toBeCloseTo(feet[2] - 5, 1);
+    for (const place of [near, far]) {
+      expect(hindranceAt(stage.world, [], place)).toBeNull();
+      expect(isInArmsReach(feet, place ?? [0, 0, 0])).toBe(true);
     }
   });
 
@@ -122,15 +127,34 @@ describe("what people set up", () => {
     for (const kind of DEVICE_KINDS) {
       const back = partsBackFrom({ kind, condition: 1 });
       expect(back).toBeGreaterThan(0);
-      expect(back).toBeLessThanOrEqual(DEVICE_TRAITS[kind].price);
+      expect(back).toBeLessThanOrEqual(DEVICE_PRICES[kind]);
       expect(partsBackFrom({ kind, condition: 0.1 })).toBe(0);
     }
   });
 
-  it("is worked on at the nearest spot within reach", () => {
-    const spots = [{ at: [10, 10] }, { at: [12, 10] }] as const;
-    expect(spotInReach(spots, [11.5, 0, 10])).toBe(1);
-    expect(spotInReach(spots, [20, 0, 10])).toBeNull();
+  it("is worked on by whoever is near, and not from another floor", () => {
+    const devices = [{ place: [10, 0, 10] }, { place: [12, 0, 10] }] as const;
+    expect(deviceInReach(devices, [11.5, 0, 10])).toBe(devices[1]);
+    expect(deviceInReach(devices, [20, 0, 10])).toBeNull();
+    expect(deviceInReach(devices, [10, 4, 10])).toBeNull();
+  });
+
+  it("needs a floor, and room between one and the next", () => {
+    const world = worldWithFloor();
+    const place = [20, 5, 20] as const;
+    expect(hindranceAt(world, [], place)).toBeNull();
+    expect(hindranceAt(world, [], [20, 12, 20])).toBe(Hindrance.noRoom);
+    expect(hindranceAt(world, [], null)).toBe(Hindrance.noRoom);
+    expect(hindranceAt(world, [{ place: [20.5, 5, 20] }], place)).toBe(Hindrance.crowded);
+    const many = Array.from({ length: MOST_DEVICES }, (_, index) => ({ place: [40 + index * 2, 5, 40] as const }));
+    expect(hindranceAt(world, many, place)).toBe(Hindrance.tooMany);
+  });
+
+  it("stands this side of a wall that is in the way", () => {
+    const world = worldWithFloor();
+    world.fill({ from: [30, 10, 34], to: [50, 16, 35] }, Material.brick);
+    const place = placeAhead(world, { feet: [20, 5, 20], eyes: [20, 6.6, 20], yaw: 0, pitch: 0 });
+    expect(place?.[2]).toBeCloseTo(17.9, 1);
   });
 });
 
@@ -150,7 +174,16 @@ it("arrives as it was sent", () => {
     bearings: [Bearing.north, Bearing.southEast, Bearing.northWest],
     drop: null,
     caches: [asSentPlace([540, 24, 290]), asSentPlace([600, 40, 220])],
-    devices: [{ spot: 11, kind: DeviceKind.bell, place: asSentPlace([629, 40, 196]), condition: 0.8, readyAt: 72_000 }],
+    devices: [
+      {
+        id: 11,
+        kind: DeviceKind.bell,
+        place: asSentPlace([629, 40, 196]),
+        yaw: asSentAngle(-1.5),
+        condition: 0.8,
+        readyAt: 72_000,
+      },
+    ],
     defenders: [
       { playerId: 4, fate: Fate.down, until: 71_000, revival: 0.4, hasHope: true },
       { playerId: 9, fate: Fate.up, until: 0, revival: 0, hasHope: false },
@@ -161,3 +194,10 @@ it("arrives as it was sent", () => {
     expect(decodeServerMessage(encodeStand(sent))).toEqual({ type: ServerMessageType.stand, ...sent });
   }
 });
+
+/** Level at 5 m. */
+function worldWithFloor(): VoxelWorld {
+  const world = new VoxelWorld(() => 10);
+  world.fill({ from: [0, 0, 0], to: [200, 10, 200] }, Material.soil);
+  return world;
+}

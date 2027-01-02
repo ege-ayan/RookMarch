@@ -1,5 +1,6 @@
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { type FirearmState, loaded } from "@rookmarch/shared/combat/firearm";
+import { floorNear } from "@rookmarch/shared/last-stand/placing";
 import type { FlatPlace, VehicleSite } from "@rookmarch/shared/maps/game-map";
 import { groundedAt, gunSites, type Stage } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
@@ -31,12 +32,12 @@ export class Battery {
   }
 
   /** Puts up one that does not belong to the map. Returns its id. */
-  setUp(kind: GunKind, make: Team, { at, yaw }: { at: FlatPlace; yaw: number }): number {
+  setUp(kind: GunKind, make: Team, { place, yaw }: { place: Position; yaw: number }): number {
     let id = this.#stage.map.guns.length;
     while (this.#guns.has(id)) {
       id += 1;
     }
-    this.#guns.set(id, newGun(id, { kind, make, yaw, place: groundedAt(this.#stage.world, at) }));
+    this.#guns.set(id, newGun(id, { kind, make, yaw, place }));
     return id;
   }
 
@@ -46,8 +47,12 @@ export class Battery {
 
   /** Puts every gun on the ground as it is now. */
   settle(): void {
+    const { world } = this.#stage;
     for (const gun of this.#guns.values()) {
-      gun.place = groundedAt(this.#stage.world, [gun.place[0], gun.place[2]]);
+      const at: FlatPlace = [gun.place[0], gun.place[2]];
+      // One that somebody has set up may stand on a floor high above the ground.
+      const floor = gun.id < this.#stage.map.guns.length ? null : floorNear(world, at, gun.place[1]);
+      gun.place = floor ?? groundedAt(world, at);
     }
   }
 

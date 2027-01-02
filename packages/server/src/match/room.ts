@@ -191,6 +191,7 @@ export class Room {
       case ClientMessageType.purchase:
       case ClientMessageType.respawn:
       case ClientMessageType.spawnPoint:
+      case ClientMessageType.build:
       case ClientMessageType.beacon:
         this.#play(connection, message);
         break;

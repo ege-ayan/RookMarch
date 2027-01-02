@@ -5,6 +5,7 @@ import { type DroppedWeapon, droppedInReach } from "@rookmarch/shared/combat/dro
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Breach } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
 import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
@@ -461,6 +462,11 @@ export class Match {
   /** Asks for something in a store. What comes of it shows in the next snapshot. */
   buy(purchase: Purchase): void {
     this.#connection.buy(purchase);
+  }
+
+  /** Asks to set something up. */
+  build(order: BuildOrder): void {
+    this.#connection.build(order);
   }
 
   /** Asks to carry something else, which comes at the base or with the next life. */

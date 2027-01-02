@@ -5,39 +5,34 @@ import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
 import { Fate } from "@rookmarch/shared/night/night-state";
 import type { JSX } from "preact";
 
-import type { HudDevice } from "../last-stand/builder.ts";
+import { Action } from "../controls/key-bindings.ts";
+import { useKeyNames } from "../controls/key-names.ts";
+import type { HudDevice, HudTools } from "../last-stand/builder.ts";
 import { clock } from "./clock.ts";
 import { Announcement, Bleeding, FATE_CLASSES } from "./night-hud.tsx";
 import { Prompt } from "./prompt.tsx";
 import type { HudDefender, HudStand } from "./stand-hud-state.ts";
-import { StorePanel } from "./store-panel.tsx";
 
 /** How a last stand goes, and how everyone in it is doing. */
 export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
-  const { phase, push, rushes, herald, overrun, position, defenders } = stand;
+  const { phase, push, rushes, herald, defenders } = stand;
   const self = defenders.find(({ isSelf }) => isSelf);
   return (
     <>
       <StandBar stand={stand} />
       {/* The first rush of a push is the push itself. */}
       <Announcement key={`${phase} ${push} ${Math.max(1, rushes)}`} herald={herald} />
-      {overrun > 0 && (
-        <div class="overrun" role="alert">
-          <p>Nobody holds the {position}!</p>
-          <meter value={overrun} aria-label="Overrun" />
-        </div>
-      )}
       <Defenders defenders={defenders} />
-      {stand.store !== null && stand.patient === null && <StorePanel store={stand.store} />}
+      {stand.tools !== null && <Toolbar tools={stand.tools} />}
       {self?.fate === Fate.down && <Bleeding self={self} isRevived={false} />}
     </>
   );
 }
 
 function StandBar({ stand }: { stand: HudStand }): JSX.Element {
-  const { push, position, parts, secondsToDawn, sides } = stand;
+  const { push, position, parts, secondsToDawn, sides, overrun } = stand;
   return (
-    <div class="night-bar">
+    <div class="night-bar stand">
       <strong>
         {position}, {push} of {LAST_PUSH}
       </strong>
@@ -53,6 +48,12 @@ function StandBar({ stand }: { stand: HudStand }): JSX.Element {
           </li>
         ))}
       </ul>
+      {overrun > 0 && (
+        <div class="overrun" role="alert">
+          <p>Nobody holds the {position}!</p>
+          <meter value={overrun} aria-label="Overrun" />
+        </div>
+      )}
     </div>
   );
 }
@@ -69,6 +70,36 @@ function comingUp({ phase, secondsLeft, secondsToRush }: HudStand): string {
     case StandPhase.dawn:
       return "";
   }
+}
+
+/** What can be set up, each with its key and how many parts it takes. */
+function Toolbar({ tools: { offers, inHand } }: { tools: HudTools }): JSX.Element {
+  const nameOf = useKeyNames();
+  return (
+    <div class={inHand === null ? "toolbar" : "toolbar open"}>
+      {inHand !== null && (
+        <p role="status" class={inHand.hindrance === null ? "" : "hindered"}>
+          {inHand.hindrance ?? inHand.effect}
+        </p>
+      )}
+      <ul aria-label="What can be built">
+        {offers.map(({ key, name, price, isAffordable, isInHand }) => (
+          <li key={key} class={toolClass({ isAffordable, isInHand })}>
+            <kbd>{key}</kbd> {name} <output aria-label="Parts">{price}</output>
+          </li>
+        ))}
+      </ul>
+      {inHand !== null && (
+        <p class="keys">
+          <kbd>{nameOf(Action.fire)}</kbd> Build <kbd>{nameOf(Action.reload)}</kbd> Turn it
+        </p>
+      )}
+    </div>
+  );
+}
+
+function toolClass({ isAffordable, isInHand }: { isAffordable: boolean; isInHand: boolean }): string {
+  return [isInHand ? "in-hand" : "", isAffordable ? "" : "too-dear"].join(" ").trim();
 }
 
 /** What the key does with something that stands within reach. */

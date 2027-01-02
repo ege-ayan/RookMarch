@@ -2,6 +2,7 @@ import type { Beacon } from "@rookmarch/shared/beacons";
 import type { DroppedWeapon } from "@rookmarch/shared/combat/dropped-weapons";
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import type { Medal } from "@rookmarch/shared/honours";
+import type { BuildOrder } from "@rookmarch/shared/last-stand/placing";
 import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
@@ -11,6 +12,7 @@ import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
   encodeBeacon,
+  encodeBuild,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -198,6 +200,10 @@ export class RoomConnection {
 
   order(order: RoomOrder): void {
     this.#send(encodeOrder(order));
+  }
+
+  build(order: BuildOrder): void {
+    this.#send(encodeBuild(order));
   }
 
   buy(purchase: Purchase): void {

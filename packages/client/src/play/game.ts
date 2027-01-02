@@ -3,7 +3,7 @@ import { type Bullet, isSteady, spreadOf } from "@rookmarch/shared/combat/bullet
 import type { LoadoutSet } from "@rookmarch/shared/combat/loadouts";
 import { heldWeapon, RAISE_TICKS, shownWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal, Title } from "@rookmarch/shared/honours";
-import { type BuildSpot, positionOn, spotsOn } from "@rookmarch/shared/last-stand/positions";
+import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { Climate, MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
@@ -70,9 +70,9 @@ import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { swapHint } from "../hud/swap-hint.ts";
 import { boardingHint } from "../hud/vehicle-names.ts";
 import { hudZones } from "../hud/zone-hud-state.ts";
-import { Builder, type HudDevice } from "../last-stand/builder.ts";
+import { Builder, NO_SITE, type Site } from "../last-stand/builder.ts";
 import { StandScene, shellingOver, shownDevices, shownDrop } from "../last-stand/stand-scene.ts";
-import { cacheSigns, spotSigns } from "../last-stand/stand-signs.ts";
+import { cacheSigns } from "../last-stand/stand-signs.ts";
 import { chosenLoadouts } from "../loadouts/slots.ts";
 import { BattleMap, MapMode } from "../map/battle-map.ts";
 import { type NetworkConditions, networkConditions } from "../network/simulated-network.ts";
@@ -278,10 +278,9 @@ export class Game {
   /** What shines in a battle by night, null by day. */
   #battleNight: BattleNight | null = null;
   /** Where something can be set up in a last stand. */
-  #spots: readonly BuildSpot[] = [];
   #shopper = new Shopper(NO_COUNTERS);
   readonly #builder = new Builder();
-  #site: { store: HudStore | null; device: HudDevice | null } = { store: null, device: null };
+  #site: Site = NO_SITE;
   readonly #zoneScene = new ZoneScene();
   readonly #beacons = new Beacons();
   /** Those of a match that is about them, as the last frame showed them. */
@@ -597,6 +596,7 @@ export class Game {
     const seconds = (now - this.#lastFrameAt) / 1000;
     this.#lastFrameAt = now;
     this.#play(now, seconds);
+    this.#build(now, seconds);
     this.#shown = this.#match?.shownAt(now) ?? NOTHING_SHOWN;
     this.#board();
     this.#remember(now, seconds);
@@ -631,7 +631,8 @@ export class Game {
           planes: this.#shown.planes,
           guns: shownGuns(this.#shown, viewer),
           crates: [...this.#shown.crates, ...(drop === null ? [] : [drop.crate])],
-          devices: stand === null ? [] : shownDevices(stand, this.#spots),
+          devices: stand === null ? [] : shownDevices(stand),
+          draft: this.#site.draft,
           droppedWeapons: this.#match?.droppedWeapons ?? [],
           zones,
           smoke: this.#spectacle.smoke,
@@ -830,15 +831,17 @@ export class Game {
     const speed = Math.hypot(body.velocity[0], body.velocity[2]);
     const isAiming = this.#controls.read().aim;
     const { reloadTicks, waitTicks } = weaponOf(player.actor).state;
+    const { tool } = this.#builder;
     return {
       team: this.#match?.team ?? Team.allies,
-      weapon: shownWeapon(arms),
+      weapon: tool === null ? shownWeapon(arms) : Weapon.spade,
+      tool: tool?.kind ?? null,
       thrown: arms.thrown,
       isAiming,
-      reloadTicks,
+      reloadTicks: tool === null ? reloadTicks : 0,
       allReloadTicks: fullReloadTicks(player.actor),
-      waitTicks,
-      drawTicks: arms.drawTicks,
+      waitTicks: tool?.waitTicks ?? waitTicks,
+      drawTicks: tool?.drawTicks ?? arms.drawTicks,
       throwTicks: arms.throwTicks,
       blowTicks: arms.blowTicks,
       speed: body.isGrounded ? speed : 0,
@@ -1010,8 +1013,6 @@ export class Game {
     }
     if (this.#stand === null) {
       this.#stand = new StandScene(this.#world, position);
-      this.#spots = spotsOn(stage.map.id);
-      this.#builder.survey(this.#spots);
     } else {
       this.#stand.moveTo(position);
     }
@@ -1086,14 +1087,13 @@ export class Game {
     ];
   }
 
-  /** Where parts lie, and where something can be built with them. */
+  /** Where parts lie. */
   #standSigns(eyes: Position): Tagged[] {
     const stand = this.#match?.stand ?? null;
     if (stand === null) {
       return [];
     }
-    const site = { spots: this.#spots, world: this.#world, eyes };
-    return [...cacheSigns(stand, eyes), ...withinSight(this.#world, eyes, spotSigns(stand, site))];
+    return cacheSigns(stand, eyes);
   }
 
   #shownZones(seconds: number): ShownZone[] {
@@ -1149,27 +1149,45 @@ export class Game {
     return middle !== undefined && feet !== undefined && isInZone(middle, feet);
   }
 
-  get #isShopping(): boolean {
-    return this.#shopper.isOpen || this.#builder.isOpen;
+  /** Lets the player set something up in a last stand where they look. */
+  #build(now: number, seconds: number): void {
+    // Clicks would otherwise wait until there is something to build.
+    const { fire, reload } = this.#controls.takeClicks();
+    const [match, player] = [this.#match, this.#walkingPlayer()];
+    const stand = match?.stand ?? null;
+    if (
+      match === null ||
+      stand === null ||
+      player === null ||
+      player.soldier.isDown ||
+      isSwimming(player.soldier.body)
+    ) {
+      this.#builder.putAway();
+      this.#site = NO_SITE;
+    } else {
+      const worker = { soldier: player.soldier, eyes: player.eyes(), ...this.#look };
+      const scene = { stand, world: this.#world, secondsUntil: (tick: number) => match.secondsUntil(tick, now) };
+      const presses = { number: this.#controls.takeNumber(), build: fire, turn: reload };
+      this.#site = this.#builder.advance(worker, scene, presses, seconds);
+      if (this.#site.order !== null) {
+        match.build(this.#site.order);
+      }
+    }
+    this.#controls.isBuilding = this.#builder.tool !== null;
   }
 
-  /** Lets the player buy or build with the number keys while there is something to choose from. */
+  /** Lets the player buy with the number keys while there is something to choose from. */
   #shop(now: number): void {
     const soldier = this.#walkingPlayer()?.soldier ?? null;
     const use = this.#controls.takeUse();
-    const number = this.#isShopping ? this.#controls.takeNumber() : null;
+    const number = this.#shopper.isOpen ? this.#controls.takeNumber() : null;
     const selfId = this.#match?.playerId ?? -1;
     const visitor = { soldier, night: this.#match?.night ?? null, selfId };
     const secondsUntil = (tick: number): number => this.#match?.secondsUntil(tick, now) ?? 0;
     const { hud, purchase } = this.#shopper.visit(visitor, { use, number }, secondsUntil);
     this.#store = hud;
-    const worker = { soldier: soldier?.isDown === true ? null : soldier, stand: this.#match?.stand ?? null };
-    const site = this.#builder.visit({ ...worker, secondsUntil }, { use, number });
-    this.#site = site;
-    for (const order of [purchase, site.purchase]) {
-      if (order !== null) {
-        this.#match?.buy(order);
-      }
+    if (purchase !== null) {
+      this.#match?.buy(purchase);
     }
   }
 
@@ -1195,11 +1213,11 @@ export class Game {
     // The server tells what vehicles there are a moment later. They would move what the player is about to click on.
     const isStocked = (match?.stocks.length ?? 0) > 0;
     const canChoose = isStocked && (isWaiting || (this.#isMapOpen && this.#isAtBase()));
-    this.#controls.isChoosing = this.#isShopping || canChoose;
+    this.#controls.isChoosing = this.#shopper.isOpen || canChoose;
     this.#deployment.offer(canChoose && match !== null ? this.#depotOf(match) : null);
     const mode = this.#mapMode(now);
     this.#pointer.show(mode === MapMode.deployment || mode === MapMode.whole);
-    const number = this.#isShopping ? null : this.#controls.takeNumber();
+    const number = this.#shopper.isOpen ? null : this.#controls.takeNumber();
     if (number !== null) {
       this.deploy(number);
     }
@@ -1669,7 +1687,7 @@ export class Game {
       : hudStand(match.stand, {
           playerId: match.playerId ?? -1,
           position: this.#stand.position.name,
-          ...{ store: this.#site.store, device: this.#site.device },
+          ...{ tools: this.#site.tools, device: this.#site.device },
           feet: walker === null || walker.soldier.isDown ? null : walker.soldier.body.feet,
           yaw: this.#look.yaw,
           poses: this.#shown.poses,

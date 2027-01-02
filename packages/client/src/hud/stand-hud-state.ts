@@ -6,8 +6,7 @@ import { Fate } from "@rookmarch/shared/night/night-state";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
-import type { HudDevice } from "../last-stand/builder.ts";
-import type { HudStore } from "../night/shopper.ts";
+import type { HudDevice, HudTools } from "../last-stand/builder.ts";
 import type { Herald } from "./night-words.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
@@ -49,10 +48,12 @@ export type HudStand = {
   /** How far the position is overrun, from 0 to 1. */
   overrun: number;
   defenders: readonly HudDefender[];
+  /** Whether the player is down themselves, and can do nothing with any key. */
+  isDown: boolean;
   /** What everybody together has to build with. */
   parts: number;
-  /** A spot within reach where something could be set up, or what stands there. */
-  store: HudStore | null;
+  /** What the player could set up, and what stands within their reach. */
+  tools: HudTools | null;
   device: HudDevice | null;
   /** Who could be helped up from here. */
   patient: HudDefender | null;
@@ -61,7 +62,7 @@ export type HudStand = {
 type Surroundings = {
   playerId: number;
   position: string;
-  store: HudStore | null;
+  tools: HudTools | null;
   device: HudDevice | null;
   /** Null for someone who cannot help anybody now. */
   feet: Position | null;
@@ -74,7 +75,7 @@ type Surroundings = {
 
 export function hudStand(state: StandState, surroundings: Surroundings): HudStand {
   const { phase, push, endsAt, dawnAt, bearings, rushes, rushAt, overrun, parts, defenders } = state;
-  const { playerId, position, store, device, feet, yaw, poses, roster, secondsUntil } = surroundings;
+  const { playerId, position, tools, device, feet, yaw, poses, roster, secondsUntil } = surroundings;
   const shown = (one: Defender): HudDefender => ({
     name: roster.get(one.playerId)?.name ?? "Someone",
     isSelf: one.playerId === playerId,
@@ -89,13 +90,14 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     return isOther && pose !== undefined && feet !== null && distance(pose.feet, feet) < HELPING_METRES;
   });
   return {
-    ...{ phase, push, position, overrun, rushes, parts, store, device },
+    ...{ phase, push, position, overrun, rushes, parts, tools, device },
     secondsToRush: rushAt === 0 ? null : secondsUntil(rushAt),
     herald: heraldOf(state, position),
     secondsLeft: secondsUntil(endsAt),
     secondsToDawn: secondsUntil(dawnAt),
     sides: bearings.map((bearing) => ({ name: nameOf(bearing), turn: turnTo(bearing, yaw) })),
     defenders: defenders.map(shown),
+    isDown: defenders.some((one) => one.playerId === playerId && one.fate === Fate.down),
     patient: patient === undefined ? null : shown(patient),
   };
 }

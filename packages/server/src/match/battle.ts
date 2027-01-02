@@ -5,7 +5,7 @@ import { dropped, type FoundWeapon, idle, stepSoldier } from "@rookmarch/shared/
 import { isHandiwork } from "@rookmarch/shared/combat/utilities";
 import { type Breach, shatter, takeOut } from "@rookmarch/shared/destruction/shatter";
 import type { Medal } from "@rookmarch/shared/honours";
-import type { FlatPlace, SpawnArea } from "@rookmarch/shared/maps/game-map";
+import type { SpawnArea } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { isAtBase, type Stage, teamsOf } from "@rookmarch/shared/maps/stage";
 import { directionOf, lookAlong } from "@rookmarch/shared/movement/angles";
@@ -269,7 +269,7 @@ export class Battle {
   }
 
   /** Puts up a fixed gun that does not belong to the map. Returns its id. */
-  setUpGun(kind: GunKind, make: Team, at: { at: FlatPlace; yaw: number }): number {
+  setUpGun(kind: GunKind, make: Team, at: { place: Position; yaw: number }): number {
     return this.#vehicles.battery.setUp(kind, make, at);
   }
 

@@ -48,7 +48,11 @@ The clock decides and not a count, so nobody ever looks for the last one.
 
 ### What people build
 
-Each position has eight spots, one in each gap between the sandbags and one in each corner. People choose what to put there, and pay with parts that all of them share. They begin with five. Boxes with more lie around both positions and along the way, most of them in houses.
+Anything, anywhere. The keys 4 to 7 put a device into somebody's hands, with the tool for it: pliers, a wrench or a hammer. A green shape shows where it would stand, which is where they look, up to 5 m away. A click builds it, and R turns it by an eighth. It stays in the hand for the next one until they take up a weapon again, and they cannot shoot until then.
+
+The shape is red where there is no room, where another device is nearer than 1.4 m, and once 24 stand. It may stand on sandbags, in a house or along the way: only the floor matters, and what loses its floor falls down. The first version had eight fixed spots around each position. Everybody's defences looked the same, so there was nothing to think about.
+
+Everything is paid for with parts that all people share. They begin with five. Boxes with more lie around both positions and along the way, most of them in houses.
 
 | Device | Parts | What it does |
 |---|---|---|
