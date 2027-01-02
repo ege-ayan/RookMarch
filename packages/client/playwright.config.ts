@@ -1,9 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const ORIGIN = "http://localhost:8799";
-/** The production build on the Workers runtime, with its maps worked out: what ships is what is tested. */
-const SERVE = "pnpm --filter @rookmarch/server rehearse --port 8799";
 const ci = process.env["CI"] !== undefined;
+/**
+ * The production build on the Workers runtime, with its maps worked out: what ships is what is tested. In CI another
+ * computer has built it.
+ */
+const SERVE = `pnpm --filter @rookmarch/server ${ci ? "serve" : "rehearse"} --port 8799`;
 /** The tests draw without a graphics card, and look at what happens and not at how fine it is drawn. */
 const COARSE = { origin: ORIGIN, localStorage: [{ name: "rookmarch.pictureHeight", value: "360" }] };
 /**
