@@ -165,6 +165,14 @@ button small {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
+/* Louder than any other name. */
+.name-tags .calling {
+  padding: 0.1rem 0.6rem;
+  color: #ff9a62;
+  background: rgb(16 18 12 / 0.72);
+  font-size: 1.35rem;
+}
+
 /* A dot marks the very place. */
 .name-tags .beacon {
   padding-bottom: 0.9rem;

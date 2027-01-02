@@ -9,10 +9,12 @@ import { Icon } from "../icons/icon.tsx";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { weaponOutline } from "../icons/weapon-outlines.ts";
 import { DrivePanel } from "./drive-panel.tsx";
+import { FIND_ICONS } from "./find-icons.ts";
 import { FlightPanel } from "./flight-panel.tsx";
 import type { HudGear, HudState, HudVehicle, HudWeapon } from "./hud-state.ts";
 import { planeFaultText } from "./plane-fault-text.ts";
 import { polishedName } from "./polished-names.ts";
+import type { HudStand } from "./stand-hud-state.ts";
 import { FAULT_NAMES } from "./strike-report.tsx";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
@@ -34,6 +36,7 @@ export function Vitals({ state }: { state: HudState }): JSX.Element {
         {vehicle !== null && vehicle.drive !== null && <DrivePanel drive={vehicle.drive} />}
         {vehicle !== null && vehicle.condition !== null && <VehicleHealth {...vehicle.condition} />}
         {gear !== null && gear.breath !== null && <Breath share={gear.breath} />}
+        {stand !== null && stand.finds.length > 0 && <Finds finds={stand.finds} />}
         <Health health={health} full={fullHealth} />
       </div>
       <div class="own-arms">
@@ -59,6 +62,18 @@ function Faults({ signs }: { signs: readonly string[] }): JSX.Element | null {
     <ul class="faults" aria-label="Broken">
       {signs.map((sign) => (
         <li key={sign}>{sign}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Finds({ finds }: Pick<HudStand, "finds">): JSX.Element {
+  return (
+    <ul class="finds" aria-label="What you have found">
+      {finds.map(({ find, name }) => (
+        <li key={find}>
+          <Icon outline={FIND_ICONS[find]} name={name} />
+        </li>
       ))}
     </ul>
   );

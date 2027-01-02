@@ -3,9 +3,10 @@ import type { StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
+import { Fate } from "@rookmarch/shared/night/night-state";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import type { Tagged } from "../play/cast.ts";
+import type { Roster, Tagged } from "../play/cast.ts";
 import { TagLook } from "../play/name-tags.ts";
 
 /** Signs have numbers below 0, as no player has. No others use these. */
@@ -31,6 +32,23 @@ export function roadSigns(
     const metres = Math.round(metresBetween([eyes[0], eyes[2]], at));
     const place: Position = [x, y + ROAD_SIGN_ABOVE, z];
     return [{ id: FIRST_ROAD_ID - index, name: `${name} ${metres} m`, place, look: TagLook.beacon }];
+  });
+}
+
+/** Turns the names of those who lie on the ground into calls for help. */
+export function withCalls(
+  names: readonly Tagged[],
+  { defenders }: Pick<StandState, "defenders">,
+  { roster, eyes }: { roster: Roster; eyes: Position },
+): Tagged[] {
+  const fallen = new Set(defenders.filter(({ fate }) => fate === Fate.down).map(({ playerId }) => playerId));
+  return names.map((tagged) => {
+    const friend = fallen.has(tagged.id) ? roster.get(tagged.id) : undefined;
+    const [x, , z] = tagged.place;
+    const metres = Math.round(Math.hypot(x - eyes[0], z - eyes[2]));
+    return friend === undefined
+      ? tagged
+      : { ...tagged, name: `+ Help ${friend.name}, ${metres} m`, look: TagLook.calling };
   });
 }
 

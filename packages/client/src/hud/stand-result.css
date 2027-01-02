@@ -1,0 +1,139 @@
+.stand-result {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  gap: 1.3rem;
+  align-content: center;
+  justify-items: center;
+  background: rgb(8 10 14 / 0.74);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+/* Nothing of the battle behind it matters any more. */
+:is(.name-tags, .crosshair):has(~ .stand-result) {
+  visibility: hidden;
+}
+
+.stand-result h1 {
+  color: #ff7a4d;
+  font-size: 5rem;
+}
+
+.stand-result h1.held-out {
+  color: var(--highlight);
+}
+
+/* A line leads from one position to the next. */
+.stand-result ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  font-size: 1.15rem;
+  list-style: none;
+}
+
+.stand-result li {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  align-content: start;
+  width: 8.6rem;
+  text-align: center;
+}
+
+.stand-result li:not(:first-child)::before {
+  position: absolute;
+  top: 1.2rem;
+  right: calc(50% + 1.3rem);
+  width: calc(100% - 2.6rem);
+  height: 0.2rem;
+  background: rgb(232 220 181 / 0.16);
+  content: "";
+}
+
+.stand-result li .icon {
+  box-sizing: content-box;
+  padding: 0.7rem;
+  background: #c8402a;
+}
+
+.stand-result .held-out .icon {
+  background: #55722c;
+}
+
+.stand-result .countdown {
+  margin-top: 0.6rem;
+  font-size: 1.25rem;
+}
+
+.stand-table {
+  border-spacing: 0 2px;
+  table-layout: fixed;
+  font-size: 1.15rem;
+}
+
+.stand-table :is(th, td) {
+  width: 5rem;
+  padding: 0.28rem 0.8rem;
+  text-align: right;
+}
+
+.stand-table th {
+  color: var(--faded);
+  font-weight: 400;
+}
+
+.stand-table :is(th, td):first-child {
+  width: auto;
+  text-align: left;
+}
+
+.stand-table :is(th, td):last-child {
+  width: 12rem;
+}
+
+.stand-table td {
+  background: rgb(232 220 181 / 0.06);
+}
+
+.stand-table td:first-child {
+  overflow: hidden;
+  color: var(--person);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stand-table .self td:first-child {
+  color: #f3a27a;
+}
+
+.stand-table small {
+  margin-left: 0.4rem;
+  color: var(--faded);
+}
+
+.stand-table .finds .icon {
+  margin-left: 0.4rem;
+  color: var(--highlight);
+}
+
+/* While somebody asks for it, in the middle of the battle. */
+.stand-scores {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  padding: 1rem;
+  background: rgb(16 18 12 / 0.9);
+  translate: -50% -50%;
+}
+
+:is(.stand-result, .stand-scores) .stand-table {
+  width: 44rem;
+}
+
+.stand-result .stand-table {
+  outline: 1rem solid rgb(16 18 12 / 0.78);
+  background: rgb(16 18 12 / 0.78);
+}

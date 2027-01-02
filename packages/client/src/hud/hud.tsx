@@ -14,7 +14,8 @@ import { Alarm, type HudFlight, type HudState } from "./hud-state.ts";
 import { KillFeed } from "./kill-feed.tsx";
 import { NightHud, NightResult } from "./night-hud.tsx";
 import { Prompt } from "./prompt.tsx";
-import { DeviceHint, StandHud, StandResult } from "./stand-hud.tsx";
+import { DeviceHint, StandHud } from "./stand-hud.tsx";
+import { StandResult, StandTable } from "./stand-result.tsx";
 import { type Opponents, Result, ScoreBar, Scoreboard } from "./standings.tsx";
 import { StrikeReport } from "./strike-report.tsx";
 import { Summary } from "./summary.tsx";
@@ -57,8 +58,8 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
         <CaptureBadge key={news.capture.number} capture={news.capture} />
       )}
       {isOver || isDeploying(state) ? null : <Progress state={state} news={news} teams={teams} standings={standings} />}
-      {state.respawnSeconds === null && !isDeploying(state) && <Alive state={state} isOver={isOver} />}
-      {isOver && night === null && (
+      {isInBattle(state, isOver) && <Alive state={state} />}
+      {isOver && night === null && stand === null && (
         <Summary standings={standings} players={players} playerId={playerId} medals={state.medals} />
       )}
       {isOver ? (
@@ -67,25 +68,45 @@ export function Hud({ state, news, desk, teams, players, playerId, standings }: 
         <Waiting state={state} news={news} teams={teams} standings={standings} desk={desk} />
       )}
       {standings !== null && (isOver || state.wantsScores) && (
-        <Scoreboard
-          standings={standings}
-          teams={night === null && stand === null ? teams : [teams[0]]}
-          players={players}
-          playerId={playerId}
-        />
+        <Deeds {...{ state, standings, teams, players, playerId, isOver }} />
       )}
     </>
   );
 }
 
+type DeedsProps = Pick<HudProps, "state" | "teams" | "players" | "playerId"> & {
+  standings: Standings;
+  isOver: boolean;
+};
+
+/** What everyone has done so far. The result of a last stand has that in it. */
+function Deeds({
+  state: { night, stand },
+  standings,
+  teams,
+  players,
+  playerId,
+  isOver,
+}: DeedsProps): JSX.Element | null {
+  if (stand !== null) {
+    return isOver ? null : (
+      <div class="stand-scores">
+        <StandTable stand={stand} standings={standings} />
+      </div>
+    );
+  }
+  const shown = night === null ? teams : [teams[0]];
+  return <Scoreboard standings={standings} teams={shown} players={players} playerId={playerId} />;
+}
+
 /** For whoever is in the battle. */
-function Alive({ state, isOver }: { state: HudState; isOver: boolean }): JSX.Element {
+function Alive({ state }: { state: HudState }): JSX.Element {
   const { flight, stand } = state;
   return (
     <>
       <Vitals state={state} />
       {flight !== null && <Warning alarm={flight.alarm} />}
-      {(stand === null || !(stand.isDown || isOver)) && <Hint state={state} />}
+      {stand?.isDown !== true && <Hint state={state} />}
     </>
   );
 }
@@ -139,9 +160,16 @@ function Outcome({ state, standings }: Pick<HudProps, "state" | "standings">): J
     return <NightResult night={state.night} secondsLeft={secondsLeft} />;
   }
   if (state.stand !== null) {
-    return <StandResult stand={state.stand} secondsLeft={secondsLeft} />;
+    return standings === null ? null : (
+      <StandResult stand={state.stand} standings={standings} secondsLeft={secondsLeft} />
+    );
   }
   return standings === null ? null : <Result standings={standings} team={state.team} secondsLeft={secondsLeft} />;
+}
+
+/** Whether the player has to see how they are. The result of a last stand covers everything. */
+function isInBattle(state: HudState, isOver: boolean): boolean {
+  return state.respawnSeconds === null && !isDeploying(state) && !(isOver && state.stand !== null);
 }
 
 /** Whether the map lies over everything, with the score above it. */
@@ -248,7 +276,7 @@ function Hint({ state }: { state: HudState }): JSX.Element | null {
     const store = night?.store ?? null;
     const device = stand?.device ?? null;
     return (
-      <div class="prompts">
+      <div class={stand === null ? "prompts" : "prompts in-stand"}>
         {store === null && <WalkersHint state={state} />}
         {device !== null && <DeviceHint device={device} />}
       </div>

@@ -154,3 +154,12 @@
 .slots .none {
   opacity: 0.35;
 }
+
+.own-body .finds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0;
+  color: var(--highlight);
+  list-style: none;
+}

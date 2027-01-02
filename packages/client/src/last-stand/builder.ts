@@ -23,7 +23,7 @@ import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { Draft } from "../scene/devices/draft-view.ts";
 
 const DEVICE_WORDS: Readonly<Record<DeviceKind, { name: string; effect: string }>> = {
-  [DeviceKind.wire]: { name: "Barbed wire", effect: "Holds them up and tears them, until it is worn out" },
+  [DeviceKind.wire]: { name: "Barbed wire", effect: "Holds them up and tears them" },
   [DeviceKind.machineGun]: { name: "Machine gun", effect: "Somebody has to man it" },
   [DeviceKind.barrel]: { name: "Fuel barrel", effect: "Shoot it when they are near" },
   [DeviceKind.bell]: { name: "Bell", effect: "Ring it, and all of them go for it" },
@@ -56,7 +56,14 @@ export type HudDevice = {
   partsBack: number;
 };
 
-export type HudTool = { key: number; name: string; price: number; isAffordable: boolean; isInHand: boolean };
+export type HudTool = {
+  kind: DeviceKind;
+  key: number;
+  name: string;
+  price: number;
+  isAffordable: boolean;
+  isInHand: boolean;
+};
 /** What can be set up. `inHand` is for what is about to be, with what keeps it from that. */
 export type HudTools = {
   offers: readonly HudTool[];
@@ -161,7 +168,7 @@ function offersFor(parts: number, inHand: DeviceKind | null): HudTool[] {
   return DEVICE_KINDS.map((kind, index) => {
     const price = DEVICE_PRICES[kind];
     const { name } = DEVICE_WORDS[kind];
-    return { key: index + FIRST_KEY, name, price, isAffordable: price <= parts, isInHand: kind === inHand };
+    return { kind, key: index + FIRST_KEY, name, price, isAffordable: price <= parts, isInHand: kind === inHand };
   });
 }
 

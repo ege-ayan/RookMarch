@@ -26,7 +26,7 @@ A night has three pushes, each at another position, and takes about eight minute
 |---|---|---|
 | Position | 30, and what was left of the way | Build. It is told from where the first rush comes |
 | Push | 77, and 102 for the last of a night | Three rushes, and four in the last push |
-| Crossroads | 25 at most | The position has held. Everybody takes a find, and then says where to go |
+| Crossroads | 25 at most | The position has held. Everybody takes a find, and only then is asked where to go |
 | The way | 20, and 3 more for each 10 m | The dead give chase, and some lie in wait |
 
 - **Crossroads.** Two roads are open, to positions where people have not been for the longest. Each tells how far it is, what is different there, and how many more boxes of parts lie on it. Each person has one vote, with the keys 4 to 6, and may change it. What most of them want happens as soon as all have said so, and chance decides between equals.
@@ -89,6 +89,17 @@ Everything is paid for with parts that all people share. They begin with five. B
 | **Machine gun** | 3 | Somebody has to man it, and looks one way only |
 
 Holding the key takes something down and gives half of its parts back, less if it is worn. So it is worth a thought what to take along before the push ends.
+
+### On the screen
+
+Everything has one place, and only what matters now is there.
+
+- **At the top** stands which night and push it is, how long this part lasts, and where people are with what is different there. Below it are the sides that the dead come from, each with an arrow that turns with the player. The same sides light up at the edge of the small map.
+- **Under the small map** is everybody who holds out. Whoever is down has a bar there that runs out.
+- **At the bottom** are the parts and the four devices, with their keys and what they cost. During a push the tiles shrink to icon and price. Finds lie above the health as icons.
+- **The crossroads** asks one thing at a time: first what to take, then where to go. A key pressed just after the first answer does not count as the second one, so that nobody votes by pressing twice.
+- **Whoever is down** sees how long they have, and who is nearest and where. Friends see "Help", the name and the distance over them, also from behind a wall or at the edge of the screen.
+- **At the end** stand the positions in the order of the way, which of them held, and what everybody has done and found.
 
 ### Finds
 

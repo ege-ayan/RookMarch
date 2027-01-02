@@ -8,6 +8,7 @@ import type { Standings } from "@rookmarch/shared/standings";
 import type { ComponentChildren, JSX } from "preact";
 
 import { clock } from "../hud/clock.ts";
+import { FIND_ICONS } from "../hud/find-icons.ts";
 import type { HudState } from "../hud/hud-state.ts";
 import type { HudNight } from "../hud/night-hud-state.ts";
 import type { HudStand } from "../hud/stand-hud-state.ts";
@@ -16,6 +17,7 @@ import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { ordinal, rankingOf } from "../hud/summary.tsx";
 import { ZoneSign } from "../hud/zone-bar.tsx";
 import type { HudZone } from "../hud/zone-hud-state.ts";
+import { Icon } from "../icons/icon.tsx";
 import type { Lineup } from "../play/match.ts";
 import { MODE_NAMES } from "../room/plan-names.ts";
 import { Holder } from "../scene/zones/holder.ts";
@@ -143,8 +145,9 @@ function Stand({ stand }: { stand: HudStand }): JSX.Element {
         <section>
           <h3>What you have found</h3>
           <ul class="held strongholds">
-            {finds.map(({ name, effect }) => (
+            {finds.map(({ find, name, effect }) => (
               <li key={name}>
+                <Icon outline={FIND_ICONS[find]} name="" />
                 <span>
                   {name}
                   <small>{effect}</small>
