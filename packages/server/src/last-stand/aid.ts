@@ -10,9 +10,9 @@ import type { Fighter } from "../match/fighter.ts";
 const HELP_METRES = 2.2;
 /** What somebody has who was helped up, or got up by a kill. */
 const HEALTH = 60;
-/** What everybody finds after a push. */
+/** What everybody gets after a push, and at the next position. */
 const FREE_MAGAZINES = 2;
-/** Whoever is dead waits for the next breather, which comes much sooner than this. */
+/** Whoever is dead waits until the push is over or the march, which comes much sooner than this. */
 const UNTIL_CALLED = 0xffff;
 
 type Casualty = { until: number; helpTicks: number; hasHope: boolean };
@@ -90,7 +90,7 @@ export class Aid {
     return casualty.helpTicks !== before || !victim.isDown;
   }
 
-  /** A push is over: everybody gets up, comes back and finds ammunition. */
+  /** A push or a march is over: everybody gets up, comes back and finds ammunition. */
   relieve(fullHealth: number): void {
     this.#spent.clear();
     for (const fighter of this.#battle.fighters) {

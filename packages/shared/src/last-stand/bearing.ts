@@ -13,6 +13,12 @@ export type Bearing = (typeof Bearing)[keyof typeof Bearing];
 
 export const BEARINGS: readonly Bearing[] = Object.values(Bearing);
 
+/** The side on which something lies that is so far to the east and to the south. */
+export function bearingOf(x: number, z: number): Bearing {
+  const turns = Math.atan2(x, -z) / (Math.PI * 2);
+  return BEARINGS[(Math.round(turns * BEARINGS.length) + BEARINGS.length) % BEARINGS.length] ?? Bearing.north;
+}
+
 /** In radians, clockwise from the north. Add `aside` to stray from it. */
 export function wayTowards(bearing: Bearing, aside = 0): readonly [x: number, z: number] {
   const turn = (bearing / BEARINGS.length) * Math.PI * 2 + aside;

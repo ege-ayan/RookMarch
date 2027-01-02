@@ -1,5 +1,6 @@
-import { BEARINGS, Bearing } from "@rookmarch/shared/last-stand/bearing";
-import { crowdOf, type Push, pushAt, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
+import { BEARINGS, Bearing, bearingOf } from "@rookmarch/shared/last-stand/bearing";
+import { crowdOf, PURSUIT, type Push, pushAt, type Rush } from "@rookmarch/shared/last-stand/pushes";
+import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
@@ -14,8 +15,14 @@ const STRAGGLERS = { share: 0.4, fillingTicks: TICKS_PER_SECOND * 14 } as const;
 const RUSH = { share: 0.6, ticks: TICKS_PER_SECOND * 7 } as const;
 /** They get up in squads of so many, near to each other. */
 const SQUAD = { least: 3, most: 6 } as const;
-/** When the first howler comes, and how long it takes until the next one after that. */
-const HOWLERS = { first: TICKS_PER_SECOND * 9, every: TICKS_PER_SECOND * 24 } as const;
+/** How long it takes until the next howler comes. */
+const HOWLERS_EVERY = TICKS_PER_SECOND * 18;
+/** An ox follows so long after a rush has begun, and so long after another one. */
+const OXEN_EVERY = TICKS_PER_SECOND * 5;
+/** On the march a squad gets up this often, and that share of them behind people. All others lie in wait for them. */
+const CHASE = { every: TICKS_PER_SECOND * 2.5, pause: TICKS_PER_SECOND / 3, behind: 0.65 } as const;
+/** The side of those who take the shortest way, whatever lies there. */
+const NO_SIDE = -1;
 /** How many a howler calls: as a share of the crowd, and at least. They come on top of it. */
 const CALLED = { share: 0.2, least: 4 } as const;
 /** How many are drawn by the noise of a box that comes down: always, and for each person. */
@@ -32,7 +39,7 @@ const OX_PER_PERSON = 0.45;
 /** Some that belong together and are still to come. `near` is where the first of them has got up. */
 type Squad = { kind: ZombieKind; left: number; sides: readonly Bearing[]; near: Position | null };
 
-/** Who of the dead comes in a push, when, and from where. */
+/** Who of the dead comes, when, and from where: in a push against a position, or on the march to the next one. */
 export class Muster {
   readonly #horde: Horde;
   readonly #arrivals: Arrivals;
@@ -41,6 +48,8 @@ export class Muster {
   #bearings: readonly Bearing[];
   /** For how long the push has gone on, null while none does. */
   #ticks: number | null = null;
+  /** Where people are going while they are on the march, null otherwise. */
+  #goal: FlatPlace | null = null;
   #rushes = 0;
   #squads: Squad[] = [];
   /** Between two that get up in a rush, and until the next one. */
@@ -48,7 +57,10 @@ export class Muster {
   #untilNext = 0;
   #untilStraggler = 0;
   #untilHowler = 0;
+  #untilSquad = 0;
+  /** How many oxen of this rush are still to come, and when the next one does. */
   #oxen = 0;
+  #untilOx = 0;
 
   constructor(horde: Horde, arrivals: Arrivals, random: Random) {
     this.#horde = horde;
@@ -70,7 +82,7 @@ export class Muster {
 
   /** In ticks, null when none follows in this push. */
   get untilRush(): number | null {
-    const due = this.#push.rushes[this.#rushes];
+    const due = this.#push.rushes[this.#rushes]?.at;
     return due === undefined || this.#ticks === null ? null : due - this.#ticks;
   }
 
@@ -79,8 +91,15 @@ export class Muster {
     return this.#push.blow;
   }
 
+  /** Who comes now, or first. */
+  get #rush(): Rush {
+    const { rushes } = this.#push;
+    return this.#goal === null ? (rushes[Math.max(0, this.#rushes - 1)] ?? PURSUIT) : PURSUIT;
+  }
+
   /** Decides where the next push comes from, so that people can prepare for it. */
   plan(number: number): void {
+    this.end();
     this.#push = pushAt(number);
     this.#rushes = 0;
     this.#bearings = this.#drawn(this.#bearings);
@@ -91,21 +110,30 @@ export class Muster {
     this.#rushes = 0;
     this.#squads = [];
     this.#untilStraggler = 0;
-    this.#untilHowler = HOWLERS.first;
+    this.#untilHowler = HOWLERS_EVERY / 3;
     this.#oxen = 0;
     this.#horde.commonHealth = this.#push.health;
+  }
+
+  /** People leave for the next position, and the dead go after them. */
+  pursue(goal: FlatPlace): void {
+    this.#goal = goal;
+    this.#ticks = 0;
+    this.#squads = [];
+    this.#untilSquad = 0;
   }
 
   /** Nobody else gets up from now on. */
   end(): void {
     this.#ticks = null;
+    this.#goal = null;
     this.#squads = [];
   }
 
   /** A howler has been heard there. */
   call(place: Position, people: number): void {
-    const count = Math.max(CALLED.least, Math.round(crowdOf(this.#push, people) * CALLED.share));
-    this.#expect(count, [this.#arrivals.sideOf(place)]);
+    const count = Math.max(CALLED.least, Math.round(crowdOf(this.#rush, people) * CALLED.share));
+    this.#expect(count, [this.#sideOf(place)]);
   }
 
   /** One of them has got lost and comes again elsewhere. */
@@ -131,11 +159,14 @@ export class Muster {
       return false;
     }
     this.#ticks += 1;
-    const crowd = crowdOf(this.#push, people);
+    if (this.#goal !== null) {
+      return this.#chase(this.#goal, prey, people);
+    }
     const hasBegun = this.untilRush !== null && this.untilRush <= 0;
     if (hasBegun) {
-      this.#rush(crowd);
+      this.#beginRush(people);
     }
+    const crowd = crowdOf(this.#rush, people);
     const wasRushing = this.#squads.length > 0;
     this.#bringSquads(prey);
     this.#bringStragglers(prey, crowd);
@@ -148,8 +179,32 @@ export class Muster {
     return hasBegun || isOver;
   }
 
-  #rush(crowd: number): void {
+  /** Lets a tick of the march pass. True when they come from another side than before. */
+  #chase(goal: FlatPlace, prey: readonly Prey[], people: number): boolean {
+    const middle = middleOf(prey);
+    this.#arrivals.focus = middle;
+    const ahead = bearingOf(goal[0] - middle[0], goal[1] - middle[1]);
+    const behind = turned(ahead, BEARINGS.length / 2);
+    const hasTurned = this.#bearings.length !== 1 || this.#bearings[0] !== behind;
+    this.#bearings = hasTurned ? [behind] : this.#bearings;
+    this.#untilSquad -= 1;
+    if (this.#untilSquad <= 0 && this.#squads.length === 0 && this.#horde.size < crowdOf(PURSUIT, people)) {
+      const isBehind = this.#random() < CHASE.behind;
+      const size = SQUAD.least + Math.floor((this.#random() * people) / 2);
+      const kind = this.#random() < PURSUIT.runners ? ZombieKind.runner : ZombieKind.walker;
+      this.#squads.push({ kind, left: size, sides: [isBehind ? behind : ahead], near: null });
+      this.#untilSquad = CHASE.every;
+      this.#pause = CHASE.pause;
+    }
+    this.#bringSquads(prey);
+    return hasTurned;
+  }
+
+  #beginRush(people: number): void {
     this.#rushes += 1;
+    this.#oxen = this.#rush.oxen;
+    this.#untilOx = OXEN_EVERY;
+    const crowd = crowdOf(this.#rush, people);
     const count = Math.max(Math.ceil(crowd * RUSH.share), crowd - this.#horde.size);
     this.#expect(count, this.#bearings);
     this.#pause = RUSH.ticks / count;
@@ -159,7 +214,7 @@ export class Muster {
   #expect(count: number, sides: readonly Bearing[]): void {
     for (let left = count; left > 0; ) {
       const size = Math.min(left, SQUAD.least + Math.floor(this.#random() * (SQUAD.most - SQUAD.least + 1)));
-      const isPack = this.#random() < this.#push.runners;
+      const isPack = this.#random() < this.#rush.runners;
       const kind = isPack ? ZombieKind.runner : ZombieKind.walker;
       this.#squads.push({ kind, left: size, sides: isPack ? this.#flanks : sides, near: null });
       left -= size;
@@ -189,7 +244,7 @@ export class Muster {
     this.#untilStraggler -= 1;
     const most = crowd * STRAGGLERS.share;
     if (this.#untilStraggler <= 0 && this.#horde.size < most) {
-      const isRunner = this.#random() < this.#push.runners / 2;
+      const isRunner = this.#random() < this.#rush.runners / 2;
       this.#bring(isRunner ? ZombieKind.runner : ZombieKind.walker, BEARINGS, prey);
       this.#untilStraggler = STRAGGLERS.fillingTicks / most;
     }
@@ -198,18 +253,18 @@ export class Muster {
   #bringHowler(prey: readonly Prey[]): void {
     this.#untilHowler -= 1;
     const up = Array.from(this.#horde.zombies).filter(({ kind }) => kind === ZombieKind.howler).length;
-    const isDue = this.#untilHowler <= 0 && up < this.#push.howlers;
+    const isDue = this.#untilHowler <= 0 && up < this.#rush.howlers;
     if (isDue && this.#bring(ZombieKind.howler, BEARINGS, prey)) {
-      this.#untilHowler = HOWLERS.every;
+      this.#untilHowler = HOWLERS_EVERY;
     }
   }
 
-  /** Spread evenly over the push. */
   #bringOx(prey: readonly Prey[], people: number): void {
-    const due = (STAND_TICKS.push * (this.#oxen + 1)) / (this.#push.oxen + 2);
-    if (this.#oxen < this.#push.oxen && (this.#ticks ?? 0) >= due) {
+    this.#untilOx -= 1;
+    if (this.#oxen > 0 && this.#untilOx <= 0) {
       const health = this.#push.health * (1 + OX_PER_PERSON * (people - 1));
-      this.#oxen += this.#bring(ZombieKind.ox, this.#bearings, prey, health) ? 1 : 0;
+      this.#oxen -= this.#bring(ZombieKind.ox, this.#bearings, prey, health) ? 1 : 0;
+      this.#untilOx = OXEN_EVERY;
     }
   }
 
@@ -227,8 +282,13 @@ export class Muster {
     const hasHelmet = kind === ZombieKind.walker && this.#random() < 0.4;
     const zombie = this.#horde.raise({ kind, feet, yaw, hasHelmet }, health);
     const strays = this.#random() < STRAYS ? 0 : Math.sign(this.#random() - 0.5);
-    zombie.side = turned(this.#arrivals.sideOf(feet), strays);
+    zombie.side = this.#goal === null ? turned(this.#sideOf(feet), strays) : NO_SIDE;
     zombie.lane = this.#random() * 2 - 1;
+  }
+
+  #sideOf([x, , z]: Position): Bearing {
+    const [middleX, middleZ] = this.#arrivals.focus;
+    return bearingOf(x - middleX, z - middleZ);
   }
 
   /** To the left and right of where all others come from. */
@@ -241,12 +301,14 @@ export class Muster {
   /** Sides that lie apart from each other, and none that was used last if that is possible. */
   #drawn(last: readonly Bearing[]): readonly Bearing[] {
     const drawn: Bearing[] = [];
+    // Those of the rush after this one, as that is what people have to know.
+    const { sides } = this.#push.rushes[this.#rushes] ?? this.#rush;
     const shuffled = BEARINGS.map((bearing) => ({ bearing, luck: this.#random() + (last.includes(bearing) ? 1 : 0) }))
       .toSorted((one, other) => one.luck - other.luck)
       .map(({ bearing }) => bearing);
     for (const bearing of shuffled) {
       const isApart = drawn.every((other) => stepsBetween(bearing, other) >= APART);
-      if (isApart && drawn.length < this.#push.sides) {
+      if (isApart && drawn.length < sides) {
         drawn.push(bearing);
       }
     }
@@ -261,4 +323,9 @@ function turned(bearing: Bearing, by: number): Bearing {
 function stepsBetween(one: Bearing, other: Bearing): number {
   const steps = Math.abs(one - other);
   return Math.min(steps, BEARINGS.length - steps);
+}
+
+function middleOf(prey: readonly Prey[]): FlatPlace {
+  const sum = (axis: 0 | 2): number => prey.reduce((total, { feet }) => total + feet[axis], 0);
+  return [sum(0) / prey.length, sum(2) / prey.length];
 }

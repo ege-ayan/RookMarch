@@ -1,9 +1,9 @@
-import { BEARINGS, type Bearing, wayTowards } from "@rookmarch/shared/last-stand/bearing";
+import { BEARINGS, Bearing, wayTowards } from "@rookmarch/shared/last-stand/bearing";
 import type { StandPosition } from "@rookmarch/shared/last-stand/positions";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
 
 import type { Random } from "../bots/aim.ts";
-import { CUT_OFF, Flow, type Goal } from "../night/flow.ts";
+import { CLOSED, CUT_OFF, Flow, type Goal } from "../night/flow.ts";
 import { type HordeGrid, LEVELS, NOWHERE } from "../night/horde-grid.ts";
 import { NODES_PER_TICK, type Ways } from "../night/ways.ts";
 import type { Zombie } from "../night/zombie.ts";
@@ -13,6 +13,10 @@ import type { Zombie } from "../night/zombie.ts";
  * `most` steps. That counts from `from` to `to` metres around the position: any nearer, every way is as good.
  */
 const ASTRAY = { free: 0.45, perRadian: 2.5, most: 4, from: 9, to: 60 } as const;
+/** The ways of a side reach this far around the position, in metres. */
+const GROUNDS_METRES = 72;
+/** Nobody goes any further than this to get to people, in steps. */
+const MOST_STEPS = 130;
 /** Here and there the ground costs a step more, in squares of so many metres, so that no two ways share all streets. */
 const ROUGH = { metres: 6, chance: 0.35 } as const;
 /** So many steps of a detour are nothing to somebody who would rather go that way. */
@@ -23,8 +27,11 @@ const LANE = { radians: 0.8, fades: 14 } as const;
 /** A way to people for each side of the world, so that a horde closes in on a position instead of filing into it. */
 export class Approaches implements Ways {
   readonly #grid: HordeGrid;
-  readonly #position: StandPosition;
+  readonly #random: Random;
+  #position: StandPosition;
   readonly #shortest: Flow;
+  /** What the ways of each side cost, which changes with the position. */
+  readonly #tolls: readonly Uint8Array[];
   readonly #bySide: readonly Flow[];
   /** The shortest way comes up again after each of the others. */
   readonly #order: readonly Flow[];
@@ -32,10 +39,21 @@ export class Approaches implements Ways {
 
   constructor(grid: HordeGrid, position: StandPosition, random: Random) {
     this.#grid = grid;
+    this.#random = random;
     this.#position = position;
-    this.#shortest = new Flow(grid);
-    this.#bySide = BEARINGS.map((bearing) => new Flow(grid, tollsOf(grid, position, bearing, random)));
+    this.#shortest = new Flow(grid, null, MOST_STEPS);
+    this.#tolls = BEARINGS.map(() => new Uint8Array(grid.nodeCount));
+    this.#bySide = this.#tolls.map((tolls) => new Flow(grid, tolls));
     this.#order = this.#bySide.flatMap((flow) => [this.#shortest, flow]);
+    this.lead(position);
+  }
+
+  /** From now on they close in on this position. */
+  lead(position: StandPosition): void {
+    this.#position = position;
+    for (const [index, tolls] of this.#tolls.entries()) {
+      setTolls(tolls, this.#grid, position, { bearing: BEARINGS[index] ?? Bearing.north, random: this.#random });
+    }
   }
 
   stepsFrom(node: number): number {
@@ -88,23 +106,30 @@ export class Approaches implements Ways {
 }
 
 /** What each node costs besides its steps for those who come from one side. */
-function tollsOf(grid: HordeGrid, { at }: StandPosition, bearing: Bearing, random: Random): Uint8Array {
+function setTolls(
+  tolls: Uint8Array,
+  grid: HordeGrid,
+  { at }: StandPosition,
+  { bearing, random }: { bearing: Bearing; random: Random },
+): void {
   const { width, depth } = grid.area;
   const columns = Math.ceil(width / ROUGH.metres);
   const rough = Array.from({ length: columns * Math.ceil(depth / ROUGH.metres) }, () => {
     return random() < ROUGH.chance ? 1 : 0;
   });
   const [sideX, sideZ] = wayTowards(bearing);
-  const tolls = new Uint8Array(grid.nodeCount);
+  tolls.fill(CLOSED);
   for (let cell = 0; cell < width * depth; cell += 1) {
     const [column, row] = [cell % width, Math.floor(cell / width)];
     const [x, z] = [grid.area.x + column + 0.5 - at[0], grid.area.z + row + 0.5 - at[1]];
     const metres = Math.hypot(x, z);
+    if (metres > GROUNDS_METRES) {
+      continue;
+    }
     const aside = Math.abs(shortestTurn(Math.atan2(sideX, sideZ), Math.atan2(x, z))) - ASTRAY.free;
     const isCounted = metres > ASTRAY.from && metres < ASTRAY.to && aside > 0;
     const astray = isCounted ? Math.min(ASTRAY.most, Math.round(aside * ASTRAY.perRadian)) : 0;
     const square = Math.floor(column / ROUGH.metres) + Math.floor(row / ROUGH.metres) * columns;
     tolls.fill(astray + (rough[square] ?? 0), cell * LEVELS, (cell + 1) * LEVELS);
   }
-  return tolls;
 }

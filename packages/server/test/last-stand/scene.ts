@@ -1,10 +1,10 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
-import { atLastStand } from "@rookmarch/shared/last-stand/positions";
-import { STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
+import { atLastStand, positionOn } from "@rookmarch/shared/last-stand/positions";
+import { pushAt, STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { mapOf } from "@rookmarch/shared/maps/maps";
-import { buildStage, copyOf } from "@rookmarch/shared/maps/stage";
+import { buildStage, copyOf, groundedAt } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { type HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
@@ -81,10 +81,24 @@ export function shoot(battle: Battle, shooterId: number, victimId: number, damag
 
 /** In seconds. */
 export const PREPARATION = STAND_TICKS.preparation / TICKS_PER_SECOND;
-export const PUSH = STAND_TICKS.push / TICKS_PER_SECOND;
-export const BREATHER = STAND_TICKS.breather / TICKS_PER_SECOND;
+export const PUSH = pushAt(1).ticks / TICKS_PER_SECOND;
+export const MARCH = STAND_TICKS.march / TICKS_PER_SECOND;
 
-/** Goes on to the push with that number, and lets nobody be hurt until then. */
-export function goTo(scene: Scene, push: number): void {
-  pass(scene.battle, PREPARATION + (push - 1) * (PUSH + BREATHER) + 1, unharmed(scene));
+/** Puts everybody at a position, wherever they are. */
+export function bringTo({ battle, people }: Scene, leg: number): void {
+  const { places } = positionOn(MapId.mortain, leg).start;
+  for (const [index, fighter] of people.entries()) {
+    const feet = groundedAt(battle.stage.world, places[index] ?? [0, 0]);
+    fighter.place({ ...fighter.soldier.body, feet });
+  }
+}
+
+/** Goes on until the push at that position has just begun, and lets nobody be hurt until then. */
+export function goTo(scene: Scene, leg: number): void {
+  pass(scene.battle, PREPARATION + 1, unharmed(scene));
+  if (leg > 0) {
+    pass(scene.battle, PUSH, unharmed(scene));
+    bringTo(scene, leg);
+    pass(scene.battle, MARCH + PREPARATION, unharmed(scene));
+  }
 }

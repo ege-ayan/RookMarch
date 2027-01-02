@@ -454,6 +454,7 @@ export class Match {
         return true;
       case ClientMessageType.purchase:
         this.#night?.sell(fighter, message);
+        this.#stand?.build(fighter, message);
         return true;
       case ClientMessageType.respawn:
         fighter.ask();

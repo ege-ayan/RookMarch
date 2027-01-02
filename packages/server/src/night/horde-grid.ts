@@ -185,6 +185,23 @@ export class HordeGrid {
     }
   }
 
+  /** Marks with 1 every node that people can walk to from this one, without climbing anywhere. */
+  walkableFrom(start: number): Uint8Array {
+    const marks = new Uint8Array(this.nodeCount);
+    const waiting = start === NOWHERE ? [] : [start];
+    for (let node = waiting.pop(); node !== undefined; node = waiting.pop()) {
+      const here = node;
+      marks[here] = 1;
+      this.eachEntry(here, (from) => {
+        if (marks[from] === 0 && this.isStep(from, here)) {
+          marks[from] = 1;
+          waiting.push(from);
+        }
+      });
+    }
+    return marks;
+  }
+
   waysFrom(node: number): Way[] {
     const cell = Math.floor(node / LEVELS);
     const level = node % LEVELS;

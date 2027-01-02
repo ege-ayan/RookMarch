@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { goTo, PREPARATION, pass, standWith, unharmed } from "./scene.ts";
 
-const [X, Z] = positionOn(MapId.mortain).at;
+const [X, Z] = positionOn(MapId.mortain, 0).at;
 
 describe("the horde of a last stand", () => {
   it("comes on a broad front and never in single file", () => {
@@ -35,7 +35,7 @@ describe("the horde of a last stand", () => {
     pass(scene.battle, PREPARATION, unharmed(scene));
     const seen = new Set<number>();
     const sides: number[] = [];
-    pass(scene.battle, 30, () => {
+    pass(scene.battle, 22, () => {
       unharmed(scene)();
       for (const { id, feet } of scene.stand.poses) {
         if (!seen.has(id)) {
@@ -46,7 +46,7 @@ describe("the horde of a last stand", () => {
       }
     });
     expect(new Set(sides).size).toBeGreaterThanOrEqual(4);
-    expect(sides.length).toBeGreaterThanOrEqual(crowdOf(pushAt(1), 6));
+    expect(sides.length).toBeGreaterThanOrEqual(crowdOf(pushAt(1).rushes[0] ?? { crowd: 1 }, 6));
   });
 
   it("shares people among it instead of all going for one", () => {
@@ -65,7 +65,7 @@ describe("the horde of a last stand", () => {
 
   it("rushes again and again, and tells from where before it does", () => {
     const scene = standWith(1);
-    goTo(scene, 1);
+    goTo(scene, 0);
     const { battle, stand } = scene;
     pass(battle, 12, unharmed(scene));
     const { rushAt, bearings, rushes } = stand.state;
@@ -77,14 +77,25 @@ describe("the horde of a last stand", () => {
     expect(stand.state).toMatchObject({ rushes: 2, bearings });
   });
 
-  it("sends packs of runners in the second push", () => {
+  it("sends packs of runners with the second rush", () => {
     const scene = standWith(4);
-    goTo(scene, 2);
+    goTo(scene, 0);
     let most = 0;
-    pass(scene.battle, 60, () => {
+    pass(scene.battle, 45, () => {
       unharmed(scene)();
       most = Math.max(most, scene.stand.poses.filter(({ kind }) => kind === ZombieKind.runner).length);
     });
     expect(most).toBeGreaterThanOrEqual(3);
+  });
+
+  it("gets to people at the last position too", () => {
+    const scene = standWith(2);
+    goTo(scene, 1);
+    let hasHurt = false;
+    pass(scene.battle, 30, () => {
+      hasHurt ||= scene.people.some(({ isHurt }) => isHurt);
+      unharmed(scene)();
+    });
+    expect(hasHurt).toBe(true);
   });
 });
