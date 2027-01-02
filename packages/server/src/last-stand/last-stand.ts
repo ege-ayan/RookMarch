@@ -104,6 +104,8 @@ export class LastStand implements Foes {
   #phase: StandPhase = StandPhase.preparation;
   /** Counts the pushes, from 1 on. */
   #push = 1;
+  /** How many pushes people have held. */
+  #held = 0;
   #endsAt: number;
   /** For how many ticks nobody has been at the position. */
   #overrunTicks = 0;
@@ -128,7 +130,8 @@ export class LastStand implements Foes {
       const isSilent = condition === Condition.silence && this.#phase !== StandPhase.march;
       const isUnknown = isSilent || this.#phase === StandPhase.crossroads;
       this.#state = {
-        ...{ phase: this.#phase, position: this.#number, condition, push: this.#push, endsAt: this.#endsAt },
+        ...{ phase: this.#phase, position: this.#number, condition, push: this.#push },
+        ...{ held: this.#held, endsAt: this.#endsAt },
         ...{ bearings: isUnknown ? [] : muster.bearings, choices: crossroads.choices, drop: supplies.drop },
         ...{ rush: muster.kind, rushes: muster.rushes },
         ...{ parts: devices.parts, caches: caches.places, devices: devices.all },
@@ -181,6 +184,7 @@ export class LastStand implements Foes {
     const { tick } = this.#setup.battle;
     this.#field = opened(this.#setup, this.#field.past[0] ?? null);
     this.#push = 1;
+    this.#held = 0;
     this.#overrunTicks = 0;
     this.#isFortified = false;
     this.#enter(StandPhase.preparation, tick + STAND_TICKS.preparation);
@@ -189,6 +193,14 @@ export class LastStand implements Foes {
   equip(fighter: Fighter): void {
     fighter.respawnsByItself = true;
     this.#field.rucksacks.equip(fighter);
+    this.#isStale = true;
+  }
+
+  left({ id }: Fighter): void {
+    const { aid, crossroads, rucksacks } = this.#field;
+    for (const keeper of [aid, crossroads, rucksacks]) {
+      keeper.forget(id);
+    }
     this.#isStale = true;
   }
 
@@ -272,7 +284,6 @@ export class LastStand implements Foes {
     if (battle.fighters.length === 0 || battle.standings.isOver) {
       return;
     }
-    this.#field.rucksacks.forgetAllBut(battle.fighters);
     this.#fortify();
     const prey = this.#listen();
     this.#letThemAct(prey);
@@ -443,6 +454,7 @@ export class LastStand implements Foes {
   #choose(): void {
     const { muster, aid, crossroads, rucksacks, past } = this.#field;
     const { battle, random } = this.#setup;
+    this.#held = this.#push;
     muster.end();
     aid.relieve(FULL_HEALTH);
     crossroads.open(drawChoices({ map: battle.stage.map.id, push: this.#push, past }, random));

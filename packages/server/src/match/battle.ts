@@ -119,6 +119,8 @@ export type Foes = {
   landed: (burst: Burst) => void;
   /** Someone comes into the fight, or back into it. */
   equip: (fighter: Fighter) => void;
+  /** Somebody has gone for good, and their id may go to somebody else. */
+  left?: (fighter: Fighter) => void;
   /** These blocks have been broken or built. */
   groundChanged: (blocks: readonly Block[]) => void;
   /** Lets a tick pass. */
@@ -362,6 +364,7 @@ export class Battle {
     this.#fighters.delete(fighter.id);
     this.#scoreboard.remove(fighter.id);
     this.#honours.forget(fighter.id);
+    this.#foes?.left?.(fighter);
   }
 
   /** Lets somebody go on for another team, from its base and with the next life. */
@@ -760,6 +763,10 @@ export class Battle {
 
   /** Nobody can stay at a gun that is broken. */
   #scrap({ shooter, gunId, damage }: Scrap): void {
+    // Shots are fired at what the shooter saw, and since then somebody may have taken it down.
+    if (!this.#vehicles.battery.has(gunId)) {
+      return;
+    }
     const { isBroken, gunnerId } = this.#vehicles.scrap(gunId, damage);
     if (isBroken && shooter.id < FIRST_FOE_ID) {
       this.#events.hit(shooter.id, { part: HitPart.armour, isKill: true });

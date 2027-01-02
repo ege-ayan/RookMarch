@@ -40,6 +40,8 @@ export class NameTags {
   readonly #elements = new Map<number, Shown>();
   #written: readonly Box[] = [];
   #framesToReading = 0;
+  /** Of the picture when the names were measured, as they grow with it. */
+  #measuredIn: Size = { width: 0, height: 0 };
 
   constructor(container: HTMLElement) {
     this.#container = container;
@@ -52,6 +54,7 @@ export class NameTags {
       this.#write(tag);
     }
     const { clientWidth, clientHeight } = this.#container;
+    this.#fitTo({ width: clientWidth, height: clientHeight });
     const wanted = tags.map(({ id, place, look }) => {
       const { width, height } = this.#sizeOf(id);
       const [x, y] = [Math.round(place.x * clientWidth), Math.round(place.y * clientHeight)];
@@ -94,6 +97,16 @@ export class NameTags {
     if (isNeeded && this.#framesToReading <= 0) {
       this.#framesToReading = FRAMES_PER_READING;
       this.#written = writtenBoxes(this.#container);
+    }
+  }
+
+  #fitTo({ width, height }: Size): void {
+    if (width === this.#measuredIn.width && height === this.#measuredIn.height) {
+      return;
+    }
+    this.#measuredIn = { width, height };
+    for (const shown of this.#elements.values()) {
+      shown.size = null;
     }
   }
 

@@ -18,21 +18,20 @@ type StandResultProps = { stand: HudStand; standings: Standings; secondsLeft: nu
 
 /** How a last stand has ended, how far people got, and what each of them has done. */
 export function StandResult({ stand, standings, secondsLeft }: StandResultProps): JSX.Element {
-  const { phase, push, path } = stand;
+  const { phase, push, held, path } = stand;
   const isHeld = phase === StandPhase.dawn;
-  // The push in which it was lost does not count.
-  const pushes = isHeld ? push : push - 1;
-  const nights = Math.floor(pushes / PUSHES_PER_NIGHT);
+  const nights = Math.floor(held / PUSHES_PER_NIGHT);
   const shown = path.slice(-MOST_STOPS);
   return (
     <div class="stand-result" role="status">
       <h1 class={isHeld ? "held-out" : ""}>{isHeld ? "Dawn" : "Overrun"}</h1>
       <p>
-        {counted(pushes, "push", "pushes")} held{nights > 0 && `, and with them ${counted(nights, "night", "nights")}`}
+        {counted(held, "push", "pushes")} held{nights > 0 && `, and with them ${counted(nights, "night", "nights")}`}
       </p>
       <ol aria-label="Where you have been">
         {shown.map((name, index) => {
-          const hasHeld = isHeld || index < shown.length - 1;
+          // The last one is that of the latest push.
+          const hasHeld = push - (shown.length - 1 - index) <= held;
           return (
             // People may come back to a position.
             <li key={index} class={hasHeld ? "held-out" : ""}>

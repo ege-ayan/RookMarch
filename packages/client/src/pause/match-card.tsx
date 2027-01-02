@@ -121,15 +121,14 @@ const DEADLINES: Readonly<Record<StandPhase, string>> = {
 };
 
 function Stand({ stand }: { stand: HudStand }): JSX.Element {
-  const { phase, push, night, pushOfNight, position, condition, finds, secondsLeft } = stand;
-  const isHeld = phase === StandPhase.crossroads || phase === StandPhase.dawn;
+  const { phase, held, night, pushOfNight, position, condition, finds, secondsLeft } = stand;
   return (
     <>
       <Figures
         of={[
           [night, "night"],
           [`${pushOfNight} of ${PUSHES_PER_NIGHT}`, "push"],
-          [isHeld ? push : push - 1, "pushes held"],
+          [held, "pushes held"],
           [clock(secondsLeft), DEADLINES[phase]],
         ]}
       />

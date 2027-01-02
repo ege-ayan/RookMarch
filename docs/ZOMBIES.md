@@ -135,7 +135,7 @@ The first version sent all of them one by one along the same shortest way, and t
 - A position is a place that people can see and walk around, and no fortress. Walls that are broken stay broken for the whole night.
 - **The night is lost when it is overrun:** when nobody has been in it for 20 seconds of a push. Somebody who is down there still counts. Whoever comes back wins that time back at half the speed.
 - They lie so far apart that somebody runs from one to the next in about half a minute. There are six of them on Mortain: the market square, the chapel, the hill farm, the south crossroads, the bridge and the abbey gate. Each time begins at another one.
-- The night is also lost as soon as nobody is standing any more.
+- The night is also lost as soon as nobody is standing any more, and nobody can still get up alone.
 
 ### People
 

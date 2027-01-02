@@ -3,9 +3,10 @@ import { positionOn } from "@rookmarch/shared/last-stand/positions";
 import { crowdOf } from "@rookmarch/shared/last-stand/pushes";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
+import { STAND_PLAYERS } from "@rookmarch/shared/rules";
 import { describe, expect, it } from "vitest";
 
-import { goTo, PREPARATION, pass, standWith, unharmed } from "./scene.ts";
+import { choose, goTo, PREPARATION, PUSH, pass, standWith, unharmed } from "./scene.ts";
 
 const [X, Z] = positionOn(MapId.mortain, 0).at;
 
@@ -97,5 +98,22 @@ describe("the horde of a last stand", () => {
       unharmed(scene)();
     });
     expect(hasHurt).toBe(true);
+  });
+
+  it("never has more than 120 up, with all that come on top", () => {
+    const scene = standWith(STAND_PLAYERS);
+    const { battle, stand } = scene;
+    let most = 0;
+    const watch = (): void => {
+      unharmed(scene)();
+      most = Math.max(most, stand.poses.length);
+    };
+    goTo(scene, 1);
+    pass(battle, PUSH, watch);
+    expect(most).toBe(120);
+    // The supplies come down meanwhile, and draw some more.
+    pass(battle, choose(scene) / 2, watch);
+    expect(stand.state.drop).not.toBeNull();
+    expect(most).toBe(120);
   });
 });

@@ -1,8 +1,8 @@
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import { Color, Group, InstancedMesh, type Matrix4, Object3D, type ShaderMaterial } from "three";
+import { Color, Group, InstancedMesh, Matrix4, Object3D, type ShaderMaterial } from "three";
 
 import type { Haze } from "../finish.ts";
-import { SOLDIER_VOXEL_METRES } from "../soldiers/soldier-model.ts";
+import { SHIN_LENGTH, SOLDIER_VOXEL_METRES, UPPER_ARM_LENGTH } from "../soldiers/soldier-model.ts";
 import { modelGeometry, type Solid } from "../solid/box-model.ts";
 import { shining, solidMaterial } from "../solid/solid-material.ts";
 import { complexionOf, DEAD_EYES, tintOf } from "../zombies/complexion.ts";
@@ -11,15 +11,15 @@ import type { ShownPiece, ShownZombie } from "../zombies/zombies-view.ts";
 import { FALLEN_PARTS, FallenPart, FIGURES, Figure, fallenModel, figureOf } from "./fallen-model.ts";
 import { FallenRig } from "./fallen-rig.ts";
 
-/** Up and lying about, of each figure. */
+/** Up and lying about, of each figure. No more than 120 are ever up, and of great ones there may be many. */
 const CAPACITY: Readonly<Record<Figure, number>> = {
   [Figure.american]: 110,
   [Figure.german]: 110,
   [Figure.soviet]: 110,
   [Figure.runningAmerican]: 80,
   [Figure.runningGerman]: 80,
-  [Figure.operator]: 16,
-  [Figure.ox]: 8,
+  [Figure.operator]: 40,
+  [Figure.ox]: 120,
 };
 /** There are two of these on everybody. */
 const PAIRED: ReadonlySet<FallenPart> = new Set([FallenPart.shin, FallenPart.foot, FallenPart.stump]);
@@ -34,16 +34,34 @@ const LAMP = {
   loud: shining(new Color("#ff9a3a").multiplyScalar(2.4)),
 } as const;
 
+/** A part that flies about, and how far it hangs below the joint at which that came off, in voxels. */
+type Limb = { part: FallenPart; below: number };
+
 /** What of a model flies about when it comes off. */
-const PIECES: ReadonlyMap<ShownPiece["part"], readonly FallenPart[]> = new Map<
-  ShownPiece["part"],
-  readonly FallenPart[]
->([
-  ["head", [FallenPart.head, FallenPart.hair]],
-  ["helmet", [FallenPart.helmet]],
-  ["arm", [FallenPart.foreLeft]],
-  ["thigh", [FallenPart.thighLeft]],
-  ["shin", [FallenPart.shin]],
+const PIECES: ReadonlyMap<ShownPiece["part"], readonly Limb[]> = new Map<ShownPiece["part"], readonly Limb[]>([
+  [
+    "head",
+    [
+      { part: FallenPart.head, below: 0 },
+      { part: FallenPart.hair, below: 0 },
+    ],
+  ],
+  ["helmet", [{ part: FallenPart.helmet, below: 0 }]],
+  [
+    "arm",
+    [
+      { part: FallenPart.upperLeft, below: 0 },
+      { part: FallenPart.foreLeft, below: UPPER_ARM_LENGTH },
+    ],
+  ],
+  ["thigh", [{ part: FallenPart.thighLeft, below: 0 }]],
+  [
+    "shin",
+    [
+      { part: FallenPart.shin, below: 0 },
+      { part: FallenPart.foot, below: SHIN_LENGTH },
+    ],
+  ],
 ]);
 
 /** Draws the fallen of a battle who have got up again, and what is left of them. */
@@ -53,6 +71,7 @@ export class FallenView {
   readonly #rig = new FallenRig();
   readonly #figures: ReadonlyMap<Figure, ReadonlyMap<FallenPart, InstancedMesh>>;
   readonly #loose = new Object3D();
+  readonly #hanging = new Matrix4();
 
   constructor(haze: Haze) {
     this.#material = solidMaterial(haze);
@@ -115,8 +134,9 @@ export class FallenView {
     this.#loose.position.set(...place);
     this.#loose.rotation.set(...turn);
     this.#loose.updateMatrix();
-    for (const one of PIECES.get(part) ?? []) {
-      this.#add(figureOf(kind, luck), one, this.#loose.matrix, tintOf(luck));
+    for (const { part: one, below } of PIECES.get(part) ?? []) {
+      this.#hanging.makeTranslation(0, -below, 0).premultiply(this.#loose.matrix);
+      this.#add(figureOf(kind, luck), one, this.#hanging, tintOf(luck));
     }
   }
 

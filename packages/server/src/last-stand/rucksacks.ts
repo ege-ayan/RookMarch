@@ -78,14 +78,10 @@ export class Rucksacks {
     }
   }
 
-  /** Somebody else may come in with the number of whoever has left. */
-  forgetAllBut(fighters: readonly Fighter[]): void {
-    const ids = new Set(fighters.map(({ id }) => id));
-    for (const finds of [this.#held, this.#offers]) {
-      for (const id of Array.from(finds.keys()).filter((one) => !ids.has(one))) {
-        finds.delete(id);
-      }
-    }
+  /** Somebody else may come in with the id of whoever has left. */
+  forget(playerId: number): void {
+    this.#held.delete(playerId);
+    this.#offers.delete(playerId);
   }
 
   #apply(fighter: Fighter, find: Find): void {

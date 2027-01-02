@@ -12,6 +12,7 @@ import {
 import { Find } from "@rookmarch/shared/last-stand/finds";
 import { type BuildOrder, floorNear, hindranceAt, isInArmsReach } from "@rookmarch/shared/last-stand/placing";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
+import { groundedAt } from "@rookmarch/shared/maps/stage";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
@@ -129,7 +130,9 @@ export class Devices {
   settle(): void {
     for (const device of this.#standing.values()) {
       const [x, y, z] = device.place;
-      device.place = floorNear(this.#battle.stage.world, [x, z], y) ?? device.place;
+      const { world } = this.#battle.stage;
+      // The next floor may be far below, as in a house that has lost one.
+      device.place = floorNear(world, [x, z], y) ?? groundedAt(world, [x, z]);
     }
   }
 

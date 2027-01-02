@@ -16,7 +16,7 @@ const FLOOR = 5;
 const world = new VoxelWorld(() => FLOOR * 2);
 world.fill({ from: [0, 0, 0], to: [100, FLOOR * 2, 100] }, Material.soil);
 
-const NOTHING: BuilderPresses = { number: null, build: false, turn: false };
+const NOTHING: BuilderPresses = { build: false, turn: false };
 const WIRE = 4;
 const GUN = 5;
 const BLADE = 3;
@@ -109,15 +109,16 @@ type Scene = { yaw?: number } & Partial<Pick<StandState, "devices" | "phase">>;
 function advance(
   builder: Builder,
   { yaw = 0, devices = [], phase = StandPhase.preparation }: Scene,
-  presses: Partial<BuilderPresses> = {},
+  { number = null, ...presses }: Partial<BuilderPresses> & { number?: number | null } = {},
   seconds = LATER,
 ): Site {
   const stand: StandState = {
-    ...{ phase, position: 0, condition: Condition.none, push: 1, endsAt: 0, choices: [], bearings: [] },
+    ...{ phase, position: 0, condition: Condition.none, push: 1, held: 0, endsAt: 0, choices: [], bearings: [] },
     ...{ rush: RushKind.walkers, rushes: 0, rushAt: 0, drop: null },
     ...{ parts: 2, caches: [], devices, overrun: 0, defenders: [] },
   };
   const soldier = freshSoldier([20, FLOOR, 20], PRESETS[Trade.rifleman][Team.allies]);
+  builder.choose(number, phase);
   return builder.advance(
     { finds: NO_FINDS, soldier, eyes: [20, FLOOR + 1.6, 20], yaw, pitch: -Math.PI / 4 },
     { stand, world, secondsUntil: (tick) => tick },

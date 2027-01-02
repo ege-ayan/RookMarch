@@ -98,6 +98,12 @@ export class Aid {
     return casualty.helpTicks !== before || !victim.isDown;
   }
 
+  /** Somebody else may come in with the id of whoever has left. */
+  forget(playerId: number): void {
+    this.#casualties.delete(playerId);
+    this.#spent.delete(playerId);
+  }
+
   /** A push or a march is over: everybody gets up, comes back and finds ammunition. */
   relieve(fullHealth: number): void {
     this.#spent.clear();

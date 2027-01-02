@@ -299,6 +299,7 @@ it("arrives as it was sent", () => {
       position: 1,
       condition: Condition.fog,
       push: 2,
+      held: 1,
       parts: 7,
       endsAt: 70_000,
       overrun: 0.2,
