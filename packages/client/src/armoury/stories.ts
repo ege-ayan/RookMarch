@@ -206,6 +206,10 @@ export const WEAPON_STORIES: Readonly<Record<HandWeapon, Story>> = {
     role: "Blade",
     text: "Slow to lift. Whoever is still on their feet after it stands somewhere else.",
   },
+  [Weapon.flamethrower]: {
+    role: "Wonder",
+    text: "A stream of fire that goes through everybody and stays with them. It only falls from the sky in a last stand.",
+  },
   [Weapon.owen]: {
     role: "Submachine gun",
     text: "Its magazine stands on top, so the mud of the jungle falls out of it. It never stops, which is more than can be said of its owners.",

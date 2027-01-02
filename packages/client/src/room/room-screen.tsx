@@ -2,7 +2,7 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { TEAM_SIZE } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
@@ -30,6 +30,8 @@ type RoomScreenProps = {
 export function RoomScreen(props: RoomScreenProps): JSX.Element {
   const { code, room, settings, order } = props;
   const { plan, lineup, latency } = room;
+  const { mode } = plan.settings;
+  const isTogether = isAgainstTheDead(mode);
   const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
   const self = plan.members.find(({ id }) => id === plan.selfId);
   const isHost = plan.hostId === plan.selfId;
@@ -38,14 +40,14 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       key={side}
       side={side}
       team={teams[side]}
-      places={TEAM_SIZE}
+      places={isTogether ? ROOM_FOR[mode] : TEAM_SIZE}
       plan={plan}
       players={lineup?.players ?? null}
       order={order}
     />
   );
   return (
-    <main class="room">
+    <main class={isTogether ? "room together" : "room"}>
       <header class="room-bar">
         <h1>Room {code}</h1>
         <p>
@@ -65,7 +67,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
         <Begin {...props} isHost={isHost} />
       </LoadoutStage>
-      {column(Side.east)}
+      {!isTogether && column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm
           settings={plan.settings}

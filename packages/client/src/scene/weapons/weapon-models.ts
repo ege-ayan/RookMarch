@@ -71,6 +71,7 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> =
   [Weapon.axe]: others.AXE_MODEL,
   [Weapon.sabre]: others.SABRE_MODEL,
   [Weapon.sledgehammer]: others.SLEDGEHAMMER_MODEL,
+  [Weapon.flamethrower]: others.FLAMETHROWER_MODEL,
 };
 
 const TIPS: ReadonlyMap<HandWeapon, Position> = new Map(

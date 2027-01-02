@@ -130,6 +130,6 @@ function litPose(id: number): PlayerPose {
   return {
     ...{ id, feet: HERE, yaw: 0, pitch: 0, lean: 0, weapon: Weapon.garand },
     ...{ isCrouched: false, isProne: false, isAiming: false, isAlive: true, isReloading: false, isParachuting: false },
-    ...{ isMarked: false, isClimbing: false, isLit: true, isSwimming: false },
+    ...{ isMarked: false, isDown: false, isClimbing: false, isLit: true, isSwimming: false },
   };
 }

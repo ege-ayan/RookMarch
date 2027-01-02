@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 import { ROOM_CODE_LENGTH, roomCodeFrom } from "@rookmarch/shared/room-code";
-import { MAX_PLAYERS, Mode } from "@rookmarch/shared/rules";
+import { Mode, ROOM_FOR } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
 import { roomStub } from "./stubs.ts";
@@ -57,7 +57,7 @@ export class LobbyObject extends DurableObject<Env> {
 
   async #fullestOpenRoom(wanted: Mode): Promise<string | undefined> {
     return (await this.#rooms())
-      .filter(({ mode, players, isOpen }) => isOpen && mode === wanted && players < MAX_PLAYERS)
+      .filter(({ mode, players, isOpen }) => isOpen && mode === wanted && players < ROOM_FOR[mode])
       .sort((one, other) => other.players - one.players)[0]?.code;
   }
 

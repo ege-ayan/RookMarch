@@ -329,3 +329,28 @@ export const SLEDGEHAMMER_MODEL: readonly WeaponBox[] = [
   { from: [-2.2, 19.5, -6.6], to: [2.2, 24.3, -6.3], color: EDGE },
   { from: [-2.26, 20.4, -1.4], to: [2.26, 23.6, 1.4], color: RUST },
 ];
+
+/** Pipes around a tank, and a small flame that never goes out. */
+export const FLAMETHROWER_MODEL: readonly WeaponBox[] = [
+  { from: [-0.8, -5, -0.4], to: [0.8, -1, 1.9], color: "#573d24" },
+  { from: [-0.3, -3.2, -3.6], to: [0.3, -2.8, -0.2], color: "#33363a" },
+  { from: [-0.9, -3.8, 5], to: [0.9, -0.4, 14], color: "#7b5a36" },
+  { from: [-1, -5, 14], to: [1, -0.2, 16], color: "#7b5a36" },
+  { from: [-1.2, -1.4, -10], to: [1.2, 1.4, 5], color: "#33363a" },
+  { from: [-0.6, 1.4, -8], to: [0.6, 2, 3], color: "#a8673c" },
+  { from: [1.2, -0.4, -7], to: [2, 0.4, 2], color: "#a8673c" },
+  ...asPart(WeaponPart.magazine, [
+    { from: [-1.8, -8, -12], to: [1.8, -1.6, -5.4], color: "#9c3227" },
+    { from: [-1.4, -8.8, -11.4], to: [1.4, -8, -6], color: "#6d221a" },
+    { from: [-1.86, -4.6, -12.1], to: [1.86, -3.6, -5.3], color: "#c9b83f" },
+    { from: [-0.5, -1.8, -9.4], to: [0.5, -1.2, -8], color: "#b08a3c" },
+  ]),
+  { from: [1.4, 0.8, -4], to: [2.6, 2, -2.8], color: "#9c3227", part: WeaponPart.bolt },
+  { from: [-0.8, -0.7, -34], to: [0.8, 0.9, -10], color: "#33363a" },
+  ...[-14, -18, -22, -26].map((z): ModelBox => ({ from: [-1.1, -1, z], to: [1.1, 1.2, z + 1.2], color: "#22252a" })),
+  { from: [-0.35, -1.7, -33], to: [0.35, -1.1, -10], color: "#a8673c" },
+  { from: [-1.5, -1.4, -37], to: [1.5, 1.6, -34], color: "#22252a" },
+  { from: [-1, -0.9, -38], to: [1, 1.1, -37], color: "#14150f" },
+  { from: [-0.4, -2.3, -37.6], to: [0.4, -1.4, -36], color: "#ff9a3a" },
+  ...beadSight(-33, -8, 1.6),
+];

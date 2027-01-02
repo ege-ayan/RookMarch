@@ -54,6 +54,8 @@ export class Controls {
   zoom = 1;
   /** The number keys mean something else than weapons. */
   isChoosing = false;
+  /** The player has no weapon in their hands, and a click means something else than a shot. */
+  isBuilding = false;
   lamp: Lamp = Lamp.none;
   /** A torch gives away whoever does not expect it. Nobody gets far without headlamps. */
   readonly #lit: Record<Lamp, boolean> = {
@@ -222,6 +224,17 @@ export class Controls {
     return number;
   }
 
+  /** Whether the player wanted to fire, or to load, since this was last asked. */
+  takeClicks(): { fire: boolean; reload: boolean } {
+    const { fire, reload } = this.#keys;
+    if (this.isBuilding) {
+      // Or else a click that has built something is a shot as well, if the tool is put away before the next tick.
+      this.#pressed.delete(fire);
+      this.#pressed.delete(reload);
+    }
+    return { fire: this.#tapped.delete(fire), reload: this.#tapped.delete(reload) };
+  }
+
   /** Whether the key for the map was pressed since this was last asked. */
   takeMap(): boolean {
     return this.#tapped.delete(this.#keys.map);
@@ -279,9 +292,9 @@ export class Controls {
       sprint: this.#isHeld(Action.sprint),
       crouch: this.#isHeld(Action.crouch),
       prone: this.#isLying,
-      fire: this.#isAsked(Action.fire),
-      aim: this.#isHeld(Action.aim),
-      reload: this.#isAsked(Action.reload),
+      fire: !this.isBuilding && this.#isAsked(Action.fire),
+      aim: !this.isBuilding && this.#isHeld(Action.aim),
+      reload: !this.isBuilding && this.#isAsked(Action.reload),
       use: this.#isAsked(Action.use),
       utility: this.#isAsked(Action.utility),
       melee: this.#isAsked(Action.melee),
@@ -349,7 +362,7 @@ export class Controls {
       return;
     }
     const { sensitivity, aimSensitivity } = this.#handling;
-    const share = this.#isHeld(Action.aim) ? aimSensitivity : 1;
+    const share = !this.isBuilding && this.#isHeld(Action.aim) ? aimSensitivity : 1;
     const scale = (RADIANS_PER_STEP * sensitivity * share) / this.zoom;
     this.yaw -= movementX * scale;
     this.pitch = withinReach(this.pitch - movementY * scale);
@@ -363,7 +376,8 @@ export class Controls {
     }
     this.#regainLock();
     const digit = DIGIT.exec(code)?.[1];
-    if (digit !== undefined) {
+    // A key that is held would take something up and put it away again, over and over.
+    if (digit !== undefined && !repeat) {
       this.#number = Number(digit);
     }
     const isOfGame = digit !== undefined || Object.values(this.#keys).includes(code);

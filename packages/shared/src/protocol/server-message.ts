@@ -3,6 +3,7 @@ import { HAND_WEAPONS, Weapon } from "../combat/arsenal.ts";
 import type { DroppedWeapon } from "../combat/dropped-weapons.ts";
 import { type Loadout, TRADES, type Trade } from "../combat/loadouts.ts";
 import { MEDALS, type Medal, TITLES, type Title } from "../honours.ts";
+import type { StandState } from "../last-stand/stand-state.ts";
 import type { MapId } from "../maps/game-map.ts";
 import { HOURS, type Hour } from "../maps/hour.ts";
 import { MAP_IDS } from "../maps/maps.ts";
@@ -36,6 +37,16 @@ import {
   writeBlockPlace,
   writeChunkChanges,
 } from "./chunk-changes.ts";
+import {
+  FALL_BYTES,
+  type FallNews,
+  readFall,
+  readZombiePose,
+  writeFall,
+  writeZombiePose,
+  ZOMBIE_POSE_BYTES,
+  type ZombiePose,
+} from "./horde-messages.ts";
 import { readLoadout, writeLoadout } from "./loadout-bytes.ts";
 import { MOST_ACTOR_BYTES, readActor, writeActor } from "./own-state.ts";
 import {
@@ -63,6 +74,7 @@ import {
   writePlace,
 } from "./quantities.ts";
 import { type PlanNews, planBytes, readPlan, writePlan } from "./room-messages.ts";
+import { readStandState, standStateBytes, writeStandState } from "./stand-messages.ts";
 
 export const ServerMessageType = {
   welcome: 1,
@@ -82,6 +94,8 @@ export const ServerMessageType = {
   restart: 15,
   blocks: 16,
   nextMap: 17,
+  horde: 18,
+  fall: 19,
   plan: 21,
   stock: 22,
   zones: 23,
@@ -91,6 +105,7 @@ export const ServerMessageType = {
   strongholds: 27,
   droppedWeapons: 28,
   beacon: 29,
+  stand: 30,
 } as const;
 export type ServerMessageType = (typeof ServerMessageType)[keyof typeof ServerMessageType];
 
@@ -126,10 +141,13 @@ export type ShotNews = {
 export const HitPart = { body: 0, head: 1, armour: 2 } as const;
 export type HitPart = (typeof HitPart)[keyof typeof HitPart];
 
-/** The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. */
-export type HitNews = { part: HitPart; isKill: boolean };
+/**
+ * The receiver has hit someone, or a vehicle. `isKill` is true for the last hit that either could take. Only the dead
+ * tell how much `damage` it did.
+ */
+export type HitNews = { part: HitPart; isKill: boolean; damage?: number };
 
-/** `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. */
+/** `downed` is an aircraft shot down with its pilot, and `crash` one that hit the ground by itself. The dead have `mauled` someone. */
 export const KillMeans = {
   shot: 0,
   headshot: 1,
@@ -139,11 +157,15 @@ export const KillMeans = {
   crash: 5,
   blade: 6,
   fall: 7,
+  mauled: 8,
 } as const;
 export type KillMeans = (typeof KillMeans)[keyof typeof KillMeans];
 
 /** Stands in for the shooter of what leaves nobody's hand, as bombs do that somebody has called for. */
 export const NO_SHOOTER = 0xff;
+
+/** Stands for all the dead where someone is named who has killed. */
+export const THE_DEAD = NO_SHOOTER;
 
 /** `weapon` is what they were killed with, null for no weapon at all. */
 export type KillNews = { killerId: number; victimId: number; means: KillMeans; weapon: Weapon | null };
@@ -173,6 +195,9 @@ export type StrikeNews = Breakthrough & {
   isGlancing: boolean;
   organs: readonly TankOrgan[];
 };
+
+/** The dead of a last stand at one tick. */
+export type HordeNews = { tick: number; zombies: ZombiePose[] };
 
 /** What a chunk's blocks add up to, right after everything that was sent before. */
 export type ChunkChecksum = { chunk: number; checksum: number };
@@ -220,6 +245,11 @@ export type ServerMessage =
   | ({ type: typeof ServerMessageType.plan } & PlanNews)
   /** Sent whenever it changes, but not for every kill. */
   | ({ type: typeof ServerMessageType.standings } & Standings)
+  /** All of the dead that are up, several times a second. */
+  | ({ type: typeof ServerMessageType.horde } & HordeNews)
+  | ({ type: typeof ServerMessageType.fall } & FallNews)
+  /** Sent whenever it changes. */
+  | ({ type: typeof ServerMessageType.stand } & StandState)
   /** The vehicles of the receiver's team. Sent whenever they change. */
   | { type: typeof ServerMessageType.stock; stocks: Stock[] }
   /** All zones of the map, in its order. Sent whenever one changes. */
@@ -330,11 +360,14 @@ export function encodeShot({ tick, shooterId, weapon, from, yaw, pitch, speed }:
   return writer.uint16(Math.round(speed * SPEED_STEPS)).finish();
 }
 
-export function encodeHit({ part, isKill }: HitNews): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(3)
+const MOST_DAMAGE_TOLD = 0xffff;
+
+export function encodeHit({ part, isKill, damage = 0 }: HitNews): Uint8Array<ArrayBuffer> {
+  return new ByteWriter(5)
     .uint8(ServerMessageType.hit)
     .uint8(part)
     .uint8(isKill ? 1 : 0)
+    .uint16(Math.min(MOST_DAMAGE_TOLD, Math.round(damage)))
     .finish();
 }
 
@@ -490,6 +523,27 @@ export function encodeRestart(map: MapId, hour: Hour): Uint8Array<ArrayBuffer> {
   return new ByteWriter(3).uint8(ServerMessageType.restart).uint8(map).uint8(hour).finish();
 }
 
+export function encodeHorde(tick: number, zombies: readonly ZombiePose[]): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(6 + zombies.length * ZOMBIE_POSE_BYTES).uint8(ServerMessageType.horde).uint32(tick);
+  writer.uint8(zombies.length);
+  for (const zombie of zombies) {
+    writeZombiePose(writer, zombie);
+  }
+  return writer.finish();
+}
+
+export function encodeFall(news: FallNews): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(1 + FALL_BYTES).uint8(ServerMessageType.fall);
+  writeFall(writer, news);
+  return writer.finish();
+}
+
+export function encodeStand(state: StandState): Uint8Array<ArrayBuffer> {
+  const writer = new ByteWriter(1 + standStateBytes(state)).uint8(ServerMessageType.stand);
+  writeStandState(writer, state);
+  return writer.finish();
+}
+
 export function encodeSpawn(yaw: number): Uint8Array<ArrayBuffer> {
   const writer = new ByteWriter(3).uint8(ServerMessageType.spawn);
   writeAngle(writer, yaw);
@@ -558,7 +612,7 @@ function readServerMessage(reader: ByteReader): ServerMessage {
         speed: reader.uint16() / SPEED_STEPS,
       };
     case ServerMessageType.hit:
-      return { type, part: readMember(reader, HIT_PARTS), isKill: reader.uint8() === 1 };
+      return { type, part: readMember(reader, HIT_PARTS), isKill: reader.uint8() === 1, damage: reader.uint16() };
     case ServerMessageType.hurt:
       return { type, from: readPlace(reader) };
     case ServerMessageType.kill:
@@ -604,6 +658,16 @@ function readServerMessage(reader: ByteReader): ServerMessage {
       return { type, medals: Array.from({ length: reader.uint8() }, () => readMember(reader, MEDALS)) };
     case ServerMessageType.standings:
       return { type, ...readStandings(reader) };
+    case ServerMessageType.horde:
+      return {
+        type,
+        tick: reader.uint32(),
+        zombies: Array.from({ length: reader.uint8() }, () => readZombiePose(reader)),
+      };
+    case ServerMessageType.fall:
+      return { type, ...readFall(reader) };
+    case ServerMessageType.stand:
+      return { type, ...readStandState(reader) };
     case ServerMessageType.stock:
       return { type, stocks: Array.from({ length: reader.uint8() }, () => readStock(reader)) };
     case ServerMessageType.zones:

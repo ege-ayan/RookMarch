@@ -1,6 +1,7 @@
 import { OrderType, type PlanNews, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { type BotPlan, Difficulty, type RoomMember, type Side, votesNeeded } from "@rookmarch/shared/room-plan";
+import { isAgainstTheDead } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
 import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
@@ -66,7 +67,7 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
           members.map((member) => <MemberRow key={member.id} member={member} team={team} plan={plan} order={order} />)}
       </ul>
       {count < places && <p class="free">{count + 1 === places ? "1 place free" : `${places - count} places free`}</p>}
-      {isHost && places > people.length && (
+      {isHost && !isAgainstTheDead(plan.settings.mode) && places > people.length && (
         <BotDesk
           free={places - members.length}
           onAdd={(difficulty, howMany) => {

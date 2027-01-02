@@ -7,6 +7,7 @@ import {
   reaching,
   SEMI_AUTOMATIC,
   SHOTGUN,
+  SMALL_ARM,
   SUBMACHINE_GUN,
 } from "./arm-presets.ts";
 import type { Firearm } from "./firearm.ts";
@@ -185,4 +186,20 @@ export const SLEDGEHAMMER = {
   ticksPerShot: 66,
   force: { damage: 430, from: 4, to: 5, leastShare: 1 },
   pierces: 3,
+} as const satisfies Firearm;
+
+/** A stream that goes through everybody and lets them burn. */
+export const FLAMETHROWER = {
+  ...SMALL_ARM,
+  isAutomatic: true,
+  magazine: 120,
+  ticksPerShot: 3,
+  reloadTicks: TICKS_PER_SECOND * 4,
+  muzzleSpeed: 27,
+  lifetimeTicks: TICKS_PER_SECOND * 0.65,
+  spread: { aimed: 0.05, hip: 0.07 },
+  force: { damage: 12, from: 10, to: 18, leastShare: 0.5 },
+  planeDamage: 1,
+  pellets: 3,
+  pierces: 8,
 } as const satisfies Firearm;

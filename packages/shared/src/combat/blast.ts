@@ -9,12 +9,15 @@ import type { Target } from "./hit-boxes.ts";
 export function blastDamage(world: VoxelWorld, blast: Blast, from: Position, target: Target): number {
   const [x, y, z] = target.feet;
   const { height, eyes } = sizeOf(target);
-  const nearest: Position = [x, Math.min(y + height, Math.max(y, from[1])), z];
+  const { size = 1 } = target;
+  const nearest: Position = [x, Math.min(y + height * size, Math.max(y, from[1])), z];
   const metres = Math.hypot(nearest[0] - from[0], nearest[1] - from[1], nearest[2] - from[2]);
-  const share = 1 - Math.max(0, metres - PLAYER_HALF_WIDTH) / blast.metres;
+  const share = 1 - Math.max(0, metres - PLAYER_HALF_WIDTH * size) / blast.metres;
   if (share <= 0) {
     return 0;
   }
-  const isReached = [eyes, height / 2, 0.2].some((above) => firstObstacle(world, from, [x, y + above, z]) === null);
+  const isReached = [eyes, height / 2, 0.2].some(
+    (above) => firstObstacle(world, from, [x, y + above * size, z]) === null,
+  );
   return isReached ? blast.damage * share : 0;
 }

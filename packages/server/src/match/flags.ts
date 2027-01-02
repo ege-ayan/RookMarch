@@ -28,8 +28,8 @@ export class Flags {
   /** Lets a tick pass. Returns everybody who has just taken one for their team. */
   step(fighters: readonly Fighter[]): Fighter[] {
     // Whoever fires a gun that stands there counts too, but no tank or aircraft can hold a place.
-    const present = fighters.filter(({ isAlive, berth }) => {
-      return isAlive && (berth === null || berth.seat === Seat.gun);
+    const present = fighters.filter(({ isAlive, isDown, berth }) => {
+      return isAlive && !isDown && (berth === null || berth.seat === Seat.gun);
     });
     const captors: Fighter[] = [];
     const states = this.#states.map((before, index) => {

@@ -31,7 +31,7 @@ const VIEWER = { id: 1, team: Team.allies, look: { yaw: 0.2, pitch: 0.1 } };
 
 describe("the soldiers that are seen", () => {
   const seen = (scenery: Partial<typeof NOTHING_SHOWN>) =>
-    shownSoldiers({ ...NOTHING_SHOWN, ...scenery }, ROSTER, new TankSprings());
+    shownSoldiers({ ...NOTHING_SHOWN, ...scenery }, ROSTER, { springs: new TankSprings(), areWeaponsDropped: true });
 
   it("have their weapon in their hands until they fall", () => {
     expect(seen({ poses: [standing(2, ORIGIN)] })).toMatchObject([{ weapon: Weapon.garand, isCarried: false }]);

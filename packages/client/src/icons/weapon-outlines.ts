@@ -17,6 +17,7 @@ import {
   BOMB,
   BOTTLE,
   BULLET,
+  CLAWS,
   CRASH,
   DAGGER,
   DEMOLITION,
@@ -24,6 +25,7 @@ import {
   FALL,
   FALLING_AIRCRAFT,
   GRENADE,
+  HORNS,
   MINE,
   SANDBAGS,
   SIGNAL_SMOKE,
@@ -45,6 +47,7 @@ export const MEANS_OUTLINES: Readonly<Record<KillMeans, Outline>> = {
   [KillMeans.crash]: CRASH,
   [KillMeans.blade]: DAGGER,
   [KillMeans.fall]: FALL,
+  [KillMeans.mauled]: CLAWS,
 };
 
 /** Blades are modelled as they are held, with their points up. */
@@ -70,6 +73,7 @@ const AS_PIXELS: readonly (readonly [Weapon, Outline])[] = [
   [Weapon.ammoBox, AMMO_BOX],
   [Weapon.charge, DEMOLITION],
   [Weapon.ram, CRASH],
+  [Weapon.horns, HORNS],
   [Weapon.molotov, BOTTLE],
   [Weapon.medicineBox, BANDAGE],
   [Weapon.repairKit, SPANNER],

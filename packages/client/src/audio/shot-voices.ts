@@ -137,6 +137,7 @@ export const SHOTS: Readonly<Record<Weapon, ShotSound | ShotVoice>> = {
   [Weapon.il2Bomb]: BOMB,
   [Weapon.charge]: RELEASE,
   [Weapon.ram]: RELEASE,
+  [Weapon.horns]: RELEASE,
   [Weapon.flak]: FLAK,
   [Weapon.owen]: at(SUBMACHINE_GUN, { rate: 0.94 }),
   /** A spring, and something heavy that leaves. */
@@ -195,6 +196,10 @@ export const SHOTS: Readonly<Record<Weapon, ShotSound | ShotVoice>> = {
     tone: { from: 420, to: 240, seconds: 0.05, volume: 0.05 },
   },
   [Weapon.sledgehammer]: BLOW,
+  [Weapon.flamethrower]: {
+    hiss: { from: 900, to: 420, seconds: 0.2, volume: 0.34 },
+    tone: { from: 70, to: 52, seconds: 0.12, volume: 0.16 },
+  },
   [Weapon.molotov]: THROW,
 };
 

@@ -11,10 +11,12 @@ const NEEDS_A_BROWSER = [
   "src/armoury/{callouts,showcase,stage-hands,xray-hand}.ts",
   "src/controls/{controls,pointer}.ts",
   "src/desktop/this-device.ts",
+  "src/last-stand/stand-scene.ts",
   "src/loading/assets.ts",
   "src/map/{battle-map,map-pen,terrain}.ts",
   "src/menu/{backdrop-scene,brick-view,staff-map}.ts",
-  "src/play/{blood,crosshair,frame-meter,game,map-worker,mark,name-tags,reload-ring,spectacle}.ts",
+  "src/night/{dead-bodies,dead-choir,dead-voices,death-sounds,gore-looks,remains,stirring}.ts",
+  "src/play/{blood,crosshair,flame-looks,frame-meter,game,map-worker,mark,name-tags,reload-ring,spectacle,written}.ts",
   "src/settings/settings.ts",
 ];
 

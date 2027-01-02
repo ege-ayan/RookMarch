@@ -2,7 +2,7 @@ import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { mapOf } from "@rookmarch/shared/maps/maps";
 import { Difficulty, type RoomSettings } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, Mode } from "@rookmarch/shared/rules";
 
 export const DIFFICULTY_NAMES: Readonly<Record<Difficulty, string>> = {
   [Difficulty.recruit]: "Recruit",
@@ -22,13 +22,17 @@ export const DIFFICULTY_CLASSES: Readonly<Record<Difficulty, string>> = {
 export const MODE_NAMES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Team deathmatch",
   [Mode.zones]: "Zone capture",
+  [Mode.lastStand]: "Last Stand",
 };
 
 export const HOUR_NAMES: Readonly<Record<Hour, string>> = { [Hour.day]: "Day", [Hour.night]: "Night" };
 
-/** Battles move on to another map unless the host has picked one. */
-export function placeOf({ map }: RoomSettings, first: { map: MapId; hour: Hour }): string {
+/** Battles move on to another map unless the host has picked one. The dead stay where they are. */
+export function placeOf({ mode, map }: RoomSettings, first: { map: MapId; hour: Hour }): string {
   const { name } = mapOf(first.map);
+  if (isAgainstTheDead(mode)) {
+    return name;
+  }
   const place = first.hour === Hour.night ? `${name} by night` : name;
   return map === null ? `${place}, then the others` : place;
 }

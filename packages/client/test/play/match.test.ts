@@ -107,6 +107,7 @@ function eventsOf() {
     ...{ struck: vi.fn<MatchEvents["struck"]>(), honoured: vi.fn<MatchEvents["honoured"]>() },
     ...{ built: vi.fn<MatchEvents["built"]>(), chunksReplaced: vi.fn<MatchEvents["chunksReplaced"]>() },
     standingsChanged: vi.fn<MatchEvents["standingsChanged"]>(),
+    standChanged: vi.fn<MatchEvents["standChanged"]>(),
     zonesChanged: vi.fn<MatchEvents["zonesChanged"]>(),
     strongholdsChanged: vi.fn<MatchEvents["strongholdsChanged"]>(),
     ...{ pointedOut: vi.fn<MatchEvents["pointedOut"]>(), restarted: vi.fn<MatchEvents["restarted"]>() },

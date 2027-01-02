@@ -50,6 +50,7 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.il2Bomb]: "100 kg bombs",
   [Weapon.charge]: "Demolition charge",
   [Weapon.ram]: "Impact",
+  [Weapon.horns]: "Horns",
   [Weapon.ppsh]: "PPSh-41",
   [Weapon.svt40]: "SVT-40",
   [Weapon.dp27]: "DP-27",
@@ -94,6 +95,7 @@ export const WEAPON_NAMES: Readonly<Record<Weapon, string>> = {
   [Weapon.axe]: "Fire axe",
   [Weapon.sabre]: "Cavalry sabre",
   [Weapon.sledgehammer]: "Sledgehammer",
+  [Weapon.flamethrower]: "Dragon",
   [Weapon.molotov]: "Molotovs",
 };
 

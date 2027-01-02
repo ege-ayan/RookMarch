@@ -30,11 +30,11 @@ const MAX_REWIND_TICKS = 15;
 /** Things burst this far in front of what they hit, so that the blast is not inside of it. */
 const BURST_METRES = 0.1;
 
-/** `tankId` is the tank that they sit in, null on foot. */
-export type Shooter = { id: number; team: Team; tankId: number | null };
+/** `tankId` is the tank that they sit in, null on foot. The dead have no team. */
+export type Shooter = { id: number; team: Team | null; tankId: number | null };
 
 /** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */
-export type Combatant = Target & { id: number; team: Team; isSheltered: boolean };
+export type Combatant = Target & { id: number; team: Team | null; isSheltered: boolean };
 
 /** Everyone and everything that can be hit at one tick. */
 export type Moment = {
@@ -305,14 +305,15 @@ function dentsOf(
 }
 
 /** Whether a line may touch someone who stands there. Nearly always it does not, which saves a closer look. */
-function isNear({ feet: [x, y, z] }: Target, from: Position, to: Position): boolean {
+function isNear({ feet: [x, y, z], size = 1 }: Target, from: Position, to: Position): boolean {
+  const reach = BODY_REACH * size;
   return (
-    Math.min(from[0], to[0]) - BODY_REACH < x &&
-    Math.max(from[0], to[0]) + BODY_REACH > x &&
-    Math.min(from[2], to[2]) - BODY_REACH < z &&
-    Math.max(from[2], to[2]) + BODY_REACH > z &&
-    Math.min(from[1], to[1]) - BODY_REACH * 2 < y &&
-    Math.max(from[1], to[1]) + BODY_REACH > y
+    Math.min(from[0], to[0]) - reach < x &&
+    Math.max(from[0], to[0]) + reach > x &&
+    Math.min(from[2], to[2]) - reach < z &&
+    Math.max(from[2], to[2]) + reach > z &&
+    Math.min(from[1], to[1]) - reach * 2 < y &&
+    Math.max(from[1], to[1]) + reach > y
   );
 }
 

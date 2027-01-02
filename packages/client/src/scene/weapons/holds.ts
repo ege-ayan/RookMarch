@@ -46,6 +46,7 @@ const LEFT_HAND_AHEAD = new Map<HandWeapon, number>([
   [Weapon.browning, 17],
   [Weapon.auto5, 19],
   [Weapon.sawnOff, 12],
+  [Weapon.flamethrower, 18],
 ]);
 const USUAL_AHEAD = 21.5;
 

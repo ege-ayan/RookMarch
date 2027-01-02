@@ -17,14 +17,14 @@ import {
   Side,
   votesNeeded,
 } from "@rookmarch/shared/room-plan";
-import { MAX_PLAYERS, type Mode, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, type Mode, ROOM_FOR, TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 
 import type { Random } from "../bots/aim.ts";
 import type { Arena } from "./arena.ts";
 import { isDecentName } from "./decent-name.ts";
 import { type Connection, Match, type MatchMessage } from "./match.ts";
-import { type Hours, hoursFor, mapsFor, type Rotation } from "./rotation.ts";
+import { changedSettings, type Hours, hoursFor, mapsFor, type Rotation } from "./rotation.ts";
 
 type Person = {
   id: number;
@@ -190,6 +190,9 @@ export class Room {
       case ClientMessageType.arrival:
       case ClientMessageType.respawn:
       case ClientMessageType.spawnPoint:
+      case ClientMessageType.build:
+      case ClientMessageType.vote:
+      case ClientMessageType.take:
       case ClientMessageType.beacon:
         this.#play(connection, message);
         break;
@@ -206,7 +209,7 @@ export class Room {
       this.#dismiss(connection, CloseCode.nameRefused);
       return;
     }
-    if (this.#people.size >= MAX_PLAYERS) {
+    if (this.#people.size >= ROOM_FOR[this.mode]) {
       this.#dismiss(connection, CloseCode.roomFull);
       return;
     }
@@ -224,7 +227,7 @@ export class Room {
       this.#match ??= this.#newMatch();
     }
     this.#announce();
-    this.#match?.admit(connection, person);
+    this.#match?.admit(connection, { ...person, side: this.#sideOf(person) });
   }
 
   #play(connection: Connection, message: MatchMessage): void {
@@ -300,16 +303,16 @@ export class Room {
 
   /** The rules stay as they are during a match. */
   #settle(change: Partial<RoomSettings>): void {
-    if (this.#match !== null) {
+    const { mode, map, hour } = this.#settings;
+    const settings = changedSettings(this.#settings, change);
+    if (this.#match !== null || this.#people.size > ROOM_FOR[settings.mode]) {
       return;
     }
-    const { map, hour } = this.#settings;
-    const settings = { ...this.#settings, ...change };
     this.#settings = settings;
-    if (settings.map !== map) {
+    if (settings.mode !== mode || settings.map !== map) {
       this.#maps = mapsFor(settings, this.#setup.random);
     }
-    if (settings.hour !== hour) {
+    if (settings.mode !== mode || settings.hour !== hour) {
       this.#hours = hoursFor(settings, this.#setup.random);
     }
   }
@@ -358,7 +361,7 @@ export class Room {
       this.#match = this.#newMatch();
       this.#announce();
       for (const [connection, person] of this.#people) {
-        this.#match.admit(connection, person);
+        this.#match.admit(connection, { ...person, side: this.#sideOf(person) });
         person.isSettling = true;
       }
     }
@@ -374,7 +377,7 @@ export class Room {
   }
 
   #move(connection: Connection, person: Person, side: Side): void {
-    if (person.side === side || !this.#mayMoveTo(side)) {
+    if (isAgainstTheDead(this.mode) || person.side === side || !this.#mayMoveTo(side)) {
       return;
     }
     person.side = side;
@@ -396,20 +399,25 @@ export class Room {
     return Array.from(this.#bots.values());
   }
 
+  /** Against the dead everybody is on the same side. */
+  #sideOf({ side }: Person): Side {
+    return isAgainstTheDead(this.mode) ? Side.west : side;
+  }
+
   #peopleOn(side: Side): Person[] {
-    return Array.from(this.#people.values()).filter((person) => person.side === side);
+    return Array.from(this.#people.values()).filter((person) => this.#sideOf(person) === side);
   }
 
   /** The bots of a side for which its people leave a place. */
   #botsOn(side: Side): [id: number, bot: BotPlan][] {
-    const places = TEAM_SIZE - this.#peopleOn(side).length;
+    const places = isAgainstTheDead(this.mode) ? 0 : TEAM_SIZE - this.#peopleOn(side).length;
     return Array.from(this.#bots)
       .filter(([, bot]) => bot.side === side)
       .slice(0, places);
   }
 
   #hasPlaceOn(side: Side): boolean {
-    return this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
+    return !isAgainstTheDead(this.mode) && this.#peopleOn(side).length + this.#botsOn(side).length < TEAM_SIZE;
   }
 
   /** Where somebody was before, as long as that is fair, and else where they are needed most. */

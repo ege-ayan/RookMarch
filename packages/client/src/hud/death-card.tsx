@@ -18,7 +18,7 @@ export function DeathCard({ kill, aftermath }: { kill: Kill; aftermath: HudAfter
       ) : (
         <>
           <p>Killed by</p>
-          <h1 class={TEAM_CLASSES[killer.team]}>{killer.name}</h1>
+          <h1 class={killer.team === null ? "undead" : TEAM_CLASSES[killer.team]}>{killer.name}</h1>
         </>
       )}
       <p class="arms">

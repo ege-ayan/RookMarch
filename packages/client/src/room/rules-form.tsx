@@ -1,4 +1,5 @@
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
+import { isAgainstTheDead } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
@@ -16,6 +17,8 @@ type RulesFormProps = {
 /** What the matches of a room are like. */
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
+  // The dead come where they can, by night, and until it is over.
+  const isBetweenTeams = !isAgainstTheDead(mode);
   return (
     <form class="rules" aria-label="Rules">
       <Field
@@ -28,26 +31,30 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           onChange({ mode: wanted });
         }}
       />
-      <Field
-        label="Map"
-        value={map}
-        groups={MAP_CHOICES}
-        hasCards
-        isDisabled={isDisabled}
-        onChange={(wanted) => {
-          onChange({ map: wanted });
-        }}
-      />
-      <Field
-        label="Time"
-        value={hour}
-        groups={HOUR_CHOICES}
-        isDisabled={isDisabled}
-        onChange={(wanted) => {
-          onChange({ hour: wanted });
-        }}
-      />
-      <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />
+      {isBetweenTeams && (
+        <Field
+          label="Map"
+          value={map}
+          groups={MAP_CHOICES}
+          hasCards
+          isDisabled={isDisabled}
+          onChange={(wanted) => {
+            onChange({ map: wanted });
+          }}
+        />
+      )}
+      {isBetweenTeams && (
+        <Field
+          label="Time"
+          value={hour}
+          groups={HOUR_CHOICES}
+          isDisabled={isDisabled}
+          onChange={(wanted) => {
+            onChange({ hour: wanted });
+          }}
+        />
+      )}
+      {isBetweenTeams && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
       <Check
         isOn={hasFriendlyFire}
         isDisabled={isDisabled}

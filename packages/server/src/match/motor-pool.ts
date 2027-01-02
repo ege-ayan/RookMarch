@@ -25,16 +25,16 @@ const MENDED_SHARE = 0.1;
 export class MotorPool {
   readonly garage: Garage;
   readonly hangar: Hangar;
-  readonly #battery: Battery;
+  readonly battery: Battery;
 
   constructor(stage: Stage) {
     this.garage = new Garage(stage);
     this.hangar = new Hangar(stage);
-    this.#battery = new Battery(stage);
+    this.battery = new Battery(stage);
   }
 
   get poses(): VehiclePoses {
-    return { tanks: this.garage.poses, planes: this.hangar.poses, guns: this.#battery.poses };
+    return { tanks: this.garage.poses, planes: this.hangar.poses, guns: this.battery.poses };
   }
 
   /** What a team can come back in, now or later. */
@@ -44,7 +44,7 @@ export class MotorPool {
 
   /** Lets what stands still sink to the ground, wherever that is after a blast. */
   settle(): void {
-    this.#battery.settle();
+    this.battery.settle();
   }
 
   /** Lets somebody do a turn of work on the nearest thing that needs it. False when there is none. */
@@ -55,7 +55,7 @@ export class MotorPool {
         this.garage.tankOf({ tankId: patient.id }).mend(MENDED_SHARE);
         return true;
       case PatientType.gun:
-        this.#battery.mend(patient.id, MENDED_SHARE);
+        this.battery.mend(patient.id, MENDED_SHARE);
         return true;
       case undefined:
         return false;
@@ -64,8 +64,8 @@ export class MotorPool {
 
   /** Does harm to a fixed gun. Returns the id of whoever has to leave it, as it is broken now. */
   scrap(gunId: number, damage: number): { isBroken: boolean; gunnerId: number | null } {
-    const isBroken = this.#battery.suffer(gunId, damage);
-    return { isBroken, gunnerId: isBroken ? this.#battery.gunOf(gunId).gunnerId : null };
+    const isBroken = this.battery.suffer(gunId, damage);
+    return { isBroken, gunnerId: isBroken ? this.battery.gunOf(gunId).gunnerId : null };
   }
 
   /** Whether whoever sits there can be hit like somebody on foot. */
@@ -98,7 +98,7 @@ export class MotorPool {
       case Seat.pilot:
         return { ...berth, plane: this.hangar.planeOf(berth.planeId).state };
       case Seat.gun: {
-        const { kind, place, yaw, gun } = this.#battery.gunOf(berth.gunId);
+        const { kind, place, yaw, gun } = this.battery.gunOf(berth.gunId);
         return { ...berth, kind, place, yaw, gun };
       }
     }
@@ -115,7 +115,7 @@ export class MotorPool {
         this.hangar.planeOf(ride.planeId).become(ride.plane);
         break;
       case Seat.gun:
-        this.#battery.gunOf(ride.gunId).gun = ride.gun;
+        this.battery.gunOf(ride.gunId).gun = ride.gun;
         break;
     }
   }
@@ -135,7 +135,7 @@ export class MotorPool {
       case Seat.pilot:
         return this.hangar.planeOf(berth.planeId).state.place;
       case Seat.gun: {
-        const gun = this.#battery.gunOf(berth.gunId);
+        const gun = this.battery.gunOf(berth.gunId);
         return gunCrewFeet(gun.kind, gun.place, gunLook(gun, look).yaw);
       }
     }
@@ -156,7 +156,7 @@ export class MotorPool {
         this.garage.tankOf(berth).seat(berth.seat, fighter);
         break;
       case Seat.gun:
-        this.#battery.gunOf(berth.gunId).gunnerId = fighter.id;
+        this.battery.gunOf(berth.gunId).gunnerId = fighter.id;
         break;
       // Nobody gets into an aircraft in the air.
       case Seat.pilot:
@@ -218,7 +218,7 @@ export class MotorPool {
         break;
       }
       case Seat.gun:
-        this.#battery.gunOf(berth.gunId).gunnerId = null;
+        this.battery.gunOf(berth.gunId).gunnerId = null;
         fighter.place(standingAt(feet));
         break;
     }

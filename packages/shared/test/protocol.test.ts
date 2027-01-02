@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { Find, NO_FINDS, withFind } from "#/last-stand/finds.ts";
 import { Hour } from "#/maps/hour.ts";
 import { ALL_SOUND, PlanePart } from "#/vehicles/plane-faults.ts";
 
@@ -7,15 +8,18 @@ import { Weapon } from "../src/combat/arsenal.ts";
 import { PRESETS, Trade } from "../src/combat/loadouts.ts";
 import type { Soldier } from "../src/combat/soldier.ts";
 import { MEDALS, Title } from "../src/honours.ts";
+import { DeviceKind } from "../src/last-stand/devices.ts";
 import { MapId } from "../src/maps/game-map.ts";
 import type { Hull } from "../src/movement/hulls.ts";
 import { type PlayerInput, Slot } from "../src/movement/player.ts";
+import { ZombieAction, ZombieKind } from "../src/night/zombie-kinds.ts";
 import { MalformedPacketError } from "../src/protocol/byte-reader.ts";
 import { ByteWriter } from "../src/protocol/byte-writer.ts";
 import {
   ClientMessageType,
   decodeClientMessage,
   encodeArrival,
+  encodeBuild,
   encodeChunkRequest,
   encodeCommands,
   encodeHello,
@@ -25,7 +29,10 @@ import {
   encodeBeacon as encodePointing,
   encodeRespawn,
   encodeSpawnPoint,
+  encodeTake,
+  encodeVote,
 } from "../src/protocol/client-message.ts";
+import { FallMeans, type ZombiePose } from "../src/protocol/horde-messages.ts";
 import { CrateKind, hullsAsSent, NO_VEHICLES } from "../src/protocol/poses.ts";
 import { asSent, asSentPlace } from "../src/protocol/quantities.ts";
 import { OrderType, type PlanNews, type RoomOrder } from "../src/protocol/room-messages.ts";
@@ -38,7 +45,9 @@ import {
   encodeChunkChecksum,
   encodeCrush,
   encodeDroppedWeapons,
+  encodeFall,
   encodeHit,
+  encodeHorde,
   encodeHurt,
   encodeKill,
   encodeMedals,
@@ -180,6 +189,9 @@ const self: Soldier = {
     blade: { rounds: 1, waitTicks: 2, reloadTicks: 0, isTriggerFree: true, reserve: null },
   },
   isAlive: true,
+  isDown: true,
+  slowTicks: 7,
+  finds: withFind(withFind(NO_FINDS, Find.vest), Find.bandages),
 };
 const own = { self: { soldier: self, ride: null }, health: 73, respawnTicks: 299, plates: 50 };
 const crates = [{ id: 7, kind: CrateKind.medicine, team: Team.axis, place: asSentPlace([120, 14, 33]) }];
@@ -194,6 +206,7 @@ const stance = {
   isMarked: true,
   isClimbing: true,
   isSwimming: true,
+  isDown: true,
   isLit: true,
   lean: 0.55,
 };
@@ -348,7 +361,7 @@ describe("messages arrive as they were sent", () => {
       speed: 46.5,
     });
     expect(arrived.type === ServerMessageType.shot && arrived.from[1]).toBeCloseTo(15.62, 1);
-    const hit = { part: HitPart.armour, isKill: true };
+    const hit = { part: HitPart.armour, isKill: true, damage: 412 };
     expect(decodeServerMessage(encodeHit(hit))).toEqual({ type: ServerMessageType.hit, ...hit });
     const kill = { killerId: 1, victimId: 23, means: KillMeans.crush, weapon: null };
     expect(decodeServerMessage(encodeKill(kill))).toEqual({ type: ServerMessageType.kill, ...kill });
@@ -619,5 +632,43 @@ describe("packets that are not of this protocol", () => {
 describe("the writer", () => {
   it.each([-1, 256, 1.5, Number.NaN])("refuses %d as a byte", (value) => {
     expect(() => new ByteWriter(1).uint8(value)).toThrow(RangeError);
+  });
+});
+
+describe("a last stand", () => {
+  it("tells of the dead to a centimetre, in few bytes", () => {
+    const zombies: [ZombiePose] = [
+      {
+        ...{ id: 255, kind: ZombieKind.runner, action: ZombieAction.climb, hasHelmet: true, hasLegs: false },
+        ...{ feet: [120.25, 14, 99.75], yaw: -1.5, isBurning: true },
+      },
+    ];
+    const packet = encodeHorde(77, zombies);
+    expect(packet.length).toBeLessThan(20);
+    const message = decodeServerMessage(packet);
+    expect(message).toMatchObject({ type: ServerMessageType.horde, tick: 77 });
+    const [zombie] = message.type === ServerMessageType.horde ? message.zombies : [];
+    const { feet: _feet, yaw: _yaw, ...looks } = zombies[0];
+    expect(zombie).toMatchObject(looks);
+    expect(zombie?.feet[0]).toBeCloseTo(120.25, 1);
+    expect(zombie?.yaw).toBeCloseTo(-1.5, 1);
+  });
+
+  it("takes what somebody sets up", () => {
+    const order = { kind: DeviceKind.barrel, place: asSentPlace([529.5, 23.5, 310]), yaw: 0 };
+    expect(decodeClientMessage(encodeBuild(order))).toEqual({ type: ClientMessageType.build, ...order });
+  });
+
+  it("takes where somebody wants to go, and what they want to have", () => {
+    expect(decodeClientMessage(encodeVote(2))).toEqual({ type: ClientMessageType.vote, choice: 2 });
+    expect(decodeClientMessage(encodeTake(Find.bandages))).toEqual({
+      type: ClientMessageType.take,
+      find: Find.bandages,
+    });
+  });
+
+  it("tells who of the dead has fallen", () => {
+    const news = { tick: 9, zombieId: 3, means: FallMeans.headshot, yaw: 0 };
+    expect(decodeServerMessage(encodeFall(news))).toEqual({ type: ServerMessageType.fall, ...news });
   });
 });

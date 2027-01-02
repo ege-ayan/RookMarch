@@ -2,7 +2,7 @@ import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { HOURS, type Hour } from "@rookmarch/shared/maps/hour";
 import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { DIFFICULTIES, type Difficulty, MATCH_MINUTES, WINNING_POINTS } from "@rookmarch/shared/room-plan";
-import { MODES, Mode } from "@rookmarch/shared/rules";
+import { Mode, OFFERED_MODES } from "@rookmarch/shared/rules";
 
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { TEAM_NAMES } from "../hud/team-names.ts";
@@ -13,14 +13,19 @@ import { DIFFICULTY_CLASSES, DIFFICULTY_NAMES, HOUR_NAMES, MODE_NAMES } from "./
 const MODE_NOTES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Two sides, and every kill counts",
   [Mode.zones]: "Hold three places for longer than they do",
+  [Mode.lastStand]: "Ten of you, one position, and the fallen until dawn",
 };
 
+/** What is still being built can only be chosen where it is being built. */
+const CHOSEN_MODES = import.meta.env.DEV ? [...OFFERED_MODES, Mode.lastStand] : OFFERED_MODES;
+
 export const GAME_CHOICES: readonly ChoiceGroup<Mode>[] = ungrouped(
-  MODES.map((mode) => ({
+  CHOSEN_MODES.map((mode) => ({
     value: mode,
     name: MODE_NAMES[mode],
     note: MODE_NOTES[mode],
-    pictures: [gamePicture(mode)],
+    // There is none yet of what is still being built.
+    pictures: [gamePicture(mode)].filter((address) => address.length > 0),
   })),
 );
 

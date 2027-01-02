@@ -15,7 +15,7 @@ const LIFETIME_TICKS = TICKS_PER_SECOND * DROPPED_SECONDS;
 
 type Dropped = DroppedWeapon & FoundWeapon & { until: number };
 
-/** The weapons of the dead, and those that somebody has left in exchange for one. */
+/** The weapons of the dead, and those that somebody has left for one of them. */
 export class DroppedWeapons {
   /** The oldest first. Another list whenever anything has changed. */
   #weapons: readonly Dropped[] = [];
