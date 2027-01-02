@@ -13,9 +13,7 @@ import type { Hour } from "@rookmarch/shared/maps/hour";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import type { NightState } from "@rookmarch/shared/night/night-state";
-import type { Purchase } from "@rookmarch/shared/protocol/client-message";
-import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
+import type { FallNews } from "@rookmarch/shared/protocol/horde-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type {
@@ -102,8 +100,6 @@ export type MatchEvents = {
   chunksReplaced: (chunks: readonly number[]) => void;
   standingsChanged: (standings: Standings) => void;
   /** `before` is null at first. */
-  nightChanged: (state: NightState, before: NightState | null) => void;
-  /** The same. */
   standChanged: (state: StandState, before: StandState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
@@ -124,7 +120,6 @@ export class Match {
   readonly #events: MatchEvents;
   #others = new Others();
   readonly #horde = new HordePlayback();
-  #night: NightState | null = null;
   #stand: StandState | null = null;
   /** None in a match that is not about them. */
   #zones: readonly ZoneState[] = [];
@@ -240,11 +235,6 @@ export class Match {
       zombieFell: (news) => {
         this.#horde.fell(news);
       },
-      nightChanged: (state) => {
-        const before = this.#night;
-        this.#night = state;
-        events.nightChanged(state, before);
-      },
       standChanged: (state) => {
         const before = this.#stand;
         this.#stand = state;
@@ -323,12 +313,7 @@ export class Match {
 
   /** Whether everybody fights the dead, and nobody has anything to choose before they come back. */
   get isAgainstTheDead(): boolean {
-    return this.#night !== null || this.#stand !== null;
-  }
-
-  /** How the night stands, null in any other match. */
-  get night(): NightState | null {
-    return this.#night;
+    return this.#stand !== null;
   }
 
   /** The dead that have fallen by now, each only once. */
@@ -353,7 +338,10 @@ export class Match {
 
   /** The same to a fraction of a second, 0 before the first word of it. A last stand has no end that is known. */
   timeLeft(now: number): number {
-    return this.timeUntil(this.#stand === null ? (this.#standings?.endsAt ?? 0) : NEVER_TICK, now);
+    if (this.#stand !== null) {
+      return this.timeUntil(NEVER_TICK, now);
+    }
+    return this.#standings === null ? 0 : this.timeUntil(this.#standings.endsAt, now);
   }
 
   secondsUntil(tick: number, now: number): number {
@@ -464,11 +452,6 @@ export class Match {
     return !this.#hasLived;
   }
 
-  /** Asks for something in a store. What comes of it shows in the next snapshot. */
-  buy(purchase: Purchase): void {
-    this.#connection.buy(purchase);
-  }
-
   /** Asks to set something up. */
   build(order: BuildOrder): void {
     this.#connection.build(order);
@@ -527,7 +510,6 @@ export class Match {
   #gather(map: MapId, hour: Hour): void {
     this.#ruins.rebuild();
     this.#player = null;
-    this.#night = null;
     this.#stand = null;
     this.#zones = [];
     this.#strongholds = [];

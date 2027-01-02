@@ -47,15 +47,6 @@ const LEFT_HAND_AHEAD = new Map<HandWeapon, number>([
   [Weapon.auto5, 19],
   [Weapon.sawnOff, 12],
   [Weapon.flamethrower, 18],
-  [Weapon.arcLamp, 17],
-  [Weapon.icebox, 16],
-  [Weapon.thunderBell, 15],
-  [Weapon.nailer, 14],
-  [Weapon.turnipGun, 16],
-  [Weapon.sawmill, 16],
-  [Weapon.moonbeam, 16],
-  [Weapon.typewriter, 15],
-  [Weapon.champagne, 16],
 ]);
 const USUAL_AHEAD = 21.5;
 

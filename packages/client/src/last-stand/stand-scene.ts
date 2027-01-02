@@ -6,7 +6,7 @@ import type { StandDrop, StandState } from "@rookmarch/shared/last-stand/stand-s
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import type { FallNews, ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import { CrateKind, type CratePose } from "@rookmarch/shared/protocol/poses";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import type { Team } from "@rookmarch/shared/team";
@@ -19,13 +19,13 @@ import { DeadBodies } from "../night/dead-bodies.ts";
 import { DeadChoir } from "../night/dead-choir.ts";
 import { Cry } from "../night/dead-voices.ts";
 import { hearHappenings } from "../night/death-sounds.ts";
-import type { Stir } from "../night/night-scene.ts";
 import type { Tagged } from "../play/cast.ts";
 import { TagLook } from "../play/name-tags.ts";
 import type { Hearing } from "../play/spectacle.ts";
 import { type Site, siteAt } from "../play/zone-scene.ts";
 import { DeviceShape } from "../scene/devices/device-models.ts";
 import type { ShownDevice } from "../scene/devices/devices-view.ts";
+import type { Burst } from "../scene/effects/effects-view.ts";
 import type { Light } from "../scene/night/night-light.ts";
 import type { ShownFallen } from "../scene/world-view.ts";
 import { Holder } from "../scene/zones/holder.ts";
@@ -76,7 +76,7 @@ export class StandScene {
   constructor(world: VoxelWorld, position: StandPosition) {
     this.#position = position;
     this.#world = world;
-    this.#bodies = new DeadBodies(world, []);
+    this.#bodies = new DeadBodies(world);
     this.#site = siteAt(world, position.at, position.metres);
   }
 
@@ -108,8 +108,8 @@ export class StandScene {
     }
   }
 
-  /** Goes on by a frame. */
-  advance(zombies: readonly ZombiePose[], falls: readonly FallNews[], seconds: number, hearing: Hearing): Stir {
+  /** Goes on by a frame. Returns what flies about. */
+  advance(zombies: readonly ZombiePose[], falls: readonly FallNews[], seconds: number, hearing: Hearing): Burst[] {
     const happenings = this.#bodies.advance(zombies, falls, seconds);
     hearHappenings(happenings, hearing);
     this.#choir.sing(this.#bodies.up, happenings.begun, seconds, hearing);
@@ -118,7 +118,7 @@ export class StandScene {
       this.#surveyIn = SURVEY_SECONDS;
       this.#site = siteAt(this.#world, this.#position.at, this.#position.metres);
     }
-    return { bursts: this.#bodies.takeBursts(), landed: happenings.landed };
+    return this.#bodies.takeBursts();
   }
 
   get shown(): ShownFallen {

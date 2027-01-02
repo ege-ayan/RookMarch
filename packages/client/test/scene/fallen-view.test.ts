@@ -1,4 +1,3 @@
-import { BreachKind } from "@rookmarch/shared/maps/game-map";
 import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { Color, InstancedMesh, Matrix4, Vector2, Vector3 } from "three";
 import { expect, test } from "vitest";
@@ -6,7 +5,7 @@ import { expect, test } from "vitest";
 import { FallenView } from "#/scene/fallen/fallen-view.ts";
 import { NightLight } from "#/scene/night/night-light.ts";
 import { Sun } from "#/scene/sun/sun.ts";
-import type { ShownZombie } from "#/scene/zombies/zombies-view.ts";
+import type { ShownZombie } from "#/scene/zombies/shown-zombie.ts";
 
 const WHOLE = { hasHead: true, hasLeftArm: true, hasRightArm: true, hasLegs: true };
 
@@ -14,10 +13,10 @@ function oxAt(x: number): ShownZombie {
   const gait = { age: 1, stride: 0, effort: 0, fall: 0, luck: 0.5 };
   const stance = { ...gait, feet: [x, 0, 0] as const, yaw: 0, kind: ZombieKind.ox, action: ZombieAction.walk };
   return {
-    stance: { ...stance, isArmoured: false, breach: BreachKind.ground },
+    stance,
     body: WHOLE,
     hasHelmet: false,
-    afflictions: 0,
+    isBurning: false,
   };
 }
 

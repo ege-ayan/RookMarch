@@ -45,19 +45,6 @@ export class Flow {
     return this.#shown[node] ?? CUT_OFF;
   }
 
-  /** The node to go to next on the way from a node to the nearest goal, `NOWHERE` at a goal or if cut off. */
-  nextFrom(node: number): number {
-    const here = this.distanceOf(node);
-    let [best, price] = [NOWHERE, Number.POSITIVE_INFINITY];
-    for (const { to, cost } of here === CUT_OFF ? [] : this.#grid.waysFrom(node)) {
-      const distance = this.distanceOf(to);
-      if (distance < here && distance + cost < price) {
-        [best, price] = [to, distance + cost];
-      }
-    }
-    return best;
-  }
-
   /** Has to be called when the tolls are others. */
   forget(): void {
     this.#asked = null;

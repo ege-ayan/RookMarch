@@ -5,7 +5,7 @@ import type { Html } from "./html.ts";
 export type Crumb = { name: string; path: string };
 
 /** What other places show beside a link to a page. The studio makes a card of it. */
-export type Share = {
+type Share = {
   /** The address of a picture of the site. */
   picture: string;
   alt: string;

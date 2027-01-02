@@ -1,4 +1,4 @@
-import { HAND_WEAPONS, type HandWeapon, THROWN_WEAPONS, type ThrownWeapon } from "../combat/arsenal.ts";
+import { HAND_WEAPONS, THROWN_WEAPONS } from "../combat/arsenal.ts";
 import type { FirearmState } from "../combat/firearm.ts";
 import type { HeldSlot, Soldier } from "../combat/soldier.ts";
 import { Slot } from "../movement/player.ts";
@@ -18,7 +18,7 @@ import { faultBits, faultsFrom } from "./plane-fault-bits.ts";
 import { memberAt, readExact, readMember, writeExact } from "./quantities.ts";
 
 /** An actor who drives, which takes the most room. */
-export const MOST_ACTOR_BYTES = 141;
+export const MOST_ACTOR_BYTES = 140;
 
 const Flag = {
   grounded: 1,
@@ -27,16 +27,12 @@ const Flag = {
   braced: 8,
   parachuting: 16,
   parachute: 32,
-  down: 64,
-  rationed: 128,
-  prone: 256,
+  prone: 64,
+  down: 128,
 } as const;
-/** Beside the ticks for which a soldier is slow, which never reach it. */
-const PINNED = 0x80;
 const ON_FOOT = 0xff;
 /** Stands for a weapon that can always be loaded again. */
 const ENDLESS = 0xffff;
-const NO_WEAPON = 0xff;
 
 /** Writes what a player predicts, to the last bit, so that they go on from exactly there. */
 export function writeActor(writer: ByteWriter, { soldier, ride }: Actor): void {
@@ -111,11 +107,11 @@ function readRide(reader: ByteReader): Ride | null {
   }
 }
 
-function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, isPinned, slowTicks, drinks }: Soldier): void {
+function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, slowTicks, finds }: Soldier): void {
   writeExact(writer, body.feet);
   writeExact(writer, body.velocity);
   writer
-    .uint16(
+    .uint8(
       (body.isGrounded ? Flag.grounded : 0) |
         (body.isCrouched ? Flag.crouched : 0) |
         (body.isProne ? Flag.prone : 0) |
@@ -123,22 +119,21 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, isPinne
         (arms.isBraced ? Flag.braced : 0) |
         (body.isParachuting ? Flag.parachuting : 0) |
         (body.hasParachute ? Flag.parachute : 0) |
-        (isDown ? Flag.down : 0) |
-        (arms.isRationed ? Flag.rationed : 0),
+        (isDown ? Flag.down : 0),
     )
-    .uint8(slowTicks | (isPinned ? PINNED : 0))
-    .uint16(drinks)
+    .uint8(slowTicks)
+    .uint16(finds)
     .float32(body.lean[0])
     .float32(body.lean[1])
     .uint8(body.climbTicks)
     .float32(body.sink)
     .uint16(body.airTicks)
     .uint8(arms.slot)
-    .uint8(arms.weapons.first === null ? NO_WEAPON : HAND_WEAPONS.indexOf(arms.weapons.first))
+    .uint8(HAND_WEAPONS.indexOf(arms.weapons.first))
     .uint8(HAND_WEAPONS.indexOf(arms.weapons.second))
     .uint8(HAND_WEAPONS.indexOf(arms.weapons.blade))
     .uint8(arms.drawTicks)
-    .uint8(arms.thrown === null ? NO_WEAPON : THROWN_WEAPONS.indexOf(arms.thrown))
+    .uint8(THROWN_WEAPONS.indexOf(arms.thrown))
     .uint8(arms.thrownLeft)
     .uint8(arms.throwTicks)
     .uint8(arms.blowTicks)
@@ -151,13 +146,11 @@ function writeSoldier(writer: ByteWriter, { body, arms, isAlive, isDown, isPinne
 
 function readSoldier(reader: ByteReader): Soldier {
   const [feet, velocity] = [readExact(reader), readExact(reader)];
-  const flags = reader.uint16();
+  const flags = reader.uint8();
   const isSet = (flag: number): boolean => (flags & flag) !== 0;
-  const slowness = reader.uint8();
   return {
-    slowTicks: slowness & ~PINNED,
-    isPinned: (slowness & PINNED) !== 0,
-    drinks: reader.uint16(),
+    slowTicks: reader.uint8(),
+    finds: reader.uint16(),
     body: {
       feet,
       velocity,
@@ -173,15 +166,14 @@ function readSoldier(reader: ByteReader): Soldier {
     },
     arms: {
       isBraced: isSet(Flag.braced),
-      isRationed: isSet(Flag.rationed),
       slot: readSlot(reader),
       weapons: {
-        first: readFirst(reader),
+        first: readMember(reader, HAND_WEAPONS),
         second: readMember(reader, HAND_WEAPONS),
         blade: readMember(reader, HAND_WEAPONS),
       },
       drawTicks: reader.uint8(),
-      thrown: readThrown(reader),
+      thrown: readMember(reader, THROWN_WEAPONS),
       thrownLeft: reader.uint8(),
       throwTicks: reader.uint8(),
       blowTicks: reader.uint8(),
@@ -298,16 +290,6 @@ const HELD_SLOTS: readonly HeldSlot[] = [Slot.first, Slot.second, Slot.blade];
 
 function readSlot(reader: ByteReader): HeldSlot {
   return memberAt(HELD_SLOTS, reader.uint8() - 1);
-}
-
-function readFirst(reader: ByteReader): HandWeapon | null {
-  const weapon = reader.uint8();
-  return weapon === NO_WEAPON ? null : memberAt(HAND_WEAPONS, weapon);
-}
-
-function readThrown(reader: ByteReader): ThrownWeapon | null {
-  const weapon = reader.uint8();
-  return weapon === NO_WEAPON ? null : memberAt(THROWN_WEAPONS, weapon);
 }
 
 function readReserve(reader: ByteReader): number | null {

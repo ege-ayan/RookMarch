@@ -1,4 +1,4 @@
-import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import type { ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import {
   type CratePose,
   NO_VEHICLES,
@@ -12,7 +12,7 @@ import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehi
 /** Everyone and everything at one moment, as it is shown. */
 export type Scenery = LivingScenery & { zombies: readonly ZombiePose[] };
 
-/** The same without the dead of a night. */
+/** The same without the dead. */
 export type LivingScenery = VehiclePoses & { poses: readonly PlayerPose[]; crates: readonly CratePose[] };
 
 export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [], zombies: [] };

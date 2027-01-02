@@ -1,9 +1,8 @@
+import { Fate, LAST_PISTOLS } from "@rookmarch/shared/last-stand/fate";
 import { Find } from "@rookmarch/shared/last-stand/finds";
 import { STAND_TICKS } from "@rookmarch/shared/last-stand/pushes";
 import type { Defender } from "@rookmarch/shared/last-stand/stand-state";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { FIRST_ARMS } from "@rookmarch/shared/night/first-arms";
-import { Fate } from "@rookmarch/shared/night/night-state";
 
 import type { Battle } from "../match/battle.ts";
 import type { Fighter } from "../match/fighter.ts";
@@ -56,7 +55,7 @@ export class Aid {
     const hasHope = fighters.length === 1 && !this.#spent.has(victim.id);
     const ticks = hasHope ? STAND_TICKS.secondWind : STAND_TICKS.bleeding;
     this.#casualties.set(victim.id, { until: tick + ticks, helpTicks: 0, hasHope });
-    victim.goDown(FIRST_ARMS.pistols[victim.team]);
+    victim.goDown(LAST_PISTOLS[victim.team]);
   }
 
   /** Somebody has laid one of the dead to rest. */

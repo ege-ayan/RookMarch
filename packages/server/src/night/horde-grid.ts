@@ -1,4 +1,4 @@
-import type { Area } from "@rookmarch/shared/maps/game-map";
+import type { Area } from "@rookmarch/shared/last-stand/positions";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { Ladder } from "@rookmarch/shared/movement/ladders";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "@rookmarch/shared/world/dimensions";

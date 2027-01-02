@@ -8,10 +8,8 @@ export const BodyPart = {
   stomach: 2,
   arm: 3,
   leg: 4,
-  /** Something held or worn in front of the body, which takes the hit. */
-  shield: 5,
   /** Where some of the dead can hardly bear a hit. */
-  sore: 6,
+  sore: 5,
 } as const;
 export type BodyPart = (typeof BodyPart)[keyof typeof BodyPart];
 
@@ -22,7 +20,6 @@ export const DAMAGE_SHARE: Readonly<Record<BodyPart, number>> = {
   [BodyPart.stomach]: 0.9,
   [BodyPart.arm]: 0.75,
   [BodyPart.leg]: 0.75,
-  [BodyPart.shield]: 1,
   [BodyPart.sore]: 3,
 };
 

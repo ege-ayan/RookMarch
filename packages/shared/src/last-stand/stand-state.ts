@@ -1,9 +1,9 @@
 import type { Position } from "../movement/collision.ts";
-import type { Fate } from "../night/night-state.ts";
 import type { Bearing } from "./bearing.ts";
 import type { StandChoice } from "./choices.ts";
 import type { Condition } from "./conditions.ts";
 import type { StandDevice } from "./devices.ts";
+import type { Fate } from "./fate.ts";
 import type { Finds } from "./finds.ts";
 import type { RushKind } from "./pushes.ts";
 

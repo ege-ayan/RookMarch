@@ -188,7 +188,6 @@ export class Room {
       case ClientMessageType.commands:
       case ClientMessageType.chunkRequest:
       case ClientMessageType.arrival:
-      case ClientMessageType.purchase:
       case ClientMessageType.respawn:
       case ClientMessageType.spawnPoint:
       case ClientMessageType.build:
@@ -370,11 +369,11 @@ export class Room {
 
   #newMatch(): Match {
     const { arenaOf, random } = this.#setup;
-    const { mode, nightAct, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
+    const { mode, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
     const length = { matchMinutes, pointsToWin };
     const [maps, hours] = [this.#maps, this.#hours];
     const bots = this.#botPlans;
-    return new Match({ mode, maps, hours, nightAct, length, arenaOf, bots, hasFriendlyFire, random });
+    return new Match({ mode, maps, hours, length, arenaOf, bots, hasFriendlyFire, random });
   }
 
   #move(connection: Connection, person: Person, side: Side): void {

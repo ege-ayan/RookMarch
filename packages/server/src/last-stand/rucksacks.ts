@@ -7,17 +7,9 @@ import {
   NO_FINDS,
   withFind,
 } from "@rookmarch/shared/last-stand/finds";
-import { Drink } from "@rookmarch/shared/night/drinks";
 
 import type { Random } from "../bots/aim.ts";
 import type { Fighter } from "../match/fighter.ts";
-
-/** Finds that a player has to predict do the same as a drink of the night. */
-const AS_DRINKS: ReadonlyMap<Find, Drink> = new Map<Find, Drink>([
-  [Find.vest, Drink.stoneFence],
-  [Find.boots, Drink.moscowMule],
-  [Find.coffee, Drink.irishCoffee],
-]);
 
 /** What each of the people has found, and what they can choose from. */
 export class Rucksacks {
@@ -54,7 +46,8 @@ export class Rucksacks {
     this.#offers.delete(id);
     this.#held.set(id, withFind(this.findsOf(id), find));
     if (fighter.isAlive) {
-      this.#apply(fighter, find);
+      fighter.makeUseOf(this.findsOf(id));
+      fillUp(fighter, find);
     }
     return true;
   }
@@ -73,8 +66,9 @@ export class Rucksacks {
 
   /** Gives somebody back what they had, as they come back with nothing but their loadout. */
   equip(fighter: Fighter): void {
+    fighter.makeUseOf(this.findsOf(fighter.id));
     for (const find of listFinds(this.findsOf(fighter.id))) {
-      this.#apply(fighter, find);
+      fillUp(fighter, find);
     }
   }
 
@@ -83,17 +77,14 @@ export class Rucksacks {
     this.#held.delete(playerId);
     this.#offers.delete(playerId);
   }
+}
 
-  #apply(fighter: Fighter, find: Find): void {
-    const drink = AS_DRINKS.get(find);
-    if (drink !== undefined) {
-      fighter.drink(drink);
-    }
-    if (find === Find.bandolier) {
-      fighter.loadUp();
-    }
-    if (find === Find.bandolier || find === Find.boots) {
-      fighter.takeThrown();
-    }
+/** Gives somebody what there is room for now. */
+function fillUp(fighter: Fighter, find: Find): void {
+  if (find === Find.bandolier) {
+    fighter.loadUp();
+  }
+  if (find === Find.bandolier || find === Find.boots) {
+    fighter.takeThrown();
   }
 }

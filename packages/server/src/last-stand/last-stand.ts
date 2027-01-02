@@ -16,9 +16,9 @@ import { drawPush, FIRST_BLOW, marchTicks, type Push, STAND_TICKS } from "@rookm
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { FlatPlace } from "@rookmarch/shared/maps/game-map";
 import { groundedAt } from "@rookmarch/shared/maps/stage";
-import { effectOf } from "@rookmarch/shared/night/afflictions";
+import { effectOf } from "@rookmarch/shared/night/weapon-effects";
 import { ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
-import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import { FallMeans, type FallNews, type ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import { type HitNews, KillMeans } from "@rookmarch/shared/protocol/server-message";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
@@ -32,7 +32,7 @@ import { fallMeansOf, hitPartOf } from "../night/hit-news.ts";
 import { type Blow, Horde, type Prey } from "../night/horde.ts";
 import { HordeGrid } from "../night/horde-grid.ts";
 import { posesOf, targetsOf } from "../night/horde-shown.ts";
-import { Mischief } from "../night/mischief.ts";
+import { commit, shooterOf } from "../night/mischief.ts";
 import { Senses } from "../night/senses.ts";
 import { type Deed, DeedKind } from "../night/tricks/trick.ts";
 import type { Zombie } from "../night/zombie.ts";
@@ -58,8 +58,8 @@ const WINS_BACK = 0.5;
 const STEEL_FORCE = 1.25;
 const HEALTH_PER_KILL = 5;
 
-/** From so far on the dead walk straight at somebody. */
-const CHASE_METRES = 13;
+/** How far a howl drives the dead on, in metres, and for how long. */
+const FRENZY = { metres: 28, ticks: TICKS_PER_SECOND * 10 } as const;
 
 /** What people have to build with at first. */
 const FIRST_PARTS = 5;
@@ -87,7 +87,6 @@ type Field = {
   grid: HordeGrid;
   horde: Horde;
   muster: Muster;
-  mischief: Mischief;
   aid: Aid;
   senses: Senses;
   arrivals: Arrivals;
@@ -96,9 +95,6 @@ type Field = {
 
 /** People hold one position after the other against a horde, for as long as they dare to. */
 export class LastStand implements Foes {
-  /** Nobody is ever spared. */
-  readonly areAllSafe = false;
-  readonly ownsFires = false;
   readonly #setup: StandSetup;
   #field: Field;
   #phase: StandPhase = StandPhase.preparation;
@@ -268,10 +264,6 @@ export class LastStand implements Foes {
     }
   }
 
-  landed(): void {
-    // What people throw does nothing here that it does not do in any battle.
-  }
-
   groundChanged(blocks: readonly Block[]): void {
     this.#field.grid.resurvey(blocks.map(({ place }) => place));
     this.#field.devices.settle();
@@ -366,8 +358,7 @@ export class LastStand implements Foes {
 
   #letThemAct(prey: readonly Prey[]): void {
     const { battle } = this.#setup;
-    const { horde, muster, mischief } = this.#field;
-    mischief.force = muster.blow / FIRST_BLOW;
+    const { horde, muster } = this.#field;
     const { blows, deeds, stuck, scorched } = horde.step(prey);
     for (const { zombie, culpritId, damage } of scorched) {
       const victimId = FIRST_FOE_ID + zombie.id;
@@ -385,13 +376,12 @@ export class LastStand implements Foes {
       this.#lose(zombie, FallMeans.gone);
       muster.recall();
     }
-    mischief.step(battle.fighters);
   }
 
   #land({ zombie, preyId }: Blow): void {
     const { battle } = this.#setup;
     battle.injure({
-      shooter: { id: FIRST_FOE_ID + zombie.id, team: null, tankId: null },
+      shooter: shooterOf(zombie),
       from: zombie.feet,
       victimId: preyId,
       damage: this.#field.muster.blow * ZOMBIE_TRAITS[zombie.kind].force,
@@ -406,12 +396,13 @@ export class LastStand implements Foes {
   }
 
   #commit(deed: Deed): void {
-    const { muster, mischief } = this.#field;
+    const { horde, muster } = this.#field;
+    const { battle } = this.#setup;
     if (deed.kind === DeedKind.summon) {
-      muster.call(deed.zombie.feet, this.#setup.battle.fighters.length);
-      mischief.excite(deed.zombie);
-    } else if (deed.kind !== DeedKind.omen) {
-      mischief.commit(deed);
+      muster.call(deed.zombie.feet, battle.fighters.length);
+      horde.excite(deed.zombie.feet, FRENZY.metres, FRENZY.ticks);
+    } else {
+      commit(battle, deed, muster.blow / FIRST_BLOW);
     }
   }
 
@@ -549,7 +540,7 @@ function opened({ battle, random }: StandSetup, last: number | null): Field {
   battle.startFrom(first.start);
   const grid = new HordeGrid(world, groundsOf(positions));
   const ways = new Approaches(grid, first, random);
-  const horde = new Horde(world, grid, random, { ways, chase: CHASE_METRES, isPack: true });
+  const horde = new Horde(world, grid, ways, random);
   const arrivals = new Arrivals(world, grid, horde, first.at, random);
   const rucksacks = new Rucksacks();
   const caches = new Caches(arrivals, rucksacks);
@@ -561,7 +552,6 @@ function opened({ battle, random }: StandSetup, last: number | null): Field {
     devices: new Devices(battle, horde, rucksacks, FIRST_PARTS),
     supplies: new Supplies(battle),
     muster: new Muster(horde, arrivals, push, random),
-    mischief: new Mischief(battle, horde, random),
     aid: new Aid(battle, rucksacks),
     senses: new Senses(),
   };

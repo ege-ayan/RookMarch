@@ -1,11 +1,11 @@
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { ZombieAction } from "@rookmarch/shared/night/zombie-kinds";
-import { FallMeans } from "@rookmarch/shared/protocol/night-messages";
+import { FallMeans } from "@rookmarch/shared/protocol/horde-messages";
 import { firstBlock, placeBetween } from "@rookmarch/shared/world/raycast";
 import type { VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
-import type { ShownPiece, ShownZombie } from "../scene/zombies/zombies-view.ts";
+import type { ShownPiece, ShownZombie } from "../scene/zombies/shown-zombie.ts";
 
 const GRAVITY = 14;
 const FALL_SECONDS = 0.5;

@@ -2,14 +2,13 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { isAgainstTheDead, Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { isAgainstTheDead, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
 import type { RoomState } from "../play/match.ts";
 import type { Settings } from "../settings/settings.ts";
 import { InviteButton } from "./invite-button.tsx";
-import { NightStage } from "./night-stage.tsx";
 import { MODE_NAMES, placeOf } from "./plan-names.ts";
 import { RulesForm } from "./rules-form.tsx";
 import { TeamColumn } from "./team-column.tsx";
@@ -32,7 +31,6 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
   const { code, room, settings, order } = props;
   const { plan, lineup, latency } = room;
   const { mode } = plan.settings;
-  const isNight = mode === Mode.night;
   const isTogether = isAgainstTheDead(mode);
   const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
   const self = plan.members.find(({ id }) => id === plan.selfId);
@@ -49,7 +47,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
     />
   );
   return (
-    <main class={roomClass(mode)}>
+    <main class={isTogether ? "room together" : "room"}>
       <header class="room-bar">
         <h1>Room {code}</h1>
         <p>
@@ -66,15 +64,9 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
         </button>
       </header>
       {column(SIDES[0] ?? Side.west)}
-      {isNight ? (
-        <NightStage team={teams[Side.west]}>
-          <Begin {...props} isHost={isHost} />
-        </NightStage>
-      ) : (
-        <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
-          <Begin {...props} isHost={isHost} />
-        </LoadoutStage>
-      )}
+      <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
+        <Begin {...props} isHost={isHost} />
+      </LoadoutStage>
       {!isTogether && column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm
@@ -87,14 +79,6 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       )}
     </main>
   );
-}
-
-/** Everybody is on one side against the dead, and a night has nothing to choose either. */
-function roomClass(mode: Mode): string {
-  if (mode === Mode.night) {
-    return "room at-night";
-  }
-  return isAgainstTheDead(mode) ? "room together" : "room";
 }
 
 /** The way into the match, or whom it waits for. */

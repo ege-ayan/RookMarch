@@ -21,7 +21,6 @@ export const DIFFICULTY_CLASSES: Readonly<Record<Difficulty, string>> = {
 
 export const MODE_NAMES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Team deathmatch",
-  [Mode.night]: "Night Shift",
   [Mode.zones]: "Zone capture",
   [Mode.lastStand]: "Last Stand",
 };

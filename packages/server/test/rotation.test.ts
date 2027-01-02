@@ -16,18 +16,6 @@ describe("the maps of a room", () => {
     expect(mapsFor(large, () => 0)).toEqual([stalingrad, elGuettar, berlin, mortain, prokhorovka, trieste]);
     expect(mapsFor(large, () => 0.999)).toEqual([trieste, stalingrad, elGuettar, berlin, mortain, prokhorovka]);
   });
-
-  it("are never one without places for two teams", () => {
-    expect(mapsFor({ mode: Mode.battle, map: MapId.hotelMorgenruh }, () => 0)).toHaveLength(6);
-  });
-
-  it("are those with walls at night, or another one that has a night", () => {
-    const atNight = (map: MapId | null): readonly MapId[] => mapsFor({ mode: Mode.night, map }, () => 0);
-    const { hotelMorgenruh } = MapId;
-    expect(atNight(null)).toEqual([hotelMorgenruh]);
-    expect(atNight(MapId.berlin)).toEqual([hotelMorgenruh]);
-    expect(atNight(hotelMorgenruh)).toEqual([hotelMorgenruh]);
-  });
 });
 
 describe("the maps of a last stand", () => {
@@ -52,8 +40,6 @@ describe("the times of day of a room", () => {
   });
 
   it("are always night for the dead", () => {
-    for (const mode of [Mode.night, Mode.lastStand]) {
-      expect(hoursFor({ mode, hour: Hour.day }, () => 0)).toEqual([Hour.night]);
-    }
+    expect(hoursFor({ mode: Mode.lastStand, hour: Hour.day }, () => 0)).toEqual([Hour.night]);
   });
 });

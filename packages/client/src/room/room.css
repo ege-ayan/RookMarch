@@ -9,7 +9,6 @@
 }
 
 /* Everybody is on the same side. */
-.room.at-night,
 .room.together {
   grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
   background: rgb(20 26 38 / 0.72);
@@ -211,21 +210,6 @@ p.begin {
   background: rgb(28 31 22 / 0.82);
 }
 
-.night-kit {
-  display: grid;
-  gap: 2px;
-  padding: 0;
-  list-style: none;
-}
-
-.night-kit li {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.4rem 0.75rem;
-  background: var(--field);
-}
-
 .rules .field {
   grid-template-columns: auto minmax(5.5rem, auto);
   gap: 0.6rem;
@@ -234,30 +218,30 @@ p.begin {
 
 /* Between two teams there is no room for much beside the soldier. */
 @media (max-width: 1700px) {
-  .room:not(.at-night) .loadout-stage {
+  .room .loadout-stage {
     grid-template: minmax(6rem, 1fr) minmax(0, 20.5rem) auto auto / minmax(0, 1fr);
   }
 
-  .room:not(.at-night) .slot-name {
+  .room .slot-name {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.75rem;
     align-items: center;
   }
 
-  .room:not(.at-night) .slot-name input {
+  .room .slot-name input {
     padding: 0.2rem 0.5rem;
     font-size: 1.25rem;
   }
 
-  .room:not(.at-night) .about {
+  .room .about {
     padding: 0.5rem 1rem;
   }
 
-  .room:not(.at-night) .about > p {
+  .room .about > p {
     display: none;
   }
 
-  .room:not(.at-night) .traits {
+  .room .traits {
     margin: 0;
     grid-template-columns: 1fr 1fr;
     column-gap: 1.25rem;
@@ -273,7 +257,6 @@ p.begin {
 
 @media (max-width: 1050px) {
   .room,
-  .room.at-night,
   .room.together {
     grid-template: none / minmax(0, 1fr);
     /* Or else they shrink until all of them fit, and lie on top of each other. */

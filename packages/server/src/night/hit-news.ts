@@ -1,5 +1,5 @@
 import { BodyPart } from "@rookmarch/shared/combat/hit-boxes";
-import { FallMeans } from "@rookmarch/shared/protocol/night-messages";
+import { FallMeans } from "@rookmarch/shared/protocol/horde-messages";
 import { HitPart, KillMeans } from "@rookmarch/shared/protocol/server-message";
 
 /** What a shooter is told about where they have hit one of the dead. */

@@ -5,7 +5,7 @@ import { shortestTurn } from "@rookmarch/shared/movement/angles";
 import type { Random } from "../bots/aim.ts";
 import { CLOSED, CUT_OFF, Flow, type Goal } from "../night/flow.ts";
 import { type HordeGrid, LEVELS, NOWHERE } from "../night/horde-grid.ts";
-import { NODES_PER_TICK, type Ways } from "../night/ways.ts";
+import type { Ways } from "../night/ways.ts";
 import type { Zombie } from "../night/zombie.ts";
 
 /**
@@ -19,6 +19,8 @@ const GROUNDS_METRES = 72;
 const MOST_STEPS = 130;
 /** Here and there the ground costs a step more, in squares of so many metres, so that no two ways share all streets. */
 const ROUGH = { metres: 6, chance: 0.35 } as const;
+/** So many nodes of the ways are worked out in a tick. */
+const NODES_PER_TICK = 4000;
 /** So many steps of a detour are nothing to somebody who would rather go that way. */
 const SWAY = 1.1;
 /** How far to the left or right of straight on they go at most, in radians, and where that ends, in metres. */

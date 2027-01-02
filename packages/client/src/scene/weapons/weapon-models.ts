@@ -8,13 +8,12 @@ import { SCOPED_KAR98K_MODEL, SCOPED_MOSIN_MODEL, SCOPED_SPRINGFIELD_MODEL } fro
 import * as issued from "./issued-gun-models.ts";
 import { BAZOOKA_MODEL, PANZERSCHRECK_MODEL } from "./launcher-model.ts";
 import { BAR_MODEL, DP_27_MODEL, MG42_MODEL } from "./light-machine-gun-model.ts";
-import * as night from "./night-gun-models.ts";
+import * as others from "./other-gun-models.ts";
 import { COLT_MODEL, LUGER_MODEL, TOKAREV_MODEL } from "./pistol-model.ts";
 import { GARAND_MODEL, GEWEHR_43_MODEL, SVT_40_MODEL } from "./rifle-model.ts";
 import { DRILLING_MODEL, TOZ_B_MODEL, TRENCH_GUN_MODEL } from "./shotgun-model.ts";
 import { MP40_MODEL, PPSH_MODEL, THOMPSON_MODEL } from "./submachine-gun-model.ts";
 import type { WeaponBox } from "./weapon-part.ts";
-import * as wonders from "./wonder-models.ts";
 
 /** Everything that hands can hold. All are measured from where the right hand grips them, in these. */
 export const WEAPON_VOXEL_METRES = 0.02;
@@ -56,35 +55,23 @@ export const WEAPON_MODELS: Readonly<Record<HandWeapon, readonly WeaponBox[]>> =
   [Weapon.maximTokarev]: issued.MAXIM_TOKAREV_MODEL,
   [Weapon.nagant]: issued.NAGANT_MODEL,
   [Weapon.obrez]: issued.OBREZ_MODEL,
-  [Weapon.sten]: night.STEN_MODEL,
-  [Weapon.greaseGun]: night.GREASE_GUN_MODEL,
-  [Weapon.m1Carbine]: night.M1_CARBINE_MODEL,
-  [Weapon.webley]: night.WEBLEY_MODEL,
-  [Weapon.mauserC96]: night.MAUSER_C96_MODEL,
-  [Weapon.sawnOff]: night.SAWN_OFF_MODEL,
-  [Weapon.stg44]: night.STG_44_MODEL,
-  [Weapon.fg42]: night.FG_42_MODEL,
-  [Weapon.bren]: night.BREN_MODEL,
-  [Weapon.browning]: night.BROWNING_MODEL,
-  [Weapon.auto5]: night.AUTO_5_MODEL,
-  [Weapon.panzerfaust]: night.PANZERFAUST_MODEL,
-  [Weapon.grenadePistol]: night.GRENADE_PISTOL_MODEL,
-  [Weapon.axe]: night.AXE_MODEL,
-  [Weapon.sabre]: night.SABRE_MODEL,
-  [Weapon.sledgehammer]: night.SLEDGEHAMMER_MODEL,
-  [Weapon.pitchfork]: night.PITCHFORK_MODEL,
-  [Weapon.flamethrower]: wonders.FLAMETHROWER_MODEL,
-  [Weapon.arcLamp]: wonders.ARC_LAMP_MODEL,
-  [Weapon.icebox]: wonders.ICEBOX_MODEL,
-  [Weapon.thunderBell]: wonders.THUNDER_BELL_MODEL,
-  [Weapon.nailer]: wonders.NAILER_MODEL,
-  [Weapon.turnipGun]: wonders.TURNIP_GUN_MODEL,
-  [Weapon.sawmill]: wonders.SAWMILL_MODEL,
-  [Weapon.pocket88]: wonders.POCKET_88_MODEL,
-  [Weapon.scythe]: wonders.SCYTHE_MODEL,
-  [Weapon.moonbeam]: wonders.MOONBEAM_MODEL,
-  [Weapon.champagne]: wonders.CHAMPAGNE_MODEL,
-  [Weapon.typewriter]: wonders.TYPEWRITER_MODEL,
+  [Weapon.sten]: others.STEN_MODEL,
+  [Weapon.greaseGun]: others.GREASE_GUN_MODEL,
+  [Weapon.m1Carbine]: others.M1_CARBINE_MODEL,
+  [Weapon.webley]: others.WEBLEY_MODEL,
+  [Weapon.mauserC96]: others.MAUSER_C96_MODEL,
+  [Weapon.sawnOff]: others.SAWN_OFF_MODEL,
+  [Weapon.stg44]: others.STG_44_MODEL,
+  [Weapon.fg42]: others.FG_42_MODEL,
+  [Weapon.bren]: others.BREN_MODEL,
+  [Weapon.browning]: others.BROWNING_MODEL,
+  [Weapon.auto5]: others.AUTO_5_MODEL,
+  [Weapon.panzerfaust]: others.PANZERFAUST_MODEL,
+  [Weapon.grenadePistol]: others.GRENADE_PISTOL_MODEL,
+  [Weapon.axe]: others.AXE_MODEL,
+  [Weapon.sabre]: others.SABRE_MODEL,
+  [Weapon.sledgehammer]: others.SLEDGEHAMMER_MODEL,
+  [Weapon.flamethrower]: others.FLAMETHROWER_MODEL,
 };
 
 const TIPS: ReadonlyMap<HandWeapon, Position> = new Map(
@@ -114,15 +101,12 @@ const OTHER_CARRIAGES = new Map<HandWeapon, Carriage>([
   [Weapon.nagant, Carriage.short],
   [Weapon.obrez, Carriage.short],
   [Weapon.panzerfaust, Carriage.shoulder],
-  [Weapon.pocket88, Carriage.shoulder],
   [Weapon.webley, Carriage.short],
   [Weapon.mauserC96, Carriage.short],
   [Weapon.grenadePistol, Carriage.short],
   [Weapon.axe, Carriage.blade],
   [Weapon.sabre, Carriage.blade],
   [Weapon.sledgehammer, Carriage.blade],
-  [Weapon.pitchfork, Carriage.blade],
-  [Weapon.scythe, Carriage.blade],
 ]);
 
 /** Most weapons are held like a rifle. */

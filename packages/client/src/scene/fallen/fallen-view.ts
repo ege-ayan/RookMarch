@@ -6,8 +6,7 @@ import { SHIN_LENGTH, SOLDIER_VOXEL_METRES, UPPER_ARM_LENGTH } from "../soldiers
 import { modelGeometry, type Solid } from "../solid/box-model.ts";
 import { shining, solidMaterial } from "../solid/solid-material.ts";
 import { complexionOf, DEAD_EYES, tintOf } from "../zombies/complexion.ts";
-import type { Stance } from "../zombies/zombie-rig.ts";
-import type { ShownPiece, ShownZombie } from "../zombies/zombies-view.ts";
+import type { ShownPiece, ShownZombie, Stance } from "../zombies/shown-zombie.ts";
 import { FALLEN_PARTS, FallenPart, FIGURES, Figure, fallenModel, figureOf } from "./fallen-model.ts";
 import { FallenRig } from "./fallen-rig.ts";
 
@@ -38,31 +37,22 @@ const LAMP = {
 type Limb = { part: FallenPart; below: number };
 
 /** What of a model flies about when it comes off. */
-const PIECES: ReadonlyMap<ShownPiece["part"], readonly Limb[]> = new Map<ShownPiece["part"], readonly Limb[]>([
-  [
-    "head",
-    [
-      { part: FallenPart.head, below: 0 },
-      { part: FallenPart.hair, below: 0 },
-    ],
+const PIECES: Readonly<Record<ShownPiece["part"], readonly Limb[]>> = {
+  head: [
+    { part: FallenPart.head, below: 0 },
+    { part: FallenPart.hair, below: 0 },
   ],
-  ["helmet", [{ part: FallenPart.helmet, below: 0 }]],
-  [
-    "arm",
-    [
-      { part: FallenPart.upperLeft, below: 0 },
-      { part: FallenPart.foreLeft, below: UPPER_ARM_LENGTH },
-    ],
+  helmet: [{ part: FallenPart.helmet, below: 0 }],
+  arm: [
+    { part: FallenPart.upperLeft, below: 0 },
+    { part: FallenPart.foreLeft, below: UPPER_ARM_LENGTH },
   ],
-  ["thigh", [{ part: FallenPart.thighLeft, below: 0 }]],
-  [
-    "shin",
-    [
-      { part: FallenPart.shin, below: 0 },
-      { part: FallenPart.foot, below: SHIN_LENGTH },
-    ],
+  thigh: [{ part: FallenPart.thighLeft, below: 0 }],
+  shin: [
+    { part: FallenPart.shin, below: 0 },
+    { part: FallenPart.foot, below: SHIN_LENGTH },
   ],
-]);
+};
 
 /** Draws the fallen of a battle who have got up again, and what is left of them. */
 export class FallenView {
@@ -112,9 +102,10 @@ export class FallenView {
     }
   }
 
-  #showOne({ stance, body, hasHelmet, afflictions }: ShownZombie): void {
+  #showOne(zombie: ShownZombie): void {
+    const { stance, body, hasHelmet } = zombie;
     const figure = figureOf(stance.kind, stance.luck);
-    const tint = complexionOf(stance, afflictions);
+    const tint = complexionOf(zombie);
     const colours = new Map<FallenPart, Color | null>([
       [FallenPart.eyes, stance.fall === 0 ? eyesOf(stance.kind) : DEAD_EYES],
       [FallenPart.lamp, lampOf(stance)],
@@ -134,7 +125,7 @@ export class FallenView {
     this.#loose.position.set(...place);
     this.#loose.rotation.set(...turn);
     this.#loose.updateMatrix();
-    for (const { part: one, below } of PIECES.get(part) ?? []) {
+    for (const { part: one, below } of PIECES[part]) {
       this.#hanging.makeTranslation(0, -below, 0).premultiply(this.#loose.matrix);
       this.#add(figureOf(kind, luck), one, this.#hanging, tintOf(luck));
     }

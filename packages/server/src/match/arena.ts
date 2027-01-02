@@ -46,16 +46,14 @@ export class Arena {
     return arena;
   }
 
-  /** Bots have no part in a night, so where there is nothing to fight for nobody needs any ways. */
   save(): Uint8Array<ArrayBuffer> {
-    const { hotspots, tankPosts } = this.#built.map;
-    const onFoot = hotspots.length === 0 ? [] : goalsOnFoot(this.#built, this.walkGrid).goals;
+    const onFoot = goalsOnFoot(this.#built, this.walkGrid).goals;
     return joined([
       this.#built.world.save(),
       this.walkGrid.save(),
       this.driveGrid.save(),
       joined(onFoot.map((goal) => zippedWays(this.walkGrid, goal))),
-      joined(tankPosts.map((goal) => zippedWays(this.driveGrid, goal))),
+      joined(this.#built.map.tankPosts.map((goal) => zippedWays(this.driveGrid, goal))),
     ]);
   }
 

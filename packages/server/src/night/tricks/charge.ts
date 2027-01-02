@@ -33,7 +33,7 @@ export function stamp(zombie: Zombie, { nearest, face, settle }: Surroundings): 
 }
 
 /** Straight at a place, from where it stands. */
-export function aimAt(zombie: Zombie, goal: Position): void {
+function aimAt(zombie: Zombie, goal: Position): void {
   const [x, , z] = directionTo(zombie.feet, goal);
   zombie.dash = [x * CHARGE.metresPerSecond, 0, z * CHARGE.metresPerSecond];
 }

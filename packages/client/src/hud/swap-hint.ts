@@ -13,6 +13,5 @@ export function swapHint(soldier: Soldier, weapon: HandWeapon | null): HudPrompt
   if (own === weapon) {
     return lacksSpares(soldier) ? { before: "Take the ammunition for your", name: WEAPON_NAMES[own], after: "" } : null;
   }
-  const before = own === null ? "Take the" : `Swap your ${WEAPON_NAMES[own]} for the`;
-  return { before, name: WEAPON_NAMES[weapon], after: "" };
+  return { before: `Swap your ${WEAPON_NAMES[own]} for the`, name: WEAPON_NAMES[weapon], after: "" };
 }

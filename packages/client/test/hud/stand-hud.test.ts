@@ -1,12 +1,12 @@
 import { Trade } from "@rookmarch/shared/combat/loadouts";
 import { Bearing } from "@rookmarch/shared/last-stand/bearing";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { Find, NO_FINDS, withFind } from "@rookmarch/shared/last-stand/finds";
 import { RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { expect, test } from "vitest";

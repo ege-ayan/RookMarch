@@ -18,27 +18,22 @@ import { DevicesView, type ShownDevice } from "./devices/devices-view.ts";
 import { type Draft, DraftView } from "./devices/draft-view.ts";
 import { type Burst, EffectsView, type Streak } from "./effects/effects-view.ts";
 import { type SmokeCloud, SmokeView } from "./effects/smoke-view.ts";
-import { EnginesView, type ShownEngine } from "./engines/engines-view.ts";
 import { FallenView } from "./fallen/fallen-view.ts";
 import type { Haze } from "./finish.ts";
 import { GunsView, type ShownGun } from "./guns/guns-view.ts";
 import { LandView } from "./land/land-view.ts";
-import { DeadOfNight, type NightSky } from "./night/dead-of-night.ts";
 import { GlaresView } from "./night/glares-view.ts";
 import { LampShadow } from "./night/lamp-shadow.ts";
 import { type Beam, type Light, type Marker, middleOf, NightLight } from "./night/night-light.ts";
-import { PoolsView, type ShownPuddle } from "./night/pools-view.ts";
-import { type ShownGift, type ShownToy, TrinketsView } from "./night/trinkets-view.ts";
 import { PlanesView } from "./planes/planes-view.ts";
 import { CloudsView } from "./sky/clouds-view.ts";
 import { SkyDome } from "./sky/sky-dome.ts";
 import { type ShownSoldier, SoldiersView } from "./soldiers/soldiers-view.ts";
-import { type ShownStore, StoresView } from "./stores/stores-view.ts";
 import { Sun } from "./sun/sun.ts";
 import { type PictureArea, StrikeView } from "./tanks/strike-view.ts";
 import { type ShownTank, TanksView } from "./tanks/tanks-view.ts";
 import { type Handling, HeldWeapon } from "./weapons/held-weapon.ts";
-import { type ShownPiece, type ShownZombie, ZombiesView } from "./zombies/zombies-view.ts";
+import type { ShownPiece, ShownZombie } from "./zombies/shown-zombie.ts";
 import { type ShownZone, ZonesView } from "./zones/zones-view.ts";
 
 /** Where the haze begins and where it hides everything, in metres. It lies low, so that pilots see further. */
@@ -80,24 +75,6 @@ export type PictureQuality = { renderHeight: number; hasShadows: boolean; fieldO
 /** The fallen of a battle who are up again, and what is left of them. */
 export type ShownFallen = { zombies: readonly ShownZombie[]; pieces: readonly ShownPiece[] };
 
-/** What there is only in a night among the dead. */
-export type ShownNight = {
-  zombies: readonly ShownZombie[];
-  pieces: readonly ShownPiece[];
-  /** The most important ones first. */
-  lights: readonly Light[];
-  /** The torches of everybody, that of the player first. */
-  beams: readonly Beam[];
-  stores: readonly ShownStore[];
-  engines: readonly ShownEngine[];
-  puddles: readonly ShownPuddle[];
-  gifts: readonly ShownGift[];
-  toys: readonly ShownToy[];
-  sky: NightSky;
-  /** No lamp burns, not even as a glow in its glass. */
-  areLampsOut: boolean;
-};
-
 /** What the air is like, which colours the light and hides what is far away. */
 type Weather = Omit<NightAir, "moonlight"> & {
   /** Null while the sun shines. */
@@ -114,13 +91,9 @@ export type Darkness = {
   fog: number;
 };
 
-const NO_STORES: readonly ShownStore[] = [];
-const NO_LIGHTS: readonly Light[] = [];
-const NO_BEAMS: readonly Beam[] = [];
-const NO_MARKERS: readonly Marker[] = [];
 /** Shadows are drawn for the nearest lamps, if these are no further away than so many metres. */
 const SHADED_METRES = 70;
-const NO_PUDDLES: readonly ShownPuddle[] = [];
+const BY_DAY: Darkness = { lights: [], beams: [], markers: [], fog: 0 };
 
 /** What a frame shows. */
 export type Frame = {
@@ -146,8 +119,6 @@ export type Frame = {
   weapon: Handling | null;
   /** The aircraft that the player flies while they look out of its cockpit, or else null. */
   cockpit: Flight | null;
-  /** Null while nobody fights the dead. */
-  night: ShownNight | null;
   /** Null in everything but a last stand. */
   fallen: ShownFallen | null;
   /** What there is to see by in a battle by night, null by day. */
@@ -201,13 +172,7 @@ export class WorldView {
   readonly #soldiers = new SoldiersView(this.#haze);
   /** The player at this computer, of whom only the shadow is seen. */
   readonly #self = new SoldiersView(this.#haze);
-  readonly #zombies = new ZombiesView(this.#haze);
   readonly #fallen = new FallenView(this.#haze);
-  readonly #pools = new PoolsView(this.#haze);
-  readonly #stores = new StoresView(this.#haze);
-  readonly #engines = new EnginesView(this.#haze);
-  readonly #trinkets = new TrinketsView(this.#haze);
-  readonly #deadOfNight = new DeadOfNight();
   readonly #tanks = new TanksView(this.#haze);
   /** To be advanced before each `draw`. */
   readonly tankSprings = this.#tanks.springs;
@@ -243,11 +208,9 @@ export class WorldView {
     this.#renderer.autoClear = false;
     this.#renderer.info.autoReset = false;
     this.#land = new LandView(stage, this.#haze, this.#workers);
-    this.#scene.add(this.#zombies.group, this.#fallen.group, this.#pools.mesh, this.#stores.group);
-    this.#scene.add(this.#engines.group, this.#trinkets.group);
     this.#scene.add(this.#land.group, this.#clouds.mesh, this.#effects.mesh, this.#sky.mesh);
     this.#dyeClouds();
-    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group);
+    this.#scene.add(this.#soldiers.group, this.#tanks.group, this.#planes.group, this.#guns.group, this.#fallen.group);
     this.#scene.add(
       this.#crates.group,
       this.#devices.group,
@@ -414,8 +377,8 @@ export class WorldView {
     const weather = this.#weatherOf(frame);
     this.#illuminate(frame, weather);
     this.#shine(eyes, weather);
-    const { beams } = frame.night ?? frame.darkness ?? { beams: NO_BEAMS };
-    this.#glares.show(beams, frame.darkness?.markers ?? NO_MARKERS);
+    const { beams, markers } = frame.darkness ?? BY_DAY;
+    this.#glares.show(beams, markers);
     this.#shineLamps(eyes, beams);
     this.#clear(eyes, weather);
     this.#renderer.clear();
@@ -473,12 +436,7 @@ export class WorldView {
     this.#lampShadow?.dispose();
     this.#soldiers.dispose();
     this.#self.dispose();
-    this.#zombies.dispose();
     this.#fallen.dispose();
-    this.#pools.dispose();
-    this.#stores.dispose();
-    this.#engines.dispose();
-    this.#trinkets.dispose();
     this.#land.dispose();
     this.#comingLand?.dispose();
     this.#workers.dispose();
@@ -505,7 +463,6 @@ export class WorldView {
     bullets,
     weapon,
     cockpit,
-    night,
     fallen,
     seconds,
   }: Frame): void {
@@ -513,12 +470,7 @@ export class WorldView {
     this.#comingLand?.refresh(viewpoint.eyes);
     this.#soldiers.show(soldiers, seconds);
     this.#self.show(self === null ? [] : [self], seconds);
-    this.#zombies.show(night?.zombies ?? [], night?.pieces ?? []);
     this.#fallen.show(fallen?.zombies ?? [], fallen?.pieces ?? []);
-    this.#stores.show(night?.stores ?? NO_STORES);
-    this.#engines.show(night?.engines ?? [], seconds);
-    this.#trinkets.show(night?.gifts ?? [], night?.toys ?? [], seconds);
-    this.#pools.show(night?.puddles ?? NO_PUDDLES);
     this.#tanks.show(tanks, viewpoint.eyes, seconds);
     this.#strike.expect(
       tanks.map(({ pose }) => pose),
@@ -548,25 +500,20 @@ export class WorldView {
     return { ...weather, haze, air, metres: { onTheGround: metres, inTheAir: metres, ofPlanes: metres } };
   }
 
-  #weatherAbove({ night, darkness, seconds }: Frame): Weather {
+  #weatherAbove({ darkness }: Frame): Weather {
     const { look } = this.#land;
-    if (night !== null) {
-      const { metres, ...air } = this.#deadOfNight.advance(night.sky, seconds);
-      return { ...air, metres: { onTheGround: metres, inTheAir: metres, ofPlanes: metres } };
-    }
     return darkness === null
       ? { haze: look.haze, air: look.air, moonlight: null, metres: HAZE_METRES.day }
       : inFog({ ...look.night, metres: HAZE_METRES.night }, darkness.fog);
   }
 
   /** Lights up a night, or lets the sun shine. */
-  #illuminate({ night, darkness }: Frame, { haze, moonlight }: Weather): void {
+  #illuminate({ darkness }: Frame, { haze, moonlight }: Weather): void {
     this.#light.moonlight = moonlight === null ? null : new Color(moonlight);
-    this.#clouds.mesh.visible = night === null;
     this.#hazeColor.set(haze);
     // In a battle the towns are blacked out.
-    this.#light.hasStreetLamps = darkness === null && night?.areLampsOut !== true;
-    this.#light.show((night ?? darkness)?.lights ?? NO_LIGHTS, this.#camera.matrixWorldInverse);
+    this.#light.hasStreetLamps = darkness === null;
+    this.#light.show((darkness ?? BY_DAY).lights, this.#camera.matrixWorldInverse);
   }
 
   /** Shows what lamps and torches light up, and what the nearest of them leave in the dark. */

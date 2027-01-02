@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { CATALOGUE, SECTION_IDS, SectionId } from "@rookmarch/client/armoury/catalogue";
-import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { describe, expect, test } from "vitest";
 
 import { HOME, mapPath, pathOf } from "../src/addresses.ts";
@@ -25,7 +25,7 @@ describe("the site", () => {
   test("has a page for everything in the armoury and every map", () => {
     const wanted = [
       ...WITH_OWN_PAGE.flatMap((section) => CATALOGUE[section].map(({ id }) => pathOf(section, id))),
-      ...BATTLE_MAP_IDS.map(mapPath),
+      ...MAP_IDS.map(mapPath),
     ];
     expect(wanted.filter((path) => !PAGES.has(path))).toEqual([]);
   });
@@ -58,11 +58,6 @@ describe("the site", () => {
       /<style|<script(?![^>]* (?:src=|type="application\/ld\+json"))| on[a-z]+="/.test(text),
     );
     expect(blocked.map(([file]) => file)).toEqual([]);
-  });
-
-  test("says nothing of the night of the dead, which is closed", () => {
-    const telling = DOCUMENTS.filter(([, text]) => /night shift|night-shift|zombie|the dead|morgenruh/i.test(text));
-    expect(telling.map(([file]) => file)).toEqual([]);
   });
 
   test("has one main heading on every page", () => {

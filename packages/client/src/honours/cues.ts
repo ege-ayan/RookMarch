@@ -1,5 +1,5 @@
 import { Recorded } from "../audio/recorded.ts";
-import type { DeadVoice } from "../night/dead-voices.ts";
+import type { Throat } from "../audio/synthesizer.ts";
 
 /** How rare a deed is. */
 export const Tier = { bronze: 0, silver: 1, gold: 2, legend: 3 } as const;
@@ -28,7 +28,7 @@ export type Flourish = (typeof Flourish)[keyof typeof Flourish];
 export type Cue = { sound: Recorded; volume: number; delay?: number; rate?: number };
 
 /** `throats` are for whoever has earned a joke. */
-export type Praising = { cues: readonly Cue[]; throats: readonly DeadVoice[] };
+export type Praising = { cues: readonly Cue[]; throats: readonly Throat[] };
 
 /** The rarer the deed, the heavier what answers it. */
 const ANSWERS: Readonly<Record<Tier, readonly Cue[]>> = {
@@ -45,7 +45,7 @@ const ANSWERS: Readonly<Record<Tier, readonly Cue[]>> = {
   ],
 };
 
-const QUACK: DeadVoice = { pitches: [310, 250, 190], vowels: [900, 1250, 700], seconds: 0.2, volume: 0.5, rasp: 0.1 };
+const QUACK: Throat = { pitches: [310, 250, 190], vowels: [900, 1250, 700], seconds: 0.2, volume: 0.5, rasp: 0.1 };
 
 const FLOURISHES: Readonly<Record<Flourish, readonly Cue[]>> = {
   [Flourish.none]: [],

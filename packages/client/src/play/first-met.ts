@@ -2,7 +2,7 @@ import { firstBodyPart, type Target } from "@rookmarch/shared/combat/hit-boxes";
 import { firstObstacle } from "@rookmarch/shared/maps/landscape";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { extrasOf, ZOMBIE_TRAITS } from "@rookmarch/shared/night/zombie-traits";
-import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import type { ZombiePose } from "@rookmarch/shared/protocol/horde-messages";
 import { firstAirframe } from "@rookmarch/shared/vehicles/airframe";
 import { firstArmour } from "@rookmarch/shared/vehicles/armour";
 import type { Material } from "@rookmarch/shared/world/material";
@@ -66,9 +66,9 @@ function metAmong({ poses, tanks, planes, zombies }: Scenery, viewerId: number, 
   );
 }
 
-function targetOf({ kind, feet, yaw, hasLegs, hasHelmet }: ZombiePose): Target {
+function targetOf({ kind, feet, yaw, hasLegs }: ZombiePose): Target {
   const { size } = ZOMBIE_TRAITS[kind];
-  return { feet, yaw, isCrouched: !hasLegs, size, extras: extrasOf(kind, hasHelmet) };
+  return { feet, yaw, isCrouched: !hasLegs, size, extras: extrasOf(kind) };
 }
 
 function metAt({ share, surface }: Pick<Meeting, "share" | "surface">, block: BlockHit | null, { from, to }: Way): Met {

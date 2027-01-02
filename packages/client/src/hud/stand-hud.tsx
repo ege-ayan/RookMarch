@@ -1,8 +1,8 @@
 import "./stand.css";
 
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { PUSHES_PER_NIGHT } from "@rookmarch/shared/last-stand/pushes";
 import { StandPhase } from "@rookmarch/shared/last-stand/stand-state";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import type { JSX } from "preact";
 
 import { Action } from "../controls/key-bindings.ts";
@@ -10,9 +10,8 @@ import { useKeyNames } from "../controls/key-names.ts";
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
 import { Crossroads } from "./crossroads.tsx";
 import { FindsOffered } from "./finds.tsx";
-import { Announcement, Bleeding, FATE_CLASSES } from "./night-hud.tsx";
 import { Prompt } from "./prompt.tsx";
-import type { HudDefender, HudStand } from "./stand-hud-state.ts";
+import type { Herald, HudDefender, HudStand } from "./stand-hud-state.ts";
 
 /** How a last stand goes, and how everyone in it is doing. */
 export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
@@ -27,8 +26,17 @@ export function StandHud({ stand }: { stand: HudStand }): JSX.Element {
       {stand.tools !== null && <Toolbar tools={stand.tools} />}
       {offer.length > 0 && <FindsOffered offer={offer} />}
       {stand.choices.length > 0 && <Crossroads choices={stand.choices} />}
-      {self?.fate === Fate.down && <Bleeding self={self} isRevived={false} />}
+      {self?.fate === Fate.down && <Bleeding self={self} />}
     </>
+  );
+}
+
+function Announcement({ herald: { title, text } }: { herald: Herald }): JSX.Element {
+  return (
+    <p class="announcement">
+      {title}
+      {text !== null && <small>{text}</small>}
+    </p>
   );
 }
 
@@ -137,8 +145,29 @@ function Defenders({ defenders, finds }: Pick<HudStand, "defenders" | "finds">):
   );
 }
 
+const FATE_CLASSES: Readonly<Record<Fate, string>> = {
+  [Fate.up]: "",
+  [Fate.down]: "down",
+  [Fate.dead]: "dead",
+};
+
 function classOf({ isSelf, fate }: HudDefender): string {
   return fate === Fate.up && isSelf ? "self" : FATE_CLASSES[fate];
+}
+
+function Bleeding({ self: { seconds, revival, hasHope } }: { self: HudDefender }): JSX.Element {
+  return (
+    <div class="bleeding" role="status">
+      <p>You are down</p>
+      {revival > 0 ? (
+        <progress value={revival} aria-label="Getting up" />
+      ) : (
+        <p class="countdown">
+          {hasHope ? "Kill one of the dead to get up again" : "Hold out until somebody helps you"}: {seconds}
+        </p>
+      )}
+    </div>
+  );
 }
 
 type StandResultProps = { stand: HudStand; secondsLeft: number };

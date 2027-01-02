@@ -25,7 +25,6 @@ export const ClientMessageType = {
   chunkRequest: 5,
   loadout: 6,
   arrival: 7,
-  purchase: 8,
   order: 9,
   respawn: 10,
   spawnPoint: 11,
@@ -48,7 +47,6 @@ export type ClientMessage =
   | { type: typeof ClientMessageType.loadout; loadouts: LoadoutSet }
   /** The player wants to come back in this vehicle, once. At their base they get it at once. */
   | { type: typeof ClientMessageType.arrival; arrival: Arrival }
-  | ({ type: typeof ClientMessageType.purchase } & Purchase)
   /** The player wants to come in, or back, as soon as they may. Nobody does so before they ask. */
   | { type: typeof ClientMessageType.respawn }
   /** The player wants to come back at this point, for as long as it is open to their team. */
@@ -62,9 +60,6 @@ export type ClientMessage =
   /** The player takes this one of the finds that are offered to them. */
   | { type: typeof ClientMessageType.take; find: Find }
   | ({ type: typeof ClientMessageType.order } & RoomOrder);
-
-/** What someone wants to buy at night, by the numbers of the store on the map and of the offer there. */
-export type Purchase = { store: number; offer: number };
 
 export type PlayedCommands = {
   /** The tick at which the player saw the others while playing, with a fraction. */
@@ -133,10 +128,6 @@ export function encodeArrival(arrival: Arrival): Uint8Array<ArrayBuffer> {
     .uint8(arrival?.type ?? ON_FOOT)
     .uint8(arrival?.kind ?? 0)
     .finish();
-}
-
-export function encodePurchase({ store, offer }: Purchase): Uint8Array<ArrayBuffer> {
-  return new ByteWriter(3).uint8(ClientMessageType.purchase).uint8(store).uint8(offer).finish();
 }
 
 export function encodeRespawn(): Uint8Array<ArrayBuffer> {
@@ -221,11 +212,6 @@ export function decodeClientMessage(packet: Uint8Array): ClientMessage {
       const arrival = readArrival(reader);
       reader.end();
       return { type, arrival };
-    }
-    case ClientMessageType.purchase: {
-      const [store, offer] = [reader.uint8(), reader.uint8()];
-      reader.end();
-      return { type, store, offer };
     }
     case ClientMessageType.order: {
       const order = readOrder(reader);

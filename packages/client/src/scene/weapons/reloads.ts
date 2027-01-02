@@ -357,10 +357,8 @@ const RELOADS = new Map<HandWeapon, (weapon: HandWeapon) => Move>([
   [Weapon.mg34, beltReload],
   [Weapon.maximTokarev, beltReload],
   [Weapon.obrez, singleRounds],
-  [Weapon.champagne, singleRounds],
   [Weapon.piat, bombReload],
   [Weapon.panzerfaust, rocketReload],
-  [Weapon.pocket88, rocketReload],
 ]);
 
 const made = new Map<HandWeapon, Move>();

@@ -12,7 +12,7 @@ import type { Lookout, Quarry, Watcher } from "./lookout.ts";
 export const Side = { self: 0, friend: 1, enemy: 2, nobody: 3, person: 4 } as const;
 export type Side = (typeof Side)[keyof typeof Side];
 
-/** Somebody on the map. `model` is what they sit in, null on foot, and `isBeast` is for the dead of a night. */
+/** Somebody on the map. `model` is what they sit in, null on foot, and `isBeast` is for the dead. */
 export type Blip = {
   side: Side;
   /** Null for everybody but people on the same team. */

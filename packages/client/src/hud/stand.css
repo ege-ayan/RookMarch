@@ -1,3 +1,179 @@
+.fallen {
+  position: fixed;
+  inset: auto 0 22vh;
+  text-align: center;
+  font-size: 2rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
+.countdown {
+  color: var(--faded);
+}
+
+.undead {
+  color: #9fb28a;
+}
+
+.night-bar {
+  position: fixed;
+  inset: 0.75rem 0 auto;
+  margin: 0;
+  text-align: center;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}
+
+.night-bar strong {
+  display: block;
+  font-size: 2.25rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.night-bar output {
+  color: var(--faded);
+}
+
+/* Appears as something begins, and is gone after a moment. */
+.announcement {
+  position: fixed;
+  inset: 24vh 0 auto;
+  margin: 0;
+  font-size: 4.5rem;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 4px 4px 0 rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  animation: fade 1.2s 2.6s ease-in forwards;
+}
+
+.announcement small {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--highlight);
+  font-size: 1.75rem;
+}
+
+.survivors {
+  position: fixed;
+  bottom: 5.2rem;
+  left: 1.5rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 1rem;
+  margin: 0;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.survivors .down {
+  color: var(--signal);
+}
+
+.survivors .dead {
+  color: var(--faded);
+  text-decoration: line-through;
+}
+
+.survivors .self {
+  color: #f3a27a;
+}
+
+/* What a hit has done flies off from where the player aims, each one another way. */
+.damage {
+  position: fixed;
+  top: 44%;
+  left: 50%;
+  margin: 0;
+  font-size: 1.7rem;
+  line-height: 1;
+  text-shadow: 2px 2px 0 rgb(0 0 0 / 0.8);
+  pointer-events: none;
+  --way: 1.6rem;
+  animation: damage 0.8s ease-out forwards;
+}
+
+.damage.sore {
+  color: var(--highlight);
+  font-size: 2.3rem;
+}
+
+.damage.kill {
+  color: #ff5b3a;
+  font-size: 2.9rem;
+}
+
+.damage.way-1 {
+  --way: -4.2rem;
+}
+
+.damage.way-2 {
+  --way: 4.4rem;
+}
+
+.damage.way-3 {
+  --way: -2.2rem;
+}
+
+.damage.way-4 {
+  --way: 6.6rem;
+}
+
+@keyframes damage {
+  from {
+    transform: translate(calc(var(--way) * 0.4), 0) scale(1.5);
+  }
+
+  15% {
+    transform: translate(calc(var(--way) * 0.7), -1.4rem) scale(1);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(var(--way), -4.6rem);
+  }
+}
+
+/* Red closes in from the edges on whoever is down. */
+.bleeding {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  padding-bottom: 22vh;
+  font-size: 2rem;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+  background: radial-gradient(circle at center, transparent 45%, rgb(120 16 8 / 0.55));
+  pointer-events: none;
+}
+
+.bleeding p {
+  margin: 0;
+}
+
+progress {
+  width: 16rem;
+  height: 0.9rem;
+  appearance: none;
+  background: rgb(28 31 22 / 0.8);
+  border: 0;
+}
+
+progress::-webkit-progress-bar {
+  background: rgb(28 31 22 / 0.8);
+}
+
+progress::-webkit-progress-value {
+  background: #a9c46c;
+}
+
+progress::-moz-progress-bar {
+  background: #a9c46c;
+}
+
 /* Where the dead come from, under the clock. */
 .sides {
   display: flex;

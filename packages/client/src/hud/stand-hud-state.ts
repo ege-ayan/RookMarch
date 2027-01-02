@@ -1,19 +1,18 @@
 import { BEARINGS, type Bearing, bearingOf } from "@rookmarch/shared/last-stand/bearing";
 import type { StandChoice } from "@rookmarch/shared/last-stand/choices";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
+import { Fate } from "@rookmarch/shared/last-stand/fate";
 import { type Find, type Finds, listFinds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
 import { metresBetween, positionOn } from "@rookmarch/shared/last-stand/positions";
 import { isLastOfNight, nightOf, PUSHES_PER_NIGHT, RushKind } from "@rookmarch/shared/last-stand/pushes";
 import { type Defender, StandPhase, type StandState } from "@rookmarch/shared/last-stand/stand-state";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import { Fate } from "@rookmarch/shared/night/night-state";
 import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
 import { CONDITION_WORDS, FIND_WORDS, RUSH_NAMES, type Words } from "../last-stand/stand-words.ts";
-import type { Herald } from "./night-words.ts";
 
 /** Whoever is this near to someone who is down can help them up, in metres. */
 const HELPING_METRES = 2.2;
@@ -24,6 +23,9 @@ const BEARING_NAMES: readonly string[] = [
   ...["north", "north-east", "east", "south-east"],
   ...["south", "south-west", "west", "north-west"],
 ];
+
+/** Something that is said in large letters. */
+export type Herald = { title: string; text: string | null };
 
 export type HudDefender = {
   name: string;

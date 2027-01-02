@@ -2,9 +2,10 @@ import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
 import { MathUtils, type Matrix4, Object3D } from "three";
 
 import { SHIN_LENGTH, SHOULDER, UPPER_ARM_LENGTH } from "../soldiers/soldier-model.ts";
+import type { Body, Stance } from "../zombies/shown-zombie.ts";
 import { swipeHeight } from "../zombies/zombie-acts.ts";
 import { ZombieJoints } from "../zombies/zombie-joints.ts";
-import { type Body, type Stance, ZombieRig } from "../zombies/zombie-rig.ts";
+import { ZombieRig } from "../zombies/zombie-rig.ts";
 import { FallenPart } from "./fallen-model.ts";
 
 /** Whoever poses one is told where each part is. The matrices are only lent. */

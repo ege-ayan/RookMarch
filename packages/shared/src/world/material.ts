@@ -54,19 +54,6 @@ export const Material = {
   ash: 34,
   /** Pale and coarse: tents, and what covers a lorry. */
   canvas: 35,
-  /** Deep red, with a border: the floors of a hotel. */
-  carpet: 36,
-  /** Dark green damask that has seen better guests. */
-  wallpaper: 37,
-  /** Polished squares, black and white. */
-  marble: 38,
-  /** Dark walnut on the walls. */
-  panelling: 39,
-  /** Laid in a herringbone. */
-  parquet: 40,
-  /** White tiles that were clean once. */
-  tile: 41,
-  brass: 42,
 } as const;
 export type Material = (typeof Material)[keyof typeof Material];
 

@@ -29,6 +29,7 @@ The game is on <http://localhost:5173>. Git hooks are installed along with the p
 | `pnpm lint` | Biome and Oxlint. `pnpm lint:fix` formats and applies safe fixes |
 | `pnpm typecheck` | TypeScript |
 | `pnpm test` | Unit and server tests |
+| `pnpm coverage` | The same tests, which fail when they reach less of the code than `vitest.config.ts` of each package asks for |
 | `pnpm test:e2e` | Browser tests against the production build |
 
 While you work, run only the tests of what you change.
