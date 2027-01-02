@@ -1,0 +1,17 @@
+{
+  // The same as the hook does before a commit. Other files stay as their author wrote them.
+  "[typescript][typescriptreact][javascript][json][jsonc][css]": {
+    "editor.defaultFormatter": "biomejs.biome",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.biome": "explicit",
+      "source.organizeImports.biome": "explicit"
+    }
+  },
+
+  // Windows would begin new files with other line ends, which Biome refuses.
+  "files.eol": "\n",
+
+  // The version that checks the types in CI. The TypeScript 7 extension asks before it uses it.
+  "js/ts.tsdk.path": "./node_modules/typescript"
+}
