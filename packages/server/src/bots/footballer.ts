@@ -12,6 +12,7 @@ import type { PlayerInput } from "@rookmarch/shared/movement/player";
 import type { TankPose } from "@rookmarch/shared/protocol/poses";
 import { type BotPlan, Difficulty, Side } from "@rookmarch/shared/room-plan";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { FOOTBALL_ENGINE } from "@rookmarch/shared/vehicles/engine";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
 import { tankTraits } from "@rookmarch/shared/vehicles/tank-traits";
 import { gunDirection, gunMount } from "@rookmarch/shared/vehicles/turret";
@@ -40,16 +41,18 @@ type Talent = {
 };
 
 const TALENTS: Readonly<Record<Difficulty, Talent>> = {
-  [Difficulty.recruit]: { foresight: 0.2, haste: 9, patience: 95, unsteadiness: 0.06, pause: [420, 600] },
-  [Difficulty.regular]: { foresight: 0.6, haste: 7.5, patience: 72, unsteadiness: 0.035, pause: [260, 420] },
-  [Difficulty.veteran]: { foresight: 0.9, haste: 6.5, patience: 68, unsteadiness: 0.02, pause: [140, 260] },
-  [Difficulty.ace]: { foresight: 1, haste: 6, patience: 66, unsteadiness: 0.01, pause: [60, 140] },
+  [Difficulty.recruit]: { foresight: 0.2, haste: 11.5, patience: 95, unsteadiness: 0.06, pause: [420, 600] },
+  [Difficulty.regular]: { foresight: 0.6, haste: 10, patience: 72, unsteadiness: 0.035, pause: [260, 420] },
+  [Difficulty.veteran]: { foresight: 0.9, haste: 9, patience: 68, unsteadiness: 0.02, pause: [140, 260] },
+  [Difficulty.ace]: { foresight: 1, haste: 8.5, patience: 66, unsteadiness: 0.01, pause: [60, 140] },
 };
 
 /** From the middle of a tank to that of the bomb, when it touches it with its front. */
 const TOUCH_METRES = HULL.halfLength + BALL_RADIUS;
 /** It is behind the bomb when that lies so straight ahead of where it is to go. */
 const ALIGNED = 0.8;
+/** From here on it slows down if it would hit the bomb too hard. */
+const BRAKING_METRES = TOUCH_METRES + 6;
 /** From where it takes its run, and how near to the bomb its way may lead there, in metres from that. */
 const RUN_UP = TOUCH_METRES + 3.5;
 const DETOUR = TOUCH_METRES + 0.5;
@@ -72,7 +75,7 @@ const STUCK = { speed: 0.4, turn: 0.1, after: TICKS_PER_SECOND * 0.7, backs: TIC
 const RANGE = { least: 9, most: 62 } as const;
 const GOOD_SHOT = { attack: 0.86, rescue: 0.35 } as const;
 /** What a shell does to the bomb, more or less. */
-const SHELL_STRAIN = 9;
+const SHELL_STRAIN = 7;
 /** Nobody of its team may be so near to the line of fire, in metres. */
 const CLEAR_METRES = 3;
 
@@ -142,7 +145,7 @@ export class Footballer {
       return { place: this.#post(side, PITCH.middle), isUrgent: false };
     }
     const metres = Math.hypot(ball.place[0] - own.place[0], ball.place[2] - own.place[2]);
-    const seconds = Math.min(1.6, Math.max(0, metres - TOUCH_METRES) / tankTraits(own).speed) * this.#talent.foresight;
+    const seconds = Math.min(1.6, Math.max(0, metres - TOUCH_METRES) / FOOTBALL_ENGINE.speed) * this.#talent.foresight;
     const bomb = aheadOf(ball, seconds);
     switch (this.#role) {
       case Role.striker:
@@ -192,7 +195,7 @@ export class Footballer {
     const [x, z] = [place[0] - own.place[0], place[2] - own.place[2]];
     const metres = Math.hypot(x, z);
     const isAhead = (x * aheadX + z * aheadZ) / Math.max(1, metres) > 0.75;
-    if (!isAhead || metres > TOUCH_METRES + 3.5 || isNearGoal([place[0], place[2]], otherSide(side))) {
+    if (!isAhead || metres > BRAKING_METRES || isNearGoal([place[0], place[2]], otherSide(side))) {
       return false;
     }
     const closing = own.speed - (velocity[0] * aheadX + velocity[2] * aheadZ);

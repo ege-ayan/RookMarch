@@ -1,4 +1,5 @@
 import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
+import type { Blast } from "@rookmarch/shared/combat/firearm";
 import { PRESETS, Trade } from "@rookmarch/shared/combat/loadouts";
 import { idle } from "@rookmarch/shared/combat/soldier";
 import { BALL_RADIUS, MOST_STRAIN } from "@rookmarch/shared/football/ball";
@@ -36,20 +37,32 @@ function tank(tankId: number, [east, south]: readonly [number, number], yaw: num
 
 describe("the rules of football", () => {
   /** Those of tanks with an even number play for the west. */
-  function play(hulls: (tick: number) => readonly Hull[], seconds: number, football: Football): FootballEvent[] {
+  function play(
+    hulls: (tick: number) => readonly Hull[],
+    seconds: number,
+    football: Football,
+    progress = 0,
+  ): FootballEvent[] {
     const events: FootballEvent[] = [];
     for (let tick = 1; tick <= seconds * TICKS_PER_SECOND; tick += 1) {
       const event = football.step({
         tick,
         hulls: hulls(tick),
         driverOf: (id) => ({ id, team: id % 2 === 0 ? Team.allies : Team.axis }),
+        progress,
         isOver: false,
       });
       events.push(...(event === null ? [] : [event]));
     }
     return events;
   }
-  const { blast } = ARSENAL[Weapon.shermanGun];
+  const burstOfShell = (): Blast => {
+    const { blast } = ARSENAL[Weapon.shermanGun];
+    if (blast === null) {
+      throw new Error("The shells of a tank burst.");
+    }
+    return blast;
+  };
   const newFootball = (): Football => new Football([Team.allies, Team.axis]);
 
   /** One that waits for the bomb to fall, and then drives through it. */
@@ -74,15 +87,25 @@ describe("the rules of football", () => {
     expect(goal).toMatchObject({ news: { team: Team.axis, scorerId: 2, isOwnGoal: true } });
   });
 
+  it("let the bomb take more and more, the longer the match lasts", () => {
+    const strainAt = (progress: number): number => {
+      const football = newFootball();
+      play(() => [], 6, football, progress);
+      const [x, y, z] = football.state.ball?.place ?? [0, 0, 0];
+      football.feel([x - BALL_RADIUS, y, z], burstOfShell(), null, 0);
+      return football.state.strain;
+    };
+    expect(strainAt(0)).toBeGreaterThan(0);
+    expect(strainAt(0.5)).toBeLessThan(strainAt(0));
+    expect(strainAt(1)).toBeLessThan(strainAt(0) / 2);
+  });
+
   it("let a battered bomb go off without a goal, and calm one down that is left alone", () => {
     const football = newFootball();
     play(() => [], 6, football);
-    if (blast === null) {
-      throw new Error("The shells of a tank burst.");
-    }
     const hit = (tick: number): void => {
       const at = football.state.ball?.place ?? [0, 0, 0];
-      football.feel([at[0] - BALL_RADIUS, at[1], at[2]], blast, { id: 3, team: Team.axis }, tick);
+      football.feel([at[0] - BALL_RADIUS, at[1], at[2]], burstOfShell(), { id: 3, team: Team.axis }, tick);
     };
     hit(0);
     const { strain } = football.state;

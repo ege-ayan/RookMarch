@@ -22,6 +22,11 @@ const DROP_METRES = 28;
 
 /** A bomb that nobody has hurt for so long calms down, by so much a tick. */
 const CALM = { after: TICKS_PER_SECOND * 1.5, perTick: 5 / TICKS_PER_SECOND } as const;
+/**
+ * How much more the bomb takes than it would by itself, when a match begins and when it ends. A late one is so tough
+ * that a match is decided by goals and not by who is blown up.
+ */
+const TOUGHNESS = { first: 1.1, last: 2.6 } as const;
 /** Whoever touched the bomb so long ago has still scored, whoever else has touched it since. */
 const CREDIT_TICKS = TICKS_PER_SECOND * 6;
 
@@ -44,6 +49,8 @@ export type FootballMoment = {
   hulls: readonly Hull[];
   /** Who drives a tank, null for nobody. */
   driverOf: (tankId: number) => Toucher | null;
+  /** How much of the match is over, from 0 to 1. */
+  progress: number;
   /** The result is shown, so the bomb only rolls about. */
   isOver: boolean;
 };
@@ -54,6 +61,7 @@ export class Football {
   readonly #teams: readonly [west: Team, east: Team];
   #ball: Ball | null = ballOverSpot(DROP_METRES);
   #strain = 0;
+  #toughness: number = TOUGHNESS.first;
   #hurtAt = 0;
   #nextAt = 0;
   #isKickOff = false;
@@ -70,7 +78,8 @@ export class Football {
 
   /** Lets a tick pass. */
   step(moment: FootballMoment): FootballEvent | null {
-    const { tick, hulls, driverOf, isOver } = moment;
+    const { tick, hulls, driverOf, progress, isOver } = moment;
+    this.#toughness = TOUGHNESS.first + (TOUGHNESS.last - TOUGHNESS.first) * progress;
     if (this.#ball === null) {
       return tick >= this.#nextAt && !isOver ? this.#drop() : null;
     }
@@ -147,7 +156,7 @@ export class Football {
 
   #suffer(blow: number, tick: number): void {
     if (blow > 0) {
-      this.#strain = Math.min(MOST_STRAIN, this.#strain + blow);
+      this.#strain = Math.min(MOST_STRAIN, this.#strain + blow / this.#toughness);
       this.#hurtAt = tick;
     } else if (tick - this.#hurtAt > CALM.after) {
       this.#strain = Math.max(0, this.#strain - CALM.perTick);

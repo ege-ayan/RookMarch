@@ -32,8 +32,8 @@ const BANK = { metres: 4, pull: 4 } as const;
 const BOUNCE = { tank: 0.4, wall: 0.5, ground: 0.4, least: 1.5 } as const;
 
 /** What is slower than this does no harm, in metres per second, what each metre per second above it does, and the most. */
-const RAM = { harmless: 5.5, harm: 2, most: 10 } as const;
-const CRASH = { harmless: 10, harm: 1, most: 8 } as const;
+const RAM = { harmless: 9, harm: 1.5, most: 8 } as const;
+const CRASH = { harmless: 14, harm: 1, most: 8 } as const;
 
 /** It rolls off the top of a tank by itself, to the nearer side, in metres per second, per second. */
 const ROLL_OFF = 5;
@@ -41,12 +41,12 @@ const ROLL_OFF = 5;
 const ON_TOP = 0.9;
 
 /** Deeper than this in a tank, with nowhere to go, it is squeezed, and jumps out as fast as this. */
-const SQUEEZE = { metres: 0.3, harm: 7, rise: 7, inwards: 2.5 } as const;
+const SQUEEZE = { metres: 0.3, harm: 6, rise: 7, inwards: 2.5 } as const;
 /** What is pressed from two sides finds its place in a few turns. */
 const TURNS = 3;
 
 /** What a burst right beside it does to it: metres per second away from there and upwards, and harm. */
-const BURST = { speed: 10.5, rise: 2, harm: 9 } as const;
+const BURST = { speed: 16, rise: 2.5, harm: 9 } as const;
 
 /** It lies still on the spot in the middle, or so many metres over it. */
 export function ballOverSpot(metres = 0): Ball {
@@ -110,6 +110,7 @@ export function firstOnBall({ place }: Pick<Ball, "place">, from: Position, to: 
 
 /** The bomb in the middle of a tick. */
 class Moving {
+  /** That of the hardest knock. One that is caught between two tanks is thrown to and fro, which is still one knock. */
   blow = 0;
   #place: [x: number, y: number, z: number];
   #velocity: [x: number, y: number, z: number];
@@ -195,7 +196,7 @@ class Moving {
       const [inX, inZ] = [PITCH.middle[0] - this.#place[0], PITCH.middle[1] - this.#place[2]];
       const metres = Math.max(1, Math.hypot(inX, inZ));
       this.#velocity = [(inX / metres) * SQUEEZE.inwards, SQUEEZE.rise, (inZ / metres) * SQUEEZE.inwards];
-      this.blow += SQUEEZE.harm;
+      this.blow = Math.max(this.blow, SQUEEZE.harm);
     }
   }
 
@@ -246,7 +247,7 @@ class Moving {
     for (const axis of [0, 1, 2] as const) {
       this.#velocity[axis] += normal[axis] * back;
     }
-    this.blow += Math.min(limit.most, Math.max(0, hit - limit.harmless) * limit.harm);
+    this.blow = Math.max(this.blow, Math.min(limit.most, (hit - limit.harmless) * limit.harm));
   }
 }
 

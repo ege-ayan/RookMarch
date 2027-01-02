@@ -10,6 +10,7 @@ import { asSent } from "@rookmarch/shared/protocol/quantities";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { type Actor, type Deed, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Airborne } from "@rookmarch/shared/vehicles/airframe";
+import { type Engine, STOCK_ENGINE } from "@rookmarch/shared/vehicles/engine";
 import type { PlaneState } from "@rookmarch/shared/vehicles/plane";
 import { Seat } from "@rookmarch/shared/vehicles/seats";
 import type { TankState } from "@rookmarch/shared/vehicles/tank";
@@ -51,6 +52,8 @@ export class LocalPlayer {
   readonly #world: VoxelWorld;
   readonly #ruins: Ruins;
   readonly #id: number;
+  /** That of every tank in the match. */
+  readonly #engine: Engine;
   /** The player after the last command that the server has answered. */
   #confirmed: { sequence: number; actor: Actor };
   /** The commands since then, oldest first. */
@@ -68,11 +71,12 @@ export class LocalPlayer {
   constructor(
     world: VoxelWorld,
     ruins: Ruins,
-    { id, feet, loadout }: { id: number; feet: Position; loadout: Loadout },
+    { id, feet, loadout, engine = STOCK_ENGINE }: { id: number; feet: Position; loadout: Loadout; engine?: Engine },
   ) {
     this.#world = world;
     this.#ruins = ruins;
     this.#id = id;
+    this.#engine = engine;
     this.#confirmed = { sequence: 0, actor: { soldier: freshSoldier(feet, loadout), ride: null } };
     this.#eyes = new OwnEyes(feet);
   }
@@ -214,7 +218,7 @@ export class LocalPlayer {
 
   /** Plays a command, `ticks` after the last one that the server has answered. */
   #step(before: Actor, { sequence, input }: PlayerCommand, ticks: number): Deed {
-    const deed = stepActor(this.#world, before, input, this.#hullsAfter(ticks));
+    const deed = stepActor(this.#world, before, input, this.#hullsAfter(ticks), this.#engine);
     const tank = tankOf(deed.actor);
     if (tank !== null) {
       this.#ruins.foresee(sequence, tank);

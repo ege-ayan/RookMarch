@@ -8,6 +8,7 @@ import { HULL, type Hull, keptOut, TANK_DECKS } from "#/movement/hulls.ts";
 import { standingAt } from "#/movement/player.ts";
 import { TEAMS, Team } from "#/team.ts";
 import { firstArmour, pierced, woundOf } from "#/vehicles/armour.ts";
+import { type Engine, FOOTBALL_ENGINE } from "#/vehicles/engine.ts";
 import { crushedBy, obstruction, overlaps } from "#/vehicles/footprint.ts";
 import { stepTank } from "#/vehicles/step-tank.ts";
 import { NO_ORDERS, parkedTank, type TankOrders, type TankState } from "#/vehicles/tank.ts";
@@ -70,6 +71,24 @@ function hullAt(tankId: number, place: Position, yaw: number): Hull {
   const still = { pitch: 0, roll: 0, speed: 0, turn: 0 };
   return { tankId, place, yaw, ...still, size: HULL, decks: TANK_DECKS };
 }
+
+describe("the tanks of a match of football", () => {
+  it("all drive alike, and faster than any was built", () => {
+    const placeAfter = (type: TankType, engine?: Engine): Position => {
+      let tank = parkedTank([20, 5, 100], EAST, type);
+      for (let tick = 0; tick < 180; tick += 1) {
+        ({ tank } = stepTank(field(), tank, { ...FORWARD, right: tick < 60 ? 0 : 0.2 }, [], engine));
+      }
+      return tank.place;
+    };
+    const [sherman, panzer] = [Team.allies, Team.axis].map((make) => ({ kind: TankKind.medium, make }));
+    if (sherman === undefined || panzer === undefined) {
+      throw new Error("Both sides have a medium tank.");
+    }
+    expect(placeAfter(panzer, FOOTBALL_ENGINE)).toEqual(placeAfter(sherman, FOOTBALL_ENGINE));
+    expect(placeAfter(sherman, FOOTBALL_ENGINE)[0]).toBeGreaterThan(placeAfter(sherman)[0] + 5);
+  });
+});
 
 describe("a tank on the move", () => {
   it("stays exactly where it is parked", () => {

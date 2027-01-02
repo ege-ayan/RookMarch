@@ -34,6 +34,7 @@ import { STRONGHOLD_POINTS } from "@rookmarch/shared/strongholds";
 import type { Team } from "@rookmarch/shared/team";
 import { type Actor, stepActor } from "@rookmarch/shared/vehicles/actor";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
+import { type Engine, FOOTBALL_ENGINE, STOCK_ENGINE } from "@rookmarch/shared/vehicles/engine";
 import { type Berth, Seat, type TankBerth, VehicleKind } from "@rookmarch/shared/vehicles/seats";
 import { faultsFrom } from "@rookmarch/shared/vehicles/tank-insides";
 import { TankKind } from "@rookmarch/shared/vehicles/tank-kinds";
@@ -239,6 +240,10 @@ export class Battle {
 
   get tick(): number {
     return this.#tick;
+  }
+
+  get #engine(): Engine {
+    return this.#football === null ? STOCK_ENGINE : FOOTBALL_ENGINE;
   }
 
   get standings(): Standings {
@@ -471,6 +476,7 @@ export class Battle {
       tick: this.#tick,
       hulls: this.#vehicles.hulls,
       driverOf: (tankId) => this.#driverOf(tankId),
+      progress: this.#scoreboard.progress(this.#tick),
       isOver: this.standings.isOver,
     });
     switch (event?.kind) {
@@ -562,7 +568,7 @@ export class Battle {
       this.#changePlaces(fighter, input);
     }
     const { body } = fighter.soldier;
-    const { actor, fired, hasCrashed } = stepActor(this.#world, this.actorOf(fighter), input, hulls);
+    const { actor, fired, hasCrashed } = stepActor(this.#world, this.actorOf(fighter), input, hulls, this.#engine);
     fighter.become(actor.soldier, input);
     this.#land(fighter, body);
     if (actor.ride !== null) {

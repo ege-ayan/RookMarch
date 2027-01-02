@@ -20,8 +20,11 @@ export function FootballStage({ team, children }: { team: Team; children: Compon
         <h2>Tank football</h2>
         <ul class="house-rules">
           <li>The ball is an aircraft bomb that never went off. Push it over their line, all of it.</li>
-          <li>Shells kick it, and do nothing to tanks.</li>
-          <li>Ram it, shoot it or squeeze it too often, and it goes off. Leave it alone, and it calms down.</li>
+          <li>Shells kick it far, and do nothing to tanks.</li>
+          <li>
+            Ram it, shoot it or squeeze it too often, and it goes off. Leave it alone, and it calms down. The later in
+            the match, the more it takes.
+          </li>
           <li>Whoever is near when it goes off gets a new tank.</li>
         </ul>
       </div>

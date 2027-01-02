@@ -30,6 +30,7 @@ import type { Standings } from "@rookmarch/shared/standings";
 import { Team } from "@rookmarch/shared/team";
 import type { Arrival, Stock } from "@rookmarch/shared/vehicles/arrival";
 import { seatInReach } from "@rookmarch/shared/vehicles/boarding";
+import { FOOTBALL_ENGINE, STOCK_ENGINE } from "@rookmarch/shared/vehicles/engine";
 import { type Berth, Seat } from "@rookmarch/shared/vehicles/seats";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { ZoneState } from "@rookmarch/shared/zones";
@@ -176,7 +177,8 @@ export class Match {
         this.#others = new Others();
         this.#ball = new BallInPlay();
         this.#ruins.rebuild();
-        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, loadout });
+        const engine = mode === Mode.football ? FOOTBALL_ENGINE : STOCK_ENGINE;
+        this.#player = new LocalPlayer(world, this.#ruins, { id: playerId, feet, loadout, engine });
         this.#hasLived = false;
         events.spawned(yaw);
         this.#update({ lineup: { mode, map, hour, playerId, players: [] } });

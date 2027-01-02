@@ -306,11 +306,11 @@ function football(): Html {
   return html`<p>The ball is a giant aircraft bomb that never went off. Five tanks on each side push it about a stadium, and it has to get into the other goal before somebody loses patience with it. You get there from a custom lobby.</p>
     ${photo("football", "A Sherman pushes a striped bomb as high as itself over the grass of a stadium, next to the smoke of a shell.", "Gently. Gently!")}
     <ul class="advice">
-      <li>The bar at the top shows how much the bomb has taken. Ramming it, shooting at it and squeezing it between tanks wears it out. Left alone, it calms down.</li>
+      <li>The bar at the top shows how much the bomb has taken. Ramming it, shooting at it and squeezing it between tanks wears it out. Left alone, it calms down, and the later in the match, the more it takes.</li>
       <li>When the bar is full it goes off, and takes every tank near it along. Nobody gets a goal for that, and the next one falls from the sky.</li>
-      <li>Shells do nothing to tanks here. They kick the bomb, so they are your long passes, and your last hope in front of your own goal.</li>
+      <li>Shells do nothing to tanks here. They kick the bomb a long way, so they are your long passes, and your last hope in front of your own goal.</li>
       <li>Get behind it before you push. Whoever drives at it from the side sends it there, and own goals count.</li>
-      <li>Everybody drives the medium tank of their side, and nobody gets out. A lost one is replaced within seconds.</li>
+      <li>Everybody drives the medium tank of their side, with a far better engine than usual, and nobody gets out. A lost one is replaced within seconds.</li>
       <li>${pointsToWin} goals win, or whoever leads after ${matchMinutes} minutes.</li>
     </ul>`;
 }

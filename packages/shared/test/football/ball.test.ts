@@ -14,6 +14,7 @@ import type { Position } from "#/movement/collision.ts";
 import { HULL, type Hull, hullAfter, TANK_DECKS } from "#/movement/hulls.ts";
 import { Side } from "#/room-plan.ts";
 import { TICKS_PER_SECOND } from "#/rules.ts";
+import { FOOTBALL_ENGINE } from "#/vehicles/engine.ts";
 
 const EAST = -Math.PI / 2;
 const WEST = Math.PI / 2;
@@ -84,10 +85,20 @@ describe("a bomb on the pitch", () => {
   });
 
   it("takes no harm from a tank that rolls up to it, but from one that rams it", () => {
-    expect(played(ballOverSpot(), [tank(-6, 0, { speed: 4 })], 2).blow).toBe(0);
-    const { blow } = played(ballOverSpot(), [tank(-6, 0, { speed: 8.8 })], 1);
-    expect(blow).toBeGreaterThan(5);
-    expect(blow).toBeLessThan(12);
+    expect(played(ballOverSpot(), [tank(-6, 0, { speed: 6 })], 2).blow).toBe(0);
+    const { blow } = played(ballOverSpot(), [tank(-6, 0, { speed: FOOTBALL_ENGINE.speed })], 1);
+    expect(blow).toBeGreaterThan(3);
+    expect(blow).toBeLessThan(10);
+  });
+
+  it("feels only the hardest of all knocks at one moment", () => {
+    const rammed = (...hulls: readonly Hull[]): number => stepBall(ballOverSpot(), hulls).blow;
+    const touching = HULL.halfLength + BALL_RADIUS - 0.1;
+    const west = tank(-touching, 0, { speed: 12 });
+    const east = tank(touching, 0, { yaw: WEST, speed: 12, tankId: 2 });
+    expect(rammed(west)).toBeGreaterThan(0);
+    // Between two it is hit harder than by one, as it comes back from the other, but not once for each time it does.
+    expect(rammed(west, east)).toBeLessThanOrEqual(8);
   });
 
   it("bounces off the walls", () => {

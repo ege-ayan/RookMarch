@@ -107,6 +107,11 @@ export class Scoreboard {
     return this.#isOver && tick >= this.#endsAt;
   }
 
+  /** How much of its time the match has lasted, from 0 to 1. */
+  progress(tick: number): number {
+    return this.#isOver ? 1 : Math.min(1, Math.max(0, 1 - (this.#endsAt - tick) / this.#ticks));
+  }
+
   finish(tick: number): void {
     this.#isOver = true;
     this.#endsAt = tick + INTERMISSION_TICKS;
