@@ -1,5 +1,3 @@
-import * as dead from "./dead-arms.ts";
-import * as engines from "./engine-arms.ts";
 import type { Firearm } from "./firearm.ts";
 import {
   BAR,
@@ -28,11 +26,12 @@ import {
 } from "./hand-arms.ts";
 import * as issued from "./issued-arms.ts";
 import { CHARGE, DUD, FLAK, HEAVY_CANNON, MACHINE_GUN, QUAD_MAXIM, RAM } from "./mounted-arms.ts";
-import * as night from "./night-arms.ts";
+import * as others from "./other-arms.ts";
 import * as planes from "./plane-arms.ts";
 import * as tanks from "./tank-arms.ts";
 import * as thrown from "./thrown-arms.ts";
 
+/** The numbers are in the loadouts that browsers have kept, so none of them ever comes to mean another weapon. */
 export const Weapon = {
   garand: 0,
   thompson: 1,
@@ -95,12 +94,6 @@ export const Weapon = {
   mosinScoped: 52,
   tozB: 53,
   tokarev: 54,
-  /** With which the largest of the dead go through walls. */
-  horns: 55,
-  /** What a drowned one bursts with. */
-  bile: 56,
-  /** A playing card with an edge. */
-  card: 57,
   owen: 58,
   sten: 59,
   greaseGun: 60,
@@ -118,37 +111,7 @@ export const Weapon = {
   axe: 72,
   sabre: 73,
   sledgehammer: 74,
-  pitchfork: 75,
-  /** What somebody has built for the night alone. */
-  flamethrower: 76,
-  arcLamp: 77,
-  icebox: 78,
-  thunderBell: 79,
-  nailer: 80,
-  turnipGun: 81,
-  sawmill: 82,
-  pocket88: 83,
-  scythe: 84,
-  moonbeam: 85,
-  champagne: 86,
-  typewriter: 87,
   molotov: 88,
-  alarmClock: 89,
-  /** How an alarm clock ends. */
-  clockwork: 90,
-  /** What comes when somebody calls for it. */
-  barrage: 91,
-  blockbuster: 92,
-  /** Of the machines that stand about at night. */
-  chandelier: 93,
-  clockGun: 94,
-  /** A souvenir of the hotel, and the blizzard that is in it. */
-  snowGlobe: 95,
-  blizzard: 97,
-  /** What the dead spit and throw. */
-  satchel: 96,
-  spark: 98,
-  gob: 99,
   piat: 100,
   welrod: 101,
   mg34: 102,
@@ -176,44 +139,6 @@ export const Weapon = {
   dud: 120,
 } as const;
 export type Weapon = (typeof Weapon)[keyof typeof Weapon];
-
-/** Those that somebody has built for the night alone. */
-export const WONDERS = [
-  Weapon.flamethrower,
-  Weapon.arcLamp,
-  Weapon.icebox,
-  Weapon.thunderBell,
-  Weapon.nailer,
-  Weapon.turnipGun,
-  Weapon.sawmill,
-  Weapon.pocket88,
-  Weapon.scythe,
-  Weapon.moonbeam,
-  Weapon.champagne,
-  Weapon.typewriter,
-] as const;
-
-/** All that the stores of the night sell. */
-export const NIGHT_WEAPONS = [
-  Weapon.sten,
-  Weapon.greaseGun,
-  Weapon.m1Carbine,
-  Weapon.webley,
-  Weapon.mauserC96,
-  Weapon.sawnOff,
-  Weapon.stg44,
-  Weapon.fg42,
-  Weapon.bren,
-  Weapon.browning,
-  Weapon.auto5,
-  Weapon.panzerfaust,
-  Weapon.grenadePistol,
-  Weapon.axe,
-  Weapon.sabre,
-  Weapon.sledgehammer,
-  Weapon.pitchfork,
-  ...WONDERS,
-] as const;
 
 /** What a soldier can have in their hands. */
 export const HAND_WEAPONS = [
@@ -253,7 +178,22 @@ export const HAND_WEAPONS = [
   Weapon.maximTokarev,
   Weapon.nagant,
   Weapon.obrez,
-  ...NIGHT_WEAPONS,
+  Weapon.sten,
+  Weapon.greaseGun,
+  Weapon.m1Carbine,
+  Weapon.webley,
+  Weapon.mauserC96,
+  Weapon.sawnOff,
+  Weapon.stg44,
+  Weapon.fg42,
+  Weapon.bren,
+  Weapon.browning,
+  Weapon.auto5,
+  Weapon.panzerfaust,
+  Weapon.grenadePistol,
+  Weapon.axe,
+  Weapon.sabre,
+  Weapon.sledgehammer,
 ] as const;
 export type HandWeapon = (typeof HAND_WEAPONS)[number];
 
@@ -263,8 +203,6 @@ export const THROWN_WEAPONS = [
   Weapon.smokeGrenade,
   Weapon.ammoBox,
   Weapon.molotov,
-  Weapon.alarmClock,
-  Weapon.snowGlobe,
   Weapon.medicineBox,
   Weapon.repairKit,
   Weapon.sandbags,
@@ -331,51 +269,24 @@ export const ARSENAL: Readonly<Record<Weapon, Firearm>> = {
   [Weapon.mosinScoped]: MOSIN_SCOPED,
   [Weapon.tozB]: TOZ_B,
   [Weapon.tokarev]: TOKAREV,
-  [Weapon.horns]: dead.HORNS,
-  [Weapon.bile]: dead.BILE,
-  [Weapon.card]: dead.CARD,
   [Weapon.owen]: issued.OWEN,
-  [Weapon.sten]: night.STEN,
-  [Weapon.greaseGun]: night.GREASE_GUN,
-  [Weapon.m1Carbine]: night.M1_CARBINE,
-  [Weapon.webley]: night.WEBLEY,
-  [Weapon.mauserC96]: night.MAUSER_C96,
-  [Weapon.sawnOff]: night.SAWN_OFF,
-  [Weapon.stg44]: night.STG_44,
-  [Weapon.fg42]: night.FG_42,
-  [Weapon.bren]: night.BREN,
-  [Weapon.browning]: night.BROWNING,
-  [Weapon.auto5]: night.AUTO_5,
-  [Weapon.panzerfaust]: night.PANZERFAUST,
-  [Weapon.grenadePistol]: night.GRENADE_PISTOL,
-  [Weapon.axe]: night.AXE,
-  [Weapon.sabre]: night.SABRE,
-  [Weapon.sledgehammer]: night.SLEDGEHAMMER,
-  [Weapon.pitchfork]: night.PITCHFORK,
-  [Weapon.flamethrower]: night.FLAMETHROWER,
-  [Weapon.arcLamp]: night.ARC_LAMP,
-  [Weapon.icebox]: night.ICEBOX,
-  [Weapon.thunderBell]: night.THUNDER_BELL,
-  [Weapon.nailer]: night.NAILER,
-  [Weapon.turnipGun]: night.TURNIP_GUN,
-  [Weapon.sawmill]: night.SAWMILL,
-  [Weapon.pocket88]: night.POCKET_88,
-  [Weapon.scythe]: night.SCYTHE,
-  [Weapon.moonbeam]: night.MOONBEAM,
-  [Weapon.champagne]: night.CHAMPAGNE,
-  [Weapon.typewriter]: night.TYPEWRITER,
-  [Weapon.molotov]: engines.MOLOTOV,
-  [Weapon.alarmClock]: engines.ALARM_CLOCK,
-  [Weapon.clockwork]: engines.CLOCKWORK,
-  [Weapon.barrage]: engines.BARRAGE,
-  [Weapon.blockbuster]: engines.BLOCKBUSTER,
-  [Weapon.chandelier]: engines.CHANDELIER,
-  [Weapon.clockGun]: engines.CLOCK_GUN,
-  [Weapon.snowGlobe]: engines.SNOW_GLOBE,
-  [Weapon.blizzard]: engines.BLIZZARD,
-  [Weapon.satchel]: dead.SATCHEL,
-  [Weapon.spark]: dead.SPARK,
-  [Weapon.gob]: dead.GOB,
+  [Weapon.sten]: others.STEN,
+  [Weapon.greaseGun]: others.GREASE_GUN,
+  [Weapon.m1Carbine]: others.M1_CARBINE,
+  [Weapon.webley]: others.WEBLEY,
+  [Weapon.mauserC96]: others.MAUSER_C96,
+  [Weapon.sawnOff]: others.SAWN_OFF,
+  [Weapon.stg44]: others.STG_44,
+  [Weapon.fg42]: others.FG_42,
+  [Weapon.bren]: others.BREN,
+  [Weapon.browning]: others.BROWNING,
+  [Weapon.auto5]: others.AUTO_5,
+  [Weapon.panzerfaust]: others.PANZERFAUST,
+  [Weapon.grenadePistol]: others.GRENADE_PISTOL,
+  [Weapon.axe]: others.AXE,
+  [Weapon.sabre]: others.SABRE,
+  [Weapon.sledgehammer]: others.SLEDGEHAMMER,
+  [Weapon.molotov]: thrown.MOLOTOV,
   [Weapon.piat]: issued.PIAT,
   [Weapon.welrod]: issued.WELROD,
   [Weapon.mg34]: issued.MG34,

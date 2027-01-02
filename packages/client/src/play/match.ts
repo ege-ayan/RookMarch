@@ -11,9 +11,6 @@ import type { Hour } from "@rookmarch/shared/maps/hour";
 import { directionOf } from "@rookmarch/shared/movement/angles";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import type { PlayerInput } from "@rookmarch/shared/movement/player";
-import type { NightState } from "@rookmarch/shared/night/night-state";
-import type { Purchase } from "@rookmarch/shared/protocol/client-message";
-import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import { hullsAsSent, NO_VEHICLES, type TankPose, type VehiclePoses } from "@rookmarch/shared/protocol/poses";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import type {
@@ -36,7 +33,6 @@ import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import type { ZoneState } from "@rookmarch/shared/zones";
 
 import type { NetworkConditions } from "../network/simulated-network.ts";
-import { HordePlayback } from "../night/horde-playback.ts";
 import { type Entrant, RoomConnection } from "../room/room-connection.ts";
 import { BallInPlay, type Pusher } from "./ball-in-play.ts";
 import type { Ending } from "./bullets-in-flight.ts";
@@ -99,8 +95,6 @@ export type MatchEvents = {
   /** These chunks are not what they were. */
   chunksReplaced: (chunks: readonly number[]) => void;
   standingsChanged: (standings: Standings) => void;
-  /** `before` is null at first. */
-  nightChanged: (state: NightState, before: NightState | null) => void;
   zonesChanged: (zones: readonly ZoneState[], before: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[], before: readonly ZoneState[]) => void;
   /** Somebody has scored in a match of football. */
@@ -121,11 +115,9 @@ export class Match {
   readonly #connection: RoomConnection;
   readonly #events: MatchEvents;
   #others = new Others();
-  readonly #horde = new HordePlayback();
   #ball = new BallInPlay();
   /** What was heard of the bomb, until the tanks of the same tick are known. Or else one would be ahead of the other. */
   #comingBall: FootballNews | null = null;
-  #night: NightState | null = null;
   /** None in a match that is not about them. */
   #zones: readonly ZoneState[] = [];
   /** In the order in which the map names them. */
@@ -240,17 +232,6 @@ export class Match {
         this.#standings = standings;
         events.standingsChanged(standings);
       },
-      hordeMoved: ({ tick, zombies }) => {
-        this.#horde.heard(tick, zombies);
-      },
-      zombieFell: (news) => {
-        this.#horde.fell(news);
-      },
-      nightChanged: (state) => {
-        const before = this.#night;
-        this.#night = state;
-        events.nightChanged(state, before);
-      },
       zonesChanged: (zones) => {
         const before = this.#zones;
         this.#zones = zones;
@@ -275,7 +256,6 @@ export class Match {
       nextMapKnown: events.nextMapKnown,
       restarted: async (map, hour) => {
         events.restarted();
-        this.#horde.forget();
         await events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#line({ map, hour });
@@ -329,16 +309,6 @@ export class Match {
   /** What lies on the ground for anybody to take. */
   get droppedWeapons(): readonly DroppedWeapon[] {
     return this.#droppedWeapons;
-  }
-
-  /** How the night stands, null in a match between two teams. */
-  get night(): NightState | null {
-    return this.#night;
-  }
-
-  /** The dead that have fallen by now, each only once. */
-  takeFalls(now: number): FallNews[] {
-    return this.#horde.takeFalls(this.#others.tickAt(now));
   }
 
   /** Everyone in the room by their ids. */
@@ -402,9 +372,8 @@ export class Match {
 
   /** Everyone else and all vehicles as they are to be shown. What the player steers is up to date. */
   shownAt(now: number): Scenery {
-    const tick = this.#others.tickAt(now);
-    const ball = this.#ball.at(now, tick, this.#pusher());
-    const scenery = { ...this.#others.at(now), zombies: this.#horde.at(tick), ball };
+    const ball = this.#ball.at(now, this.#others.tickAt(now), this.#pusher());
+    const scenery = { ...this.#others.at(now), ball };
     const ride = this.#player?.actor.ride ?? null;
     if (ride?.seat === Seat.driver) {
       const driven = this.#player?.tank();
@@ -464,7 +433,7 @@ export class Match {
 
   /** Whether the player is not in the battle, but on the way into it. */
   get isWaiting(): boolean {
-    return this.#night === null && this.#condition?.health === 0;
+    return this.#condition?.health === 0;
   }
 
   /** Whether the result is shown, until the next match begins. */
@@ -475,11 +444,6 @@ export class Match {
   /** Whether the player still has to choose how to begin. */
   get isBeginning(): boolean {
     return !this.#hasLived;
-  }
-
-  /** Asks for something in a store. What comes of it shows in the next snapshot. */
-  buy(purchase: Purchase): void {
-    this.#connection.buy(purchase);
   }
 
   /** Asks to carry something else, which comes at the base or with the next life. */
@@ -520,7 +484,6 @@ export class Match {
   #gather(map: MapId, hour: Hour): void {
     this.#ruins.rebuild();
     this.#player = null;
-    this.#night = null;
     this.#zones = [];
     this.#strongholds = [];
     this.#droppedWeapons = [];
@@ -530,7 +493,6 @@ export class Match {
     this.#stocks = [];
     this.#others = new Others();
     this.#ball = new BallInPlay();
-    this.#horde.forget();
     this.#comingShots = [];
     this.#comingEndings = [];
     this.#comingBreaches = [];

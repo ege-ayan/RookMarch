@@ -16,16 +16,17 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/jersey-10": "^6.0.0",
+    "@fontsource/jersey-10": "^6.0.1",
     "@rookmarch/shared": "workspace:*",
     "preact": "^11.3.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@rookmarch/server": "workspace:*",
     "@types/node": "^24.19.5",
     "@types/three": "^0.188.0",
-    "@rookmarch/server": "workspace:*",
+    "@vitest/coverage-istanbul": "^5.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

@@ -4,14 +4,11 @@ import type { Material } from "@rookmarch/shared/world/material";
 import { MathUtils } from "three";
 
 import type { Praising } from "../honours/cues.ts";
-import { type Cry, deadVoice } from "../night/dead-voices.ts";
 import { Ambience, type Surroundings } from "./ambience.ts";
 import { Crowd } from "./crowd.ts";
 import { Engines, type RunningEngine } from "./engines.ts";
 import { GROUNDS } from "./ground.ts";
 import { mixer } from "./mixer.ts";
-import { mumble, type Utterance } from "./mumble.ts";
-import { type Chord, NIGHT_SOUNDS, type NightSound } from "./night-voices.ts";
 import { Player, type Playing } from "./player.ts";
 import { Recorded } from "./recorded.ts";
 import { Recordings } from "./recordings.ts";
@@ -27,16 +24,6 @@ const NEAR_METRES = 6;
 const FAR = { from: 55, to: 170 } as const;
 /** How much further the rumble carries. */
 const RUMBLE_REACH = 2;
-
-/** The strengths of what rings along with a church bell, and how high they are next to its note. */
-const BELL_PARTIALS = [
-  [0.5, 0.35],
-  [1, 0.5],
-  [1.19, 0.32],
-  [1.5, 0.2],
-  [2, 0.28],
-  [2.74, 0.12],
-] as const;
 
 /** What is left of all other sounds next to a blast, and for how many seconds. */
 const DUCKED = { least: 0.3, seconds: 0.35 } as const;
@@ -230,18 +217,6 @@ export class Sounds {
     this.#record(Recorded.blastSmall, place, { volume: 0.7, rate: 1.25, reach: NEAR_METRES * 5 });
   }
 
-  /** A siren that is cranked by hand, for as long as one of the dead needs for that. */
-  handSiren(place: Position): void {
-    this.#record(Recorded.sirenDies, place, { volume: 0.9, reach: NEAR_METRES * 5 });
-  }
-
-  /** Something heavy runs. */
-  stampede(place: Position): void {
-    for (let step = 0; step < 9; step += 1) {
-      this.#record(Recorded.sandbag, place, { volume: 0.9, rate: 0.6, reach: NEAR_METRES * 2, delay: step * 0.24 });
-    }
-  }
-
   /** A bottle of petrol breaks, and burns. */
   shatter(place: Position): void {
     this.#record(Recorded.glass, place, { volume: 0.7 });
@@ -291,50 +266,6 @@ export class Sounds {
     this.#record(Recorded.ricochet, place, { volume: 0.55, reach: 8 });
   }
 
-  /** One of the dead calls out. */
-  cry(cry: Cry, place: Position): void {
-    this.#synthesizer.throat(this.#outletAt(place), deadVoice(cry, Math.random()));
-  }
-
-  /** A bullet knocks a helmet off. */
-  clang(place: Position): void {
-    this.#record(Recorded.helmet, place, { volume: 0.8 });
-  }
-
-  /** Something of the night, heard from a place, or by everybody. */
-  night(sound: NightSound, place: Position | null = null): void {
-    this.play(NIGHT_SOUNDS[sound], place);
-  }
-
-  /** Several sounds at once, from a place or for everybody. */
-  play({ hisses, tones }: Chord, place: Position | null = null): void {
-    const outlet = this.#outletAt(place, NEAR_METRES * 2);
-    for (const hiss of hisses) {
-      this.#synthesizer.hiss(outlet, hiss);
-    }
-    for (const tone of tones) {
-      this.#synthesizer.tone(outlet, tone);
-    }
-  }
-
-  /** Somebody says something that only a subtitle explains. */
-  say(utterance: Utterance, place: Position | null): void {
-    mumble(this.#context, { noise: this.#synthesizer.noise, output: this.#outletAt(place).node }, utterance);
-  }
-
-  /** The church bell tolls, for everyone to hear. */
-  toll(times: number): void {
-    for (let time = 0; time < times; time += 1) {
-      const delay = time * 1.5;
-      for (const [height, volume] of BELL_PARTIALS) {
-        const pitch = 196 * height;
-        const rings = { from: pitch, to: pitch * 0.995, seconds: 3.4, volume: volume * 0.5, delay };
-        this.#synthesizer.tone(this.#own, rings);
-      }
-      this.#synthesizer.hiss(this.#own, { from: 2400, to: 500, seconds: 0.05, volume: 0.12, delay });
-    }
-  }
-
   /** Somebody has taken a zone: a whistle for friends, and guns far away for enemies. */
   capture(isOurs: boolean): void {
     if (isOurs) {
@@ -375,13 +306,6 @@ export class Sounds {
   knock(place: Position, strength: number): void {
     const rate = 0.75 - strength * 0.2;
     this.#record(Recorded.hitArmour, place, { volume: 0.25 + strength * 0.7, rate, reach: NEAR_METRES * 2 });
-  }
-
-  /** Coins fall into a till. */
-  till(): void {
-    for (const delay of [0, 0.07, 0.13]) {
-      this.#record(Recorded.case, null, { volume: 0.4, rate: 1.3, delay });
-    }
   }
 
   /** Lets exactly these engines run. */

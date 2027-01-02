@@ -59,3 +59,13 @@
     opacity: 0.65;
   }
 }
+
+/* Where whoever has lost their tank looks anyway. */
+.substitute {
+  position: fixed;
+  inset: auto 0 22vh;
+  font-size: 2rem;
+  color: var(--faded);
+  text-align: center;
+  text-shadow: 3px 3px 0 rgb(0 0 0 / 0.6);
+}

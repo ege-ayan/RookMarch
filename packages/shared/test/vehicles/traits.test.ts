@@ -4,9 +4,11 @@ import { STUKA_BOMB } from "#/combat/plane-arms.ts";
 import { TEAMS, Team } from "#/team.ts";
 import { PLANE_KINDS } from "#/vehicles/plane-kinds.ts";
 import { planeTraits } from "#/vehicles/plane-traits.ts";
-import { SPAWNED_KINDS, TankKind } from "#/vehicles/tank-kinds.ts";
+import { TANK_KINDS, TankKind } from "#/vehicles/tank-kinds.ts";
 import { tankTraits } from "#/vehicles/tank-traits.ts";
 
+/** All that come from a base. A car stands beside a road. */
+const SPAWNED_KINDS = TANK_KINDS.filter((kind) => kind !== TankKind.car);
 const TANKS = TEAMS.flatMap((make) => SPAWNED_KINDS.map((kind) => tankTraits({ kind, make })));
 const CARS = TEAMS.map((make) => tankTraits({ kind: TankKind.car, make }));
 const PLANES = TEAMS.flatMap((make) => PLANE_KINDS.map((kind) => planeTraits({ kind, make })));

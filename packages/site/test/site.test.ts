@@ -60,11 +60,6 @@ describe("the site", () => {
     expect(blocked.map(([file]) => file)).toEqual([]);
   });
 
-  test("says nothing of the night of the dead, which is closed", () => {
-    const telling = DOCUMENTS.filter(([, text]) => /night shift|night-shift|zombie|the dead|morgenruh/i.test(text));
-    expect(telling.map(([file]) => file)).toEqual([]);
-  });
-
   test("has one main heading on every page", () => {
     const counts = DOCUMENTS.filter(([, text]) => text.split("<h1").length !== 2).map(([file]) => file);
     expect(counts).toEqual([]);

@@ -51,7 +51,6 @@ function openRoom(): Room {
       mode: Mode.battle,
       map: VILLAGE.id,
       hour: Hour.day,
-      nightAct: 1,
       hasFriendlyFire: false,
       ...USUAL_LENGTH,
       isOpen: true,

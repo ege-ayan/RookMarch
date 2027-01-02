@@ -11,7 +11,6 @@ import type { RoomState } from "../play/match.ts";
 import type { Settings } from "../settings/settings.ts";
 import { FootballStage } from "./football-stage.tsx";
 import { InviteButton } from "./invite-button.tsx";
-import { NightStage } from "./night-stage.tsx";
 import { MODE_NAMES, placeOf } from "./plan-names.ts";
 import { RulesForm } from "./rules-form.tsx";
 import { TeamColumn } from "./team-column.tsx";
@@ -33,7 +32,6 @@ type RoomScreenProps = {
 export function RoomScreen(props: RoomScreenProps): JSX.Element {
   const { code, room, order } = props;
   const { plan, lineup, latency } = room;
-  const isNight = plan.settings.mode === Mode.night;
   const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
   const self = plan.members.find(({ id }) => id === plan.selfId);
   const isHost = plan.hostId === plan.selfId;
@@ -49,7 +47,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
     />
   );
   return (
-    <main class={isNight ? "room at-night" : "room"}>
+    <main class="room">
       <header class="room-bar">
         <h1>Room {code}</h1>
         <p>
@@ -69,7 +67,7 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       <Stage mode={plan.settings.mode} team={teams[self?.side ?? Side.west]} {...props}>
         <Begin {...props} isHost={isHost} />
       </Stage>
-      {!isNight && column(Side.east)}
+      {column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm
           settings={plan.settings}
@@ -92,8 +90,6 @@ type StageProps = Pick<RoomScreenProps, "settings" | "onSettingsChange"> & {
 /** What the player goes into the match with. */
 function Stage({ mode, team, settings, onSettingsChange, children }: StageProps): JSX.Element {
   switch (mode) {
-    case Mode.night:
-      return <NightStage team={team}>{children}</NightStage>;
     case Mode.football:
       return <FootballStage team={team}>{children}</FootballStage>;
     case Mode.battle:

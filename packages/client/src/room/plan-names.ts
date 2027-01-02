@@ -21,19 +21,15 @@ export const DIFFICULTY_CLASSES: Readonly<Record<Difficulty, string>> = {
 
 export const MODE_NAMES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Team deathmatch",
-  [Mode.night]: "Night Shift",
   [Mode.zones]: "Zone capture",
   [Mode.football]: "Tank football",
 };
 
 export const HOUR_NAMES: Readonly<Record<Hour, string>> = { [Hour.day]: "Day", [Hour.night]: "Night" };
 
-/** Battles move on to another map unless the host has picked one. The dead and the football stay where they are. */
+/** Battles move on to another map unless the host has picked one. Football has only one. */
 export function placeOf({ mode, map }: RoomSettings, first: { map: MapId; hour: Hour }): string {
   const { name } = mapOf(first.map);
-  if (mode === Mode.night) {
-    return name;
-  }
   const place = first.hour === Hour.night ? `${name} by night` : name;
   return map === null && mode !== Mode.football ? `${place}, then the others` : place;
 }

@@ -24,7 +24,7 @@ export const STADIUM_METRES = TERRACES.to + REAR.metres;
 const AISLE = { every: 16, width: 1.5 } as const;
 /** The boards on the wall are so wide, in metres, and the ends have colours of their own. */
 const BOARD_METRES = 6;
-const BOARDS = { west: Material.copper, east: Material.carpet } as const;
+const BOARDS = { west: Material.copper, east: Material.cloth } as const;
 
 const LINES = { inset: 1, circle: 8, box: { depth: 11, halfWidth: 14 }, half: 0.3 } as const;
 /** Where most tanks turn, in metres around the spot and before the goals. */

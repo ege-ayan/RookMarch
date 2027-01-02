@@ -41,8 +41,6 @@ export type Firearm = {
   fuseMetres: number;
   /** How many full magazines its holder carries besides the one in it, null for no end of them. */
   spares: number | null;
-  /** The same for a night, where that is not worked out from what the weapon does. */
-  nightSpares?: number;
   /** Steady only in the hands of someone who aims and crouches. */
   needsRest: boolean;
   /** Is aimed through a telescope. */
@@ -80,7 +78,7 @@ export function loaded({ magazine, spares }: Firearm): FirearmState {
   };
 }
 
-/** Stands in for a weapon that somebody does not have. */
+/** Stands in for a gun or for bombs that a vehicle does not have. */
 export const NO_FIREARM: FirearmState = {
   rounds: 0,
   waitTicks: 0,

@@ -15,7 +15,7 @@ import { NO_ORDERS, parkedTank, type TankOrders, type TankState } from "#/vehicl
 import { tankBuild } from "#/vehicles/tank-builds.ts";
 import { NO_FAULTS, TankFault, withFaults } from "#/vehicles/tank-faults.ts";
 import { faultsFrom, splintersIn, TankOrgan } from "#/vehicles/tank-insides.ts";
-import { SPAWNED_KINDS, TankKind, type TankType } from "#/vehicles/tank-kinds.ts";
+import { TANK_KINDS, TankKind, type TankType } from "#/vehicles/tank-kinds.ts";
 import { tankTraits } from "#/vehicles/tank-traits.ts";
 import { gunDirection } from "#/vehicles/turret.ts";
 import { Material } from "#/world/material.ts";
@@ -42,6 +42,8 @@ function repeatable(seed: number): () => number {
   };
 }
 
+/** All that come from a base. A car stands beside a road. */
+const SPAWNED_KINDS = TANK_KINDS.filter((kind) => kind !== TankKind.car);
 const TANKS: readonly TankType[] = TEAMS.flatMap((make) => SPAWNED_KINDS.map((kind) => ({ kind, make })));
 const CARS: readonly TankType[] = TEAMS.map((make) => ({ kind: TankKind.car, make }));
 

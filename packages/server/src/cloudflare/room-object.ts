@@ -212,7 +212,6 @@ function roomFor({ mode, hasHost }: RoomRecord, visited: (visit: Visit) => void)
       mode,
       map: null,
       hour: hasHost ? Hour.day : null,
-      nightAct: 1,
       ...usualLengthOf(mode),
       hasFriendlyFire: false,
       isOpen: false,

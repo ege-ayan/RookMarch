@@ -6,7 +6,6 @@ import type { Medal } from "@rookmarch/shared/honours";
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import type { Hour } from "@rookmarch/shared/maps/hour";
 import type { Position } from "@rookmarch/shared/movement/collision";
-import type { NightState } from "@rookmarch/shared/night/night-state";
 import type { ChunkChanges } from "@rookmarch/shared/protocol/chunk-changes";
 import {
   encodeArrival,
@@ -17,13 +16,10 @@ import {
   encodeLoadout,
   encodeOrder,
   encodePing,
-  encodePurchase,
   encodeRespawn,
   encodeSpawnPoint,
   type PlayedCommands,
-  type Purchase,
 } from "@rookmarch/shared/protocol/client-message";
-import type { FallNews } from "@rookmarch/shared/protocol/night-messages";
 import type { PlanNews, RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import {
   type BurstNews,
@@ -32,7 +28,6 @@ import {
   decodeServerMessage,
   type FootballNews,
   type HitNews,
-  type HordeNews,
   type KillNews,
   type RosterEntry,
   type ServerMessage,
@@ -80,9 +75,6 @@ export type RoomEvents = {
   /** The player is back in the match, looking towards `yaw`. */
   spawned: (yaw: number) => void;
   standingsChanged: (standings: Standings) => void;
-  hordeMoved: (news: HordeNews) => void;
-  zombieFell: (news: FallNews) => void;
-  nightChanged: (state: NightState) => void;
   zonesChanged: (zones: readonly ZoneState[]) => void;
   strongholdsChanged: (strongholds: readonly ZoneState[]) => void;
   /** How the bomb rolls in a match of football. Comes before the snapshot of the same tick. */
@@ -204,10 +196,6 @@ export class RoomConnection {
     this.#send(encodeOrder(order));
   }
 
-  buy(purchase: Purchase): void {
-    this.#send(encodePurchase(purchase));
-  }
-
   leave(): void {
     this.#end();
     this.#socket.close();
@@ -299,15 +287,6 @@ export class RoomConnection {
         break;
       case ServerMessageType.standings:
         this.#events.standingsChanged(message);
-        break;
-      case ServerMessageType.horde:
-        this.#events.hordeMoved(message);
-        break;
-      case ServerMessageType.fall:
-        this.#events.zombieFell(message);
-        break;
-      case ServerMessageType.night:
-        this.#events.nightChanged(message);
         break;
       case ServerMessageType.zones:
         this.#events.zonesChanged(message.zones);

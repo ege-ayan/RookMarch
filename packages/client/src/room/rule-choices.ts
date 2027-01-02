@@ -1,11 +1,9 @@
 import type { MapId } from "@rookmarch/shared/maps/game-map";
 import { HOURS, type Hour } from "@rookmarch/shared/maps/hour";
 import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
-import { ACTS, firstWaveOf } from "@rookmarch/shared/night/waves";
 import { DIFFICULTIES, type Difficulty, MATCH_MINUTES, winningPointsIn } from "@rookmarch/shared/room-plan";
-import { Mode, OFFERED_MODES } from "@rookmarch/shared/rules";
+import { MODES, Mode } from "@rookmarch/shared/rules";
 
-import { actName } from "../hud/act-names.ts";
 import { STRONGHOLDS } from "../hud/stronghold-looks.ts";
 import { TEAM_NAMES } from "../hud/team-names.ts";
 import { type Choice, type ChoiceGroup, ungrouped } from "../picker/choices.ts";
@@ -16,11 +14,10 @@ const MODE_NOTES: Readonly<Record<Mode, string>> = {
   [Mode.battle]: "Two sides, and every kill counts",
   [Mode.zones]: "Hold three places for longer than they do",
   [Mode.football]: "Push a live bomb into their goal, five tanks a side",
-  [Mode.night]: "All of you against everybody who has died here",
 };
 
 export const GAME_CHOICES: readonly ChoiceGroup<Mode>[] = ungrouped(
-  OFFERED_MODES.map((mode) => ({
+  MODES.map((mode) => ({
     value: mode,
     name: MODE_NAMES[mode],
     note: MODE_NOTES[mode],
@@ -53,15 +50,6 @@ export const HOUR_CHOICES: readonly ChoiceGroup<Hour | null>[] = ungrouped<Hour 
   { value: null, name: "Day and night in turns" },
   ...HOURS.map((hour) => ({ value: hour, name: HOUR_NAMES[hour] })),
 ]);
-
-/** The acts up to this one. Nobody is told that there are more before they get there. */
-export function nightActChoices(furthest: number): readonly ChoiceGroup<number>[] {
-  return ungrouped(
-    ACTS.filter((act) => act <= furthest).map((act) => {
-      return { value: act, name: `Wave ${firstWaveOf(act)}`, note: actName(act) };
-    }),
-  );
-}
 
 export const LENGTH_CHOICES = ungrouped(
   MATCH_MINUTES.map((minutes) => ({ value: minutes, name: `${minutes} minutes` })),

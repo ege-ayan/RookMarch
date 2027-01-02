@@ -40,8 +40,6 @@ export type RoomSettings = {
   map: MapId | null;
   /** Null for days and nights in turns. */
   hour: Hour | null;
-  /** The hour of the night that people start in when they hold out against the dead, from 1 to 10. */
-  nightAct: number;
   /** How long a match takes at most. */
   matchMinutes: number;
   /** The first team with this many points wins. */

@@ -137,12 +137,6 @@ export const SHOTS: Readonly<Record<Weapon, ShotSound | ShotVoice>> = {
   [Weapon.il2Bomb]: BOMB,
   [Weapon.charge]: RELEASE,
   [Weapon.ram]: RELEASE,
-  [Weapon.horns]: RELEASE,
-  [Weapon.bile]: RELEASE,
-  [Weapon.card]: {
-    hiss: { from: 5200, to: 2200, seconds: 0.12, volume: 0.4 },
-    tone: { from: 520, to: 240, seconds: 0.05, volume: 0.15 },
-  },
   [Weapon.flak]: FLAK,
   [Weapon.owen]: at(SUBMACHINE_GUN, { rate: 0.94 }),
   /** A spring, and something heavy that leaves. */
@@ -202,72 +196,7 @@ export const SHOTS: Readonly<Record<Weapon, ShotSound | ShotVoice>> = {
     tone: { from: 420, to: 240, seconds: 0.05, volume: 0.05 },
   },
   [Weapon.sledgehammer]: BLOW,
-  [Weapon.pitchfork]: BLADE,
-  [Weapon.flamethrower]: {
-    hiss: { from: 900, to: 420, seconds: 0.2, volume: 0.34 },
-    tone: { from: 70, to: 52, seconds: 0.12, volume: 0.16 },
-  },
-  [Weapon.arcLamp]: {
-    hiss: { from: 7600, to: 1500, seconds: 0.34, volume: 0.8 },
-    tone: { from: 880, to: 90, seconds: 0.26, volume: 0.4 },
-  },
-  [Weapon.icebox]: {
-    hiss: { from: 5200, to: 3000, seconds: 0.22, volume: 0.22 },
-    tone: { from: 300, to: 180, seconds: 0.12, volume: 0.05 },
-  },
-  [Weapon.thunderBell]: {
-    hiss: { from: 1100, to: 60, seconds: 0.9, volume: 1.1 },
-    tone: { from: 196, to: 180, seconds: 1.6, volume: 1.1 },
-  },
-  [Weapon.nailer]: {
-    hiss: { from: 5200, to: 1400, seconds: 0.06, volume: 0.4 },
-    tone: { from: 330, to: 150, seconds: 0.05, volume: 0.4 },
-  },
-  [Weapon.turnipGun]: {
-    hiss: { from: 900, to: 180, seconds: 0.2, volume: 0.6 },
-    tone: { from: 190, to: 62, seconds: 0.24, volume: 0.9 },
-  },
-  [Weapon.sawmill]: {
-    hiss: { from: 6200, to: 2600, seconds: 0.7, volume: 0.55 },
-    tone: { from: 310, to: 220, seconds: 0.4, volume: 0.4 },
-  },
-  [Weapon.pocket88]: at(HEAVY_GUN, { rate: 1.1 }),
-  [Weapon.scythe]: {
-    hiss: { from: 3000, to: 600, seconds: 0.24, volume: 0.42 },
-    tone: { from: 300, to: 140, seconds: 0.12, volume: 0.1 },
-  },
-  [Weapon.moonbeam]: {
-    hiss: { from: 6400, to: 5200, seconds: 0.1, volume: 0.05 },
-    tone: { from: 523, to: 520, seconds: 0.12, volume: 0.12 },
-  },
-  /** A cork. */
-  [Weapon.champagne]: {
-    hiss: { from: 3400, to: 1500, seconds: 0.32, volume: 0.35 },
-    tone: { from: 460, to: 130, seconds: 0.09, volume: 1 },
-  },
-  /** A key, and the bar that it throws. */
-  [Weapon.typewriter]: {
-    hiss: { from: 4600, to: 2100, seconds: 0.05, volume: 0.55 },
-    tone: { from: 240, to: 170, seconds: 0.05, volume: 0.5 },
-  },
   [Weapon.molotov]: THROW,
-  [Weapon.alarmClock]: THROW,
-  [Weapon.snowGlobe]: THROW,
-  [Weapon.blizzard]: RELEASE,
-  [Weapon.clockwork]: RELEASE,
-  [Weapon.barrage]: RELEASE,
-  [Weapon.blockbuster]: RELEASE,
-  [Weapon.chandelier]: RELEASE,
-  [Weapon.clockGun]: at(MACHINE_GUN, { rate: 1.1 }),
-  [Weapon.satchel]: THROW,
-  [Weapon.spark]: {
-    hiss: { from: 7000, to: 1200, seconds: 0.3, volume: 0.6 },
-    tone: { from: 700, to: 80, seconds: 0.22, volume: 0.3 },
-  },
-  [Weapon.gob]: {
-    hiss: { from: 700, to: 160, seconds: 0.24, volume: 0.5 },
-    tone: { from: 120, to: 60, seconds: 0.16, volume: 0.4 },
-  },
 };
 
 /** When the bolt or the pump of a weapon is heard after a shot, in seconds. */

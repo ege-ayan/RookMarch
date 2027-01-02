@@ -5,7 +5,7 @@ import { Heights, reliefAt } from "@rookmarch/client/map/relief";
 import { ARSENAL } from "@rookmarch/shared/combat/arsenal";
 import { STORES } from "@rookmarch/shared/combat/loadouts";
 import { MapId } from "@rookmarch/shared/maps/game-map";
-import { BATTLE_MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
+import { MAP_IDS, mapOf } from "@rookmarch/shared/maps/maps";
 import { buildStage } from "@rookmarch/shared/maps/stage";
 import { Mode } from "@rookmarch/shared/rules";
 import { TEAMS } from "@rookmarch/shared/team";
@@ -77,7 +77,7 @@ for (const id of SECTION_IDS) {
 for (const [card, name] of SCENES) {
   cards.set(card, () => shrunken(scene(name), CARD_WIDTHS.scene));
 }
-for (const id of BATTLE_MAP_IDS) {
+for (const id of MAP_IDS) {
   shots.set(nameOf(planOf(id)), () => Promise.resolve(plan(buildStage(mapOf(id)).world)));
 }
 

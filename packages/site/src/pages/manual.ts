@@ -41,7 +41,7 @@ const KEYS: readonly (readonly [keys: string, onFoot: string, tank: string, airc
   ["Q and E", "Lean around a corner", "-", "-"],
   ["C", "Crouch, or dive while you swim", "-", "-"],
   ["Z", "Lie down, and get up again", "-", "-"],
-  ["F", "Get in, take a gun, swap weapons, help up, open a store", "Get out. Hold it to blow the tank up", "Bail out"],
+  ["F", "Get in, take a gun, swap weapons", "Get out. Hold it to blow the tank up", "Bail out"],
   ["R", "Reload", "Reload", "Reload the guns"],
   ["V", "Strike with the blade", "-", "Into the cockpit and out again"],
   ["G", "Your utility: throw it, set it down, build or repair", "-", "-"],

@@ -1,6 +1,6 @@
 import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
 import type { FirearmState } from "@rookmarch/shared/combat/firearm";
-import { heldFirearm, heldWeapon, loadingTicks } from "@rookmarch/shared/combat/soldier";
+import { heldFirearm, heldWeapon } from "@rookmarch/shared/combat/soldier";
 import type { Medal } from "@rookmarch/shared/honours";
 import { isOverGround } from "@rookmarch/shared/maps/landscape";
 import { shortestTurn } from "@rookmarch/shared/movement/angles";
@@ -25,7 +25,6 @@ import { MathUtils } from "three";
 import type { Lamp } from "../controls/controls.ts";
 import type { Holder } from "../scene/zones/holder.ts";
 import type { HudPrompt } from "./hud-prompt.ts";
-import type { HudNight } from "./night-hud-state.ts";
 import type { HudZones } from "./zone-hud-state.ts";
 
 /** A weapon of the player and what is left in it. */
@@ -40,8 +39,8 @@ export type HudWeapon = {
 
 /** What a soldier on foot has besides their weapons. */
 export type HudGear = {
-  /** What the key for it does. Null for nothing. */
-  utility: { weapon: Weapon; left: number } | null;
+  /** What the key for it does. */
+  utility: { weapon: Weapon; left: number };
   /** How much the armour under their coat still stops. */
   plates: number;
   /** They rest their weapon on sandbags. */
@@ -180,8 +179,6 @@ export type HudState = {
   offer: HudPrompt | null;
   /** Seconds until the player may be back in the match, null while they live. */
   respawnSeconds: number | null;
-  /** The player has said that they want to come back. */
-  hasAsked: boolean;
   /** Null while the player lives, and once they choose how to come back. */
   aftermath: HudAftermath | null;
   /** Null while the player has nothing to choose. */
@@ -193,8 +190,6 @@ export type HudState = {
   unlit: Exclude<Lamp, "none"> | null;
   /** Seconds until the match ends, or the next one begins. */
   secondsLeft: number | null;
-  /** Null in a match between two teams. */
-  night: HudNight | null;
   /** The zones of a match that is about them, and the strongholds of the map. Null without any. */
   zones: HudZones | null;
   /** Null in a match of anything else. */
@@ -230,7 +225,7 @@ export function weaponOf({ soldier, ride }: Actor): { weapon: Weapon; state: Fir
 
 /** How long it takes to load that weapon. */
 export function fullReloadTicks(actor: Actor): number {
-  return actor.ride === null ? loadingTicks(actor.soldier) : ARSENAL[weaponOf(actor).weapon].reloadTicks;
+  return ARSENAL[weaponOf(actor).weapon].reloadTicks;
 }
 
 export function hudWeapon({ weapon, state: { rounds, reloadTicks, reserve } }: ReturnType<typeof weaponOf>): HudWeapon {
@@ -251,7 +246,7 @@ export function hudGear({ soldier: { arms, body }, ride }: Actor, plates: number
   const isInWater = isSwimming(body);
   const breath = Math.ceil((body.airTicks / MOST_AIR_TICKS) * BREATHS) / BREATHS;
   return {
-    utility: thrown === null ? null : { weapon: thrown, left: thrownLeft },
+    utility: { weapon: thrown, left: thrownLeft },
     plates,
     isBraced,
     isAfloat: isInWater && !isDiving(body),

@@ -5,7 +5,7 @@ import type { ComponentChildren, JSX } from "preact";
 
 import { TITLE_LOOKS } from "../honours/title-looks.ts";
 import { EmblemIcon, Icon } from "../icons/icon.tsx";
-import { BOLT, BOMB, EXPLOSION, OPEN_DOOR } from "../icons/pixel-icons.ts";
+import { BOMB, EXPLOSION } from "../icons/pixel-icons.ts";
 import { vehicleOutline } from "../icons/vehicle-outlines.ts";
 import { meansOutline, vehicleArmedWith, weaponOutline } from "../icons/weapon-outlines.ts";
 import {
@@ -17,7 +17,6 @@ import {
   type RecentNews,
   type Wreck,
 } from "./hud-news.ts";
-import { BOON_NAMES } from "./night-words.ts";
 import { TEAM_CLASSES, TEAM_NAMES } from "./team-names.ts";
 import { vehicleName } from "./vehicle-names.ts";
 import { WEAPON_NAMES } from "./weapon-names.ts";
@@ -31,7 +30,6 @@ const DEEDS: Readonly<Record<KillMeans, string>> = {
   [KillMeans.crash]: "crashed",
   [KillMeans.blade]: "cut down",
   [KillMeans.fall]: "fell too far",
-  [KillMeans.mauled]: "got",
 };
 
 /** What has happened to everybody, the newest last. */
@@ -47,26 +45,6 @@ export function KillFeed({ feed }: Pick<RecentNews, "feed">): JSX.Element {
 
 function FeedLine({ entry }: { entry: FeedEntry }): JSX.Element {
   switch (entry.kind) {
-    case HudNewsKind.door:
-      return (
-        <li>
-          <Icon outline={OPEN_DOOR} name="Open" /> {entry.name}
-        </li>
-      );
-    case HudNewsKind.boon: {
-      const { name, effect } = BOON_NAMES[entry.boon];
-      return (
-        <li>
-          <span class="honour">{name}</span> {effect}
-        </li>
-      );
-    }
-    case HudNewsKind.engine:
-      return (
-        <li>
-          <Icon outline={BOLT} name="Started" /> {entry.name}
-        </li>
-      );
     case HudNewsKind.zone:
       return (
         <li>
@@ -170,5 +148,5 @@ function Line({ isOwn, isAgainstSelf, children }: LineProps): JSX.Element {
 }
 
 function Party({ party: { name, team, isSelf } }: { party: KillParty }): JSX.Element {
-  return <span class={team === null ? "undead" : TEAM_CLASSES[team]}>{isSelf ? "You" : name}</span>;
+  return <span class={TEAM_CLASSES[team]}>{isSelf ? "You" : name}</span>;
 }

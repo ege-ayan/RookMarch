@@ -4,7 +4,6 @@ import type { FoundWeapon } from "@rookmarch/shared/combat/soldier";
 import { type Stage, supplySites } from "@rookmarch/shared/maps/stage";
 import type { Position } from "@rookmarch/shared/movement/collision";
 import { CrateKind, type CratePose } from "@rookmarch/shared/protocol/poses";
-import type { Team } from "@rookmarch/shared/team";
 import { BLOCK_METRES } from "@rookmarch/shared/world/dimensions";
 import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 
@@ -19,8 +18,8 @@ import { Mines } from "./mines.ts";
 import type { Combatant, Injury, Shooter } from "./projectiles.ts";
 import { Strikes } from "./strikes.ts";
 
-/** Everybody. `soldiers` are the fighters who can be hit, and `foes` are none of them. */
-export type Present = { fighters: readonly Fighter[]; soldiers: readonly Combatant[]; foes: readonly Combatant[] };
+/** Everybody. `soldiers` are those who can be hit. */
+type Present = { fighters: readonly Fighter[]; soldiers: readonly Combatant[] };
 
 /** What there is to do harm with. */
 export type Fire = {
@@ -63,9 +62,7 @@ export class FieldWork {
 
   /** Everything that somebody has set down. */
   get crates(): CratePose[] {
-    const mines = this.#mines.all.flatMap(({ id, owner: { team }, place }): CratePose[] => {
-      return team === null ? [] : [{ id, kind: CrateKind.mine, team, place }];
-    });
+    const mines = this.#mines.all.map(({ id, owner: { team }, place }) => ({ id, kind: CrateKind.mine, team, place }));
     return [...this.#crates.poses, ...mines];
   }
 
@@ -86,22 +83,19 @@ export class FieldWork {
 
   /** What was thrown has come to rest there. True when everyone must be told of it. */
   land(shooter: Shooter, weapon: Weapon, place: Position, tick: number): boolean {
-    const { id, team } = shooter;
     if (SEEN_FROM_AFAR.has(weapon)) {
       this.#clouds.add(place, tick);
     }
     if (weapon === Weapon.signalSmoke) {
       this.#strikes.order(shooter, place, tick);
     }
-    if (team !== null) {
-      this.#setDown({ id, team }, shooter, weapon, this.#onGround(place), tick);
-    }
+    this.#setDown(shooter, weapon, this.#onGround(place), tick);
     return SEEN_FROM_AFAR.has(weapon);
   }
 
-  #setDown(owner: { id: number; team: Team }, shooter: Shooter, weapon: Weapon, place: Position, tick: number): void {
+  #setDown(owner: Shooter, weapon: Weapon, place: Position, tick: number): void {
     if (weapon === Weapon.bouncingMine) {
-      this.#mines.lay(this.#newId(), shooter, place, tick);
+      this.#mines.lay(this.#newId(), owner, place, tick);
     }
     const crate = BOXES.get(weapon);
     if (crate !== undefined) {
@@ -141,13 +135,13 @@ export class FieldWork {
     this.#lookouts.forget(id);
   }
 
-  step(tick: number, { fighters, soldiers, foes }: Present, fire: Fire): void {
+  step(tick: number, { fighters, soldiers }: Present, fire: Fire): void {
     this.#clouds.step(tick);
     this.dropped.step(tick);
     this.#crates.step(tick, fighters);
     this.#lookouts.step(tick, fighters, soldiers);
     this.#strikes.step(tick, fire);
-    this.#mines.step(tick, [...soldiers, ...foes], fire);
+    this.#mines.step(tick, soldiers, fire);
     this.#blazes.step(tick, soldiers, fire);
   }
 

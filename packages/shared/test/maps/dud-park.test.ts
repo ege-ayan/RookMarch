@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BALL_RADIUS } from "#/football/ball.ts";
 import { GOAL, goalOf, PITCH, wallsAt } from "#/football/pitch.ts";
 import { DUD_PARK } from "#/maps/dud-park/dud-park.ts";
-import { BATTLE_MAP_IDS, FOOTBALL_MAP_IDS, NIGHT_MAP_IDS } from "#/maps/maps.ts";
+import { BATTLE_MAP_IDS, FOOTBALL_MAP_IDS } from "#/maps/maps.ts";
 import { buildStage, tankSites, teamsOf } from "#/maps/stage.ts";
 import { Side } from "#/room-plan.ts";
 import { FOOTBALL_TEAM_SIZE } from "#/rules.ts";
@@ -23,7 +23,6 @@ describe("Dud Park", () => {
   it("is for football and nothing else", () => {
     expect(FOOTBALL_MAP_IDS).toEqual([DUD_PARK.id]);
     expect(BATTLE_MAP_IDS).not.toContain(DUD_PARK.id);
-    expect(NIGHT_MAP_IDS).not.toContain(DUD_PARK.id);
   });
 
   it("is level wherever the bomb can roll, and walled in where it cannot", () => {

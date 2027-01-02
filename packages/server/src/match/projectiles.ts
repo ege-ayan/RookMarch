@@ -1,4 +1,4 @@
-import { ARSENAL, type Weapon } from "@rookmarch/shared/combat/arsenal";
+import { ARSENAL, Weapon } from "@rookmarch/shared/combat/arsenal";
 import { blastDamage } from "@rookmarch/shared/combat/blast";
 import { type Bullet, flown } from "@rookmarch/shared/combat/bullet";
 import { type Blast, type BulletForce, damageAt, shareAfter } from "@rookmarch/shared/combat/firearm";
@@ -31,11 +31,11 @@ const MAX_REWIND_TICKS = 15;
 /** Things burst this far in front of what they hit, so that the blast is not inside of it. */
 const BURST_METRES = 0.1;
 
-/** `tankId` is the tank that they sit in, null on foot. The dead of the night have no team. */
-export type Shooter = { id: number; team: Team | null; tankId: number | null };
+/** `tankId` is the tank that they sit in, null on foot. */
+export type Shooter = { id: number; team: Team; tankId: number | null };
 
 /** Someone alive in the match who can be hit. Blasts do not reach whoever is sheltered by a tank. */
-export type Combatant = Target & { id: number; team: Team | null; isSheltered: boolean };
+export type Combatant = Target & { id: number; team: Team; isSheltered: boolean };
 
 /** Everyone and everything that can be hit at one tick. */
 export type Moment = {
@@ -261,14 +261,16 @@ export class Projectiles {
   ): void {
     const { combatants, tanks, planes, guns } = moment;
     harm.bursts.push({ shooter, weapon, place });
+    // The bomb of a match of football does not care whose tanks are near.
+    const isHarmed = (team: Team | null): boolean => weapon === Weapon.dud || isFairGame(shooter, team, moment);
     harm.dents.push(
       ...dentsOf(
         { shooter, weapon, place },
         { blast, armour },
-        tanks.filter(({ team }) => isFairGame(shooter, team, moment)),
+        tanks.filter(({ team }) => isHarmed(team)),
       ),
     );
-    for (const plane of planes.filter(({ team }) => isFairGame(shooter, team, moment))) {
+    for (const plane of planes.filter(({ team }) => isHarmed(team))) {
       const damage = ARSENAL[weapon].planeDamage * shareAt(blast, place, plane.place, PLANE_REACH);
       if (damage > 0) {
         harm.holes.push({ shooter, weapon, planeId: plane.id, part: partAt(plane, place), damage, pilotDamage: 0 });
@@ -281,7 +283,7 @@ export class Projectiles {
       }
     }
     for (const victim of combatants) {
-      const isHurt = victim.id === shooter.id || isFairGame(shooter, victim.team, moment);
+      const isHurt = victim.id === shooter.id || isHarmed(victim.team);
       const damage = isHurt && !victim.isSheltered ? blastDamage(this.#world, blast, place, victim) : 0;
       if (damage > 0) {
         const means = KillMeans.blast;
@@ -312,15 +314,14 @@ function dentsOf(
 }
 
 /** Whether a line may touch someone who stands there. Nearly always it does not, which saves a closer look. */
-function isNear({ feet: [x, y, z], size = 1 }: Target, from: Position, to: Position): boolean {
-  const reach = BODY_REACH * size;
+function isNear({ feet: [x, y, z] }: Target, from: Position, to: Position): boolean {
   return (
-    Math.min(from[0], to[0]) - reach < x &&
-    Math.max(from[0], to[0]) + reach > x &&
-    Math.min(from[2], to[2]) - reach < z &&
-    Math.max(from[2], to[2]) + reach > z &&
-    Math.min(from[1], to[1]) - reach * 2 < y &&
-    Math.max(from[1], to[1]) + reach > y
+    Math.min(from[0], to[0]) - BODY_REACH < x &&
+    Math.max(from[0], to[0]) + BODY_REACH > x &&
+    Math.min(from[2], to[2]) - BODY_REACH < z &&
+    Math.max(from[2], to[2]) + BODY_REACH > z &&
+    Math.min(from[1], to[1]) - BODY_REACH * 2 < y &&
+    Math.max(from[1], to[1]) + BODY_REACH > y
   );
 }
 

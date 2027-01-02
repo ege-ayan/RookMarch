@@ -24,7 +24,6 @@ const EDGE = "#15170f";
 
 /** An arrowhead that points to the top. */
 const ARROW = new Path2D("M0 -7L5.4 6L0 3L-5.4 6z");
-const SQUARE = new Path2D("M-2.5 -2.5h5v5h-5z");
 
 /** Vehicles are never drawn smaller than this, or nobody could tell them apart. In pixels of the page. */
 const SMALLEST_VEHICLE = 24;
@@ -91,13 +90,12 @@ export class MapPen {
     this.#context.fill();
   }
 
-  blip({ side, name, place, yaw, model, isBeast, freshness }: Blip): void {
+  blip({ side, name, place, yaw, model, freshness }: Blip): void {
     const color = COLORS[side];
     this.#context.globalAlpha = 0.25 + freshness * 0.75;
     if (model === null) {
-      const turn = isBeast ? 0 : this.#framing.turn - yaw;
-      this.#at(place, turn, this.#ratio, () => {
-        this.#fill(isBeast ? SQUARE : ARROW, color, EDGE_WIDTH);
+      this.#at(place, this.#framing.turn - yaw, this.#ratio, () => {
+        this.#fill(ARROW, color, EDGE_WIDTH);
       });
     } else {
       const plan = vehiclePlan(model);

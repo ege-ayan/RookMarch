@@ -163,13 +163,4 @@ export const FURTHER_WEAPON_HISTORIES: Readonly<Record<string, History>> = {
       ["Needs", "Two hands and room"],
     ],
   },
-  pitchfork: {
-    article: "Pitchfork",
-    text: "In May 1940 the British government asked on the radio for people to defend their villages. A quarter of a million came within a week, and there were no weapons for them. So they brought shotguns, golf clubs and what stood in the barn. Nobody ever landed, and we will never know how it would have gone.",
-    facts: [
-      ["Made in", "Every village"],
-      ["Made for", "Hay"],
-      ["Prongs", "Two to five"],
-    ],
-  },
 };

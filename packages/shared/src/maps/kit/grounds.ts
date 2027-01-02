@@ -1,7 +1,7 @@
 import type { Material } from "#/world/material.ts";
 import type { BlockBox, VoxelWorld } from "#/world/voxel-world.ts";
 
-import { hangLamp, raiseLampPost } from "../buildings.ts";
+import { hangLamp } from "../buildings.ts";
 import type { FlatPlace } from "../game-map.ts";
 import { BLOCKS } from "../layout.ts";
 import { type Front, type Lot, type Plot, plotOf } from "./plot.ts";
@@ -55,11 +55,6 @@ export class Grounds {
 
   lamp(spot: Spot): void {
     hangLamp(this.world, boxFrom(this.#origin, spot, spot).from);
-  }
-
-  lampPost(at: FlatPlace): void {
-    const [x, z] = this.columnAt(at);
-    raiseLampPost(this.world, { x, z }, this.world.groundAt(x, z));
   }
 
   /** On the wall that `wall` leads to from the ladder. */

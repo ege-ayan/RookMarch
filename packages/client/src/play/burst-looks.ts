@@ -52,13 +52,6 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.copper]: "#6f9a84",
   [Material.ash]: "#8a8478",
   [Material.canvas]: "#bab292",
-  [Material.carpet]: "#7a2028",
-  [Material.wallpaper]: "#40564a",
-  [Material.marble]: "#b8b4ac",
-  [Material.panelling]: "#58382a",
-  [Material.parquet]: "#8a6040",
-  [Material.tile]: "#c8ccc6",
-  [Material.brass]: "#c09a4a",
 };
 
 /** What flies up where a bullet strikes. */
@@ -147,6 +140,17 @@ export function flakBursts(place: Position): Burst[] {
       gravity: 0,
     },
     { place, towards: [0, 0, 0], color: "#2f2d2a", count: 12, size: 1.1, speed: 2.2, seconds: 1.8, gravity: 0 },
+  ];
+}
+
+/** A bottle of petrol breaks: flames, soot and green glass. */
+export function petrolBursts(place: Position, towards: Position): Burst[] {
+  const look = { place, towards };
+  return [
+    { ...look, color: "#ffd06a", shines: true, count: 40, size: 0.26, speed: 6, seconds: 0.9 },
+    { ...look, color: "#ff6a1e", shines: true, count: 46, size: 0.4, speed: 5, seconds: 1.2, gravity: 1 },
+    { ...look, color: "#2a2826", count: 18, size: 0.8, speed: 1.8, seconds: 2, gravity: RISING },
+    { ...look, color: "#6f8f5a", count: 14, size: 0.07, speed: 6, seconds: 1 },
   ];
 }
 

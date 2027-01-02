@@ -85,7 +85,6 @@ export const DUD_PARK: GameMap = {
   cars: [],
   zones: [],
   tankPosts: [],
-  night: null,
 };
 
 function lineUp(team: typeof Team.allies | typeof Team.axis): VehicleStand<TankKind>[] {

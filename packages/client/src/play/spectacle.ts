@@ -20,10 +20,7 @@ import type { Block, VoxelWorld } from "@rookmarch/shared/world/voxel-world";
 import { Color } from "three";
 
 import { EngineKind, type RunningEngine } from "../audio/engines.ts";
-import { NightSound } from "../audio/night-voices.ts";
 import { HEARD_PASSING, type Sounds } from "../audio/sounds.ts";
-import { Cry } from "../night/dead-voices.ts";
-import { woundBurst } from "../night/gore-looks.ts";
 import { chunksShowing } from "../scene/chunks/stale-chunks.ts";
 import type { Burst, Streak } from "../scene/effects/effects-view.ts";
 import type { SmokeCloud } from "../scene/effects/smoke-view.ts";
@@ -48,6 +45,7 @@ import {
   muzzleBurst,
   muzzleSmoke,
   oilPuff,
+  petrolBursts,
   tornWingBursts,
   trailPuff,
 } from "./burst-looks.ts";
@@ -58,7 +56,6 @@ import { NOTHING_SHOWN, planeOf, type Scenery, tankOf } from "./scenery.ts";
 import { hasNoMuzzle, type Marksman, pelletsOf, streakOf } from "./shot-looks.ts";
 import { Tremor } from "./tremor.ts";
 import { tipVapour, trackDust } from "./wakes.ts";
-import { clockworkBursts, wonderOf } from "./wonder-looks.ts";
 
 /** Drawn as large as the drawing says for something as strong as a shell, and never smaller or larger than this. */
 const SHELL_POWER = 6;
@@ -68,16 +65,8 @@ const WRECK_POWER = 9;
 /** How strongly a driver feels their gun and a wall that they break through, and a pilot what breaks. 1 is a lot. */
 const JOLTS = { gun: 0.35, wall: 0.4, wallMetres: 9, wing: 1.2, part: 0.5 } as const;
 
-/** The dead use these. What they break or splash is all that is to be seen. */
-const QUIET: ReadonlySet<Weapon> = new Set([Weapon.horns, Weapon.bile]);
 /** What leaves a trail of smoke. */
-const SMOKY: ReadonlySet<Weapon> = new Set([
-  Weapon.bazooka,
-  Weapon.panzerschreck,
-  Weapon.panzerfaust,
-  Weapon.satchel,
-  Weapon.barrage,
-]);
+const SMOKY: ReadonlySet<Weapon> = new Set([Weapon.bazooka, Weapon.panzerschreck, Weapon.panzerfaust]);
 
 /** The share of its health below which a vehicle smokes, and of what it can take from which on a bomb does. */
 const SMOKING = { tank: 0.4, plane: 0.5, bomb: 0.4 } as const;
@@ -126,9 +115,8 @@ const HOWL = { from: 0.45, to: 1.1 } as const;
 const FLASH = {
   muzzle: { metres: 11, seconds: 0.07, color: new Color("#ffd89a").multiplyScalar(1.5) },
   explosion: { metres: 42, seconds: 0.7, color: new Color("#ff9a48").multiplyScalar(2.4) },
+  petrol: { metres: 16, seconds: 0.7, color: new Color("#ff8a3a").multiplyScalar(2) },
 } as const;
-/** What a bottle of petrol lights up. */
-const SPLASH_METRES = 16;
 
 /** What comes out of a bomb that has taken a lot. */
 function strainedPuffs(ball: ShownBall | null): Burst[] {
@@ -201,7 +189,7 @@ export class Spectacle {
     }
     if (!hasNoMuzzle(weapon)) {
       const drift = this.#flights.get(planeOf(marksman.id, scenery.planes)?.id ?? -1) ?? STILL;
-      this.#flare(weapon, { muzzle, towards: directionOf(yaw, pitch), drift }, isTankGun(weapon) ? flash : 1);
+      this.#flare({ muzzle, towards: directionOf(yaw, pitch), drift }, isTankGun(weapon) ? flash : 1);
     }
     if (tank !== null) {
       this.#view.fireTank(tank.id, recoil);
@@ -221,16 +209,9 @@ export class Spectacle {
   }
 
   /** Shows what comes out of a muzzle. `size` is 1 for a rifle. */
-  #flare(
-    weapon: Weapon,
-    { muzzle, towards, drift }: Readonly<Record<"muzzle" | "towards" | "drift", Position>>,
-    size: number,
-  ): void {
-    const wonder = wonderOf(weapon);
-    for (const burst of wonder?.muzzle(muzzle, towards) ?? [muzzleBurst(muzzle, towards, size, drift)]) {
-      this.#view.burst(burst);
-    }
-    this.#flash(muzzle, { ...FLASH.muzzle, color: wonder?.light ?? FLASH.muzzle.color });
+  #flare({ muzzle, towards, drift }: Readonly<Record<"muzzle" | "towards" | "drift", Position>>, size: number): void {
+    this.#view.burst(muzzleBurst(muzzle, towards, size, drift));
+    this.#flash(muzzle, FLASH.muzzle);
   }
 
   /** Shows what a weapon does in the hands of a soldier. */
@@ -241,9 +222,6 @@ export class Spectacle {
     if (!hasNoMuzzle(bullet.weapon)) {
       const { yaw, pitch } = lookAlong(bullet.velocity);
       this.#view.fireSoldier(id);
-      if (wonderOf(bullet.weapon) !== null) {
-        return;
-      }
       this.#view.burst(muzzleSmoke(muzzle, directionOf(yaw, pitch)));
       this.#eject(bullet, { yaw, pitch });
     }
@@ -412,11 +390,8 @@ export class Spectacle {
     if (impact.breach !== null) {
       this.#breach(impact.breach, impact.place, { sounds, ears });
     }
-    if (QUIET.has(impact.weapon)) {
-      return;
-    }
-    if (blast?.power === 0) {
-      this.#splash(impact, sounds);
+    if (impact.weapon === Weapon.molotov) {
+      this.#kindle(impact, sounds);
       return;
     }
     if (blast !== null) {
@@ -433,33 +408,20 @@ export class Spectacle {
     this.#nick(impact, sounds);
   }
 
-  /** Something that breaks without tearing anything down. */
-  #splash({ weapon, place, normal }: Impact, sounds: Hearing["sounds"]): void {
-    const wonder = wonderOf(weapon);
-    for (const burst of wonder?.impact(place, normal) ?? clockworkBursts(place)) {
+  /** A bottle of petrol breaks. */
+  #kindle({ place, normal }: Impact, sounds: Hearing["sounds"]): void {
+    for (const burst of petrolBursts(place, normal)) {
       this.#view.burst(burst);
     }
-    if (weapon === Weapon.gob) {
-      sounds?.cry(Cry.gurgle, place);
-      return;
-    }
-    this.#flash(place, { ...FLASH.explosion, metres: SPLASH_METRES, color: wonder?.light ?? FLASH.muzzle.color });
-    if (weapon === Weapon.molotov) {
-      this.#blazes.add(place);
-      sounds?.shatter(place);
-    } else {
-      sounds?.night(NightSound.shatter, place);
-    }
+    this.#flash(place, FLASH.petrol);
+    this.#blazes.add(place);
+    sounds?.shatter(place);
   }
 
   /** Shows where a bullet has hit. */
   #nick(impact: Impact, sounds: Hearing["sounds"]): void {
-    const { surface, place, normal } = impact;
-    const wonder = wonderOf(impact.weapon);
-    const usual = surface === Surface.dead ? woundBurst(place, normal) : [impactBurst(impact)];
-    for (const burst of wonder?.impact(place, normal) ?? usual) {
-      this.#view.burst(burst);
-    }
+    const { surface, place } = impact;
+    this.#view.burst(impactBurst(impact));
     if (surface === Surface.body) {
       this.#view.wince(place);
     }

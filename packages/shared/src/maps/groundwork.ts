@@ -1,8 +1,6 @@
 import { WORLD_BLOCKS } from "../world/dimensions.ts";
 import { Material } from "../world/material.ts";
 import type { VoxelWorld } from "../world/voxel-world.ts";
-import type { FlatPlace } from "./game-map.ts";
-import { wayTo } from "./terrain.ts";
 
 /** Everything below is core on every map: a chunk of a single material takes no memory. */
 const CORE_BLOCKS = 32;
@@ -15,12 +13,6 @@ export function layGround(world: VoxelWorld, { surface, below }: { surface: Mate
   const coverAt: Cover = typeof surface === "number" ? () => surface : surface;
   world.fill({ from: [0, 0, 0], to: [WORLD_BLOCKS.x, CORE_BLOCKS, WORLD_BLOCKS.z] }, Material.core);
   world.layGround(CORE_BLOCKS, coverAt, below);
-}
-
-/** Gives one column of the ground another surface. */
-export function pave(world: VoxelWorld, x: number, z: number, material: Material): void {
-  const height = world.groundAt(x, z);
-  world.fill({ from: [x, height - 1, z], to: [x + 1, height, z + 1] }, material);
 }
 
 /** From the middle of a pit to the outside of its sandbags, in blocks. */
@@ -47,25 +39,4 @@ export function buildPit(world: VoxelWorld, { x, z, reach, open }: PitPlan): voi
   const [edgeX, edgeZ] = [x + open[0] * (reach - 0.5), z + open[1] * (reach - 0.5)];
   const [halfX, halfZ] = [open[0] === 0 ? 2 : 0.5, open[1] === 0 ? 2 : 0.5];
   world.fill({ from: [edgeX - halfX, low, edgeZ - halfZ], to: [edgeX + halfX, high, edgeZ + halfZ] }, Material.air);
-}
-
-/** Paves a way of so many blocks' width from place to place, in blocks. */
-export function paveWay(world: VoxelWorld, places: readonly FlatPlace[], width: number, cover: Cover): void {
-  for (const [index, to] of places.entries()) {
-    const from = places[index - 1];
-    if (from !== undefined) {
-      paveStraight(world, [from, to], width / 2, cover);
-    }
-  }
-}
-
-function paveStraight(world: VoxelWorld, ends: readonly [FlatPlace, FlatPlace], reach: number, cover: Cover): void {
-  const [xs, zs] = [ends.map(([x]) => x), ends.map(([, z]) => z)];
-  for (let z = Math.floor(Math.min(...zs) - reach); z <= Math.max(...zs) + reach; z += 1) {
-    for (let x = Math.floor(Math.min(...xs) - reach); x <= Math.max(...xs) + reach; x += 1) {
-      if (wayTo(ends, x + 0.5, z + 0.5) < reach) {
-        pave(world, x, z, cover(x, z));
-      }
-    }
-  }
 }

@@ -32,9 +32,8 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
   const isHost = plan.hostId === plan.selfId;
   const roster = isHost ? null : (players?.filter((player) => player.team === team) ?? null);
   const count = roster?.length ?? members.length;
-  // No bots help anybody in a night. In there and in football everybody has the same.
-  const isNight = plan.settings.mode === Mode.night;
-  const hasLoadouts = !isNight && plan.settings.mode !== Mode.football;
+  // In football everybody has the same.
+  const hasLoadouts = plan.settings.mode !== Mode.football;
   const others = plan.members.filter(({ name, side: where }) => name !== null && where !== side);
   // Strangers may not leave the smaller team.
   const canJoin =
@@ -79,7 +78,7 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
           ))}
       </ul>
       {count < places && <p class="free">{count + 1 === places ? "1 place free" : `${places - count} places free`}</p>}
-      {isHost && !isNight && places > people.length && (
+      {isHost && places > people.length && (
         <BotDesk
           free={places - members.length}
           onAdd={(difficulty, howMany) => {

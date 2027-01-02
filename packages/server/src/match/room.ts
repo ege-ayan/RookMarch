@@ -17,7 +17,7 @@ import {
   Side,
   votesNeeded,
 } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, SIDE_FOR, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
+import { type Mode, ROOM_FOR, SIDE_FOR, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Team } from "@rookmarch/shared/team";
 
 import type { Random } from "../bots/aim.ts";
@@ -188,7 +188,6 @@ export class Room {
       case ClientMessageType.commands:
       case ClientMessageType.chunkRequest:
       case ClientMessageType.arrival:
-      case ClientMessageType.purchase:
       case ClientMessageType.respawn:
       case ClientMessageType.spawnPoint:
       case ClientMessageType.beacon:
@@ -225,7 +224,7 @@ export class Room {
       this.#match ??= this.#newMatch();
     }
     this.#announce();
-    this.#match?.admit(connection, { ...person, side: this.#sideOf(person) });
+    this.#match?.admit(connection, person);
   }
 
   #play(connection: Connection, message: MatchMessage): void {
@@ -310,7 +309,7 @@ export class Room {
     if (settings.mode !== mode || settings.map !== map) {
       this.#maps = mapsFor(settings, this.#setup.random);
     }
-    if (settings.mode !== mode || settings.hour !== hour) {
+    if (settings.hour !== hour) {
       this.#hours = hoursFor(settings, this.#setup.random);
     }
     this.#evenOut();
@@ -318,7 +317,7 @@ export class Room {
 
   /** Lets those who came last change sides where a side has fewer places than before. */
   #evenOut(): void {
-    for (const side of this.mode === Mode.night ? [] : SIDES) {
+    for (const side of SIDES) {
       for (const person of this.#peopleOn(side).slice(this.#sideSize)) {
         person.side = side === Side.west ? Side.east : Side.west;
       }
@@ -369,7 +368,7 @@ export class Room {
       this.#match = this.#newMatch();
       this.#announce();
       for (const [connection, person] of this.#people) {
-        this.#match.admit(connection, { ...person, side: this.#sideOf(person) });
+        this.#match.admit(connection, person);
         person.isSettling = true;
       }
     }
@@ -377,15 +376,15 @@ export class Room {
 
   #newMatch(): Match {
     const { arenaOf, random } = this.#setup;
-    const { mode, nightAct, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
+    const { mode, matchMinutes, pointsToWin, hasFriendlyFire } = this.#settings;
     const length = { matchMinutes, pointsToWin };
     const [maps, hours] = [this.#maps, this.#hours];
     const bots = this.#botPlans;
-    return new Match({ mode, maps, hours, nightAct, length, arenaOf, bots, hasFriendlyFire, random });
+    return new Match({ mode, maps, hours, length, arenaOf, bots, hasFriendlyFire, random });
   }
 
   #move(connection: Connection, person: Person, side: Side): void {
-    if (this.mode === Mode.night || person.side === side || !this.#mayMoveTo(side)) {
+    if (person.side === side || !this.#mayMoveTo(side)) {
       return;
     }
     person.side = side;
@@ -412,25 +411,20 @@ export class Room {
     return Array.from(this.#bots.values());
   }
 
-  /** Against the dead everybody is on the same side. */
-  #sideOf({ side }: Person): Side {
-    return this.mode === Mode.night ? Side.west : side;
-  }
-
   #peopleOn(side: Side): Person[] {
-    return Array.from(this.#people.values()).filter((person) => this.#sideOf(person) === side);
+    return Array.from(this.#people.values()).filter((person) => person.side === side);
   }
 
   /** The bots of a side for which its people leave a place. */
   #botsOn(side: Side): [id: number, bot: BotPlan][] {
-    const places = this.mode === Mode.night ? 0 : this.#sideSize - this.#peopleOn(side).length;
+    const places = this.#sideSize - this.#peopleOn(side).length;
     return Array.from(this.#bots)
       .filter(([, bot]) => bot.side === side)
       .slice(0, places);
   }
 
   #hasPlaceOn(side: Side): boolean {
-    return this.mode !== Mode.night && this.#peopleOn(side).length + this.#botsOn(side).length < this.#sideSize;
+    return this.#peopleOn(side).length + this.#botsOn(side).length < this.#sideSize;
   }
 
   /** Where somebody was before, as long as that is fair, and else where they are needed most. */
