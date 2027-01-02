@@ -10,7 +10,6 @@
 **A free WW2 shooter made of blocks, in your browser.**<br>
 Twelve against twelve with tanks, planes and walls that break. No download, no account.
 
-[![CI](https://github.com/ege-ayan/RookMarch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ege-ayan/RookMarch/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ege-ayan/RookMarch?color=595f3c&label=release)](https://github.com/ege-ayan/RookMarch/releases/latest)
 [![Licence](https://img.shields.io/github/license/ege-ayan/RookMarch?color=595f3c&label=licence)](LICENSE)
 

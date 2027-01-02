@@ -1,5 +1,23 @@
 import { defineConfig } from "vitest/config";
 
+/**
+ * What only shows, sounds or listens: it takes a page, a canvas, a graphics card or a loudspeaker, and the browser
+ * tests run it. The rules that a screen follows belong in a file of their own, which counts.
+ */
+const NEEDS_A_BROWSER = [
+  "src/{audio,scene}/**",
+  "src/main.ts",
+  "src/{fullscreen,remembered-name}.ts",
+  "src/armoury/{callouts,showcase,stage-hands,xray-hand}.ts",
+  "src/controls/{controls,pointer}.ts",
+  "src/desktop/this-device.ts",
+  "src/loading/assets.ts",
+  "src/map/{battle-map,map-pen,terrain}.ts",
+  "src/menu/{backdrop-scene,brick-view,staff-map}.ts",
+  "src/play/{blood,crosshair,frame-meter,game,map-worker,mark,name-tags,reload-ring,spectacle}.ts",
+  "src/settings/settings.ts",
+];
+
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
@@ -7,10 +25,10 @@ export default defineConfig({
     testTimeout: 60_000,
     coverage: {
       provider: "istanbul",
-      include: ["src/**/*.{ts,tsx}"],
+      include: ["src/**/*.ts"],
+      exclude: [...NEEDS_A_BROWSER],
       reporter: ["text-summary", "html"],
-      // Screens, sound and drawing are left to the browser tests, which do not count here.
-      thresholds: { statements: 33, branches: 28, functions: 40, lines: 32 },
+      thresholds: { statements: 90, branches: 80, functions: 90, lines: 90 },
     },
   },
 });

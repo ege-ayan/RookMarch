@@ -6,9 +6,10 @@ export default defineConfig({
     coverage: {
       provider: "istanbul",
       include: ["src/**/*.ts"],
+      // This runs in the browser of a visitor and only moves what is on the page.
+      exclude: ["src/browser/**"],
       reporter: ["text-summary", "html"],
-      // What runs in the browser of a visitor has no tests of its own.
-      thresholds: { statements: 78, branches: 64, functions: 89, lines: 77 },
+      thresholds: { statements: 95, branches: 80, functions: 95, lines: 95 },
     },
   },
 });

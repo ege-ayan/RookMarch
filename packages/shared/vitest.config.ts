@@ -11,7 +11,7 @@ export default defineConfig({
       // The server's tests hold every map to its rules.
       exclude: ["src/maps/**"],
       reporter: ["text-summary", "html"],
-      thresholds: { statements: 91, branches: 79, functions: 88, lines: 91 },
+      thresholds: { statements: 95, branches: 85, functions: 95, lines: 95 },
     },
   },
 });

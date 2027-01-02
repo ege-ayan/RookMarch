@@ -376,7 +376,7 @@ No swastikas, SS insignia or images of leaders. The Balkenkreuz for Germany, the
 | Lobby API | Hono, Zod | Small, typed, runs on both Workers and Node |
 | Menus | Preact. The HUD is plain DOM | Lightweight |
 | Audio | Web Audio | Positional audio is built in |
-| Tests | Vitest, Playwright | CI fails when unit tests reach less of the code than each `vitest.config.ts` asks for. The thresholds stand just under what was measured, and go up with it |
+| Tests | Vitest, Playwright | CI fails when unit tests reach less of the code than each `vitest.config.ts` asks for. They ask for what each part needs, not for what it has: 95% of the lines of the server, the shared rules and the website, and 90% of what the client works out. What only draws, sounds or listens is left to the browser tests and does not count, as its `vitest.config.ts` lists. CI does not run again on `main`: a pull request has to be up to date with it |
 | Linting | Biome, Oxlint (type-aware rules) | Details in 4.10 |
 
 **Why no physics engine:** client prediction replays past inputs on every correction. In a general-purpose engine that means simulating the whole world again, and every explosion would rebuild a collision mesh. AABB and ray tests on a voxel grid are both simpler and very fast.

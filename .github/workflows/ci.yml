@@ -1,9 +1,8 @@
 name: CI
 
+# Not again on main: a pull request has to be up to date with it, so the very same code has passed there.
 on:
   pull_request:
-  push:
-    branches: [main]
   # A release runs all of it first.
   workflow_call:
 
