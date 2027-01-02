@@ -9,7 +9,7 @@ import type { ByteReader } from "./byte-reader.ts";
 import type { ByteWriter } from "./byte-writer.ts";
 import { readAngle, readMember, readPlace, writeAngle, writePlace } from "./quantities.ts";
 
-const STATE_BYTES = 23;
+const STATE_BYTES = 25;
 const DROP_BYTES = 10;
 const CACHE_BYTES = 6;
 const DEVICE_BYTES = 15;
@@ -29,7 +29,7 @@ export function writeStandState(writer: ByteWriter, state: StandState): void {
   const { phase, position, condition, push, held, endsAt, bearings, rush, rushes, rushAt, overrun, defenders } = state;
   const { drop, parts, caches, devices, choices } = state;
   const sides = bearings.reduce<number>((bits, bearing) => bits | (1 << bearing), 0);
-  writer.uint8(phase).uint8(position).uint8(condition).uint8(push).uint8(held).uint32(endsAt).uint8(sides);
+  writer.uint8(phase).uint8(position).uint8(condition).uint16(push).uint16(held).uint32(endsAt).uint8(sides);
   writer
     .uint8(Math.round(overrun * SHARE_STEPS))
     .uint8(rush)
@@ -69,8 +69,8 @@ export function writeStandState(writer: ByteWriter, state: StandState): void {
 
 export function readStandState(reader: ByteReader): StandState {
   const phase = readMember(reader, STAND_PHASES);
-  const [position, condition, push] = [reader.uint8(), readMember(reader, CONDITIONS), reader.uint8()];
-  const held = reader.uint8();
+  const [position, condition] = [reader.uint8(), readMember(reader, CONDITIONS)];
+  const [push, held] = [reader.uint16(), reader.uint16()];
   const [endsAt, sides, overrun] = [reader.uint32(), reader.uint8(), reader.uint8() / SHARE_STEPS];
   const [rush, rushes, rushAt] = [readMember(reader, RUSH_KINDS), reader.uint8(), reader.uint32()];
   const [hasDrop, people] = [reader.uint8() === 1, reader.uint8()];

@@ -226,7 +226,13 @@ export class Controls {
 
   /** Whether the player wanted to fire, or to load, since this was last asked. */
   takeClicks(): { fire: boolean; reload: boolean } {
-    return { fire: this.#tapped.delete(this.#keys.fire), reload: this.#tapped.delete(this.#keys.reload) };
+    const { fire, reload } = this.#keys;
+    if (this.isBuilding) {
+      // Or else a click that has built something is a shot as well, if the tool is put away before the next tick.
+      this.#pressed.delete(fire);
+      this.#pressed.delete(reload);
+    }
+    return { fire: this.#tapped.delete(fire), reload: this.#tapped.delete(reload) };
   }
 
   /** Whether the key for the map was pressed since this was last asked. */

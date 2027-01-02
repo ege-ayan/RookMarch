@@ -193,8 +193,8 @@ export class LastStand implements Foes {
   }
 
   left({ id }: Fighter): void {
-    const { aid, crossroads, rucksacks } = this.#field;
-    for (const keeper of [aid, crossroads, rucksacks]) {
+    const { aid, crossroads, devices, rucksacks } = this.#field;
+    for (const keeper of [aid, crossroads, devices, rucksacks]) {
       keeper.forget(id);
     }
     this.#isStale = true;

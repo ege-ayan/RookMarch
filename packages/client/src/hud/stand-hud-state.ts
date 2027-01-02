@@ -1,7 +1,7 @@
 import { BEARINGS, type Bearing, bearingOf } from "@rookmarch/shared/last-stand/bearing";
 import type { StandChoice } from "@rookmarch/shared/last-stand/choices";
 import { Condition } from "@rookmarch/shared/last-stand/conditions";
-import { Fate } from "@rookmarch/shared/last-stand/fate";
+import { Fate, HELP_METRES } from "@rookmarch/shared/last-stand/fate";
 import { type Find, type Finds, listFinds, NO_FINDS } from "@rookmarch/shared/last-stand/finds";
 import { metresBetween, positionOn } from "@rookmarch/shared/last-stand/positions";
 import { isLastOfNight, nightOf, PUSHES_PER_NIGHT, RushKind } from "@rookmarch/shared/last-stand/pushes";
@@ -14,8 +14,6 @@ import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import type { HudDevice, HudTools } from "../last-stand/builder.ts";
 import { CONDITION_WORDS, FIND_WORDS, RUSH_NAMES, type Words } from "../last-stand/stand-words.ts";
 
-/** Whoever is this near to someone who is down can help them up, in metres. */
-const HELPING_METRES = 2.2;
 /** Numbers that change all the time are told in so many steps to a full turn, and to a whole. */
 const STEPS = { turn: 72, revival: 20 } as const;
 
@@ -130,7 +128,7 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
   const patient = defenders.find((one) => {
     const pose = poses.find(({ id }) => id === one.playerId);
     const isOther = one.playerId !== playerId && one.fate === Fate.down;
-    return isOther && pose !== undefined && feet !== null && distance(pose.feet, feet) < HELPING_METRES;
+    return isOther && pose !== undefined && feet !== null && distance(pose.feet, feet) < HELP_METRES;
   });
   return {
     ...{ phase, push, held, position, overrun, rushes, parts, tools, device },

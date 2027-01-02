@@ -34,6 +34,7 @@ describe("the horde of a last stand", () => {
   it("gets up on all sides, most of it where the rush comes from", () => {
     const scene = standWith(6);
     pass(scene.battle, PREPARATION, unharmed(scene));
+    const { bearings } = scene.stand.state;
     const seen = new Set<number>();
     const sides: number[] = [];
     pass(scene.battle, 22, () => {
@@ -48,6 +49,12 @@ describe("the horde of a last stand", () => {
     });
     expect(new Set(sides).size).toBeGreaterThanOrEqual(4);
     expect(sides.length).toBeGreaterThanOrEqual(crowdOf({ crowd: 0.55 }, 6));
+    // Somebody who gets up at the edge of a side counts for the one next to it.
+    const isExpected = (side: number): boolean => {
+      return bearings.some((bearing) => [0, 1, BEARINGS.length - 1].includes(Math.abs(side - bearing)));
+    };
+    const evenShare = BEARINGS.filter(isExpected).length / BEARINGS.length;
+    expect(sides.filter(isExpected).length / sides.length).toBeGreaterThan(evenShare * 1.5);
   });
 
   it("shares people among it instead of all going for one", () => {
