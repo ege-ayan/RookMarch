@@ -43,6 +43,7 @@ import {
   muzzleBurst,
   muzzleSmoke,
   oilPuff,
+  petrolBursts,
   tornWingBursts,
   trailPuff,
 } from "./burst-looks.ts";
@@ -109,9 +110,8 @@ const HOWL = { from: 0.45, to: 1.1 } as const;
 const FLASH = {
   muzzle: { metres: 11, seconds: 0.07, color: new Color("#ffd89a").multiplyScalar(1.5) },
   explosion: { metres: 42, seconds: 0.7, color: new Color("#ff9a48").multiplyScalar(2.4) },
+  petrol: { metres: 16, seconds: 0.7, color: new Color("#ff8a3a").multiplyScalar(2) },
 } as const;
-/** What a bottle of petrol lights up. */
-const KINDLED_METRES = 16;
 
 /** Everything that is seen and heard of the fighting. None of it decides anything. */
 export class Spectacle {
@@ -360,7 +360,7 @@ export class Spectacle {
       this.#breach(impact.breach, impact.place, { sounds, ears });
     }
     if (impact.weapon === Weapon.molotov) {
-      this.#kindle(impact.place, sounds);
+      this.#kindle(impact, sounds);
       return;
     }
     if (blast !== null) {
@@ -378,8 +378,11 @@ export class Spectacle {
   }
 
   /** A bottle of petrol breaks. */
-  #kindle(place: Position, sounds: Hearing["sounds"]): void {
-    this.#flash(place, { ...FLASH.explosion, metres: KINDLED_METRES });
+  #kindle({ place, normal }: Impact, sounds: Hearing["sounds"]): void {
+    for (const burst of petrolBursts(place, normal)) {
+      this.#view.burst(burst);
+    }
+    this.#flash(place, FLASH.petrol);
     this.#blazes.add(place);
     sounds?.shatter(place);
   }

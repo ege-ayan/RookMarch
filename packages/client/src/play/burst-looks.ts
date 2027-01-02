@@ -143,6 +143,17 @@ export function flakBursts(place: Position): Burst[] {
   ];
 }
 
+/** A bottle of petrol breaks: flames, soot and green glass. */
+export function petrolBursts(place: Position, towards: Position): Burst[] {
+  const look = { place, towards };
+  return [
+    { ...look, color: "#ffd06a", shines: true, count: 40, size: 0.26, speed: 6, seconds: 0.9 },
+    { ...look, color: "#ff6a1e", shines: true, count: 46, size: 0.4, speed: 5, seconds: 1.2, gravity: 1 },
+    { ...look, color: "#2a2826", count: 18, size: 0.8, speed: 1.8, seconds: 2, gravity: RISING },
+    { ...look, color: "#6f8f5a", count: 14, size: 0.07, speed: 6, seconds: 1 },
+  ];
+}
+
 /** One puff behind a damaged aircraft, which burns as well once it is lost. */
 export function falteringPuffs(place: Position, isLost: boolean): Burst[] {
   const smoke = { count: isLost ? 2 : 1, size: isLost ? 0.95 : 0.5, speed: 0.8, seconds: 1.7, gravity: RISING / 2 };
