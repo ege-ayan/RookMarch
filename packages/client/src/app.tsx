@@ -90,7 +90,8 @@ export function App(): JSX.Element {
       const refusal = AVAILABILITY_NOTICES[await roomAvailability(code)];
       if (refusal === null) {
         showAddress(invitePath(code));
-        setVisit({ code, name, isEager: false });
+        // In a quick match there is nothing to prepare.
+        setVisit({ code, name, isEager: destination.kind === DestinationKind.quickPlay });
       } else {
         setNotice(refusal);
       }

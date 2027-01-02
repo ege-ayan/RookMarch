@@ -21,6 +21,7 @@ import "./film/film.css";
 import "./menu/menu.css";
 import "./loadouts/loadout-stage.css";
 import "./room/room.css";
+import "./pause/pause.css";
 import "./armoury/armoury.css";
 
 import { render } from "preact";

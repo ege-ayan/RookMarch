@@ -67,12 +67,12 @@ export type HudStand = {
   pushOfNight: number;
   position: string;
   /** What is different there, null if nothing is. */
-  condition: string | null;
+  condition: Words | null;
   /** Nothing for as long as the player still has something to take. */
   choices: readonly HudChoice[];
   offer: readonly HudFind[];
-  /** The names of what the player has found. */
-  finds: readonly string[];
+  /** What the player has found. */
+  finds: readonly Words[];
   herald: Herald;
   rushes: number;
   /** Until the next rush, null when none follows in this push. */
@@ -132,10 +132,10 @@ export function hudStand(state: StandState, surroundings: Surroundings): HudStan
     ...{ phase, push, position, overrun, rushes, parts, tools, device },
     night: nightOf(push),
     pushOfNight: ((push - 1) % PUSHES_PER_NIGHT) + 1,
-    condition: CONDITION_WORDS[state.condition]?.name ?? null,
+    condition: CONDITION_WORDS[state.condition],
     choices: hasToTake ? [] : state.choices.map((choice, index) => shownChoice(choice, index, state, surroundings)),
     offer: listFinds(offer).map((find, index) => ({ key: index + FIRST_CHOICE_KEY, ...FIND_WORDS[find] })),
-    finds: listFinds(finds).map((find) => FIND_WORDS[find].name),
+    finds: listFinds(finds).map((find) => FIND_WORDS[find]),
     secondsToRush: rushAt === 0 ? null : secondsUntil(rushAt),
     herald: hasToTake
       ? { title: `The ${position} has held`, text: "Take one of these with you" }

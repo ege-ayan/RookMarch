@@ -27,7 +27,7 @@ Last updated: 30 December 2026
 
 1. The player types a name. Only their own browser remembers it.
 2. They enter a room in one of three ways, and teams are balanced automatically:
-   - **Quick match:** joins a public room with a free slot, or opens a new one. Always zone capture.
+   - **Quick match:** joins a public room with a free slot, or opens a new one. Always zone capture. There is nothing to prepare, so it leads right to the map (3).
    - **Room code:** 5 characters. Letters that look like a digit (O, I, L, Z, S, B) are never used.
    - **Invite link:** `/r/CODE`. Asks only for a name and goes straight into the room.
 3. The map of the battlefield opens, with the score above it. Beside it are two choices that are always made: who the player is, one of their five loadouts (2.4), and what they go in, on foot or in any tank or aircraft of their team. Each of those has a picture, what it is for, and how many there are or how long until the next. Below the map lies what goes with that: the strengths of the vehicle, and the four weapons of the loadout, which are changed right there, also for somebody in a vehicle, as they may have to get out of it. While a vehicle is chosen, only the base is open on the map. A pointer chooses; the number keys do the same for the vehicles. "Go into battle" says what has been chosen and lets the player in, and nothing else does.
@@ -37,15 +37,17 @@ Last updated: 30 December 2026
 
 **The menu** has four buttons: Quick match, Custom lobby, Armoury and Settings. Below them there is only the field for a room code, and above it how many people are playing now, in all rooms together. It says so only while there is somebody, and asks again every 30 seconds. It goes on where the loading screen ends (`packages/client/src/menu`): the same staff map by lamplight, on which the rook, once it is built, moves aside and grows. The lamp follows the pointer, and the bricks put themselves together to whatever the pointer is on, such as a flag for the custom lobby. All of it is drawn by code on a flat canvas, and the picture of the game rests meanwhile. For people whose system asks for less movement nothing moves by itself.
 
-**A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which shows both sides, what everyone fights as and the player's own soldier in 3D. There
+**A room of one's own** has a host: whoever came first, and after them whoever came next. Everybody meets in the lobby of the room, which has a side of the field on each side, the player's own soldier in 3D between them, and the rules below. A row of marks says how many of the places people and bots have. There
 
 - the host picks the game, the map, the time of day, how long a match is, how many points win it, friendly fire, and whether strangers may join by quick match once it runs,
-- the host adds bots one by one or fills a side, and gives each a kind of loadout and a difficulty (4.6),
+- the host says how many bots a side has and how good they are (4.6), for all of them at once. Each can also be set up on its own, with a kind of loadout too, and is then left as it is until the host says otherwise,
 - everybody picks and fills their loadouts, and changes sides as long as there is a place,
 - a night takes no map and no time of day: there is one hotel, and it is always night. The host picks the act with which it begins, out of those that they have reached before,
 - the host starts the match, may end it and come back to the lobby, and may send people away.
 
-The lobby is also what everyone sees during a match while their mouse is free, so loadouts, sides and bots can be changed at any time. Esc leads there and back again. The rules stay as they are during a match. A night has no bots, so its lobby offers none. A quick match has no host: it goes right into a match among regular bots, and strangers may only change to the smaller side.
+Only the host sees what only the host can change; everybody else reads the same rules as plain text.
+
+**Esc during a match** opens a menu and not the lobby, as nobody there prepares anything. The battle goes on behind it, which the menu says. It leads back, to the weapons, to the players of both sides, to an invite link, to the settings and out of the room; the host can also end the match for everybody, which it asks twice about. Beside that stands how the match goes: the score, who holds what and what that is good for, what the player has done, and the loadout of their next life. Loadouts, sides and bots can be changed there at any time, and the rules stay as they are. Against the dead there is no other side and there are no bots, so neither the lobby nor the menu offers any. A quick match has no host: bots fill it, strangers may only change to the smaller side, and they vote about each other.
 
 Every weapon and vehicle of a battle is available to everyone from the start. The **armoury** in the menu shows all of them in 3D with their numbers. Those are read from the game's own tables, so they cannot be wrong.
 
@@ -159,7 +161,7 @@ There are no classes. Everybody has five slots, each with a name of up to 18 let
 | Bouncing mine | Axis | 2 |
 | Signal smoke, which calls an air strike | Allies | 1 |
 
-- **Choosing:** in the lobby and before each life. The browser remembers the slots. A change applies at once near the start, and otherwise with the next life. The first five are filled already: rifleman, assault, machine gunner, tank hunter, marksman.
+- **Choosing:** in the lobby, before each life and in the menu behind Esc, from a list that shows all weapons at once with what they can do. The browser remembers the slots. They get their names in the armoury. A change applies at once near the start, and otherwise with the next life. The first five are filled already: rifleman, assault, machine gunner, tank hunter, marksman.
 - **What somebody fights as** follows from the primary weapon (`tradeOf`): lists of players show it, and so do the bots. These have loadouts of their own (`PRESETS`) and never carry a scoped rifle unless a host wants it so.
 - **Ammunition is limited** to a few magazines, by weapon: six clips for a Garand, two drums for a PPSh-41, three rockets for a bazooka. Boxes stand on every map and serve everybody without end, every 12 seconds. They show on the map and, when one is near, as a sign on the screen. An ammo box that somebody sets down stands for 90 seconds and serves its team 10 times. No box gives back boxes or signal smoke, or there would be no end to them.
 - **Weapons of the fallen:** what somebody had in their hands when they fell lies there for 30 seconds, with the rounds that were left. F takes it, whichever side it is from, and leaves the player's own primary or secondary in its place. The loadout has its say again with the next life. Bots leave them where they are, and in a night weapons are bought (`shared/src/combat/dropped-weapons.ts`).

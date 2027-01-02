@@ -35,7 +35,7 @@ test("the announcement of a push tells every side that the dead come from", () =
 
 test("nobody is told from where they come while the radio is silent", () => {
   const silence = { bearings: [], condition: Condition.silence };
-  expect(seen(silence)).toMatchObject({ sides: [], condition: "Radio silence" });
+  expect(seen(silence)).toMatchObject({ sides: [], condition: { name: "Radio silence" } });
   expect(seen(silence).herald.text).toBe("They could come from anywhere");
   expect(seen({ ...silence, phase: StandPhase.preparation }).herald.text).toContain("Nobody knows");
 });
@@ -104,7 +104,7 @@ test("people take something before they are asked where to go", () => {
       { ...defender(FRIEND), offer },
     ],
   });
-  expect(after).toMatchObject({ offer: [], finds: ["Good boots"] });
+  expect(after).toMatchObject({ offer: [], finds: [{ name: "Good boots" }] });
   expect(after.choices).toHaveLength(1);
 });
 

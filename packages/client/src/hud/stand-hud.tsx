@@ -38,7 +38,7 @@ function StandBar({ stand }: { stand: HudStand }): JSX.Element {
     <div class="night-bar stand">
       <strong>
         {position}
-        {condition !== null && `, ${condition}`}
+        {condition !== null && `, ${condition.name}`}
       </strong>
       <p class="count">
         Night {night}, push {pushOfNight} of {PUSHES_PER_NIGHT}
@@ -130,7 +130,7 @@ function Defenders({ defenders, finds }: Pick<HudStand, "defenders" | "finds">):
         <li key={`${defender.name} ${index}`} class={classOf(defender)}>
           {defender.name}
           {defender.fate === Fate.down && ` is down, ${defender.seconds}`}
-          {defender.isSelf && finds.length > 0 && <small>{finds.join(", ")}</small>}
+          {defender.isSelf && finds.length > 0 && <small>{finds.map(({ name }) => name).join(", ")}</small>}
         </li>
       ))}
     </ul>

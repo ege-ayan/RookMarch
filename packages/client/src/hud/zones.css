@@ -23,8 +23,10 @@
   translate: -50%;
 }
 
-.zones li {
+.zone-sign {
   position: relative;
+  display: block;
+  flex: none;
   width: 2.1rem;
   padding: 0.1rem 0 0.4rem;
   color: var(--side);
@@ -35,16 +37,16 @@
   outline: 2px solid var(--side);
 }
 
-.zones .stronghold {
+.zone-sign.stronghold {
   width: 2rem;
   font-size: 1.2rem;
 }
 
-.zones .contested {
+.zone-sign.contested {
   animation: contest 0.5s steps(2) infinite;
 }
 
-.zones i {
+.zone-sign i {
   position: absolute;
   bottom: 0;
   left: 0;
