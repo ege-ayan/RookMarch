@@ -844,10 +844,11 @@ export class Battle {
     if (isKill) {
       this.#events.wrecked({ killerId: shooter.id, vehicleId: tankId, vehicle: tankModel(tank.site), weapon });
       const crew = this.#crewOf(tank);
+      const [first] = crew;
       const { id, team } = shooter;
-      if (crew.length > 0 && team !== null) {
+      if (first !== undefined && team !== null && team !== first.team) {
         this.#scoreboard.award({ id, team }, WRECK_POINTS.tank);
-        this.#praise(id, crew[0], (killer) => {
+        this.#praise(id, first, (killer) => {
           this.#honours.wreckedTank({ killer, weapon }, strike?.organs ?? []);
         });
       }

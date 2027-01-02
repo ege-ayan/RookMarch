@@ -238,6 +238,8 @@ describe("a match of football", () => {
     expect(battle.standings.points).toMatchObject({ [Team.allies]: 1, [Team.axis]: 0 });
     expect(bursts.at(-1)?.weapon).toBe(Weapon.dud);
     expect(kills.map(({ victimId }) => victimId)).toContain(0);
+    // For the goal alone, and not for the tank that they have lost in it.
+    expect(battle.standings.scores).toMatchObject([{ playerId: 0, points: 3, kills: 0, deaths: 1 }]);
     expect(battle.football?.ball).toBeNull();
     play(PAUSE_TICKS + 1);
     expect(battle.football?.ball).not.toBeNull();

@@ -48,15 +48,18 @@ export function RulesForm({ settings, firstMap, isDisabled, onChange }: RulesFor
           }}
         />
       )}
-      <Switch
-        label="Strangers may join"
-        isOn={isOpen}
-        isDisabled={isDisabled}
-        names={["No", "Yes"]}
-        onChange={(isOn) => {
-          onChange({ isOpen: isOn });
-        }}
-      />
+      {/* Strangers come by quick match, which never leads to football. */}
+      {mode !== Mode.football && (
+        <Switch
+          label="Strangers may join"
+          isOn={isOpen}
+          isDisabled={isDisabled}
+          names={["No", "Yes"]}
+          onChange={(isOn) => {
+            onChange({ isOpen: isOn });
+          }}
+        />
+      )}
       {mode === Mode.lastStand && (
         <p>
           Up to ten of you against the fallen. A night takes about eight minutes, and you decide whether another one

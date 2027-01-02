@@ -97,6 +97,7 @@ Every weapon and vehicle of a battle is available to everyone from the start. Th
 - At 100 it goes off and destroys every tank within about 11 m. That is no goal, and another one falls onto the middle after 4 seconds.
 - Shells kick the bomb, away from a hit at up to 16 m/s, and do nothing to tanks. So they are long passes and a last defence, paid for with strain.
 - It is a goal when all of the bomb is over the line. It then goes off in the goal, and after 4 seconds everybody lines up again. The goal belongs to whoever of the scoring side touched it within the last 6 seconds, or else to whoever touched it last. If that is somebody of the other side, it is an own goal. Any other goal is worth 3 points to whoever scored it.
+- Strangers cannot join, as no quick match leads to football. So its lobby does not offer that.
 - Five goals win, or the lead after 10 minutes. A host may set 1, 3, 5, 7 or 10.
 - Whoever loses their tank gets the next one after 4 seconds, without the camera on the killer.
 
