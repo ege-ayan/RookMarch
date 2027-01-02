@@ -2,14 +2,13 @@ import { mapOf } from "@rookmarch/shared/maps/maps";
 import { teamsOf } from "@rookmarch/shared/maps/stage";
 import { OrderType, type RoomOrder } from "@rookmarch/shared/protocol/room-messages";
 import { SIDES, Side } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { TEAM_SIZE } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { LoadoutStage } from "../loadouts/loadout-stage.tsx";
 import type { RoomState } from "../play/match.ts";
 import type { Settings } from "../settings/settings.ts";
 import { InviteButton } from "./invite-button.tsx";
-import { NightStage } from "./night-stage.tsx";
 import { MODE_NAMES, placeOf } from "./plan-names.ts";
 import { RulesForm } from "./rules-form.tsx";
 import { TeamColumn } from "./team-column.tsx";
@@ -31,7 +30,6 @@ type RoomScreenProps = {
 export function RoomScreen(props: RoomScreenProps): JSX.Element {
   const { code, room, settings, order } = props;
   const { plan, lineup, latency } = room;
-  const isNight = plan.settings.mode === Mode.night;
   const teams = teamsOf(mapOf(lineup?.map ?? plan.firstMap));
   const self = plan.members.find(({ id }) => id === plan.selfId);
   const isHost = plan.hostId === plan.selfId;
@@ -40,14 +38,14 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
       key={side}
       side={side}
       team={teams[side]}
-      places={isNight ? ROOM_FOR[Mode.night] : TEAM_SIZE}
+      places={TEAM_SIZE}
       plan={plan}
       players={lineup?.players ?? null}
       order={order}
     />
   );
   return (
-    <main class={isNight ? "room at-night" : "room"}>
+    <main class="room">
       <header class="room-bar">
         <h1>Room {code}</h1>
         <p>
@@ -64,16 +62,10 @@ export function RoomScreen(props: RoomScreenProps): JSX.Element {
         </button>
       </header>
       {column(SIDES[0] ?? Side.west)}
-      {isNight ? (
-        <NightStage team={teams[Side.west]}>
-          <Begin {...props} isHost={isHost} />
-        </NightStage>
-      ) : (
-        <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
-          <Begin {...props} isHost={isHost} />
-        </LoadoutStage>
-      )}
-      {!isNight && column(Side.east)}
+      <LoadoutStage team={teams[self?.side ?? Side.west]} settings={settings} onChange={props.onSettingsChange}>
+        <Begin {...props} isHost={isHost} />
+      </LoadoutStage>
+      {column(Side.east)}
       {plan.hostId !== null && (
         <RulesForm
           settings={plan.settings}

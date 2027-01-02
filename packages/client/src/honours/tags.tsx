@@ -50,7 +50,7 @@ function KillTag({ kill }: { kill: Kill }): JSX.Element {
   const { name, team } = kill.victim;
   return (
     <p class="slain">
-      Killed <strong class={team === null ? "undead" : TEAM_CLASSES[team]}>{name}</strong> <Manner kill={kill} />
+      Killed <strong class={TEAM_CLASSES[team]}>{name}</strong> <Manner kill={kill} />
     </p>
   );
 }

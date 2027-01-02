@@ -58,7 +58,6 @@ function built(map: GameMap): () => Field {
   };
 }
 
-/** What must hold of a map for the night alone, too. */
 export function checkMemory(map: GameMap): void {
   it("fits into a room's memory", () => {
     const { world } = buildStage(map);

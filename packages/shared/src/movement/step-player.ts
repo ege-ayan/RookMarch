@@ -77,28 +77,20 @@ type Stepped = Omit<PlayerState, "sink" | "airTicks">;
 
 /**
  * Moves a player by one tick among the hulls of vehicles, on which they can stand. The same arguments
- * always give the same result, rounded to 32 bits so that it stays the same when it is sent. `pace` is
- * how fast they walk, as a share of what is usual.
+ * always give the same result, rounded to 32 bits so that it stays the same when it is sent.
  */
 export function stepPlayer(
   world: VoxelWorld,
   state: PlayerState,
   input: PlayerInput,
   hulls: readonly Hull[] = [],
-  pace = 1,
 ): PlayerState {
-  const next = stepBody(world, state, input, hulls, pace);
+  const next = stepBody(world, state, input, hulls);
   const afloat = afloatAfter(world, state, next);
   return { ...next, ...afloat, lean: leanAfter(world, state.lean, { ...next, ...afloat }, input) };
 }
 
-function stepBody(
-  world: VoxelWorld,
-  state: PlayerState,
-  input: PlayerInput,
-  hulls: readonly Hull[],
-  pace: number,
-): Stepped {
+function stepBody(world: VoxelWorld, state: PlayerState, input: PlayerInput, hulls: readonly Hull[]): Stepped {
   const isAfloat = isSwimming(state);
   const posture = postureAfter(world, state, input);
   const body: Body = { feet: state.feet, halfWidth: PLAYER_HALF_WIDTH, height: sizeOf(posture).height };
@@ -106,7 +98,7 @@ function stepBody(
     return pulledUp(world, body, { ...state, ...posture }, input, hulls);
   }
   const speed = isAfloat ? swimSpeed(input, isDiving(state)) : speedOf(input, posture) * groundPace(world, state);
-  const wish = wantedVelocity(input, speed * pace);
+  const wish = wantedVelocity(input, speed);
   const letsGo = input.jump || posture.isProne || state.isParachuting || state.hasParachute;
   const ladder = letsGo ? null : ladderAt(world, state.feet);
   if (ladder !== null && (!state.isGrounded || towards(ladder, wish) > CLIMBING_SPEED)) {

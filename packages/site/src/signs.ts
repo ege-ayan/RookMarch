@@ -15,7 +15,7 @@ export function icon({ x, y, width, height, layers }: Outline): Html {
 }
 
 /** What a side paints on its tanks. */
-export function emblem(team: Team): Html {
+function emblem(team: Team): Html {
   return html`<svg class="emblem" viewBox="-10 -10 20 20" aria-hidden="true">${EMBLEMS[team].map(
     ({ path, color }) => html`<path d="${path}" fill="${color}" />`,
   )}</svg>`;

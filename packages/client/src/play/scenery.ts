@@ -1,4 +1,3 @@
-import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
 import {
   type CratePose,
   NO_VEHICLES,
@@ -10,12 +9,9 @@ import {
 import { planeModel, tankModel, type VehicleModel } from "@rookmarch/shared/vehicles/vehicle-model";
 
 /** Everyone and everything at one moment, as it is shown. */
-export type Scenery = LivingScenery & { zombies: readonly ZombiePose[] };
+export type Scenery = VehiclePoses & { poses: readonly PlayerPose[]; crates: readonly CratePose[] };
 
-/** The same without the dead of a night. */
-export type LivingScenery = VehiclePoses & { poses: readonly PlayerPose[]; crates: readonly CratePose[] };
-
-export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [], zombies: [] };
+export const NOTHING_SHOWN: Scenery = { ...NO_VEHICLES, poses: [], crates: [] };
 
 /** The tank that a player sits in, or null. */
 export function tankOf(playerId: number, tanks: readonly TankPose[]): TankPose | null {

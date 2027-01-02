@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { RoomAvailability, type RoomStatistics } from "@rookmarch/shared/lobby";
 import { Hour } from "@rookmarch/shared/maps/hour";
 import { type BotPlan, Difficulty, SIDES, USUAL_LENGTH } from "@rookmarch/shared/room-plan";
-import { Mode, ROOM_FOR, TEAM_SIZE } from "@rookmarch/shared/rules";
+import { MAX_PLAYERS, Mode, TEAM_SIZE } from "@rookmarch/shared/rules";
 import { z } from "zod";
 
 import { Room, type Visit } from "../match/room.ts";
@@ -59,9 +59,7 @@ export class RoomObject extends DurableObject<Env> {
     if (record === null) {
       return RoomAvailability.missing;
     }
-    return this.#playerCount < ROOM_FOR[this.#room?.mode ?? record.mode]
-      ? RoomAvailability.open
-      : RoomAvailability.full;
+    return this.#playerCount < MAX_PLAYERS ? RoomAvailability.open : RoomAvailability.full;
   }
 
   statistics(): RoomStatistics {
@@ -210,7 +208,6 @@ function roomFor({ mode, hasHost }: RoomRecord, visited: (visit: Visit) => void)
       mode,
       map: null,
       hour: hasHost ? Hour.day : null,
-      nightAct: 1,
       ...USUAL_LENGTH,
       hasFriendlyFire: false,
       isOpen: false,

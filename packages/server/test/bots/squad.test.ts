@@ -83,7 +83,6 @@ beforeEach(() => {
       mode: Mode.battle,
       map: VILLAGE.id,
       hour: Hour.day,
-      nightAct: 1,
       hasFriendlyFire: false,
       isOpen: false,
       ...USUAL_LENGTH,
@@ -212,7 +211,11 @@ describe("bots", () => {
     play(TICKS_PER_SECOND * 60, () => battle.vehicles.planes.some(isUp));
     const flown = battle.vehicles.planes.find(isUp);
     const pilot = battle.fighters.find(({ id }) => id === flown?.pilotId);
-    const shooter = { id: FULL_TEAMS.length, team: null, tankId: null };
+    const shooter = {
+      id: FULL_TEAMS.length,
+      team: pilot?.team === Team.allies ? Team.axis : Team.allies,
+      tankId: null,
+    };
     for (let hits = 0; hits < 20; hits += 1) {
       battle.explodeFor(shooter, Weapon.grenade, flown?.place ?? [0, 0, 0]);
     }

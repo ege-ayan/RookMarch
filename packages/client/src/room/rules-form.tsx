@@ -1,18 +1,9 @@
 import type { RoomSettings } from "@rookmarch/shared/room-plan";
-import { Mode } from "@rookmarch/shared/rules";
 import type { JSX } from "preact";
 
 import { Check } from "../check.tsx";
-import { furthestAct } from "../night/furthest-act.ts";
 import { Picker, type PickerProps } from "../picker/picker.tsx";
-import {
-  GAME_CHOICES,
-  HOUR_CHOICES,
-  LENGTH_CHOICES,
-  MAP_CHOICES,
-  nightActChoices,
-  POINT_CHOICES,
-} from "./rule-choices.ts";
+import { GAME_CHOICES, HOUR_CHOICES, LENGTH_CHOICES, MAP_CHOICES, POINT_CHOICES } from "./rule-choices.ts";
 
 type RulesFormProps = {
   settings: RoomSettings;
@@ -25,9 +16,6 @@ type RulesFormProps = {
 /** What the matches of a room are like. */
 export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): JSX.Element {
   const { mode, map, hour, hasFriendlyFire, isOpen } = settings;
-  const isNight = mode === Mode.night;
-  // The host may have got further than whoever looks on.
-  const acts = nightActChoices(Math.max(furthestAct(), settings.nightAct));
   return (
     <form class="rules" aria-label="Rules">
       <Field
@@ -40,41 +28,26 @@ export function RulesForm({ settings, isDisabled, onChange }: RulesFormProps): J
           onChange({ mode: wanted });
         }}
       />
-      {!isNight && (
-        <Field
-          label="Map"
-          value={map}
-          groups={MAP_CHOICES}
-          hasCards
-          isDisabled={isDisabled}
-          onChange={(wanted) => {
-            onChange({ map: wanted });
-          }}
-        />
-      )}
-      {isNight && acts.length > 1 && (
-        <Field
-          label="Begins with"
-          value={settings.nightAct}
-          groups={acts}
-          isDisabled={isDisabled}
-          onChange={(nightAct) => {
-            onChange({ nightAct });
-          }}
-        />
-      )}
-      {!isNight && (
-        <Field
-          label="Time"
-          value={hour}
-          groups={HOUR_CHOICES}
-          isDisabled={isDisabled}
-          onChange={(wanted) => {
-            onChange({ hour: wanted });
-          }}
-        />
-      )}
-      {!isNight && <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />}
+      <Field
+        label="Map"
+        value={map}
+        groups={MAP_CHOICES}
+        hasCards
+        isDisabled={isDisabled}
+        onChange={(wanted) => {
+          onChange({ map: wanted });
+        }}
+      />
+      <Field
+        label="Time"
+        value={hour}
+        groups={HOUR_CHOICES}
+        isDisabled={isDisabled}
+        onChange={(wanted) => {
+          onChange({ hour: wanted });
+        }}
+      />
+      <LengthFields settings={settings} isDisabled={isDisabled} onChange={onChange} />
       <Check
         isOn={hasFriendlyFire}
         isDisabled={isDisabled}

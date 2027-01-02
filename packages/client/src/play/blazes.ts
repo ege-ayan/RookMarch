@@ -3,7 +3,6 @@ import type { Position } from "@rookmarch/shared/movement/collision";
 import { TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { Color } from "three";
 
-import { emberBurst } from "../night/engine-looks.ts";
 import type { Burst } from "../scene/effects/effects-view.ts";
 import type { Light } from "../scene/night/night-light.ts";
 import { burningPuffs } from "./burst-looks.ts";
@@ -45,6 +44,11 @@ export class Blazes {
       return { place: [x, y + 1, z], metres: BLAZE.metres * 4.5, color: GLOW.clone().multiplyScalar(flicker) };
     });
   }
+}
+
+function emberBurst(place: Position): Burst {
+  const look = { color: "#ff8a2e", count: 1, size: 0.24, speed: 1.8, seconds: 0.7, gravity: -2.4 } as const;
+  return { place, towards: [0, 1, 0], shines: true, ...look };
 }
 
 /** Anywhere in the fire, as often near its middle as at its edge. */

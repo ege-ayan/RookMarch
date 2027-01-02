@@ -64,7 +64,7 @@ function openRoom(world = levelGround(), visited: (visit: Visit) => void = () =>
   return new Room({
     hasHost: false,
     settings: {
-      ...{ mode: Mode.battle, map: map.id, hour: Hour.day, nightAct: 1 },
+      ...{ mode: Mode.battle, map: map.id, hour: Hour.day },
       ...{ hasFriendlyFire: false, isOpen: false, ...USUAL_LENGTH },
     },
     bots: [],
@@ -238,8 +238,7 @@ describe("a room of quick play", () => {
       weapon: Weapon.garand,
     };
     expect(victim.received).toContainEqual(kill);
-    // Only the dead tell how much a shot has done to them.
-    const hit = { type: ServerMessageType.hit, part: HitPart.body, isKill: true, damage: 0 };
+    const hit = { type: ServerMessageType.hit, part: HitPart.body, isKill: true };
     expect(shooter.received).toContainEqual(hit);
     expect(lastSnapshot(victim)).toMatchObject({ health: 0, self: { soldier: { isAlive: false } } });
     expect(lastSnapshot(shooter).others[0]?.isAlive).toBe(false);

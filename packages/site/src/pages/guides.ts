@@ -1,5 +1,5 @@
 import { SectionId } from "@rookmarch/client/armoury/catalogue";
-import { BATTLE_MAP_IDS } from "@rookmarch/shared/maps/maps";
+import { MAP_IDS } from "@rookmarch/shared/maps/maps";
 import { TEAM_SIZE, TICKS_PER_SECOND } from "@rookmarch/shared/rules";
 import { OIL_TICKS } from "@rookmarch/shared/vehicles/plane-faults";
 
@@ -167,7 +167,7 @@ const GUIDES: readonly Guide[] = [
       [
         "Decide what you play",
         html`<ul class="advice">
-          <li>A battle for <a href="/manual/#zones">three zones</a>, for up to ${TEAM_SIZE} on each side, on any of ${counted(BATTLE_MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
+          <li>A battle for <a href="/manual/#zones">three zones</a>, for up to ${TEAM_SIZE} on each side, on any of ${counted(MAP_IDS.length)} <a href="/maps/">maps</a>, by day or by night.</li>
           <li>The same as a <a href="/manual/#points">team deathmatch</a>, where kills count instead of flags.</li>
           <li>A quick round of five minutes, or an evening of forty-five. You choose the length, and the points that win.</li>
           <li>All of you together against bots, or against each other with bots on both sides.</li>

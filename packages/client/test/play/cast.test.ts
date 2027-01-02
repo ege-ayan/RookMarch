@@ -1,34 +1,47 @@
+import { Weapon } from "@rookmarch/shared/combat/arsenal";
 import { Trade } from "@rookmarch/shared/combat/loadouts";
-import { ZombieAction, ZombieKind } from "@rookmarch/shared/night/zombie-kinds";
-import type { ZombiePose } from "@rookmarch/shared/protocol/night-messages";
+import type { Position } from "@rookmarch/shared/movement/collision";
+import type { PlayerPose } from "@rookmarch/shared/protocol/poses";
 import type { RosterEntry } from "@rookmarch/shared/protocol/server-message";
 import { Team } from "@rookmarch/shared/team";
 import { describe, expect, it } from "vitest";
 
-import { impostorNames } from "#/play/cast.ts";
+import { friendsNames, shownSoldiers } from "#/play/cast.ts";
+import { NOTHING_SHOWN } from "#/play/scenery.ts";
+import { TankSprings } from "#/scene/tanks/tank-springs.ts";
 
 const EGE: RosterEntry = { id: 1, name: "Ege", team: Team.allies, trade: Trade.rifleman, isBot: false };
-const ADA = { ...EGE, id: 2, name: "Ada" };
-const IMPOSTOR: ZombiePose = {
-  ...{ id: 7, kind: ZombieKind.impostor, action: ZombieAction.plead, feet: [4, 0, 0], yaw: 0 },
-  ...{ hasHelmet: false, hasLegs: true, afflictions: 0 },
-};
+const ADA: RosterEntry = { ...EGE, id: 2, name: "Ada" };
 
-function namesOver(zombie: ZombiePose, people: readonly RosterEntry[]): string[] {
-  const roster = new Map(people.map((person) => [person.id, person]));
-  return impostorNames([zombie], { roster, viewerId: EGE.id, eyes: [0, 1.6, 0] }).map(({ name }) => name);
+function standing(id: number, feet: Position): PlayerPose {
+  return {
+    ...{ id, feet, yaw: 0, pitch: 0, lean: 0, weapon: Weapon.garand },
+    ...{ isAlive: true, isCrouched: false, isProne: false, isAiming: false, isReloading: false, isParachuting: false },
+    ...{ isMarked: false, isClimbing: false, isLit: false, isSwimming: false },
+  };
 }
 
-describe("an impostor", () => {
-  it("goes by the name of a friend", () => {
-    expect(namesOver(IMPOSTOR, [EGE, ADA])).toEqual(["Ada"]);
+/** What Ege reads over somebody who stands that many metres away. */
+function namesOver(other: RosterEntry, metres: number): string[] {
+  const roster = new Map([EGE, other].map((entry) => [entry.id, entry]));
+  const scenery = { ...NOTHING_SHOWN, poses: [standing(other.id, [metres, 0, 0])] };
+  const soldiers = shownSoldiers(scenery, roster, new TankSprings());
+  return friendsNames(scenery, soldiers, { roster, viewerId: EGE.id, eyes: [0, 1.6, 0] }).map(({ name }) => name);
+}
+
+describe("the names over soldiers", () => {
+  it("lead to friends from everywhere, and tell how far away they are", () => {
+    expect(namesOver(ADA, 10)).toEqual(["Ada"]);
+    expect(namesOver(ADA, 200)).toEqual(["Ada 200 m"]);
   });
 
-  it("goes by the name of whoever has no friends", () => {
-    expect(namesOver(IMPOSTOR, [EGE])).toEqual(["Ege"]);
+  it("show bots only from nearby", () => {
+    const bot = { ...ADA, isBot: true };
+    expect(namesOver(bot, 10)).toEqual(["Ada"]);
+    expect(namesOver(bot, 200)).toEqual([]);
   });
 
-  it("has no name any more once it has got up", () => {
-    expect(namesOver({ ...IMPOSTOR, action: ZombieAction.walk }, [EGE, ADA])).toEqual([]);
+  it("do not give enemies away", () => {
+    expect(namesOver({ ...ADA, team: Team.axis }, 10)).toEqual([]);
   });
 });

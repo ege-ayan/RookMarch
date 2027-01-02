@@ -1,23 +1,7 @@
-import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "#/maps/buildings.ts";
-import {
-  type Breach,
-  BreachKind,
-  Climate,
-  type EngineSite,
-  type FlatPlace,
-  type GameMap,
-  MapId,
-  type SpawnArea,
-  type StoreSite,
-  type VehicleStand,
-} from "#/maps/game-map.ts";
-import { buildPit, layGround, PIT_BLOCKS, pave } from "#/maps/groundwork.ts";
-import { sitesFrom } from "#/maps/kit/night-sites.ts";
+import { Climate, type FlatPlace, type GameMap, MapId, type SpawnArea, type VehicleStand } from "#/maps/game-map.ts";
+import { buildPit, layGround, PIT_BLOCKS } from "#/maps/groundwork.ts";
 import { Heading } from "#/maps/layout.ts";
-import { growBush, growTree } from "#/maps/plants.ts";
 import { groundHeight, scatter } from "#/maps/terrain.ts";
-import { EngineKind } from "#/night/engines.ts";
-import { StoreKind } from "#/night/stores.ts";
 import { StrongholdKind } from "#/strongholds.ts";
 import { Team } from "#/team.ts";
 import { GunKind } from "#/vehicles/fixed-gun.ts";
@@ -26,6 +10,9 @@ import { TankKind } from "#/vehicles/tank-kinds.ts";
 import { BLOCK_METRES, CRATER_BLOCKS, WORLD_BLOCKS } from "#/world/dimensions.ts";
 import { Material } from "#/world/material.ts";
 import type { VoxelWorld } from "#/world/voxel-world.ts";
+
+import { buildBunker, buildChurch, buildHouse, type HousePlan, raiseLampPost, Side } from "./buildings.ts";
+import { growBush, growTree } from "./plants.ts";
 
 /** The level the village stands on, in blocks. */
 const VILLAGE_LEVEL = 40;
@@ -132,99 +119,6 @@ const ZONES: readonly FlatPlace[] = [
   [46, 2],
 ];
 
-/** For the night: ammunition where everybody starts, and the rest against the houses all around. Metres from the middle. */
-const { store, engine } = sitesFrom({
-  x: MIDDLE.x * BLOCK_METRES,
-  z: MIDDLE.z * BLOCK_METRES,
-  level: VILLAGE_LEVEL,
-});
-const STORES: readonly StoreSite[] = [
-  store(StoreKind.ammunition, [4.5, -4], Heading.south),
-  store(StoreKind.ammunition, [-15, 4], Heading.north),
-  store(StoreKind.guns, [-7.5, -11.2], Heading.south),
-  store(StoreKind.bar, [30.2, 6.2], Heading.north),
-  store(StoreKind.polisher, [-26, 6.2], Heading.north),
-  store(StoreKind.blades, [-15.8, -11.2], Heading.south),
-  store(StoreKind.inventor, [8.6, -11.2], Heading.south),
-  store(StoreKind.mason, [-32.5, -11.2], Heading.south),
-  store(StoreKind.quartermaster, [35, 6.5], Heading.west),
-  store(StoreKind.telephone, [36, -6], Heading.west),
-  store(StoreKind.crate, [-20, -5.5], Heading.south),
-  store(StoreKind.crate, [-5, 20], Heading.east),
-  store(StoreKind.crate, [26, -8], Heading.south),
-];
-
-/** A trap across each of the four roads. */
-const ENGINES: readonly EngineSite[] = [
-  engine({ kind: EngineKind.generator, name: "Generator", at: [36.5, 4], yaw: Heading.west }),
-  engine({
-    kind: EngineKind.fence,
-    name: "West road wires",
-    at: [-23.4, -4],
-    yaw: Heading.north,
-    reach: [
-      [-24, -2.5],
-      [-22.8, 2.5],
-    ],
-  }),
-  engine({
-    kind: EngineKind.chandelier,
-    name: "North road lamps",
-    at: [4, -22.4],
-    yaw: Heading.east,
-    reach: [
-      [-2.5, -23],
-      [2.5, -21.8],
-    ],
-  }),
-  engine({
-    kind: EngineKind.fence,
-    name: "East road wires",
-    at: [26.6, -4],
-    yaw: Heading.north,
-    reach: [
-      [26, -2.5],
-      [27.2, 2.5],
-    ],
-  }),
-  engine({
-    kind: EngineKind.burner,
-    name: "South road burner",
-    at: [4, 22.6],
-    yaw: Heading.east,
-    reach: [
-      [-2.5, 22],
-      [2.5, 23.2],
-    ],
-  }),
-  engine({ kind: EngineKind.well, name: "Village pump", at: [-12, -7.5], yaw: Heading.south }),
-  engine({ kind: EngineKind.gunner, name: "Crossroads gunner", at: [10, -6.5], yaw: Heading.south }),
-  engine({ kind: EngineKind.gunner, name: "Orchard gunner", at: [-5.5, 6.5], yaw: Heading.south }),
-  engine({ kind: EngineKind.bell, name: "Church bell", at: [14, 4.5], yaw: Heading.north }),
-  engine({ kind: EngineKind.organ, name: "Fairground organ", at: [18, -8], yaw: Heading.south }),
-  engine({ kind: EngineKind.lift, name: "Way to the bunker", at: [-34, 4], yaw: Heading.north, exit: [34, 0.2, -4] }),
-];
-
-/** All around the crossroads, some near and some far. Metres from the middle. */
-const BREACHES: readonly Breach[] = [
-  [-14, 0],
-  [14, 0],
-  [0, -14],
-  [0, 14],
-  [-24, 0],
-  [24, 0],
-  [0, -26],
-  [0, 26],
-  [-20, 20],
-  [20, 20],
-  [22, -21],
-  [-36, -2],
-].map(([east = 0, south = 0]) => ({
-  kind: BreachKind.ground,
-  feet: [MIDDLE.x * BLOCK_METRES + east, VILLAGE_LEVEL * BLOCK_METRES, MIDDLE.z * BLOCK_METRES + south],
-  yaw: 0,
-}));
-
 /** Along both roads and in the fields. */
 const TANK_POSTS: readonly FlatPlace[] = [
   [-34, -3],
@@ -268,14 +162,6 @@ export const VILLAGE: GameMap = {
     { kind: TankKind.car, make: Team.axis, at: inMetres([60, 16]), yaw: Heading.west },
   ],
   tankPosts: TANK_POSTS.map(inMetres),
-  night: {
-    area: { x: 204, z: 108, width: 104, depth: 104 },
-    start: { yaw: 0, places: [inMetres([-3, 3]), inMetres([3, 3]), inMetres([-3, -3]), inMetres([3, -3])] },
-    breaches: BREACHES,
-    stores: STORES,
-    doors: [],
-    engines: ENGINES,
-  },
 };
 
 function spawnsAt(x: number): SpawnArea[] {
@@ -394,4 +280,10 @@ function growTrees(world: VoxelWorld): void {
       }
     }
   }
+}
+
+/** Gives one column of the ground another surface. */
+function pave(world: VoxelWorld, x: number, z: number, material: Material): void {
+  const height = world.groundAt(x, z);
+  world.fill({ from: [x, height - 1, z], to: [x + 1, height, z + 1] }, material);
 }

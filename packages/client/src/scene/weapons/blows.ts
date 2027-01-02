@@ -11,13 +11,16 @@ type Pose = { shift: Spot; turn: Spot };
 /** Drawn back, struck, and followed through. */
 type Swing = { back: Pose; strike: Pose; through: Pose };
 
+/** They take turns. */
+type Swings = readonly [Swing, ...Swing[]];
+
 /** A blade hits as soon as the key is pressed, so it is drawn back in no time. */
 const AT_ONCE = [0.07, 0.24, 0.42] as const;
 /** One that is drawn first from behind another weapon lands a third of the way through. */
 const AFTER_A_MOMENT = [0.19, 0.35, 0.47] as const;
 
 /** Down across from the right, back again from the left, and straight down. */
-const SPADE_SWINGS: readonly Swing[] = [
+const SPADE_SWINGS: Swings = [
   {
     back: { shift: [0.07, 0.17, 0.06], turn: [0.35, -0.55, -0.5] },
     strike: { shift: [-0.25, 0.05, -0.16], turn: [-0.7, 0.65, 0.75] },
@@ -36,7 +39,7 @@ const SPADE_SWINGS: readonly Swing[] = [
 ];
 
 /** A stab at the chest, a cut from the right, and a stab from below. */
-const KNIFE_SWINGS: readonly Swing[] = [
+const KNIFE_SWINGS: Swings = [
   {
     back: { shift: [0.02, 0.05, 0.12], turn: [-0.7, 0, 0.1] },
     strike: { shift: [-0.17, 0.12, -0.3], turn: [-1, 0.16, 0.35] },
@@ -55,7 +58,7 @@ const KNIFE_SWINGS: readonly Swing[] = [
 ];
 
 /** Lifted over the head with both arms, and dropped on somebody. */
-const HEAVY_SWINGS: readonly Swing[] = [
+const HEAVY_SWINGS: Swings = [
   {
     back: { shift: [-0.08, 0.3, 0.12], turn: [0.95, 0.1, 0.05] },
     strike: { shift: [-0.17, 0, -0.24], turn: [-0.95, 0.12, 0.1] },
@@ -69,7 +72,7 @@ const HEAVY_SWINGS: readonly Swing[] = [
 ];
 
 /** Two cuts that run into each other, and a thrust. */
-const SABRE_SWINGS: readonly Swing[] = [
+const SABRE_SWINGS: Swings = [
   {
     back: { shift: [0.1, 0.16, 0.04], turn: [0.1, -0.7, -0.7] },
     strike: { shift: [-0.24, 0.04, -0.2], turn: [-1, 0.55, 0.9] },
@@ -87,34 +90,11 @@ const SABRE_SWINGS: readonly Swing[] = [
   },
 ];
 
-/** Always straight ahead, as with hay. */
-const THRUST: Swing = {
-  back: { shift: [0.02, 0.02, 0.24], turn: [-1.25, 0, 0.05] },
-  strike: { shift: [-0.17, 0.08, -0.36], turn: [-1.42, 0.08, 0.1] },
-  through: { shift: [-0.17, 0.1, -0.3], turn: [-1.3, 0.1, 0.14] },
-};
-
-/** From one side of the field to the other, and back. */
-const SCYTHE_SWINGS: readonly Swing[] = [
-  {
-    back: { shift: [0.2, 0.06, 0.02], turn: [-0.75, -1.05, -0.9] },
-    strike: { shift: [-0.2, 0, -0.24], turn: [-1.05, 0.45, 0.95] },
-    through: { shift: [-0.46, -0.02, -0.06], turn: [-0.9, 1.5, 1.3] },
-  },
-  {
-    back: { shift: [-0.42, 0.06, 0], turn: [-0.8, 1.35, 1.1] },
-    strike: { shift: [-0.04, 0, -0.24], turn: [-1.05, -0.15, -0.9] },
-    through: { shift: [0.2, -0.02, -0.08], turn: [-0.9, -1.1, -1.25] },
-  },
-];
-
-const OWN_SWINGS = new Map<HandWeapon, readonly Swing[]>([
+const OWN_SWINGS = new Map<HandWeapon, Swings>([
   [Weapon.knife, KNIFE_SWINGS],
   [Weapon.axe, HEAVY_SWINGS],
   [Weapon.sledgehammer, HEAVY_SWINGS],
   [Weapon.sabre, SABRE_SWINGS],
-  [Weapon.pitchfork, [THRUST]],
-  [Weapon.scythe, SCYTHE_SWINGS],
 ]);
 
 /**
@@ -123,7 +103,7 @@ const OWN_SWINGS = new Map<HandWeapon, readonly Swing[]>([
  */
 export function blowOf(weapon: HandWeapon, count: number, isDrawn: boolean): Move {
   const swings = OWN_SWINGS.get(weapon) ?? SPADE_SWINGS;
-  const swing = swings[count % swings.length] ?? THRUST;
+  const swing = swings[count % swings.length] ?? swings[0];
   const at = isDrawn ? AFTER_A_MOMENT : AT_ONCE;
   return { shift: track(swing, at, "shift"), turn: track(swing, at, "turn"), clicks: [] };
 }

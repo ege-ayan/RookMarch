@@ -28,7 +28,6 @@ const settings = {
   mode: Mode.battle,
   map: VILLAGE.id,
   hour: Hour.day,
-  nightAct: 1,
   hasFriendlyFire: false,
   isOpen: false,
   ...USUAL_LENGTH,
@@ -159,13 +158,6 @@ describe("a room with a host", () => {
     expect(host.plan.members[1]).toMatchObject({ side: ace.side, trade: null, difficulty: Difficulty.recruit });
   });
 
-  it("forgets the map of a battle for a night", () => {
-    host.order({ order: OrderType.settle, settings: { mode: Mode.night } });
-    expect(host.plan.settings.map).toBeNull();
-    host.order({ order: OrderType.settle, settings: { map: MapId.berlin } });
-    expect(host.plan.settings.map).toBeNull();
-  });
-
   it("lets people change sides during a match, and come back to the plan after it", () => {
     host.order({ order: OrderType.start });
     host.order({ order: OrderType.move, side: Side.east });
@@ -188,20 +180,6 @@ describe("a room with a host", () => {
     host.order({ order: OrderType.remove, id: 1 });
     expect(stranger.closedWith).toBe(CloseCode.sentAway);
     expect(host.plan.members).toHaveLength(1);
-  });
-
-  it("brings everybody onto one side for a night, if they are few enough", () => {
-    host.addBot(ace);
-    const friends = ["Ada", "Can", "Bo", "Eda"].map((name) => new Member(room, name));
-    const night = { ...settings, mode: Mode.night };
-    host.order({ order: OrderType.settle, settings: night });
-    expect(host.plan.settings.mode).toBe(Mode.battle);
-    for (const friend of friends.slice(0, 1)) {
-      room.leave(friend);
-    }
-    host.order({ order: OrderType.settle, settings: night });
-    expect(host.plan.settings.mode).toBe(Mode.night);
-    expect(host.plan.members.map(({ side }) => side)).toEqual(Array.from({ length: 4 }, () => Side.west));
   });
 
   it("tells everybody how it stands with the zones, if it is about them", () => {

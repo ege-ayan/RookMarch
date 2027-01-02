@@ -102,7 +102,7 @@ function adviceOn(points: readonly HudPoint[]): string {
 }
 
 /** How the player has died, in words and signs. */
-export function Fate({ kill }: { kill: Kill }): JSX.Element {
+function Fate({ kill }: { kill: Kill }): JSX.Element {
   return (
     <>
       {fateOf(kill)} <Manner kill={kill} />

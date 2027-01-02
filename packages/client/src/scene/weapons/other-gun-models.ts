@@ -2,7 +2,7 @@ import type { ModelBox } from "../solid/box-model.ts";
 import { beadSight, ironSights, smallSights } from "./sights.ts";
 import { asPart, type WeaponBox, WeaponPart } from "./weapon-part.ts";
 
-/** What the stores of the night have to sell that somebody once carried. Measured from the grip, in voxels of 2 cm. */
+/** What no trade is given and anybody may choose. Measured from the grip, in voxels of 2 cm. */
 
 const STEEL = "#33363a";
 const DARK = "#22252a";
@@ -328,15 +328,4 @@ export const SLEDGEHAMMER_MODEL: readonly WeaponBox[] = [
   { from: [-2.5, 19, 4.6], to: [2.5, 24.8, 6.4], color: "#4d5358" },
   { from: [-2.2, 19.5, -6.6], to: [2.2, 24.3, -6.3], color: EDGE },
   { from: [-2.26, 20.4, -1.4], to: [2.26, 23.6, 1.4], color: RUST },
-];
-
-/** Four tines, and everybody in the village knows how to use it. */
-export const PITCHFORK_MODEL: readonly WeaponBox[] = [
-  { from: [-0.55, -11, -0.7], to: [0.55, 23, 0.7], color: HAFT },
-  { from: [-0.8, 21, -0.9], to: [0.8, 24.6, 0.9], color: STEEL },
-  { from: [-3.8, 24, -0.5], to: [3.8, 25, 0.5], color: STEEL },
-  ...[-3.6, -1.3, 1, 3.3].flatMap((x): ModelBox[] => [
-    { from: [x - 0.1, 25, -0.4], to: [x + 0.5, 34, 0.4], color: "#5a6064" },
-    { from: [x, 34, -0.25], to: [x + 0.4, 37, 0.25], color: EDGE },
-  ]),
 ];

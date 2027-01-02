@@ -52,13 +52,6 @@ export const DUST: Readonly<Record<Material, string>> = {
   [Material.copper]: "#6f9a84",
   [Material.ash]: "#8a8478",
   [Material.canvas]: "#bab292",
-  [Material.carpet]: "#7a2028",
-  [Material.wallpaper]: "#40564a",
-  [Material.marble]: "#b8b4ac",
-  [Material.panelling]: "#58382a",
-  [Material.parquet]: "#8a6040",
-  [Material.tile]: "#c8ccc6",
-  [Material.brass]: "#c09a4a",
 };
 
 /** What flies up where a bullet strikes. */

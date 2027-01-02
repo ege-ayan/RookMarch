@@ -12,7 +12,7 @@ import type { Lookout, Quarry, Watcher } from "./lookout.ts";
 export const Side = { self: 0, friend: 1, enemy: 2, nobody: 3, person: 4 } as const;
 export type Side = (typeof Side)[keyof typeof Side];
 
-/** Somebody on the map. `model` is what they sit in, null on foot, and `isBeast` is for the dead of a night. */
+/** Somebody on the map. `model` is what they sit in, null on foot. */
 export type Blip = {
   side: Side;
   /** Null for everybody but people on the same team. */
@@ -20,7 +20,6 @@ export type Blip = {
   place: Position;
   yaw: number;
   model: VehicleModel | null;
-  isBeast: boolean;
   /** From 1 for somebody in sight to 0 for somebody forgotten. */
   freshness: number;
 };
@@ -40,16 +39,15 @@ const HEIGHT = {
   proneChest: 0.4,
   hatch: 3,
   tank: 1.6,
-  beast: 1.2,
 } as const;
 
-/** From how far each of them is noticed by day, in metres. The dead only come by night. */
-const REACH = { soldier: 130, prone: 80, tank: 260, plane: 450, beast: 42 } as const;
+/** From how far each of them is noticed by day, in metres. */
+const REACH = { soldier: 130, prone: 80, tank: 260, plane: 450 } as const;
 
 /** Friends and the player, each with their own eyes. */
 export function watchersOf({ poses, tanks }: Scenery, roster: Roster, self: Self): Watcher[] {
   const friends = poses
-    .filter((pose) => pose.isAlive && !pose.isDown && roster.get(pose.id)?.team === self.team)
+    .filter((pose) => pose.isAlive && roster.get(pose.id)?.team === self.team)
     .map(({ id, feet, yaw, pitch, isCrouched, isProne }): Watcher => {
       const tank = tankOf(id, tanks);
       const [x, y, z] = tank?.place ?? feet;
@@ -60,11 +58,11 @@ export function watchersOf({ poses, tanks }: Scenery, roster: Roster, self: Self
   return self.isAlive ? [self, ...friends] : friends;
 }
 
-type Enemy = { quarry: Quarry; yaw: number; model: VehicleModel | null; isBeast: boolean };
+type Enemy = { quarry: Quarry; yaw: number; model: VehicleModel | null };
 
 /** All enemies, whether anybody sees them or not. By night a light gives away whoever carries it. */
 export function enemiesOf(scenery: Scenery, roster: Roster, { team, hour }: { team: Team; hour: Hour }): Enemy[] {
-  const { poses, tanks, planes, zombies } = scenery;
+  const { poses, tanks, planes } = scenery;
   const lit = new Set(poses.filter(({ isLit }) => isLit).map(({ id }) => id));
   const { lit: far, dark: near } = CLARITY[hour];
   const clarity = (id: number | null): number => (id !== null && lit.has(id) ? far : near);
@@ -76,44 +74,40 @@ export function enemiesOf(scenery: Scenery, roster: Roster, { team, hour }: { te
         const middle = above(feet, isCrouched ? low : HEIGHT.chest);
         const reach = (isProne ? REACH.prone : REACH.soldier) * clarity(id);
         const quarry = { key: `soldier ${id}`, middle, reach };
-        return { quarry, yaw, model: null, isBeast: false };
+        return { quarry, yaw, model: null };
       }),
     ...tanks
       .filter((tank) => tank.team !== null && tank.team !== team && tank.health > 0)
       .map((tank): Enemy => {
         const reach = REACH.tank * clarity(tank.driverId);
         const quarry = { key: `tank ${tank.id}`, middle: above(tank.place, HEIGHT.tank), reach };
-        return { quarry, yaw: tank.yaw, model: tankModel(tank), isBeast: false };
+        return { quarry, yaw: tank.yaw, model: tankModel(tank) };
       }),
     ...planes
       .filter((plane) => plane.team !== null && plane.team !== team && plane.health > 0)
       .map((plane): Enemy => {
         const reach = REACH.plane * clarity(plane.pilotId);
         const quarry = { key: `plane ${plane.id}`, middle: plane.place, reach };
-        return { quarry, yaw: plane.yaw, model: planeModel(plane), isBeast: false };
+        return { quarry, yaw: plane.yaw, model: planeModel(plane) };
       }),
-    ...zombies.map(({ id, feet, yaw }): Enemy => {
-      const quarry = { key: `beast ${id}`, middle: above(feet, HEIGHT.beast), reach: REACH.beast };
-      return { quarry, yaw, model: null, isBeast: true };
-    }),
   ];
 }
 
 /** The enemies that somebody of the team has in sight, or had a moment ago, and those whom a sniper has marked. */
 export function seenEnemies(enemies: readonly Enemy[], { poses }: Scenery, lookout: Lookout, now: number): Blip[] {
   const marked = new Set(poses.filter(({ isMarked }) => isMarked).map(({ id }) => `soldier ${id}`));
-  return enemies.flatMap(({ quarry: { key, middle }, yaw, model, isBeast }): Blip[] => {
+  return enemies.flatMap(({ quarry: { key, middle }, yaw, model }): Blip[] => {
     const known = marked.has(key) ? { middle, freshness: 1 } : lookout.whereabouts(key, now);
     return known === null
       ? []
-      : [{ side: Side.enemy, name: null, place: known.middle, freshness: known.freshness, yaw, model, isBeast }];
+      : [{ side: Side.enemy, name: null, place: known.middle, freshness: known.freshness, yaw, model }];
   });
 }
 
 /** Everybody on the player's team but the player, and the vehicles that nobody sits in. */
 export function friendsOf(scenery: Scenery, roster: Roster, self: Self): Blip[] {
   const { poses, tanks, planes } = scenery;
-  const shown = { isBeast: false, freshness: 1 };
+  const shown = { freshness: 1 };
   const isFriendly = (id: number): boolean => id !== self.id && roster.get(id)?.team === self.team;
   const personAmong = (...ids: readonly (number | null)[]): Pick<Blip, "side" | "name"> => {
     const people = ids.map((id) => roster.get(id ?? -1)).filter((one) => one !== undefined && !one.isBot);
@@ -148,7 +142,7 @@ export function friendsOf(scenery: Scenery, roster: Roster, self: Self): Blip[] 
 
 /** The player, in their vehicle if they have one. Null for somebody who waits to come back. */
 export function selfOn({ tanks, planes }: Scenery, self: Self): Blip | null {
-  const shown = { side: Side.self, name: null, isBeast: false, freshness: 1 };
+  const shown = { side: Side.self, name: null, freshness: 1 };
   const [tank, plane] = [tankOf(self.id, tanks), planeOf(self.id, planes)];
   if (!self.isAlive) {
     return null;
