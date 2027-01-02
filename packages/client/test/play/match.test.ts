@@ -16,6 +16,7 @@ import {
   encodeChunkChecksum,
   encodeCrush,
   encodeDroppedWeapons,
+  encodeFootball,
   encodeHit,
   encodeHurt,
   encodeKill,
@@ -201,6 +202,17 @@ describe("the way into a match", () => {
     expect(events.spawned).toHaveBeenCalledTimes(2);
     expect(events.roomChanged.mock.lastCall?.[0].lineup).toMatchObject({ map: MapId.trieste, hour: Hour.night });
     expect(match.isBeginning).toBe(true);
+  });
+
+  it("forgets the bomb of the last match of football", async () => {
+    const ball = { place: [20, 1.6, 20], velocity: [0, 0, 0] } as const;
+    const { server, match } = await playing(encodeFootball({ tick: 1, ball, strain: 0, nextAt: 0 }), snapshot(1));
+    expect(match.football?.ball).not.toBeNull();
+    expect(match.shownAt(later(1)).ball).not.toBeNull();
+    server.say(encodeRestart(MapId.dudPark, Hour.day));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(match.football).toBeNull();
+    expect(match.shownAt(later(1)).ball).toBeNull();
   });
 
   it("ends when the server hangs up, but is not told to whoever leaves", () => {

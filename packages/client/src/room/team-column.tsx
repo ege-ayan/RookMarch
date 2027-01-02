@@ -87,11 +87,7 @@ export function TeamColumn({ side, team, places, plan, players, order }: TeamCol
             }
           }}
           onClear={() => {
-            for (const { id, name } of members) {
-              if (name === null) {
-                order({ order: OrderType.remove, id });
-              }
-            }
+            order({ order: OrderType.clearBots, side });
           }}
         />
       )}

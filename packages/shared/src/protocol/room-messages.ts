@@ -27,6 +27,7 @@ export const OrderType = {
   start: 5,
   gather: 6,
   vote: 7,
+  clearBots: 8,
 } as const;
 export type OrderType = (typeof OrderType)[keyof typeof OrderType];
 const ORDER_TYPES: readonly OrderType[] = Object.values(OrderType);
@@ -41,6 +42,8 @@ export type RoomOrder =
   | { order: typeof OrderType.changeBot; id: number; bot: Partial<BotPlan> }
   /** Takes out a bot, or sends a person away. */
   | { order: typeof OrderType.remove; id: number }
+  /** Takes out all bots of a side, also those for which there is no place now. */
+  | { order: typeof OrderType.clearBots; side: Side }
   /** Whoever sends this wants to play on that side. */
   | { order: typeof OrderType.move; side: Side }
   | { order: typeof OrderType.start }
@@ -77,6 +80,7 @@ export function writeOrder(writer: ByteWriter, order: RoomOrder): void {
       writer.uint8(order.id);
       break;
     case OrderType.move:
+    case OrderType.clearBots:
       writer.uint8(order.side);
       break;
     case OrderType.vote:
@@ -100,6 +104,7 @@ export function readOrder(reader: ByteReader): RoomOrder {
     case OrderType.remove:
       return { order, id: reader.uint8() };
     case OrderType.move:
+    case OrderType.clearBots:
       return { order, side: readMember(reader, SIDES) };
     case OrderType.vote: {
       const id = reader.uint8();

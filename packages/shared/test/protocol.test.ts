@@ -320,6 +320,7 @@ describe("messages arrive as they were sent", () => {
       { order: OrderType.changeBot, id: 7, bot: { trade: null } },
       { order: OrderType.changeBot, id: 7, bot: { difficulty: Difficulty.recruit } },
       { order: OrderType.remove, id: 7 },
+      { order: OrderType.clearBots, side: Side.east },
       { order: OrderType.move, side: Side.east },
       { order: OrderType.start },
       { order: OrderType.gather },

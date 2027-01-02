@@ -292,6 +292,9 @@ export class Room {
       case OrderType.remove:
         this.#remove(host, order.id);
         break;
+      case OrderType.clearBots:
+        this.#clearBots(order.side);
+        break;
       case OrderType.start:
         this.#start();
         break;
@@ -346,6 +349,15 @@ export class Room {
         this.#dismiss(connection, CloseCode.sentAway);
       }
     }
+  }
+
+  #clearBots(side: Side): void {
+    for (const [id, bot] of this.#bots) {
+      if (bot.side === side) {
+        this.#bots.delete(id);
+      }
+    }
+    this.#match?.employ(this.#botPlans);
   }
 
   /** Only strangers vote. Friends have a host. */

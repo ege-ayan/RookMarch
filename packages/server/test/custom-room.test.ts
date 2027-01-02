@@ -167,6 +167,19 @@ describe("a room with a host", () => {
     expect(host.plan.members[1]).toMatchObject({ side: ace.side, trade: null, difficulty: Difficulty.recruit });
   });
 
+  it("clears a side of its bots at once, with those that had no place in football", () => {
+    host.addBot({ ...ace, side: Side.west });
+    for (let count = 0; count < 8; count += 1) {
+      host.addBot(ace);
+    }
+    host.order({ order: OrderType.settle, settings: { mode: Mode.football } });
+    expect(host.plan.members).toHaveLength(2 + FOOTBALL_TEAM_SIZE);
+    host.order({ order: OrderType.clearBots, side: Side.east });
+    expect(host.plan.members.map(({ side }) => side)).toEqual([Side.west, Side.west]);
+    host.order({ order: OrderType.settle, settings: { mode: Mode.battle } });
+    expect(host.plan.members).toHaveLength(2);
+  });
+
   it("plays football with five on each side, whoever was too many", () => {
     for (let count = 0; count < 8; count += 1) {
       host.addBot(ace);

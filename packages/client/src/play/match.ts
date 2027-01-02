@@ -280,6 +280,8 @@ export class Match {
       restarted: async (map, hour) => {
         events.restarted();
         this.#horde.forget();
+        this.#ball = new BallInPlay();
+        this.#comingBall = null;
         await events.mapEntered(map, hour);
         this.#ruins.rebuild();
         this.#line({ map, hour });
