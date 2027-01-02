@@ -11,7 +11,9 @@
   "scripts": {
     "dev": "mkdir -p ../client/dist && wrangler dev --port 8787",
     "deploy": "node scripts/release.ts",
-    "rehearse": "node scripts/rehearse.ts",
+    "build": "node scripts/build.ts",
+    "serve": "node scripts/serve.ts",
+    "rehearse": "pnpm run build && pnpm run serve",
     "generate": "wrangler types --include-runtime=false",
     "typecheck": "wrangler types --include-runtime=false --check && tsc --build",
     "test": "mkdir -p ../client/dist && vitest run"

@@ -29,6 +29,8 @@ jobs:
             run: pnpm typecheck
           - name: Tests
             run: pnpm --recursive --filter '!@rookmarch/server' run test
+          - name: Server tests
+            run: pnpm --filter @rookmarch/server run test
     steps:
       # Actions are pinned to commit SHAs: a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,37 +39,50 @@ jobs:
       - uses: ./.github/actions/setup
       - run: ${{ matrix.run }}
 
-  server-parts:
-    name: Server tests, part ${{ matrix.part }}
+  game:
+    name: Game for the browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm --filter @rookmarch/server run test --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      - run: pnpm --filter @rookmarch/server run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game
+          path: packages/client/dist
+          retention-days: 1
+          overwrite: true
 
   browser-parts:
     name: Browser tests, part ${{ matrix.part }}
     # The game has to be drawn, and of GitHub's free computers only these have a graphics card.
     runs-on: macos-latest
     timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        # GitHub lends a free account no more than five of these computers at once.
-        part: [1, 2, 3, 4, 5]
+        # Each more of these computers is waited for longer than the one before.
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm --filter @rookmarch/client exec playwright install --no-shell chromium
+
+      # Not a job that this one needs: GitHub would look for a computer only after that, which takes minutes.
+      - name: Take the game once it is built
+        timeout-minutes: 8
+        run: until gh run download "$GITHUB_RUN_ID" --name game --dir packages/client/dist; do sleep 5; done
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - run: pnpm --filter @rookmarch/client exec playwright test --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
       # What the page looked like when a browser test failed.
@@ -78,17 +93,8 @@ jobs:
           path: packages/client/playwright-report
           retention-days: 7
 
-  # The rules of main ask for these two by name, however many parts there are. They always run, as GitHub takes a
-  # skipped check for a passed one.
-  server:
-    name: Server tests
-    needs: server-parts
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: test "${{ needs.server-parts.result }}" = success
-
+  # The rules of main ask for this one by name, however many parts there are. It always runs, as GitHub takes a skipped
+  # check for a passed one.
   browser:
     name: Browser tests
     needs: browser-parts

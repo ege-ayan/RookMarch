@@ -26,10 +26,10 @@ jobs:
     steps:
       - name: Run the jobs again that no computer took
         run: |
-          # "Server tests" and "Browser tests" only sum up their parts, and so fail along with a part that never ran.
+          # "Browser tests" only sums up its parts, and so fails along with a part that never ran.
           ran=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '
             [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | select((.runner_name // "") != "")
-              | select(.name | test("(Server|Browser) tests$") | not)] | length')
+              | select(.name | endswith("Browser tests") | not)] | length')
           if [ "$ran" != 0 ]; then
             echo "$ran jobs ran and failed, which is for people to look at."
             exit 0
