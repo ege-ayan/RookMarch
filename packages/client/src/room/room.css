@@ -448,7 +448,7 @@
   image-rendering: pixelated;
 }
 
-.map-tile small {
+.map-tile > small {
   padding: 1.6rem 0.8rem 0;
   color: var(--faded);
   background: linear-gradient(transparent, rgb(16 18 12 / 0.8));
@@ -481,11 +481,12 @@
   line-height: 1;
 }
 
-.rule small {
+.rule > small {
   color: var(--faded);
 }
 
-.rule button {
+/* Only its own: the list that one opens lies within the tile as well. */
+.rule > button {
   justify-content: start;
   padding: 0.1rem 0;
   background: none;
@@ -495,17 +496,17 @@
   text-align: left;
 }
 
-.rule button::before {
+.rule > button::before {
   position: absolute;
   inset: 0;
   content: "";
 }
 
-.rule:has(button:hover:enabled) {
+.rule:has(> button:hover:enabled) {
   background: rgb(232 220 181 / 0.14);
 }
 
-:is(.rule, .map-tile) .pictures {
+:is(.rule, .map-tile) .picker .pictures {
   display: none;
 }
 
@@ -514,7 +515,7 @@
 }
 
 /* Whoever may only read the rules sees nothing that looks as if it could be changed. */
-:is(.rule, .map-tile) button:disabled {
+:is(.rule, .map-tile) > button:disabled {
   cursor: default;
   opacity: 1;
 }
